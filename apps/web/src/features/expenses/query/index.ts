@@ -1,9 +1,16 @@
-/** The expense search: operators, chips, hints and the "Filter instead?" card. */
-export { filterLabel, hintParts, hintText, queryChips, removeSpan, type QueryChip } from './chips';
-export { queryDocOf, queryDocs, type QueryDoc } from './doc';
-export { queryMatcher } from './match';
-export type { ParsedQuery, QueryContext, QueryHint, QueryNode } from './model';
-export { parseSearch } from './parse';
+/** The expense search: operators, chips, hints, the filter sheets and the "Filter instead?" card. */
+export { memberHandles, queryContextOf, queryDocOf, queryDocs, queryMatcher } from './doc';
+export type { QueryContext, QueryDoc } from './keys';
+export { parseSearch, type ParsedQuery, type QueryHint, type QueryNode } from './parse';
+export * from './sheets';
 export { suggestFilter, type QuerySuggestion } from './suggest';
-export { queryContextOf, memberHandles } from './context';
-export { noResultsText, type NoResults } from './explain';
+export {
+  filterLabel,
+  hintParts,
+  hintText,
+  noResultsText,
+  queryChips,
+  removeSpan,
+  type NoResults,
+  type QueryChip,
+} from './text';

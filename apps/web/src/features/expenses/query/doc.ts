@@ -1,38 +1,36 @@
-import type { ProjectionState } from '@balance/core';
-import { searchDocOf } from '../search/doc';
-import type { SearchDoc } from '../search/match';
-import { foldText } from '../search/parse';
+import { currencyExponent, type ProjectionState } from '@balance/core';
+import { t } from '../../../i18n';
+import { allCategoryOptions } from '../../categories/view';
+import { memberName } from '../members';
 import type { ExpenseRow } from '../view';
-import type { SplitKind } from './model';
+import {
+  filterMatches,
+  type QueryCategory,
+  type QueryContext,
+  type QueryDoc,
+  type QueryMember,
+} from './keys';
+import type { ParsedQuery, QueryNode } from './parse';
+import { foldText, handleOf } from './values';
 
-/** What the search looks at in one expense: the words and totals, and what the filters read. */
-export interface QueryDoc extends SearchDoc {
-  categoryId: string;
-  /** Members who paid more than 0. */
-  payers: ReadonlySet<string>;
-  /** Members with a share that is not 0. */
-  sharers: ReadonlySet<string>;
-  /** Members whose share is more than they paid: they owe on this expense. */
-  owing: ReadonlySet<string>;
-  /** Members who paid more than their share: they are owed on this expense. */
-  owed: ReadonlySet<string>;
-  /** Folded receipt lines, one per line. */
-  items: string;
-  hasReceipt: boolean;
-  hasNote: boolean;
-  /** How it was split, as the Add expense tabs name it. Null when none of them fits. */
-  split: SplitKind | null;
-  currency: string;
-  recurring: boolean;
-  pending: boolean;
-  refund: boolean;
+/**
+ * The search data of the expense list: one doc per row, the test of a row against a query, and
+ * the names of the group's members and categories as the search writes them.
+ */
+
+function exponentOf(code: string): number {
+  try {
+    return currencyExponent(code);
+  } catch {
+    return 2;
+  }
 }
 
 /**
  * The split tab a stored method belongs to (D50: Equal, Shares, Exact). Shares covers weights and
  * percents. An item split names an amount for each person, as Exact does.
  */
-const SPLIT_TAB: Readonly<Record<string, SplitKind>> = {
+const SPLIT_TAB: Readonly<Record<string, string>> = {
   equal: 'equal',
   weight: 'shares',
   percent: 'shares',
@@ -49,44 +47,79 @@ function picturedExpenses(state: ProjectionState): ReadonlySet<string> {
   return out;
 }
 
-/** Search data of one row of the expense list. */
+/** The members of each side of an expense, from its payer and share lines. */
+function peopleOf(
+  row: ExpenseRow,
+  data: ProjectionState['expenses'][string]['data'] | undefined,
+): QueryDoc['people'] {
+  const amounts = (lines: readonly { member_id: string; amount: number }[] = []) =>
+    new Map<string, number>(lines.map((l) => [l.member_id, l.amount]));
+  const paid = amounts(data?.payers);
+  const share = amounts(data?.shares);
+  const everyone = [...new Set([...paid.keys(), ...share.keys()])];
+  // Signed amounts, so a refund (all negative) turns owing and owed around.
+  const gap = (id: string) => (share.get(id) ?? 0) - (paid.get(id) ?? 0);
+  const nonZero = (lines: ReadonlyMap<string, number>) =>
+    new Set([...lines].filter(([, amount]) => amount !== 0).map(([id]) => id));
+  const payers = data === undefined ? new Set(row.payerIds) : nonZero(paid);
+  const sharers = nonZero(share);
+  return {
+    paid: payers,
+    with: sharers,
+    involved: new Set([...payers, ...sharers]),
+    owes: new Set(everyone.filter((id) => gap(id) > 0)),
+    owed: new Set(everyone.filter((id) => gap(id) < 0)),
+  };
+}
+
+/**
+ * Search data of one row: the words the row shows (name, category with its parent, payers,
+ * currency, marks), the note, the receipt lines and the members in the split, the totals, and
+ * what the filters read. A deleted or missing record gives what the row alone holds.
+ */
 export function queryDocOf(
   state: ProjectionState,
   row: ExpenseRow,
   pictured: ReadonlySet<string> = picturedExpenses(state),
 ): QueryDoc {
-  const base = searchDocOf(state, row);
   const data = state.expenses[row.id]?.data;
-  const paid = new Map<string, number>();
-  const share = new Map<string, number>();
-  for (const p of data?.payers ?? []) paid.set(p.member_id, p.amount);
-  for (const s of data?.shares ?? []) share.set(s.member_id, s.amount);
-  const everyone = new Set([...paid.keys(), ...share.keys()]);
-  const owing = new Set<string>();
-  const owed = new Set<string>();
-  for (const id of everyone) {
-    // Signed amounts, so a refund (all negative) turns owing and owed around.
-    const gap = (share.get(id) ?? 0) - (paid.get(id) ?? 0);
-    if (gap > 0) owing.add(id);
-    if (gap < 0) owed.add(id);
+  const people = peopleOf(row, data);
+  const marks: [boolean, string][] = [
+    [row.refund, t.common.refund],
+    [row.recurringBillId !== null, t.recurring.mark],
+    [row.openReceipt, t.receipt.openBadge],
+    [row.refunded === 'full', t.common.refunded],
+    [row.refunded === 'partial', t.refunds.tagPartial],
+  ];
+  const lines = data === undefined ? [] : [...data.payers, ...data.shares];
+  const lineNames = lines.filter((l) => l.amount !== 0).map((l) => memberName(state, l.member_id));
+  const names = new Set([...row.payerNames, ...lineNames]);
+  const items = (data?.items ?? []).map((i) => i.label);
+  const words = [row.title, row.category.label, row.currency];
+  words.push(...marks.filter(([on]) => on).map(([, mark]) => mark));
+  words.push(...(data?.note == null ? [] : [data.note]), ...items, ...names);
+
+  const totals = [{ minor: Math.abs(row.amount), exponent: exponentOf(row.currency) }];
+  if (row.currency !== row.baseCurrency) {
+    totals.push({ minor: Math.abs(row.baseAmount), exponent: exponentOf(row.baseCurrency) });
   }
-  const nonZero = (lines: ReadonlyMap<string, number>) =>
-    new Set([...lines].filter(([, amount]) => amount !== 0).map(([id]) => id));
-  return {
-    ...base,
-    categoryId: row.categoryId,
-    payers: data === undefined ? new Set(row.payerIds) : nonZero(paid),
-    sharers: nonZero(share),
-    owing,
-    owed,
-    items: foldText((data?.items ?? []).map((i) => i.label).join('\n')),
-    hasReceipt: pictured.has(row.id),
-    hasNote: data !== undefined && data.note !== null && data.note.trim() !== '',
-    split: data === undefined ? null : (SPLIT_TAB[data.split.method] ?? null),
-    currency: row.currency,
+  const flags = Object.entries({
+    receipt: pictured.has(row.id),
+    note: (data?.note ?? '').trim() !== '',
     recurring: row.recurringBillId !== null,
     pending: row.pending,
     refund: row.refund,
+  }).flatMap(([flag, on]) => (on ? [flag] : []));
+  const split = SPLIT_TAB[data?.split.method ?? ''];
+  return {
+    text: foldText(words.join('\n')),
+    date: row.date,
+    totals,
+    categoryId: row.categoryId,
+    people,
+    flags: new Set(split === undefined ? flags : [...flags, split]),
+    items: foldText(items.join('\n')),
+    currency: row.currency,
   };
 }
 
@@ -97,4 +130,83 @@ export function queryDocs(
 ): Map<string, QueryDoc> {
   const pictured = picturedExpenses(state);
   return new Map(rows.map((r) => [r.id, queryDocOf(state, r, pictured)]));
+}
+
+/** True when the expense meets the node. */
+function nodeMatches(doc: QueryDoc, node: QueryNode): boolean {
+  switch (node.kind) {
+    case 'text':
+      return doc.text.includes(node.text);
+    case 'filter':
+      return filterMatches(doc, node.filter);
+    case 'not':
+      return !nodeMatches(doc, node.child);
+    case 'or':
+      return node.children.some((child) => nodeMatches(doc, child));
+    default:
+      return node.children.every((child) => nodeMatches(doc, child));
+  }
+}
+
+/** A test for one row: true when its search data meets every term. No terms passes every row. */
+export function queryMatcher(
+  docs: ReadonlyMap<string, QueryDoc>,
+  parsed: ParsedQuery,
+): (row: ExpenseRow) => boolean {
+  if (parsed.terms.length === 0) return () => true;
+  return (row) => {
+    const doc = docs.get(row.id);
+    return doc !== undefined && parsed.terms.every((term) => nodeMatches(doc, term));
+  };
+}
+
+/**
+ * Handles of the members: the first name (`ines`), or the first name and the first letter of the
+ * next name when two share a first name (`ines.s`), or the whole name when that still clashes.
+ * Archived members keep a handle, so old expenses stay searchable.
+ */
+export function memberHandles(members: readonly { id: string; name: string }[]): QueryMember[] {
+  const words = members.map((m) =>
+    handleOf(m.name)
+      .split('-')
+      .filter((w) => w !== ''),
+  );
+  const count = (list: readonly string[], value: string) => list.filter((v) => v === value).length;
+  const first = words.map((w) => w[0] ?? '');
+  const second = words.map((w, i) => {
+    const name = first[i] ?? '';
+    const initial = w[1]?.[0];
+    return count(first, name) === 1 || initial === undefined ? name : `${name}.${initial}`;
+  });
+  return members.map((m, i) => {
+    const short = second[i] ?? '';
+    const handle = count(second, short) === 1 && short !== '' ? short : handleOf(m.name);
+    return { id: m.id, name: m.name, handle };
+  });
+}
+
+/** Categories with handles: the label (`eating-out`), or `parent.label` when two share it. */
+function categoryHandles(state: ProjectionState): QueryCategory[] {
+  const options = allCategoryOptions(state);
+  const labels = options.map((o) => handleOf(o.label));
+  const labelOf = new Map(options.map((o) => [o.id, o.label]));
+  return options.map((o, i) => {
+    const own = labels[i] ?? '';
+    const clash = labels.filter((l) => l === own).length > 1;
+    const parent = o.parentId === null ? undefined : labelOf.get(o.parentId);
+    const handle = clash && parent !== undefined ? `${handleOf(parent)}.${own}` : own;
+    return { id: o.id, label: o.label, parentId: o.parentId, handle };
+  });
+}
+
+/** What the search needs from the group: members, categories, today, who this device is. */
+export function queryContextOf(state: ProjectionState, meId: string, today: string): QueryContext {
+  const members = Object.values(state.members).map((m) => ({ id: m.id, name: m.data.name }));
+  return {
+    today,
+    meId,
+    members: memberHandles(members),
+    categories: categoryHandles(state),
+    currency: state.group?.data.base_currency ?? 'EUR',
+  };
 }

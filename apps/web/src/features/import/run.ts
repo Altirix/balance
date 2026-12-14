@@ -1,42 +1,47 @@
-import { applyPending, type ImportPlan } from '@balance/core';
+import {
+  applyPending,
+  closesOpenBatch,
+  type ImportPlan,
+  type ProjectionState,
+} from '@balance/core';
 import { ClientEvent } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
-import { getDb, type BalanceDb, type EventRow, type OutboxRow } from '../../db/schema';
+import { getDb, type BalanceDb, type EventRow } from '../../db/schema';
 import { buildEnvelope } from '../../group/envelope';
-import { loadOutbox, loadState, refreshPendingCount } from '../../group/local';
-import { saveEvent } from '../expenses/save';
+import { loadEvents, loadOutbox, loadState, refreshPendingCount } from '../../group/local';
 import {
-  defaultSyncRound,
-  defaultWait,
   ImportError,
   queueOutbox,
+  sendDeps,
   syncOutbox,
   type ImportDeps,
 } from '../export/run-import';
-import { countedPlanBytes } from './batch-bytes';
-import { checkImportCapacity, type ImportCapacity } from './capacity';
-import { clearJob, saveJob, type ImportJob } from './job';
+import { saveEvent } from '../expenses/save';
+import {
+  checkImportCapacity,
+  clearJob,
+  countedPlanBytes,
+  saveJob,
+  type ImportCapacity,
+  type ImportJob,
+} from './job';
 
 /** Reason code of a run that was stopped before it began, because the group has no room. */
 export const NO_ROOM_CODE = 'IMPORT_NO_ROOM';
 
-/** How a run ended. Only `done` means that the server accepted `import.committed`. */
-export type RunOutcome =
-  /** The commit event is accepted. The batch is in the group. */
-  | 'done'
-  /** The server refused an event for good. The commit event was never sent. */
-  | 'refused'
-  /** The run stopped (no connection, a server error, or a stall). Run it again to continue. */
-  | 'stalled';
+/**
+ * How a run ended. `done`: the server accepted `import.committed`, so the batch is in the group.
+ * `refused`: the server refused an event for good and the commit event was never sent.
+ * `stalled`: no connection, a server error, or a stall; run it again to continue.
+ */
+export type RunOutcome = 'done' | 'refused' | 'stalled';
 
-/** Result of one run or resume. */
+/** Result of one run or resume. Counts are events of the batch, the commit event included. */
 export interface RunResult {
   readonly outcome: RunOutcome;
-  /** Events of the batch, the commit event included, that the server accepted so far. */
+  /** Events that the server accepted so far. */
   readonly sent: number;
-  /** Events of the batch, the commit event included. */
   readonly total: number;
-  /** Events of the batch that the server refused. */
   readonly refused: number;
   /** Reason code that the server gave for the first refused event, or null. */
   readonly code: string | null;
@@ -45,8 +50,8 @@ export interface RunResult {
   readonly noRoom: ImportCapacity | null;
 }
 
-/** Calls that the import makes. Production values are the defaults; tests pass fakes. */
-export type RunDeps = Pick<ImportDeps, 'db' | 'syncRound' | 'wait'>;
+type RunDeps = Pick<ImportDeps, 'db' | 'syncRound' | 'wait'>;
+type Progress = (sent: number, total: number) => void;
 
 /** An import plan that has no events cannot be started. */
 export class NotReadyError extends Error {
@@ -56,94 +61,53 @@ export class NotReadyError extends Error {
   }
 }
 
-function resolve(deps: RunDeps) {
-  return {
-    db: deps.db ?? getDb(),
-    syncRound: deps.syncRound ?? defaultSyncRound,
-    wait: deps.wait ?? defaultWait,
-  };
-}
-
-/** What the outbox and the confirmed log say about a batch. */
-interface Inspection {
-  /** Events of the batch, the commit event not counted, that the server has. */
-  readonly confirmed: number;
-  /** Events that the server refused, or that left the outbox without reaching the log. */
-  readonly refused: number;
-  /** Events that still wait for a push. */
-  readonly waiting: number;
-  readonly commit: 'none' | 'queued' | 'confirmed' | 'refused';
-  /** Reason code of the first refused row, or null. */
-  readonly code: string | null;
-}
-
+/**
+ * Where an event of the batch is. `missing`: it left the outbox without reaching the log, so it
+ * was discarded and the batch is broken.
+ */
 type Place = 'confirmed' | 'refused' | 'waiting' | 'missing';
 
 /** Where each event of a batch is, from the outbox and the confirmed log. */
-async function inspect(db: BalanceDb, job: ImportJob): Promise<Inspection> {
-  const rows = new Map<string, OutboxRow>();
-  for (const row of await loadOutbox(job.groupId, db)) {
-    if (row.event.batch_id === job.batchId) rows.set(row.id, row);
-  }
+async function inspect(db: BalanceDb, job: ImportJob) {
+  const outbox = (await loadOutbox(job.groupId, db)).filter(
+    (row) => row.event.batch_id === job.batchId,
+  );
+  const rows = new Map(outbox.map((row) => [row.id, row]));
   const ids = [...job.eventIds, job.commit.id];
   const logged = await db.events.bulkGet(ids as EventRow['id'][]);
-  const placeOf = (index: number): Place => {
-    const id = ids[index] as string;
-    if (logged[index] !== undefined) return 'confirmed';
+  const places = ids.map((id, index): Place => {
     const row = rows.get(id);
+    if (logged[index] !== undefined || row?.state === 'confirmed') return 'confirmed';
     if (row === undefined) return 'missing';
-    if (row.state === 'confirmed') return 'confirmed';
     return row.state === 'rejected' ? 'refused' : 'waiting';
-  };
-  let confirmed = 0;
-  let refused = 0;
-  let waiting = 0;
-  let code: string | null = null;
-  for (const row of rows.values()) {
-    if (row.state === 'rejected' && code === null) code = row.error_code ?? row.error ?? null;
-  }
-  for (let index = 0; index < job.eventIds.length; index += 1) {
-    const place = placeOf(index);
-    if (place === 'confirmed') confirmed += 1;
-    // An event that left the outbox without reaching the log was discarded: the batch is broken.
-    else if (place === 'refused' || place === 'missing') refused += 1;
-    else waiting += 1;
-  }
-  const commit = placeOf(job.eventIds.length);
+  });
+  const commit = places.pop() as Place;
+  const count = (...wanted: Place[]) => places.filter((place) => wanted.includes(place)).length;
+  const codes = outbox
+    .filter((row) => row.state === 'rejected')
+    .map((row) => row.error_code ?? row.error ?? null);
   return {
-    confirmed,
-    refused,
-    waiting,
-    code,
-    commit:
-      commit === 'confirmed'
-        ? 'confirmed'
-        : commit === 'refused'
-          ? 'refused'
-          : commit === 'waiting'
-            ? 'queued'
-            : 'none',
+    confirmed: count('confirmed'),
+    refused: count('refused', 'missing'),
+    waiting: count('waiting'),
+    commit,
+    code: codes.find((code) => code !== null) ?? null,
   };
 }
 
 /**
- * Starts an import: keeps the job, then queues every event of the batch except the commit event,
- * in order, and continues with `continueImport`. The plan must be ready.
- *
- * The events go through the outbox like any other change, so the sync engine sends them in
- * pushes of at most `MAX_PUSH_EVENTS`. The commit event is queued last, and only when every other
- * event of the batch is on the server (`continueImport`).
+ * Starts an import: keeps the job, queues every event of the batch except the commit event, in
+ * order, and continues with `continueImport`. Stops with `noRoom` before anything is saved or
+ * sent when the import cannot fit in the group, as it would stop part way with 413.
  */
 export async function startImport(
   plan: ImportPlan,
-  onProgress: (sent: number, total: number) => void = () => {},
+  onProgress: Progress = () => {},
   deps: RunDeps = {},
 ): Promise<RunResult> {
-  const { db } = resolve(deps);
-  const commit = plan.events[plan.events.length - 1] as ClientEvent | undefined;
-  if (!plan.ready || commit === undefined || commit.type !== 'import.committed') {
-    throw new NotReadyError();
-  }
+  const { db } = sendDeps(deps);
+  const commit = plan.events.at(-1);
+  if (!plan.ready || commit?.type !== 'import.committed') throw new NotReadyError();
   const body = plan.events.slice(0, -1);
   const job: ImportJob = {
     groupId: commit.group_id,
@@ -154,18 +118,13 @@ export async function startImport(
     settlements: plan.counts.settlements,
     members: plan.counts.membersCreated,
   };
-  // Before anything is saved or sent: an import that cannot fit would stop part way with 413.
-  const capacity = await checkImportCapacity(
-    job.groupId,
-    plan.events.length,
-    db,
-    countedPlanBytes(plan),
-  );
+  const total = plan.events.length;
+  const capacity = await checkImportCapacity(job.groupId, total, db, countedPlanBytes(plan));
   if (!capacity.fits) {
     return {
       outcome: 'refused',
       sent: 0,
-      total: plan.events.length,
+      total,
       refused: 0,
       code: NO_ROOM_CODE,
       job,
@@ -174,7 +133,6 @@ export async function startImport(
   }
   await saveJob(job, db);
   await queueOutbox(db, job.groupId, body);
-  await refreshPendingCount(db);
   return continueImport(job, onProgress, deps);
 }
 
@@ -183,7 +141,6 @@ export async function startImport(
  * failure or a reload: the outbox keeps the events, the log shows which are on the server, and
  * every event keeps its ID, so the server skips what it has.
  *
- * Order, and what each step guarantees:
  * 1. Send every event of the batch except the commit event. If the server refuses one for good,
  *    stop with `refused`: the commit event is never sent, so the projection ignores the batch.
  * 2. Only then queue the commit event and send it.
@@ -191,30 +148,25 @@ export async function startImport(
  */
 export async function continueImport(
   job: ImportJob,
-  onProgress: (sent: number, total: number) => void = () => {},
+  onProgress: Progress = () => {},
   deps: RunDeps = {},
 ): Promise<RunResult> {
-  const resolved = resolve(deps);
-  const { db } = resolved;
+  const send = sendDeps(deps);
+  const { db } = send;
   const total = job.eventIds.length + 1;
-  const inBatch = (row: OutboxRow) => row.event.batch_id === job.batchId;
-  const result = async (outcome: RunOutcome): Promise<RunResult> => {
+  const finish = async (outcome: RunOutcome): Promise<RunResult> => {
     const seen = await inspect(db, job);
     const sent = seen.confirmed + (seen.commit === 'confirmed' ? 1 : 0);
+    const refused = seen.refused + (seen.commit === 'refused' ? 1 : 0);
     onProgress(sent, total);
-    return {
-      outcome,
-      sent,
-      total,
-      refused: seen.refused + (seen.commit === 'refused' ? 1 : 0),
-      code: seen.code,
-      job,
-      noRoom: null,
-    };
+    return { outcome, sent, total, refused, code: seen.code, job, noRoom: null };
   };
+  /** True when the rounds ran to the end, false when one failed or the engine stalled. */
   const pump = async (): Promise<boolean> => {
     try {
-      await syncOutbox(job.groupId, total, onProgress, resolved, inBatch);
+      await syncOutbox(job.groupId, { total, onProgress }, send, (row) => {
+        return row.event.batch_id === job.batchId;
+      });
       return true;
     } catch (error) {
       if (error instanceof ImportError) return false;
@@ -226,26 +178,66 @@ export async function continueImport(
   if (seen.waiting > 0) {
     const ran = await pump();
     seen = await inspect(db, job);
-    if (!ran && seen.waiting > 0) return result('stalled');
+    if (!ran && seen.waiting > 0) return finish('stalled');
   }
-  if (seen.refused > 0) return result('refused');
-  if (seen.waiting > 0) return result('stalled');
+  if (seen.refused > 0) return finish('refused');
+  if (seen.waiting > 0) return finish('stalled');
 
-  if (seen.commit === 'none') {
-    await queueOutbox(db, job.groupId, [job.commit]);
-    await refreshPendingCount(db);
-  }
+  if (seen.commit === 'missing') await queueOutbox(db, job.groupId, [job.commit]);
   if (seen.commit !== 'confirmed') {
     await pump();
     seen = await inspect(db, job);
-    if (seen.commit === 'refused') return result('refused');
-    if (seen.commit !== 'confirmed') return result('stalled');
+    if (seen.commit === 'refused') return finish('refused');
+    if (seen.commit !== 'confirmed') return finish('stalled');
   }
   await clearJob(job.groupId, db);
-  return result('done');
+  return finish('done');
 }
 
-/** True when the server holds at least one event of the batch, so an open batch exists there. */
+/**
+ * Queues a `batch.rolled_back` with base_version 0 for an open batch (staged events and no commit
+ * or rollback), which closes it for every member: the server lets any member do this. Returns
+ * false when the batch is not open any more.
+ */
+export async function closeOpenBatch(
+  groupId: string,
+  batchId: string,
+  memberId: string,
+  db: BalanceDb = getDb(),
+): Promise<boolean> {
+  const state = await loadState(groupId, db);
+  if (!closesOpenBatch(state, { type: 'batch.rolled_back', entity_id: batchId })) return false;
+  return rollBackBatch(groupId, batchId, memberId, db, state);
+}
+
+/** Saves a `batch.rolled_back` for the batch when the state accepts it. */
+async function rollBackBatch(
+  groupId: string,
+  batchId: string,
+  memberId: string,
+  db: BalanceDb,
+  known?: ProjectionState,
+): Promise<boolean> {
+  const [state, deviceId] = await Promise.all([known ?? loadState(groupId, db), getDeviceId(db)]);
+  const event = ClientEvent.parse({
+    ...buildEnvelope({ groupId, deviceId, authorMemberId: memberId }, batchId, 0),
+    type: 'batch.rolled_back',
+    entity_type: 'batch',
+    payload: { target_batch_id: batchId },
+  });
+  if (applyPending(state, [event]).failed.length > 0) return false;
+  await saveEvent(event, db);
+  await refreshPendingCount(db);
+  return true;
+}
+
+/**
+ * Cancels an import that cannot finish: the rows of the batch that wait or were refused leave the
+ * outbox, and the job is forgotten. The commit event is never sent, so the projection ignores the
+ * events that the server already has. They would still count as an open batch, of which a group
+ * holds only a few, so with `who` a `batch.rolled_back` closes the batch, as a best effort.
+ */
+/** True when the server holds at least one event of the batch, so a batch exists there. */
 async function serverHoldsBatch(db: BalanceDb, job: ImportJob): Promise<boolean> {
   const logged = await db.events.bulkGet(job.eventIds as EventRow['id'][]);
   if (logged.some((row) => row !== undefined)) return true;
@@ -254,41 +246,68 @@ async function serverHoldsBatch(db: BalanceDb, job: ImportJob): Promise<boolean>
   );
 }
 
-/**
- * Cancels an import that cannot finish. The rows of the batch that wait or were refused leave the
- * outbox, and the job is forgotten. The commit event is never sent, so the projection ignores
- * the events that the server already has. They would still count as an open batch, and a group
- * holds only a few of those, so a `batch.rolled_back` is queued to close the batch. That event is
- * best effort: if it does not fit the state, the cancel still succeeds.
- */
 export async function discardImport(
   job: ImportJob,
   who: { memberId: string } | null = null,
   deps: RunDeps = {},
 ): Promise<void> {
-  const { db } = resolve(deps);
-  const ids = (await loadOutbox(job.groupId, db))
-    .filter((row) => row.event.batch_id === job.batchId && row.state !== 'confirmed')
-    .map((row) => row.id);
-  await db.outbox.bulkDelete(ids);
+  const { db } = sendDeps(deps);
+  const unsent = (await loadOutbox(job.groupId, db)).filter(
+    (row) => row.event.batch_id === job.batchId && row.state !== 'confirmed',
+  );
+  await db.outbox.bulkDelete(unsent.map((row) => row.id));
   if (who !== null && (await serverHoldsBatch(db, job))) {
-    try {
-      const [state, deviceId] = await Promise.all([loadState(job.groupId, db), getDeviceId(db)]);
-      const event = ClientEvent.parse({
-        ...buildEnvelope(
-          { groupId: job.groupId, deviceId, authorMemberId: who.memberId },
-          job.batchId,
-          0,
-        ),
-        type: 'batch.rolled_back',
-        entity_type: 'batch',
-        payload: { target_batch_id: job.batchId },
-      });
-      if (applyPending(state, [event]).failed.length === 0) await saveEvent(event, db);
-    } catch {
-      // Closing the batch is a courtesy to the server quota. The cancel does not depend on it.
-    }
+    // Closing the batch is a courtesy to the server quota. The cancel does not depend on it.
+    await rollBackBatch(job.groupId, job.batchId, who.memberId, db).catch(() => false);
   }
   await clearJob(job.groupId, db);
   await refreshPendingCount(db);
+}
+
+/** An import batch of the group that has events and no commit and no rollback. */
+export interface OpenBatch {
+  readonly batchId: string;
+  /** Member who sent the first event of the batch, or null when unknown. */
+  readonly authorMemberId: string | null;
+  /** Time of the first event of the batch (`client_ts`), or null when unknown. */
+  readonly startedAt: string | null;
+  readonly events: number;
+}
+
+/** Open batches that another device started, oldest first. */
+export function foreignOpenBatches(
+  state: ProjectionState,
+  deviceId: string,
+  startedAt: ReadonlyMap<string, string> = new Map(),
+): OpenBatch[] {
+  const found: OpenBatch[] = [];
+  for (const [batchId, staged] of Object.entries(state.stagedBatches)) {
+    const first = staged[0];
+    if (first === undefined || state.batches[batchId] !== undefined) continue;
+    if (first.device_id === deviceId) continue;
+    found.push({
+      batchId,
+      authorMemberId: first.author_member_id,
+      startedAt: startedAt.get(batchId) ?? null,
+      events: staged.length,
+    });
+  }
+  return found.sort((a, b) => (a.startedAt ?? '').localeCompare(b.startedAt ?? ''));
+}
+
+/** Open batches of other devices, with the time of each first event read from the log. */
+export async function loadForeignOpenBatches(
+  groupId: string,
+  state: ProjectionState,
+  deviceId: string,
+  db: BalanceDb = getDb(),
+): Promise<OpenBatch[]> {
+  if (Object.keys(state.stagedBatches).length === 0) return [];
+  const startedAt = new Map<string, string>();
+  for (const row of await loadEvents(groupId, db)) {
+    if (row.batch_id !== null && !startedAt.has(row.batch_id)) {
+      startedAt.set(row.batch_id, row.client_ts);
+    }
+  }
+  return foreignOpenBatches(state, deviceId, startedAt);
 }

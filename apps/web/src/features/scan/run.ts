@@ -142,123 +142,116 @@ async function prepareOrNull(
   }
 }
 
+/** Ends a run early with this outcome. Thrown by a step, caught by `runScan`. */
+class RunEnd {
+  constructor(readonly outcome: ScanOutcome) {}
+}
+
+const fail = (failure: ScanFailure): never => {
+  throw new RunEnd({ kind: 'failed', failure });
+};
+
+/** Runs one step. An abort is thrown on to the runner; any other error ends the run. */
+async function step<T>(
+  signal: AbortSignal,
+  work: () => Promise<T>,
+  failure: (error: unknown) => ScanFailure,
+): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (isAbort(error) || signal.aborted) throw error;
+    return fail(failure(error));
+  }
+}
+
 /**
  * One scan from picked files to a draft: resize, `POST` the photos (one raw image, or one
- * multipart form), then read the job every `SCAN_POLL_INTERVAL_MS` until it is done or failed. The caller aborts the signal to cancel: the run then ends as `cancelled`. A finished
- * job answers once, so the caller must keep the draft it gets. Never throws.
+ * multipart form), then read the job every `SCAN_POLL_INTERVAL_MS` until it is done or failed.
+ * The caller aborts the signal to cancel: the run then ends as `cancelled`. A finished job answers
+ * once, so the caller must keep the draft it gets. Never throws.
  */
 export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Promise<ScanOutcome> {
-  const { signal, limits } = input;
-  if (input.files.length < 1 || input.files.length > scanMaxPhotos(limits)) {
-    return failedWith({ kind: 'too_many_photos' });
-  }
-  const ctx: RunContext = { input, deps };
+  const { signal, limits, files } = input;
+  // Several photos that are too big together get their own words.
+  const sized = (failure: ScanFailure): ScanFailure =>
+    files.length > 1 && failure.kind === 'too_large' ? { kind: 'photos_too_large' } : failure;
+  const apiFailure = (error: unknown) => failureFromApiError(error, limits.scans_per_group_per_day);
   try {
+    if (files.length < 1 || files.length > scanMaxPhotos(limits)) {
+      return { kind: 'failed', failure: { kind: 'too_many_photos' } };
+    }
     input.onStage('preparing');
-    const prepared = await prepareStep(ctx);
-    if ('kind' in prepared) return prepared;
+    const { uploads, shrunk } = await step(
+      signal,
+      () => sentImages(files, limits, deps.prepare),
+      (error) =>
+        sized(error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' }),
+    );
     if (signal.aborted) return { kind: 'cancelled' };
-
     input.onStage('uploading');
-    const jobId = await uploadStep(ctx, prepared.uploads);
-    if (typeof jobId !== 'string') return jobId;
-    input.onStage('queued');
-    return await pollStep(ctx, jobId, prepared.shrunk);
-  } catch (error) {
-    if (isAbort(error) || signal.aborted) return { kind: 'cancelled' };
-    return failedWith({ kind: 'unknown' });
-  }
-}
-
-interface RunContext {
-  input: ScanRunInput;
-  deps: ScanRunDeps;
-}
-
-const failedWith = (failure: ScanFailure): ScanOutcome => ({ kind: 'failed', failure });
-
-/** Several photos: too big together gets its own words, one photo cannot be shrunk away. */
-function failedForSize(ctx: RunContext, failure: ScanFailure): ScanOutcome {
-  const many = ctx.input.files.length > 1;
-  return failedWith(many && failure.kind === 'too_large' ? { kind: 'photos_too_large' } : failure);
-}
-
-const apiFailure = (ctx: RunContext, error: unknown): ScanFailure =>
-  failureFromApiError(error, ctx.input.limits.scans_per_group_per_day);
-
-async function prepareStep(
-  ctx: RunContext,
-): Promise<{ uploads: SentImage[]; shrunk: boolean } | ScanOutcome> {
-  try {
-    return await sentImages(ctx.input.files, ctx.input.limits, ctx.deps.prepare);
-  } catch (error) {
-    if (ctx.input.signal.aborted) return { kind: 'cancelled' };
-    const failure = error instanceof ImageError ? failureFromImageError(error) : null;
-    return failedForSize(ctx, failure ?? { kind: 'not_image' });
-  }
-}
-
-/** Send the photos: one raw image, or one multipart form. Returns the job ID. */
-async function uploadStep(ctx: RunContext, uploads: SentImage[]): Promise<string | ScanOutcome> {
-  const { input } = ctx;
-  const start = ctx.deps.start ?? startScan;
-  try {
     const body = uploads.length === 1 ? (uploads[0] as SentImage) : uploads;
-    return (await start(input.groupId, input.auth, body, input.signal)).job_id;
+    const start = deps.start ?? startScan;
+    const started = await step(
+      signal,
+      () => start(input.groupId, input.auth, body, signal),
+      (error) => sized(apiFailure(error)),
+    );
+    input.onStage('queued');
+    const job = await pollJob(input, deps, started.job_id, apiFailure);
+    if (job.status === 'failed') return { kind: 'failed', failure: failureFromReason(job.reason) };
+    // A draft with no lines is not a receipt.
+    if (job.draft.items.length === 0) return { kind: 'failed', failure: { kind: 'not_receipt' } };
+    return { kind: 'done', draft: job.draft, warnings: job.warnings, shrunk };
   } catch (error) {
-    if (isAbort(error) || input.signal.aborted) return { kind: 'cancelled' };
-    return failedForSize(ctx, apiFailure(ctx, error));
-  }
-}
-
-/** Read the job every `SCAN_POLL_INTERVAL_MS` until it is done or failed, or the run gives up. */
-async function pollStep(ctx: RunContext, jobId: string, shrunk: boolean): Promise<ScanOutcome> {
-  const { input } = ctx;
-  const sleep = ctx.deps.sleep ?? abortableSleep;
-  const now = ctx.deps.now ?? (() => Date.now());
-  const deadline = now() + SCAN_POLL_GIVE_UP_MS;
-  let silent = 0;
-  for (;;) {
-    await sleep(SCAN_POLL_INTERVAL_MS, input.signal);
-    if (now() > deadline) return failedWith({ kind: 'timeout' });
-    const job = await readStep(ctx, jobId);
-    if (job === 'silent') {
-      silent += 1;
-      if (silent >= SCAN_POLL_MAX_NETWORK_FAILURES) return failedWith({ kind: 'offline' });
-      continue;
-    }
-    if ('kind' in job) return job;
-    silent = 0;
-    if (job.status === 'queued' || job.status === 'running') {
-      input.onStage(job.status);
-      continue;
-    }
-    return jobOutcome(job, shrunk);
+    if (error instanceof RunEnd) return error.outcome;
+    if (isAbort(error) || signal.aborted) return { kind: 'cancelled' };
+    return { kind: 'failed', failure: { kind: 'unknown' } };
   }
 }
 
 type Job = Awaited<ReturnType<typeof readScanJob>>;
 
-/** One read of the job: the job, `silent` when offline, or how the run ends. */
-async function readStep(ctx: RunContext, jobId: string): Promise<Job | 'silent' | ScanOutcome> {
-  const { input } = ctx;
-  const read = ctx.deps.read ?? readScanJob;
+/** One read of the job: the job, or `silent` when there was no answer (offline). */
+async function readOnce(
+  input: ScanRunInput,
+  read: typeof readScanJob,
+  jobId: string,
+  apiFailure: (error: unknown) => ScanFailure,
+): Promise<Job | 'silent'> {
   try {
     return await read(input.groupId, input.auth, jobId, input.signal);
   } catch (error) {
-    if (isAbort(error) || input.signal.aborted) return { kind: 'cancelled' };
+    if (isAbort(error) || input.signal.aborted) throw error;
     if (error instanceof ApiError && error.kind === 'network') return 'silent';
-    // The job is gone: the server restarted, or the answer was already read once.
-    if (error instanceof ApiError && error.status === 404) {
-      return failedWith({ kind: 'runtime_unavailable' });
-    }
-    return failedWith(apiFailure(ctx, error));
+    // A job that is gone: the server restarted, or the answer was already read once.
+    const gone = error instanceof ApiError && error.status === 404;
+    return fail(gone ? { kind: 'runtime_unavailable' } : apiFailure(error));
   }
 }
 
-/** A finished job: its draft, or why it failed. A draft with no lines is not a receipt. */
-function jobOutcome(job: Job & { status: 'done' | 'failed' }, shrunk: boolean): ScanOutcome {
-  if (job.status === 'failed') return failedWith(failureFromReason(job.reason));
-  if (job.draft.items.length === 0) return failedWith({ kind: 'not_receipt' });
-  return { kind: 'done', draft: job.draft, warnings: job.warnings, shrunk };
+/**
+ * Reads the job every `SCAN_POLL_INTERVAL_MS` until it is done or failed. Gives up after
+ * `SCAN_POLL_GIVE_UP_MS`, or after `SCAN_POLL_MAX_NETWORK_FAILURES` reads in a row with no answer.
+ */
+async function pollJob(
+  input: ScanRunInput,
+  deps: ScanRunDeps,
+  jobId: string,
+  apiFailure: (error: unknown) => ScanFailure,
+): Promise<Job & { status: 'done' | 'failed' }> {
+  const sleep = deps.sleep ?? abortableSleep;
+  const now = deps.now ?? (() => Date.now());
+  const deadline = now() + SCAN_POLL_GIVE_UP_MS;
+  let silent = 0;
+  for (;;) {
+    await sleep(SCAN_POLL_INTERVAL_MS, input.signal);
+    if (now() > deadline) fail({ kind: 'timeout' });
+    const job = await readOnce(input, deps.read ?? readScanJob, jobId, apiFailure);
+    silent = job === 'silent' ? silent + 1 : 0;
+    if (silent >= SCAN_POLL_MAX_NETWORK_FAILURES) fail({ kind: 'offline' });
+    if (job === 'silent') continue;
+    if (job.status === 'done' || job.status === 'failed') return job;
+    input.onStage(job.status);
+  }
 }

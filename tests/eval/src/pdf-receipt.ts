@@ -134,7 +134,7 @@ async function readParts(
         digitalWidth: width,
       },
     );
-    reads.push({ read: out.kind === 'cancelled' ? null : out });
+    reads.push({ read: out.kind === 'ok' || out.kind === 'bad' ? out : null });
   }
   report(label, reads, pieces, quiet);
 }
@@ -184,7 +184,7 @@ function report(
   if (draft.savings_minor !== null && draft.savings_minor !== undefined)
     console.log(`savings ${money(draft.savings_minor)}`);
   console.log(
-    `warnings: ${done.warnings.map((w) => w.code).join(', ') || 'none'}; notes: ${done.merge.messages.length}`,
+    `warnings: ${done.warnings.map((w) => w.code).join(', ') || 'none'}; notes: ${done.merge?.messages.length ?? 0}`,
   );
 }
 

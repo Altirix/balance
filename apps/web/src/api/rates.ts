@@ -1,6 +1,5 @@
 import { RatesResponse } from '@balance/schema';
-import { API_BASE_URL, API_PREFIX } from '../config';
-import { ApiError } from './client';
+import { apiFetch, ApiError, invalidResponse, readJson } from './client';
 
 /**
  * Provider rates for a date range, as the rate cache stores them: `days[date][quote]` is `quote`
@@ -19,29 +18,20 @@ export type FetchRates = (
 ) => Promise<RatesRange>;
 
 /**
- * `GET /v1/rates?from=&to=`: public provider rates from the server's cache (02 Architecture,
- * 06 Privacy). It sends no group token and no group or device information. The range must respect
- * `MAX_RATES_RANGE_DAYS`. Throws `ApiError` (`network`, `http`, or `response` for a reply that
- * fails `RatesResponse`).
+ * `GET /v1/rates?from=&to=`: public provider rates from the server's cache (06 Privacy). It sends
+ * no group token, no account session, and no group or device information. The range must respect
+ * `MAX_RATES_RANGE_DAYS`.
  */
 export const fetchRates: FetchRates = async (range, signal) => {
   const query = new URLSearchParams({ from: range.from, to: range.to });
-  const init: RequestInit = { method: 'GET', headers: { Accept: 'application/json' } };
-  if (signal) init.signal = signal;
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${API_PREFIX}/rates?${query}`, init);
-  } catch {
-    throw new ApiError('network', 0, 'network');
-  }
-  let json: unknown;
-  try {
-    json = await response.json();
-  } catch {
-    json = undefined;
-  }
+  const response = await apiFetch(`/rates?${query}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    auth: null,
+    ...(signal ? { signal } : {}),
+  });
+  const json = await readJson(response);
   if (!response.ok) throw new ApiError('http', response.status, 'rates_unavailable');
-  const parsed = RatesResponse.safeParse(json);
-  if (!parsed.success) throw new ApiError('response', response.status, 'invalid_response');
-  return { base: parsed.data.base, days: parsed.data.rates };
+  const reply = RatesResponse.safeParse(json).data ?? invalidResponse(response.status);
+  return { base: reply.base, days: reply.rates };
 };

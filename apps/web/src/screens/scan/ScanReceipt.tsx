@@ -26,11 +26,9 @@ import {
   type Reading,
   type Readings,
 } from '../../features/scan/compare';
-import { readOnTheServer, readOnThisDevice } from '../../features/scan/compare-run';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
 import { deviceReader } from '../../features/scan/ocr/device';
 import { useReaderState } from '../../features/scan/ocr/device';
-import { runOnDevice, type DeviceStage } from '../../features/scan/ocr/run';
 import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
 import {
   addPhotos,
@@ -40,9 +38,10 @@ import {
   withRead,
   type PhotoList,
 } from '../../features/scan/stitch/photos';
-import { runStitch, type StitchPieces } from '../../features/scan/stitch/run';
+import { runOnePhoto, runStitch } from '../../features/scan/stitch/run';
+import type { StitchPieces } from '../../features/scan/stitch/draft';
 import { isPdfFile, planPicked } from '../../features/scan/pdf/run';
-import type { PreparedPhoto } from '../../features/scan/stitch/read-page';
+import type { DeviceStage, PreparedPhoto } from '../../features/scan/stitch/read-page';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import { t } from '../../i18n';
 import { runScan, scanMaxPhotos, type ScanLimits, type ScanStage } from '../../features/scan/run';
@@ -173,20 +172,35 @@ interface SideInput {
 }
 
 /** One reading of a compare: on this device, or on the server with the photos it takes. */
-function readSide(path: ScanMode, input: SideInput) {
+async function readSide(path: ScanMode, input: SideInput) {
   const { files, signal } = input;
+  const key = filesKey(files);
   if (path === 'device') {
-    return readOnThisDevice({
-      files,
-      ...(input.photos === null ? {} : { photos: input.photos }),
-      currency: input.currency,
-      signal,
-      onStage: (stage, share, at) => input.onProgress({ stage, share, photo: at }),
-      onPrepared: input.onPrepared,
-    });
+    const [only] = files;
+    const photos = input.photos ?? addPhotos(emptyPhotoList, files, SCAN_MAX_PHOTOS).list.photos;
+    const out =
+      files.length === 1 && only !== undefined
+        ? await runOnePhoto({
+            file: only,
+            currency: input.currency,
+            signal,
+            onStage: (stage, share) => input.onProgress({ stage, share, photo: null }),
+            onPrepared: (picture) => input.onPrepared(only, picture),
+          })
+        : await runStitch({
+            photos,
+            currency: input.currency,
+            signal,
+            onStage: (stage, share, at) => input.onProgress({ stage, share, photo: at }),
+            onPrepared: (id, picture) => {
+              const photo = photos.find((p) => p.id === id);
+              if (photo !== undefined) input.onPrepared(photo.file, picture);
+            },
+          });
+    return out.kind === 'done' ? { kind: out.kind, reading: { ...out, key }, shrunk: false } : out;
   }
   const sent = files.slice(0, input.serverMax);
-  return readOnTheServer({
+  const out = await runScan({
     files: sent,
     groupId: input.groupId,
     auth: input.auth,
@@ -194,6 +208,9 @@ function readSide(path: ScanMode, input: SideInput) {
     signal,
     onStage: (stage) => input.onProgress({ stage, photos: sent.length }),
   });
+  if (out.kind !== 'done') return out;
+  const reading: Reading = { ...out, key: filesKey(sent), serverPhotos: sent.length };
+  return { kind: out.kind, reading, shrunk: out.shrunk === true };
 }
 
 /** Never silent: say when photos were left out of the server reading or made smaller. */
@@ -332,7 +349,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
 
   const finish = (controller: AbortController, file: File, path: ScanMode) => {
     return (
-      outcome: Awaited<ReturnType<typeof runScan>> | Awaited<ReturnType<typeof runOnDevice>>,
+      outcome: Awaited<ReturnType<typeof runScan>> | Awaited<ReturnType<typeof runOnePhoto>>,
     ) => {
       if (abort.current !== controller) return;
       abort.current = null;
@@ -375,7 +392,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       }).then(finish(controller, file, path));
       return;
     }
-    void runOnDevice({
+    void runOnePhoto({
       file,
       currency: ctx.currency,
       signal: controller.signal,

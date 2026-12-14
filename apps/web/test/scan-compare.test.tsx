@@ -8,8 +8,7 @@ import { routes } from '../src/app/routes';
 import { getScanStatus } from '../src/api/scan';
 import { prepareImage } from '../src/features/attachments/image';
 import { saveReviewDraft } from '../src/features/scan/draft-store';
-import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
-import { runStitch } from '../src/features/scan/stitch/run';
+import { runOnePhoto, type StitchOutcome, runStitch } from '../src/features/scan/stitch/run';
 import { reviewFromScan } from '../src/features/scan/review';
 import { runScan, type ScanLimits, type ScanOutcome } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
@@ -35,12 +34,9 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
   prepareImage: vi.fn(),
 }));
-vi.mock('../src/features/scan/ocr/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/ocr/run')>()),
-  runOnDevice: vi.fn(),
-}));
 vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
+  runOnePhoto: vi.fn(),
   runStitch: vi.fn(),
 }));
 vi.mock('../src/features/scan/run', async (importOriginal) => ({
@@ -53,7 +49,7 @@ const r = s.review;
 const c = s.compare;
 const status = vi.mocked(getScanStatus);
 const scan = vi.mocked(runScan);
-const device = vi.mocked(runOnDevice);
+const device = vi.mocked(runOnePhoto);
 
 const BASE: ScanLimits = {
   enabled: true,
@@ -102,7 +98,7 @@ function renderScan() {
 }
 
 const photo = (name = 'receipt.jpg') => new File([name], name, { type: 'image/jpeg' });
-const deviceDone = (draft: ScanDraft = DEVICE): DeviceOutcome => ({
+const deviceDone = (draft: ScanDraft = DEVICE): StitchOutcome => ({
   kind: 'done',
   draft,
   warnings: [],

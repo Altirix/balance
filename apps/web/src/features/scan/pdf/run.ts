@@ -1,7 +1,7 @@
 import type { ScanFailure } from '../failure';
 import { decodeWithCanvas, type PreparedPhoto } from '../stitch/read-page';
 import type { PhotoList, PhotoRead } from '../stitch/photos';
-import type { StitchPieces } from '../stitch/run';
+import type { StitchPieces } from '../stitch/draft';
 import { rgbaPng } from '../canvas';
 import { browserPdf } from './lib';
 import { readPdf, type PdfDeps } from './read';

@@ -1,10 +1,9 @@
 import {
   ApiError,
+  classifyError,
+  type ErrorTable,
   getGroup,
-  removeGroupPin,
-  rotateGroupLink,
-  setGroupPin,
-  unlockGroup,
+  securityCall,
   type GroupAuth,
 } from '../api/client';
 import { PENDING_GRANT_KEY, PENDING_GROUP_KEY, PENDING_TOKEN_KEY } from '../app/link-token';
@@ -12,11 +11,13 @@ import { ACTIVE_GROUP_KEY, getDeviceId } from '../db/identity';
 import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
 import { IMPORT_JOB_KEY_PREFIX } from '../features/import/constants';
 import { clearReviewDraft } from '../features/scan/draft-store';
-import { LOCK_NAME_PREFIX } from '../sync/constants';
-import { countWaiting } from '../sync/outbox';
-import { rateRefusedKey } from '../sync/outbox';
-import { RATE_NOTICE_KEY_PREFIX } from '../sync/rate-notice';
+import {
+  LOCK_NAME_PREFIX,
+  RATE_NOTICE_KEY_PREFIX,
+  RATE_REFUSED_KEY_PREFIX,
+} from '../sync/constants';
 import { NEXT_CALL_WINDOW_MS } from './constants';
+import { groupRange } from './local';
 import { newGroupToken } from './token';
 
 /**
@@ -48,49 +49,28 @@ export type SecurityOutcome =
   /** Any other refusal. */
   | { kind: 'failed' };
 
-function credsOf(row: Pick<GroupRow, 'token' | 'grant'>): GroupAuth {
-  return { token: row.token, grant: row.grant ?? null };
+type FailureKind = Exclude<SecurityOutcome['kind'], 'done'>;
+
+/** API errors in the order they are checked, and what the UI says for each. */
+const FAILURES = [
+  [(e) => e.kind === 'network' || (e.kind === 'http' && e.status >= 500), 'unreachable'],
+  [(e) => e.isPinIncorrect, 'incorrect'],
+  [(e) => e.isPinRequired, 'pin-required'],
+  [(e) => e.status === 429, 'too-many'],
+  [(e) => e.status === 401, 'link-invalid'],
+] as const satisfies ErrorTable<FailureKind>;
+
+function outcomeOf(error: unknown): { kind: FailureKind } {
+  if (!(error instanceof ApiError)) throw error;
+  return { kind: classifyError(error, FAILURES, 'failed') };
 }
 
-function outcomeOf(error: unknown): SecurityOutcome {
-  if (!(error instanceof ApiError)) throw error;
-  if (error.kind === 'network' || (error.kind === 'http' && error.status >= 500)) {
-    return { kind: 'unreachable' };
-  }
-  if (error.isPinIncorrect) return { kind: 'incorrect' };
-  if (error.isPinRequired) return { kind: 'pin-required' };
-  if (error.status === 429) return { kind: 'too-many' };
-  if (error.status === 401) return { kind: 'link-invalid' };
-  return { kind: 'failed' };
-}
+const NO_NEXT_PAIR = { next_token: null, next_grant: null, next_call_until: null };
 
 async function requireGroup(db: BalanceDb, groupId: string): Promise<GroupRow> {
   const row = await db.groups.get(groupId);
   if (row === undefined) throw new Error('Unknown group');
   return row;
-}
-
-/** `next_call_until` for a call that starts now. */
-function callWindow(): number {
-  return Date.now() + NEXT_CALL_WINDOW_MS;
-}
-
-/**
- * Records that the server answered the call which sent `nextGrant`. Only from then on may a
- * refusal of the saved pair drop it. After no answer (network error) the server may still be at
- * work, so the window stays until it runs out. A newer call (another tab) keeps its own window.
- */
-async function callFinished(
-  db: BalanceDb,
-  groupId: string,
-  nextGrant: string,
-  error: unknown,
-): Promise<void> {
-  if (!(error instanceof ApiError) || error.kind === 'network') return;
-  await db.transaction('rw', db.groups, async () => {
-    const row = await db.groups.get(groupId);
-    if (row?.next_grant === nextGrant) await db.groups.update(groupId, { next_call_until: null });
-  });
 }
 
 /** True when the server accepts these credentials. Null when that cannot be known now. */
@@ -99,9 +79,8 @@ async function accepted(groupId: string, auth: GroupAuth): Promise<boolean | nul
     await getGroup(groupId, auth);
     return true;
   } catch (error) {
-    if (error instanceof ApiError && error.kind === 'http' && error.status < 500) return false;
-    if (error instanceof ApiError) return null;
-    throw error;
+    if (!(error instanceof ApiError)) throw error;
+    return error.kind === 'http' && error.status < 500 ? false : null;
   }
 }
 
@@ -118,52 +97,36 @@ export type RecoverResult =
 
 /**
  * Settles a rotation or PIN change whose answer this device never got. Tries the saved new pair
- * (`next_token`, `next_grant`) against the server. When it works, it becomes the pair of this
- * device. When the server refuses it, it is dropped, but only when the check was sent after the
- * call that sent the pair finished (R8); else the pair is kept and the result is `unknown`. The
- * current pair is never dropped here.
+ * against the server. When it works, it becomes the pair of this device. When the server refuses
+ * it, it is dropped, but only when the check was sent after the call that sent the pair finished
+ * (R8); else the pair is kept and the result is `unknown`. The current pair is never dropped.
  */
 export async function recoverCredentials(
   groupId: string,
   db: BalanceDb = getDb(),
 ): Promise<RecoverResult> {
   const row = await db.groups.get(groupId);
-  if (row === undefined) return 'none';
-  const nextToken = row.next_token ?? null;
-  const nextGrant = row.next_grant ?? null;
-  if (nextToken === null && nextGrant === null) return 'none';
+  const next = { token: row?.next_token ?? null, grant: row?.next_grant ?? null };
+  if (row === undefined || (next.token === null && next.grant === null)) return 'none';
   // Read before the check is sent: a call still under way may commit after this check.
   const callMayRun = (row.next_call_until ?? 0) > Date.now();
   const ok = await accepted(groupId, {
-    token: nextToken ?? row.token,
-    grant: nextGrant ?? row.grant ?? null,
+    token: next.token ?? row.token,
+    grant: next.grant ?? row.grant ?? null,
   });
   if (ok === null || (!ok && callMayRun)) return 'unknown';
   await db.transaction('rw', db.groups, async () => {
     const current = await db.groups.get(groupId);
     // Another tab settled it first.
-    if (current === undefined) return;
-    if (current.next_token !== row.next_token || current.next_grant !== row.next_grant) return;
-    await db.groups.update(
-      groupId,
-      ok
-        ? {
-            token: nextToken ?? current.token,
-            grant: nextGrant ?? current.grant ?? null,
-            next_token: null,
-            next_grant: null,
-            next_call_until: null,
-          }
-        : { next_token: null, next_grant: null, next_call_until: null },
-    );
+    const same = current?.next_token === row.next_token && current?.next_grant === row.next_grant;
+    if (current === undefined || !same) return;
+    const promoted = {
+      token: next.token ?? current.token,
+      grant: next.grant ?? current.grant ?? null,
+    };
+    await db.groups.update(groupId, ok ? { ...promoted, ...NO_NEXT_PAIR } : NO_NEXT_PAIR);
   });
   return ok ? 'promoted' : 'dropped';
-}
-
-/** Settles any waiting pair first. Returns an outcome to stop with, or null to go on. */
-async function settleFirst(groupId: string, db: BalanceDb): Promise<SecurityOutcome | null> {
-  const result = await recoverCredentials(groupId, db);
-  return result === 'unknown' ? { kind: 'unreachable' } : null;
 }
 
 /** Reads `pin_set` from the server and keeps it on the group row. Quiet on any failure. */
@@ -174,76 +137,103 @@ export async function refreshPinState(
   const row = await db.groups.get(groupId);
   if (row === undefined) return undefined;
   try {
-    const info = await getGroup(groupId, credsOf(row));
-    await db.groups.update(groupId, { pin_set: info.pin_set });
-    return info.pin_set;
+    const { pin_set } = await getGroup(groupId, row);
+    await db.groups.update(groupId, { pin_set });
+    return pin_set;
   } catch {
     return row.pin_set;
   }
 }
 
+/** One change that sends a secret made on this device: a new link, or a new PIN. */
+interface SecretChange {
+  /** The new secrets, saved before the call. */
+  next: { next_token?: string; next_grant: string };
+  send: (row: GroupRow, deviceId: string) => Promise<{ pinSet: boolean }>;
+  /** The group row after the server took the change. */
+  applied: (pinSet: boolean) => Partial<GroupRow>;
+  /** Refusals that may mean an earlier try of this change went through. */
+  maybeDone: readonly FailureKind[];
+  /** `pin_set` after an earlier try turned out to have gone through. */
+  pinSetAfterRecovery: () => Promise<boolean>;
+}
+
 /**
- * "Get a new link" (D26). Makes the new token here, saves it, then asks the server to swap it in.
- * The old link stops working at once for every device. This device moves to the new token with
- * its outbox untouched; when the group has a PIN it keeps a new grant and stays unlocked.
- * Safe to call again after a lost answer: the token saved by the earlier try is settled first.
- * When the server took it, that is the result; when not, it is dropped and a new try starts.
+ * Saves the new secrets with the call window, sends the change, and keeps the new secrets when
+ * the server took them. After a refusal that may come from an earlier lost try, the saved pair is
+ * settled; after any other refusal it is dropped. After no answer it stays for later.
+ */
+async function changeSecret(
+  groupId: string,
+  db: BalanceDb,
+  change: SecretChange,
+): Promise<SecurityOutcome> {
+  const deviceId = await getDeviceId(db);
+  const row = await requireGroup(db, groupId);
+  const until = Date.now() + NEXT_CALL_WINDOW_MS;
+  await db.groups.update(groupId, { ...change.next, next_call_until: until });
+  const clearNext = {
+    next_grant: null,
+    next_call_until: null,
+    ...(change.next.next_token === undefined ? {} : { next_token: null }),
+  };
+  try {
+    const { pinSet } = await change.send(row, deviceId);
+    await db.groups.update(groupId, { ...change.applied(pinSet), ...clearNext });
+    return { kind: 'done', pinSet };
+  } catch (error) {
+    // The server answered: from now on a refusal of the saved pair may drop it. A newer call
+    // (another tab) keeps its own window.
+    if (error instanceof ApiError && error.kind !== 'network') {
+      await db.transaction('rw', db.groups, async () => {
+        const current = await db.groups.get(groupId);
+        if (current?.next_grant === change.next.next_grant) {
+          await db.groups.update(groupId, { next_call_until: null });
+        }
+      });
+    }
+    const outcome = outcomeOf(error);
+    if (change.maybeDone.includes(outcome.kind)) {
+      const settled = await recoverCredentials(groupId, db);
+      if (settled === 'promoted')
+        return { kind: 'done', pinSet: await change.pinSetAfterRecovery() };
+      if (settled === 'unknown') return { kind: 'unreachable' };
+    } else if (outcome.kind !== 'unreachable') {
+      await db.groups.update(groupId, clearNext);
+    }
+    return outcome;
+  }
+}
+
+/** Settles any waiting pair first. True when that cannot be known now. */
+async function unsettled(groupId: string, db: BalanceDb): Promise<boolean> {
+  return (await recoverCredentials(groupId, db)) === 'unknown';
+}
+
+/**
+ * "Get a new link" (D26). The old link stops working at once for every device. This device moves
+ * to the new token with its outbox untouched; with a PIN it keeps a new grant and stays unlocked.
+ * Safe to call again after a lost answer: when the earlier try went through, that is the result.
  */
 export async function rotateLink(
   groupId: string,
   db: BalanceDb = getDb(),
 ): Promise<SecurityOutcome> {
+  const pinSetNow = async () => (await refreshPinState(groupId, db)) ?? false;
   const earlier = await recoverCredentials(groupId, db);
   if (earlier === 'unknown') return { kind: 'unreachable' };
-  if (earlier === 'promoted') {
-    // The earlier try went through: the link is already new. Do not rotate twice.
-    const pinSet = (await refreshPinState(groupId, db)) ?? false;
-    return { kind: 'done', pinSet };
-  }
-  const deviceId = await getDeviceId(db);
-  const nextToken = newGroupToken();
-  const nextGrant = newGroupToken();
-  const row = await requireGroup(db, groupId);
-  await db.groups.update(groupId, {
-    next_token: nextToken,
-    next_grant: nextGrant,
-    next_call_until: callWindow(),
+  // The earlier try went through: the link is already new. Do not rotate twice.
+  if (earlier === 'promoted') return { kind: 'done', pinSet: await pinSetNow() };
+  const token = newGroupToken();
+  const grant = newGroupToken();
+  return changeSecret(groupId, db, {
+    next: { next_token: token, next_grant: grant },
+    send: (row, deviceId) =>
+      securityCall('rotateLink', groupId, row, { token, grant, device_id: deviceId }),
+    applied: (pinSet) => ({ token, grant: pinSet ? grant : null, pin_set: pinSet }),
+    maybeDone: ['link-invalid', 'pin-required'],
+    pinSetAfterRecovery: pinSetNow,
   });
-  try {
-    const result = await rotateGroupLink(groupId, credsOf(row), {
-      token: nextToken,
-      grant: nextGrant,
-      deviceId,
-    });
-    await db.groups.update(groupId, {
-      token: nextToken,
-      grant: result.pinSet ? nextGrant : null,
-      pin_set: result.pinSet,
-      next_token: null,
-      next_grant: null,
-      next_call_until: null,
-    });
-    return { kind: 'done', pinSet: result.pinSet };
-  } catch (error) {
-    await callFinished(db, groupId, nextGrant, error);
-    const outcome = outcomeOf(error);
-    if (outcome.kind === 'link-invalid' || outcome.kind === 'pin-required') {
-      // Maybe an earlier try of this same call went through. Settle it.
-      const settled = await recoverCredentials(groupId, db);
-      if (settled === 'promoted') {
-        const pinSet = (await refreshPinState(groupId, db)) ?? false;
-        return { kind: 'done', pinSet };
-      }
-      if (settled === 'unknown') return { kind: 'unreachable' };
-    } else if (outcome.kind !== 'unreachable') {
-      await db.groups.update(groupId, {
-        next_token: null,
-        next_grant: null,
-        next_call_until: null,
-      });
-    }
-    return outcome;
-  }
 }
 
 /**
@@ -256,33 +246,21 @@ export async function setPin(
   newPin: string,
   db: BalanceDb = getDb(),
 ): Promise<SecurityOutcome> {
-  const early = await settleFirst(groupId, db);
-  if (early !== null) return early;
-  const deviceId = await getDeviceId(db);
-  const nextGrant = newGroupToken();
-  const row = await requireGroup(db, groupId);
-  await db.groups.update(groupId, { next_grant: nextGrant, next_call_until: callWindow() });
-  try {
-    await setGroupPin(groupId, credsOf(row), { currentPin, newPin, grant: nextGrant, deviceId });
-    await db.groups.update(groupId, {
-      grant: nextGrant,
-      pin_set: true,
-      next_grant: null,
-      next_call_until: null,
-    });
-    return { kind: 'done', pinSet: true };
-  } catch (error) {
-    await callFinished(db, groupId, nextGrant, error);
-    const outcome = outcomeOf(error);
-    if (outcome.kind === 'pin-required') {
-      const settled = await recoverCredentials(groupId, db);
-      if (settled === 'promoted') return { kind: 'done', pinSet: true };
-      if (settled === 'unknown') return { kind: 'unreachable' };
-    } else if (outcome.kind !== 'unreachable') {
-      await db.groups.update(groupId, { next_grant: null, next_call_until: null });
-    }
-    return outcome;
-  }
+  if (await unsettled(groupId, db)) return { kind: 'unreachable' };
+  const grant = newGroupToken();
+  return changeSecret(groupId, db, {
+    next: { next_grant: grant },
+    send: (row, deviceId) =>
+      securityCall('setPin', groupId, row, {
+        current_pin: currentPin,
+        new_pin: newPin,
+        grant,
+        device_id: deviceId,
+      }),
+    applied: () => ({ grant, pin_set: true }),
+    maybeDone: ['pin-required'],
+    pinSetAfterRecovery: async () => true,
+  });
 }
 
 /** Removes the PIN. No device needs a grant after this. */
@@ -291,11 +269,10 @@ export async function removePin(
   currentPin: string,
   db: BalanceDb = getDb(),
 ): Promise<SecurityOutcome> {
-  const early = await settleFirst(groupId, db);
-  if (early !== null) return early;
+  if (await unsettled(groupId, db)) return { kind: 'unreachable' };
   const row = await requireGroup(db, groupId);
   try {
-    await removeGroupPin(groupId, credsOf(row), currentPin);
+    await securityCall('removePin', groupId, row, { current_pin: currentPin });
     await db.groups.update(groupId, { grant: null, pin_set: false });
     return { kind: 'done', pinSet: false };
   } catch (error) {
@@ -316,8 +293,12 @@ export async function unlockWithPin(
   const deviceId = await getDeviceId(db);
   const grant = newGroupToken();
   try {
-    const result = await unlockGroup(groupId, token, { pin, grant, deviceId });
-    return { kind: 'unlocked', grant: result.pinSet ? grant : null };
+    const { pinSet } = await securityCall('unlock', groupId, token, {
+      pin,
+      grant,
+      device_id: deviceId,
+    });
+    return { kind: 'unlocked', grant: pinSet ? grant : null };
   } catch (error) {
     return outcomeOf(error);
   }
@@ -332,25 +313,29 @@ export async function unlockStoredGroup(
   const row = await requireGroup(db, groupId);
   const result = await unlockWithPin(groupId, row.token, pin, db);
   if (result.kind !== 'unlocked') return result;
+  const pinSet = result.grant !== null;
   await db.groups.update(groupId, {
     grant: result.grant,
-    pin_set: result.grant !== null,
+    pin_set: pinSet,
     next_grant: null,
     next_call_until: null,
   });
-  return { kind: 'done', pinSet: result.grant !== null };
+  return { kind: 'done', pinSet };
 }
 
-/** Changes on this device that the server does not have yet (outbox rows that wait). */
-export async function countUnsynced(groupId: string, db: BalanceDb = getDb()): Promise<number> {
-  return countWaiting(db, groupId);
-}
+/** `meta` keys that belong to one group, by prefix. */
+const GROUP_META_PREFIXES = [
+  LOCK_NAME_PREFIX,
+  RATE_NOTICE_KEY_PREFIX,
+  IMPORT_JOB_KEY_PREFIX,
+  RATE_REFUSED_KEY_PREFIX,
+];
 
 /**
  * "Leave group on this device" (F11): deletes the group row (token and grant), its log, outbox,
- * projections, conflicts, attachments and their files (by `group_id`, review R6), and its sync
- * lock row (R9) from this device, in one transaction. The group stays on the server for the other
- * members. The caller asks for confirmation first.
+ * conflicts, attachments and their files (by `group_id`, review R6), and its `meta` rows such as
+ * the sync lock (R9), in one transaction. The group stays on the server for the other members.
+ * The caller asks for confirmation first.
  */
 export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb()): Promise<void> {
   const tables = [db.groups, db.meta, db.events, db.outbox, db.attachments, db.blobs, db.conflicts];
@@ -359,22 +344,19 @@ export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb(
     await db.attachments.where('group_id').equals(groupId).delete();
     await db.events
       .where('[group_id+seq]')
-      .between([groupId, 0], [groupId, Number.MAX_SAFE_INTEGER], true, true)
+      .between(...groupRange(groupId))
       .delete();
     await db.outbox
       .where('[group_id+local_order]')
-      .between([groupId, 0], [groupId, Number.MAX_SAFE_INTEGER], true, true)
+      .between(...groupRange(groupId))
       .delete();
     await db.conflicts.where('group_id').equals(groupId).delete();
     await db.groups.delete(groupId);
-    await db.meta.delete(`${LOCK_NAME_PREFIX}${groupId}`);
-    await db.meta.delete(`${RATE_NOTICE_KEY_PREFIX}${groupId}`);
-    await db.meta.delete(`${IMPORT_JOB_KEY_PREFIX}${groupId}`);
-    await db.meta.delete(rateRefusedKey(groupId));
-    const active = await db.meta.get(ACTIVE_GROUP_KEY);
-    if (active?.value === groupId) await db.meta.delete(ACTIVE_GROUP_KEY);
-    const pending = await db.meta.get(PENDING_GROUP_KEY);
-    if (pending?.value === groupId) {
+    await db.meta.bulkDelete(GROUP_META_PREFIXES.map((prefix) => `${prefix}${groupId}`));
+    if ((await db.meta.get(ACTIVE_GROUP_KEY))?.value === groupId) {
+      await db.meta.delete(ACTIVE_GROUP_KEY);
+    }
+    if ((await db.meta.get(PENDING_GROUP_KEY))?.value === groupId) {
       await db.meta.bulkDelete([PENDING_TOKEN_KEY, PENDING_GROUP_KEY, PENDING_GRANT_KEY]);
     }
   });

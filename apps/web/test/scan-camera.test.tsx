@@ -7,9 +7,8 @@ import { routes } from '../src/app/routes';
 import { getScanStatus } from '../src/api/scan';
 import { prepareImage } from '../src/features/attachments/image';
 import type { CameraSource } from '../src/features/scan/camera/source';
-import { runOnDevice } from '../src/features/scan/ocr/run';
+import { runOnePhoto, runStitch, type StitchOutcome } from '../src/features/scan/stitch/run';
 import { runScan } from '../src/features/scan/run';
-import { runStitch, type StitchOutcome } from '../src/features/scan/stitch/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { fakePrepared } from './attachments-support';
@@ -48,23 +47,20 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
   prepareImage: vi.fn(),
 }));
-vi.mock('../src/features/scan/ocr/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/ocr/run')>()),
-  runOnDevice: vi.fn(),
-}));
 vi.mock('../src/features/scan/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/run')>()),
   runScan: vi.fn(),
 }));
 vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
+  runOnePhoto: vi.fn(),
   runStitch: vi.fn(),
 }));
 
 const c = en.scan.camera;
 const cap = en.scan.capture;
 const stitch = vi.mocked(runStitch);
-const device = vi.mocked(runOnDevice);
+const device = vi.mocked(runOnePhoto);
 let camera: FakeCamera;
 
 beforeEach(async () => {

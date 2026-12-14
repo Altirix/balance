@@ -9,8 +9,7 @@ import { prepareImage } from '../src/features/attachments/image';
 import { loadReviewDraft, saveReviewDraft } from '../src/features/scan/draft-store';
 import { reviewFromScan } from '../src/features/scan/review';
 import { SCAN_MAX_PHOTOS } from '../src/features/scan/constants';
-import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
-import { runStitch, type StitchOutcome } from '../src/features/scan/stitch/run';
+import { runOnePhoto, type StitchOutcome, runStitch } from '../src/features/scan/stitch/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { fakePrepared } from './attachments-support';
@@ -27,12 +26,9 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
   prepareImage: vi.fn(),
 }));
-vi.mock('../src/features/scan/ocr/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/ocr/run')>()),
-  runOnDevice: vi.fn(),
-}));
 vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
+  runOnePhoto: vi.fn(),
   runStitch: vi.fn(),
 }));
 
@@ -40,7 +36,7 @@ const s = en.scan;
 const r = s.review;
 const st = s.stitch;
 const status = vi.mocked(getScanStatus);
-const device = vi.mocked(runOnDevice);
+const device = vi.mocked(runOnePhoto);
 const stitch = vi.mocked(runStitch);
 const prepare = vi.mocked(prepareImage);
 
@@ -87,7 +83,7 @@ function stitched(photos = 3, over: Partial<Extract<StitchOutcome, { kind: 'done
   } satisfies StitchOutcome;
 }
 
-const single = (): DeviceOutcome => ({
+const single = (): StitchOutcome => ({
   kind: 'done',
   draft: gbpDraft(),
   warnings: [],

@@ -13,12 +13,12 @@ import {
   discardRejected,
   eventBytes,
   markSending,
+  pushOutbox,
   rejectLocally,
-  sameClientEvent,
   selectBatch,
+  type PushFn,
 } from '../../src/sync/outbox';
-import { LogMismatchError, storePulledPage } from '../../src/sync/pull';
-import { pushOutbox, PushQuotaError, type PushFn } from '../../src/sync/push';
+import { sameClientEvent, storePulledPage } from '../../src/sync/pull';
 import {
   anyEvent,
   engineFor,
@@ -214,9 +214,9 @@ describe('push refusals', () => {
       headSeq: 5,
       results: events.map((e) => ({ ...accepted(e.id, 0), status: 'quota', seq: null })),
     });
-    await expect(pushOutbox(a.db, w.groupId, SYNC_TOKEN, push)).rejects.toBeInstanceOf(
-      PushQuotaError,
-    );
+    await expect(pushOutbox(a.db, w.groupId, SYNC_TOKEN, push)).rejects.toMatchObject({
+      reason: 'quota',
+    });
     expect((await outbox(a.db))[0]?.state).toBe('pending');
   });
 
@@ -256,24 +256,24 @@ describe('storePulledPage checks', () => {
 
   it('refuses an event of another group', async () => {
     const e = { ...stored(settle(1), next()), group_id: newId() } as StoredEvent;
-    await expect(storePulledPage(a.db, w.groupId, w.seed.length, [e])).rejects.toBeInstanceOf(
-      LogMismatchError,
-    );
+    await expect(storePulledPage(a.db, w.groupId, w.seed.length, [e])).rejects.toMatchObject({
+      reason: 'mismatch',
+    });
   });
 
   it('refuses a page that disagrees with the stored log, and stores nothing', async () => {
     const e = stored(settle(1), next());
     // Another event already holds this seq on the device.
     await a.db.events.put(stored(settle(2), next()));
-    await expect(storePulledPage(a.db, w.groupId, w.seed.length, [e])).rejects.toBeInstanceOf(
-      LogMismatchError,
-    );
+    await expect(storePulledPage(a.db, w.groupId, w.seed.length, [e])).rejects.toMatchObject({
+      reason: 'mismatch',
+    });
     // The same event is already stored under another seq.
     await a.db.events.clear();
     await a.db.events.put({ ...e, seq: 50 });
-    await expect(storePulledPage(a.db, w.groupId, w.seed.length, [e])).rejects.toBeInstanceOf(
-      LogMismatchError,
-    );
+    await expect(storePulledPage(a.db, w.groupId, w.seed.length, [e])).rejects.toMatchObject({
+      reason: 'mismatch',
+    });
     expect((await a.db.groups.get(w.groupId))?.cursor_seq).toBe(w.seed.length);
   });
 });

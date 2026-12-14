@@ -1,4 +1,4 @@
-import { handleRequest, type WorkerRequest } from './compute';
+import { handleRequest, type WorkerRequest } from './source';
 
 /*
  * Module worker of the Splitwise import: parse and plan run here, off the main thread, so a file

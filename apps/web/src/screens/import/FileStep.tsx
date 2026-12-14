@@ -2,8 +2,6 @@ import { useState, type ChangeEvent } from 'react';
 import { Field } from '../../components/Field';
 import { MAX_IMPORT_FILE_BYTES } from '@balance/schema';
 import {
-  BYTES_PER_MEGABYTE,
-  FILE_ACCEPT,
   readFileBytes,
   type ImportRunner,
   type LoadedFile,
@@ -11,6 +9,12 @@ import {
 } from '../../features/import';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
+
+/** Bytes in one megabyte, for the size line. */
+const BYTES_PER_MEGABYTE = 1024 * 1024;
+
+/** MIME types and extensions that the file picker offers. */
+const FILE_ACCEPT = '.csv,text/csv';
 
 const s = t.splitwise.file;
 

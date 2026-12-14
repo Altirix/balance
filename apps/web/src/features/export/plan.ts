@@ -1,6 +1,5 @@
-import type { ClientEvent } from '@balance/schema';
-import { buildIdMap, type IdMapping } from './ids';
-import type { PreparedImport } from './prepare';
+import { SEED_CATEGORIES, type ClientEvent } from '@balance/schema';
+import type { PreparedImport } from './restore';
 
 /**
  * Keys that hold an ID, in an event envelope or in a payload. Only the value under one of these
@@ -30,33 +29,28 @@ const ID_KEYS: ReadonlySet<string> = new Set([
 /** Keys that hold a list of IDs. */
 const ID_LIST_KEYS: ReadonlySet<string> = new Set(['assignee_ids']);
 
-/** Calls `visit` for every ID of a value and returns the value with each ID replaced. */
-function walk(value: unknown, visit: (id: string) => string): unknown {
-  if (Array.isArray(value)) return value.map((item) => walk(item, visit));
+/** Returns the value with each ID replaced through `visit`. */
+function mapIds(value: unknown, visit: (id: string) => string): unknown {
+  if (Array.isArray(value)) return value.map((item) => mapIds(item, visit));
   if (typeof value !== 'object' || value === null) return value;
-  const out: Record<string, unknown> = {};
-  for (const [key, inner] of Object.entries(value)) {
-    if (ID_KEYS.has(key) && typeof inner === 'string') out[key] = visit(inner);
-    else if (ID_LIST_KEYS.has(key) && Array.isArray(inner)) {
-      out[key] = inner.map((item) => (typeof item === 'string' ? visit(item) : item));
-    } else out[key] = walk(inner, visit);
-  }
-  return out;
+  const entries = Object.entries(value).map(([key, inner]) => {
+    if (ID_KEYS.has(key) && typeof inner === 'string') return [key, visit(inner)];
+    if (ID_LIST_KEYS.has(key) && Array.isArray(inner)) {
+      return [key, inner.map((item) => (typeof item === 'string' ? visit(item) : item))];
+    }
+    return [key, mapIds(inner, visit)];
+  });
+  return Object.fromEntries(entries);
 }
 
 /** Every ID that an event holds, in the places where the schema keeps IDs. */
 export function idsOf(event: ClientEvent): string[] {
   const found: string[] = [];
-  walk(event, (id) => {
+  mapIds(event, (id) => {
     found.push(id);
     return id;
   });
   return found;
-}
-
-/** One event with every ID replaced through `map`. */
-function mapEvent(event: ClientEvent, map: IdMapping): ClientEvent {
-  return walk(event, (id) => map.get(id) ?? id) as ClientEvent;
 }
 
 /** The new group, ready to send. */
@@ -67,35 +61,102 @@ export interface ImportPlan {
   readonly create: readonly ClientEvent[];
   /** Events that the sync engine pushes after the group exists, in log order. */
   readonly replay: readonly ClientEvent[];
-  /** Old member ID to new member ID, for the screen and the tests. */
+  /** Old member ID to new member ID. */
   readonly memberIds: ReadonlyMap<string, string>;
 }
 
-/**
- * Maps every ID of a prepared file to a new one for the new group. The mapping is
- * deterministic: the same file and the same new group ID always give the same events, so a
- * retry after a lost answer sends the same event IDs and the server treats them as duplicates.
- */
+/** Maps every ID of a prepared file to a new one for the new group (see `buildIdMap`). */
 export function planImport(prepared: PreparedImport, newGroupId: string): ImportPlan {
   const all = [...prepared.create, ...prepared.replay];
-  const ids = buildIdMap(
-    all.flatMap((event) => idsOf(event)),
-    prepared.file.group.id,
-    newGroupId,
-  );
-  const create = prepared.create.map((e) => mapEvent(e, ids));
-  const replay = prepared.replay.map((e) => mapEvent(e, ids));
-  const memberIds = new Map<string, string>();
-  for (const event of all) {
-    if (event.type === 'member.added') {
-      memberIds.set(event.entity_id, ids.get(event.entity_id) as string);
-    }
-  }
+  const ids = buildIdMap(all.flatMap(idsOf), prepared.file.group.id, newGroupId);
+  const newId = (id: string) => ids.get(id) ?? id;
+  const mapEvent = (event: ClientEvent) => mapIds(event, newId) as ClientEvent;
+  const members = all.filter((e) => e.type === 'member.added').map((e) => e.entity_id);
   return {
     groupId: newGroupId,
-    creatorId: ids.get(prepared.creatorId) as string,
-    create,
-    replay,
-    memberIds,
+    creatorId: newId(prepared.creatorId),
+    create: prepared.create.map(mapEvent),
+    replay: prepared.replay.map(mapEvent),
+    memberIds: new Map(members.map((id) => [id, newId(id)])),
   };
+}
+
+/** Length of the part of an ID that a mapped ID keeps: 48-bit time, version, and variant. */
+const MAPPED_ID_KEPT_LENGTH = 20;
+
+/** Hex digits of a mapped ID after the kept part: 3 after the variant, then 12. */
+const MAPPED_ID_TAIL_HEX_DIGITS = 15;
+
+/**
+ * Bits of the hashed start of each tail. The tail has 60 bits, so 50 bits of hash leave 10 bits
+ * of room for the ranks of the IDs that share one prefix.
+ */
+const MAPPED_ID_BASE_MASK = (1n << 50n) - 1n;
+
+/** Prefix of the text that is hashed to map an ID, so no other hash use shares the input. */
+const ID_MAP_DOMAIN = 'balance-import-v1';
+
+/** The default categories, which every group shares. They keep their ID. */
+const FIXED_IDS: ReadonlySet<string> = new Set(SEED_CATEGORIES.map((c) => c.entityId));
+
+/**
+ * Two 32-bit words from a string: the public domain "cyrb128" mixer. It is not a security hash.
+ * A mapped ID needs only a stable, well spread start value. The server checks every event.
+ */
+function mix(text: string): readonly [number, number] {
+  let h1 = 1779033703;
+  let h2 = 3144134277;
+  let h3 = 1013904242;
+  let h4 = 2773480762;
+  for (let i = 0; i < text.length; i += 1) {
+    const k = text.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+  }
+  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+  return [(h1 ^ h2 ^ h3 ^ h4) >>> 0, (h2 ^ h1) >>> 0];
+}
+
+/**
+ * Maps old IDs to new IDs of a new group:
+ *
+ * - Deterministic: the same IDs and new group ID give the same map, so a retry after a lost answer
+ *   sends the same event IDs, and the server treats them as duplicates.
+ * - Order keeping: core breaks ties of `allocate` by the lowest member ID (D10), so a changed order
+ *   could change a base amount that the server checks again.
+ * - Still UUIDv7: only the last 60 bits change. IDs with one prefix get a hashed start value plus
+ *   their rank, which keeps their order and keeps them apart.
+ * - Fixed IDs keep their value. The old group ID maps to the new one.
+ */
+export function buildIdMap(
+  oldIds: Iterable<string>,
+  oldGroupId: string,
+  newGroupId: string,
+): ReadonlyMap<string, string> {
+  const map = new Map<string, string>([[oldGroupId, newGroupId]]);
+  const used = new Set<string>([newGroupId]);
+  const ranks = new Map<string, { base: bigint; next: bigint }>();
+  for (const id of [...new Set(oldIds)].sort()) {
+    if (FIXED_IDS.has(id)) map.set(id, id);
+    if (id === oldGroupId || FIXED_IDS.has(id)) continue;
+    const head = id.slice(0, MAPPED_ID_KEPT_LENGTH);
+    let rank = ranks.get(head);
+    if (rank === undefined) {
+      const [a, b] = mix(`${ID_MAP_DOMAIN}:${newGroupId}:${head}`);
+      rank = { base: ((BigInt(a) << 32n) | BigInt(b)) & MAPPED_ID_BASE_MASK, next: 0n };
+      ranks.set(head, rank);
+    }
+    const tail = (rank.base + rank.next).toString(16).padStart(MAPPED_ID_TAIL_HEX_DIGITS, '0');
+    rank.next += 1n;
+    const mapped = `${head}${tail.slice(0, 3)}-${tail.slice(3)}`;
+    if (used.has(mapped) || FIXED_IDS.has(mapped)) throw new Error('ID map clash');
+    used.add(mapped);
+    map.set(id, mapped);
+  }
+  return map;
 }

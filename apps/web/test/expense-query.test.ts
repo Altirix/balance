@@ -16,7 +16,7 @@ import {
   type QueryDoc,
   type QueryNode,
 } from '../src/features/expenses/query';
-import { lex } from '../src/features/expenses/query/lex';
+import { lex } from '../src/features/expenses/query/parse';
 import { parseDateRange, parseDateValue } from '../src/features/expenses/query/values';
 import type { ExpenseRow } from '../src/features/expenses/view';
 
@@ -67,18 +67,16 @@ function doc(over: Partial<QueryDoc> = {}): QueryDoc {
     date: '2026-12-03',
     totals: [{ minor: 2500, exponent: 2 }],
     categoryId: 'eating-out',
-    payers: new Set(['ines']),
-    sharers: new Set(['ines', 'me']),
-    owing: new Set(['me']),
-    owed: new Set(['ines']),
+    people: {
+      paid: new Set(['ines']),
+      with: new Set(['ines', 'me']),
+      involved: new Set(['ines', 'me']),
+      owes: new Set(['me']),
+      owed: new Set(['ines']),
+    },
+    flags: new Set(['equal']),
     items: '',
-    hasReceipt: false,
-    hasNote: false,
-    split: 'equal',
     currency: 'EUR',
-    recurring: false,
-    pending: false,
-    refund: false,
     ...over,
   };
 }
@@ -168,7 +166,7 @@ describe('query parser', () => {
   it('reads an unknown key as text with a hint, and a time as text with none', () => {
     const foo = parse('foo:bar 10:30');
     expect(foo.terms.map(shape)).toEqual(['foo:bar', '10:30']);
-    expect(foo.hints).toEqual([{ kind: 'unknown-key', key: 'foo' }]);
+    expect(foo.hints).toEqual([{ kind: 'unknownKey', key: 'foo' }]);
     expect(hintText(foo.hints[0]!)).toBe('Unknown filter foo:');
   });
 
@@ -188,11 +186,11 @@ describe('query parser', () => {
   it('closes a missing bracket and leaves out an extra one or an extra OR, with hints', () => {
     const open = parse('(taxi OR uber');
     expect(open.terms.map(shape)).toEqual([{ or: ['taxi', 'uber'] }]);
-    expect(open.hints).toEqual([{ kind: 'closed-bracket' }]);
-    expect(parse('taxi)').hints).toEqual([{ kind: 'extra-bracket' }]);
+    expect(open.hints).toEqual([{ kind: 'closedBracket' }]);
+    expect(parse('taxi)').hints).toEqual([{ kind: 'extraBracket' }]);
     const ors = parse('OR taxi OR OR uber OR');
     expect(ors.terms.map(shape)).toEqual([{ or: ['taxi', 'uber'] }]);
-    expect(ors.hints).toEqual([{ kind: 'extra-or' }]);
+    expect(ors.hints).toEqual([{ kind: 'extraOr' }]);
   });
 });
 
@@ -243,14 +241,9 @@ describe('query match', () => {
 
   it('reads has, item, split, cur and is', () => {
     const full = doc({
-      hasReceipt: true,
-      hasNote: true,
+      flags: new Set(['receipt', 'note', 'shares', 'recurring', 'pending', 'refund']),
       items: 'garlic bread\ntip',
-      split: 'shares',
       currency: 'USD',
-      recurring: true,
-      pending: true,
-      refund: true,
     });
     expect(finds(full, 'has:receipt has:note item:"garlic bread" split:shares cur:usd')).toBe(true);
     expect(finds(full, 'is:recurring is:pending is:refund')).toBe(true);
@@ -431,11 +424,9 @@ describe('query context and docs', () => {
       refunded: null,
     } as unknown as ExpenseRow;
     const d = queryDocOf(state, row);
-    expect([...d.owing]).toEqual(['ben']);
-    expect([...d.owed]).toEqual(['ana']);
-    expect(d.split).toBe('shares');
-    expect(d.hasReceipt).toBe(true);
-    expect(d.hasNote).toBe(false);
+    expect([...d.people.owes]).toEqual(['ben']);
+    expect([...d.people.owed]).toEqual(['ana']);
+    expect([...d.flags]).toEqual(['receipt', 'shares']);
   });
 });
 

@@ -1,7 +1,12 @@
 import { Link } from 'react-router-dom';
-import { ACTIVITY_PATH, BALANCES_PATH } from '../../features/import';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
+
+/** Route of the activity log, where a batch is undone. */
+const ACTIVITY_PATH = '/activity';
+
+/** Route of the group balances. */
+const BALANCES_PATH = '/group';
 
 const s = t.splitwise.done;
 

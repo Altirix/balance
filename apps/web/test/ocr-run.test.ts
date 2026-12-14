@@ -2,7 +2,8 @@ import { PADDLE_READING } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OcrEngine } from '../src/features/scan/ocr/device';
 import { OcrError } from '../src/features/scan/ocr/device';
-import { runOnDevice, type DeviceStage } from '../src/features/scan/ocr/run';
+import { runOnePhoto } from '../src/features/scan/stitch/run';
+import type { DeviceStage } from '../src/features/scan/stitch/read-page';
 import { ImageError, type PreparedImage } from '../src/features/attachments/image';
 
 const prepared = (): PreparedImage => ({
@@ -45,7 +46,7 @@ const decode = () =>
   });
 const encode = () => Promise.resolve(new Blob(['x']));
 
-function deps(overrides: Parameters<typeof runOnDevice>[1] = {}) {
+function deps(overrides: Parameters<typeof runOnePhoto>[1] = {}) {
   return {
     prepare: () => Promise.resolve(prepared()),
     decode,
@@ -60,7 +61,7 @@ function deps(overrides: Parameters<typeof runOnDevice>[1] = {}) {
 
 function input(signal = new AbortController().signal, stages: DeviceStage[] = []) {
   return {
-    file: new Blob(['x']),
+    file: new File(['x'], 'photo.jpg'),
     currency: 'GBP',
     signal,
     onStage: (stage: DeviceStage) => stages.push(stage),
@@ -72,7 +73,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('an on-device scan', () => {
   it('reads lines with the core text parser into a draft and review info', async () => {
     const stages: DeviceStage[] = [];
-    const out = await runOnDevice(input(new AbortController().signal, stages), deps());
+    const out = await runOnePhoto(input(new AbortController().signal, stages), deps());
     expect(out.kind).toBe('done');
     if (out.kind !== 'done') return;
     expect(out.draft.currency).toBe('GBP');
@@ -89,7 +90,7 @@ describe('an on-device scan', () => {
       { text: 'Club Sandwich 8950.00', confidence: 94 },
       { text: 'TOTAL 8956.25', confidence: 97 },
     ];
-    const out = await runOnDevice(
+    const out = await runOnePhoto(
       input(),
       deps({ engine: engineOf(() => Promise.resolve({ lines })) }),
     );
@@ -101,7 +102,7 @@ describe('an on-device scan', () => {
   });
 
   it('gives no outlier warning for a normal receipt', async () => {
-    const out = await runOnDevice(input(), deps());
+    const out = await runOnePhoto(input(), deps());
     if (out.kind !== 'done') throw new Error('not done');
     expect(out.warnings.some((w) => w.code === 'item_amount_outlier')).toBe(false);
   });
@@ -113,7 +114,7 @@ describe('an on-device scan', () => {
     vi.stubGlobal('XMLHttpRequest', open);
     const beacon = vi.fn();
     Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true });
-    const out = await runOnDevice(input(), deps());
+    const out = await runOnePhoto(input(), deps());
     expect(out.kind).toBe('done');
     expect(fetcher).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
@@ -127,7 +128,7 @@ describe('an on-device scan', () => {
       return Promise.resolve();
     });
     const stages: [DeviceStage, number | null][] = [];
-    const out = await runOnDevice(
+    const out = await runOnePhoto(
       { ...input(), onStage: (s, share) => stages.push([s, share]) },
       deps({ isCached: () => Promise.resolve(false), download }),
     );
@@ -139,7 +140,7 @@ describe('an on-device scan', () => {
 
   it('offline with no reader: reader_offline, no download', async () => {
     const download = vi.fn();
-    const out = await runOnDevice(
+    const out = await runOnePhoto(
       input(),
       deps({ isCached: () => Promise.resolve(false), online: () => false, download }),
     );
@@ -148,7 +149,7 @@ describe('an on-device scan', () => {
   });
 
   it('a download that fails is reader_download', async () => {
-    const out = await runOnDevice(
+    const out = await runOnePhoto(
       input(),
       deps({
         isCached: () => Promise.resolve(false),
@@ -164,7 +165,7 @@ describe('an on-device scan', () => {
     ['load', 'reader_unavailable'],
     ['failed', 'unknown'],
   ] as const)('engine error %s gives %s', async (code, kind) => {
-    const out = await runOnDevice(
+    const out = await runOnePhoto(
       input(),
       deps({ engine: engineOf(() => Promise.reject(new OcrError(code))) }),
     );
@@ -172,12 +173,12 @@ describe('an on-device scan', () => {
   });
 
   it('no text at all is reader_no_text, and text with no items is not_receipt', async () => {
-    const none = await runOnDevice(
+    const none = await runOnePhoto(
       input(),
       deps({ engine: engineOf(() => Promise.resolve({ lines: [] })) }),
     );
     expect(none).toEqual({ kind: 'failed', failure: { kind: 'reader_no_text' } });
-    const prose = await runOnDevice(
+    const prose = await runOnePhoto(
       input(),
       deps({
         engine: engineOf(() => Promise.resolve({ lines: [{ text: 'Thank you for visiting' }] })),
@@ -188,7 +189,7 @@ describe('an on-device scan', () => {
 
   it('a file that is not a picture fails before any download', async () => {
     const download = vi.fn();
-    const out = await runOnDevice(
+    const out = await runOnePhoto(
       input(),
       deps({
         isCached: () => Promise.resolve(false),
@@ -208,14 +209,14 @@ describe('an on-device scan', () => {
           options.signal.addEventListener('abort', () => reject(new OcrError('aborted')));
         }),
     );
-    const run = runOnDevice(input(controller.signal), deps({ engine }));
+    const run = runOnePhoto(input(controller.signal), deps({ engine }));
     await new Promise((r) => setTimeout(r, 0));
     controller.abort();
     expect(await run).toEqual({ kind: 'cancelled' });
   });
 
   it('weak confidence or few items suggests the server', async () => {
-    const weak = await runOnDevice(
+    const weak = await runOnePhoto(
       input(),
       deps({
         engine: engineOf(() =>
@@ -226,7 +227,7 @@ describe('an on-device scan', () => {
       }),
     );
     expect(weak.kind === 'done' && weak.info.suggestServer).toBe(true);
-    const few = await runOnDevice(
+    const few = await runOnePhoto(
       input(),
       deps({
         engine: engineOf(() =>

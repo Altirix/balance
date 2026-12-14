@@ -24,6 +24,7 @@ import { memberName } from '../expenses/members';
 import { saveEvent } from '../expenses/save';
 import { formatSigned } from '../settlements/money';
 import {
+  STATUS_FLAGS,
   categoryName,
   date as shortDate,
   entityLabel,
@@ -34,6 +35,7 @@ import {
 } from './lines';
 
 const u = t.activity.undo;
+const none = t.common.none;
 
 /** One row of the before and after table. */
 export interface ChangeRow {
@@ -66,139 +68,119 @@ export interface PreparedRollback {
 
 type Data = Record<string, unknown>;
 
-function recordData(record: EntityRecord): Data {
-  return ((record as unknown as { data?: Data }).data ?? {}) as Data;
-}
-
-function statusText(field: string, value: unknown): string {
-  if (field === 'deleted' || field === 'removed' || field === 'cleared') {
-    return value === true ? t.common.deleted : t.common.active;
-  }
-  if (field === 'archived') return value === true ? t.common.archived : t.common.active;
-  if (field === 'paused') return value === true ? t.common.paused : t.common.active;
-  return String(value ?? t.common.none);
-}
-
-const STATUS_FIELDS: ReadonlySet<string> = new Set([
-  'deleted',
-  'removed',
-  'archived',
-  'paused',
-  'cleared',
-]);
-
-/** Money of a shares or payers list: "Ana £10.00, Ben £10.00". */
-function lineList(
-  ctx: LineContext,
-  lines: readonly { member_id: string; amount: number }[],
-  currency: string,
-): string {
-  if (lines.length === 0) return t.common.none;
-  return lines
-    .map((l) => `${memberName(ctx.state, l.member_id)} ${formatAmount(l.amount, currency)}`)
-    .join(', ');
-}
+const dataOf = (record: EntityRecord): Data => (record as unknown as { data?: Data }).data ?? {};
 
 /** What a field's words need: the record's currency, the other version, and which side. */
 interface FieldEnv {
   ctx: LineContext;
   currency: string;
   baseCurrency: string;
-  otherData: Record<string, unknown>;
+  otherData: Data;
   side: 'now' | 'after';
 }
 
-type MoneyLines = { member_id: string; amount: number }[];
+/** How the before and after table names and words one field. */
+interface RollbackField {
+  /** Default: the field label of the diff lines. */
+  label?: string;
+  /** Default: the plain value rules, or "current details" for a structure. */
+  text?: (value: unknown, env: FieldEnv) => string;
+}
 
-const none = (): string => t.common.none;
+/** Money of a shares or payers list: "Ana £10.00, Ben £10.00". */
+function moneyList(value: unknown, env: FieldEnv): string {
+  if (!Array.isArray(value) || value.length === 0) return none;
+  const lines = value as { member_id: string; amount: number }[];
+  return lines
+    .map((l) => `${memberName(env.ctx.state, l.member_id)} ${formatAmount(l.amount, env.currency)}`)
+    .join(', ');
+}
 
 /** The method, or "same method" words when both versions use it. */
 function splitText(value: unknown, env: FieldEnv): string {
   const method = (value as { method?: keyof typeof t.expenses.methods } | undefined)?.method;
-  if (method === undefined) return none();
-  const same = (env.otherData.split as { method?: string } | undefined)?.method === method;
+  if (method === undefined) return none;
   const name = t.expenses.methods[method];
-  if (!same) return name;
+  if ((env.otherData.split as { method?: string } | undefined)?.method !== method) return name;
   return env.side === 'now' ? u.sameMethodNow(name) : u.sameMethodAfter(name);
 }
 
-/** Words for the fields that need more than a plain value. */
-const FIELD_TEXT: Record<string, (value: unknown, env: FieldEnv) => string> = {
-  amount: (v, env) => (typeof v === 'number' ? formatAmount(v, env.currency) : none()),
-  base_amount: (v, env) => (typeof v === 'number' ? formatAmount(v, env.baseCurrency) : none()),
-  payers: (v, env) =>
-    Array.isArray(v) ? lineList(env.ctx, v as MoneyLines, env.currency) : none(),
-  shares: (v, env) =>
-    Array.isArray(v) ? lineList(env.ctx, v as MoneyLines, env.currency) : none(),
-  split: splitText,
-  items: (v) => (Array.isArray(v) ? u.itemCount(v.length) : none()),
-  payment_handles: (v) => (Array.isArray(v) ? u.handleCount(v.length) : none()),
-  periods: (v, env) =>
-    Array.isArray(v) ? periodsText(env.ctx, v as Parameters<typeof periodsText>[1]) : none(),
-  category_id: (v, env) => (typeof v === 'string' ? categoryName(env.ctx, v) : none()),
-  parent_id: (v, env) => (typeof v === 'string' ? categoryName(env.ctx, v) : none()),
-  preset_id: (v) => (v === null || v === undefined ? none() : t.activity.diff.presetSet),
-  resumeFrom: (v, env) => (typeof v === 'string' ? shortDate(env.ctx, v) : none()),
+const count =
+  (words: (n: number) => string) =>
+  (value: unknown): string =>
+    Array.isArray(value) ? words(value.length) : none;
+
+const category = (value: unknown, env: FieldEnv) =>
+  typeof value === 'string' ? categoryName(env.ctx, value) : none;
+
+const STATUS_WORDS = {
+  deleted: t.common.deleted,
+  archived: t.common.archived,
+  paused: t.common.paused,
 };
+
+/** A status flag: its state when set, active when not. */
+const statusFields = Object.fromEntries(
+  Object.entries(STATUS_FLAGS).map(([flag, state]) => [
+    flag,
+    {
+      label: t.common.status,
+      text: (v: unknown) => (v === true ? STATUS_WORDS[state] : t.common.active),
+    },
+  ]),
+);
+
+/** Fields that need more than a plain label and value. */
+const ROLLBACK_FIELDS: Record<string, RollbackField> = {
+  ...statusFields,
+  amount: { text: (v, env) => (typeof v === 'number' ? formatAmount(v, env.currency) : none) },
+  base_amount: {
+    text: (v, env) => (typeof v === 'number' ? formatAmount(v, env.baseCurrency) : none),
+  },
+  payers: { label: t.common.paidBy, text: moneyList },
+  shares: { label: t.common.shares, text: moneyList },
+  split: { label: t.common.split, text: splitText },
+  items: { label: t.common.receiptItems, text: count(u.itemCount) },
+  payment_handles: { label: u.handles, text: count(u.handleCount) },
+  periods: {
+    label: t.activity.diff.labels.periods,
+    text: (v, env) =>
+      Array.isArray(v) ? periodsText(env.ctx, v as Parameters<typeof periodsText>[1]) : none,
+  },
+  category_id: { text: category },
+  parent_id: { text: category },
+  preset_id: { text: (v) => (v === null || v === undefined ? none : t.activity.diff.presetSet) },
+  archiveReason: { label: u.archiveReason },
+  resumeFrom: {
+    label: u.resumeFrom,
+    text: (v, env) => (typeof v === 'string' ? shortDate(env.ctx, v) : none),
+  },
+};
+
+const fieldOf = (field: string): RollbackField =>
+  Object.hasOwn(ROLLBACK_FIELDS, field) ? (ROLLBACK_FIELDS[field] as RollbackField) : {};
 
 /** Words for one changed field. `side` picks the record whose context (currency) applies. */
 function fieldText(
-  field: string,
-  value: unknown,
+  change: FieldChange,
   record: EntityRecord,
   other: EntityRecord,
   ctx: LineContext,
   side: 'now' | 'after',
 ): string {
-  const data = recordData(record);
+  const data = dataOf(record);
+  const value = side === 'now' ? change.before : change.after;
   // A budget has no currency field: its amount is in the group currency.
   const groupCurrency = ctx.state.group?.data.base_currency;
   const currency = typeof data.currency === 'string' ? data.currency : (groupCurrency ?? 'GBP');
-  const special = Object.hasOwn(FIELD_TEXT, field) ? FIELD_TEXT[field] : undefined;
-  if (special !== undefined) {
-    const env: FieldEnv = {
-      ctx,
-      currency,
-      baseCurrency: groupCurrency ?? currency,
-      otherData: recordData(other),
-      side,
-    };
-    return special(value, env);
+  const text = fieldOf(change.field).text;
+  if (text !== undefined) {
+    const baseCurrency = groupCurrency ?? currency;
+    return text(value, { ctx, currency, baseCurrency, otherData: dataOf(other), side });
   }
-  if (STATUS_FIELDS.has(field)) return statusText(field, value);
-  const plain = showValue(field, value, data, ctx);
+  const plain = showValue(change.field, value, data, ctx);
   if (plain !== null) return plain;
   return side === 'now' ? u.detailsNow : u.detailsAfter;
-}
-
-function labelOfField(field: string): string {
-  if (STATUS_FIELDS.has(field)) return t.common.status;
-  switch (field) {
-    case 'payers':
-      return t.common.paidBy;
-    case 'shares':
-      return t.common.shares;
-    case 'split':
-      return t.common.split;
-    case 'items':
-      return t.common.receiptItems;
-    case 'payment_handles':
-      return u.handles;
-    case 'periods':
-      return t.activity.diff.labels.periods;
-    case 'archiveReason':
-      return u.archiveReason;
-    case 'resumeFrom':
-      return u.resumeFrom;
-    default:
-      return fieldLabel(field);
-  }
-}
-
-/** The before and after table of a preview, with human labels and money formatting. */
-function changeRows(plan: RollbackPlan, ctx: LineContext): ChangeRow[] {
-  const { before, after, changes } = plan.preview;
-  return fieldRows(before, after, changes, ctx);
 }
 
 /**
@@ -216,25 +198,27 @@ export function fieldRows(
   const repeats = (field: string) =>
     field === 'base_amount' &&
     changes.some((c) => c.field === 'amount') &&
-    recordData(after).currency === base &&
-    recordData(before).currency === base;
+    dataOf(after).currency === base &&
+    dataOf(before).currency === base;
   return changes
     .filter((c) => !repeats(c.field))
     .map((c) => ({
-      label: labelOfField(c.field),
-      now: fieldText(c.field, c.before, before, after, ctx, 'now'),
-      after: fieldText(c.field, c.after, after, before, ctx, 'after'),
+      label: fieldOf(c.field).label ?? fieldLabel(c.field),
+      now: fieldText(c, before, after, ctx, 'now'),
+      after: fieldText(c, after, before, ctx, 'after'),
     }));
 }
 
 /** "Ana: +£10.00" for each member whose balance changes. */
-function effectRows(plan: RollbackPlan, ctx: LineContext): EffectRow[] {
-  const base = ctx.state.group?.data.base_currency ?? 'GBP';
-  return [...plan.preview.balanceEffect].map(([memberId, minor]) => {
-    const name = memberName(ctx.state, memberId);
-    const amount = formatSigned(minor, base);
-    return { memberId, name, amount, text: u.balanceLine(name, amount) };
-  });
+function effectRows(state: ProjectionState, changes: Iterable<[string, number]>): EffectRow[] {
+  const base = state.group?.data.base_currency ?? 'GBP';
+  return [...changes]
+    .filter(([, minor]) => minor !== 0)
+    .map(([memberId, minor]) => {
+      const name = memberName(state, memberId);
+      const amount = formatSigned(minor, base);
+      return { memberId, name, amount, text: u.balanceLine(name, amount) };
+    });
 }
 
 /**
@@ -255,19 +239,17 @@ export function prepareRollback(
     return null;
   }
   const ctx: LineContext = { state, today: dateInZone(timeZone) };
-  const entityType = plan.preview.entityType;
+  const { entityType, before, after, changes, balanceEffect } = plan.preview;
   const name =
-    entityLabel(entityType, plan.preview.after, ctx) ||
-    entityLabel(entityType, plan.preview.before, ctx) ||
-    t.common.anItem;
+    entityLabel(entityType, after, ctx) || entityLabel(entityType, before, ctx) || t.common.anItem;
   const day = versionAt === null ? null : dateInZone(timeZone, new Date(versionAt));
   return {
     eventId,
     plan,
     name,
     versionDate: day === null ? '' : formatShortDate(day, ctx.today),
-    rows: changeRows(plan, ctx),
-    effects: effectRows(plan, ctx),
+    rows: fieldRows(before, after, changes, ctx),
+    effects: effectRows(state, balanceEffect),
   };
 }
 
@@ -278,23 +260,31 @@ export function prepareRestoreOther(
   timeZone: string,
 ): PreparedRollback | null {
   const target = undoTarget(state, entityId);
-  if (target === null) return null;
-  return prepareRollback(state, target, timeZone, null);
+  return target === null ? null : prepareRollback(state, target, timeZone, null);
 }
 
 class RollbackSaveError extends Error {}
 
+/** The parts of an undo event that the envelope does not give. */
+interface UndoBody {
+  id: string;
+  entity_id: string;
+  base_version: number;
+  type: string;
+  entity_type: string;
+  payload: unknown;
+}
+
 /**
- * Wraps the planned body in an envelope with the shared builder and puts it in the outbox.
- * Works offline: it only writes to this device. The event applies on the current state first.
+ * Wraps an undo event in an envelope with the shared builder and puts it in the outbox. Works
+ * offline: it only writes to this device. The event applies on the current state first.
  */
-export async function submitRollback(
+async function sendUndo(
   who: { groupId: string; memberId: string },
-  prepared: PreparedRollback,
-  db: BalanceDb = getDb(),
+  body: UndoBody,
+  db: BalanceDb,
 ): Promise<ClientEvent> {
   const [state, deviceId] = await Promise.all([loadState(who.groupId, db), getDeviceId(db)]);
-  const { event: body } = prepared.plan;
   const envelope = buildEnvelope(
     { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
     body.entity_id,
@@ -302,7 +292,7 @@ export async function submitRollback(
   );
   const event = ClientEvent.parse({
     ...envelope,
-    id: prepared.eventId,
+    id: body.id,
     type: body.type,
     entity_type: body.entity_type,
     payload: body.payload,
@@ -311,6 +301,15 @@ export async function submitRollback(
     throw new RollbackSaveError('The undo does not fit the group state');
   }
   return saveEvent(event, db);
+}
+
+/** Puts the planned `entity.rolled_back` in the outbox. */
+export function submitRollback(
+  who: { groupId: string; memberId: string },
+  prepared: PreparedRollback,
+  db: BalanceDb = getDb(),
+): Promise<ClientEvent> {
+  return sendUndo(who, { ...prepared.plan.event, id: prepared.eventId }, db);
 }
 
 /** What "Undo import" shows before it asks: counts, edited items, and the new balances. */
@@ -329,6 +328,15 @@ export interface PreparedBatchRollback {
   effects: EffectRow[];
 }
 
+const batchUndoBody = (eventId: string, batchId: string, version: number): UndoBody => ({
+  id: eventId,
+  entity_id: batchId,
+  base_version: version,
+  type: 'batch.rolled_back',
+  entity_type: 'batch',
+  payload: { target_batch_id: batchId },
+});
+
 /**
  * Plans `batch.rolled_back` for one import on the optimistic state (confirmed plus pending), and
  * words it for the confirm step. Null when the batch is unknown or already rolled back. The
@@ -343,72 +351,46 @@ export function prepareBatchRollback(
   if (batch === undefined || batch.rolledBack || state.groupId === null) return null;
   const eventId = newId();
   const probe = ClientEvent.parse({
-    id: eventId,
+    ...batchUndoBody(eventId, batchId, batch.version),
     group_id: state.groupId,
-    entity_id: batchId,
-    base_version: batch.version,
     author_kind: 'member',
     author_member_id: newId(),
     device_id: 'preview-device',
     batch_id: null,
     client_ts: new Date().toISOString(),
     schema_version: 1,
-    type: 'batch.rolled_back',
-    entity_type: 'batch',
-    payload: { target_batch_id: batchId },
   });
   const view = applyPending(state, [probe]);
   if (view.failed.length > 0) return null;
   const ctx: LineContext = { state, today: dateInZone(timeZone) };
   const edited = entitiesEditedAfterBatch(state, batchId).map((ref) => {
     const record = getRecord(state, ref.type, ref.id);
-    return (record === undefined ? '' : entityLabel(ref.type, record, ctx)) || t.common.anItem;
+    const label = record === undefined ? '' : entityLabel(ref.type, record, ctx);
+    return label || t.common.anItem;
   });
-  const before = computeBalances(state);
   const after = computeBalances(view.state);
-  const base = state.group?.data.base_currency ?? 'GBP';
-  const effects: EffectRow[] = [];
-  for (const [memberId, was] of before) {
-    const change = (after.get(memberId) ?? 0) - was;
-    if (change === 0) continue;
-    const name = memberName(state, memberId);
-    const amount = formatSigned(change, base);
-    effects.push({ memberId, name, amount, text: u.balanceLine(name, amount) });
-  }
-  const count = (type: string) => batch.entities.filter((ref) => ref.type === type).length;
+  const changes = [...computeBalances(state)].map(([memberId, was]): [string, number] => [
+    memberId,
+    (after.get(memberId) ?? 0) - was,
+  ]);
+  const countOf = (type: string) => batch.entities.filter((ref) => ref.type === type).length;
   return {
     eventId,
     batchId,
     version: batch.version,
-    expenses: count('expense'),
-    payments: count('settlement'),
-    members: count('member'),
+    expenses: countOf('expense'),
+    payments: countOf('settlement'),
+    members: countOf('member'),
     edited,
-    effects,
+    effects: effectRows(state, changes),
   };
 }
 
-/** Puts `batch.rolled_back` in the outbox. Works offline: it only writes to this device. */
-export async function submitBatchRollback(
+/** Puts `batch.rolled_back` in the outbox. */
+export function submitBatchRollback(
   who: { groupId: string; memberId: string },
   prepared: PreparedBatchRollback,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
-  const [state, deviceId] = await Promise.all([loadState(who.groupId, db), getDeviceId(db)]);
-  const envelope = buildEnvelope(
-    { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-    prepared.batchId,
-    prepared.version,
-  );
-  const event = ClientEvent.parse({
-    ...envelope,
-    id: prepared.eventId,
-    type: 'batch.rolled_back',
-    entity_type: 'batch',
-    payload: { target_batch_id: prepared.batchId },
-  });
-  if (applyPending(state, [event]).failed.length > 0) {
-    throw new RollbackSaveError('The undo does not fit the group state');
-  }
-  return saveEvent(event, db);
+  return sendUndo(who, batchUndoBody(prepared.eventId, prepared.batchId, prepared.version), db);
 }

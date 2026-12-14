@@ -301,6 +301,31 @@ describe('review draft storage', () => {
     expect(loadReviewDraft(g.groupId)).toBeNull();
   });
 
+  it('keeps where the parts came from, and drops a draft whose fields do not read', () => {
+    const s = withTitle(reviewFromScan(gbpDraft(), [], defaults()));
+    const pdf = { kind: 'pdf', pages: 2, pictured: [2], image: false } as const;
+    const merge = { photos: 3, unreadable: [{ photo: 2, reason: 'not_image' }], messages: ['m'] };
+    for (const pieces of [pdf, { kind: 'screenshot', strips: 4 } as const]) {
+      saveReviewDraft(g.groupId, { ...s, merge: { ...merge, pieces } });
+      expect(loadReviewDraft(g.groupId)?.merge).toEqual({ ...merge, pieces });
+    }
+    const key = `balance:scan-review:${g.groupId}`;
+    const broken: Record<string, unknown>[] = [
+      { lines: [{ key: 'l1', kind: 'other', name: '', quantity: '', price: '' }] },
+      { taxGroups: [{ key: 'g1', code: 'A' }] },
+      { payers: { several: false, included: [1], amounts: {} } },
+      { payers: { several: true, entry: 'shares', included: [], amounts: {} } },
+      { title: 3 },
+    ];
+    for (const change of broken) {
+      window.sessionStorage.setItem(key, JSON.stringify({ v: 1, state: { ...s, ...change } }));
+      expect(loadReviewDraft(g.groupId)).toBeNull();
+    }
+    const odd = { ...s, merge: { photos: 0, unreadable: [], messages: [] }, source: 'x' };
+    window.sessionStorage.setItem(key, JSON.stringify({ v: 1, state: odd }));
+    expect(loadReviewDraft(g.groupId)).toMatchObject({ merge: null, source: 'server' });
+  });
+
   it('keeps the service charge choice, and reads an older draft as in proportion', () => {
     const s = withTitle(reviewFromScan(gbpDraft({ service_minor: 60 }), [], defaults()));
     saveReviewDraft(g.groupId, { ...s, serviceSplit: { mode: 'equal' } });

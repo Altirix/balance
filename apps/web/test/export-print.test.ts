@@ -162,7 +162,7 @@ describe('download', () => {
       clicked.push({ href: this.href, download: this.download });
     });
 
-    downloadText('﻿a,b\r\n', 'file.csv', 'text/csv;charset=utf-8');
+    downloadText('﻿a,b\r\n', 'file.csv');
     expect(create).toHaveBeenCalledTimes(1);
     expect(clicked).toEqual([{ href: 'blob:test', download: 'file.csv' }]);
     expect(document.querySelector('a[download]')).toBeNull();

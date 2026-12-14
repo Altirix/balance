@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { GROUP_CREATION_CLOSED_CODE, type GroupCreationMode } from '@balance/schema';
-import { getInstance } from '../../api/instance';
+import { getInstance } from '../../api/client';
 import { ApiError } from '../../api/client';
 import { createStore } from '../../state/create-store';
 import { syncInputs } from '../../state/sync-status';

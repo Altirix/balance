@@ -7,4 +7,4 @@ export { stripFiles, tallPictureStrips, type RgbaPicture } from './tall';
 export type { OcrEngine } from '../ocr/device';
 export { readPhoto, type DecodedPixels } from '../stitch/read-page';
 export type { PhotoRead } from '../stitch/photos';
-export { assembleStitch, type StitchPieces } from '../stitch/run';
+export { assembleStitch, type StitchPieces } from '../stitch/draft';

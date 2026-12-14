@@ -3,13 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { ProjectionState } from '@balance/core';
-import { parseSearch, type QueryContext } from '../src/features/expenses/query';
-import { pickedOf, withPicks } from '../src/features/expenses/query/pick';
 import {
   addToken,
+  parseSearch,
+  pickedOf,
   replaceWordBeingTyped,
   valueSuggestions,
-} from '../src/features/expenses/query/typing';
+  withPicks,
+  type QueryContext,
+} from '../src/features/expenses/query';
 import { en } from '../src/i18n/en';
 import { SearchPanel } from '../src/screens/expenses/SearchPanel';
 

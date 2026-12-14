@@ -4,10 +4,8 @@ import {
   CSV_BOM,
   buildBalancesCsv,
   buildBudgetsCsv,
-  buildCsv,
   buildExpensesCsv,
   csvField,
-  csvNumber,
   exportFileName,
   fileNamePart,
   guardText,
@@ -75,22 +73,17 @@ describe('csv cells', () => {
     expect(csvField('plain')).toBe('plain');
   });
 
-  it('never guards a number that the builder formatted, and refuses anything else', () => {
-    expect(csvField(csvNumber('-12.50'))).toBe('-12.50');
-    expect(csvField(csvNumber('0'))).toBe('0');
-    for (const bad of ['=1+1', '1e5', ' 5', '5 ', '+5', '1,5', '', '-', '1.', '.5']) {
-      expect(() => csvNumber(bad)).toThrow();
-    }
-  });
-
-  it('writes a BOM, CRLF line ends, and a CRLF after the last row', () => {
-    const text = buildCsv([
-      ['a', 'b'],
-      ['c', csvNumber('1.00')],
-    ]);
-    expect(text).toBe('﻿a,b\r\nc,1.00\r\n');
-    expect(text.startsWith('﻿')).toBe(true);
-    expect(text.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
+  it('writes a BOM, CRLF line ends, and amounts as plain decimals that are never guarded', () => {
+    const log = new LogMaker();
+    log.group('Flat');
+    const ana = log.member('Ana');
+    const ben = log.member('Ben');
+    log.expense({ title: 'Tea', amount: 2500, payers: { [ana]: 2500 }, shares: { [ben]: 2500 } });
+    const { text } = buildBalancesCsv(log.state);
+    expect(text).toBe(
+      '\uFEFFMember,Balance (GBP),Currency,Status\r\n' +
+        'Ana,25.00,GBP,Is owed\r\nBen,-25.00,GBP,Owes\r\n',
+    );
   });
 
   it('makes safe file names', () => {

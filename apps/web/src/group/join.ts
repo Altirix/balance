@@ -1,6 +1,14 @@
 import { project, ProjectionError } from '@balance/core';
 import type { StoredEvent } from '@balance/schema';
-import { ApiError, getGroup, pullEvents, type GroupAuth } from '../api/client';
+import {
+  ApiError,
+  classifyError,
+  type ErrorTable,
+  getGroup,
+  invalidResponse,
+  pullEvents,
+  type GroupAuth,
+} from '../api/client';
 import { forgetDeletedGroup } from './deleted';
 import {
   clearPendingLink,
@@ -40,10 +48,10 @@ async function pullAll(groupId: string, token: GroupAuth, after: number): Promis
     const result = await pullEvents(groupId, token, { after: cursor, limit: PULL_LIMIT });
     events.push(...result.events);
     if (!result.hasMore) return events;
-    if (result.next <= cursor) throw new ApiError('response', 200, 'invalid_response');
+    if (result.next <= cursor) invalidResponse(200);
     cursor = result.next;
   }
-  throw new ApiError('response', 200, 'invalid_response');
+  return invalidResponse(200);
 }
 
 /**
@@ -88,20 +96,22 @@ async function joinWith(
   return { kind: 'joined', groupId, needsMember };
 }
 
-/** What a failed join shows. Unknown errors are thrown again. */
+/** What a failed join shows, by API error in the order they are checked. */
+const JOIN_FAILURES = [
+  [(e) => e.kind === 'network' || (e.kind === 'http' && e.status >= 500), 'unreachable'],
+  [(e) => e.isPinRequired, 'pin'],
+  [(e) => e.isGroupDeleted, 'deleted'],
+] as const satisfies ErrorTable<JoinResult['kind']>;
+
+/** What a failed join shows. A deleted group leaves this device; a refused link is dropped. */
 async function joinFailure(db: BalanceDb, groupId: string, error: unknown): Promise<JoinResult> {
   if (error instanceof ProjectionError) return { kind: 'invalid' };
   if (!(error instanceof ApiError)) throw error;
-  if (error.kind === 'network') return { kind: 'unreachable' };
-  if (error.kind === 'http' && error.status >= 500) return { kind: 'unreachable' };
-  if (error.isPinRequired) return { kind: 'pin', groupId };
-  if (error.isGroupDeleted) {
+  const kind = classifyError(error, JOIN_FAILURES, 'invalid');
+  if (kind === 'deleted' || (kind === 'invalid' && error.isAccessDenied))
     await clearPendingLink(db);
-    await forgetDeletedGroup(groupId, db);
-    return { kind: 'deleted' };
-  }
-  if (error.isAccessDenied) await clearPendingLink(db);
-  return { kind: 'invalid' };
+  if (kind === 'deleted') await forgetDeletedGroup(groupId, db);
+  return kind === 'pin' ? { kind, groupId } : { kind };
 }
 
 async function run(db: BalanceDb): Promise<JoinResult> {

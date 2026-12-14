@@ -10,7 +10,7 @@ import { ApiError, type GroupAuth } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { loadState } from '../../group/local';
-import { backoffDelay } from '../../sync/backoff';
+import { backoffDelay } from '../../sync/engine';
 import type { AfterPullHook } from '../../sync/rates';
 import { setPendingCount } from '../../state/sync-status';
 import { enforceCacheBound } from './cache';

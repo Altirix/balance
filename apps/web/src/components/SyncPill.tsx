@@ -1,4 +1,4 @@
-import { useSyncEngineStatus } from '../sync/hooks';
+import { useSyncEngineStatus } from '../sync/runtime';
 import { t } from '../i18n';
 import { requestRetry, useSyncStatus, type SyncStatus } from '../state/sync-status';
 

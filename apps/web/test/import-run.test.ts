@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/schema';
 import { loadActivity } from '../src/features/activity';
 import { prepareBatchRollback, submitBatchRollback } from '../src/features/activity/rollback';
-import { defaultSyncRound } from '../src/features/export/run-import';
+import { defaultSyncRound } from '../src/features/export';
 import {
   clearJob,
   continueImport,

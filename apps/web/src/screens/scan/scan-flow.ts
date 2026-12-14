@@ -12,9 +12,9 @@ import {
   type Reading,
   type Readings,
 } from '../../features/scan/compare';
-import type { DeviceOutcome } from '../../features/scan/ocr/run';
 import type { PhotoList } from '../../features/scan/stitch/photos';
-import type { StitchOutcome, StitchPieces } from '../../features/scan/stitch/run';
+import type { StitchOutcome } from '../../features/scan/stitch/run';
+import type { StitchPieces } from '../../features/scan/stitch/draft';
 import { previewPhoto, type PreparedPhoto } from '../../features/scan/stitch/read-page';
 import {
   viewerProcessed,
@@ -130,7 +130,7 @@ type Done<T> = Extract<T, { kind: 'done' }>;
 
 /** A reading of one photo, on this device or on the server, as a review and a kept reading. */
 export function singleResult(
-  outcome: Done<ScanOutcome> | Done<DeviceOutcome>,
+  outcome: Done<ScanOutcome> | Done<StitchOutcome>,
   file: File,
   defaults: ReviewDefaults,
 ): { state: ReviewState; reading: Reading } {

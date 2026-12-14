@@ -4,8 +4,9 @@ import {
   planRateConfirmations,
   type ProjectionState,
   type RateConfirmationBody,
+  type Revision,
 } from '@balance/core';
-import { ClientEvent } from '@balance/schema';
+import { ClientEvent, type StoredEvent } from '@balance/schema';
 import type { GroupAuth } from '../api/client';
 import { fetchRates as defaultFetchRates, type FetchRates } from '../api/rates';
 import { getDeviceId } from '../db/identity';
@@ -30,10 +31,9 @@ import {
   RATE_REFRESHED_AT_KEY,
 } from '../fx/constants';
 import { buildEnvelope } from '../group/envelope';
-import { loadConfirmedState, loadState } from '../group/local';
-import { RATE_REFUSED_BACKOFF_MS } from './constants';
-import { loadRateRefused, rateRefusedKey } from './outbox';
-import { noteRateChanges } from './rate-notice';
+import { groupRange, loadConfirmedState, loadState } from '../group/local';
+import { RATE_NOTICE_KEY_PREFIX, RATE_REFUSED_BACKOFF_MS } from './constants';
+import { isRateConfirmation, loadRateRefused, rateRefusedKey } from './outbox';
 
 /**
  * What the engine gives the hook after a pull, inside the group's sync lock. `auth` is for hooks
@@ -64,14 +64,12 @@ export interface RateHookResult {
 
 /** Dates of provisional expenses and settlements, the ones that wait for a final rate. */
 function provisionalDates(state: ProjectionState): string[] {
-  const dates = new Set<string>();
-  for (const r of Object.values(state.expenses)) {
-    if (!r.deleted && r.data.rate_source === 'provisional') dates.add(r.data.expense_date);
-  }
-  for (const r of Object.values(state.settlements)) {
-    if (!r.deleted && r.data.rate_source === 'provisional') dates.add(r.data.settled_date);
-  }
-  return [...dates];
+  const records = [
+    ...Object.values(state.expenses).map((r) => ({ ...r, date: r.data.expense_date })),
+    ...Object.values(state.settlements).map((r) => ({ ...r, date: r.data.settled_date })),
+  ];
+  const waiting = records.filter((r) => !r.deleted && r.data.rate_source === 'provisional');
+  return [...new Set(waiting.map((r) => r.date))];
 }
 
 /**
@@ -206,6 +204,69 @@ export async function runRateHook(
     // A storage or schema problem: skip this run. The next sync run tries again.
   }
   return result;
+}
+
+/** The rate notice of one group, kept in `meta` under `RATE_NOTICE_KEY_PREFIX`. */
+interface RateNoticeRow {
+  /** Highest seq already checked for rate confirmations. */
+  cursor: number;
+  /** Entries whose base amount a confirmed rate changed since the last OK. */
+  changed: number;
+}
+
+async function readRateNotice(db: BalanceDb, groupId: string) {
+  const key = `${RATE_NOTICE_KEY_PREFIX}${groupId}`;
+  const value = (await db.meta.get(key))?.value as Partial<RateNoticeRow> | undefined;
+  const { cursor, changed } = value ?? {};
+  const row =
+    typeof cursor === 'number' && typeof changed === 'number' ? { cursor, changed } : null;
+  return { key, row };
+}
+
+function baseAmountOf(revision: Revision | undefined): unknown {
+  return (revision?.record as { data?: { base_amount?: unknown } } | undefined)?.data?.base_amount;
+}
+
+/** True when the confirmation `event` changed the base amount of its entity (balances moved). */
+function changedBalances(state: ProjectionState, event: StoredEvent): boolean {
+  const revisions = state.history[event.entity_id] ?? [];
+  const i = revisions.findIndex((r) => r.record.lastEventId === event.id);
+  return i > 0 && baseAmountOf(revisions[i]) !== baseAmountOf(revisions[i - 1]);
+}
+
+/**
+ * Counts stored rate confirmations after the notice cursor that changed balances (D13: "after
+ * sync the server rate replaces the provisional rate"), from this or any other device. The first
+ * call for a group only sets the cursor, so the history of a group never makes a notice.
+ */
+async function noteRateChanges(db: BalanceDb, groupId: string, confirmed: ProjectionState) {
+  const { key, row } = await readRateNotice(db, groupId);
+  const head = confirmed.lastSeq;
+  if (row !== null && head <= row.cursor) return;
+  let changed = row?.changed ?? 0;
+  if (row !== null) {
+    const range = groupRange(groupId, row.cursor + 1, head);
+    for (const e of await db.events
+      .where('[group_id+seq]')
+      .between(...range)
+      .toArray()) {
+      if (isRateConfirmation(e) && changedBalances(confirmed, e)) changed += 1;
+    }
+  }
+  await db.meta.put({ key, value: { cursor: head, changed } satisfies RateNoticeRow });
+}
+
+/** Entries whose balances a confirmed rate changed since the last OK. 0 for none. */
+export async function loadRateNotice(db: BalanceDb, groupId: string): Promise<number> {
+  return (await readRateNotice(db, groupId)).row?.changed ?? 0;
+}
+
+/** "OK" on the rate notice. Keeps the cursor. */
+export async function dismissRateNotice(db: BalanceDb, groupId: string): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    const { key, row } = await readRateNotice(db, groupId);
+    if (row !== null) await db.meta.put({ key, value: { ...row, changed: 0 } });
+  });
 }
 
 /** The hook the sync engine calls after each pull. */

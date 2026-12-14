@@ -1,4 +1,4 @@
-import { computeBalances } from '@balance/core';
+import { computeBalances, detectImportSource } from '@balance/core';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
@@ -8,7 +8,6 @@ import { routes } from '../src/app/routes';
 import {
   canLeaveRates,
   columnIsEmpty,
-  detectSource,
   parseBytes,
   planFrom,
   planInputFor,
@@ -49,9 +48,9 @@ afterEach(() => {
 
 describe('source detection and parse', () => {
   it('detects both apps from the header and says unknown for anything else', () => {
-    expect(detectSource(settleUpBytes('transfers'))).toBe('settleup');
-    expect(detectSource(fixtureBytes('payments'))).toBe('splitwise');
-    expect(detectSource(new TextEncoder().encode('a,b,c\n1,2,3\n'))).toBe('unknown');
+    expect(detectImportSource(settleUpBytes('transfers'))).toBe('settleup');
+    expect(detectImportSource(fixtureBytes('payments'))).toBe('splitwise');
+    expect(detectImportSource(new TextEncoder().encode('a,b,c\n1,2,3\n'))).toBe('unknown');
   });
 
   it('parses a Settle Up file with the detected source and gives its SHA-256', async () => {

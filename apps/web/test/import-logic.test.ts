@@ -13,7 +13,6 @@ import {
   membersProblem,
   parseBytes,
   sourceFor,
-  splitwiseSource,
   reducer,
   rowsByCurrency,
   START,
@@ -273,8 +272,9 @@ describe('work of the worker (parse and plan)', () => {
 
 describe('source adapter', () => {
   it('serves Splitwise by default and for an unknown ID', () => {
-    expect(sourceFor()).toBe(splitwiseSource);
-    expect(sourceFor('other')).toBe(splitwiseSource);
-    expect(splitwiseSource.parse(fixtureBytes('thirds')).ok).toBe(true);
+    expect(sourceFor()).toBe(sourceFor('splitwise'));
+    expect(sourceFor('other')).toBe(sourceFor('splitwise'));
+    expect(sourceFor('settleup')).not.toBe(sourceFor('splitwise'));
+    expect(sourceFor().parse(fixtureBytes('thirds')).ok).toBe(true);
   });
 });

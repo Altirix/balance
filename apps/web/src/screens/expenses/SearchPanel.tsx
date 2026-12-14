@@ -14,25 +14,24 @@ import {
   SparkIcon,
 } from '../../components/icons';
 import {
+  addToken,
+  datePickedOf,
   hintParts,
   hintText,
   parseSearch,
+  pickedOf,
   queryChips,
   removeSpan,
+  replaceWordBeingTyped,
   suggestFilter,
+  valueSuggestions,
   type ParsedQuery,
+  type PickKey,
   type QueryChip,
   type QueryContext,
   type QueryHint,
   type QuerySuggestion,
 } from '../../features/expenses/query';
-import {
-  addToken,
-  replaceWordBeingTyped,
-  valueSuggestions,
-} from '../../features/expenses/query/typing';
-import { datePickedOf } from '../../features/expenses/query/date-pick';
-import { pickedOf, type PickKey } from '../../features/expenses/query/pick';
 
 // The Category and Paid by sheets load when first opened: they stay out of the start bundle.
 const PickSheet = lazy(() => import('./PickSheet').then((m) => ({ default: m.PickSheet })));

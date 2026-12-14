@@ -1,6 +1,6 @@
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import type { DeviceStage } from '../../features/scan/ocr/run';
+import type { DeviceStage } from '../../features/scan/stitch/read-page';
 import { readerDownloadMb } from '../../features/scan/ocr/device';
 import type { ScanStage } from '../../features/scan/run';
 

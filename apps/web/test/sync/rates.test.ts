@@ -16,7 +16,7 @@ import {
 } from '../../src/fx/constants';
 import { loadState } from '../../src/group/local';
 import { loadSyncNotices } from '../../src/sync/notices';
-import { loadRateNotice, dismissRateNotice } from '../../src/sync/rate-notice';
+import { loadRateNotice, dismissRateNotice } from '../../src/sync/rates';
 import { createRateHook, refreshRanges, runRateHook } from '../../src/sync/rates';
 import {
   engineFor,

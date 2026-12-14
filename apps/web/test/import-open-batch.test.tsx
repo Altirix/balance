@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/schema';
-import { defaultSyncRound } from '../src/features/export/run-import';
+import { defaultSyncRound } from '../src/features/export';
 import { closeOpenBatch, foreignOpenBatches, loadForeignOpenBatches } from '../src/features/import';
 import { loadOutbox, loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';

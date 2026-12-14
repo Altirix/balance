@@ -1,13 +1,14 @@
 import type { ImportPlan } from '@balance/core';
-import type { ImportFile, SourceId } from './source';
 import {
   handleRequest,
+  type ImportFile,
   type ParseOutput,
   type PlanInput,
-  type WorkerWork,
+  type SourceId,
   type WorkerRequest,
   type WorkerResponse,
-} from './compute';
+  type WorkerWork,
+} from './source';
 
 /** Parse and plan, wherever they run. */
 export interface ImportRunner {
@@ -18,52 +19,18 @@ export interface ImportRunner {
   dispose(): void;
 }
 
-/** The page could not get an answer from the work. */
-class RunnerError extends Error {
-  constructor() {
-    super('The import work failed');
-    this.name = 'RunnerError';
-  }
-}
-
-/** Gives the page one turn to paint a "working" message before heavy sync work starts. */
-function nextTurn(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
-/** Work in the page itself: used where there is no worker (old browsers, the test runner). */
-function inlineRunner(): ImportRunner {
-  let ids = 0;
-  const run = async (request: WorkerWork): Promise<WorkerResponse> => {
-    await nextTurn();
-    return handleRequest({ ...request, id: (ids += 1) } as WorkerRequest);
-  };
-  return {
-    async parse(bytes, source) {
-      const copy = bytes.slice().buffer;
-      const response = await run({ kind: 'parse', bytes: copy, ...(source ? { source } : {}) });
-      if (response.kind !== 'parse') throw new RunnerError();
-      return response.output;
-    },
-    async plan(file, input) {
-      const response = await run({ kind: 'plan', file, input });
-      if (response.kind !== 'plan') throw new RunnerError();
-      return response.plan;
-    },
-    dispose() {},
-  };
-}
-
-/** Work in a module worker, with the page fallback when the worker cannot start or breaks. */
-function workerRunner(): ImportRunner {
-  const fallback = inlineRunner();
+/**
+ * A runner for this page: a module worker when the browser has one and it works, else the page
+ * itself after one turn, so the page can paint a "working" message before heavy work starts.
+ */
+export function createImportRunner(): ImportRunner {
   let worker: Worker | null = null;
-  let broken = false;
-  let ids = 0;
+  let broken = typeof Worker !== 'function';
+  let lastId = 0;
   const waiting = new Map<number, (response: WorkerResponse) => void>();
 
-  function failAll(markBroken = true): void {
-    if (markBroken) broken = true;
+  function stop(markBroken: boolean): void {
+    broken ||= markBroken;
     worker?.terminate();
     worker = null;
     for (const [id, resolve] of waiting) resolve({ id, kind: 'failed' });
@@ -71,55 +38,53 @@ function workerRunner(): ImportRunner {
   }
 
   function start(): Worker | null {
-    if (broken) return null;
-    if (worker !== null) return worker;
+    if (broken || worker !== null) return worker;
     try {
       worker = new Worker(new URL('./import.worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
-        const resolve = waiting.get(event.data.id);
-        waiting.delete(event.data.id);
-        resolve?.(event.data);
-      };
-      worker.onerror = () => failAll();
-      worker.onmessageerror = () => failAll();
-      return worker;
     } catch {
       broken = true;
       return null;
     }
+    worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+      waiting.get(event.data.id)?.(event.data);
+      waiting.delete(event.data.id);
+    };
+    worker.onerror = () => stop(true);
+    worker.onmessageerror = () => stop(true);
+    return worker;
   }
 
-  function ask(request: WorkerWork, transfer: Transferable[]) {
+  /** `make` builds the work again for the fallback, because the worker takes over the bytes. */
+  async function run(make: () => WorkerWork): Promise<WorkerResponse> {
     const target = start();
-    if (target === null) return null;
-    return new Promise<WorkerResponse>((resolve) => {
-      ids += 1;
-      waiting.set(ids, resolve);
-      target.postMessage({ ...request, id: ids }, transfer);
-    });
+    if (target !== null) {
+      const request: WorkerRequest = { ...make(), id: (lastId += 1) };
+      const transfer = request.kind === 'parse' ? [request.bytes] : [];
+      const answer = await new Promise<WorkerResponse>((resolve) => {
+        waiting.set(request.id, resolve);
+        target.postMessage(request, transfer);
+      });
+      if (answer.kind !== 'failed') return answer;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return handleRequest({ ...make(), id: (lastId += 1) });
   }
 
   return {
     async parse(bytes, source) {
-      const copy = bytes.slice().buffer;
-      const answer = ask({ kind: 'parse', bytes: copy, ...(source ? { source } : {}) }, [copy]);
-      const response = answer === null ? null : await answer;
-      if (response?.kind === 'parse') return response.output;
-      return fallback.parse(bytes, source);
+      const response = await run(() => ({
+        kind: 'parse',
+        bytes: bytes.slice().buffer,
+        ...(source ? { source } : {}),
+      }));
+      if (response.kind !== 'parse') throw new Error('The import work failed');
+      return response.output;
     },
     async plan(file, input) {
-      const answer = ask({ kind: 'plan', file, input }, []);
-      const response = answer === null ? null : await answer;
-      if (response?.kind === 'plan') return response.plan;
-      return fallback.plan(file, input);
+      const response = await run(() => ({ kind: 'plan', file, input }));
+      if (response.kind !== 'plan') throw new Error('The import work failed');
+      return response.plan;
     },
-    dispose() {
-      failAll(false);
-    },
+    dispose: () => stop(false),
   };
-}
-
-/** A runner for this page: a module worker when the browser has one, else the page itself. */
-export function createImportRunner(): ImportRunner {
-  return typeof Worker === 'function' ? workerRunner() : inlineRunner();
 }

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { daysAgo, lastUsedDay } from '../src/features/expenses/date-chips';
 import {
   dateOperatorOf,
-  dateWord,
   isHalf,
   isInside,
   monthWeeks,
@@ -13,17 +12,18 @@ import {
   tapDay,
   withMode,
   type DatePick,
-} from '../src/features/expenses/query/date-pick';
+} from '../src/features/expenses/query';
 
 const TODAY = '2026-06-10';
 const empty: DatePick = { mode: 'range', from: null, to: null };
 
 describe('the Date sheet model', () => {
   it('writes days short when they read back the same, else with the year', () => {
-    expect(dateWord('2026-06-03', TODAY)).toBe('3jun');
-    expect(dateWord('2025-06-03', TODAY)).toBe('3jun2025');
+    const day = (from: string) => dateOperatorOf({ mode: 'day', from, to: from }, TODAY);
+    expect(day('2026-06-03')).toBe('date:3jun');
+    expect(day('2025-06-03')).toBe('date:3jun2025');
     // 20 June 2026 is after today: "20jun" would read as 2025.
-    expect(dateWord('2026-06-20', TODAY)).toBe('20jun2026');
+    expect(day('2026-06-20')).toBe('date:20jun2026');
   });
 
   it('takes a range in two taps and starts again on a third', () => {

@@ -1,51 +1,120 @@
-import { foldText } from '../search/parse';
-import { lex, type Lexeme } from './lex';
-import type { ParsedQuery, QueryContext, QueryHint, QueryNode } from './model';
-import { readWord } from './read';
+import { SYNTAX, specOf, type Filter, type QueryContext } from './keys';
+import { foldText } from './values';
 
 /**
  * Parser of the expense search (project file balance-design/build/search-syntax.md). Terms next
  * to each other must all match (AND). `OR` binds tighter than AND, `NOT` and `-` exclude, and
- * brackets group. Mistakes are never guessed at: an extra `OR` or `)` is left out and a missing
- * `)` is added, each with a hint.
+ * brackets group. A word is an operator only when it is written as one (`key:value`, `@name`,
+ * `>50`); anything else is text. Mistakes are never guessed at: an extra `OR` or `)` is left out
+ * and a missing `)` is added, each with a hint.
  */
-class Parser {
-  private at = 0;
-  private depth = 0;
-  readonly hints: QueryHint[] = [];
 
-  constructor(
-    private readonly lexemes: readonly Lexeme[],
-    private readonly ctx: QueryContext,
-  ) {}
+type LexKind = 'word' | 'phrase' | 'open' | 'close' | 'and' | 'or' | 'not';
 
-  private peek(): Lexeme | undefined {
-    return this.lexemes[this.at];
-  }
+export interface Lexeme {
+  kind: LexKind;
+  /** The word as typed; for a phrase, the text inside the quotes. */
+  text: string;
+  /** `-` before the word or phrase: exclude it. */
+  minus: boolean;
+  /** Where it stands in the query: `start` included, `end` excluded. */
+  start: number;
+  end: number;
+}
 
-  private hint(hint: QueryHint): void {
-    if (
-      !this.hints.some((h) => h.kind === hint.kind && JSON.stringify(h) === JSON.stringify(hint))
-    ) {
-      this.hints.push(hint);
+/** The parsed query. `start` and `end` are where the node's words stand in the query. */
+export type QueryNode =
+  | { kind: 'text'; text: string; start: number; end: number }
+  | { kind: 'filter'; filter: Filter; raw: string; start: number; end: number }
+  | { kind: 'not'; child: QueryNode; start: number; end: number }
+  | { kind: 'or'; children: QueryNode[]; start: number; end: number }
+  | { kind: 'and'; children: QueryNode[]; start: number; end: number };
+
+/** A note under the field about something the search read in its own way. */
+export type QueryHint =
+  { kind: 'unknownKey'; key: string } | { kind: 'closedBracket' | 'extraBracket' | 'extraOr' };
+
+export interface ParsedQuery {
+  /** The top-level terms, all of which must match. */
+  terms: QueryNode[];
+  hints: QueryHint[];
+}
+
+/** A bracket, a quoted phrase, or a word, which may hold a quoted value (`in:"eating out"`). */
+const LEXEME = /[()]|-?"[^"]*"?|(?:[^\s()"]|"[^"]*"?)+/g;
+const LOGIC: Readonly<Record<string, LexKind>> = { AND: 'and', OR: 'or', NOT: 'not' };
+
+/** Splits on spaces. A quoted phrase stays one lexeme; `(` and `)` stand on their own. */
+export function lex(query: string): Lexeme[] {
+  return [...query.replace(/[“”„]/g, '"').matchAll(LEXEME)].map((match) => {
+    const text = match[0];
+    const start = match.index;
+    const end = start + text.length;
+    if (text === '(' || text === ')') {
+      return { kind: text === '(' ? 'open' : 'close', text, minus: false, start, end };
     }
+    const minus = text.length > 1 && text.startsWith('-');
+    const body = minus ? text.slice(1) : text;
+    if (body.startsWith('"')) {
+      const inner = body.slice(1, body.length > 1 && body.endsWith('"') ? -1 : undefined);
+      return { kind: 'phrase', text: inner.trim().replace(/\s+/g, ' '), minus, start, end };
+    }
+    return { kind: (!minus && LOGIC[body]) || 'word', text: body, minus, start, end };
+  });
+}
+
+/** What one word is: text, a filter, nothing yet (an operator still being typed), or an unknown key. */
+type WordReading =
+  | { kind: 'text' }
+  | { kind: 'filter'; filter: Filter }
+  | { kind: 'empty' }
+  | { kind: 'unknown-key'; key: string };
+
+/** Reads one unquoted word. */
+export function readWord(word: string, ctx: QueryContext): WordReading {
+  const syntax = SYNTAX.find((s) => word.toLowerCase().startsWith(s.text));
+  if (syntax === undefined) {
+    // A word such as `foo:bar` names an unknown key; a time such as 10:30 is text.
+    const key = /^(\p{L}+):/u.exec(word)?.[1];
+    return key === undefined ? { kind: 'text' } : { kind: 'unknown-key', key };
   }
+  const value = word.slice(syntax.text.length).replace(/"/g, '').trim().replace(/\s+/g, ' ');
+  if (value === '') return { kind: 'empty' };
+  const spec = specOf(syntax.key);
+  const read = spec.read(value, ctx, syntax.text);
+  const filter: Filter =
+    read === null
+      ? { key: 'error', problem: spec.problem, value, op: syntax.text }
+      : ({ key: syntax.key, ...read } as Filter);
+  return { kind: 'filter', filter };
+}
+
+const spanOf = (nodes: readonly QueryNode[]) => ({
+  start: Math.min(...nodes.map((n) => n.start)),
+  end: Math.max(...nodes.map((n) => n.end)),
+});
+
+/** Reads what was typed into terms that must all match, and hints about what was left out. */
+export function parseSearch(query: string, ctx: QueryContext): ParsedQuery {
+  const lexemes = lex(query);
+  const hints: QueryHint[] = [];
+  let at = 0;
+  let depth = 0;
+  const peek = () => lexemes[at];
+  const hint = (h: QueryHint) => {
+    if (!hints.some((old) => JSON.stringify(old) === JSON.stringify(h))) hints.push(h);
+  };
 
   /** Terms up to the end, or up to the `)` that closes the current bracket. */
-  sequence(): QueryNode[] {
+  function sequence(): QueryNode[] {
     const out: QueryNode[] = [];
-    for (let next = this.peek(); next !== undefined; next = this.peek()) {
-      if (next.kind === 'close') {
-        if (this.depth > 0) break;
-        this.hint({ kind: 'extra-bracket' });
-        this.at += 1;
-      } else if (next.kind === 'and') {
-        this.at += 1;
-      } else if (next.kind === 'or') {
-        this.hint({ kind: 'extra-or' });
-        this.at += 1;
-      } else {
-        const node = this.either();
+    for (let next = peek(); next !== undefined; next = peek()) {
+      if (next.kind === 'close' && depth > 0) break;
+      if (next.kind === 'close') hint({ kind: 'extraBracket' });
+      if (next.kind === 'or') hint({ kind: 'extraOr' });
+      if (next.kind === 'close' || next.kind === 'or' || next.kind === 'and') at += 1;
+      else {
+        const node = either();
         if (node !== null) out.push(node);
       }
     }
@@ -53,97 +122,62 @@ class Parser {
   }
 
   /** `a OR b OR c`. An `OR` with nothing on one side is left out. */
-  private either(): QueryNode | null {
-    const first = this.unary();
-    const children = first === null ? [] : [first];
-    while (this.peek()?.kind === 'or') {
-      this.at += 1;
-      const next = this.peek();
-      if (
-        next === undefined ||
-        next.kind === 'or' ||
-        next.kind === 'and' ||
-        next.kind === 'close'
-      ) {
-        this.hint({ kind: 'extra-or' });
+  function either(): QueryNode | null {
+    const children = [unary()].filter((n) => n !== null);
+    while (peek()?.kind === 'or') {
+      at += 1;
+      const next = peek()?.kind;
+      if (next === undefined || next === 'or' || next === 'and' || next === 'close') {
+        hint({ kind: 'extraOr' });
         continue;
       }
-      const node = this.unary();
+      const node = unary();
       if (node !== null) children.push(node);
     }
     if (children.length <= 1) return children[0] ?? null;
-    return { kind: 'or', children, start: spanStart(children), end: spanEnd(children) };
+    return { kind: 'or', children, ...spanOf(children) };
   }
 
-  private unary(): QueryNode | null {
-    const lexeme = this.peek();
+  function unary(): QueryNode | null {
+    const lexeme = peek();
     if (lexeme === undefined) return null;
+    if (lexeme.kind === 'open') return group(lexeme);
+    at += 1;
     if (lexeme.kind === 'not') {
-      this.at += 1;
-      const child = this.unary();
-      return child === null ? null : { kind: 'not', child, start: lexeme.start, end: child.end };
+      const child = unary();
+      return child && { kind: 'not', child, start: lexeme.start, end: child.end };
     }
-    if (lexeme.kind === 'open') return this.group(lexeme);
-    this.at += 1;
-    const node = this.atom(lexeme);
+    const node = atom(lexeme);
     if (node === null || !lexeme.minus) return node;
     return { kind: 'not', child: node, start: lexeme.start, end: lexeme.end };
   }
 
-  private group(open: Lexeme): QueryNode | null {
-    this.at += 1;
-    this.depth += 1;
-    const children = this.sequence();
-    this.depth -= 1;
-    const close = this.peek();
-    let end: number;
-    if (close?.kind === 'close') {
-      this.at += 1;
-      end = close.end;
-    } else {
-      this.hint({ kind: 'closed-bracket' });
-      end = children.length === 0 ? open.end : spanEnd(children);
-    }
+  function group(open: Lexeme): QueryNode | null {
+    at += 1;
+    depth += 1;
+    const children = sequence();
+    depth -= 1;
+    const close = peek();
+    if (close === undefined) hint({ kind: 'closedBracket' });
+    else at += 1;
+    const end = close?.end ?? (children.length === 0 ? open.end : spanOf(children).end);
     if (children.length === 0) return null;
-    if (children.length === 1) {
-      const only = children[0] as QueryNode;
-      return { ...only, start: open.start, end };
-    }
-    return { kind: 'and', children, start: open.start, end };
+    const only = children.length === 1 ? children[0] : undefined;
+    return only
+      ? { ...only, start: open.start, end }
+      : { kind: 'and', children, start: open.start, end };
   }
 
-  private atom(lexeme: Lexeme): QueryNode | null {
+  function atom(lexeme: Lexeme): QueryNode | null {
     const { start, end } = lexeme;
-    if (lexeme.kind === 'phrase') {
-      const text = foldText(lexeme.text);
-      return text === '' ? null : { kind: 'text', text, start, end };
-    }
-    const reading = readWord(lexeme.text, this.ctx);
-    switch (reading.kind) {
-      case 'empty':
-        return null;
-      case 'filter':
-        return { kind: 'filter', filter: reading.filter, raw: lexeme.text, start, end };
-      case 'unknown-key':
-        this.hint({ kind: 'unknown-key', key: reading.key });
-        return { kind: 'text', text: foldText(lexeme.text), start, end };
-      default:
-        return { kind: 'text', text: foldText(lexeme.text), start, end };
-    }
+    const reading: WordReading =
+      lexeme.kind === 'phrase' ? { kind: 'text' } : readWord(lexeme.text, ctx);
+    if (reading.kind === 'empty') return null;
+    if (reading.kind === 'filter') return { ...reading, raw: lexeme.text, start, end };
+    if (reading.kind === 'unknown-key') hint({ kind: 'unknownKey', key: reading.key });
+    const text = foldText(lexeme.text);
+    return text === '' ? null : { kind: 'text', text, start, end };
   }
-}
 
-function spanStart(nodes: readonly QueryNode[]): number {
-  return Math.min(...nodes.map((n) => n.start));
-}
-
-function spanEnd(nodes: readonly QueryNode[]): number {
-  return Math.max(...nodes.map((n) => n.end));
-}
-
-/** Reads what was typed into terms that must all match, and hints about what was left out. */
-export function parseSearch(query: string, ctx: QueryContext): ParsedQuery {
-  const parser = new Parser(lex(query), ctx);
-  const terms = parser.sequence();
-  return { terms, hints: parser.hints };
+  return { terms: sequence(), hints };
 }

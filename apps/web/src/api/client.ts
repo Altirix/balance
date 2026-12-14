@@ -2,10 +2,14 @@ import {
   ACCOUNT_REQUIRED_CODE,
   ACCOUNT_SESSION_HEADER,
   DEMO_REFUSED_CODE,
+  DeleteGroupResponse,
   DemoInfo,
+  DemoResponse,
   EVENTS_REJECTED_CODE,
   GROUP_DELETED_CODE,
   GroupSecurityResponse,
+  InstanceResponse,
+  KeepGroupResponse,
   MemberLinksResponse,
   PIN_GRANT_HEADER,
   PIN_INCORRECT_CODE,
@@ -22,66 +26,78 @@ import { API_BASE_URL, API_PREFIX } from '../config';
 /** Why a call failed. `network`: no answer. `http`: the server refused. `response`: bad reply. */
 export type ApiErrorKind = 'network' | 'http' | 'response';
 
+/** 403 codes that are not a refused link. */
+const NOT_ACCESS_DENIED = new Set([PIN_REQUIRED_CODE, DEMO_REFUSED_CODE, ACCOUNT_REQUIRED_CODE]);
+
 /**
- * Typed API error. The message is fixed text built from the status and code only.
- * It never holds the token, the request body, or server text.
+ * Typed API error. The message is fixed text built from the status and code only: it never holds
+ * the token, the request body, or server text.
  */
 export class ApiError extends Error {
-  readonly kind: ApiErrorKind;
-  /** HTTP status, or 0 when there was no answer. */
-  readonly status: number;
-  /** Error code from the server body (for example `unauthorized`), or a client code. */
-  readonly code: string;
-  /** Seconds from a `Retry-After` header (429), or null. Read by the stream only. */
+  /** Seconds from a `Retry-After` header, or null. */
   readonly retryAfterSeconds: number | null;
 
-  constructor(kind: ApiErrorKind, status: number, code: string, retryAfterSeconds?: number | null) {
+  constructor(
+    readonly kind: ApiErrorKind,
+    /** HTTP status, or 0 when there was no answer. */
+    readonly status: number,
+    /** Error code from the server body (for example `unauthorized`), or a client code. */
+    readonly code: string,
+    retryAfterSeconds?: number | null,
+  ) {
     super(`API error ${status} ${code}`);
     this.name = 'ApiError';
-    this.kind = kind;
-    this.status = status;
-    this.code = code;
     this.retryAfterSeconds = retryAfterSeconds ?? null;
   }
 
-  /**
-   * The link or token is not accepted: 401, 403, or 404. A 403 that asks for the group PIN is
-   * not a refused link: the link is right and the device must enter the PIN (`isPinRequired`).
-   */
-  get isAccessDenied(): boolean {
-    if (this.isPinRequired || this.isDemoRefused || this.isAccountRequired) return false;
-    return this.status === 401 || this.status === 403 || this.status === 404;
+  /** True for this status with this error code. */
+  is(status: number, code: string): boolean {
+    return this.status === status && this.code === code;
   }
 
+  /** The link or token is not accepted: 401, 403 (but not a PIN, demo or account 403), or 404. */
+  get isAccessDenied(): boolean {
+    if (this.status === 403) return !NOT_ACCESS_DENIED.has(this.code);
+    return this.status === 401 || this.status === 404;
+  }
   /** The group has a PIN and this device holds no valid grant for it (D03). */
   get isPinRequired(): boolean {
-    return this.status === 403 && this.code === PIN_REQUIRED_CODE;
+    return this.is(403, PIN_REQUIRED_CODE);
   }
-
-  /** The group was deleted (D27, O3): 410 `group_deleted` from any group call. */
+  /** The group was deleted (D27, O3). */
   get isGroupDeleted(): boolean {
-    return this.status === 410 && this.code === GROUP_DELETED_CODE;
+    return this.is(410, GROUP_DELETED_CODE);
   }
-
-  /** The public demo group refuses this call (D36): an upload, a server scan, a PIN, a delete. */
+  /** The public demo group refuses this call (D36). */
   get isDemoRefused(): boolean {
-    return this.status === 403 && this.code === DEMO_REFUSED_CODE;
+    return this.is(403, DEMO_REFUSED_CODE);
   }
-
-  /** The push writes as a member linked to an account, and this device is not signed in to it. */
+  /** The push writes as a member linked to an account this device is not signed in to (D52). */
   get isAccountRequired(): boolean {
-    return this.status === 403 && this.code === ACCOUNT_REQUIRED_CODE;
+    return this.is(403, ACCOUNT_REQUIRED_CODE);
   }
-
   /** The PIN that was sent is not the group PIN. */
   get isPinIncorrect(): boolean {
-    return this.status === 403 && this.code === PIN_INCORRECT_CODE;
+    return this.is(403, PIN_INCORRECT_CODE);
   }
 }
 
+/** What API errors mean to a caller: rows of a test and its meaning, checked in order. */
+export type ErrorTable<K> = readonly (readonly [(error: ApiError) => boolean, K])[];
+
+/** The meaning of the first row whose test holds for `error`, or `fallback`. */
+export function classifyError<K>(error: ApiError, table: ErrorTable<K>, fallback: K): K {
+  return table.find(([test]) => test(error))?.[1] ?? fallback;
+}
+
+/** Throws the `response` error: the reply is not what the route promises. */
+export function invalidResponse(status: number): never {
+  throw new ApiError('response', status, 'invalid_response');
+}
+
 /**
- * What a group call sends to prove access: the group token, and the PIN grant of this device
- * when the group has a PIN. A plain string is a token alone.
+ * What a group call sends to prove access: the group token, with the PIN grant of this device
+ * when the group has a PIN. A plain string is a token alone. A `groups` row fits as it is.
  */
 export type GroupAuth = string | { token: string; grant?: string | null };
 
@@ -93,82 +109,99 @@ export function setAccountSession(session: string | null): void {
   accountSession = session;
 }
 
-/**
- * Headers that prove access: `Authorization: Bearer`, with a grant `X-Pin-Grant`, and with an
- * account session `X-Account-Session` (D52).
- */
-export function authHeaders(auth: GroupAuth): Record<string, string> {
-  const { token, grant } = typeof auth === 'string' ? { token: auth, grant: null } : auth;
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-  if (typeof grant === 'string') headers[PIN_GRANT_HEADER] = grant;
-  if (accountSession !== null) headers[ACCOUNT_SESSION_HEADER] = accountSession;
-  return headers;
+/** Options of one call. `auth: null` is a public call that sends no account session either. */
+export interface CallInit extends Omit<RequestInit, 'headers'> {
+  auth?: GroupAuth | null;
+  headers?: Record<string, string>;
+  /** Throw an `AbortError` from `fetch` as it is, not as a network error. */
+  passAbort?: boolean;
 }
 
-interface RequestOptions {
-  method?: 'GET' | 'POST';
-  /** Group token (and grant), sent as `Authorization: Bearer` (and `X-Pin-Grant`). */
-  token?: GroupAuth;
-  body?: unknown;
-  signal?: AbortSignal;
+/**
+ * One `fetch` to the API. Adds `Authorization: Bearer`, `X-Pin-Grant` and `X-Account-Session`
+ * (D52) as they apply. No answer throws a `network` error. Never logs the token.
+ */
+export async function apiFetch(path: string, init: CallInit = {}): Promise<Response> {
+  const { auth, headers = {}, passAbort = false, ...rest } = init;
+  const all: Record<string, string> = { ...headers };
+  if (typeof auth === 'string') all.Authorization = `Bearer ${auth}`;
+  else if (auth) {
+    all.Authorization = `Bearer ${auth.token}`;
+    if (typeof auth.grant === 'string') all[PIN_GRANT_HEADER] = auth.grant;
+  }
+  if (auth !== null && accountSession !== null) all[ACCOUNT_SESSION_HEADER] = accountSession;
+  try {
+    return await fetch(`${API_BASE_URL}${API_PREFIX}${path}`, { ...rest, headers: all });
+  } catch (error) {
+    if (passAbort && error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new ApiError('network', 0, 'network');
+  }
+}
+
+/** The JSON body of a response, or undefined when it has none. */
+export async function readJson(response: Response): Promise<unknown> {
+  try {
+    return (await response.json()) as unknown;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The error code of a JSON error body, or `unknown`. Only a short lower-case code is kept. */
-export function errorCode(body: unknown): string {
-  if (typeof body === 'object' && body !== null && 'error' in body) {
-    const inner = (body as { error: unknown }).error;
-    if (typeof inner === 'object' && inner !== null && 'code' in inner) {
-      const code = (inner as { code: unknown }).code;
-      if (typeof code === 'string' && /^[a-z_]{1,64}$/.test(code)) return code;
-    }
-  }
-  return 'unknown';
+function errorCode(body: unknown): string {
+  const code = (body as { error?: { code?: unknown } } | undefined)?.error?.code;
+  return typeof code === 'string' && /^[a-z_]{1,64}$/.test(code) ? code : 'unknown';
 }
 
-/** One JSON request. No retries: callers decide. Never logs the token. */
-async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
-  const { status, ok, json } = await send(path, options);
-  if (!ok) throw new ApiError('http', status, errorCode(json));
-  if (json === undefined) throw new ApiError('response', status, 'invalid_response');
-  return json;
+/** The `http` error of a refused call, with the body's code and the `Retry-After` seconds. */
+export async function refusal(response: Response, body?: unknown): Promise<ApiError> {
+  const json = body === undefined ? await readJson(response) : body;
+  const retry = response.headers.get('Retry-After')?.trim() ?? '';
+  const seconds = /^\d{1,6}$/.test(retry) ? Number(retry) : null;
+  return new ApiError('http', response.status, errorCode(json), seconds);
 }
 
-/** One JSON request that returns the status with the body. Throws only for no answer. */
-export async function send(
-  path: string,
-  options: RequestOptions = {},
-): Promise<{ status: number; ok: boolean; json: unknown }> {
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    ...(options.token === undefined ? {} : authHeaders(options.token)),
-  };
-  if (accountSession !== null) headers[ACCOUNT_SESSION_HEADER] = accountSession;
+/** A schema-like parser: zod schemas fit with `(json) => Schema.safeParse(json).data`. */
+type Parse<T> = (json: unknown) => T | null | undefined;
+
+/** Options of a JSON call. */
+interface JsonInit {
+  method?: 'GET' | 'POST';
+  auth?: GroupAuth;
+  body?: unknown;
+  signal?: AbortSignal | undefined;
+}
+
+/** One JSON request: the status with the body. Throws only for no answer. */
+async function send(path: string, init: JsonInit = {}) {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   // Group data never goes into the HTTP cache (02 Architecture 7.5).
-  const init: RequestInit = { method: options.method ?? 'GET', headers, cache: 'no-store' };
-  if (options.signal) init.signal = options.signal;
-  if (options.body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    init.body = JSON.stringify(options.body);
-  }
+  const response = await apiFetch(path, {
+    method: init.method ?? 'GET',
+    headers,
+    cache: 'no-store',
+    ...(init.auth === undefined ? {} : { auth: init.auth }),
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+    ...(init.signal ? { signal: init.signal } : {}),
+  });
+  return { response, json: await readJson(response) };
+}
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${API_PREFIX}${path}`, init);
-  } catch {
-    throw new ApiError('network', 0, 'network');
-  }
+/** One JSON call: the parsed reply, or an `ApiError` for a refusal or a reply of another shape. */
+export async function call<T>(path: string, parse: Parse<T>, init: JsonInit = {}): Promise<T> {
+  const { response, json } = await send(path, init);
+  if (!response.ok) throw await refusal(response, json);
+  return parse(json) ?? invalidResponse(response.status);
+}
 
-  let json: unknown;
-  try {
-    json = await response.json();
-  } catch {
-    json = undefined;
-  }
-  return { status: response.status, ok: response.ok, json };
+/** `/groups/{id}` and its sub-routes. */
+export function groupPath(groupId: string, ...rest: string[]): string {
+  return ['/groups', ...[groupId, ...rest].map(encodeURIComponent)].join('/');
 }
 
 /** Group metadata from `GET /v1/groups/{id}`. */
-export interface GroupInfo {
+interface GroupInfo {
   id: string;
   name: string;
   base_currency: string;
@@ -180,59 +213,48 @@ export interface GroupInfo {
   deletion_planned_on: string | null;
   /** The reset facts of the public demo group (D36), or null for any other group. */
   demo: DemoInfo | null;
-  /** Members linked to an account, the member this device's account acts as, and the admins (D52). */
+  /** Linked members, the member this device's account acts as, and the admins (D52). */
   links: MemberLinksResponse;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+const NO_LINKS: MemberLinksResponse = { member_links: [], acting_member_id: null, admins: [] };
 
-/** Read one group's metadata. 401 for a wrong or revoked token. */
-export async function getGroup(
-  groupId: string,
-  token: GroupAuth,
-  signal?: AbortSignal,
-): Promise<GroupInfo> {
-  const json = await request(`/groups/${encodeURIComponent(groupId)}`, {
-    token,
-    ...(signal ? { signal } : {}),
-  });
+/** Reads `GET /v1/groups/{id}` leniently: optional fields of an older server get defaults. */
+function groupInfo(json: unknown): GroupInfo | null {
+  const g = (json ?? {}) as Record<string, unknown>;
+  const { id, name, base_currency, time_zone, head_seq, deletion_planned_on: planned } = g;
   if (
-    !isRecord(json) ||
-    typeof json.id !== 'string' ||
-    typeof json.name !== 'string' ||
-    typeof json.base_currency !== 'string' ||
-    typeof json.time_zone !== 'string' ||
-    typeof json.head_seq !== 'number'
+    typeof id !== 'string' ||
+    typeof name !== 'string' ||
+    typeof base_currency !== 'string' ||
+    typeof time_zone !== 'string' ||
+    typeof head_seq !== 'number'
   ) {
-    throw new ApiError('response', 200, 'invalid_response');
+    return null;
   }
   return {
-    id: json.id,
-    name: json.name,
-    base_currency: json.base_currency,
-    time_zone: json.time_zone,
-    head_seq: json.head_seq,
-    pin_set: json.pin_set === true,
+    id,
+    name,
+    base_currency,
+    time_zone,
+    head_seq,
+    pin_set: g.pin_set === true,
     deletion_planned_on:
-      typeof json.deletion_planned_on === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(json.deletion_planned_on)
-        ? json.deletion_planned_on
-        : null,
+      typeof planned === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(planned) ? planned : null,
     demo: DemoInfo.nullable()
       .catch(null)
-      .parse(json.demo ?? null),
-    links: MemberLinksResponse.catch({
-      member_links: [],
-      acting_member_id: null,
-      admins: [],
-    }).parse({
-      member_links: json.member_links ?? [],
-      acting_member_id: json.acting_member_id ?? null,
-      admins: json.admins ?? [],
+      .parse(g.demo ?? null),
+    links: MemberLinksResponse.catch(NO_LINKS).parse({
+      member_links: g.member_links ?? [],
+      acting_member_id: g.acting_member_id ?? null,
+      admins: g.admins ?? [],
     }),
   };
+}
+
+/** Reads one group's metadata. 401 for a wrong or revoked token. */
+export function getGroup(groupId: string, auth: GroupAuth, signal?: AbortSignal) {
+  return call(groupPath(groupId), groupInfo, { auth, signal });
 }
 
 /** One page of the group log. */
@@ -242,24 +264,28 @@ export interface PullPage {
   hasMore: boolean;
 }
 
-/** Read events after a cursor. `GET /v1/groups/{id}/events?after=&limit=`. */
+/** Reads events after a cursor: `GET /v1/groups/{id}/events?after=&limit=`. */
 export async function pullEvents(
   groupId: string,
-  token: GroupAuth,
+  auth: GroupAuth,
   params: { after?: number; limit?: number } = {},
   signal?: AbortSignal,
 ): Promise<PullPage> {
-  const query = new URLSearchParams({
-    after: String(params.after ?? 0),
-    ...(params.limit === undefined ? {} : { limit: String(params.limit) }),
-  });
-  const json = await request(`/groups/${encodeURIComponent(groupId)}/events?${query}`, {
-    token,
-    ...(signal ? { signal } : {}),
-  });
-  const parsed = PullResponse.safeParse(json);
-  if (!parsed.success) throw new ApiError('response', 200, 'invalid_response');
-  return { events: parsed.data.events, next: parsed.data.next, hasMore: parsed.data.has_more };
+  const query = new URLSearchParams({ after: String(params.after ?? 0) });
+  if (params.limit !== undefined) query.set('limit', String(params.limit));
+  const page = await call(
+    `${groupPath(groupId, 'events')}?${query}`,
+    (json) => PullResponse.safeParse(json).data,
+    { auth, signal },
+  );
+  return { events: page.events, next: page.next, hasMore: page.has_more };
+}
+
+/** What the server says about one stored event. */
+interface ServerFacts {
+  seq: number;
+  entityVersion: number;
+  serverTs: string;
 }
 
 /** What the app needs from a create reply. A token in the reply, if any, is ignored. */
@@ -272,24 +298,17 @@ export interface CreateGroupResult {
   serverById: Map<string, ServerFacts>;
 }
 
-/** What the server says about one stored event. */
-export interface ServerFacts {
-  seq: number;
-  entityVersion: number;
-  serverTs: string;
-}
-
 /**
  * The one place that shapes the create request. The client makes the token (D01) and sends it
  * as the Bearer token; the body holds the events only. A retry with the same group ID, token
  * and events is safe.
  */
-export function buildCreateGroupRequest(
-  token: string,
-  events: readonly ClientEvent[],
-): { token: string; body: unknown } {
+export function buildCreateGroupRequest(token: string, events: readonly ClientEvent[]) {
   return { token, body: { events } };
 }
+
+/** One result of a create reply, read leniently. */
+type CreateResult = { id?: unknown; seq?: unknown; entity_version?: unknown; server_ts?: unknown };
 
 /** `POST /v1/groups`. */
 export async function createGroup(
@@ -297,46 +316,38 @@ export async function createGroup(
   events: readonly ClientEvent[],
   signal?: AbortSignal,
 ): Promise<CreateGroupResult> {
-  const { token: bearer, body } = buildCreateGroupRequest(token, events);
-  const json = await request('/groups', {
-    method: 'POST',
-    token: bearer,
-    body,
-    ...(signal ? { signal } : {}),
-  });
-  if (!isRecord(json) || typeof json.group_id !== 'string') {
-    throw new ApiError('response', 201, 'invalid_response');
-  }
+  const request = buildCreateGroupRequest(token, events);
+  const reply = await call(
+    '/groups',
+    (json) => {
+      const r = json as { group_id?: unknown; head_seq?: unknown; results?: unknown } | null;
+      return typeof r?.group_id === 'string' ? r : null;
+    },
+    { method: 'POST', auth: request.token, body: request.body, signal },
+  );
   const seqById = new Map<string, number>();
   const serverById = new Map<string, ServerFacts>();
-  if (Array.isArray(json.results)) {
-    for (const r of json.results) {
-      if (!isRecord(r) || typeof r.id !== 'string' || typeof r.seq !== 'number') continue;
-      seqById.set(r.id, r.seq);
-      if (typeof r.entity_version === 'number' && typeof r.server_ts === 'string') {
-        serverById.set(r.id, {
-          seq: r.seq,
-          entityVersion: r.entity_version,
-          serverTs: r.server_ts,
-        });
-      }
+  const results = Array.isArray(reply.results) ? (reply.results as (CreateResult | null)[]) : [];
+  for (const r of results) {
+    if (typeof r?.id !== 'string' || typeof r.seq !== 'number') continue;
+    seqById.set(r.id, r.seq);
+    if (typeof r.entity_version === 'number' && typeof r.server_ts === 'string') {
+      serverById.set(r.id, { seq: r.seq, entityVersion: r.entity_version, serverTs: r.server_ts });
     }
   }
-  return {
-    groupId: json.group_id,
-    headSeq: typeof json.head_seq === 'number' ? json.head_seq : events.length,
-    seqById,
-    serverById,
-  };
+  const headSeq = typeof reply.head_seq === 'number' ? reply.head_seq : events.length;
+  return { groupId: reply.group_id as string, headSeq, seqById, serverById };
 }
 
 /**
  * Reply to a push. `accepted` (200): every new event is stored. `rejected` (422
  * `events_rejected`): nothing new is stored; each result says why. Results are in push order.
  */
-export type PushOutcome =
-  | { kind: 'accepted'; results: PushResult[]; headSeq: number }
-  | { kind: 'rejected'; results: PushResult[]; headSeq: number };
+export interface PushOutcome {
+  kind: 'accepted' | 'rejected';
+  results: PushResult[];
+  headSeq: number;
+}
 
 /**
  * `POST /v1/groups/{id}/events`: push up to `MAX_PUSH_EVENTS` client events, atomic and
@@ -344,99 +355,74 @@ export type PushOutcome =
  */
 export async function pushEvents(
   groupId: string,
-  token: GroupAuth,
+  auth: GroupAuth,
   events: readonly ClientEvent[],
   signal?: AbortSignal,
 ): Promise<PushOutcome> {
-  const { status, ok, json } = await send(`/groups/${encodeURIComponent(groupId)}/events`, {
+  const path = groupPath(groupId, 'events');
+  const { response, json } = await send(path, { method: 'POST', auth, body: { events }, signal });
+  const error = response.ok ? null : await refusal(response, json);
+  const rejected = error?.is(422, EVENTS_REJECTED_CODE) === true;
+  if (error !== null && !rejected) throw error;
+  const reply = (rejected ? PushRejectedResponse : PushResponse).safeParse(json).data;
+  if (reply === undefined) invalidResponse(response.status);
+  return {
+    kind: rejected ? 'rejected' : 'accepted',
+    results: reply.results,
+    headSeq: reply.head_seq,
+  };
+}
+
+/** The PIN and link routes (D03, D26). The server never sends a secret back. */
+const SECURITY_ROUTES = {
+  unlock: ['unlock'],
+  setPin: ['pin'],
+  removePin: ['pin', 'remove'],
+  rotateLink: ['link'],
+} as const satisfies Record<string, readonly string[]>;
+
+/**
+ * `POST /v1/groups/{id}/{route}`: `unlock` sends the PIN with a grant this device made (403
+ * `pin_incorrect`, 429 after too many); `setPin` sets or changes the PIN; `removePin`; and
+ * `rotateLink` replaces the group token with one made here (D26). Answers whether a PIN is set.
+ */
+export async function securityCall(
+  route: keyof typeof SECURITY_ROUTES,
+  groupId: string,
+  auth: GroupAuth,
+  body: Record<string, unknown>,
+): Promise<{ pinSet: boolean }> {
+  const reply = await call(
+    groupPath(groupId, ...SECURITY_ROUTES[route]),
+    (json) => GroupSecurityResponse.safeParse(json).data,
+    { method: 'POST', auth, body },
+  );
+  return { pinSet: reply.pin_set };
+}
+
+/** `GET /v1/instance`: public settings of this server (who may create a group). No token. */
+export const getInstance = (signal?: AbortSignal) =>
+  call('/instance', (json) => InstanceResponse.safeParse(json).data, { signal });
+
+/** `GET /v1/demo`: the link of the public demo group (D36), 404 when the server has none. */
+export const getDemo = (signal?: AbortSignal) =>
+  call('/demo', (json) => DemoResponse.safeParse(json).data, { signal });
+
+/**
+ * `POST /v1/groups/{id}/delete` (D27). `confirmName` is the group name as the member typed it:
+ * 422 `confirmation_mismatch` for a wrong name, 410 `group_deleted` when another device was first.
+ */
+export async function deleteGroupOnServer(groupId: string, auth: GroupAuth, confirmName: string) {
+  await call(groupPath(groupId, 'delete'), (json) => DeleteGroupResponse.safeParse(json).data, {
     method: 'POST',
-    token,
-    body: { events },
-    ...(signal ? { signal } : {}),
-  });
-  if (ok) {
-    const parsed = PushResponse.safeParse(json);
-    if (!parsed.success) throw new ApiError('response', status, 'invalid_response');
-    return { kind: 'accepted', results: parsed.data.results, headSeq: parsed.data.head_seq };
-  }
-  if (status === 422 && errorCode(json) === EVENTS_REJECTED_CODE) {
-    const parsed = PushRejectedResponse.safeParse(json);
-    if (!parsed.success) throw new ApiError('response', status, 'invalid_response');
-    return { kind: 'rejected', results: parsed.data.results, headSeq: parsed.data.head_seq };
-  }
-  throw new ApiError('http', status, errorCode(json));
-}
-
-/** Result of the PIN and link calls. The server never sends a secret back. */
-export interface GroupSecurityResult {
-  pinSet: boolean;
-}
-
-async function securityCall(
-  path: string,
-  auth: GroupAuth,
-  body: unknown,
-): Promise<GroupSecurityResult> {
-  const json = await request(path, { method: 'POST', token: auth, body });
-  const parsed = GroupSecurityResponse.safeParse(json);
-  if (!parsed.success) throw new ApiError('response', 200, 'invalid_response');
-  return { pinSet: parsed.data.pin_set };
-}
-
-/**
- * `POST /v1/groups/{id}/unlock`: send the PIN with a grant this device made. After a right PIN
- * the grant opens the group for this device. 403 `pin_incorrect` for a wrong PIN, 429 after too
- * many wrong ones.
- */
-export function unlockGroup(
-  groupId: string,
-  token: string,
-  input: { pin: string; grant: string; deviceId: string },
-): Promise<GroupSecurityResult> {
-  return securityCall(`/groups/${encodeURIComponent(groupId)}/unlock`, token, {
-    pin: input.pin,
-    grant: input.grant,
-    device_id: input.deviceId,
+    auth,
+    body: { confirm_name: confirmName },
   });
 }
 
-/** `POST /v1/groups/{id}/pin`: set or change the PIN. `grant` becomes this device's grant. */
-export function setGroupPin(
-  groupId: string,
-  auth: GroupAuth,
-  input: { currentPin: string | null; newPin: string; grant: string; deviceId: string },
-): Promise<GroupSecurityResult> {
-  return securityCall(`/groups/${encodeURIComponent(groupId)}/pin`, auth, {
-    current_pin: input.currentPin,
-    new_pin: input.newPin,
-    grant: input.grant,
-    device_id: input.deviceId,
-  });
-}
-
-/** `POST /v1/groups/{id}/pin/remove`: remove the PIN. */
-export function removeGroupPin(
-  groupId: string,
-  auth: GroupAuth,
-  currentPin: string,
-): Promise<GroupSecurityResult> {
-  return securityCall(`/groups/${encodeURIComponent(groupId)}/pin/remove`, auth, {
-    current_pin: currentPin,
-  });
-}
-
-/**
- * `POST /v1/groups/{id}/link`: replace the group token with `token`, made on this device (D26).
- * `grant` becomes this device's grant when the group has a PIN.
- */
-export function rotateGroupLink(
-  groupId: string,
-  auth: GroupAuth,
-  input: { token: string; grant: string; deviceId: string },
-): Promise<GroupSecurityResult> {
-  return securityCall(`/groups/${encodeURIComponent(groupId)}/link`, auth, {
-    token: input.token,
-    grant: input.grant,
-    device_id: input.deviceId,
-  });
+/** `POST /v1/groups/{id}/keep` (O3): "Keep group". Returns the planned deletion date (null). */
+export async function keepGroupOnServer(groupId: string, auth: GroupAuth) {
+  const parse = (json: unknown) => KeepGroupResponse.safeParse(json).data;
+  const reply = await call(groupPath(groupId, 'keep'), parse, { method: 'POST', auth });
+  return reply.deletion_planned_on;
 }
