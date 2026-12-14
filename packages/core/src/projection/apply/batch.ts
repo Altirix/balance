@@ -176,41 +176,26 @@ export function closesOpenBatch(
   );
 }
 
-function retire<K extends EntityType>(
-  state: Draft,
-  type: K,
-  id: string,
-  event: AppliedEvent,
-  change: (record: RecordByType[K]) => Partial<RecordByType[K]>,
-): void {
-  const record = getRecord(state, type, id);
-  if (record === undefined) return;
-  const meta = { version: record.version + 1, lastSeq: event.seq, lastEventId: event.id };
-  const next = { ...record, ...change(record), ...meta, conflict: false };
-  state.put(type, next, event.type, false);
-}
+/** Flags that a `batch.rolled_back` sets on each kind of entity the batch created. */
+const RETIRED_FLAGS = {
+  member: { archived: true, archiveReason: IMPORT_ROLLBACK_REASON },
+  category: { archived: true },
+  attachment: { removed: true },
+  expense: { deleted: true },
+  settlement: { deleted: true },
+  preset: { deleted: true },
+  recurring: { deleted: true },
+} as const satisfies { readonly [K in EntityType]?: Partial<RecordByType[K]> };
 
 function retireEntity(state: Draft, ref: EntityRef, event: AppliedEvent): void {
-  switch (ref.type) {
-    case 'member':
-      return retire(state, 'member', ref.id, event, () => ({
-        archived: true,
-        archiveReason: IMPORT_ROLLBACK_REASON,
-      }));
-    case 'category':
-      return retire(state, 'category', ref.id, event, () => ({ archived: true }));
-    case 'attachment':
-      return retire(state, 'attachment', ref.id, event, () => ({ removed: true }));
-    case 'expense':
-    case 'settlement':
-    case 'preset':
-    case 'recurring':
-      return retire(state, ref.type, ref.id, event, () => ({ deleted: true }));
-    case 'group':
-    case 'batch':
-    case 'budget':
-      throw new ProjectionError('BATCH_INVALID', `batch cannot hold a ${ref.type}`, event.id);
+  if (!Object.hasOwn(RETIRED_FLAGS, ref.type)) {
+    throw new ProjectionError('BATCH_INVALID', `batch cannot hold a ${ref.type}`, event.id);
   }
+  const record = getRecord(state, ref.type, ref.id);
+  if (record === undefined) return;
+  const flags = RETIRED_FLAGS[ref.type as keyof typeof RETIRED_FLAGS];
+  const meta = { version: record.version + 1, lastSeq: event.seq, lastEventId: event.id };
+  state.put(ref.type, { ...record, ...flags, ...meta, conflict: false }, event.type, false);
 }
 
 /**
