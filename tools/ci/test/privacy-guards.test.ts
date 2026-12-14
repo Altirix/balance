@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PACKAGE_ROOT, REPO_ROOT, toolConfig, type AuditConfig } from '../src/config.js';
+import { PACKAGE_ROOT, REPO_ROOT, toolConfig } from '../src/config.js';
 import {
   deniedDependencies,
   deniedLockfilePackages,
@@ -253,7 +253,9 @@ describe('privacy guard: no third-party origin in the web source or the shipped 
   });
 
   it('lets the request audit allow no other origin', async () => {
-    expect(toolConfig<AuditConfig>('request-audit.config.json').allowedOrigins).toEqual([]);
+    expect(
+      toolConfig<{ allowedOrigins: string[] }>('request-audit.config.json').allowedOrigins,
+    ).toEqual([]);
   });
 });
 
