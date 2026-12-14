@@ -64,18 +64,16 @@ export function CurrencyPicker({ id, value, onChange, label, pill = false }: Cur
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'ArrowDown') {
+    const last = Math.max(flat.length - 1, 0);
+    const moves: Record<string, (i: number) => number> = {
+      ArrowDown: (i) => Math.min(i + 1, last),
+      ArrowUp: (i) => Math.max(i - 1, 0),
+      ...(event.ctrlKey ? { Home: () => 0, End: () => last } : {}),
+    };
+    const move = moves[event.key];
+    if (move !== undefined) {
       event.preventDefault();
-      setActive((i) => Math.min(i + 1, flat.length - 1));
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setActive((i) => Math.max(i - 1, 0));
-    } else if (event.key === 'Home' && event.ctrlKey) {
-      event.preventDefault();
-      setActive(0);
-    } else if (event.key === 'End' && event.ctrlKey) {
-      event.preventDefault();
-      setActive(Math.max(flat.length - 1, 0));
+      setActive(move);
     } else if (event.key === 'Enter') {
       // Never submit the expense form from the search field.
       event.preventDefault();
@@ -186,20 +184,19 @@ export function CurrencyPicker({ id, value, onChange, label, pill = false }: Cur
                 {found.others.map(renderOption)}
               </div>
             ) : (
-              <>
-                <div role="group" aria-label={t.common.commonCurrencies}>
+              (
+                [
+                  [t.common.commonCurrencies, found.common],
+                  [t.common.allCurrencies, found.others],
+                ] as const
+              ).map(([heading, choices]) => (
+                <div key={heading} role="group" aria-label={heading}>
                   <p className="currency-list__heading" aria-hidden="true">
-                    {t.common.commonCurrencies}
+                    {heading}
                   </p>
-                  {found.common.map(renderOption)}
+                  {choices.map(renderOption)}
                 </div>
-                <div role="group" aria-label={t.common.allCurrencies}>
-                  <p className="currency-list__heading" aria-hidden="true">
-                    {t.common.allCurrencies}
-                  </p>
-                  {found.others.map(renderOption)}
-                </div>
-              </>
+              ))
             )}
           </div>
         </div>
