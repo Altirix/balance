@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Summary } from '@balance/core';
 import {
   budgetScopeOf,
+  crumbOf,
   formatSpan,
   headerOf,
   heatModel,
@@ -35,6 +36,21 @@ describe('summary header and total (board Summaries)', () => {
       '1 – 7 Jun 2026',
     );
     expect(headerOf({ kind: 'day', date: '2026-06-08' }, today)).toBe('Mon 8 Jun 2026');
+  });
+
+  it('names each step of the breadcrumb without its year (gap 98, C2)', () => {
+    const today = '2026-06-10';
+    expect(crumbOf({ kind: 'preset', key: 'thisYear' }, today)).toBe('2026');
+    expect(crumbOf({ kind: 'preset', key: 'thisMonth' }, today)).toBe('Jun');
+    expect(crumbOf({ kind: 'preset', key: 'all' }, today)).toBe('All time');
+    expect(crumbOf({ kind: 'month', month: '2026-06' }, today)).toBe('Jun');
+    expect(crumbOf({ kind: 'week', from: '2026-06-08', to: '2026-06-14' }, today)).toBe(
+      '8 – 14 Jun',
+    );
+    expect(crumbOf({ kind: 'week', from: '2026-06-29', to: '2026-07-05' }, today)).toBe(
+      '29 Jun – 5 Jul',
+    );
+    expect(crumbOf({ kind: 'day', date: '2026-06-08' }, today)).toBe('Mon 8');
   });
 
   it('writes spans across months and years', () => {

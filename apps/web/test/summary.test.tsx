@@ -181,10 +181,13 @@ describe('summary screen', () => {
     expect(await screen.findByText('£50.00', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText(month, { selector: '.summary__period' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: s.byDay })).toBeInTheDocument();
-    const periods = screen.getByRole('group', { name: s.rangeLabel });
-    expect(within(periods).queryByRole('button', { pressed: true })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: s.backTo(s.ranges.allTime) }));
+    // A breadcrumb replaces the period control (gap 98): × All time › the month.
+    expect(screen.queryByRole('group', { name: s.rangeLabel })).toBeNull();
+    const crumbs = screen.getByRole('navigation', { name: s.crumbs });
+    expect(within(crumbs).getByText(month.slice(0, 3))).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(within(crumbs).getByRole('button', { name: s.backTo(s.ranges.allTime) }));
     expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
+    const periods = screen.getByRole('group', { name: s.rangeLabel });
     expect(within(periods).getByRole('button', { name: s.ranges.all })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -207,8 +210,17 @@ describe('summary screen', () => {
       '/expenses',
     );
     expect(screen.queryByRole('region', { name: s.byCategory })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: s.backTo(week) }));
+    // The path is how you got here: × Jun › the week › the day (gap 98).
+    const crumbs = screen.getByRole('navigation', { name: s.crumbs });
+    const steps = within(crumbs)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(steps).toHaveLength(3);
+    expect(steps[1]).toBe(week.replace(/ \d{4}$/, ''));
+    await userEvent.click(within(crumbs).getByRole('button', { name: s.backTo(steps[1] ?? '') }));
     expect(await screen.findByText(week, { selector: '.summary__period' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: s.crumbsClose }));
+    expect(await screen.findByRole('group', { name: s.rangeLabel })).toBeInTheDocument();
   });
 
   it('shows a custom range from the 1st of this month to today (gap 95, board SummaryCustom)', async () => {

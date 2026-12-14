@@ -16,8 +16,8 @@ import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { PeriodControl } from '../../components/PeriodControl';
-import { ChevronLeftIcon } from '../../components/icons';
 import { CustomRange } from './CustomRange';
+import { SummaryCrumbs } from './SummaryCrumbs';
 import { EmptyRange, TotalSection } from './SummaryParts';
 import { SummaryCards } from './SummaryCards';
 import '../../styles/summary.css';
@@ -31,7 +31,7 @@ const START: SummaryView = { kind: 'preset', key: 'thisMonth' };
  * Summary tab (F15, D23; boards Summaries, SummaryYearCompact, SummaryMonthOpened,
  * SummaryWeekOpened, SummaryDayOpened, SummaryCustom): the group and the period in the header,
  * the period control, the total spent together, then white cards. A month, week or day opens from
- * the cards and stacks on the period; Back returns one step. Computed on the device.
+ * the cards and stacks on the period; a breadcrumb then replaces the period control (gap 98). Computed on the device.
  */
 export function Summary() {
   const session = useGroupSession();
@@ -63,25 +63,24 @@ export function Summary() {
       <h1 id="screen-title" className="sr-only">
         {t.screens.summaries.title}
       </h1>
-      <PeriodControl
-        value={back !== undefined ? null : base.kind === 'custom' ? 'custom' : baseKey(base)}
-        label={s.rangeLabel}
-        onChange={pick}
-        keys={SUMMARY_KEYS}
-      />
+      {back === undefined ? (
+        <PeriodControl
+          value={base.kind === 'custom' ? 'custom' : baseKey(base)}
+          label={s.rangeLabel}
+          onChange={pick}
+          keys={SUMMARY_KEYS}
+        />
+      ) : (
+        <SummaryCrumbs
+          trail={trail}
+          today={today}
+          onStep={(index) => setTrail(trail.slice(0, index + 1))}
+          onClose={() => setTrail([base])}
+        />
+      )}
       {base.kind === 'custom' && back === undefined ? (
         <CustomRange view={base} onChange={(next) => setTrail([next])} />
       ) : null}
-      {back === undefined ? null : (
-        <button
-          type="button"
-          className="summary__back"
-          onClick={() => setTrail(trail.slice(0, -1))}
-        >
-          <ChevronLeftIcon className="icon" />
-          {s.backTo(headerOf(back, today))}
-        </button>
-      )}
 
       {!state ? (
         <p role="status" className="field__hint">

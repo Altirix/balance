@@ -98,6 +98,33 @@ export function headerOf(view: SummaryView, today: string): string {
   }
 }
 
+const monthShort = dateFormat({ month: 'short' });
+const dayNumber = (date: string) => Number(date.slice(8, 10));
+
+/** A span without its year: "1 – 7 Jun", "29 Jun – 5 Jul". */
+function spanShort(from: string, to: string): string {
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${dayNumber(from)} – ${dayMonth(to)}`;
+  return `${dayMonth(from)} – ${dayMonth(to)}`;
+}
+
+/** A step of the breadcrumb on an opened view (gap 98, C2): "2026", "Jun", "8 – 14 Jun", "Mon 8". */
+export function crumbOf(view: SummaryView, today: string): string {
+  switch (view.kind) {
+    case 'preset': {
+      const range = rangeOfView(view, today);
+      if (view.key === 'all' || range.from === null) return t.summary.ranges.allTime;
+      if (view.key === 'thisYear') return range.from.slice(0, 4);
+      return monthShort(range.from);
+    }
+    case 'month':
+      return monthShort(`${view.month}-01`);
+    case 'day':
+      return `${weekday(view.date)} ${dayNumber(view.date)}`;
+    default:
+      return spanShort(view.from, view.to);
+  }
+}
+
 /**
  * The budgets that apply to a view (budgets are monthly, user 13 Dec): `months` times the monthly
  * budget, and the words that end the note. A month or a range inside one month: that month

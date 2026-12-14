@@ -661,8 +661,12 @@
       },
       "elements": [
         {
+          "role": "navigation",
+          "name": "Where you are"
+        },
+        {
           "role": "button",
-          "name": "/^Back to \\d{4}$/"
+          "name": "Close, back to periods"
         },
         {
           "role": "region",
@@ -684,8 +688,12 @@
       },
       "elements": [
         {
+          "role": "navigation",
+          "name": "Where you are"
+        },
+        {
           "role": "button",
-          "name": "/^Back to /"
+          "name": "Close, back to periods"
         },
         {
           "role": "region",
@@ -707,8 +715,12 @@
       },
       "elements": [
         {
+          "role": "navigation",
+          "name": "Where you are"
+        },
+        {
           "role": "button",
-          "name": "/^Back to /"
+          "name": "Close, back to periods"
         },
         {
           "role": "region",

@@ -42,6 +42,13 @@ async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<voi
   await openTab(page, name);
 }
 
+/** The Summary tab with its period control: an opened view closes first (gap 98). */
+async function summaryPeriods(page: Page): Promise<void> {
+  await tab(page, 'Summary');
+  const close = page.getByRole('button', { name: 'Close, back to periods' });
+  if ((await close.count()) > 0) await close.click();
+}
+
 const REACH: Record<string, Reach> = {
   'landing-returning': async (page) => {
     await page.goto('/');
@@ -124,7 +131,7 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'This year' }).click();
   },
   'summary-month-opened': async (page) => {
-    await tab(page, 'Summary');
+    await summaryPeriods(page);
     await page.getByRole('button', { name: 'This year' }).click();
     await page
       .getByRole('button', { name: /Show its days$/ })
@@ -132,23 +139,34 @@ const REACH: Record<string, Reach> = {
       .click();
   },
   'summary-week-opened': async (page) => {
-    await tab(page, 'Summary');
+    // × Jun › 1 – 7 Jun: a week opened from This month (gap 98).
+    await summaryPeriods(page);
+    await page.getByRole('button', { name: 'This month' }).click();
     await page
       .getByRole('button', { name: /^Week of / })
       .first()
       .click();
   },
   'summary-day-opened': async (page) => {
-    await tab(page, 'Summary');
-    await page.getByRole('button', { name: 'This month' }).click();
+    // × 2026 › Jun › week › day: the path of board SummaryDayOpened.
+    await summaryPeriods(page);
+    await page.getByRole('button', { name: 'This year' }).click();
+    await page
+      .getByRole('button', { name: /Show its days$/ })
+      .last()
+      .click();
+    await page
+      .getByRole('button', { name: /^Week of / })
+      .last()
+      .click();
     await page
       .getByRole('region', { name: 'By day' })
-      .getByRole('button', { name: /\d expenses?$/ })
+      .getByRole('button', { name: /Show its expenses$/ })
       .first()
       .click();
   },
   'summary-custom': async (page) => {
-    await tab(page, 'Summary');
+    await summaryPeriods(page);
     await page.getByRole('button', { name: 'Custom' }).click();
   },
   more: async (page) => {

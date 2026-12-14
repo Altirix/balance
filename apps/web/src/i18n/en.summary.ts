@@ -54,7 +54,9 @@ export const summary = {
     first === last ? `Show ${first}` : `Show ${first} – ${last}`,
   showLess: 'Show less',
   openMonth: (month: string, amount: string) => `${month}, ${amount}. Show its days`,
-  /** Above an opened month: "Back to 2026". */
+  /** The breadcrumb of an opened month, week or day (gap 98): "× 2026 › Jun › Mon 8". */
+  crumbs: 'Where you are',
+  crumbsClose: 'Close, back to periods',
   backTo: (period: string) => `Back to ${period}`,
   showBreakdown: (name: string) => `Show the sub-categories of ${name}`,
   hideBreakdown: (name: string) => `Hide the sub-categories of ${name}`,

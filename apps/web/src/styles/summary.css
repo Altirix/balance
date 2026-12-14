@@ -2,6 +2,8 @@
    <meter> elements drawn by CSS, never inline styles (CSP). */
 .summary {
   display: grid;
+  /* One column that never grows past the screen: a long breadcrumb scrolls inside itself. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 
@@ -277,27 +279,85 @@
   font-size: var(--text-xs);
 }
 
-/* "‹ Back to 2026" above an opened month (gap 86). */
-.summary__back {
+/* The breadcrumb on an opened month, week or day (gap 98, C2): it takes the period control's place.
+   Earlier steps are chips in panel colours; the current step is dark. */
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  /* The row sits 16px under the header pill, as on the boards. */
+  margin: calc(19px - var(--space-5)) 0 0;
+}
+
+.crumbs__close,
+.crumbs__step {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  min-height: var(--size-touch);
-  /* Pulls up into the 20px gap: the link sits 12px under the period control (boards). */
-  margin: -20px 0 -14px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent-text);
+  justify-content: center;
+  height: 30px;
+  border-radius: 15px;
   font: inherit;
-  font-size: var(--text-sm);
-  text-decoration: underline;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.crumbs__close {
+  flex: none;
+  width: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
   cursor: pointer;
 }
 
-.summary__back .icon {
-  width: 14px;
-  height: 14px;
+.crumbs__close .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.crumbs__list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.crumbs__item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.crumbs__sep {
+  width: 12px;
+  height: 12px;
+  color: var(--color-text-muted);
+  opacity: 0.5;
+}
+
+.crumbs__step {
+  padding: 0 10px;
+  border: 1px solid var(--color-accent-soft-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  cursor: pointer;
+}
+
+.crumbs__step--current {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
+  cursor: default;
 }
 
 .month-bars__label {
