@@ -200,7 +200,7 @@ describe('monthly budget', () => {
       await screen.findByRole('region', { name: en.summary.byCategory }),
     ).getAllByRole('listitem')[0];
     expect(yearRow).toHaveTextContent(
-      `${en.summary.wholeGroup}£120 of £1,200Budget £1,200 a year · £1,080.00 left`,
+      `${en.summary.wholeGroup}£120 of £1,200Budget £100 a month × 12 · £1,080 left`,
     );
 
     // A category budget, from its page (board CategoryBudget).

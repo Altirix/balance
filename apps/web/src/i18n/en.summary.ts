@@ -24,6 +24,9 @@ export const summary = {
   budget: {
     of: (spent: string, budget: string) => `${spent} of ${budget}`,
     note: (budget: string, period: string, rest: string) => `Budget ${budget} ${period} · ${rest}`,
+    /** The year view (board SummaryYear): "Budget €125 a month × 12 · €320 left". */
+    yearNote: (monthly: string, months: number, rest: string) =>
+      `Budget ${monthly} a month × ${months} · ${rest}`,
     left: (amount: string) => `${amount} left`,
     over: (amount: string) => `${amount} over`,
     thisMonth: 'this month',
@@ -48,7 +51,7 @@ export const summary = {
   /** The group budget's row at the top of By category (gap 83). */
   wholeGroup: 'Whole group',
   /** Under By month (gap 86). */
-  monthHint: 'Tap a month to see its days. Months with nothing are hidden.',
+  monthHint: 'Tap a month to see its days.',
   /** Shows the months before the recent six (gap 94). */
   showMonths: (first: string, last: string) =>
     first === last ? `Show ${first}` : `Show ${first} – ${last}`,

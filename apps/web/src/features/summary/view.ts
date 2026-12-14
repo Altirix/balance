@@ -97,10 +97,16 @@ function budgetOf(line: BudgetLine, currency: string, scope: BudgetScope) {
       ? 'near'
       : 'under';
   const amount = formatWhole(progress.amount, currency);
+  // Over a year the amounts are whole, as everywhere on the year view (board SummaryYear).
+  const money = scope.months > 1 ? formatWhole : formatAmount;
   const rest = progress.over
-    ? b.over(formatAmount(-progress.remaining, currency))
-    : b.left(formatAmount(progress.remaining, currency));
-  return { level, note: b.note(amount, scope.period, rest), of: amount, total: progress.amount };
+    ? b.over(money(-progress.remaining, currency))
+    : b.left(money(progress.remaining, currency));
+  const note =
+    scope.months > 1
+      ? b.yearNote(formatWhole(line.amount, currency), scope.months, rest)
+      : b.note(amount, scope.period, rest);
+  return { level, note, of: amount, total: progress.amount };
 }
 
 /**
