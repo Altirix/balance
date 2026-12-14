@@ -1,12 +1,7 @@
 import { PADDLE_READING, type OcrLine, type OcrPage } from '@balance/core';
+import { OcrError } from '../failure';
 import type { ReaderFileSet } from './assets';
-import {
-  OcrError,
-  type DeviceFacts,
-  type OcrEngine,
-  type ReaderModule,
-  type RecognizeOptions,
-} from './device';
+import type { DeviceFacts, OcrEngine, ReaderModule, RecognizeOptions } from './device';
 import {
   PADDLE_BASE_PATH,
   PADDLE_CACHE_NAME,

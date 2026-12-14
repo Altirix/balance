@@ -16,16 +16,7 @@ import {
  * leaves the device.
  */
 
-export class OcrError extends Error {
-  constructor(
-    /** Why a reading stopped. `load` and `memory` mean the reader cannot run on this device now. */
-    readonly code: 'aborted' | 'timeout' | 'memory' | 'load' | 'failed',
-    options?: ErrorOptions,
-  ) {
-    super(`ocr: ${code}`, options);
-    this.name = 'OcrError';
-  }
-}
+export { OcrError } from '../failure';
 
 export interface RecognizeOptions {
   signal: AbortSignal;

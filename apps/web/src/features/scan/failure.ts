@@ -8,6 +8,18 @@ import {
 import { ApiError } from '../../api/client';
 import { ImageError } from '../attachments/image';
 
+/** A device reading that stopped. Here, not in ocr/device.ts, so the lazy reader module can throw it without a cycle. */
+export class OcrError extends Error {
+  constructor(
+    /** Why a reading stopped. `load` and `memory` mean the reader cannot run on this device now. */
+    readonly code: 'aborted' | 'timeout' | 'memory' | 'load' | 'failed',
+    options?: ErrorOptions,
+  ) {
+    super(`ocr: ${code}`, options);
+    this.name = 'OcrError';
+  }
+}
+
 /**
  * Every kind of failure, in the order the tests and the strings use them. Each has its own message
  * in `en.scan.ts`, and each message ends with a way forward (usually "Enter the items by hand").
