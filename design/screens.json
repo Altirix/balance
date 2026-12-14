@@ -609,6 +609,24 @@
       ]
     },
     {
+      "id": "edit-expense-fix-errors",
+      "route": "/expenses/:expenseId/edit",
+      "state": "Save changes with an empty description",
+      "boards": {
+        "light": "EditExpenseFixErrors",
+        "dark": "EditExpenseFixErrorsDark"
+      },
+      "elements": [
+        {
+          "text": "Fix the marked fields, then save again."
+        },
+        {
+          "role": "button",
+          "name": "Save changes"
+        }
+      ]
+    },
+    {
       "id": "edit-expense-delete",
       "route": "/expenses/:expenseId/edit",
       "state": "the trash in the header: the delete sheet over the form",

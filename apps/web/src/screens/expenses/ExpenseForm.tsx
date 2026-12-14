@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { navigateUp, originState } from '../../features/navigation/up';
-import { refundStatus, type ExpenseRecord } from '@balance/core';
+import type { ExpenseRecord } from '@balance/core';
 import { IsoDate, newId, type PresetSplit } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
@@ -30,7 +30,7 @@ import {
   newExpenseDraft,
   type ExpenseDraft,
 } from '../../features/expenses/expense-draft';
-import { amountToInputText, formatAmount } from '../../features/expenses/format';
+import { amountToInputText } from '../../features/expenses/format';
 import {
   defaultParticipantIds,
   membersForSplit,
@@ -50,7 +50,7 @@ import {
   presetNameMessage,
   savedManualRate,
 } from './expense-form-model';
-import { DateField, SaveFooter, TitleField } from './ExpenseFormParts';
+import { DateField, RefundedNote, SaveFooter, TitleField } from './ExpenseFormParts';
 import { DeleteAction } from './DeleteAction';
 import { PayersCard } from './PayersCard';
 import { absentOn } from './absent';
@@ -197,8 +197,6 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     const ids = payerIdsOf({ payerId: draft.payerId, payers: draft.payers }, []);
     return absentOn(state, draft.date, ids, today);
   }, [state, draft.date, draft.payerId, draft.payers, today]);
-  // What linked refunds gave back (D39): an edit must still cover it (I29).
-  const refundedSoFar = expense ? (refundStatus(state, expense.id)?.refunded ?? 0) : 0;
   // A saved rate stays while the date and the currency stay the same.
   const kept = useMemo(() => keptRateOf(expense, baseCurrency), [expense, baseCurrency]);
   const rate = useDraftRate({ date: draft.date, currency, baseCurrency, manual, kept });
@@ -434,6 +432,9 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
+        {expense === undefined ? null : (
+          <RefundedNote state={state} expense={expense} today={today} />
+        )}
         {/* The amount leads, big and centred, with the currency as a pill under it (board AddExpense). */}
         <div className="amount-hero">
           <MoneyField
@@ -498,13 +499,6 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         {/* A refund entered on its own before linked refunds (D39) keeps its sign: shown, not
             changed here. New refunds start from Refund on a saved expense. */}
         {draft.refund ? <p className="field__hint">{t.refunds.formNote}</p> : null}
-        {refundedSoFar > 0 ? (
-          <Notice role="status">
-            {t.refunds.formHasRefunds(
-              formatAmount(refundedSoFar, expense?.data.currency ?? currency),
-            )}
-          </Notice>
-        ) : null}
 
         <CategoryChips
           legend={f.category}

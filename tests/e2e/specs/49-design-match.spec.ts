@@ -430,6 +430,14 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Edit expense' }).click();
     await page.getByRole('button', { name: 'Save changes' }).waitFor();
   },
+  'edit-expense-fix-errors': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByLabel('Description').fill('');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByRole('heading', { name: 'Edit expense' }).click();
+  },
   'edit-expense-delete': async (page) => {
     await tab(page, 'Expenses');
     await expenseRow(page, 'Groceries').click();

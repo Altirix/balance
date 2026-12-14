@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState } from 'react';
-import type { ProjectionState } from '@balance/core';
+import { refundStatus, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { MAX_TITLE_LENGTH } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
-import { Notice } from './fields';
+import { formatAmount } from '../../features/expenses/format';
 import { FIELD_IDS, type ExpenseErrors } from './expense-form-model';
 import type { SplitFooter } from './split-card-model';
 
@@ -124,19 +124,11 @@ export function SaveFooter({
   editing = false,
 }: SaveFooterProps) {
   const payersReason = errors.payers;
+  // A failed save or fields to fix replace the summary line (boards EditExpenseFixErrors,
+  // EditExpenseFailed).
+  const problem = failed ? f.saveFailed : attempted && !valid ? f.fixErrors : null;
   return (
     <>
-      {attempted && !valid ? (
-        <Notice tone="error" role="alert">
-          {f.fixErrors}
-        </Notice>
-      ) : null}
-      {failed ? (
-        <Notice tone="error" role="alert">
-          {f.saveFailed}
-        </Notice>
-      ) : null}
-
       {attempted && rateBlocked && valid ? (
         <p role="alert" className="field__error">
           {t.currency.rate.saveBlocked}
@@ -148,18 +140,47 @@ export function SaveFooter({
         </p>
       ) : null}
       <div className="form-actions">
-        <p id="save-summary" className="form-actions__summary">
-          {footer.text}
-        </p>
+        {problem === null ? (
+          <p id="save-summary" className="form-actions__summary">
+            {footer.text}
+          </p>
+        ) : (
+          <p id="save-summary" role="alert" className="form-actions__problem">
+            {problem}
+          </p>
+        )}
         <button
           type="submit"
           className="button button--block"
           disabled={busy || payersReason !== null || footer.blocked}
           aria-describedby={payersReason ? 'save-blocked' : 'save-summary'}
         >
-          {busy ? f.saving : editing ? f.saveChanges : f.save}
+          {busy ? f.saving : failed ? f.tryAgain : editing ? f.saveChanges : f.save}
         </button>
       </div>
     </>
+  );
+}
+
+/**
+ * What linked refunds gave back, at the top of Edit expense (board EditExpenseRefunded): the
+ * amount cannot go below it (I29).
+ */
+export function RefundedNote(props: {
+  state: ProjectionState;
+  expense: ExpenseRecord;
+  today: string;
+}) {
+  const status = refundStatus(props.state, props.expense.id);
+  if (status === null || status.refunded <= 0) return null;
+  const last = status.refunds.at(-1)?.data.expense_date ?? props.expense.data.expense_date;
+  return (
+    <p role="status" className="form-note form-note--warning">
+      {t.refunds.formRefunded(
+        formatAmount(status.refunded, props.expense.data.currency),
+        status.refunds.length,
+        formatShortDate(last, props.today),
+      )}
+    </p>
   );
 }

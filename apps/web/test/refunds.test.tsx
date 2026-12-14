@@ -250,7 +250,10 @@ describe('edit form, CSV, and restore of linked refunds', () => {
       expect(router.state.location.pathname).toBe(`/expenses/${refund.entity_id}`),
     );
     await router.navigate(`/expenses/${dinner.entity_id}/edit`);
-    expect(await screen.findByText(r.formHasRefunds('£20.00'))).toBeVisible();
+    // The amber note at the top (board EditExpenseRefunded).
+    expect(
+      await screen.findByText(/^£20\.00 of this expense was refunded \(1 refund, 3 Nov/),
+    ).toBeVisible();
     expect(screen.queryByText(r.formNote)).toBeNull();
   });
 

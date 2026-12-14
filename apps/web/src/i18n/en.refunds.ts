@@ -49,9 +49,11 @@ export const refunds = {
   },
   /** The edit form of a free-standing refund (no More options any more). */
   formNote: 'Refund: the amount counts as money back.',
-  /** The edit form of an expense with refunds. */
-  formHasRefunds: (refunded: string) =>
-    `${refunded} of this expense was refunded. The amount, currency and each share must still cover it.`,
+  /** The amber note at the top of Edit expense (board EditExpenseRefunded). */
+  formRefunded: (amount: string, count: number, date: string) =>
+    `${amount} of this expense was refunded (${
+      count === 1 ? `1 refund, ${date}` : `${count} refunds, last ${date}`
+    }). Lowering the amount below ${amount} is not possible.`,
   /** Delete of an expense with refunds: the refunds go too, in the same step. */
   confirmAlso: (n: number) =>
     n === 1 ? 'Its refund is deleted too.' : `Its ${n} refunds are deleted too.`,

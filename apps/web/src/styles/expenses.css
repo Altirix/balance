@@ -1304,6 +1304,30 @@ html:has(.app-shell--sheet .form-actions) {
   text-align: center;
 }
 
+/* A failed save or fields to fix, in place of the summary line: a red box above the action
+   (boards EditExpenseFixErrors, EditExpenseFailed, SettleUpFailed). */
+.form-actions__problem {
+  margin: 0 0 var(--space-2);
+  padding: 10px 14px;
+  border: 1px solid var(--color-error-border);
+  border-radius: 12px;
+  background: var(--color-error-bg);
+  color: var(--color-error);
+  font-size: 14px;
+  text-align: left;
+}
+
+/* A note at the top of a form, such as what refunds gave back (board EditExpenseRefunded). */
+.form-note--warning {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 12px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: 14px;
+}
+
 /* Edit expense and Delete expense: their own area at the end of the detail, set apart by a rule. */
 .detail-actions {
   margin-top: var(--space-6);

@@ -451,7 +451,7 @@ function SettleActions({ failed, disabled }: { failed: boolean; disabled: boolea
   return (
     <div className="form-actions">
       {failed ? (
-        <p role="alert" className="settle__failed">
+        <p role="alert" className="form-actions__problem">
           {s.saveFailed}
         </p>
       ) : (

@@ -531,34 +531,6 @@
   background: var(--color-surface);
 }
 
-/* Everyone is settled: one positive line with a check. */
-.settled-state {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--color-success-bg, var(--color-note-bg));
-}
-
-.settled-state__icon {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  color: var(--color-success, var(--color-primary));
-}
-
-.settled-state__title {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-md);
-  font-weight: 500;
-}
-
-.settled-state .field__hint {
-  margin: 0;
-}
-
 /* Empty state */
 /* Payments: compact rows that open the payment. */
 .payment-list {

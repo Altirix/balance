@@ -190,6 +190,7 @@ export const expenses = {
     saving: 'Saving',
     saveFailed: 'The expense was not saved. Try again. Your entries are still here.',
     fixErrors: 'Fix the marked fields, then save again.',
+    tryAgain: 'Try again',
     errors: {
       amountEmpty: 'Amount: enter a number above 0.',
       amountInvalid: 'Amount: enter a number above 0.',

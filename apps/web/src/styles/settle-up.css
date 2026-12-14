@@ -288,18 +288,6 @@
   color: var(--color-text-muted);
 }
 
-/* The save failed: a red box above Try again (board SettleUpFailed). */
-.settle__failed {
-  margin: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--color-error-border);
-  border-radius: 12px;
-  background: var(--color-error-bg);
-  color: var(--color-error);
-  font-size: 14px;
-  text-align: left;
-}
-
 /* Everyone is settled (board SettleUpSettled). */
 .settled-hero {
   display: grid;
