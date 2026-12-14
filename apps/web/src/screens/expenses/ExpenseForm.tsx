@@ -77,7 +77,7 @@ import {
   presetIssueMessage,
   presetNameProblem,
 } from '../../features/presets';
-import { joinNames } from '../../group/format';
+import { joinNames } from '../../features/roster';
 import { releaseDrafts } from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';

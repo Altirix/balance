@@ -49,10 +49,9 @@ export function photoItems(
       notice: null,
       version: record.version,
     }));
-  // A sent photo stays listed from its row until the log has it, so it never blinks out.
-  const known = new Set(Object.keys(attachments));
+  const known = new Set(logged.map((i) => i.photo.id));
   const pending: Item[] = rows
-    .filter((r) => !known.has(r.id) && r.state !== 'remote')
+    .filter((r) => !known.has(r.id) && r.state !== 'remote' && r.state !== 'uploaded')
     .sort((x, y) => x.data.created_at - y.data.created_at)
     .map((r) => ({
       photo: { id: r.id, groupId, ownerId, data: payloadOf(r) },
@@ -61,10 +60,7 @@ export function photoItems(
       notice: r.data.notice,
       version: null,
     }));
-  // Photos made on this device keep the order they were added in, also while their uploads
-  // finish one by one; photos of other devices come first, in the order of the log.
-  const added = (item: Item) => local.get(item.photo.id)?.data.created_at ?? 0;
-  return [...logged, ...pending].sort((x, y) => added(x) - added(y));
+  return [...logged, ...pending];
 }
 
 /** What the screen shows for one photo. */
