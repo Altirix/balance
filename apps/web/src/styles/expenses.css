@@ -1378,7 +1378,7 @@ html:has(.app-shell--sheet .form-actions) {
   border-radius: 12px;
   background: var(--color-error-bg);
   color: var(--color-error);
-  font-size: 14px;
+  font-size: 13px;
   text-align: left;
 }
 
