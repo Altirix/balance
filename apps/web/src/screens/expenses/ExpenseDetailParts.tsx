@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { isOpenReceipt, refundOriginal, refundStatus, type ProjectionState } from '@balance/core';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
+import { useRateDirection } from '../../features/currency/rate-direction';
 import { ratePair, sourceText } from '../../features/currency/rate-text';
+import { RatePair } from './RatePair';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, memberName } from '../../features/expenses/members';
 import type { useExpenseScreenContext } from '../../features/expenses/state';
@@ -135,16 +137,20 @@ function RateRows({
 }) {
   const c = t.currency.rate;
   const { data } = record;
+  const direction = useRateDirection();
   return (
     <>
       <div>
         <dt>{c.detailRate}</dt>
         <dd>
-          {ratePair(
-            { status: 'ready', rate: data.rate, source: data.rate_source, rateDate: null },
-            data.currency,
-            baseCurrency,
-          )}
+          <RatePair
+            text={ratePair(
+              { status: 'ready', rate: data.rate, source: data.rate_source, rateDate: null },
+              data.currency,
+              baseCurrency,
+              direction,
+            )}
+          />
         </dd>
       </div>
       <div>

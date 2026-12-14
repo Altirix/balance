@@ -402,3 +402,12 @@ export function TrashIcon({ className }: IconProps) {
     </Icon>
   );
 }
+
+/** Flip a rate: two arrows, left and right. */
+export function SwapIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />
+    </Icon>
+  );
+}

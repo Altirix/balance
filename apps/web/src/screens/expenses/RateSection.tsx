@@ -1,15 +1,19 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { formatAmount } from '../../features/currency/format';
 import {
   baseTotalOf,
   cleanRateText,
+  invertedRateText,
   rateErrorMessage,
   rateLine,
+  shortRate,
 } from '../../features/currency/rate-text';
+import { useRateDirection, type RateDirection } from '../../features/currency/rate-direction';
 import type { DraftRate } from '../../features/currency/use-rate';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import '../../styles/currency.css';
+import { RatePair } from './RatePair';
 
 interface RateSectionProps {
   id: string;
@@ -52,12 +56,14 @@ function currencyNameOf(code: string): string {
  * The rate card of a form in a foreign currency (F04; boards AddExpenseRate, AddExpenseRateOwn,
  * AddExpenseRateProvisional, SettleUpCurrency): "In euros €37.78", the rate with its date or
  * source and "Own rate"; a provisional rate adds ≈ and an amber note. With an own rate (or no
- * rate on the device) the card holds "My rate: 1 USD =" and the field instead. Nothing for the
+ * rate on the device) the card holds "My rate: 1 GBP =" and the field instead. Rates read with the
+ * group currency pinned to 1; a tap on the pair flips them (rate-direction.ts). Nothing for the
  * group currency.
  */
 export function RateSection(props: RateSectionProps) {
   const { rate, manual, manualOpen } = props;
   const fieldId = `${props.id}-own`;
+  const direction = useRateDirection();
   // Opening the field by hand moves focus into it.
   useEffect(() => {
     if (manualOpen) document.getElementById(fieldId)?.focus();
@@ -69,7 +75,11 @@ export function RateSection(props: RateSectionProps) {
       <h2 id={`${props.id}-title`} className="sr-only">
         {t.currency.rate.title}
       </h2>
-      {fieldOpen ? <OwnRate {...props} fieldId={fieldId} /> : <AutoRate {...props} />}
+      {fieldOpen ? (
+        <OwnRate key={direction} {...props} fieldId={fieldId} direction={direction} />
+      ) : (
+        <AutoRate {...props} direction={direction} />
+      )}
     </section>
   );
 }
@@ -109,16 +119,17 @@ function ConvertedRow(props: RateSectionProps & { approx: boolean }) {
 }
 
 /** The automatic rate: converted row, the rate line and "Own rate", a provisional note. */
-function AutoRate(props: RateSectionProps) {
+function AutoRate(props: RateSectionProps & { direction: RateDirection }) {
   const r = t.currency.rate;
-  const { rate, currency, baseCurrency, today } = props;
+  const { rate, currency, baseCurrency, today, direction } = props;
   const provisional = rate.status === 'ready' && rate.source === 'provisional';
-  const line = rate.status === 'ready' ? rateLine(rate, currency, baseCurrency, today) : null;
+  const line =
+    rate.status === 'ready' ? rateLine(rate, currency, baseCurrency, today, direction) : null;
   return (
     <>
       <ConvertedRow {...props} approx={provisional} />
       <div className="rate-box__line">
-        <span>{line ?? ''}</span>
+        {line === null ? <span /> : <RatePair text={line} />}
         <button
           type="button"
           className="rate-box__link"
@@ -138,10 +149,23 @@ function AutoRate(props: RateSectionProps) {
   );
 }
 
-/** "My rate: 1 USD = [ 0.9171 EUR ]", the converted row and "Use the automatic rate". */
-function OwnRate(props: RateSectionProps & { fieldId: string }) {
+/** The field's text for a stored (foreign → group) rate, read the way the person reads rates. */
+function typedOf(manual: string, direction: RateDirection): string {
+  if (direction === 'foreign-first' || manual === '') return manual;
+  const inverted = invertedRateText(manual);
+  return inverted === null ? manual : shortRate(inverted);
+}
+
+/**
+ * "My rate: 1 GBP = [ 1.085 USD ]", the converted row and "Use the automatic rate". The field
+ * reads like the pair; what goes to the draft is always the stored direction, foreign → group.
+ */
+function OwnRate(props: RateSectionProps & { fieldId: string; direction: RateDirection }) {
   const r = t.currency.rate;
-  const { rate, manual, currency, baseCurrency, fieldId } = props;
+  const { rate, manual, currency, baseCurrency, fieldId, direction } = props;
+  const [typed, setTyped] = useState(() => typedOf(manual, direction));
+  const groupFirst = direction === 'group-first';
+  const [first, second] = groupFirst ? [baseCurrency, currency] : [currency, baseCurrency];
   const needsManual = rate.status === 'needs-manual';
   const invalid = rate.status === 'manual-invalid' ? rateErrorMessage(rate.code) : null;
   const missing = needsManual && props.attempted ? r.needsManual : null;
@@ -150,22 +174,24 @@ function OwnRate(props: RateSectionProps & { fieldId: string }) {
   return (
     <>
       <div className="rate-box__own">
-        <label className="rate-box__lead" htmlFor={fieldId} aria-hidden="true">
-          {r.ownRateLead(currency)}
-        </label>
+        <RatePair text={r.ownRateLead(first)} className="rate-box__lead" />
         <span className="rate-box__input" data-invalid={error === null ? undefined : true}>
           <input
             id={fieldId}
             type="text"
             inputMode="decimal"
             autoComplete="off"
-            aria-label={r.ownRateLabel(currency, baseCurrency)}
+            aria-label={r.ownRateLabel(first, second)}
             aria-invalid={error === null ? undefined : true}
             aria-describedby={error === null && !needsManual ? undefined : hintId}
-            value={manual}
-            onChange={(e) => props.onManual(cleanRateText(e.target.value))}
+            value={typed}
+            onChange={(e) => {
+              const text = cleanRateText(e.target.value);
+              setTyped(text);
+              props.onManual(groupFirst ? (invertedRateText(text) ?? text) : text);
+            }}
           />
-          <span aria-hidden="true">{baseCurrency}</span>
+          <span aria-hidden="true">{second}</span>
         </span>
       </div>
       {error === null && !needsManual ? null : (

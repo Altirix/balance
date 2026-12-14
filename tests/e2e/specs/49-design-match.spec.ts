@@ -141,11 +141,11 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Amount', { exact: true }).fill('41.20');
     await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
     // CI's rate stub may already give a rate: then the field sits behind "Own rate".
-    const own = page.getByLabel('My rate: 1 USD = how many GBP');
+    const own = page.getByLabel('My rate: 1 GBP = how many USD');
     const open = page.getByRole('button', { name: 'Enter my own rate' });
     await expect(own.or(open)).toBeVisible();
     if (!(await own.isVisible())) await open.click();
-    await own.fill('0.9217');
+    await own.fill('1.085');
   },
   'add-expense-date': async (page) => {
     await tab(page, 'Balances');

@@ -30,6 +30,8 @@ export const currency = {
     pairProvisional: (pair: string) => `${pair} · last rate on this device`,
     pairProvider: (pair: string) => `${pair} · from the provider`,
     ownShort: 'Own rate',
+    /** Name of the tappable rate pair: what it reads, then what a tap does. */
+    flip: (line: string) => `${line}. Show the rate the other way round`,
     ownRateLead: (from: string) => `My rate: 1 ${from} =`,
     provisionalPill: (date: string) => `Provisional: replaced by the ${date} rate after sync.`,
     ownRate: 'Enter my own rate',

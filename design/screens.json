@@ -340,10 +340,10 @@
       "elements": [
         {
           "role": "textbox",
-          "name": "My rate: 1 USD = how many GBP"
+          "name": "My rate: 1 GBP = how many USD"
         },
         {
-          "text": "My rate: 1 USD ="
+          "text": "My rate: 1 GBP ="
         }
       ]
     },

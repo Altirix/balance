@@ -23,6 +23,8 @@ import {
   baseTotalOf,
   rateErrorMessage,
   rateLine,
+  invertedRateText,
+  shortRate,
   rateTextForCore,
 } from '../src/features/currency/rate-text';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
@@ -128,13 +130,26 @@ describe('rate text', () => {
   });
 
   it('says what the rate is and where it comes from', () => {
-    expect(rateLine(EUR_RATE, 'EUR', 'GBP', '2026-12-04')).toBe('1 EUR = 0.8612 GBP · 3 Dec rate');
+    // The group currency is pinned to 1 (1 / 0.8612, short).
+    expect(rateLine(EUR_RATE, 'EUR', 'GBP', '2026-12-04')).toBe('1 GBP = 1.1612 EUR · 3 Dec rate');
     expect(rateLine({ ...EUR_RATE, source: 'provisional' }, 'EUR', 'GBP', '2026-12-04')).toBe(
-      '1 EUR = 0.8612 GBP · last rate on this device',
+      '1 GBP = 1.1612 EUR · last rate on this device',
     );
     expect(rateLine({ ...EUR_RATE, source: 'manual', rateDate: null }, 'EUR', 'GBP', '')).toBe(
-      '1 EUR = 0.8612 GBP',
+      '1 GBP = 1.1612 EUR',
     );
+    expect(rateLine(EUR_RATE, 'EUR', 'GBP', '2026-12-04', 'foreign-first')).toBe(
+      '1 EUR = 0.8612 GBP · 3 Dec rate',
+    );
+  });
+
+  it('reads rates short and either way round', () => {
+    expect(invertedRateText('0.8')).toBe('1.25');
+    expect(invertedRateText('0,9217')).toBe('1.08495172');
+    expect(invertedRateText('0')).toBeNull();
+    expect(shortRate('1.08495172')).toBe('1.085');
+    expect(shortRate('0.001234567')).toBe('0.001235');
+    expect(shortRate('150')).toBe('150');
   });
 
   it('gives a clear message for each core error code', () => {

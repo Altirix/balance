@@ -1,0 +1,21 @@
+/* A rate pair that flips on tap (group currency pinned to 1 by default). */
+.rate-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rate-pair__icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--color-accent-text);
+}

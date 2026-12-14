@@ -62,7 +62,7 @@ test('a EUR recurring bill in a GBP group posts at the rate of its run date, and
   await expect(row).toBeVisible();
   await expect(row.getByText('Provisional')).toHaveCount(0);
   await row.click();
-  await expect(b.page.getByText('1 EUR = 0.86 GBP')).toBeVisible();
+  await expect(b.page.getByText('1 GBP = 1.1628 EUR')).toBeVisible();
 
   // Balances: Ana paid £34.40 for three. The shares add up to the base amount on both phones.
   await syncByReload(a.page);

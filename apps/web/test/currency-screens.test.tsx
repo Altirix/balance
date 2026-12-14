@@ -124,7 +124,8 @@ describe('expense form in another currency', () => {
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '40', 'Dinner');
 
-    const pair = '1 EUR = 0.8571 GBP';
+    // Read with the group currency pinned to 1: 1 / 0.8571.
+    const pair = '1 GBP = 1.1667 EUR';
     expect(
       // The rate card (board AddExpenseRate).
       await screen.findByText(`${pair} · ${formatShortDate(TODAY, TODAY)} rate`),
@@ -182,7 +183,7 @@ describe('expense form in another currency', () => {
     expect(
       await screen.findByText(c.rate.provisionalPill(formatShortDate(TODAY, TODAY))),
     ).toBeVisible();
-    expect(screen.getByText('1 EUR = 0.8571 GBP · last rate on this device')).toBeVisible();
+    expect(screen.getByText('1 GBP = 1.1667 EUR · last rate on this device')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
@@ -209,18 +210,19 @@ describe('expense form in another currency', () => {
     await fillExpense(user, '40', 'Museum');
 
     expect(await screen.findByText(c.rate.needsManual)).toBeVisible();
-    const field = screen.getByLabelText(c.rate.ownRateLabel('EUR', 'GBP'));
+    const field = screen.getByLabelText(c.rate.ownRateLabel('GBP', 'EUR'));
     await user.click(screen.getByRole('button', { name: e.form.save }));
     expect(await screen.findByText(c.rate.saveBlocked)).toBeVisible();
     expect(field).toHaveFocus();
     expect(await outboxEvents()).toHaveLength(0);
 
-    await user.type(field, '0,9');
-    expect(await screen.findByText(c.rate.converted('£36.00'))).toBeVisible();
+    // 1 GBP = 1.25 EUR is stored the other way round: 1 EUR = 0.8 GBP.
+    await user.type(field, '1,25');
+    expect(await screen.findByText(c.rate.converted('£32.00'))).toBeVisible();
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     const payload = await lastCreated();
-    expect(payload).toMatchObject({ rate: '0.9', rate_source: 'manual', base_amount: 3600 });
+    expect(payload).toMatchObject({ rate: '0.8', rate_source: 'manual', base_amount: 3200 });
     expect(payload.rate_date).toBeUndefined();
   });
 
@@ -232,7 +234,7 @@ describe('expense form in another currency', () => {
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '40', 'Lunch');
     await user.click(await screen.findByRole('button', { name: c.rate.ownRate }));
-    const field = screen.getByLabelText(c.rate.ownRateLabel('EUR', 'GBP'));
+    const field = screen.getByLabelText(c.rate.ownRateLabel('GBP', 'EUR'));
     expect(field).toHaveFocus();
 
     await user.type(field, '0');
@@ -335,7 +337,7 @@ describe('expense form in another currency', () => {
     const user = userEvent.setup();
     const router = renderAt(`/expenses/${saved.entity_id}/edit`);
     // A manual rate opens in the own-rate field. The cache would give another rate.
-    expect(await screen.findByLabelText(c.rate.ownRateLabel('EUR', 'GBP'))).toHaveValue('0.9');
+    expect(await screen.findByLabelText(c.rate.ownRateLabel('GBP', 'EUR'))).toHaveValue('1.1111');
     expect(screen.getByLabelText(e.form.amount)).toHaveValue('40.00');
     await user.type(screen.getByLabelText(e.form.description), ' pool');
     await user.click(screen.getByRole('button', { name: e.form.saveChanges }));
@@ -402,7 +404,12 @@ describe('expense detail in another currency', () => {
     const saved = await addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
     renderAt(`/expenses/${saved.entity_id}`);
     expect(await screen.findByText('€40.00 (£34.28)')).toBeVisible();
+    const pair = screen.getByRole('button', { name: c.rate.flip('1 GBP = 1.1667 EUR') });
+    // A tap reads it the other way round, and the pick holds for every rate.
+    await userEvent.setup().click(pair);
     expect(screen.getByText('1 EUR = 0.8571 GBP')).toBeVisible();
+    expect(window.localStorage.getItem('balance:rate-direction')).toBe('foreign-first');
+    window.localStorage.removeItem('balance:rate-direction');
     expect(screen.getByText(c.rate.sourceProvider)).toBeVisible();
     expect(screen.getByText(c.rate.detailDate).nextElementSibling).toHaveTextContent(
       formatShortDate(TODAY, TODAY),
