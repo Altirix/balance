@@ -273,19 +273,21 @@ describe('settle up', () => {
     await user.clear(field);
     await user.type(field, '55,00');
 
-    expect(screen.getByText(g.overFrom('Ben', '£40.00'))).toBeInTheDocument();
-    expect(screen.queryByText(g.overTo('Ana', '£80.00'))).not.toBeInTheDocument();
+    // The amber line under the amount (board SettleUpOver).
+    expect(screen.getByText(g.overFromPill('Ben', '£40.00', '£15.00'))).toBeInTheDocument();
 
+    // The sheet (board SettleUpOverConfirm).
     await user.click(screen.getByRole('button', { name: g.markPaid }));
-    expect(await screen.findByText(g.confirmOver)).toBeInTheDocument();
+    const sheet = await screen.findByRole('alertdialog', { name: g.overSheetTitle });
+    expect(sheet).toHaveAccessibleDescription(g.overSheetFrom('Ben', '£40.00', '£15.00'));
     expect(await outboxEvents()).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: g.confirmNo }));
-    expect(screen.queryByText(g.confirmOver)).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: g.overSheetClose }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(await outboxEvents()).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: g.markPaid }));
-    await user.click(await screen.findByRole('button', { name: g.confirmYes }));
+    await user.click(await screen.findByRole('button', { name: g.overSheetYes('£55.00') }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
     const events = await outboxEvents();
     expect(events).toHaveLength(1);
@@ -309,7 +311,7 @@ describe('settle up', () => {
     await user.type(screen.getByLabelText(g.amountLabel), '5');
     await user.click(screen.getByRole('button', { name: g.markPaid }));
     // Chloe owes 40.00 and Ben is owed nothing, so this is an over-payment on the receiver.
-    await user.click(await screen.findByRole('button', { name: g.confirmYes }));
+    await user.click(await screen.findByRole('button', { name: g.overSheetYes('£5.00') }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
     expect(await outboxEvents()).toMatchObject([
       {
@@ -504,12 +506,15 @@ describe('settle up when everyone is settled', () => {
     await seedBalancesGroup({
       ...FLAT,
       settlements: [
-        { from: 'Ben', to: 'Ana', amount: 4000 },
-        { from: 'Chloe', to: 'Ana', amount: 4000 },
+        { from: 'Ben', to: 'Ana', amount: 4000, date: '2025-11-02' },
+        { from: 'Chloe', to: 'Ana', amount: 4000, date: '2025-11-05' },
       ],
     });
     renderAt('/group/settle');
     expect(await screen.findByText(g.settledTitle)).toBeInTheDocument();
+    // The newest payment (board SettleUpSettled).
+    const last = screen.getByRole('region', { name: g.lastPayment });
+    expect(last).toHaveTextContent(/^Last paymentChloe → Ana · .*£40\.00$/);
     expect(screen.getByRole('link', { name: g.viewPayments })).toHaveAttribute(
       'href',
       '/group?payments=all',
@@ -526,5 +531,20 @@ describe('settle up when everyone is settled', () => {
     expect(screen.getByRole('link', { name: g.back })).toHaveAttribute('href', '/group');
     const bar = screen.getByRole('button', { name: g.markPaid }).closest('.form-actions');
     expect(bar).not.toBeNull();
+  });
+});
+
+describe('settle up with no amount (board SettleUpNoAmount)', () => {
+  it('says to enter an amount, leaves the preview empty and turns Mark as paid off', async () => {
+    await seedBalancesGroup(FLAT);
+    const user = userEvent.setup();
+    renderAt('/group/settle');
+    const field = await screen.findByLabelText(g.amountLabel);
+    // 0.00: the hint, the empty preview, and Mark as paid off (board SettleUpNoAmount).
+    await user.clear(field);
+    await user.type(field, '0.00');
+    expect(screen.getByText(g.amountErrorEmpty)).toBeInTheDocument();
+    expect(screen.getByText(g.previewNeedsAmount)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: g.markPaid })).toBeDisabled();
   });
 });

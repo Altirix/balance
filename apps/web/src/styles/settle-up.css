@@ -264,3 +264,102 @@
   margin: 0;
   font-size: 12px;
 }
+
+/* More than owed: an amber pill under the amount (board SettleUpOver). */
+.settle__over {
+  justify-self: center;
+  margin: 0 auto;
+  padding: 4px 12px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: 13px;
+  text-align: center;
+}
+
+.settle__sheet-pair {
+  font-family: var(--font-mono);
+}
+
+/* No amount yet (board SettleUpNoAmount). */
+.settle-after__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* The save failed: a red box above Try again (board SettleUpFailed). */
+.settle__failed {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--color-error-border);
+  border-radius: 12px;
+  background: var(--color-error-bg);
+  color: var(--color-error);
+  font-size: 14px;
+  text-align: left;
+}
+
+/* Everyone is settled (board SettleUpSettled). */
+.settled-hero {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 24px 0 8px;
+  text-align: center;
+}
+
+.settled-hero__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  background: var(--color-accent-tint);
+  color: var(--color-primary);
+}
+
+.settled-hero__icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.settled-hero__title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 20px;
+}
+
+.settled-hero__body {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.settled-last {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.settle h2.settled-last__title {
+  margin: 0 0 10px;
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settled-last__row {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.settled-last__amount {
+  font-weight: 600;
+}

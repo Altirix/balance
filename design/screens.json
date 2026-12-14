@@ -662,6 +662,75 @@
       ]
     },
     {
+      "id": "settle-up-over",
+      "route": "/group/settle",
+      "state": "more than owed typed: the amber line",
+      "boards": {
+        "light": "SettleUpOver",
+        "dark": "SettleUpOverDark"
+      },
+      "elements": [
+        {
+          "text": "/ This is .* more\\.$/"
+        },
+        {
+          "role": "button",
+          "name": "Mark as paid"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-over-confirm",
+      "route": "/group/settle",
+      "state": "Mark as paid on more than owed: the sheet",
+      "boards": {
+        "light": "SettleUpOverConfirm",
+        "dark": "SettleUpOverConfirmDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Pay more than owed?"
+        },
+        {
+          "role": "button",
+          "name": "/^Yes, record /"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-currency",
+      "route": "/group/settle",
+      "state": "paid in another currency: the rate card",
+      "boards": {
+        "light": "SettleUpCurrency",
+        "dark": "SettleUpCurrencyDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^Currency: /"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-no-amount",
+      "route": "/group/settle",
+      "state": "0.00 typed: Mark as paid is off",
+      "boards": {
+        "light": "SettleUpNoAmount",
+        "dark": "SettleUpNoAmountDark"
+      },
+      "elements": [
+        {
+          "text": "Enter an amount above 0."
+        },
+        {
+          "text": "Enter an amount to see the balances after it."
+        }
+      ]
+    },
+    {
       "id": "settle-up-pick",
       "route": "/group/settle",
       "state": "1 of N tapped: Choose a payment",

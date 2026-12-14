@@ -91,6 +91,12 @@ async function openDateSheet(page: Page) {
   return page.getByRole('dialog', { name: 'Date' });
 }
 
+/** Balances, then Settle up. */
+async function openSettleUp(page: Page) {
+  await tab(page, 'Balances');
+  await page.getByRole('link', { name: 'Settle up' }).click();
+}
+
 const REACH: Record<string, Reach> = {
   'landing-returning': async (page) => {
     await page.goto('/');
@@ -215,6 +221,26 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Settle up' }).click();
     await page.getByLabel('Amount to pay').fill('10.00');
+  },
+  'settle-up-over': async (page) => {
+    await openSettleUp(page);
+    await page.getByLabel('Amount to pay').fill('1000.00');
+  },
+  'settle-up-over-confirm': async (page) => {
+    await openSettleUp(page);
+    await page.getByLabel('Amount to pay').fill('1000.00');
+    await page.getByRole('button', { name: 'Mark as paid' }).click();
+  },
+  'settle-up-currency': async (page) => {
+    await openSettleUp(page);
+    await page.getByRole('button', { name: /^Currency: / }).click();
+    await page.getByRole('combobox', { name: 'Search currencies' }).fill('USD');
+    await page.getByRole('option', { name: /USD,/ }).click();
+    await page.getByLabel('Amount to pay').fill('20.00');
+  },
+  'settle-up-no-amount': async (page) => {
+    await openSettleUp(page);
+    await page.getByLabel('Amount to pay').fill('0.00');
   },
   'settle-up-pick': async (page) => {
     await tab(page, 'Balances');

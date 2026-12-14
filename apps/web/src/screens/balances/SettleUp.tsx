@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { newId } from '@balance/schema';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { CheckCircleIcon, CheckIcon } from '../../components/icons';
+import { CheckIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { currencySymbol } from '../../features/currency/format';
@@ -19,18 +19,12 @@ import { memberTones } from '../../group/local';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { amountError } from './amount-error';
-import {
-  followedText,
-  markPaidStep,
-  overpays,
-  paidAmountText,
-  previewOf,
-  type PaymentPreview,
-} from './payment-form';
+import { followedText, markPaidStep, overpays, paidAmountText, previewOf } from './payment-form';
 import { MoneyField } from '../expenses/fields';
 import { RateSection } from '../expenses/RateSection';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { SettleAfter } from './SettleAfter';
+import { OverPill, OverSheet, overOf, SettledState } from './SettleParts';
 import { SettlePick } from './SettlePick';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
@@ -116,6 +110,8 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
 
   const preview = samePair ? null : previewOf(view, payer, receiver, baseMinor);
   const over = overpays(preview);
+  const overBy =
+    preview !== null && baseMinor !== null ? overOf(preview, baseMinor, payer, receiver) : null;
 
   async function save() {
     if (!result.ok || samePair || baseMinor === null || baseMinor <= 0) return;
@@ -165,10 +161,17 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
     setConfirming(false);
   };
 
-  if (memberIds.length < 2) return <NoForm settled={false} />;
+  if (memberIds.length < 2) return <NoForm />;
 
   // Nothing left to pay and no pair chosen from a transfer: there is no form to fill in.
-  if (view.transfers.length === 0 && !fixed) return <NoForm settled />;
+  if (view.transfers.length === 0 && !fixed) {
+    return (
+      <section aria-labelledby="screen-title" className="settle">
+        <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
+        <SettledState state={state} view={view} today={today} />
+      </section>
+    );
+  }
 
   const index = view.transfers.findIndex((x) => x.from === payer && x.to === receiver);
   const position = index < 0 ? s.positionOther : s.position(index + 1, view.transfers.length);
@@ -210,6 +213,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
             suggested={suggested}
             minor={minor}
             error={error}
+            over={overBy === null ? null : <OverPill over={overBy} view={view} />}
             onText={(value) => {
               setTyped(value);
               setConfirming(false);
@@ -241,45 +245,26 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
           <section aria-labelledby="preview-title" className="settle-after">
             <div aria-live="polite" aria-atomic="true" data-testid="preview">
               {shown === null ? (
-                <h2 id="preview-title" className="settle-after__title">
-                  {s.previewTitle}
-                </h2>
+                <PreviewEmpty needsAmount={!result.ok} />
               ) : (
                 <SettleAfter view={view} preview={shown} payer={payer} receiver={receiver} />
               )}
             </div>
           </section>
-          {shown === null ? null : (
-            <OverWarnings view={view} preview={shown} payer={payer} receiver={receiver} />
-          )}
-
-          {confirming && result.ok && baseMinor !== null ? (
-            <ConfirmOver
-              question={s.confirmQuestion(
-                view.nameOf(payer),
-                view.nameOf(receiver),
-                paidAmountText(result.minor, currency, baseMinor, view),
-              )}
+          {confirming && result.ok && baseMinor !== null && overBy !== null ? (
+            <OverSheet
+              over={overBy}
+              view={view}
+              payer={payer}
+              receiver={receiver}
+              amount={paidAmountText(result.minor, currency, baseMinor, view)}
               busy={busy}
-              onNo={() => setConfirming(false)}
+              onClose={() => setConfirming(false)}
               onYes={() => void save()}
             />
           ) : null}
 
-          {failed ? (
-            <p role="alert" className="field__error">
-              {s.saveFailed}
-            </p>
-          ) : null}
-
-          {/* Payment links (PayPal, Monzo, ...) live on the Pay screen. This button records the payment. */}
-          <div className="form-actions">
-            <p className="form-actions__summary">{t.sheets.settle.summary}</p>
-            <button type="submit" className="button button--block" disabled={busy}>
-              <CheckIcon className="icon" />
-              {s.markPaid}
-            </button>
-          </div>
+          <SettleActions failed={failed} disabled={busy || !result.ok} />
         </form>
       </section>
       {/* Kept mounted while Settle up shows, so photos picked there stay with the payment. */}
@@ -355,6 +340,8 @@ function AmountBlock(props: {
   suggested: BalanceView['transfers'][number] | undefined;
   minor: number | null;
   error: string | null;
+  /** More than owed: the amber line in place of the hint (board SettleUpOver). */
+  over: ReactNode;
   onText: (text: string) => void;
   onCurrency: (code: string) => void;
 }) {
@@ -378,7 +365,9 @@ function AmountBlock(props: {
         onChange={props.onText}
         error={props.error}
       />
-      {partial ? (
+      {props.error !== null ? null : props.over !== null ? (
+        props.over
+      ) : partial ? (
         <p className="settle__amount-hint">
           {s.partOf} <strong>{formatAmount(suggested.amount, view.currency)}</strong> ·{' '}
           <button
@@ -426,109 +415,52 @@ function firstPair(
   };
 }
 
-/** A screen with no form: fewer than two members, or nothing left to pay. */
-function NoForm({ settled }: { settled: boolean }) {
+/** A screen with no form: fewer than two members. */
+function NoForm() {
   const s = t.balances.settle;
   return (
     <section aria-labelledby="screen-title" className="settle">
       <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
-      {settled ? (
-        <>
-          <div className="settled-state" role="status">
-            <CheckCircleIcon className="settled-state__icon" />
-            <div>
-              <p className="settled-state__title">{s.settledTitle}</p>
-              <p className="field__hint">{s.settledBody}</p>
-            </div>
-          </div>
-          <div className="settle__empty">
-            <Link className="button" to="/group?payments=all">
-              {s.viewPayments}
-            </Link>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="notice">{s.noOthers}</p>
-          <Link className="button button--secondary" to="/group">
-            {s.back}
-          </Link>
-        </>
-      )}
+      <p className="notice">{s.noOthers}</p>
+      <Link className="button button--secondary" to="/group">
+        {s.back}
+      </Link>
     </section>
   );
 }
 
-/** Warnings when the payment is more than the payer owes or the receiver is owed. */
-function OverWarnings(props: {
-  view: BalanceView;
-  preview: PaymentPreview;
-  payer: string;
-  receiver: string;
-}) {
+/** "After this payment" before there is an amount to show it for (board SettleUpNoAmount). */
+function PreviewEmpty({ needsAmount }: { needsAmount: boolean }) {
   const s = t.balances.settle;
-  const { view, preview } = props;
-  const name = view.nameOf;
   return (
     <>
-      {preview.overpayment.fromOverpays ? (
-        <OverWarning
-          text={
-            preview.fromOwes > 0
-              ? s.overFrom(name(props.payer), formatAmount(preview.fromOwes, view.currency))
-              : s.overFromZero(name(props.payer))
-          }
-        />
-      ) : null}
-      {preview.overpayment.toOverpaid ? (
-        <OverWarning
-          text={
-            preview.toOwed > 0
-              ? s.overTo(name(props.receiver), formatAmount(preview.toOwed, view.currency))
-              : s.overToZero(name(props.receiver))
-          }
-        />
-      ) : null}
+      <h2 id="preview-title" className="settle-after__title">
+        {s.previewTitle}
+      </h2>
+      {needsAmount ? <p className="settle-after__empty">{s.previewNeedsAmount}</p> : null}
     </>
   );
 }
 
-function OverWarning({ text }: { text: string }) {
-  return (
-    <p className="warning">
-      <strong>{t.balances.settle.warning}:</strong> {text}
-    </p>
-  );
-}
-
-/** "Pay more than is owed?": asked once before an overpayment is saved. */
-function ConfirmOver({
-  question,
-  busy,
-  onNo,
-  onYes,
-}: {
-  question: string;
-  busy: boolean;
-  onNo: () => void;
-  onYes: () => void;
-}) {
+/**
+ * The foot: what the button records, or why the save failed (board SettleUpFailed), and Mark as
+ * paid, then Try again. Payment links (PayPal, Monzo, ...) live on the Pay screen.
+ */
+function SettleActions({ failed, disabled }: { failed: boolean; disabled: boolean }) {
   const s = t.balances.settle;
   return (
-    <div className="confirm" role="group" aria-labelledby="confirm-title">
-      <p id="confirm-title" className="confirm__title">
-        {s.confirmTitle}
-      </p>
-      <p>{s.confirmOver}</p>
-      <p className="field__hint">{question}</p>
-      <div className="button-row">
-        <button type="button" className="button button--secondary" onClick={onNo}>
-          {s.confirmNo}
-        </button>
-        <button type="button" className="button" disabled={busy} onClick={onYes}>
-          {s.confirmYes}
-        </button>
-      </div>
+    <div className="form-actions">
+      {failed ? (
+        <p role="alert" className="settle__failed">
+          {s.saveFailed}
+        </p>
+      ) : (
+        <p className="form-actions__summary">{t.sheets.settle.summary}</p>
+      )}
+      <button type="submit" className="button button--block" disabled={disabled}>
+        <CheckIcon className="icon" />
+        {failed ? s.tryAgain : s.markPaid}
+      </button>
     </div>
   );
 }
