@@ -5,7 +5,11 @@
       "ignoreDependencies": ["@swc/core"]
     },
     "apps/web": {
-      "entry": ["ocr-assets.ts", "src/features/scan/pdf/eval-entry.ts", "tools/category-icons.mjs"],
+      "entry": [
+        "ocr-assets.ts",
+        "src/features/scan/pdf/eval-entry.ts",
+        "tools/category-icons.mjs"
+      ],
       "ignoreDependencies": ["onnxruntime-web"]
     },
     "tests/e2e": {
