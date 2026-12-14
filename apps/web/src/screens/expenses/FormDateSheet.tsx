@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { CloseIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
+import { BottomSheet } from '../../components/BottomSheet';
 import { addDays } from '../../features/expenses/query/values';
 import type { ProjectionState } from '@balance/core';
 import {
@@ -46,76 +45,49 @@ export default function FormDateSheet(props: FormDateSheetProps) {
   const [lastUsed] = useState(() => lastUsedDay(expenseDates(props.state), props.today));
   if (lastUsed !== null) chips.push({ key: 'last', label: longDay(lastUsed), day: lastUsed });
 
-  return createPortal(
-    <div
-      className="filter-sheet-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
-      }}
+  return (
+    <BottomSheet
+      modal={{ rootRef, onKeyDown }}
+      titleId={`${uid}-title`}
+      title={t.expenses.form.date}
+      closeLabel={d.close}
+      closeRef={keepRef}
+      className="date-sheet"
+      onClose={props.onClose}
     >
-      <div
-        ref={rootRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${uid}-title`}
-        className="filter-sheet date-sheet"
-        onKeyDown={onKeyDown}
-      >
-        <span className="filter-sheet__handle" aria-hidden="true" />
-        <div className="filter-sheet__head">
-          <h2 id={`${uid}-title`} className="filter-sheet__title">
-            {t.expenses.form.date}
-          </h2>
-          <button
-            ref={keepRef}
-            type="button"
-            className="filter-sheet__close"
-            aria-label={d.close}
-            onClick={props.onClose}
-          >
-            <CloseIcon className="icon" />
+      <div role="group" aria-label={d.quickLabel} className="date-sheet__presets">
+        {chips.map((chip) => (
+          <button key={chip.key} type="button" className="cat-chip" onClick={() => pick(chip.day)}>
+            {chip.label}
           </button>
-        </div>
-        <div role="group" aria-label={d.quickLabel} className="date-sheet__presets">
-          {chips.map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              className="cat-chip"
-              onClick={() => pick(chip.day)}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-        <MonthCalendar
-          month={month}
-          today={props.today}
-          isEnd={(x) => x === day}
-          disabled={(x) => !isPickableDay(x, props.today)}
-          onMove={(by) => setMonth(movedMonth(month, by))}
-          onTap={setDay}
-        />
-        <div className="filter-sheet__readback" role="status">
-          <span className="filter-sheet__readback-text">
-            <span className="filter-sheet__readback-label">{longDay(day)}</span>
-          </span>
-          <span className="filter-sheet__count">{d.ago(daysAgo(day, props.today))}</span>
-        </div>
-        <div className="filter-sheet__actions">
-          <button
-            type="button"
-            className="filter-sheet__show"
-            onClick={() => {
-              props.onUse(day);
-              props.onClose();
-            }}
-          >
-            {d.use(longDay(day))}
-          </button>
-        </div>
+        ))}
       </div>
-    </div>,
-    document.body,
+      <MonthCalendar
+        month={month}
+        today={props.today}
+        isEnd={(x) => x === day}
+        disabled={(x) => !isPickableDay(x, props.today)}
+        onMove={(by) => setMonth(movedMonth(month, by))}
+        onTap={setDay}
+      />
+      <div className="filter-sheet__readback" role="status">
+        <span className="filter-sheet__readback-text">
+          <span className="filter-sheet__readback-label">{longDay(day)}</span>
+        </span>
+        <span className="filter-sheet__count">{d.ago(daysAgo(day, props.today))}</span>
+      </div>
+      <div className="filter-sheet__actions">
+        <button
+          type="button"
+          className="filter-sheet__show"
+          onClick={() => {
+            props.onUse(day);
+            props.onClose();
+          }}
+        >
+          {d.use(longDay(day))}
+        </button>
+      </div>
+    </BottomSheet>
   );
 }
