@@ -1,8 +1,9 @@
 import { useId, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ExpenseRecord, ProjectionState } from '@balance/core';
-import { CloseIcon, TrashIcon } from '../../components/icons';
+import { TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
+import { BottomSheet } from '../../components/BottomSheet';
 import { deleteExpense } from '../../features/expenses/actions';
 import { formatAmount } from '../../features/expenses/format';
 import { memberName } from '../../features/expenses/members';
@@ -83,65 +84,47 @@ export function DeleteExpenseSheet(props: DeleteExpenseSheetProps) {
   }
 
   return (
-    <div
-      className="cat-sheet-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) props.onClose();
-      }}
+    <BottomSheet
+      look="cat"
+      modal={{ rootRef, onKeyDown }}
+      role="alertdialog"
+      titleId={`${uid}-title`}
+      title={d.confirmTitle}
+      describedBy={`${uid}-body`}
+      closeLabel={d.sheetClose}
+      closeRef={keepRef}
+      className="delete-sheet"
+      busy={busy}
+      portal={false}
+      onClose={props.onClose}
     >
-      <div
-        ref={rootRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={`${uid}-title`}
-        aria-describedby={`${uid}-body`}
-        className="cat-sheet delete-sheet"
-        onKeyDown={onKeyDown}
-      >
-        <span className="cat-sheet__grab" aria-hidden="true" />
-        <div className="cat-sheet__head">
-          <h2 id={`${uid}-title`} className="cat-sheet__title">
-            {d.confirmTitle}
-          </h2>
-          <button
-            ref={keepRef}
-            type="button"
-            className="icon-button"
-            aria-label={d.sheetClose}
-            disabled={busy}
-            onClick={props.onClose}
-          >
-            <CloseIcon className="icon" />
-          </button>
-        </div>
-        <div className="delete-sheet__card">
-          <span className="delete-sheet__text">
-            <span className="delete-sheet__name">{data.title}</span>
-            <span className="delete-sheet__meta">{meta}</span>
-          </span>
-          <span className="delete-sheet__amount">
-            {formatAmount(Math.abs(data.amount), data.currency)}
-          </span>
-        </div>
-        <p id={`${uid}-body`} className="delete-sheet__body">
-          {d.sheetBalances(andList(touched(props.state, props.record)))}
-          {props.refundCount > 0 ? ` ${d.sheetRefunds(props.refundCount)}` : ''} {d.sheetUndo}
-        </p>
-        {failed ? (
-          <Notice tone="error" role="alert">
-            {d.deleteFailed}
-          </Notice>
-        ) : null}
-        <button
-          type="button"
-          className="button button--block button--danger delete-sheet__yes"
-          disabled={busy}
-          onClick={() => void remove()}
-        >
-          <TrashIcon className="icon" />
-          {d.confirmYes}
-        </button>
+      <div className="delete-sheet__card">
+        <span className="delete-sheet__text">
+          <span className="delete-sheet__name">{data.title}</span>
+          <span className="delete-sheet__meta">{meta}</span>
+        </span>
+        <span className="delete-sheet__amount">
+          {formatAmount(Math.abs(data.amount), data.currency)}
+        </span>
       </div>
-    </div>
+      <p id={`${uid}-body`} className="delete-sheet__body">
+        {d.sheetBalances(andList(touched(props.state, props.record)))}
+        {props.refundCount > 0 ? ` ${d.sheetRefunds(props.refundCount)}` : ''} {d.sheetUndo}
+      </p>
+      {failed ? (
+        <Notice tone="error" role="alert">
+          {d.deleteFailed}
+        </Notice>
+      ) : null}
+      <button
+        type="button"
+        className="button button--block button--danger delete-sheet__yes"
+        disabled={busy}
+        onClick={() => void remove()}
+      >
+        <TrashIcon className="icon" />
+        {d.confirmYes}
+      </button>
+    </BottomSheet>
   );
 }
