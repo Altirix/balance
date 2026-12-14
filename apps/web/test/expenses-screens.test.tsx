@@ -422,7 +422,8 @@ describe('category picker', () => {
     renderAt('/group/add');
     await amountField();
     expect(screen.getByText(e.form.category, { selector: '.field__label' })).toBeVisible();
-    expect(trigger('Other')).toHaveTextContent('📦Other');
+    expect(trigger('Other')).toHaveTextContent('Other▾');
+    expect(trigger('Other').querySelector('svg.cat-glyph')).not.toBeNull();
     expect(trigger('Other')).toHaveAttribute('aria-haspopup', 'dialog');
     expect(trigger('Other')).toHaveAttribute('aria-expanded', 'false');
     expect(sheet()).toBeNull();
@@ -441,7 +442,10 @@ describe('category picker', () => {
       'false',
     );
     expect(within(list()).getByRole('option', { name: 'Food' })).not.toHaveTextContent('✓');
-    expect(list()).toHaveTextContent('🍕');
+    // Line art only (gap 96): each option draws its icon, no emoji.
+    expect(list().querySelectorAll('svg.cat-glyph')).toHaveLength(
+      within(list()).getAllByRole('option').length,
+    );
     // Focus moves into the sheet, onto the list; the page behind does not scroll.
     expect(list()).toHaveFocus();
     expect(list()).toHaveAttribute('aria-activedescendant', other.id);
@@ -534,7 +538,7 @@ describe('category picker', () => {
     expect(row.querySelector('.cat-tile[data-tone]')).not.toBeNull();
     await userEvent.click(row);
     expect(await screen.findByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
-    expect(screen.getByText('Other', { selector: 'dd' })).toHaveTextContent('📦 Other');
+    expect(screen.getByText('Other', { selector: 'dd' })).toHaveTextContent(/^\s*Other$/);
   });
 });
 

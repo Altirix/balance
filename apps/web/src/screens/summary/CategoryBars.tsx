@@ -125,13 +125,7 @@ function CategoryItem({ row }: { row: CategoryRow }) {
           {subs.map((sub) => (
             <li key={sub.id} className="cat-bar cat-bar--sub" data-budget={sub.budget?.level}>
               <p className="cat-bar__head">
-                {sub.visual.icon.kind === 'line' ? (
-                  <LineIcon name={sub.visual.icon.key} className="cat-bar__sub-icon" />
-                ) : (
-                  <span className="cat-bar__sub-icon" aria-hidden="true">
-                    {sub.visual.icon.text}
-                  </span>
-                )}
+                <LineIcon name={sub.visual.icon} className="cat-bar__sub-icon" />
                 <span className="cat-bar__name">{sub.name}</span>
                 <span className="cat-bar__amount">{sub.amount}</span>
               </p>

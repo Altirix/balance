@@ -1,12 +1,11 @@
 import { useRef, type KeyboardEvent } from 'react';
 import { LineIcon } from '../../components/CategoryTile';
-import { isLineIcon, PICKER_ICONS } from '../../features/categories/visual';
+import { PICKER_ICONS } from '../../features/categories/visual';
 import type { LineIconKey } from '../../features/categories/line-icons';
-import { t } from '../../i18n';
 import '../../styles/icon-grid.css';
 
 interface IconGridProps {
-  /** The stored icon: a line icon key, an emoji an older group stored, or '' for none. */
+  /** The stored icon: a line icon key; anything else (none, an older emoji) picks nothing. */
   value: string;
   onChange: (icon: string) => void;
 }
@@ -16,14 +15,12 @@ const spoken = (key: LineIconKey) => key.replace(/-\d+$/, '').replaceAll('-', ' 
 
 /**
  * The icon of a new or edited category (board CategoryIcons, "New category icon grid", gap 53):
- * 32 line icons as one radio group. A category that already has an emoji shows it as the
- * selected first tile. Arrow keys move and pick, as in any radio group.
+ * 32 line icons as one radio group. A category with an older emoji shows none picked (gap 96).
+ * Arrow keys move and pick, as in any radio group.
  */
 export function IconGrid({ value, onChange }: IconGridProps) {
-  const c = t.categories;
   const grid = useRef<HTMLDivElement>(null);
-  const emoji = value !== '' && !isLineIcon(value) ? value : null;
-  const choices: string[] = [...(emoji === null ? [] : [emoji]), ...PICKER_ICONS];
+  const choices: readonly string[] = PICKER_ICONS;
   // Tab lands on the picked tile, or the first when none is picked.
   const tabStop = choices.includes(value) ? value : choices[0];
 
@@ -53,7 +50,7 @@ export function IconGrid({ value, onChange }: IconGridProps) {
       className="icon-grid"
       onKeyDown={onKeyDown}
     >
-      {choices.map((choice) => {
+      {PICKER_ICONS.map((choice) => {
         const checked = choice === value;
         return (
           <button
@@ -61,19 +58,13 @@ export function IconGrid({ value, onChange }: IconGridProps) {
             type="button"
             role="radio"
             aria-checked={checked}
-            aria-label={isLineIcon(choice) ? spoken(choice) : c.iconEmoji(choice)}
+            aria-label={spoken(choice)}
             tabIndex={choice === tabStop ? 0 : -1}
             data-icon={choice}
             className="icon-grid__tile"
             onClick={() => onChange(choice)}
           >
-            {isLineIcon(choice) ? (
-              <LineIcon name={choice} className="icon icon-grid__icon" />
-            ) : (
-              <span className="icon-grid__emoji" aria-hidden="true">
-                {choice}
-              </span>
-            )}
+            <LineIcon name={choice} className="icon icon-grid__icon" />
           </button>
         );
       })}

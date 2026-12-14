@@ -14,7 +14,6 @@ import {
 import { categoryDisplay } from '../../features/expenses/view';
 import { HintedField } from '../../components/HintedField';
 import { t } from '../../i18n';
-import { iconText } from '../../features/categories/visual';
 import { IconGrid } from './IconGrid';
 
 /*
@@ -192,7 +191,7 @@ function ParentField({
         <option value="">{c.parentNone}</option>
         {choices.map((o) => (
           <option key={o.id} value={o.id}>
-            {`${iconText(o.icon)} ${o.label}`.trim()}
+            {o.label}
           </option>
         ))}
         {value !== '' && !choices.some((o) => o.id === value) ? (

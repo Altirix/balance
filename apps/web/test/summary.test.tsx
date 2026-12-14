@@ -130,8 +130,8 @@ describe('summary screen', () => {
       'listitem',
     );
     expect(categories).toHaveLength(2);
-    expect(categories[0]).toHaveTextContent('🐶Pets£90.0075%');
-    expect(categories[1]).toHaveTextContent('🚌Trips£30.0025%');
+    expect(categories[0]).toHaveTextContent('Pets£90.0075%');
+    expect(categories[1]).toHaveTextContent('Trips£30.0025%');
     // The largest category fills its bar; the others are measured against it.
     const bars = categories.map((li) => li.querySelector('meter')?.getAttribute('value'));
     expect(bars).toEqual(['100', '33.33333333333333']);

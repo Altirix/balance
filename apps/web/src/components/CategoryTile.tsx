@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { LINE_ICONS, type LineIconKey } from '../features/categories/line-icons';
-import { isLineIcon, type CategoryVisual } from '../features/categories/visual';
+import type { CategoryVisual } from '../features/categories/visual';
 import '../styles/category-tile.css';
 
 /**
@@ -41,19 +41,15 @@ export function CategoryTile({
 }) {
   return (
     <span className="cat-tile" data-tone={visual.tone} data-size={size} aria-hidden="true">
-      {visual.icon.kind === 'line' ? (
-        <LineIcon name={visual.icon.key} className="cat-tile__icon" />
-      ) : (
-        <span className="cat-tile__emoji">{visual.icon.text}</span>
-      )}
+      <LineIcon name={visual.icon} className="cat-tile__icon" />
     </span>
   );
 }
 
 /**
- * A stored category icon inline, beside the name, on screens not yet redrawn with tiles: the line
- * icon at text size, or the emoji. Decorative.
+ * A category's line icon inline, beside the name, at text size, on screens not yet redrawn with
+ * tiles. Decorative.
  */
-export function CategoryGlyph({ icon }: { icon: string }) {
-  return isLineIcon(icon) ? <LineIcon name={icon} className="icon cat-glyph" /> : <>{icon}</>;
+export function CategoryGlyph({ visual }: { visual: CategoryVisual }) {
+  return <LineIcon name={visual.icon} className="icon cat-glyph" />;
 }

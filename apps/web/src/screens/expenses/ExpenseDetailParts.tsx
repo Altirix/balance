@@ -14,6 +14,7 @@ import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { Avatar, Notice } from './fields';
 import { CategoryGlyph } from '../../components/CategoryTile';
+import { categoryVisual } from '../../features/categories/visual';
 
 type State = NonNullable<ReturnType<typeof useExpenseScreenContext>>['state'];
 type ExpenseRecord = NonNullable<State['expenses'][string]>;
@@ -95,7 +96,7 @@ export function DetailFields({ state, record, original, baseCurrency, today }: D
         <dt>{d.category}</dt>
         <dd>
           <span aria-hidden="true">
-            <CategoryGlyph icon={category.icon} />
+            <CategoryGlyph visual={categoryVisual(state, data.category_id)} />
           </span>{' '}
           {category.label}
         </dd>

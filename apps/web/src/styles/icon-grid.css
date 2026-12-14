@@ -24,11 +24,6 @@
   height: 18px;
 }
 
-.icon-grid__emoji {
-  font-size: 20px;
-  line-height: 1;
-}
-
 .icon-grid__tile[aria-checked='true'] {
   border-color: var(--color-primary);
   background: var(--color-accent-soft);

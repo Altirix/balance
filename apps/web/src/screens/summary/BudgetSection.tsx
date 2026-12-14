@@ -9,7 +9,7 @@ import { t } from '../../i18n';
 import { formatWholePercent } from '../../features/summary/view';
 import { AmountField } from '../balances/AmountField';
 import { CategoryGlyph } from '../../components/CategoryTile';
-import { iconText } from '../../features/categories/visual';
+import { categoryVisual } from '../../features/categories/visual';
 
 /** Bar geometry in SVG user units: the width is 100, so a length is a percent. */
 const BAR_WIDTH = 100;
@@ -173,9 +173,9 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
           {lines.map((line) => (
             <li key={line.budgetId} className="budget-line">
               <p className="budget-line__name">
-                {line.icon !== '' ? (
+                {line.categoryId !== null ? (
                   <span aria-hidden="true">
-                    <CategoryGlyph icon={line.icon} />{' '}
+                    <CategoryGlyph visual={categoryVisual(state, line.categoryId)} />{' '}
                   </span>
                 ) : null}
                 {budgetLineName(line)}
@@ -226,7 +226,7 @@ export function BudgetSection({ state, who, currency, month }: BudgetSectionProp
               <option value={GROUP_SCOPE}>{b.groupName}</option>
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {`${iconText(o.icon)} ${categoryDisplay(state, o.id).label}`.trim()}
+                  {categoryDisplay(state, o.id).label}
                 </option>
               ))}
             </select>

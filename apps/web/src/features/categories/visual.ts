@@ -1,17 +1,16 @@
 import { resolveCategory, type ProjectionState } from '@balance/core';
 import type { CategoryColor } from '@balance/schema';
 import { LINE_ICONS, type LineIconKey } from './line-icons';
-import { DEFAULT_CUSTOM_ICON } from './view';
 
 /**
  * How a category looks in a list (approved category icon spec, gap 53, project file
  * balance-design/build/category-icons.md): a round tile in the tone of its chart colour, with a
- * Lucide line icon, or the emoji that an older custom category stored.
+ * Lucide line icon. Line art only (user, gap 96): an emoji that an older group stored is not shown.
  */
 export interface CategoryVisual {
   /** Chart colour token: the category's own, or the parent's for a sub-category. */
   tone: CategoryColor;
-  icon: { kind: 'line'; key: LineIconKey } | { kind: 'emoji'; text: string };
+  icon: LineIconKey;
 }
 
 /** The line icon of each built-in category, by seed id. */
@@ -84,26 +83,16 @@ export function isLineIcon(value: string): value is LineIconKey {
   return Object.hasOwn(LINE_ICONS, value);
 }
 
-/**
- * A stored icon where only text fits (an option of a select, a line of the activity log): the
- * emoji as it is, nothing for a line icon key, which the tile or glyph draws instead.
- */
-export function iconText(stored: string): string {
-  return isLineIcon(stored) ? '' : stored;
-}
-
 type Info = ReturnType<typeof resolveCategory>;
 
-/** A category's own icon: a built-in's line icon, a stored line icon key, or a stored emoji. */
-function ownIcon(info: Info): CategoryVisual['icon'] | null {
-  if (!info.custom) {
-    const key = BUILT_IN_ICONS[info.categoryId];
-    return key === undefined ? null : { kind: 'line', key };
-  }
+/**
+ * A category's own icon: a built-in's line icon or a stored line icon key. Anything else stored
+ * (no icon, an older emoji) has none, so the parent's icon or the tag stands in (gap 96).
+ */
+function ownIcon(info: Info): LineIconKey | null {
+  if (!info.custom) return BUILT_IN_ICONS[info.categoryId] ?? null;
   const stored = info.icon.trim();
-  // An empty icon field was stored as the default tag emoji: it means "no icon", so it falls back.
-  if (stored === '' || stored === DEFAULT_CUSTOM_ICON) return null;
-  return isLineIcon(stored) ? { kind: 'line', key: stored } : { kind: 'emoji', text: stored };
+  return isLineIcon(stored) ? stored : null;
 }
 
 /** The tile of a stored category ID. */
@@ -113,7 +102,7 @@ export function categoryVisual(
 ): CategoryVisual {
   const info = resolveCategory(state, id);
   const top = info.parent ?? info;
-  const icon = ownIcon(info) ??
-    (info.parent === null ? null : ownIcon(info.parent)) ?? { kind: 'line', key: FALLBACK_ICON };
+  const icon =
+    ownIcon(info) ?? (info.parent === null ? null : ownIcon(info.parent)) ?? FALLBACK_ICON;
   return { tone: top.color, icon };
 }

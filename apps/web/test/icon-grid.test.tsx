@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { iconText } from '../src/features/categories/visual';
 import { en } from '../src/i18n/en';
 import { IconGrid } from '../src/screens/categories/IconGrid';
 
@@ -33,20 +32,15 @@ describe('IconGrid', () => {
     expect(screen.getByRole('status')).toHaveTextContent('gamepad-2');
   });
 
-  it('shows a stored emoji as the picked first tile, and arrows move the pick', async () => {
+  it('shows none picked for a stored emoji (gap 96), and arrows move the pick', async () => {
     render(<Harness start="🐶" />);
-    const first = screen.getAllByRole('radio')[0];
-    expect(first).toHaveAccessibleName(en.categories.iconEmoji('🐶'));
-    expect(first).toBeChecked();
-    first?.focus();
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(32);
+    expect(radios.filter((r) => r.getAttribute('aria-checked') === 'true')).toHaveLength(0);
+    radios[0]?.focus();
     await userEvent.keyboard('{ArrowRight}');
-    expect(screen.getByRole('radio', { name: 'tag' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'tag' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'utensils' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'utensils' })).toHaveFocus();
     expect(group()).toBeVisible();
-  });
-
-  it('keeps line icon keys out of text', () => {
-    expect(iconText('dumbbell')).toBe('');
-    expect(iconText('🐶')).toBe('🐶');
   });
 });

@@ -64,7 +64,7 @@ test('a custom sub-category rolls up into its parent in Summaries', async ({
   await startExpense(a.page, 'Bin collection', '20.00');
   let sheet = await openCategorySheet(a.page);
   await sheet.getByRole('searchbox', { name: 'Search categories' }).fill('bins');
-  await expect(sheet.getByRole('option')).toHaveText(['💡Utilities', 'Council bins']);
+  await expect(sheet.getByRole('option')).toHaveText(['Utilities', 'Council bins']);
   await sheet.getByRole('option', { name: 'Council bins' }).click();
   await expect(sheet).toBeHidden();
   await expect(

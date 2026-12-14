@@ -20,6 +20,7 @@ import { CategoryForm, type Editing } from './CategoryForm';
 import '../../styles/categories.css';
 import '../../styles/compact-list.css';
 import { CategoryGlyph } from '../../components/CategoryTile';
+import { categoryVisual } from '../../features/categories/visual';
 
 /** Where the open form shows: under the custom list, under a parent, or under the edited row. */
 function anchorOf(editing: Editing): string | null {
@@ -131,7 +132,7 @@ export function Categories() {
             <li key={category.id}>
               <p className="category-default">
                 <span aria-hidden="true">
-                  <CategoryGlyph icon={category.icon} />
+                  <CategoryGlyph visual={categoryVisual(state, category.id)} />
                 </span>{' '}
                 {category.label}
               </p>
@@ -172,6 +173,7 @@ function AddTop({ full, onAdd }: { full: boolean; onAdd: () => void }) {
 
 /** A row that opens the editor of a custom category, top-level or sub-category. */
 function EditRow({
+  state,
   category,
   sub,
   anchor,
@@ -191,7 +193,7 @@ function EditRow({
       >
         <span className="bill-link__title" title={category.data.name}>
           <span aria-hidden="true">
-            <CategoryGlyph icon={category.data.icon} />
+            <CategoryGlyph visual={categoryVisual(state, category.id)} />
           </span>{' '}
           {category.data.name}
         </span>
@@ -218,7 +220,7 @@ function SubBlock(
           {seeds.map((seed) => (
             <li key={seed.id} className="category-chip">
               <span aria-hidden="true">
-                <CategoryGlyph icon={seed.icon} />
+                <CategoryGlyph visual={categoryVisual(state, seed.id)} />
               </span>{' '}
               {seed.label}
             </li>
@@ -272,7 +274,7 @@ function ArchivedList({
         {archived.map((category) => (
           <li key={category.id} className="category-chip">
             <span aria-hidden="true">
-              <CategoryGlyph icon={category.data.icon} />
+              <CategoryGlyph visual={categoryVisual(state, category.id)} />
             </span>{' '}
             {categoryDisplay(state, category.id).label}
           </li>

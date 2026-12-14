@@ -76,12 +76,12 @@ describe('category picker with sub-categories', () => {
     await userEvent.click(trigger('Other'));
     // One list: each parent, then its sub-categories in a group named after it.
     expect(subsOf('Utilities')).toEqual([
-      '💧Water',
-      '⚡Electricity',
-      '🔥Gas',
-      '📶Internet',
-      '🏛️Council tax',
-      '📱Phone',
+      'Water',
+      'Electricity',
+      'Gas',
+      'Internet',
+      'Council tax',
+      'Phone',
     ]);
     const options = within(list()).getAllByRole('option');
     const at = (name: string) => options.findIndex((o) => o.textContent?.endsWith(name));
@@ -92,7 +92,7 @@ describe('category picker with sub-categories', () => {
 
     await userEvent.click(within(list()).getByRole('option', { name: 'Electricity' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(trigger('Utilities › Electricity')).toHaveTextContent('⚡Utilities › Electricity');
+    expect(trigger('Utilities › Electricity')).toHaveTextContent('Utilities › Electricity▾');
 
     // Open again: Electricity is ticked, its parent is not.
     await userEvent.click(trigger('Utilities › Electricity'));
@@ -130,7 +130,7 @@ describe('category picker with sub-categories', () => {
       within(list())
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['💡Utilities', '💧Water']);
+    ).toEqual(['Utilities', 'Water']);
     await user.keyboard('{Enter}');
     expect(trigger('Utilities › Water')).toHaveFocus();
 
@@ -192,7 +192,7 @@ describe('category picker with sub-categories', () => {
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
     await userEvent.click(trigger('Other'));
-    expect(subsOf('Pets')).toEqual(['🩺Vet']);
+    expect(subsOf('Pets')).toEqual(['Vet']);
     await userEvent.click(within(list()).getByRole('option', { name: 'Vet' }));
     expect(trigger('Pets › Vet')).toBeVisible();
   });
@@ -233,7 +233,7 @@ describe('category picker with sub-categories', () => {
     // A record filed under the archived sub-category keeps it under its parent, marked.
     view = await open(fees, `Utilities › ${c.archivedOption('Fees')}`);
     // The chosen one carries the tick.
-    expect(subsOf('Utilities').at(-1)).toBe(`🧾${c.archivedOption('Fees')}✓`);
+    expect(subsOf('Utilities').at(-1)).toBe(`${c.archivedOption('Fees')}✓`);
     view.unmount();
 
     // A record under the archived parent keeps the parent, marked, last.
@@ -377,7 +377,7 @@ describe('summary breakdown and filters', () => {
       within(card)
         .getAllByRole('listitem')
         .map((r) => r.textContent),
-    ).toEqual(['Utilities£100.0083%', '🐶Pets£20.0017%']);
+    ).toEqual(['Utilities£100.0083%', 'Pets£20.0017%']);
     await userEvent.click(
       within(card).getByRole('button', { name: /Show the sub-categories of Utilities$/ }),
     );

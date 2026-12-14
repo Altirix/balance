@@ -19,6 +19,7 @@ import { t } from '../i18n';
 import { CloseIcon } from './icons';
 import { useModal } from './useModal';
 import { CategoryGlyph } from './CategoryTile';
+import { categoryVisual } from '../features/categories/visual';
 import '../styles/category-picker.css';
 
 interface CategoryPickerProps {
@@ -116,7 +117,9 @@ export function CategoryPicker({
         onClick={() => setOpen(true)}
       >
         <span className="cat-field__icon" aria-hidden="true">
-          <CategoryGlyph icon={chosen?.icon ?? ''} />
+          {chosen === undefined ? null : (
+            <CategoryGlyph visual={categoryVisual(state, chosen.id)} />
+          )}
         </span>
         <span className="cat-field__name">{shown}</span>
         <span className="cat-field__chevron" aria-hidden="true">
@@ -129,6 +132,7 @@ export function CategoryPicker({
               legend={legend}
               groups={groups}
               value={value}
+              state={state}
               returnRef={triggerRef}
               onClose={() => setOpen(false)}
               onPick={(id) => {
@@ -147,6 +151,7 @@ interface CategorySheetProps {
   legend: string;
   groups: readonly CategoryGroup[];
   value: string;
+  state: Pick<ProjectionState, 'categories'>;
   returnRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   onPick: (categoryId: string) => void;
@@ -158,7 +163,15 @@ interface CategorySheetProps {
  * Escape closes. A search that matches a parent shows all its sub-categories; one that matches a
  * sub-category shows its parent too.
  */
-function CategorySheet({ legend, groups, value, returnRef, onClose, onPick }: CategorySheetProps) {
+function CategorySheet({
+  legend,
+  groups,
+  value,
+  state,
+  returnRef,
+  onClose,
+  onPick,
+}: CategorySheetProps) {
   const p = t.categories.picker;
   const uid = useId();
   const titleId = `${uid}-title`;
@@ -247,7 +260,7 @@ function CategorySheet({ legend, groups, value, returnRef, onClose, onPick }: Ca
         onClick={() => onPick(o.id)}
       >
         <span className="cat-item__icon" aria-hidden="true">
-          <CategoryGlyph icon={o.icon} />
+          <CategoryGlyph visual={categoryVisual(state, o.id)} />
         </span>
         <span className="cat-item__name">{labelOf(o)}</span>
         <span className="cat-item__tick" aria-hidden="true">

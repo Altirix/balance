@@ -95,7 +95,9 @@ describe('categories screen', () => {
     // The notice comes when the event is stored; the list follows the group state, which is read
     // again from IndexedDB a moment later (useLiveQuery). So the list is waited for, not read at once.
     const list = await screen.findByRole('list', { name: c.customList });
-    expect(await within(list).findByText(DEFAULT_CUSTOM_ICON)).toBeInTheDocument();
+    // Line art only (gap 96): no icon picked shows the tag.
+    expect(await within(list).findByText('Pets')).toBeInTheDocument();
+    expect(within(list).queryByText(DEFAULT_CUSTOM_ICON)).toBeNull();
 
     await userEvent.click(await screen.findByRole('button', { name: c.edit('Pets') }));
     await userEvent.clear(screen.getByLabelText(c.name));

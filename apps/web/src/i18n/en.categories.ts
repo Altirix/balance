@@ -33,8 +33,6 @@ export const categories = {
   icon: 'Icon',
   iconHint:
     'Pick one. Without one, a sub-category shows its parent’s icon and a top-level category a tag.',
-  /** An emoji an older group stored, shown as the first tile of the icon grid. */
-  iconEmoji: (emoji: string) => `Current icon ${emoji}`,
   save: 'Save category',
   cancel: 'Cancel',
   edit: (name: string) => `Edit ${name}`,

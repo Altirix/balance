@@ -36,27 +36,6 @@
   height: 50%;
 }
 
-.cat-tile__emoji {
-  font-size: 18px;
-  line-height: 1;
-}
-
-.cat-tile[data-size='chip'] .cat-tile__emoji {
-  font-size: 14px;
-}
-
-.cat-tile[data-size='summary'] .cat-tile__emoji {
-  font-size: 15px;
-}
-
-.cat-tile[data-size='head'] .cat-tile__emoji {
-  font-size: 22px;
-}
-
-.cat-tile[data-size='detail'] .cat-tile__emoji {
-  font-size: 28px;
-}
-
 /* The group budget's row (gap 83): accent tile and bar. */
 .cat-tile[data-tone='group'],
 .cat-bar[data-tone='group'] {
@@ -180,10 +159,6 @@
 .cat-tile[data-size='sheet'] {
   width: 32px;
   height: 32px;
-}
-
-.cat-tile[data-size='sheet'] .cat-tile__emoji {
-  font-size: 16px;
 }
 
 /* A line icon inline with text (CategoryGlyph): the size of the letters, on the baseline. */
