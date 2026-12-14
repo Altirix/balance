@@ -39,7 +39,7 @@ test('a EUR recurring bill in a GBP group posts at the rate of its run date, and
       'Each run uses the rate of its run date and is added when that rate is ready.',
     ),
   ).toBeVisible();
-  await expect(a.page.getByText('Enter my own rate')).toHaveCount(0);
+  await expect(a.page.getByRole('button', { name: 'Enter my own rate' })).toHaveCount(0);
   await a.page.getByLabel('Amount', { exact: true }).fill('40.00');
   await a.page.getByLabel('Description').fill('Gym');
   await a.page.getByLabel('First date').fill(today);

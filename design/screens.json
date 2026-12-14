@@ -330,6 +330,24 @@
       ]
     },
     {
+      "id": "add-expense-rate-own",
+      "route": "/group/add",
+      "state": "another currency with an own rate",
+      "boards": {
+        "light": "AddExpenseRateOwn",
+        "dark": "AddExpenseRateOwnDark"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "My rate: 1 USD = how many GBP"
+        },
+        {
+          "text": "My rate: 1 USD ="
+        }
+      ]
+    },
+    {
       "id": "add-expense-date",
       "route": "/group/add",
       "state": "the form's Date sheet open",

@@ -62,10 +62,11 @@ test('a EUR expense in a GBP group gives equal balances on both phones, and a pr
   // 1. No rate for today yet: the last cached rate is provisional.
   await openTab(a.page, 'Expenses');
   await addForeignExpense(a.page, { title: 'Taxi', amount: '30.00', currency: 'EUR' });
-  await expect(a.page.getByText('Provisional rate. It will be replaced after sync.')).toBeVisible();
+  // The rate card (board AddExpenseRateProvisional).
   await expect(
-    a.page.getByText('1 EUR = 0.8571 GBP, last rate saved on this device'),
+    a.page.getByText(/^Provisional: replaced by the .* rate after sync\.$/),
   ).toBeVisible();
+  await expect(a.page.getByText('1 EUR = 0.8571 GBP · last rate on this device')).toBeVisible();
   await expect(a.page.getByText('In the group currency: £25.71')).toBeVisible();
   await saveExpense(a.page, 'Taxi');
   await expect(a.page.getByRole('link', { name: /^Taxi, €30\.00 \(£25\.71\), / })).toBeVisible();
@@ -116,9 +117,7 @@ test('a EUR expense in a GBP group gives equal balances on both phones, and a pr
   // 3. A new expense now gets the final rate of today.
   await openTab(a.page, 'Expenses');
   await addForeignExpense(a.page, { title: 'Hotel', amount: '40.00', currency: 'EUR' });
-  await expect(
-    a.page.getByText(/^1 EUR = 0\.86 GBP, rate of .*, from the provider$/),
-  ).toBeVisible();
+  await expect(a.page.getByText(/^1 EUR = 0\.86 GBP · .* rate$/)).toBeVisible();
   await expect(a.page.getByText('In the group currency: £34.40')).toBeVisible();
   await saveExpense(a.page, 'Hotel');
   await expect(a.page.getByRole('link', { name: /^Hotel, €40\.00 \(£34\.40\), / })).toBeVisible();

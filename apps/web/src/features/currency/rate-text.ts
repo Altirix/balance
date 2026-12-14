@@ -31,15 +31,18 @@ export function ratePair(rate: ReadyRate, from: string, to: string): string {
   return t.currency.rate.pair(from, rate.rate, to);
 }
 
-/** The sentence under the amount: source and date of the rate, per docs/05 flow d. */
+/**
+ * The line of the rate card (boards AddExpenseRate, AddExpenseRateProvisional): the pair with its
+ * date or source, per docs/05 flow d. An own rate shows in its field, so its line is the pair.
+ */
 export function rateLine(rate: ReadyRate, from: string, to: string, today: string): string {
   const r = t.currency.rate;
   const pair = ratePair(rate, from, to);
-  if (rate.source === 'manual') return r.manualLine(pair);
-  if (rate.source === 'provisional') return r.provisionalLine(pair);
+  if (rate.source === 'manual') return pair;
+  if (rate.source === 'provisional') return r.pairProvisional(pair);
   return rate.rateDate === null
-    ? r.providerLineNoDate(pair)
-    : r.providerLine(pair, formatShortDate(rate.rateDate, today));
+    ? r.pairProvider(pair)
+    : r.pairDated(pair, formatShortDate(rate.rateDate, today));
 }
 
 /** Source text for the detail screen. */

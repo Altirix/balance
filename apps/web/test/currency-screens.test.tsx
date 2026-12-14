@@ -126,9 +126,8 @@ describe('expense form in another currency', () => {
 
     const pair = '1 EUR = 0.8571 GBP';
     expect(
-      await screen.findByText(
-        `${pair}, rate of ${formatShortDate(TODAY, TODAY)}, from the provider`,
-      ),
+      // The rate card (board AddExpenseRate).
+      await screen.findByText(`${pair} · ${formatShortDate(TODAY, TODAY)} rate`),
     ).toBeVisible();
     expect(screen.getByText(c.rate.converted('£34.28'))).toBeVisible();
     // The split rows stay in euros.
@@ -179,8 +178,11 @@ describe('expense form in another currency', () => {
     const router = renderAt('/group/add');
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '40', 'Taxi');
-    expect(await screen.findByText(c.rate.provisionalNote)).toBeVisible();
-    expect(screen.getByText('1 EUR = 0.8571 GBP, last rate saved on this device')).toBeVisible();
+    // Board AddExpenseRateProvisional.
+    expect(
+      await screen.findByText(c.rate.provisionalPill(formatShortDate(TODAY, TODAY))),
+    ).toBeVisible();
+    expect(screen.getByText('1 EUR = 0.8571 GBP · last rate on this device')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
@@ -214,8 +216,7 @@ describe('expense form in another currency', () => {
     expect(await outboxEvents()).toHaveLength(0);
 
     await user.type(field, '0,9');
-    expect(await screen.findByText('1 EUR = 0.9 GBP, your own rate')).toBeVisible();
-    expect(screen.getByText(c.rate.converted('£36.00'))).toBeVisible();
+    expect(await screen.findByText(c.rate.converted('£36.00'))).toBeVisible();
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     const payload = await lastCreated();
@@ -484,7 +485,9 @@ describe('settle up in another currency', () => {
     const router = renderAt('/group/settle');
     await pickCurrency(user, 'EUR');
     await user.type(await screen.findByLabelText(en.balances.settle.amountLabel), '40');
-    expect(await screen.findByText(c.rate.provisionalNote)).toBeVisible();
+    expect(
+      await screen.findByText(c.rate.provisionalPill(formatShortDate(TODAY, TODAY))),
+    ).toBeVisible();
     await user.click(screen.getByRole('button', { name: en.balances.settle.markPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
     const event = ClientEvent.parse((await outboxEvents())[0]);

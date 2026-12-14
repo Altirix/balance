@@ -128,14 +128,12 @@ describe('rate text', () => {
   });
 
   it('says what the rate is and where it comes from', () => {
-    expect(rateLine(EUR_RATE, 'EUR', 'GBP', '2026-12-04')).toBe(
-      '1 EUR = 0.8612 GBP, rate of 3 Dec, from the provider',
-    );
+    expect(rateLine(EUR_RATE, 'EUR', 'GBP', '2026-12-04')).toBe('1 EUR = 0.8612 GBP · 3 Dec rate');
     expect(rateLine({ ...EUR_RATE, source: 'provisional' }, 'EUR', 'GBP', '2026-12-04')).toBe(
-      '1 EUR = 0.8612 GBP, last rate saved on this device',
+      '1 EUR = 0.8612 GBP · last rate on this device',
     );
     expect(rateLine({ ...EUR_RATE, source: 'manual', rateDate: null }, 'EUR', 'GBP', '')).toBe(
-      '1 EUR = 0.8612 GBP, your own rate',
+      '1 EUR = 0.8612 GBP',
     );
   });
 

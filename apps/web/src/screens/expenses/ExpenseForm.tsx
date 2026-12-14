@@ -39,7 +39,7 @@ import {
 import { payerIdsOf, type PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { MoneyField, Notice } from './fields';
-import { RateSection } from './RateSection';
+import { RateCard } from './RateCard';
 import {
   FIELD_IDS,
   expenseErrors,
@@ -452,20 +452,6 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           <CurrencyPicker id={FIELD_IDS.currency} pill value={currency} onChange={changeCurrency} />
         </div>
 
-        <RateSection
-          id={FIELD_IDS.rate}
-          currency={currency}
-          baseCurrency={baseCurrency}
-          rate={rate}
-          total={evaluation.total}
-          manual={manual}
-          onManual={setManual}
-          manualOpen={manualOpen}
-          onManualOpen={setManualOpen}
-          today={today}
-          attempted={attempted}
-        />
-
         <TitleField
           value={draft.title}
           error={errors.title}
@@ -479,6 +465,21 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           onChange={changeDate}
           today={today}
           state={state}
+        />
+
+        <RateCard
+          id={FIELD_IDS.rate}
+          currency={currency}
+          baseCurrency={baseCurrency}
+          rate={rate}
+          total={evaluation.total}
+          manual={manual}
+          onManual={setManual}
+          manualOpen={manualOpen}
+          onManualOpen={setManualOpen}
+          today={today}
+          date={draft.date}
+          attempted={attempted}
         />
         <PayersCard
           value={{ payerId: draft.payerId, payers: draft.payers }}

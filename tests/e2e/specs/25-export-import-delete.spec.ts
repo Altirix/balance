@@ -47,9 +47,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   await addExpense(a.page, { title: 'Groceries', amount: '48.00', paidBy: 'Ana' });
   await addExpense(a.page, { title: '=Pizza night', amount: '30.00', paidBy: 'Ben' });
   await fillForeignExpense(a.page, { title: 'Hotel', amount: '40.00', currency: 'EUR' });
-  await expect(
-    a.page.getByText(/^1 EUR = 0\.86 GBP, rate of .*, from the provider$/),
-  ).toBeVisible();
+  await expect(a.page.getByText(/^1 EUR = 0\.86 GBP · .* rate$/)).toBeVisible();
   await saveExpense(a.page, 'Hotel');
   await expect(pill(a.page)).toHaveText('Synced');
 
