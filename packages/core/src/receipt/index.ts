@@ -23,7 +23,5 @@ export * from './ocr/recognise';
 export * from './ocr/rows';
 export * from './ocr/read';
 export * from './compare/compare';
-export * from './compare/checks';
 export * from './compare/align';
-export * from './compare/merge';
 export * from './compare/types';
