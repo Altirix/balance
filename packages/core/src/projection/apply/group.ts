@@ -1,6 +1,6 @@
 import { isKnownTimeZone } from '@balance/schema';
 import { ProjectionError } from '../errors';
-import { createdMeta, putRecord, touchedMeta } from '../records';
+import { createdMeta, touchedMeta } from '../records';
 import type { Draft } from '../draft';
 import type { AppliedEventOf } from '../state';
 import { current } from './common';
@@ -27,14 +27,14 @@ export function applyGroupEvent(state: Draft, event: GroupEvent): void {
       if (event.entity_id !== event.group_id) {
         throw new ProjectionError('WRONG_GROUP', 'group entity ID differs from group ID', event.id);
       }
-      putRecord(state, 'group', { ...createdMeta(event), data: event.payload }, event.type);
+      state.put('group', { ...createdMeta(event), data: event.payload }, event.type);
       state.setGroupId(event.group_id);
       return;
     }
     case 'group.updated': {
       const prev = current(state, 'group', event);
       const data = { ...prev.data, ...event.payload };
-      return putRecord(state, 'group', { ...prev, ...touchedMeta(event), data }, event.type);
+      return state.put('group', { ...prev, ...touchedMeta(event), data }, event.type);
     }
   }
 }

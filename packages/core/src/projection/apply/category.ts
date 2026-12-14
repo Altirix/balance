@@ -2,7 +2,7 @@ import { isSeedCategory } from '@balance/schema';
 import { categoryParentProblem } from '../category-rules';
 import type { Draft } from '../draft';
 import { ProjectionError } from '../errors';
-import { createdMeta, putRecord, touchedMeta } from '../records';
+import { createdMeta, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, CategoryRecord, ProjectionState } from '../state';
 import { current } from './common';
 
@@ -55,7 +55,7 @@ export function applyCategoryEvent(state: Draft, event: CategoryEvent): void {
     }
     checkCategoryParent(state, event.entity_id, event.payload, event);
     const record: CategoryRecord = { ...createdMeta(event), data: event.payload, archived: false };
-    return putRecord(state, 'category', record, event.type);
+    return state.put('category', record, event.type);
   }
   const prev = current(state, 'category', event);
   if (event.type === 'category.updated') checkCategoryParent(state, prev.id, event.payload, event);
@@ -64,5 +64,5 @@ export function applyCategoryEvent(state: Draft, event: CategoryEvent): void {
     event.type === 'category.updated'
       ? { ...prev, ...meta, data: event.payload }
       : { ...prev, ...meta, archived: true };
-  return putRecord(state, 'category', record, event.type);
+  return state.put('category', record, event.type);
 }

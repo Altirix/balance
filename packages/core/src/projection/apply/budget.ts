@@ -1,7 +1,7 @@
 import { isSeedCategory } from '@balance/schema';
 import type { Draft } from '../draft';
 import { ProjectionError } from '../errors';
-import { createdMeta, getRecord, putRecord, touchedMeta } from '../records';
+import { createdMeta, getRecord, touchedMeta } from '../records';
 import type { AppliedEventOf, BudgetRecord, ProjectionState } from '../state';
 import { current, requireEntity } from './common';
 
@@ -56,8 +56,8 @@ export function applyBudgetEvent(state: Draft, event: BudgetEvent): void {
       prev === undefined
         ? { ...createdMeta(event), data: event.payload, cleared: false }
         : { ...prev, ...touchedMeta(event), data: event.payload, cleared: false };
-    return putRecord(state, 'budget', record, event.type);
+    return state.put('budget', record, event.type);
   }
   const prev = current(state, 'budget', event);
-  return putRecord(state, 'budget', { ...prev, ...touchedMeta(event), cleared: true }, event.type);
+  return state.put('budget', { ...prev, ...touchedMeta(event), cleared: true }, event.type);
 }

@@ -1,7 +1,7 @@
 import type { Draft } from '../draft';
 import { throwIfViolations } from '../errors';
 import { validateMemberPeriods } from '../invariants';
-import { createdMeta, putRecord, touchedMeta } from '../records';
+import { createdMeta, touchedMeta } from '../records';
 import type { AppliedEventOf, MemberRecord } from '../state';
 import { current } from './common';
 
@@ -24,7 +24,7 @@ export function applyMemberEvent(state: Draft, event: MemberEvent): void {
       archived: false,
       archiveReason: null,
     };
-    return putRecord(state, 'member', record, event.type);
+    return state.put('member', record, event.type);
   }
   const prev = current(state, 'member', event);
   const meta = touchedMeta(event);
@@ -44,5 +44,5 @@ export function applyMemberEvent(state: Draft, event: MemberEvent): void {
       record = { ...prev, ...meta, archived: false, archiveReason: null };
       break;
   }
-  return putRecord(state, 'member', record, event.type);
+  return state.put('member', record, event.type);
 }

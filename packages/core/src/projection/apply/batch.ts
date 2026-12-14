@@ -1,7 +1,7 @@
 import { MAX_IMPORT_BATCH_EVENTS, type EntityType, type EventType } from '@balance/schema';
 import { IMPORT_ROLLBACK_REASON } from '../constants';
 import { ProjectionError } from '../errors';
-import { createdMeta, getRecord, putRecord, touchedMeta } from '../records';
+import { createdMeta, getRecord, touchedMeta } from '../records';
 import type { Draft } from '../draft';
 import type {
   AppliedEvent,
@@ -158,7 +158,7 @@ export function commitBatch(
     entities,
     rolledBack: false,
   };
-  putRecord(state, 'batch', record, event.type);
+  state.put('batch', record, event.type);
 }
 
 /**
@@ -187,7 +187,7 @@ function retire<K extends EntityType>(
   if (record === undefined) return;
   const meta = { version: record.version + 1, lastSeq: event.seq, lastEventId: event.id };
   const next = { ...record, ...change(record), ...meta, conflict: false };
-  putRecord(state, type, next, event.type, false);
+  state.put(type, next, event.type, false);
 }
 
 function retireEntity(state: Draft, ref: EntityRef, event: AppliedEvent): void {
@@ -234,10 +234,10 @@ export function rollbackBatch(state: Draft, event: AppliedEventOf<'batch.rolled_
       entities: [],
       rolledBack: true,
     };
-    putRecord(state, 'batch', closed, event.type);
+    state.put('batch', closed, event.type);
     return;
   }
   const batch = current(state, 'batch', event);
   for (const ref of batch.entities) retireEntity(state, ref, event);
-  putRecord(state, 'batch', { ...batch, ...touchedMeta(event), rolledBack: true }, event.type);
+  state.put('batch', { ...batch, ...touchedMeta(event), rolledBack: true }, event.type);
 }
