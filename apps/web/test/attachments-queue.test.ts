@@ -2,16 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
 import type { UploadFn, UploadInput } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
-import { enforceCacheBound } from '../src/features/attachments/cache';
 import {
+  asPhotoRow,
+  enforceCacheBound,
   addPhoto,
   releaseDrafts,
   removePhoto,
   retryPhoto,
-} from '../src/features/attachments/local';
-import { cancelUploadRetry, runUploadQueue } from '../src/features/attachments/queue';
-import { asPhotoRow } from '../src/features/attachments/types';
-import { INSTANCE_FULL_RETRY_MS } from '../src/features/attachments/constants';
+} from '../src/features/attachments/photos';
+import {
+  INSTANCE_FULL_RETRY_MS,
+  cancelUploadRetry,
+  runUploadQueue,
+} from '../src/features/attachments/queue';
 import { fakePrepared, outboxTypes, pendingExpense, type World } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';

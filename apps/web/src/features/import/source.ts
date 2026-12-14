@@ -14,7 +14,7 @@ import {
   type SplitwiseImportOptions,
 } from '@balance/core';
 import { newId } from '@balance/schema';
-import { sha256Hex } from '../attachments/image/sha256';
+import { sha256Hex } from '../attachments/image';
 
 /** A parsed file of any source the wizard reads. */
 export type ImportFile = SplitwiseFile | SettleUpFile;

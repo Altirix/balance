@@ -4,7 +4,7 @@ import type { PreparedImage } from '../src/features/attachments/image';
 import { addExpense } from '../src/features/expenses/actions';
 import { buildExpenseCreated } from '../src/features/expenses/events';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
-import { buildAttachmentAdded } from '../src/features/attachments/events';
+import { buildAttachmentAdded } from '../src/features/attachments/photos';
 import { getDb } from '../src/db/schema';
 import { toStoredEvent } from '../src/group/local';
 import { outboxEvents, seedWithDan } from './expenses-support';

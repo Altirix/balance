@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { MAX_PHOTOS_PER_OWNER } from '../../features/attachments/constants';
+import { MAX_ATTACHMENTS_PER_OWNER } from '@balance/schema';
 import { formatAmount, formatDeduction } from '../../features/expenses/format';
 import {
   addTaxGroup,
@@ -311,7 +311,7 @@ export function KeepChoices({ state, hasStrips, keep, originals, onChange }: Kee
       {!keep.fits ? (
         <div data-testid="scan-keep-too-many">
           <Notice role="alert">
-            {t.pictures.keep.tooMany(keep.strips + keep.originals, MAX_PHOTOS_PER_OWNER)}
+            {t.pictures.keep.tooMany(keep.strips + keep.originals, MAX_ATTACHMENTS_PER_OWNER)}
           </Notice>
         </div>
       ) : null}

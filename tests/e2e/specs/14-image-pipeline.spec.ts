@@ -3,7 +3,8 @@ import { expect, test } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
 import { bundleImagePipeline, PIPELINE_GLOBAL, PIPELINE_PATH } from '../support/image-bundle.ts';
 
-type Pipeline = typeof import('../../../apps/web/src/features/attachments/image/index.ts');
+type Pipeline = typeof import('../../../apps/web/src/features/attachments/image.ts') &
+  Pick<typeof import('../../../packages/schema/src/image-file.ts'), 'isCleanImage' | 'readImageFile'>;
 
 declare global {
   interface Window {
@@ -73,7 +74,7 @@ function run(page: Page, input: Case): Promise<Summary> {
     const out = await window.BalanceImage.prepareImage(file);
     const outBytes = new Uint8Array(await out.blob.arrayBuffer());
     const digest = await crypto.subtle.digest('SHA-256', outBytes);
-    const report = window.BalanceImage.scanImageMetadata(outBytes);
+    const { isCleanImage, readImageFile } = window.BalanceImage;
     const leaked = ['Exif', 'GPS', 'Secret Street', 'secret', 'xmpmeta', 'ICC_PROFILE'].filter(
       (text) => f.indexOfText(outBytes, text) !== -1,
     );
@@ -88,9 +89,9 @@ function run(page: Page, input: Case): Promise<Summary> {
       independentSha256: Array.from(new Uint8Array(digest), (b) =>
         b.toString(16).padStart(2, '0'),
       ).join(''),
-      clean: report.clean,
-      found: report.found,
-      inputFound: window.BalanceImage.scanImageMetadata(bytes).found,
+      clean: isCleanImage(outBytes),
+      found: readImageFile(outBytes)?.metadata ?? [],
+      inputFound: readImageFile(bytes)?.metadata ?? [],
       leaked,
       top: await f.pixel(out.blob, 0.5, 0.1),
       bottom: await f.pixel(out.blob, 0.5, 0.9),
@@ -260,8 +261,7 @@ test('the fallbacks work: canvas without OffscreenCanvas, Image without createIm
       mime: out.mime,
       width: out.width,
       height: out.height,
-      clean: window.BalanceImage.scanImageMetadata(new Uint8Array(await out.blob.arrayBuffer()))
-        .clean,
+      clean: window.BalanceImage.isCleanImage(new Uint8Array(await out.blob.arrayBuffer())),
     };
   });
   expect(viaImage).toEqual({ mime: 'image/webp', width: 800, height: 1600, clean: true });
@@ -278,15 +278,13 @@ test('the fallbacks work: canvas without OffscreenCanvas, Image without createIm
     const f = window.imageFixtures;
     const bytes = await f.pngWithAlpha(300, 200);
     const out = await window.BalanceImage.prepareImage(new Blob([bytes], { type: 'image/png' }));
-    const report = window.BalanceImage.scanImageMetadata(
-      new Uint8Array(await out.blob.arrayBuffer()),
-    );
+    const outBytes = new Uint8Array(await out.blob.arrayBuffer());
     return {
       mime: out.mime,
       type: out.blob.type,
       left: await f.pixel(out.blob, 0.1, 0.5),
-      clean: report.clean,
-      container: report.container,
+      clean: window.BalanceImage.isCleanImage(outBytes),
+      container: window.BalanceImage.readImageFile(outBytes)?.format,
     };
   });
   expect(viaJpeg.mime).toBe('image/jpeg');

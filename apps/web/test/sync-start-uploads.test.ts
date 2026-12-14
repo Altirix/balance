@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/schema';
-import { addPhoto } from '../src/features/attachments/local';
-import { asPhotoRow } from '../src/features/attachments/types';
+import { addPhoto } from '../src/features/attachments/photos';
+import { asPhotoRow } from '../src/features/attachments/photos';
 import { startSync } from '../src/sync/runtime';
 import { fakePrepared, pendingExpense, type World } from './attachments-support';
 import { seedWithDan } from './expenses-support';

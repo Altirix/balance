@@ -1,10 +1,15 @@
-import { SCAN_IMAGE_MIME_TYPES, type ScanImageMime } from '@balance/schema';
-import { inspectImage, mimeOf, sniffImage } from '../attachments/image';
+import {
+  SCAN_IMAGE_MIME_TYPES,
+  mimeOf,
+  readImageFile,
+  sniffImage,
+  type ScanImageMime,
+} from '@balance/schema';
 
 /**
  * Checks of a scan image: the type by magic bytes, the declared size, and a scan for
  * parts that are not picture data. Pure functions on bytes, no decoding of pixels. The WebP and
- * JPEG rules are the ones of the attachment upload (`attachments/image.ts`); PNG has its own
+ * JPEG rules are the ones of the attachment upload (`image-file.ts` of the schema package); PNG has its own
  * allowlist here. A file that carries EXIF, XMP, an ICC profile, text chunks, or bytes after its
  * end is refused, like an attachment: the web app strips them before it uploads.
  */
@@ -136,9 +141,8 @@ function inspectPng(bytes: Uint8Array): ScanImageReport {
  */
 export function inspectScanImage(bytes: Uint8Array): ScanImageReport | null {
   if (isPng(bytes)) return inspectPng(bytes);
-  const format = sniffImage(bytes);
-  if (format === null) return null;
-  const report = inspectImage(bytes, format);
+  const report = readImageFile(bytes);
+  if (report === null) return null;
   return {
     mime: mimeOf(report.format),
     width: report.width,

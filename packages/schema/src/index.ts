@@ -15,5 +15,6 @@ export * from './categories';
 export * from './currencies';
 export * from './rates';
 export * from './attachment-upload';
+export * from './image-file';
 export * from './export';
 export * from './scan';

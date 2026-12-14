@@ -10,7 +10,7 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { useModal } from '../../components/useModal';
 import { getDb } from '../../db/schema';
-import { photoRowsOf, releaseDrafts, removePhoto } from '../../features/attachments/local';
+import { photoRowsOf, releaseDrafts, removePhoto } from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
 import {
   amountToInputText,
@@ -25,8 +25,7 @@ import { formatShortDate } from '../../group/format';
 import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
-import { photoItems, type Item } from '../attachments/photo-items';
-import { usePhotoFile } from '../attachments/usePhotoFile';
+import { photoItems, usePhotoFile, type Item } from '../attachments/usePhotoFile';
 import { MoneyField } from '../expenses/fields';
 import { RateSection } from '../expenses/RateSection';
 import { usePaymentForm, useGroupView, type GroupView, type PaymentForm } from './shared';
