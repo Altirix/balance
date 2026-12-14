@@ -26,6 +26,7 @@ import {
 } from '../../features/import';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { t } from '../../i18n';
 import { OpenBatchNotice } from './OpenBatchNotice';
@@ -88,12 +89,13 @@ export function SplitwiseImport() {
   }
   if (ctx === null) {
     return (
-      <section aria-labelledby="screen-title" className="import stack">
-        <PageHeader title={s.title} backTo={SETTINGS_PATH} backLabel={s.back} />
-        <p role="status" className="field__hint">
-          {t.exportData.screen.loading}
-        </p>
-      </section>
+      <LoadingScreen
+        title={s.title}
+        backTo={SETTINGS_PATH}
+        backLabel={s.back}
+        className="import stack"
+        text={t.exportData.screen.loading}
+      />
     );
   }
   return <Wizard ctx={ctx} />;

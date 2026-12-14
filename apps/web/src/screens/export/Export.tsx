@@ -21,6 +21,7 @@ import {
 import { todayOf } from '../../features/settlements/actions';
 import { isBackwards, rangeFor, type RangeKey } from '../../features/summary';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { PeriodControl } from '../../components/PeriodControl';
 import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
 import { countWaiting } from '../../sync/outbox';
@@ -47,12 +48,13 @@ export function Export() {
 
   if (ctx === null) {
     return (
-      <section aria-labelledby="screen-title" className="export stack">
-        <PageHeader title={s.title} backTo="/more/settings" backLabel={s.back} />
-        <p role="status" className="field__hint">
-          {s.loading}
-        </p>
-      </section>
+      <LoadingScreen
+        title={s.title}
+        backTo="/more/settings"
+        backLabel={s.back}
+        className="export stack"
+        text={s.loading}
+      />
     );
   }
   const groupName = ctx.state.group?.data.name ?? '';

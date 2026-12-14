@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../../components/PageHeader';
 import { browserCamera } from '../../features/scan/camera/browser';
 import { piecesToFiles, type CameraPiece } from '../../features/scan/camera/preview';
-import type { CameraErrorCode, CameraSource } from '../../features/scan/camera/source';
+import type { CameraErrorCode } from '../../features/scan/camera/source';
 import {
   useCameraScanner,
   type CameraMode,
@@ -41,8 +41,6 @@ interface CameraViewProps {
   onCancel: () => void;
   /** The camera could not start before any photo: back to the capture view with this reason. */
   onUnavailable: (code: CameraErrorCode) => void;
-  /** The camera. Default: the browser camera. Tests give a fake one. */
-  source?: CameraSource;
   /** "What the reader sees" before reading: the photos of the viewer for these stills. */
   viewer?: { kind: 'device' | 'server'; photos: (files: File[]) => ViewerPhoto[] };
 }
@@ -53,14 +51,7 @@ interface CameraViewProps {
  * guidance, then a check of the photos with the joined preview and a retake for each. The photos
  * live in memory only, and go to the reader as ordinary photos.
  */
-export function CameraView({
-  max,
-  onDone,
-  onCancel,
-  onUnavailable,
-  source = browserCamera,
-  viewer,
-}: CameraViewProps) {
+export function CameraView({ max, onDone, onCancel, onUnavailable, viewer }: CameraViewProps) {
   const c = t.scan.camera;
   const [pieces, setPieces] = useState<readonly CameraPiece[]>([]);
   const [view, setView] = useState<'live' | 'review'>('live');
@@ -115,7 +106,7 @@ export function CameraView({
   };
 
   const scanner = useCameraScanner({
-    source,
+    source: browserCamera,
     active: view === 'live',
     target,
     mode,

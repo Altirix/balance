@@ -136,11 +136,10 @@ interface SwitchProps {
   hint?: string;
   /** `focus`: the hint shows only while the switch has focus. */
   hintWhen?: 'always' | 'focus';
-  disabled?: boolean;
 }
 
 /** On and off switch. A native checkbox with role="switch", so the keyboard works. */
-export function Switch({ label, checked, onChange, hint, hintWhen, disabled }: SwitchProps) {
+export function Switch({ label, checked, onChange, hint, hintWhen }: SwitchProps) {
   const id = useId();
   const focus = useFocusHint();
   return (
@@ -151,7 +150,6 @@ export function Switch({ label, checked, onChange, hint, hintWhen, disabled }: S
         type="checkbox"
         role="switch"
         checked={checked}
-        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
         onFocus={hintWhen === 'focus' ? focus.onFocus : undefined}
         onBlur={focus.onBlur}

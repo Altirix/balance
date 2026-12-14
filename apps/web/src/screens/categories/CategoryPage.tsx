@@ -4,6 +4,7 @@ import type { ProjectionState } from '@balance/core';
 import { categoryById, isSeedCategory, seedSubcategories } from '@balance/schema';
 import { CategoryTile } from '../../components/CategoryTile';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { PencilIcon, PlusIcon } from '../../components/icons';
 import { liveSubcategories } from '../../features/categories';
 import {
@@ -79,14 +80,7 @@ export function CategoryPage() {
   const budgets = useMemo(() => (state ? monthBudgets(state, todayOf(state)) : null), [state]);
 
   if (ctx === null || state === undefined || budgets === null) {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={c.title} backTo={LIST} />
-        <p role="status" className="field__hint">
-          {c.loading}
-        </p>
-      </section>
-    );
+    return <LoadingScreen title={c.title} backTo={LIST} text={c.loading} />;
   }
   const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   const parentId = (location.state as { parentId?: string } | null)?.parentId ?? null;

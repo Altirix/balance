@@ -37,7 +37,7 @@ export interface PeekTarget {
 }
 
 /** The crop drawn on a canvas. Used in the peek panel and beside the two readings of a mark. */
-export function PeekCanvas({ target, className }: { target: PeekTarget; className?: string }) {
+export function PeekCanvas({ target }: { target: PeekTarget }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<'drawing' | 'ready' | 'unavailable'>('drawing');
   const { picture, box, coupon } = target;
@@ -102,7 +102,7 @@ export function PeekCanvas({ target, className }: { target: PeekTarget; classNam
     <>
       <canvas
         ref={canvasRef}
-        className={`line-peek__canvas${className === undefined ? '' : ` ${className}`}`}
+        className="line-peek__canvas"
         role="img"
         aria-label={t.pictures.peek.alt}
         data-testid="line-peek-canvas"

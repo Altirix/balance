@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useArrivalNotice } from '../../components/useArrivalNotice';
 import { formatAmount } from '../../features/currency/format';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { billSchedule, liveBills } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { t } from '../../i18n';
 
 import '../../styles/compact-list.css';
@@ -16,29 +17,11 @@ import '../../styles/compact-list.css';
  */
 export function Recurring() {
   const ctx = useExpenseScreenContext();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [notice] = useState<string | null>(
-    (location.state as { notice?: string } | null)?.notice ?? null,
-  );
-  const arrivedWithNotice = (location.state as { notice?: string } | null)?.notice !== undefined;
-
-  // The "saved" notice is shown once: drop it from the history entry, so that leaving and
-  // coming back (or going back to this entry) does not show it again.
-  useEffect(() => {
-    if (arrivedWithNotice) void navigate(location.pathname + location.search, { replace: true });
-  }, [arrivedWithNotice, location.pathname, location.search, navigate]);
+  const notice = useArrivalNotice();
   const r = t.recurring;
 
   if (ctx === null) {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={r.title} backTo="/more" />
-        <p role="status" className="field__hint">
-          {r.loading}
-        </p>
-      </section>
-    );
+    return <LoadingScreen title={r.title} backTo="/more" text={r.loading} />;
   }
 
   const today = dateInZone(ctx.timeZone);

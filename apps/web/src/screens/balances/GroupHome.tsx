@@ -15,6 +15,7 @@ import { ScreenBar } from '../../components/HeaderSlot';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { BalanceList } from './BalanceList';
 import { PaymentDetail } from './PaymentDetail';
 import { PaymentsAll, PaymentsSection } from './PaymentsSection';
@@ -56,14 +57,7 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
   }
 
   if (!state || !view) {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={t.screens.groupHome.title} />
-        <p role="status" className="field__hint">
-          {s.loading}
-        </p>
-      </section>
-    );
+    return <LoadingScreen title={t.screens.groupHome.title} text={s.loading} />;
   }
 
   const scope: ActionScope = { state, groupId: group.group_id, memberId };

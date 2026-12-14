@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { t } from '../../i18n';
-import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { activeRoster, archivedRoster, type PeriodChange } from '../../features/roster';
 import { useMemberLinks } from '../../features/account/links';
@@ -25,14 +25,7 @@ export function Members() {
   const links = useMemberLinks(session.status === 'ready' ? session.group : null);
 
   if (ctx === null || session.status !== 'ready') {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={t.members.title} />
-        <p role="status" className="field__hint">
-          {t.members.loading}
-        </p>
-      </section>
-    );
+    return <LoadingScreen title={t.members.title} text={t.members.loading} />;
   }
 
   const member = view.kind === 'list' ? undefined : ctx.state.members[view.id];

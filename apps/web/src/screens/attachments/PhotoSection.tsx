@@ -33,8 +33,6 @@ interface Props {
    * `releasePhotos` after it saves. Drafts that are left unsaved are dropped when this unmounts.
    */
   draft?: boolean;
-  /** Show the photos only: no add, no remove. */
-  readOnly?: boolean;
 }
 
 /**
@@ -44,8 +42,7 @@ interface Props {
 export function PhotoSection(props: Props) {
   const { groupId, memberId, state, ownerType, ownerId, draft = false } = props;
   // The public demo group takes no uploads (D36): its photos are shown only, with the reason.
-  const demo = useIsDemoGroup();
-  const readOnly = (props.readOnly ?? false) || demo;
+  const readOnly = useIsDemoGroup();
   const db = getDb();
   const pick = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -163,7 +160,7 @@ export function PhotoSection(props: Props) {
         </Notice>
       ) : null}
 
-      {demo && props.readOnly !== true ? <DemoRefusal reason={t.demo.refused.photos} /> : null}
+      {readOnly ? <DemoRefusal reason={t.demo.refused.photos} /> : null}
       {readOnly ? null : (
         <AddControls
           full={full}
