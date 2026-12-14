@@ -1,5 +1,13 @@
 # Balance
 
+[![CI](https://github.com/Altirix/balance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Altirix/balance/actions/workflows/ci.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/Altirix/balance/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Altirix/balance/actions/workflows/codeql.yml?query=branch%3Amain)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/coverage.json)](docs/developer-guide.md#101-coverage)
+[![Mutation score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/mutation.json)](docs/developer-guide.md#104-mutation-testing)
+[![Lighthouse performance](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/lighthouse-performance.json)](docs/developer-guide.md#11-making-a-release)
+[![Lighthouse accessibility](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/lighthouse-accessibility.json)](docs/developer-guide.md#11-making-a-release)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
+
 Split bills with a link. No sign up. No ads. Works offline.
 
 <p align="center">
@@ -46,6 +54,24 @@ The [operator guide](deploy/README.md) has the full quick start, the group comma
 ## Build on it
 
 The [developer guide](docs/developer-guide.md) explains how Balance is built. It shows the repository layout, how to run it locally, and how to run the tests. Then it points to the reference documents. Read [Contributing](CONTRIBUTING.md) before you send a change.
+
+### Checks on every change
+
+Each pull request must pass these checks before it merges. The badges at the top show the latest results on `main`.
+
+| Check | What it guards |
+|---|---|
+| Unit tests with coverage | At least 92% of lines must run, and 80% of the lines a change touches. |
+| Mutation testing | Changed money code is altered on purpose, and the tests must catch it. |
+| End-to-end tests | The main screens run in a real browser, with an accessibility check in light and dark. |
+| Lint and types | Strict TypeScript, a complexity limit, and rules for hooks and promises. |
+| Dead code and copies | No unused files or packages, and under 1% copied lines. |
+| Module graph | No import cycles, and each package uses only the layers it may. |
+| Database | Migrations run on Postgres 17 and 19, and a 17 to 19 upgrade works. |
+| Privacy and size | The built app contacts no third party, and stays inside its size budget. |
+| Security scan | CodeQL looks for security problems on each change and every week. |
+
+A release also runs mutation testing on all the money code, and Lighthouse on the main pages. [Code quality checks](docs/developer-guide.md#10-code-quality-checks) has the commands and the limits.
 
 The [documentation index](docs/README.md) lists every document in these three parts.
 

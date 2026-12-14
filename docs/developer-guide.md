@@ -385,6 +385,29 @@ CodeQL scans the TypeScript and JavaScript code on each pull request, on `main`,
 
 A finding is fixed, or dismissed in GitHub with the reason. Do not turn a query off to get a clean run.
 
+### 10.7 Badges
+
+The badges at the top of `README.md` show the latest results on `main`. CI and CodeQL use GitHub's own workflow badges. The others are shields.io endpoint badges, with no outside coverage service.
+
+The Badges workflow (`.github/workflows/badges.yml`) writes them. It runs after each CI run on `main` that passes, and after each Release run.
+
+| Badge | Source | Updated by |
+|---|---|---|
+| Coverage | Line coverage in `coverage-summary.json` | CI on `main` |
+| Mutation score | All four shard reports of section 10.4 | Release |
+| Lighthouse performance, accessibility | Lowest median score of the pages in `lighthouserc.json` | Release |
+
+`tools/ci/src/badges.ts` turns the reports into one JSON file a badge. `tools/ci/publish-badges.sh` commits the files to the `badges` branch. Labels and colour steps are in `tools/ci/badges.config.json`. A report that is missing leaves its badge as it was.
+
+To try the tool locally:
+
+```bash
+pnpm test:coverage
+pnpm --filter @balance/tools-ci badges "$PWD/badges" --coverage "$PWD/coverage/coverage-summary.json"
+```
+
+The `badges` branch holds only these files. Do not merge it into `main`.
+
 ## 11. Making a release
 
 A release is a run of the Release workflow. Open Actions, then Release, then Run workflow. Give a version such as `0.2.0`, or `0.2.0-rc.1` for a pre-release.
