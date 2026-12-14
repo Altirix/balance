@@ -25,14 +25,34 @@ interface BottomSheetProps {
   children: ReactNode;
 }
 
+/** Class names of each look. */
+const LOOKS = {
+  filter: {
+    backdrop: 'filter-sheet-backdrop',
+    sheet: 'filter-sheet',
+    grab: 'filter-sheet__handle',
+    head: 'filter-sheet__head',
+    title: 'filter-sheet__title',
+    close: 'filter-sheet__close',
+  },
+  cat: {
+    backdrop: 'cat-sheet-backdrop',
+    sheet: 'cat-sheet',
+    grab: 'cat-sheet__grab',
+    head: 'cat-sheet__head',
+    title: 'cat-sheet__title',
+    close: 'icon-button',
+  },
+};
+
 /** A modal bottom sheet: the backdrop, the handle, the title and ×, then the content. */
 export function BottomSheet(props: BottomSheetProps) {
   const look = props.look ?? 'filter';
-  const base = `${look}-sheet`;
+  const c = LOOKS[look];
   const busy = props.busy === true;
   const sheet = (
     <div
-      className={`${base}-backdrop`}
+      className={c.backdrop}
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) props.onClose();
       }}
@@ -43,21 +63,18 @@ export function BottomSheet(props: BottomSheetProps) {
         aria-modal="true"
         aria-labelledby={props.titleId}
         aria-describedby={props.describedBy}
-        className={props.className === undefined ? base : `${base} ${props.className}`}
+        className={props.className === undefined ? c.sheet : `${c.sheet} ${props.className}`}
         onKeyDown={props.modal.onKeyDown}
       >
-        <span
-          className={look === 'cat' ? 'cat-sheet__grab' : 'filter-sheet__handle'}
-          aria-hidden="true"
-        />
-        <div className={`${base}__head`}>
-          <h2 id={props.titleId} className={`${base}__title`}>
+        <span className={c.grab} aria-hidden="true" />
+        <div className={c.head}>
+          <h2 id={props.titleId} className={c.title}>
             {props.title}
           </h2>
           <button
             ref={props.closeRef}
             type="button"
-            className={look === 'cat' ? 'icon-button' : 'filter-sheet__close'}
+            className={c.close}
             aria-label={props.closeLabel}
             disabled={look === 'cat' && busy}
             onClick={props.onClose}
