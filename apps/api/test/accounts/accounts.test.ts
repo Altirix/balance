@@ -14,7 +14,7 @@ import {
 } from '@balance/schema';
 import type { Hono } from 'hono';
 import { newGroupToken } from '../../src/auth/token';
-import { finishDueResets } from '../../src/db/member-resets';
+import { finishDueResets } from '../../src/accounts/reset-worker';
 import { createFoldingStateLoader } from '../../src/sync/state-loader';
 import { accountPasskeys, accountSessions, memberLinks } from '../../src/db/schema/index';
 import { CREATOR, DEVICE, memberAdded, openTestDb, type TestDb } from '../db/helpers';

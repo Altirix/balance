@@ -41,7 +41,7 @@ import {
   MEMBER_LOCKED_REASON,
   memberLockProblem,
   readMemberLocks,
-} from '../accounts/member-lock';
+} from '../db/member-access';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import type { TakeResult } from '../security/rate-limit';

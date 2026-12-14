@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import type { SecurityLogResponse } from '@balance/schema';
-import { securityLogCall } from '../../api/accounts';
 import type { GroupRow } from '../../db/schema';
-import { groupAuth } from '../../features/account/links';
+import { readSecurityLog } from '../../features/account/links';
 import { t } from '../../i18n';
 
 interface SecurityLogProps {
@@ -25,7 +24,7 @@ export function SecurityLog({ group, names }: SecurityLogProps) {
     setBusy(true);
     setFailed(false);
     try {
-      setEntries((await securityLogCall(group.group_id, groupAuth(group))).entries);
+      setEntries(await readSecurityLog(group));
     } catch {
       setFailed(true);
     } finally {

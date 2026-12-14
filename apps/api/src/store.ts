@@ -33,7 +33,7 @@ export {
 } from './db/migrate';
 export { finishGroupPurge, hashGroupId, markGroupDeleted, pendingPurges } from './db/group-delete';
 
-export { finishDueResets } from './db/member-resets';
+export { finishDueResets } from './accounts/reset-worker';
 export { dueForDeletion, inWarningPeriod, type RetentionSettings } from './db/retention';
 export {
   claimKey,
