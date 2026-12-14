@@ -108,7 +108,7 @@ export function countWords(text: string): number {
 }
 
 /** A claim the product cannot back up. A line that also matches `unless` is an honest limit. */
-interface BannedRule {
+export interface BannedRule {
   id: string;
   pattern: string;
   unless?: string;
@@ -116,7 +116,7 @@ interface BannedRule {
 }
 
 /** A statement that `file` (relative to the repository root) must keep. */
-interface RequiredRule {
+export interface RequiredRule {
   id: string;
   file: string;
   pattern: string;
