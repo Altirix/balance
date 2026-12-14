@@ -30,10 +30,15 @@ import {
   replaceWordBeingTyped,
   valueSuggestions,
 } from '../../features/expenses/query/typing';
+import { datePickedOf } from '../../features/expenses/query/date-pick';
 import { pickedOf, type PickKey } from '../../features/expenses/query/pick';
 
 // The Category and Paid by sheets load when first opened: they stay out of the start bundle.
 const PickSheet = lazy(() => import('./PickSheet').then((m) => ({ default: m.PickSheet })));
+const DateSheet = lazy(() => import('./DateSheet'));
+
+/** The sheet a filter-row chip opens: Category, Paid by or Date. */
+type SheetKey = PickKey | 'date';
 
 interface SearchPanelProps {
   state: ProjectionState;
@@ -64,7 +69,7 @@ export function SearchPanel(props: SearchPanelProps) {
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(value.trim() !== '');
   const [adding, setAdding] = useState(false);
-  const [sheet, setSheet] = useState<PickKey | null>(null);
+  const [sheet, setSheet] = useState<SheetKey | null>(null);
 
   const parsed = useMemo(() => parseSearch(value, ctx), [value, ctx]);
   const chips = useMemo(() => queryChips(parsed, value, ctx), [parsed, value, ctx]);
@@ -152,21 +157,19 @@ export function SearchPanel(props: SearchPanelProps) {
         />
       ) : null}
       {sheet === null ? null : (
-        <Suspense fallback={null}>
-          <PickSheet
-            pick={sheet}
-            state={props.state}
-            ctx={ctx}
-            query={value}
-            parsed={parsed}
-            countOf={props.countOf}
-            onSet={(query) => {
-              onSet(query);
-              setAdding(false);
-            }}
-            onClose={() => setSheet(null)}
-          />
-        </Suspense>
+        <OpenSheet
+          sheet={sheet}
+          state={props.state}
+          ctx={ctx}
+          query={value}
+          parsed={parsed}
+          countOf={props.countOf}
+          onSet={(query) => {
+            onSet(query);
+            setAdding(false);
+          }}
+          onClose={() => setSheet(null)}
+        />
       )}
       {suggestion !== null ? (
         <OfferCard
@@ -176,6 +179,29 @@ export function SearchPanel(props: SearchPanelProps) {
         />
       ) : null}
     </div>
+  );
+}
+
+/** The Category, Paid by or Date sheet of the filter row. */
+function OpenSheet(props: {
+  sheet: SheetKey;
+  state: ProjectionState;
+  ctx: QueryContext;
+  query: string;
+  parsed: ParsedQuery;
+  countOf: (query: string) => number;
+  onSet: (query: string) => void;
+  onClose: () => void;
+}) {
+  const { sheet, ...rest } = props;
+  return (
+    <Suspense fallback={null}>
+      {sheet === 'date' ? (
+        <DateSheet {...rest} today={props.ctx.today} expenseDays={expenseDaysOf(props.state)} />
+      ) : (
+        <PickSheet {...rest} pick={sheet} />
+      )}
+    </Suspense>
   );
 }
 
@@ -200,11 +226,21 @@ function ValueList({ values, onPick }: { values: readonly string[]; onPick: (v: 
 }
 
 /** The sheet whose operators make up a chip, or null. */
-function sheetOf(chip: QueryChip, parsed: ParsedQuery, ctx: QueryContext): PickKey | null {
+function sheetOf(chip: QueryChip, parsed: ParsedQuery, ctx: QueryContext): SheetKey | null {
   for (const key of ['in', 'paid'] as const) {
     if (pickedOf(parsed, key, ctx).spans.some((sp) => sp.start === chip.start)) return key;
   }
-  return null;
+  const dates = datePickedOf(parsed).picked.spans;
+  return dates.some((sp) => sp.start === chip.start) ? 'date' : null;
+}
+
+/** Days that have a live expense: the Date sheet puts a dot under them. */
+function expenseDaysOf(state: ProjectionState): Set<string> {
+  return new Set(
+    Object.values(state.expenses)
+      .filter((e) => !e.deleted)
+      .map((e) => e.data.expense_date),
+  );
 }
 
 /** Notes under the field about what the search read in its own way (gap 55). */
@@ -232,7 +268,7 @@ interface FilterRowProps {
   count: number;
   onBack: () => void;
   onAdd: (token: string) => void;
-  onSheet: (key: PickKey) => void;
+  onSheet: (key: SheetKey) => void;
 }
 
 /** Mine, Category and Paid by, then the tokens that start an operator. */
@@ -270,6 +306,15 @@ function FilterRow({ count, onBack, onAdd, onSheet }: FilterRowProps) {
         onClick={() => onSheet('paid')}
       >
         {s.paidBy}
+        <ChevronDownIcon className="icon" />
+      </button>
+      <button
+        type="button"
+        className="search-pick search-pick--menu"
+        aria-haspopup="dialog"
+        onClick={() => onSheet('date')}
+      >
+        {s.date}
         <ChevronDownIcon className="icon" />
       </button>
       {s.tokens.map((token) => (

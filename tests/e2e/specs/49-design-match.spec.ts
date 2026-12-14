@@ -229,6 +229,13 @@ const REACH: Record<string, Reach> = {
     const sheet = page.getByRole('dialog', { name: 'Category' });
     await sheet.getByRole('checkbox', { name: /^Food/ }).click();
   },
+  'expenses-date-picker': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+    await page.getByRole('button', { name: 'Date', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Date' });
+    await sheet.getByRole('button', { name: 'This week' }).click();
+  },
   'expenses-filter-paid-by': async (page) => {
     await tab(page, 'Expenses');
     await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');

@@ -139,6 +139,7 @@ export const search = {
     activeRow: 'Active filters',
     suggestions: 'Suggestions',
     mine: 'Mine',
+    date: 'Date',
     addFilter: '+ Filter',
     /** The back chip while adding a filter: "‹ 2 filters". */
     filterCount: (n: number) => (n === 1 ? '1 filter' : `${n} filters`),
@@ -173,5 +174,27 @@ export const search = {
     optionLabel: (name: string, n: number) => `${name}, ${n === 1 ? '1 expense' : `${n} expenses`}`,
     clear: 'Clear',
     show: (n: number) => (n === 1 ? 'Show 1 expense' : `Show ${n} expenses`),
+  },
+  /** The Date sheet (board ExpensesDatePicker). */
+  dateSheet: {
+    title: 'Date',
+    modesLabel: 'Pick',
+    modes: { range: 'Range', day: 'Day', after: 'After', before: 'Before' },
+    presetsLabel: 'Quick picks',
+    presets: {
+      today: 'Today',
+      week: 'This week',
+      month: 'This month',
+      lastMonth: 'Last month',
+      year: 'This year',
+    },
+    previous: 'Previous month',
+    next: 'Next month',
+    weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
+    hasExpenses: 'has expenses',
+    range: (from: string, to: string) => `${from} – ${to}`,
+    after: (day: string) => `After ${day}`,
+    before: (day: string) => `Before ${day}`,
+    pickEnd: (day: string) => `${day} – pick the last day`,
   },
 };

@@ -825,6 +825,37 @@
       ]
     },
     {
+      "id": "expenses-date-picker",
+      "route": "/expenses",
+      "state": "the Date sheet, a range picked",
+      "boards": {
+        "light": "ExpensesDatePicker",
+        "dark": "ExpensesDatePickerDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "role": "group",
+          "name": "Pick"
+        },
+        {
+          "role": "button",
+          "name": "This month"
+        },
+        {
+          "role": "button",
+          "name": "Previous month"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
+        }
+      ]
+    },
+    {
       "id": "expenses-filter-paid-by",
       "route": "/expenses",
       "state": "the Paid by sheet, me and one other ticked",
