@@ -678,7 +678,8 @@ a.shared-row:hover {
 .settle__pays-word {
   color: var(--color-accent-text);
 }
-.settle__amount-hint {
+/* `.amount-hero` outranks the mono `[class*='__amount']` rule of theme.css. */
+.amount-hero .settle__amount-hint {
   margin: 0;
   color: var(--color-text-muted);
   font-family: var(--font-sans);
