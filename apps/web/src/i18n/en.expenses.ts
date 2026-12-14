@@ -3,38 +3,49 @@
  * Merged into the dictionary in `en.ts` as `en.expenses`.
  */
 import type { SplitErrorCode } from '@balance/core';
+import { fieldError, onField, rule } from './rules';
+
+const amountZero = fieldError('Amount', rule.aboveZero);
+const paidBy = 'Paid by';
 
 const splitErrors = {
-  EXPENSE_ZERO: 'Amount: enter a number above 0.',
-  NO_PARTICIPANTS: 'Split: tick at least one member who has a share.',
-  UNKNOWN_MEMBER: 'Split: a member in this split is not in the group. Remove that member.',
-  PAYERS_SUM_MISMATCH: 'Paid by: the payer amounts do not add up to the total.',
-  SIGN_MISMATCH: 'Split: use positive numbers.',
-  MONEY_NOT_INTEGER: 'Split: one amount is not valid. Check the numbers.',
-  MONEY_OUT_OF_RANGE: 'Split: one amount is too large.',
-  DUPLICATE_MEMBER: 'Split: a member appears twice. Remove the copy.',
-  NO_PAYERS: 'Paid by: choose who paid.',
-  SHARES_SUM_MISMATCH: 'Split: the shares do not add up to the total.',
-  PERCENT_OUT_OF_RANGE: 'Split: each percent must be from 0 to 100.',
-  PERCENT_SUM_MISMATCH: 'Split: the percents must add up to 100.',
-  WEIGHT_OUT_OF_RANGE: 'Split: one share is too large.',
-  WEIGHT_SUM_ZERO: 'Split: give at least one member a share above 0.',
-  METHOD_UNKNOWN: 'Split: choose a split method.',
-  NO_ASSIGNED_ITEMS: 'Split: add at least one item with a price above 0.',
-  RECEIPT_TOTAL_MISMATCH: 'Split: the receipt total differs from the amount. Open Edit and apply.',
-  ITEM_UNASSIGNED: 'Split: give every item at least one member.',
-  ITEM_WEIGHT_SUM_ZERO: 'Split: give every item at least one member.',
-  ITEM_AMOUNT_NEGATIVE: 'Split: tax, service, tip, and discount cannot be negative.',
-  ITEM_DISCOUNT_EXCEEDS_ITEMS: 'Discount: it cannot be more than the items add up to.',
-  ITEM_REFUND_UNSUPPORTED: 'Split: a refund cannot use the Item method. Choose another method.',
-  ITEM_SUBTOTAL_NEGATIVE: 'Split: a member has only discount lines. Give them an item too.',
-  RECEIPT_TOO_LARGE:
-    'Split: a receipt holds at most 2,000 item and member pairs. Put fewer members on each item.',
-  ITEM_TAX_GROUP_DUPLICATE: 'Tax: a tax code appears twice. Remove the copy.',
-  ITEM_TAX_CODE_UNKNOWN: 'Tax: an item has a tax code with no tax amount. Fix the code.',
-  ITEM_TAX_GROUPS_EXCEED_TAX: 'Tax: the tax codes add up to more than the tax.',
-  ITEM_TAX_GROUP_EMPTY: 'Tax: a tax code has tax but no items. Give it an item or remove it.',
-} as const satisfies Record<SplitErrorCode, string>;
+  EXPENSE_ZERO: amountZero,
+  PAYERS_SUM_MISMATCH: fieldError(paidBy, rule.payersSum),
+  NO_PAYERS: fieldError(paidBy, rule.choosePayer),
+  ...onField('Split', {
+    NO_PARTICIPANTS: 'tick at least one member who has a share.',
+    UNKNOWN_MEMBER: 'a member in this split is not in the group. Remove that member.',
+    SIGN_MISMATCH: rule.positive,
+    MONEY_NOT_INTEGER: rule.oneInvalid,
+    MONEY_OUT_OF_RANGE: rule.oneTooLarge,
+    DUPLICATE_MEMBER: rule.twice,
+    SHARES_SUM_MISMATCH: 'the shares do not add up to the total.',
+    PERCENT_OUT_OF_RANGE: 'each percent must be from 0 to 100.',
+    PERCENT_SUM_MISMATCH: 'the percents must add up to 100.',
+    WEIGHT_OUT_OF_RANGE: 'one share is too large.',
+    WEIGHT_SUM_ZERO: 'give at least one member a share above 0.',
+    METHOD_UNKNOWN: 'choose a split method.',
+    NO_ASSIGNED_ITEMS: 'add at least one item with a price above 0.',
+    RECEIPT_TOTAL_MISMATCH: 'the receipt total differs from the amount. Open Edit and apply.',
+    ITEM_UNASSIGNED: 'give every item at least one member.',
+    ITEM_WEIGHT_SUM_ZERO: 'give every item at least one member.',
+    ITEM_AMOUNT_NEGATIVE: 'tax, service, tip, and discount cannot be negative.',
+    ITEM_REFUND_UNSUPPORTED: 'a refund cannot use the Item method. Choose another method.',
+    ITEM_SUBTOTAL_NEGATIVE: 'a member has only discount lines. Give them an item too.',
+    RECEIPT_TOO_LARGE:
+      'a receipt holds at most 2,000 item and member pairs. Put fewer members on each item.',
+  }),
+  ITEM_DISCOUNT_EXCEEDS_ITEMS: fieldError(
+    'Discount',
+    'it cannot be more than the items add up to.',
+  ),
+  ...onField('Tax', {
+    ITEM_TAX_GROUP_DUPLICATE: 'a tax code appears twice. Remove the copy.',
+    ITEM_TAX_CODE_UNKNOWN: 'an item has a tax code with no tax amount. Fix the code.',
+    ITEM_TAX_GROUPS_EXCEED_TAX: 'the tax codes add up to more than the tax.',
+    ITEM_TAX_GROUP_EMPTY: 'a tax code has tax but no items. Give it an item or remove it.',
+  }),
+} satisfies Record<SplitErrorCode, string>;
 
 /** Codes that core `validatePayerLines` and `splitAmongPayers` can throw. */
 type PayerErrorCode = Extract<
@@ -50,15 +61,17 @@ type PayerErrorCode = Extract<
 >;
 
 const payerErrors = {
-  EXPENSE_ZERO: 'Amount: enter a number above 0.',
-  NO_PAYERS: 'Paid by: choose who paid.',
-  UNKNOWN_MEMBER: 'Paid by: a payer is not in the group. Remove that payer.',
-  DUPLICATE_MEMBER: 'Paid by: a member appears twice. Remove the copy.',
-  MONEY_NOT_INTEGER: 'Paid by: one amount is not valid. Check the numbers.',
-  MONEY_OUT_OF_RANGE: 'Paid by: one amount is too large.',
-  SIGN_MISMATCH: 'Paid by: use positive numbers.',
-  PAYERS_SUM_MISMATCH: 'Paid by: the payer amounts do not add up to the total.',
-} as const satisfies Record<PayerErrorCode, string>;
+  EXPENSE_ZERO: amountZero,
+  ...onField(paidBy, {
+    NO_PAYERS: rule.choosePayer,
+    UNKNOWN_MEMBER: 'a payer is not in the group. Remove that payer.',
+    DUPLICATE_MEMBER: rule.twice,
+    MONEY_NOT_INTEGER: rule.oneInvalid,
+    MONEY_OUT_OF_RANGE: rule.oneTooLarge,
+    SIGN_MISMATCH: rule.positive,
+    PAYERS_SUM_MISMATCH: rule.payersSum,
+  }),
+} satisfies Record<PayerErrorCode, string>;
 
 /** "Ana", "Ana and Ben", "Ana and 2 others". The caller sorts the names. */
 function namesPhrase(names: readonly string[]): string {
@@ -169,21 +182,19 @@ export const expenses = {
     saveFailed: 'The expense was not saved. Try again. Your entries are still here.',
     fixErrors: 'Fix the marked fields, then save again.',
     errors: {
-      amountEmpty: 'Amount: enter a number above 0.',
-      amountInvalid: 'Amount: enter a number above 0.',
-      amountNegative:
-        'Amount: enter a number above 0. For money back, use Refund on the saved expense.',
-      amountRange: 'Amount: this number is too large.',
+      amountEmpty: amountZero,
+      amountInvalid: amountZero,
+      amountNegative: `${amountZero} For money back, use Refund on the saved expense.`,
+      amountRange: fieldError('Amount', rule.tooLarge),
       amountPrecision: (digits: number, currency: string) =>
         digits === 0
           ? `Amount: ${currency} has no decimals. Remove the decimals.`
           : `Amount: use at most ${digits} decimals for ${currency}.`,
       title: 'Description: enter a short description.',
-      titleLong: (max: number) => `Description: use ${max} characters or fewer.`,
-      titleChars:
-        'Description: remove hidden or special characters. Use plain letters, numbers, and emoji.',
-      date: 'Date: enter a valid date.',
-      payer: 'Paid by: choose who paid.',
+      titleLong: (max: number) => fieldError('Description', rule.maxChars(max)),
+      titleChars: fieldError('Description', rule.plainText),
+      date: fieldError('Date', rule.validDate),
+      payer: fieldError(paidBy, rule.choosePayer),
     },
   },
   split: {
@@ -205,9 +216,8 @@ export const expenses = {
   items: {
     limitReached: (max: number) => `You can add up to ${max} items.`,
     errorName: 'Item name: enter a name.',
-    errorNameLong: (max: number) => `Item name: use ${max} characters or fewer.`,
-    errorNameChars:
-      'Item name: remove hidden or special characters. Use plain letters, numbers, and emoji.',
+    errorNameLong: (max: number) => fieldError('Item name', rule.maxChars(max)),
+    errorNameChars: fieldError('Item name', rule.plainText),
     errorPrice: 'Price: enter a number. A minus sign makes it a discount line.',
   },
   serviceSplit: {

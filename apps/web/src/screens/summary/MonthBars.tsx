@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
-import { formatMonth } from '../../features/summary';
-import type { MonthBarsModel, MonthRow } from '../../features/summary/view';
+import { formatMonth, type MonthBarsModel, type MonthRow } from '../../features/summary';
 import { t } from '../../i18n';
 
 interface Props {
