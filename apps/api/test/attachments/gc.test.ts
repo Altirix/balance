@@ -2,13 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ClientEvent, newId } from '@balance/schema';
 import type { Hono } from 'hono';
-import {
-  collectOrphanAttachments,
-  ORPHAN_GRACE_SECONDS,
-  purgeGroupAndObjects,
-} from '../../src/attachments/store';
-import { attachmentObjects, groups } from '../../src/db/schema/index';
-import { groupPrefix, objectKey } from '../../src/storage/keys';
+import { collectOrphanAttachments, ORPHAN_GRACE_SECONDS } from '../../src/attachments/store';
+import { attachmentObjects } from '../../src/db/schema/index';
+import { objectKey } from '../../src/storage/keys';
 import { createMemoryStorage, type MemoryStorage } from '../../src/storage/memory';
 import { StorageError, type ObjectStorage } from '../../src/storage/types';
 import { CREATOR, DEVICE, expenseEvent, openTestDb, type TestDb } from '../db/helpers';
@@ -245,47 +241,6 @@ describe('collectOrphanAttachments', () => {
     const [one, two] = await Promise.all([gc(), gc()]);
     expect(one.deleted + two.deleted).toBe(3);
     expect(storage.keys()).toEqual([]);
-  });
-});
-
-describe('purgeGroupAndObjects', () => {
-  it('removes the group, its ledger rows, and every object under its prefix', async () => {
-    const a = await createGroup(app);
-    const b = await createGroup(app);
-    await linked(a);
-    await upload(a);
-    const other = await upload(b);
-    expect(await purgeGroupAndObjects(t.db, storage, a.id)).toBe(true);
-    expect(await t.db.select().from(groups).where(eq(groups.id, a.id))).toEqual([]);
-    expect((await t.db.select().from(attachmentObjects)).map((r) => r.groupId)).toEqual([b.id]);
-    expect(storage.keys()).toEqual([objectKey(b.id, other.id)]);
-  });
-
-  it('can be run again when the object store failed the first time', async () => {
-    const g = await createGroup(app);
-    await upload(g);
-    await upload(g);
-    let fail = true;
-    const flaky: ObjectStorage = {
-      ...storage,
-      deleteByPrefix: async (prefix) => {
-        if (fail) throw new StorageError('down');
-        return storage.deleteByPrefix(prefix);
-      },
-    };
-    await expect(purgeGroupAndObjects(t.db, flaky, g.id)).rejects.toBeInstanceOf(StorageError);
-    expect(storage.keys()).toHaveLength(2);
-    // The objects go first, so the group stays marked until they are gone.
-    const [marked] = await t.db
-      .select({ deletedAt: groups.deletedAt })
-      .from(groups)
-      .where(eq(groups.id, g.id));
-    expect(marked?.deletedAt).not.toBeNull();
-    fail = false;
-    expect(await purgeGroupAndObjects(t.db, flaky, g.id)).toBe(true);
-    expect(await t.db.select().from(groups).where(eq(groups.id, g.id))).toEqual([]);
-    expect(storage.keys()).toEqual([]);
-    expect(groupPrefix(g.id)).toBe(`${g.id}/`);
   });
 });
 

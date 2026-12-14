@@ -3,9 +3,9 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newGroupToken } from '../../src/auth/token';
-import { DEFAULT_STREAM_LIMITS, type LimitsConfig } from '../../src/config';
+import { DEFAULT_LIMITS, type LimitsConfig } from '../../src/config';
 import type { Hono } from 'hono';
-import { appendEvents, purgeGroup, SERVER_CALLER } from '../../src/db/event-store';
+import { appendEvents, SERVER_CALLER } from '../../src/db/event-store';
 import { createSourceHeadListener } from '../../src/sync/head-listener';
 import { createFoldingStateLoader } from '../../src/sync/state-loader';
 import {
@@ -14,7 +14,7 @@ import {
   type StreamHub,
   type StreamSettings,
 } from '../../src/sync/stream-hub';
-import { memberAdded, openTestDb, type TestDb } from '../db/helpers';
+import { memberAdded, openTestDb, purgeGroup, type TestDb } from '../db/helpers';
 import {
   createGroup,
   expectRateLimited,
@@ -473,8 +473,8 @@ describe('stream limits', () => {
   });
 
   it('ships a cap of 4 streams of one group for each IP (M3 review, S7)', () => {
-    expect(DEFAULT_STREAM_LIMITS.maxPerIpPerGroup).toBe(4);
-    expect(streamSettings(DEFAULT_STREAM_LIMITS as LimitsConfig['stream']).maxPerIpPerGroup).toBe(
+    expect(DEFAULT_LIMITS.stream.maxPerIpPerGroup).toBe(4);
+    expect(streamSettings(DEFAULT_LIMITS.stream as LimitsConfig['stream']).maxPerIpPerGroup).toBe(
       4,
     );
   });

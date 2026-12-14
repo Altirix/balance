@@ -4,7 +4,16 @@ import {
   ORPHAN_GRACE_SECONDS,
   parseDemoGroup,
   parseObjectStorageConfig,
-  PLACEHOLDER_PASSWORD_PREFIX,
+  checkPlaceholders,
+  envReader,
+  isPlainUrl,
+  readChoice,
+  readDatabaseUrl,
+  readInt,
+  readSwitch,
+  urlPassword,
+  type Env,
+  type Get,
   type LogLevel,
   type ObjectStorageConfig,
 } from '@balance/api/store';
@@ -112,93 +121,11 @@ export class WorkerConfigError extends ConfigError {
   }
 }
 
-type Env = Record<string, string | undefined>;
-
-function parseInteger(raw: string, min: number, max: number): number | undefined {
-  if (!/^\d+$/.test(raw)) return undefined;
-  const n = Number(raw);
-  return n >= min && n <= max ? n : undefined;
-}
-
-function urlPassword(raw: string): string | null {
-  try {
-    const p = new URL(raw).password;
-    return p === '' ? null : decodeURIComponent(p);
-  } catch {
-    return null;
-  }
-}
-
-function isPostgresUrl(raw: string): boolean {
-  try {
-    return ['postgres:', 'postgresql:'].includes(new URL(raw).protocol);
-  } catch {
-    return false;
-  }
-}
-
-/** An https URL with no credentials, query, or fragment. Development also accepts http. */
-function isProviderUrl(raw: string, allowHttp: boolean): boolean {
-  try {
-    const u = new URL(raw);
-    const scheme = u.protocol === 'https:' || (allowHttp && u.protocol === 'http:');
-    return scheme && u.username === '' && u.password === '' && u.search === '' && u.hash === '';
-  } catch {
-    return false;
-  }
-}
-
-type Get = (key: string) => string | undefined;
-
-/** An integer key from `min` to `max`, with a default. Undefined (and an issue) when it is not. */
-function readInt(
-  get: Get,
-  issues: string[],
-  key: string,
-  fallback: number,
-  min: number,
-  max: number,
-): number | undefined {
-  const n = parseInteger(get(key) ?? String(fallback), min, max);
-  if (n === undefined) issues.push(`${key} must be an integer from ${min} to ${max}`);
-  return n;
-}
-
-/** A true or false key with a default. Anything but `false` is on; a wrong value adds an issue. */
-function readSwitch(get: Get, issues: string[], key: string, fallback: 'true' | 'false'): boolean {
-  const raw = (get(key) ?? fallback).toLowerCase();
-  if (raw !== 'true' && raw !== 'false') issues.push(`${key} must be true or false`);
-  return raw !== 'false';
-}
-
-function readDatabaseUrl(get: Get, issues: string[]): string | undefined {
-  const databaseUrl = get('DATABASE_URL');
-  if (databaseUrl === undefined) {
-    issues.push('DATABASE_URL is required');
-    return undefined;
-  }
-  if (!isPostgresUrl(databaseUrl)) {
-    issues.push('DATABASE_URL must be a postgres:// or postgresql:// URL');
-  }
-  return databaseUrl;
-}
-
-/** Outside development, refuses the placeholder password of the example file. */
-function checkPlaceholder(issues: string[], databaseUrl: string | undefined): void {
-  const password = databaseUrl === undefined ? null : urlPassword(databaseUrl);
-  if (password !== null && password.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
-    issues.push(
-      'DATABASE_URL still holds a placeholder password from the example file. Set a real one, ' +
-        'or set WORKER_ENV=development for local work',
-    );
-  }
-}
-
 /** The rate provider settings. */
 function readRates(get: Get, issues: string[], development: boolean) {
   const ratesEnabled = readSwitch(get, issues, 'RATES_ENABLED', 'true');
   const ratesProviderUrl = get('RATES_PROVIDER_URL') ?? DEFAULT_RATES_PROVIDER_URL;
-  if (!isProviderUrl(ratesProviderUrl, development)) {
+  if (!isPlainUrl(ratesProviderUrl, development)) {
     issues.push('RATES_PROVIDER_URL must be an https:// URL without credentials or query');
   } else if (/\/v1\/*$/.test(new URL(ratesProviderUrl).pathname)) {
     issues.push('RATES_PROVIDER_URL ends in /v1, which this worker no longer speaks: use /v2');
@@ -274,15 +201,10 @@ function readAttachmentGc(
 /** Reads and validates the worker configuration. Throws WorkerConfigError listing every problem. */
 export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   const issues: string[] = [];
-  const get = (key: string): string | undefined => {
-    const v = env[key]?.trim();
-    return v === undefined || v === '' ? undefined : v;
-  };
+  const get = envReader(env);
 
   const databaseUrl = readDatabaseUrl(get, issues);
-  const logLevelRaw = get('LOG_LEVEL') ?? 'info';
-  const logLevel = LOG_LEVELS.find((l) => l === logLevelRaw);
-  if (logLevel === undefined) issues.push(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(', ')}`);
+  const logLevel = readChoice(get, issues, 'LOG_LEVEL', LOG_LEVELS, 'info', false);
   const tickSeconds = readInt(
     get,
     issues,
@@ -302,11 +224,11 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
   const healthFile = get('WORKER_HEALTH_FILE') ?? null;
 
-  const envRaw = (get('WORKER_ENV') ?? 'production').toLowerCase();
-  const workerEnv = WORKER_ENVS.find((e) => e === envRaw);
-  if (workerEnv === undefined) issues.push(`WORKER_ENV must be one of: ${WORKER_ENVS.join(', ')}`);
+  const workerEnv = readChoice(get, issues, 'WORKER_ENV', WORKER_ENVS, 'production');
   const development = workerEnv === 'development';
-  if (!development) checkPlaceholder(issues, databaseUrl);
+  if (!development && databaseUrl !== undefined) {
+    checkPlaceholders(issues, [['DATABASE_URL', urlPassword(databaseUrl)]], 'WORKER_ENV');
+  }
 
   const rates = readRates(get, issues, development);
   const gcOn = readSwitch(get, issues, 'ATTACHMENT_GC_ENABLED', 'true');

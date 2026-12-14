@@ -5,13 +5,11 @@ import {
   createFrankfurterProvider,
   FRANKFURTER_BLEND_SOURCE,
   MAX_RESPONSE_BYTES,
-  parseJsonKeepingNumbers,
-  plainDecimal,
-  quoteNumbers,
   RATE_USER_AGENT,
-  RateProviderError,
   referenceSource,
-} from '../src/rates';
+} from '../src/rates/frankfurter';
+import { parseJsonKeepingNumbers, plainDecimal, quoteNumbers } from '../src/rates/json-numbers';
+import { RateProviderError } from '../src/rates/provider';
 import {
   BLEND_CODES,
   dayBody,

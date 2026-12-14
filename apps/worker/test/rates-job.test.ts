@@ -2,15 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { asc } from 'drizzle-orm';
 import { fxRates } from '@balance/api/store';
 import { createFoldingStateLoader } from '@balance/api/store';
-import {
-  createFrankfurterProvider,
-  createRateJob,
-  RANGE_CHUNK_DAYS,
-  upsertSnapshots,
-  silentLog,
-  type RateProvider,
-  type RateSnapshot,
-} from '../src';
+import { silentLog } from '../src/log';
+import { createFrankfurterProvider } from '../src/rates/frankfurter';
+import { createRateJob, RANGE_CHUNK_DAYS } from '../src/rates/job';
+import { type RateProvider, type RateSnapshot } from '../src/rates/provider';
+import { upsertSnapshots } from '../src/rates/store';
 import { createWorker } from '../src/worker';
 import {
   BLEND_CODES,

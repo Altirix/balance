@@ -7,7 +7,6 @@ import {
   createGroupWithEvents,
   GroupNotFoundError,
   MAX_READ_LIMIT,
-  purgeGroup,
   readEvents,
   rowToStoredEvent,
   toStoredEventJson,
@@ -26,6 +25,7 @@ import {
   openTestDb,
   seedGroup,
   type TestDb,
+  purgeGroup,
 } from './helpers';
 
 let t: TestDb;

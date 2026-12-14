@@ -10,7 +10,7 @@ import {
   ScanStatusResponse,
 } from '@balance/schema';
 import { newGroupToken } from '../../src/auth/token';
-import { DEFAULT_SCAN_LIMITS, type LimitsConfig } from '../../src/config';
+import { DEFAULT_LIMITS, type LimitsConfig } from '../../src/config';
 import { createAnthropicRuntime } from '../../src/scan/anthropic';
 import { readerFromAnswers, ScanRuntimeError, type ScanRuntime } from '../../src/scan/provider';
 import { createScanService, type ScanService } from '../../src/scan/service';
@@ -760,8 +760,8 @@ describe('fair share (M5 review, U2)', () => {
     const { app, service } = build(runtime, {
       queueLength: 8,
       scan: {
-        maxActiveJobsPerIp: DEFAULT_SCAN_LIMITS.maxActiveJobsPerIp,
-        maxActiveJobsPerGroup: DEFAULT_SCAN_LIMITS.maxActiveJobsPerGroup,
+        maxActiveJobsPerIp: DEFAULT_LIMITS.scan.maxActiveJobsPerIp,
+        maxActiveJobsPerGroup: DEFAULT_LIMITS.scan.maxActiveJobsPerGroup,
       },
     });
     const attacker = await createGroup(app, '198.51.100.1');

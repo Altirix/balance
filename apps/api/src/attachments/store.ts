@@ -1,7 +1,6 @@
 import { and, count, eq, exists, lt, not, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { GroupNotFoundError } from '../db/event-store';
-import { finishGroupPurge, markGroupDeleted } from '../db/group-delete';
 import { assertCredentials, type RequestCredentials } from '../db/group-security';
 import { attachmentObjects, events, groups } from '../db/schema/index';
 import { tokenHashesEqual } from '../auth/token';
@@ -267,28 +266,4 @@ export async function collectOrphanAttachments(
     }
   }
   return result;
-}
-
-/**
- * Deletes a group and all its attachment files (D27) in the crash-safe order of
- * `db/group-delete.ts`: mark the group and write its tombstone, delete the objects, delete the
- * rows, delete the objects again, delete the group row. When the object store fails, this throws
- * and the group stays marked (every route answers 410); call it again, or let the worker finish
- * it. For tools and tests: a member delete goes through `deleteGroupByMember`. Returns whether a
- * group was purged.
- */
-export async function purgeGroupAndObjects(
-  db: Database,
-  storage: ObjectStorage,
-  groupId: string,
-): Promise<boolean> {
-  await db.transaction(async (tx) => {
-    const [row] = await tx
-      .select({ tokenHash: groups.tokenHash })
-      .from(groups)
-      .where(eq(groups.id, groupId))
-      .for('update');
-    if (row !== undefined) await markGroupDeleted(tx, groupId, row.tokenHash);
-  });
-  return finishGroupPurge(db, storage, groupId);
 }

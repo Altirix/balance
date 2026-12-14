@@ -1,9 +1,15 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { newId } from '@balance/schema';
-import { purgeGroup } from '../../src/db/event-store';
 import { groups } from '../../src/db/schema/index';
-import { CREATOR, groupCreated, memberAdded, openTestDb, type TestDb } from '../db/helpers';
+import {
+  CREATOR,
+  groupCreated,
+  memberAdded,
+  openTestDb,
+  purgeGroup,
+  type TestDb,
+} from '../db/helpers';
 import { createGroup, createGroupRaw, limitsWith, makeApp, oneMember, pull, push } from './helpers';
 import { newGroupToken } from '../../src/auth/token';
 import { eventStorageBytes } from '../../src/security/quota';
