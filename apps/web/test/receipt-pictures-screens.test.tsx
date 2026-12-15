@@ -368,7 +368,7 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     await user.click(await screen.findByRole('button', { name: new RegExp(en.sheets.items.open) }));
     await user.click(await screen.findByRole('button', { name: en.sheets.items.editName('Tea') }));
     const where = en.sheets.item.places;
-    expect(itemSheet().getByText(where.of(1, 2))).toBeVisible();
+    expect(await itemSheet().findByText(where.of(1, 2))).toBeVisible();
     await waitFor(() =>
       expect(within(sheetPeek() as HTMLElement).getByTestId('line-peek-canvas')).toBeVisible(),
     );
