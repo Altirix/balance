@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { matchPath, NavLink, Outlet, useLocation } from '../app/router';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { matchPath, NavLink, Outlet, useElementAt, useLocation } from '../app/router';
 import { useGroupSession } from '../group/session';
 import { useRecordTrail } from '../features/navigation/up';
 import { t } from '../i18n';
@@ -17,7 +17,11 @@ import {
   useSideSlotState,
 } from './HeaderSlot';
 import { useWide } from '../features/layout/wide';
+import { panelOf } from '../features/layout/panels';
 import '../styles/desktop.css';
+
+// A screen opened as a panel on a wide window; loads only there.
+const DeskPanel = lazy(() => import('./DeskPanel'));
 
 /** Path of "Who are you", the one entry screen that belongs to a group. */
 const WHO_PATH = '/who';
@@ -54,13 +58,16 @@ export function AppShell({ withNav }: AppShellProps) {
   const { pathname } = useLocation();
   const first = useRef(true);
   const session = useGroupSession();
-  const sheet = withNav && isSheetPath(pathname);
+  const wideWindow = useWide();
+  // On a wide window some sheets open as a panel over the screen they belong to.
+  const panel = wideWindow && withNav ? panelOf(pathname) : null;
+  const sheet = withNav && isSheetPath(pathname) && panel === null;
   // The history trail that Back uses to tell "pop" from "replace" (features/navigation/up.ts).
   useRecordTrail();
   const header = useHeaderSlotState();
   const side = useSideSlotState();
   // A wide window shows the desktop boards: the tabs in the header pill, a side column.
-  const wide = useWide() && withNav && !sheet;
+  const wide = wideWindow && withNav && !sheet;
   const who = pathname === WHO_PATH;
   // Group screens and "Who are you" show the group name; entry screens show the app name and no
   // sync pill. A screen that draws its own bar (ScreenBar) replaces this default.
@@ -81,17 +88,7 @@ export function AppShell({ withNav }: AppShellProps) {
   return (
     <HeaderSlotProvider slot={header.slot}>
       <SideSlotProvider slot={side.slot}>
-        <div
-          className={
-            withNav
-              ? sheet
-                ? 'app-shell app-shell--sheet'
-                : wide
-                  ? 'app-shell app-shell--wide'
-                  : 'app-shell'
-              : 'app-shell app-shell--entry'
-          }
-        >
+        <div className={shellClass(withNav, sheet, wide)}>
           <a className="skip-link" href="#main">
             {t.app.skipToContent}
           </a>
@@ -118,21 +115,53 @@ export function AppShell({ withNav }: AppShellProps) {
             ref={mainRef}
             tabIndex={-1}
           >
-            {wide ? (
-              <div className="app-desk">
-                <div className="app-desk__main">
-                  <Outlet />
-                </div>
-                <aside className="app-side" ref={side.setTarget} hidden={!side.claimed} />
-              </div>
-            ) : (
-              <Outlet />
-            )}
+            {wide ? <Desk panel={panel} side={side} /> : <Outlet />}
           </main>
           {withNav && !sheet && !wide ? <BottomNav /> : null}
         </div>
       </SideSlotProvider>
     </HeaderSlotProvider>
+  );
+}
+
+/** The shell's look: entry screens, full-screen sheets, the desktop shell, or the phone shell. */
+function shellClass(withNav: boolean, sheet: boolean, wide: boolean): string {
+  if (!withNav) return 'app-shell app-shell--entry';
+  if (sheet) return 'app-shell app-shell--sheet';
+  return wide ? 'app-shell app-shell--wide' : 'app-shell';
+}
+
+/**
+ * The main area of a wide window: the screen and the side column it fills, or, for a screen
+ * opened as a panel, the screen it belongs to with the panel over it or beside it.
+ */
+function Desk({
+  panel,
+  side,
+}: {
+  panel: ReturnType<typeof panelOf>;
+  side: ReturnType<typeof useSideSlotState>;
+}) {
+  const behind = useElementAt()(panel?.behind ?? '');
+  const look = panel?.look;
+  return (
+    <>
+      {look === 'modal' ? (
+        <Suspense fallback={null}>
+          <DeskPanel look="modal" />
+        </Suspense>
+      ) : null}
+      <div className="app-desk" inert={look === 'modal'}>
+        <div className="app-desk__main">{panel === null ? <Outlet /> : behind}</div>
+        {look === 'side' ? (
+          <Suspense fallback={null}>
+            <DeskPanel look="side" />
+          </Suspense>
+        ) : (
+          <aside className="app-side" ref={side.setTarget} hidden={!side.claimed} />
+        )}
+      </div>
+    </>
   );
 }
 

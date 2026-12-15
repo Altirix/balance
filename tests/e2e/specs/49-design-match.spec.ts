@@ -606,6 +606,21 @@ const REACH: Record<string, Reach> = {
     await page.goto('/group');
     await page.getByRole('heading', { name: 'Recently' }).waitFor();
   },
+  'add-expense-desktop': async (page) => {
+    await REACH['balances-desktop']!(page);
+    await page.getByRole('link', { name: 'Add expense' }).click();
+    await page.getByRole('dialog', { name: 'New expense' }).waitFor();
+  },
+  'settle-up-desktop': async (page) => {
+    await REACH['balances-desktop']!(page);
+    await page.getByRole('link', { name: 'Settle up' }).click();
+    await page.getByRole('dialog', { name: 'Settle up' }).waitFor();
+  },
+  'expenses-desktop': async (page) => {
+    await page.goto('/expenses');
+    await page.getByRole('link', { name: /^Groceries/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Groceries' }).waitFor();
+  },
   more: async (page) => {
     // Board More is drawn for a server with accounts on (D52): the instance answer says so, and
     // the app is reloaded to read it.

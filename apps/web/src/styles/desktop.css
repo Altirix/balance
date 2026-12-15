@@ -24,16 +24,16 @@
 }
 
 /* The screen's bar gives its parts to the pill: title after the group, action after the tabs. */
-.app-shell--wide .screen-bar {
+.app-shell--wide .app-header .screen-bar {
   display: contents;
 }
 
-.app-shell--wide .screen-bar[hidden],
-.app-shell--wide .screen-bar > .app-brand {
+.app-shell--wide .app-header .screen-bar[hidden],
+.app-shell--wide .app-header .screen-bar > .app-brand {
   display: none;
 }
 
-.app-shell--wide .page-header__title {
+.app-shell--wide .app-header .page-header__title {
   flex: 0 1 auto;
   padding-inline-start: 0;
   color: var(--color-text-muted);
@@ -42,12 +42,12 @@
   text-transform: lowercase;
 }
 
-.app-shell--wide .page-header__title::before {
+.app-shell--wide .app-header .page-header__title::before {
   content: '/ ';
 }
 
-.app-shell--wide .screen-bar > .page-header__action,
-.app-shell--wide .screen-bar > .icon-button,
+.app-shell--wide .app-header .screen-bar > .page-header__action,
+.app-shell--wide .app-header .screen-bar > .icon-button,
 .app-shell--wide .summary__period {
   order: 3;
 }

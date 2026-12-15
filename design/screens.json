@@ -171,6 +171,71 @@
       ]
     },
     {
+      "id": "add-expense-desktop",
+      "route": "/group/add",
+      "state": "a desktop window: the form as a panel over Balances",
+      "wide": true,
+      "boards": {
+        "light": "DesktopAddExpense",
+        "dark": "DesktopAddExpenseDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "New expense"
+        },
+        {
+          "role": "link",
+          "name": "Close"
+        },
+        {
+          "role": "button",
+          "name": "Save expense"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-desktop",
+      "route": "/group/settle",
+      "state": "a desktop window: Settle up as a panel over Balances",
+      "wide": true,
+      "boards": {
+        "light": "DesktopSettleUp",
+        "dark": "DesktopSettleUpDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Settle up"
+        },
+        {
+          "role": "button",
+          "name": "Mark as paid"
+        }
+      ]
+    },
+    {
+      "id": "expenses-desktop",
+      "route": "/expenses/:expenseId",
+      "state": "a desktop window: the list, the expense on the right",
+      "wide": true,
+      "boards": {
+        "light": "DesktopExpenses",
+        "dark": "DesktopExpensesDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Groceries",
+          "level": 1
+        },
+        {
+          "role": "link",
+          "name": "Edit expense"
+        }
+      ]
+    },
+    {
       "id": "balances-owed",
       "route": "/group",
       "state": "the group owes you",

@@ -56,6 +56,7 @@
   padding-bottom: 0;
 }
 .app-main > .settle--screen:not([hidden]),
+.desk-panel > .settle--screen:not([hidden]),
 .settle__form {
   display: flex;
   flex: 1;
