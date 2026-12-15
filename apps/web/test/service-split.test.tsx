@@ -176,7 +176,7 @@ describe('the service split control in Assign items', () => {
       within(group).getByRole('button', { name: it.serviceModes[m] });
     expect(mode('proportional')).toHaveAttribute('aria-pressed', 'true');
     // 4.00 is 10% of the items.
-    expect(screen.getByLabelText(it.rate(it.extras.service))).toHaveValue('10');
+    expect(screen.getByLabelText(it.rateLabel)).toHaveValue('10');
 
     // The line above Done: what Ben has, with his part of the service charge.
     const bens = () => screen.getByRole('status', { name: it.summary }).textContent;
@@ -187,9 +187,11 @@ describe('the service split control in Assign items', () => {
     expect(bens()).toBe('Ben’s items £\u202f12.00');
 
     await user.click(mode('member'));
-    const people = screen.getByRole('group', { name: it.servicePerson });
-    await user.click(within(people).getByRole('button', { name: 'Chloe' }));
+    await user.click(screen.getByRole('radio', { name: 'Chloe' }));
     expect(bens()).toBe('Ben’s items £\u202f10.00');
+    // The charge sheet closes on its Done; the list's Done is under it.
+    const sheet = screen.getByRole('dialog', { name: it.charge });
+    await user.click(within(sheet).getByRole('button', { name: en.common.done }));
 
     await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
     const rows = within(await screen.findByRole('list', { name: en.sheets.items.rows }))

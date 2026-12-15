@@ -11,6 +11,28 @@
   padding: 6px 0 0 var(--space-2);
 }
 
+/* Phones swipe these sheets away, so the boards draw no ×: it takes no room and shows only when a
+   keyboard reaches it, and screen readers still find it. Desktop keeps it. */
+@media (max-width: 639px) {
+  .item-sheet .sheet__head {
+    position: relative;
+  }
+
+  .item-sheet .sheet__head .icon-button {
+    position: absolute;
+    inset-inline-end: 0;
+  }
+
+  .item-sheet .sheet__head .icon-button:not(:focus-visible) {
+    opacity: 0;
+  }
+
+  /* Boards ScanItemsCharge*: the title sits 6px under the grab and the name right under it. */
+  .charge-sheet .sheet__head {
+    margin-block: calc(-1 * var(--space-3));
+  }
+}
+
 .item-sheet__peek {
   margin: 0;
   overflow: hidden;
@@ -159,4 +181,99 @@
   display: flex;
   gap: var(--space-2);
   padding: var(--space-2) 0;
+}
+
+/* The charge sheet (boards ScanItemsChargeTax, ScanItemsChargeSome, ScanItemsChargeFee). */
+/* Board ScanItemsChargeTax: the Details label sits 44px under the amount. */
+.charge-sheet .item-sheet__hero {
+  margin-bottom: var(--space-4);
+}
+
+.charge-sheet__name {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.charge-sheet__amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3em;
+  margin: 0;
+}
+
+.charge-sheet__amount input {
+  width: 5ch;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+
+.charge-sheet__amount input:focus-visible {
+  border-bottom-color: var(--color-primary);
+  outline: none;
+}
+
+.charge-sheet__check {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-primary);
+}
+
+.charge-sheet__tabs {
+  padding: var(--space-2) 0;
+}
+
+/* A ticked item or the one person: a round check, filled when chosen. */
+.charge-sheet__tick {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 46px;
+  cursor: pointer;
+}
+
+.charge-sheet__tick input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.charge-sheet__tick--person .split-line__name {
+  flex: 1;
+}
+
+.charge-sheet__circle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 50%;
+  color: transparent;
+}
+
+.charge-sheet__circle .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.charge-sheet__tick input:checked + .charge-sheet__circle {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.charge-sheet__tick input:focus-visible + .charge-sheet__circle {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }

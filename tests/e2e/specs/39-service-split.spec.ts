@@ -4,6 +4,7 @@ import {
   escapeRegExp,
   expectBalances,
   addReceiptExtra,
+  closeCharge,
   chooseItemsFor,
   openSplitOf,
   openTab,
@@ -38,7 +39,7 @@ async function addTakeaway(
     await chooseItemsFor(page, line.member);
     await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(line.name)}, `) }).click();
   }
-  await addReceiptExtra(page, 'Service charge', '4.00');
+  await addReceiptExtra(page, 'Service charge', '4.00', true);
   const choice = page.getByRole('group', { name: 'Split it' });
   await expect(choice.getByRole('button', { name: 'By item value' })).toHaveAttribute(
     'aria-pressed',
@@ -50,11 +51,9 @@ async function addTakeaway(
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await choice.getByRole('button', { name: mode }).click();
   if (payer !== undefined) {
-    await page
-      .getByRole('group', { name: 'Who pays it' })
-      .getByRole('button', { name: payer, exact: true })
-      .click();
+    await page.getByRole('radio', { name: payer, exact: true }).check();
   }
+  await closeCharge(page);
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   const list = whoHadWhat(page);
   for (const [member, amount] of Object.entries(owes)) {

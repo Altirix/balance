@@ -463,14 +463,19 @@
     {
       "id": "add-expense-items-tax",
       "route": "/group/add",
-      "state": "Assign items: the tax line opened, Some items, Vinho verde ticked",
+      "state": "Assign items: the tax charge sheet, Some items, Vinho verde ticked",
       "boards": {
-        "light": "ScanManualTax"
+        "light": "ScanItemsChargeSome",
+        "dark": "ScanItemsChargeSomeDark"
       },
       "elements": [
         {
+          "role": "dialog",
+          "name": "Charge"
+        },
+        {
           "role": "textbox",
-          "name": "Tax rate"
+          "name": "Rate %"
         },
         {
           "role": "textbox",
@@ -485,7 +490,8 @@
           "name": "Vinho verde"
         },
         {
-          "text": "Type a rate or an amount; the other fills in. Shared by the value of the ticked items."
+          "role": "button",
+          "name": "Delete charge"
         }
       ]
     },
@@ -518,14 +524,15 @@
     {
       "id": "add-expense-items-charges",
       "route": "/group/add",
-      "state": "Assign items: service charge opened, split equally; discount and tip",
+      "state": "Assign items: the service charge sheet, split equally; discount and tip added",
       "boards": {
-        "light": "ScanManualCharges"
+        "light": "ScanItemsChargeFee",
+        "dark": "ScanItemsChargeFeeDark"
       },
       "elements": [
         {
-          "role": "textbox",
-          "name": "Service charge rate"
+          "role": "dialog",
+          "name": "Charge"
         },
         {
           "role": "textbox",
@@ -536,7 +543,12 @@
           "name": "Split it"
         },
         {
-          "text": "taken off like the items, by item value"
+          "text": "Delivery fee",
+          "drift": "The board is a named fee; named fees come once the logic stores them."
+        },
+        {
+          "role": "button",
+          "name": "Delete charge"
         }
       ]
     },

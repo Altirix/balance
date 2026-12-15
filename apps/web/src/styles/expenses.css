@@ -791,6 +791,11 @@ a.expense-row:hover {
   margin: var(--space-2) 0 var(--space-6);
 }
 
+/* The board's amount line is 1.1 high: the hero's own leading put everything under it 4px low. */
+.expense-detail .amount-hero__amount {
+  line-height: 1.1;
+}
+
 .detail-list {
   margin: 0 0 var(--space-6);
   padding: 0 var(--space-4);

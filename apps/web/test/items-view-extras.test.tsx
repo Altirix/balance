@@ -43,17 +43,19 @@ describe('Assign items: changing items and the extras', () => {
   it('puts a tax rate on some items, and a tax and tip on top go over the amount', async () => {
     const user = await twoItems();
     await addExtra('tax', '', user);
-    const rate = screen.getByLabelText(it_.rate(it_.extras.tax));
+    const rate = screen.getByLabelText(it_.rateLabel);
     await user.click(screen.getByRole('button', { name: it_.someItems }));
     await user.click(screen.getByRole('checkbox', { name: 'Salad' }));
-    await user.type(screen.getByLabelText(it_.rate(it_.extras.tax)), '20');
+    await user.type(screen.getByLabelText(it_.rateLabel), '20');
     expect(screen.getByLabelText(it_.amount(it_.extras.tax))).toHaveValue('2.00');
     expect(rate).not.toBeInTheDocument();
     // Ticking Pizza too works the amount out again from the rate.
     await user.click(screen.getByRole('checkbox', { name: 'Pizza' }));
     expect(screen.getByLabelText(it_.amount(it_.extras.tax))).toHaveValue('8.00');
 
+    await closeCharge(user);
     await addExtra('tip', '4.00', user);
+    await closeCharge(user);
     const taxRow = screen.getByRole('button', { name: /^Tax(?!,)/ });
     expect(taxRow).toHaveTextContent('20% on Pizza, Salad');
     expect(within(taxRow).getByText('8.00')).toBeVisible();
@@ -69,3 +71,9 @@ describe('Assign items: changing items and the extras', () => {
     expect(screen.queryByRole('button', { name: /^Discount/ })).toBeNull();
   });
 });
+
+/** Closes the open charge sheet with its Done. */
+async function closeCharge(user: ReturnType<typeof userEvent.setup>) {
+  const sheet = screen.getByRole('dialog', { name: it_.charge });
+  await user.click(within(sheet).getByRole('button', { name: en.common.done }));
+}
