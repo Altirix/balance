@@ -16,18 +16,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Format, lint, types, the module graph, and the built app. The unit tests run beside it.
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
-          fetch-depth: 2
 
       - uses: ./.github/actions/setup
-
-      - name: Install Chromium for browser tests
-        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
 
       - name: Format check
         run: pnpm format:check
@@ -59,9 +54,76 @@ jobs:
             exit 1
           fi
 
-      # A test that passes only on a retry is listed in the step summary as flaky.
-      - name: Unit tests with coverage
-        run: pnpm test:coverage --retry 2
+      - name: Build web app
+        run: pnpm --filter @balance/web build
+
+      - name: Bundle size
+        id: bundle-size
+        run: |
+          pnpm --filter @balance/web size
+          pnpm --filter @balance/tools-ci precache-size --dir "$GITHUB_WORKSPACE/apps/web/dist"
+
+      - name: Start chunk sources (when the bundle size check fails)
+        if: failure() && steps.bundle-size.outcome == 'failure'
+        run: |
+          pnpm --filter @balance/web exec vite build --sourcemap --outDir "$RUNNER_TEMP/web-map" --emptyOutDir
+          pnpm --filter @balance/tools-ci chunk-sources --dir "$RUNNER_TEMP/web-map/assets"
+
+      - name: Request audit
+        run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
+
+  # The unit tests in two halves on two runners, each with coverage, kept as Vitest blob reports.
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - name: Install Chromium for browser tests
+        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
+
+      # --retry 2: a test that passes only on a retry is listed as flaky by the coverage job.
+      - name: Unit tests with coverage, half ${{ matrix.shard }} of 2
+        run: pnpm vitest run --shard=${{ matrix.shard }}/2 --coverage --reporter=blob --retry 2
+
+      - name: Upload the blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-blob-${{ matrix.shard }}
+          path: .vitest/blob
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # Merges the two halves: one test report, the coverage thresholds, and the coverage reports.
+  coverage:
+    needs: unit
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
+          fetch-depth: 2
+
+      - uses: ./.github/actions/setup
+
+      - name: Download the blob reports
+        uses: actions/download-artifact@v7
+        with:
+          pattern: unit-blob-*
+          path: .vitest/blob
+          merge-multiple: true
+
+      # Fails when a test failed in either half or the coverage is under the thresholds.
+      - name: Merge the unit test reports
+        run: pnpm vitest run --merge-reports --coverage
 
       - name: Coverage summary
         if: ${{ !cancelled() }}
@@ -86,24 +148,6 @@ jobs:
             test-results/flaky.json
           retention-days: 14
           if-no-files-found: ignore
-
-      - name: Build web app
-        run: pnpm --filter @balance/web build
-
-      - name: Bundle size
-        id: bundle-size
-        run: |
-          pnpm --filter @balance/web size
-          pnpm --filter @balance/tools-ci precache-size --dir "$GITHUB_WORKSPACE/apps/web/dist"
-
-      - name: Start chunk sources (when the bundle size check fails)
-        if: failure() && steps.bundle-size.outcome == 'failure'
-        run: |
-          pnpm --filter @balance/web exec vite build --sourcemap --outDir "$RUNNER_TEMP/web-map" --emptyOutDir
-          pnpm --filter @balance/tools-ci chunk-sources --dir "$RUNNER_TEMP/web-map/assets"
-
-      - name: Request audit
-        run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
 
   # Mutation testing of the money logic lines this pull request changes (stryker.config.mjs).
   # The whole of it runs before a release (release.yml).
