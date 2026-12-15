@@ -180,6 +180,7 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
             ownerType="settlement"
             ownerId={paymentId}
             draft
+            embedded
           />
         }
         onBack={() => setPicking(false)}
