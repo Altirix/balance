@@ -9,6 +9,7 @@ import {
 } from '@balance/core';
 import { t } from '../../i18n';
 import { memberName } from './members';
+import type { ExpenseCreatedPayload, Item } from '@balance/schema';
 
 export interface ExpenseRow {
   id: string;
@@ -155,5 +156,26 @@ export function categoryDisplay(
     label: t.categories.path(info.parent.name, info.name),
     topLabel: info.parent.name,
     subLabel: info.name,
+  };
+}
+
+/** The receipt list saved on an expense that is not split by items (shown on its detail). */
+export interface SavedItemList {
+  /** The lines, in receipt order. */
+  lines: Item[];
+  /** Discount, tax, service, and tip rows that are above 0. */
+  charges: Item[];
+}
+
+/**
+ * The saved list of an expense split another way than by items (a scanned receipt split
+ * equally), or null: an item split shows its lines through the split, and most expenses have
+ * no list.
+ */
+export function savedItemList(data: ExpenseCreatedPayload): SavedItemList | null {
+  if (data.split.method === 'item' || data.items.length === 0) return null;
+  return {
+    lines: data.items.filter((i) => i.kind === 'item'),
+    charges: data.items.filter((i) => i.kind !== 'item'),
   };
 }
