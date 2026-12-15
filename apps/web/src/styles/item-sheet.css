@@ -223,8 +223,9 @@
   accent-color: var(--color-primary);
 }
 
+/* The split card's rule: 10px above the tabs and 10px below them to the card's edge. */
 .charge-sheet__tabs {
-  padding: var(--space-1) 0;
+  padding: 10px 0 2px;
   border-top: 1px solid var(--color-border);
 }
 
