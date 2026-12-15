@@ -63,7 +63,7 @@ async function engineOf(
  * Makes sure the reader files are on the device (downloaded now when they are not). Null when
  * they are, `cancelled`, or the failure to show. Never throws.
  */
-export async function readerReady(
+async function readerReady(
   signal: AbortSignal,
   deps: StitchDeps,
   onDownload: (share: number) => void,

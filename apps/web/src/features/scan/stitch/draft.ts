@@ -58,7 +58,7 @@ export interface DeviceReviewInfo {
 }
 
 /** An on-device reading of the receipt, as the review takes it. */
-export interface DeviceDraft {
+interface DeviceDraft {
   draft: ScanDraft;
   warnings: ScanWarning[];
   info: DeviceReviewInfo;
@@ -267,7 +267,7 @@ interface PieceFrame {
   height: number;
 }
 
-export interface JoinedPieces {
+interface JoinedPieces {
   /** The joined page. Boxes only when every part has a size. */
   page: OcrPage;
   frames: PieceFrame[];
@@ -277,7 +277,7 @@ export interface JoinedPieces {
  * The lines of the parts as one page, in list order: each part's boxes are scaled to the width
  * of the first part and moved below the part before. With a part of no size, no line has a box.
  */
-export function joinPieces(parts: readonly { photo: number; ocr: OcrPage }[]): JoinedPieces {
+function joinPieces(parts: readonly { photo: number; ocr: OcrPage }[]): JoinedPieces {
   const sized =
     parts.length > 0 && parts.every((p) => (p.ocr.width ?? 0) > 0 && (p.ocr.height ?? 0) > 0);
   const width = sized ? (parts[0]?.ocr.width ?? 0) : 0;
@@ -326,7 +326,7 @@ function boxOnPart(box: NormBox, total: number, frames: readonly PieceFrame[]) {
 }
 
 /** The places of the joined page (all on page 0) given back to the parts. */
-export function placesOnParts(places: ScanPlaces, joined: JoinedPieces): ScanPlaces {
+function placesOnParts(places: ScanPlaces, joined: JoinedPieces): ScanPlaces {
   const total = joined.page.height ?? 0;
   const width = joined.page.width ?? 0;
   if (!(total > 0) || !(width > 0)) {

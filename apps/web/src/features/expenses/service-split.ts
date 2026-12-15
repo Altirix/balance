@@ -34,11 +34,6 @@ export function chooseServiceMember(memberId: string): ServiceSplit {
   return ServiceSplit.parse({ mode: 'member', member_id: memberId });
 }
 
-/** The member who pays the whole fee, or null for the other modes. */
-export function serviceMemberOf(rule: ServiceSplit): string | null {
-  return rule.mode === 'member' ? rule.member_id : null;
-}
-
 /** True when the fee goes to one member who is not in the group (an archived or removed one). */
 export function serviceSplitProblem(
   rule: ServiceSplit,

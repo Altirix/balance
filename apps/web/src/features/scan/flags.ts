@@ -42,8 +42,6 @@ export type LineFlag =
   /** The tax table does not add up, and moving the line to the group `code` fixes it. */
   | { reason: 'tax'; code: string };
 
-export type FlagReason = LineFlag['reason'];
-
 /** A line only one reader found and the form does not have: shown dashed, with Add. */
 export interface GhostLine {
   /** The compare row of the line, so Add takes it once. */

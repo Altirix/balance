@@ -135,7 +135,7 @@ export function chooseAll(result: CompareResult, side: CompareSide): MergeChoice
  * of their own, so a row takes the position of its device item through the alignment. Null when
  * the row has no device item or it has no position.
  */
-export function rowPosition(session: CompareSession, row: CompareRow): ItemPosition | null {
+function rowPosition(session: CompareSession, row: CompareRow): ItemPosition | null {
   if (row.aIndex === null || row.aIndex === undefined) return null;
   return session.device.places?.items[row.aIndex] ?? null;
 }
@@ -372,7 +372,7 @@ export function syncAfterEdit(
 }
 
 /** A mark of the review: one differing row and where the member stands on it. */
-export interface MarkInfo {
+interface MarkInfo {
   row: CompareRow;
   resolved: boolean;
   /** True when the member chose a side or dropped the line (not just a default or a hand edit). */

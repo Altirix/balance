@@ -151,7 +151,7 @@ export interface SplitContext {
   openReceipt?: boolean;
 }
 
-export type FieldKind = 'money' | 'percent' | 'weight';
+type FieldKind = 'money' | 'percent' | 'weight';
 
 export interface SplitBalance {
   /** `pending` when there is nothing to compare yet. */
@@ -162,7 +162,7 @@ export interface SplitBalance {
 }
 
 /** Why a receipt line name is not accepted, or null. */
-export function itemNameProblem(name: string): NameProblem | null {
+function itemNameProblem(name: string): NameProblem | null {
   return nameProblem(name, MAX_ITEM_LABEL_LENGTH);
 }
 
