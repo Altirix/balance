@@ -1,0 +1,86 @@
+import { receiptSplitInputs } from '@balance/core';
+import { newId } from '@balance/schema';
+import { newExpenseDraft, type ExpenseDraft } from '../expenses/expense-draft';
+import { amountToInputText } from '../expenses/format';
+import { draftFromSplit, type ItemLineDraft, type SplitDraft } from '../expenses/split-draft';
+import { evaluateReview, type ReviewContext, type ReviewLine, type ReviewState } from './review';
+
+/** A reading, handed to the expense form: the draft opens on Items with no one on the lines. */
+export interface ScanHandOff {
+  draft: ExpenseDraft;
+  /** Currency of the receipt, the currency of the expense. */
+  currency: string;
+  /** Total printed on the receipt in minor units, or null when none was read. */
+  printedTotal: number | null;
+  /**
+   * The review line each draft line came from, by `ItemLineDraft.id`, so the reader's flags of a
+   * line follow it into the form. A line made from no single review line has no entry.
+   */
+  lineKeys: Record<string, string>;
+}
+
+/**
+ * The expense form's draft of a reading (Scan into Items): the title, date, category and payer of
+ * the review, and its lines on the Items split with no one on them. When every field of the review
+ * reads, core makes the lines exactly as a save would (coupons, quantities, tax codes, service);
+ * otherwise each line keeps its text, so the person fixes it in the form.
+ */
+export function scanDraftOf(state: ReviewState, ctx: ReviewContext): ScanHandOff {
+  const evaluation = evaluateReview(state, ctx);
+  const base = newExpenseDraft({ date: state.date, payerId: state.payerId, participantIds: [] });
+  const { draft: receipt, check } = evaluation;
+  const fromCore = receipt !== null && check !== null;
+  const split: SplitDraft = fromCore
+    ? draftFromSplit(
+        { method: 'item', inputs: receiptSplitInputs(receipt) },
+        state.currency,
+        Object.fromEntries(receipt.lines.map((l) => [l.item_id, l.name])),
+      )
+    : { ...base.split, method: 'item', included: [], items: textItems(state) };
+  return {
+    draft: {
+      ...base,
+      amount: fromCore ? amountToInputText(check.computed, state.currency) : '',
+      title: state.title,
+      categoryId: state.categoryId,
+      categoryTouched: state.categoryTouched,
+      payers: state.payers,
+      split,
+    },
+    currency: state.currency,
+    printedTotal: fromCore ? receipt.statedTotal : null,
+    lineKeys: lineKeysOf(state.lines, split.items.lines),
+  };
+}
+
+/** The Items of a review whose fields do not all read: each line and amount as typed. */
+function textItems(state: ReviewState): SplitDraft['items'] {
+  return {
+    lines: state.lines.map((line) => ({
+      id: newId(),
+      name: line.name,
+      price: line.kind === 'discount' && line.price !== '' ? `-${line.price}` : line.price,
+      assignees: [],
+      ...(line.taxCode === '' ? {} : { taxCode: line.taxCode }),
+    })),
+    discount: '',
+    tax: state.tax,
+    taxIncluded: state.taxIncluded,
+    tip: state.tip,
+    service: state.service,
+    serviceSplit: state.serviceSplit,
+  };
+}
+
+/**
+ * Pairs the draft lines with the review lines in order. Core folds discount lines into the
+ * receipt discount, so the pairing holds only while both lists are as long; else it is empty.
+ */
+function lineKeysOf(
+  review: readonly ReviewLine[],
+  lines: readonly ItemLineDraft[],
+): Record<string, string> {
+  const items = review.length === lines.length ? review : review.filter((l) => l.kind === 'item');
+  if (items.length !== lines.length) return {};
+  return Object.fromEntries(lines.map((line, i) => [line.id, (items[i] as ReviewLine).key]));
+}
