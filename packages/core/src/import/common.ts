@@ -4,7 +4,6 @@ import {
   DeviceId,
   GroupId,
   MAX_MEMBER_NAME_LENGTH,
-  MAX_TITLE_LENGTH,
   MemberId,
   Sha256Hex,
   Timestamp,
@@ -13,7 +12,6 @@ import {
 } from '@balance/schema';
 import { compareMemberIds } from '../money/allocate';
 import { isCurrencyCode } from '../money/currency';
-import { convertMinor } from '../fx';
 import { computeShares } from '../split/compute';
 import type { PlanIssues } from './events';
 import { issue, type BlockerCode, type ImportIssue } from './issues';
@@ -38,7 +36,7 @@ function cutText(text: string, max: number): string {
 }
 
 /** Display text through the schema `label` rule, shortened when too long; null when unusable. */
-function cleanLabel(raw: string, max: number): { text: string; shortened: boolean } | null {
+export function cleanLabel(raw: string, max: number): { text: string; shortened: boolean } | null {
   const trimmed = raw.trim();
   const short = cutText(trimmed, max);
   const parsed = label(max).safeParse(short);
@@ -95,7 +93,7 @@ export function chooseSplit(
 }
 
 /** Wording of the mapping issues: Splitwise maps member columns, other sources members. */
-type MemberNoun = 'column' | 'member';
+export type MemberNoun = 'column' | 'member';
 
 /** The state of a mapping walk: issues so far, and the names and members already taken. */
 interface MappingWalk {
@@ -248,80 +246,6 @@ export function startPlan(
     );
   }
   return { out, batchId };
-}
-
-/** True when a foreign amount converts to less than one base minor unit (a settlement needs 1). */
-export function belowOneMinorUnit(
-  amount: number,
-  rate: string | undefined,
-  currency: string,
-  base: string,
-): boolean {
-  if (currency === base || rate === undefined) return false;
-  try {
-    return convertMinor(amount, rate, currency, base) < 1;
-  } catch {
-    return false;
-  }
-}
-
-/** Where a row title comes from, for the warnings when it is replaced or shortened. */
-interface TitleSource {
-  readonly raw: string;
-  /** What the file calls the field: `description` (Splitwise) or `purpose` (Settle Up). */
-  readonly field: string;
-  readonly fallback: string;
-  readonly line: number;
-  /** The column of the field; no replaced warning without one. */
-  readonly column: number | null;
-}
-
-/** The title of an expense row, with a warning when the source text was replaced or shortened. */
-export function rowTitle(source: TitleSource, out: PlanIssues): string {
-  const { field, line, column } = source;
-  const title = cleanLabel(source.raw, MAX_TITLE_LENGTH);
-  if (title === null && column !== null) {
-    out.warnings.push(
-      issue(
-        'TITLE_REPLACED',
-        `A ${field} could not be used as a title and was replaced`,
-        line,
-        column,
-      ),
-    );
-  } else if (title?.shortened === true) {
-    out.warnings.push(
-      issue('TITLE_SHORTENED', `A ${field} was shortened to the title length limit`, line, column),
-    );
-  }
-  return title?.text ?? source.fallback;
-}
-
-/** A skipped member must have no amounts in a planned row. */
-export function skippedMemberBlockers(
-  members: readonly PlannedMember[],
-  item: { readonly row: { readonly line: number }; readonly delta: readonly number[] } & {
-    readonly expense?: { readonly paid: readonly number[]; readonly owed: readonly number[] };
-  },
-  out: PlanIssues,
-  noun: MemberNoun = 'member',
-): void {
-  item.delta.forEach((d, i) => {
-    const touched =
-      d !== 0 || (item.expense?.paid[i] ?? 0) !== 0 || (item.expense?.owed[i] ?? 0) !== 0;
-    if (touched && members[i]?.action === 'skip') {
-      out.blockers.push(
-        issue(
-          'SKIPPED_MEMBER_HAS_AMOUNTS',
-          noun === 'column'
-            ? 'A skipped member column has amounts'
-            : 'A skipped member has amounts',
-          item.row.line,
-          members[i]?.column ?? null,
-        ),
-      );
-    }
-  });
 }
 
 /** What the balance table of one currency compares. */

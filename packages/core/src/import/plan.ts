@@ -2,17 +2,8 @@ import type { ClientEvent } from '@balance/schema';
 import { SAME_CURRENCY_RATE } from '../fx';
 import { normalizeRate } from '../fx';
 import { splitwiseCategoryEntityId } from './categories';
-import {
-  belowOneMinorUnit,
-  currencyCheck,
-  hasOwn,
-  normalName,
-  planMembers,
-  rowTitle,
-  skippedMemberBlockers,
-  startPlan,
-} from './common';
-import { addTo, finishPlan, type BuiltRow, type PlanIssues } from './events';
+import { currencyCheck, hasOwn, normalName, planMembers, startPlan } from './common';
+import { finishPlan, type PlanIssues } from './events';
 import {
   issue,
   type BlockerCode,
@@ -21,6 +12,13 @@ import {
   type WarningCode,
 } from './issues';
 import { rebuildExpense, rebuildTransfer } from './rebuild';
+import {
+  planRows,
+  type PlannedRows,
+  type RowShape,
+  type RowSource,
+  type SourceTexts,
+} from './rows';
 import type { SplitwiseFile, SplitwiseRow } from './splitwise';
 
 export { IMPORT_EVENT_SCHEMA_VERSION } from './events';
@@ -233,117 +231,26 @@ function splitwiseRates(
   return rates;
 }
 
-interface RowContext {
-  readonly file: SplitwiseFile;
-  readonly options: SplitwiseImportOptions;
-  readonly rates: ReadonlyMap<string, string>;
-  readonly out: PlanIssues;
-}
+/** What Splitwise calls things in its row warnings. */
+const SPLITWISE_TEXTS: SourceTexts = {
+  noun: 'column',
+  field: 'description',
+  fallback: IMPORT_FALLBACK_TITLE,
+  notBetweenTwo: 'A payment row is not between two members; it is imported as an expense',
+  amountDiffers: 'A payment cost differs from its member amounts; the member amounts are used',
+  linesAdjusted: {
+    code: 'AMOUNT_ADJUSTED',
+    text: 'A row cost is smaller than its member amounts; the expense amount was raised to match them',
+  },
+};
 
-type Built = BuiltRow<SplitwiseRow>;
-
-/** A clean payment row as a payment. Null when it is imported as an expense (with a warning). */
-function paymentBuilt(ctx: RowContext, row: SplitwiseRow): Built | null {
+/** A Splitwise row: lines rebuilt from its nets, and a transfer for a payment row. */
+function splitwiseShape(row: SplitwiseRow): RowShape {
+  const rebuilt = rebuildExpense(row.cost, row.nets);
+  const expense = rebuilt.kind === 'none' ? rebuilt.reason : rebuilt;
+  if (row.kind !== 'payment') return { expense };
   const t = rebuildTransfer(row.nets);
-  if (t === null) {
-    ctx.out.warnings.push(
-      issue(
-        'PAYMENT_AS_EXPENSE',
-        'A payment row is not between two members; it is imported as an expense',
-        row.line,
-      ),
-    );
-    return null;
-  }
-  const base = ctx.options.baseCurrency;
-  if (belowOneMinorUnit(t.amount, ctx.rates.get(row.currency), row.currency, base)) {
-    ctx.out.warnings.push(
-      issue(
-        'PAYMENT_TOO_SMALL',
-        'A payment is worth less than one minor unit at the given rate; it is imported as an expense',
-        row.line,
-      ),
-    );
-    return null;
-  }
-  if (Math.abs(row.cost) !== t.amount) {
-    ctx.out.warnings.push(
-      issue(
-        'PAYMENT_AMOUNT_DIFFERS',
-        'A payment cost differs from its member amounts; the member amounts are used',
-        row.line,
-      ),
-    );
-  }
-  const delta = new Array<number>(ctx.file.members.length).fill(0);
-  delta[t.from] = t.amount;
-  delta[t.to] = -t.amount;
-  return { row, entityId: ctx.options.nextId(), delta, transfer: t };
-}
-
-/** An expense row rebuilt from its nets, or the reason it is skipped. */
-function expenseBuilt(ctx: RowContext, row: SplitwiseRow): Built | SkipReason {
-  const r = rebuildExpense(row.cost, row.nets);
-  if (r.kind === 'none') return r.reason;
-  if (r.adjusted) {
-    ctx.out.warnings.push(
-      issue(
-        'AMOUNT_ADJUSTED',
-        'A row cost is smaller than its member amounts; the expense amount was raised to match them',
-        row.line,
-      ),
-    );
-  }
-  const title = rowTitle(
-    {
-      raw: row.description,
-      field: 'description',
-      fallback: IMPORT_FALLBACK_TITLE,
-      line: row.line,
-      column: 2,
-    },
-    ctx.out,
-  );
-  const delta = r.paid.map((p, i) => p - (r.owed[i] as number));
-  return {
-    row,
-    entityId: ctx.options.nextId(),
-    delta,
-    expense: { amount: r.amount, paid: r.paid, owed: r.owed, title },
-  };
-}
-
-/** The rows of a plan, with the column sums of the file and the balances they import. */
-interface SplitwiseRows {
-  readonly built: Built[];
-  readonly skipped: SkippedRow[];
-  readonly columnSums: Map<string, bigint[]>;
-  readonly imported: Map<string, bigint[]>;
-  readonly rowCounts: Map<string, number>;
-}
-
-function planSplitwiseRows(ctx: RowContext, members: readonly PlannedMember[]): SplitwiseRows {
-  const out: SplitwiseRows = {
-    built: [],
-    skipped: [],
-    columnSums: new Map(),
-    imported: new Map(),
-    rowCounts: new Map(),
-  };
-  for (const row of ctx.file.rows) {
-    addTo(out.columnSums, row.currency, row.nets);
-    out.rowCounts.set(row.currency, (out.rowCounts.get(row.currency) ?? 0) + 1);
-    const payment = row.kind === 'payment' ? paymentBuilt(ctx, row) : null;
-    const item = payment ?? expenseBuilt(ctx, row);
-    if (typeof item === 'string') {
-      out.skipped.push({ line: row.line, reason: item });
-      continue;
-    }
-    skippedMemberBlockers(members, item, ctx.out, 'column');
-    addTo(out.imported, row.currency, item.delta);
-    out.built.push(item);
-  }
-  return out;
+  return { expense, transfer: t && { ...t, adjusted: Math.abs(row.cost) !== t.amount } };
 }
 
 /**
@@ -354,7 +261,7 @@ function splitwiseCurrencyChecks(
   file: SplitwiseFile,
   members: readonly PlannedMember[],
   rates: ReadonlyMap<string, string>,
-  rows: SplitwiseRows,
+  rows: PlannedRows<SplitwiseRow>,
   out: PlanIssues,
   base: string,
 ): CurrencyCheck[] {
@@ -373,7 +280,7 @@ function splitwiseCurrencyChecks(
         base,
         rate: rates.get(code) ?? null,
         rowCount: rows.rowCounts.get(code) ?? 0,
-        columns: rows.columnSums.get(code),
+        columns: rows.expected.get(code),
         imported: rows.imported.get(code),
         total,
       },
@@ -409,7 +316,17 @@ export function planSplitwiseImport(
   const members = planMembers(file.members, options, out, 'column');
 
   const rates = splitwiseRates(file, options, out);
-  const rows = planSplitwiseRows({ file, options, rates, out }, members);
+  const source: RowSource<SplitwiseRow> = {
+    ...SPLITWISE_TEXTS,
+    width: file.members.length,
+    titleColumn: 2,
+    adjustedColumn: null,
+    read: splitwiseShape,
+    nets: (row) => row.nets,
+    title: (row) => row.description,
+    rateOf: (row) => rates.get(row.currency),
+  };
+  const rows = planRows(file.rows, source, members, options, out);
   const currencies = splitwiseCurrencyChecks(file, members, rates, rows, out, options.baseCurrency);
   return finishPlan({
     source: 'splitwise',

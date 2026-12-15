@@ -52,22 +52,6 @@ export interface BuiltRow<R extends SourceRow> {
   readonly transfer?: { readonly from: number; readonly to: number; readonly amount: number };
 }
 
-/** Adds `values` to the sums of `currency`, one sum for each member index. */
-export function addTo(
-  map: Map<string, bigint[]>,
-  currency: string,
-  values: readonly (number | bigint)[],
-): void {
-  let sums = map.get(currency);
-  if (sums === undefined) {
-    sums = values.map(() => 0n);
-    map.set(currency, sums);
-  }
-  values.forEach((v, i) => {
-    sums[i] = (sums[i] as bigint) + BigInt(v);
-  });
-}
-
 /** Collects the events of a plan, each checked against the event schema. */
 class EventSink {
   readonly events: ClientEvent[] = [];

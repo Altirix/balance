@@ -1,9 +1,8 @@
 import { IsoDate, MAX_MEMBERS_PER_GROUP } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../../money/currency';
 import { CSV_LIMITS, parseCsv, type CsvLimits, type CsvRecord } from '../csv';
-import { parseDecimalMinor } from '../decimal';
 import { issue, type FileIssueCode, type ImportIssue, type RowIssueCode } from '../issues';
-import { decodeInput, isBlank, readCsvFile, readRows, rowError } from '../records';
+import { decodeInput, isBlank, readAmount, readCsvFile, readRows, rowError } from '../records';
 import type { SplitwiseMember } from '../splitwise';
 
 /**
@@ -147,15 +146,6 @@ export function readSettleUpHeader(cells: readonly string[]): SettleUpHeader {
   return { ok: true, columns, ignored };
 }
 
-const AMOUNT_MESSAGES: Record<
-  'AMOUNT_INVALID' | 'AMOUNT_TOO_PRECISE' | 'AMOUNT_TOO_LARGE',
-  string
-> = {
-  AMOUNT_INVALID: 'An amount is not a plain decimal number',
-  AMOUNT_TOO_PRECISE: 'An amount has more decimals than its currency',
-  AMOUNT_TOO_LARGE: 'An amount is larger than the money limit',
-};
-
 /**
  * Date of a "Date & time" cell. Accepted: `YYYY-MM-DD`, `YYYY-MM-DD HH:mm`, `YYYY-MM-DD HH:mm:ss`,
  * and ISO forms with `T`, fractions of a second, and `Z` or an offset. The date part is kept as
@@ -228,11 +218,7 @@ function namesOf(r: Reader, column: 'whoPaid' | 'forWhom'): string[] {
 
 function amountsOf(r: Reader, column: 'amount' | 'splitAmounts', exponent: number): number[] {
   const at = r.columns[column] as number;
-  return listOf(cellOf(r, column)).map((item) => {
-    const result = parseDecimalMinor(item, exponent);
-    if (!result.ok) rowError(result.problem, AMOUNT_MESSAGES[result.problem], r.record.line, at);
-    return result.value;
-  });
+  return listOf(cellOf(r, column)).map((item) => readAmount(item, exponent, r.record.line, at));
 }
 
 function signOf(values: readonly number[]): number {

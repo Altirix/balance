@@ -1,4 +1,5 @@
 import { MAX_IMPORT_ROW_ERRORS } from '@balance/schema';
+import { parseDecimalMinor } from './decimal';
 import { decodeUtf8, parseCsv, type CsvLimits, type CsvRecord } from './csv';
 import { issue, type FileIssueCode, type ImportIssue, type RowIssueCode } from './issues';
 
@@ -22,6 +23,22 @@ export function rowError(
   column: number | null,
 ): never {
   throw new RowStop(issue(code, message, line, column));
+}
+
+const AMOUNT_MESSAGES: Record<
+  'AMOUNT_INVALID' | 'AMOUNT_TOO_PRECISE' | 'AMOUNT_TOO_LARGE',
+  string
+> = {
+  AMOUNT_INVALID: 'An amount is not a plain decimal number',
+  AMOUNT_TOO_PRECISE: 'An amount has more decimals than its currency',
+  AMOUNT_TOO_LARGE: 'An amount is larger than the money limit',
+};
+
+/** An amount cell in minor units; a row error when it is not a usable amount. */
+export function readAmount(cell: string, exponent: number, line: number, column: number): number {
+  const result = parseDecimalMinor(cell, exponent);
+  if (!result.ok) rowError(result.problem, AMOUNT_MESSAGES[result.problem], line, column);
+  return result.value;
 }
 
 export function isBlank(record: CsvRecord): boolean {
