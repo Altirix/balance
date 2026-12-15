@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { formatPlannedDate, keepGroup, usePlannedDeletion } from './planned-date';
+import { FieldError } from '../../components/Notice';
 
 const s = t.groupDelete.retention;
 
@@ -39,11 +40,7 @@ export function RetentionBanner() {
       >
         {busy ? s.keeping : s.keep}
       </button>
-      {error ? (
-        <p role="alert" className="field__error">
-          {s.failed}
-        </p>
-      ) : null}
+      <FieldError>{error && s.failed}</FieldError>
     </div>
   );
 }

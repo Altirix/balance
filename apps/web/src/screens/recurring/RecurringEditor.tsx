@@ -39,9 +39,10 @@ import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { DetailsCard } from '../expenses/DetailsCard';
 import { FIELD_IDS } from '../expenses/expense-form-model';
-import { MoneyField, Notice } from '../expenses/fields';
+import { MoneyField } from '../expenses/fields';
 import { shownAmountMessage, splitProblem, titleMessage } from '../expenses/messages';
 import { PayersCard } from '../expenses/PayersCard';
+import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 
 const NO_ABSENT: ReadonlyMap<string, string | null> = new Map();
@@ -221,16 +222,12 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
         <RunPreview payload={evaluation.payload} bill={bill} state={state} today={today} />
 
-        {attempted && !evaluation.valid ? (
-          <Notice tone="error" role="alert">
-            {f.fixErrors}
-          </Notice>
-        ) : null}
-        {failed ? (
-          <Notice tone="error" role="alert">
-            {failed}
-          </Notice>
-        ) : null}
+        <Notice tone="error" role="alert">
+          {attempted && !evaluation.valid && f.fixErrors}
+        </Notice>
+        <Notice tone="error" role="alert">
+          {failed}
+        </Notice>
 
         <button type="submit" className="button button--block" disabled={busy}>
           {busy ? t.common.saving : f.save}

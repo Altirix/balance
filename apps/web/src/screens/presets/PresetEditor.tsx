@@ -38,8 +38,8 @@ import { PageHeader } from '../../components/PageHeader';
 import { TextRow } from '../expenses/DetailsCard';
 import { FIELD_IDS } from '../expenses/expense-form-model';
 import { splitProblem } from '../expenses/messages';
-import { Notice } from '../expenses/fields';
 import { SplitPanel } from '../expenses/SplitPanel';
+import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 
 /** A preset is Equal (saved as one share each) or Shares (D50). */
@@ -209,16 +209,12 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
           onChange={setSplit}
         />
 
-        {attempted && !valid ? (
-          <Notice tone="error" role="alert">
-            {f.fixErrors}
-          </Notice>
-        ) : null}
-        {failed ? (
-          <Notice tone="error" role="alert">
-            {failed}
-          </Notice>
-        ) : null}
+        <Notice tone="error" role="alert">
+          {attempted && !valid && f.fixErrors}
+        </Notice>
+        <Notice tone="error" role="alert">
+          {failed}
+        </Notice>
 
         <button type="submit" className="button button--block" disabled={busy}>
           {busy ? t.common.saving : t.common.savePreset}

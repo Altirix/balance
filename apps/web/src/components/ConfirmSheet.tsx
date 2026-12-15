@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { BottomSheet } from './BottomSheet';
 import { useModal } from './useModal';
 import '../styles/delete-sheet.css';
+import { Notice } from './Notice';
 
 interface ConfirmSheetProps {
   title: string;
@@ -76,11 +77,9 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
       <div id={`${uid}-body`} className="delete-sheet__body">
         {props.children}
       </div>
-      {failed ? (
-        <p role="alert" className="notice notice--error">
-          {props.failed}
-        </p>
-      ) : null}
+      <Notice tone="error" role="alert">
+        {failed && props.failed}
+      </Notice>
       <button
         type="button"
         className="button button--block button--danger delete-sheet__yes"

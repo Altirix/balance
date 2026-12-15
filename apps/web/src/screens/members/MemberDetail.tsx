@@ -22,6 +22,7 @@ import { formatShortDate } from '../../group/format';
 import { saveMember } from '../../group/queue';
 import { t } from '../../i18n';
 import { DateRow, TextRow } from '../expenses/DetailsCard';
+import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 import { AccountSection } from './AccountSection';
 import { checkMemberName, rosterMessage, statusText } from './parts';
@@ -289,11 +290,9 @@ function RestoreCard({ ctx, member, onDone }: StepProps) {
           </li>
         </Rows>
       </div>
-      {failed ? (
-        <p role="alert" className="notice notice--error">
-          {a.restoreFailed}
-        </p>
-      ) : null}
+      <Notice tone="error" role="alert">
+        {failed && a.restoreFailed}
+      </Notice>
     </>
   );
 }

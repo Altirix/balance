@@ -17,8 +17,8 @@ import { absentLine } from './absent';
 import { AddChips } from './AddChips';
 import { FIELD_IDS } from './expense-form-model';
 import { percentText, sharesOf, sharesText, totalShares } from './split-card-model';
-import { Notice } from './fields';
 import { AddRow, Card, Tabs } from '../../components/Card';
+import { Notice } from '../../components/Notice';
 
 interface SplitPanelProps {
   split: SplitDraft;

@@ -9,7 +9,6 @@ import { formatWithBase } from '../../features/currency/format';
 import { inactiveOnDate, memberName } from '../../features/expenses/members';
 import { joinNames } from '../../group/format';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { Notice } from './fields';
 import { NotFound } from './NotFound';
 import { RESTORE_LIST } from './list-model';
 import { PhotoSection } from '../attachments/PhotoSection';
@@ -21,6 +20,7 @@ import {
   MoneyRows,
   RefundList,
 } from './ExpenseDetailParts';
+import { Notice } from '../../components/Notice';
 
 /**
  * Expense detail (board ExpenseDetail): header "Expense" with the edit pencil, the title and the

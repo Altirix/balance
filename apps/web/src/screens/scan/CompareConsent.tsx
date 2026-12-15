@@ -1,7 +1,7 @@
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { Notice } from '../expenses/fields';
 import { PrivacyHint } from './PrivacyHint';
+import { Notice } from '../../components/Notice';
 
 interface CompareConsentProps {
   /** Photos that will be sent (already cut to what the server takes). */

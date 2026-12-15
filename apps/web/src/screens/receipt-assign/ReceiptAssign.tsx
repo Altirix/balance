@@ -19,12 +19,13 @@ import {
   statusText,
   type ItemInputs,
 } from '../../features/receipt-assign/model';
-import { Avatar, Notice } from '../expenses/fields';
+import { Avatar } from '../expenses/fields';
 import { LineRow } from './LineRow';
 import { storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 import { Totals } from './Totals';
 import { UpLink } from '../../components/UpLink';
+import { Notice } from '../../components/Notice';
 
 /** Event types that change the lines or the receipt as a whole (not a tap, not a rate check). */
 const EDIT_TYPES: ReadonlySet<string> = new Set([
@@ -136,11 +137,9 @@ function AssignNotices({ status, edited, onEditedOk, failed, tooLarge }: AssignN
           </button>
         </div>
       ) : null}
-      {failed ? (
-        <Notice tone="error" role="alert">
-          {tooLarge ? s.tooLarge : s.tapFailed}
-        </Notice>
-      ) : null}
+      <Notice tone="error" role="alert">
+        {failed && (tooLarge ? s.tooLarge : s.tapFailed)}
+      </Notice>
     </>
   );
 }

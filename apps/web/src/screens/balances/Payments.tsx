@@ -11,6 +11,7 @@ import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { AmountField, amountError, type GroupView } from './shared';
+import { FieldError } from '../../components/Notice';
 
 /** Payments on the home screen before the "All payments" link. */
 const RECENT_PAYMENTS = 3;
@@ -215,11 +216,7 @@ function PaymentBody({ g, payment, back }: { g: GroupView; payment: PaymentItem;
           </div>
         </div>
       ) : null}
-      {failed ? (
-        <p role="alert" className="field__error">
-          {c.changeNotSaved}
-        </p>
-      ) : null}
+      <FieldError>{failed && c.changeNotSaved}</FieldError>
     </div>
   );
 }

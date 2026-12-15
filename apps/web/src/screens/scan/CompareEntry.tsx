@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { t } from '../../i18n';
-import { Notice } from '../expenses/fields';
+import { Notice } from '../../components/Notice';
 
 interface CompareEntryProps {
   /** Which reading the member would add: the server's, or the one on this device. */

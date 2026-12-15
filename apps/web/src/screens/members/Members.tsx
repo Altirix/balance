@@ -30,6 +30,7 @@ import { MemberDetail } from './MemberDetail';
 import { checkMemberName, DateField, NameField, statusText } from './parts';
 import { SecurityLog } from './SecurityLog';
 import { EmptyState } from '../../components/EmptyState';
+import { FieldError, Notice } from '../../components/Notice';
 
 type View =
   | { kind: 'list' }
@@ -382,16 +383,10 @@ function AddMemberForm({
         value={moveIn}
         onChange={setMoveIn}
       />
-      {atLimit ? (
-        <p role="alert" className="field__error">
-          {m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}
-        </p>
-      ) : null}
-      {failed ? (
-        <p role="alert" className="notice notice--error">
-          {m.add.errorFailed}
-        </p>
-      ) : null}
+      <FieldError>{atLimit && m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}</FieldError>
+      <Notice tone="error" role="alert">
+        {failed && m.add.errorFailed}
+      </Notice>
       <div className="button-row">
         <button type="submit" className="button" disabled={busy || atLimit}>
           {busy ? t.common.saving : m.add.submit}

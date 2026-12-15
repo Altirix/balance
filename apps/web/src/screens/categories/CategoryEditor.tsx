@@ -31,6 +31,7 @@ import { CategoryChooser } from './CategoryChooser';
 import { ButtonRow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
 import { nameErrorOf } from './name-error';
+import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 
 /** What the editor edits: a new category (inside `parentId` when set), or one of the group's. */
@@ -143,11 +144,9 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
         />
       </RowCard>
 
-      {failed ? (
-        <p role="alert" className="notice notice--error cat-editor__failed">
-          {t.common.changeNotSaved}
-        </p>
-      ) : null}
+      <Notice tone="error" role="alert" className="cat-editor__failed">
+        {failed && t.common.changeNotSaved}
+      </Notice>
       {own !== null && confirm ? (
         <DeleteConfirm
           state={state}

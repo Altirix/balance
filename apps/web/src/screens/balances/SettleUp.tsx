@@ -29,6 +29,7 @@ import { photoItems, usePhotoFile, type Item } from '../attachments/usePhotoFile
 import { MoneyField } from '../expenses/fields';
 import { RateSection } from '../expenses/RateSection';
 import { usePaymentForm, useGroupView, type GroupView, type PaymentForm } from './shared';
+import { FieldError } from '../../components/Notice';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
 import '../../styles/delete-sheet.css';
@@ -146,11 +147,12 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
           <PairHead g={g} pair={pair} />
           <AmountBlock form={form} view={view} suggested={suggested} />
           <RateSection {...form.rateProps} />
-          {form.attempted && form.rateBlocked && amount.minor !== null ? (
-            <p role="alert" className="field__error">
-              {t.currency.settle.needsRate}
-            </p>
-          ) : null}
+          <FieldError>
+            {form.attempted &&
+              form.rateBlocked &&
+              amount.minor !== null &&
+              t.currency.settle.needsRate}
+          </FieldError>
           <Preview form={form} view={view} pair={pair} />
           <PickedPhotos g={g} ownerId={paymentId} />
           {form.confirming && preview?.over && form.baseMinor !== null && amount.minor !== null ? (
@@ -665,11 +667,7 @@ function SettlePick(props: SettlePickProps) {
         ))}
       </div>
       <p className="field__hint">{s.pickOtherHint}</p>
-      {picked.from === picked.to ? (
-        <p role="alert" className="field__error">
-          {s.sameMember}
-        </p>
-      ) : null}
+      <FieldError>{picked.from === picked.to && s.sameMember}</FieldError>
       <WithPayment form={props.form} photos={props.photos} />
       <div className="form-actions">
         <button

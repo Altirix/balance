@@ -11,6 +11,7 @@ import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
+import { Notice } from '../../components/Notice';
 
 /** The day each delete happened, from the log or the outbox, in the group time zone. */
 function useDeletedDays(
@@ -97,11 +98,9 @@ export function DeletedList({
           </li>
         ))}
       </ul>
-      {failed ? (
-        <p role="alert" className="notice notice--error cat-page__notice">
-          {p.restoreFailed}
-        </p>
-      ) : null}
+      <Notice tone="error" role="alert" className="cat-page__notice">
+        {failed && p.restoreFailed}
+      </Notice>
       <p className="cat-page__hint">{p.deletedHint}</p>
     </section>
   );

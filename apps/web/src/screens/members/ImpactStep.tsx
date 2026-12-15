@@ -15,6 +15,7 @@ import { formatShortDate } from '../../group/format';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { rosterMessage } from './parts';
+import { Notice } from '../../components/Notice';
 
 interface ImpactStepProps {
   ctx: ExpenseScreenContext;
@@ -133,11 +134,9 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
         </>
       )}
 
-      {failed ? (
-        <p role="alert" className="notice notice--error">
-          {failed}
-        </p>
-      ) : null}
+      <Notice tone="error" role="alert">
+        {failed}
+      </Notice>
       <div className="button-row">
         <button type="button" className="button" disabled={busy} onClick={() => void save()}>
           {busy ? t.common.saving : i.confirm}

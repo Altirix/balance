@@ -12,8 +12,8 @@ import { PageHeader } from '../../components/PageHeader';
 import { chooseAll, mergedDraft, type CompareSession } from '../../features/scan/compare';
 import { formatAmount } from '../../features/expenses/format';
 import { t } from '../../i18n';
-import { Notice } from '../expenses/fields';
 import { ReadingText, TotalsTable } from './CompareParts';
+import { Notice } from '../../components/Notice';
 
 interface CompareViewProps {
   session: CompareSession;

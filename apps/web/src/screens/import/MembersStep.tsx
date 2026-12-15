@@ -3,6 +3,7 @@ import { columnIsEmpty, duplicateColumns, type ImportFile } from '../../features
 import { Card, Rows, SelectRow } from '../../components/Card';
 import { t } from '../../i18n';
 import { StepTitle } from './StepHeading';
+import { FieldError } from '../../components/Notice';
 
 const s = t.splitwise.members;
 
@@ -73,11 +74,7 @@ export function MembersStep({ file, mapping, existing, onChange }: Props) {
           })}
         </Rows>
       </Card>
-      {twice.size > 0 ? (
-        <p role="alert" className="field__error">
-          {s.twice}
-        </p>
-      ) : null}
+      <FieldError>{twice.size > 0 && s.twice}</FieldError>
       <p className="field__hint">{s.about}</p>
     </>
   );

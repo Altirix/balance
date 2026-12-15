@@ -10,7 +10,8 @@ import {
   type OfferedCode,
 } from '../../features/account/account';
 import { t } from '../../i18n';
-import { Problem, problemText, useCopy } from './parts';
+import { problemText, useCopy } from './parts';
+import { Notice } from '../../components/Notice';
 
 interface ShowCodeProps {
   /** Offers a new code: a pairing code (signed in) or a device code (signed out). */
@@ -59,7 +60,9 @@ export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeP
   const waiting = offered?.wait !== undefined && left > 0;
   return (
     <>
-      <Problem text={problem} />
+      <Notice tone="error" role="alert">
+        {problem}
+      </Notice>
       {offered === null ? null : (
         <Card id="code-title" title={title} className="account-code">
           {left > 0 ? <QrCode value={offered.link} label={d.qrLabel} /> : null}
@@ -326,7 +329,9 @@ export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
         </Rows>
       </Card>
       <p className="field__hint">{a.check}</p>
-      <Problem text={error} />
+      <Notice tone="error" role="alert">
+        {error}
+      </Notice>
       <div className="account__foot">
         <button
           type="button"

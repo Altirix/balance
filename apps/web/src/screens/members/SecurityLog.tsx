@@ -3,6 +3,7 @@ import type { SecurityLogResponse } from '@balance/schema';
 import type { GroupRow } from '../../db/schema';
 import { readSecurityLog } from '../../features/account/links';
 import { t } from '../../i18n';
+import { Notice } from '../../components/Notice';
 
 interface SecurityLogProps {
   group: GroupRow;
@@ -38,11 +39,9 @@ export function SecurityLog({ group, names }: SecurityLogProps) {
   return (
     <section aria-labelledby="security-log-title" className="stack">
       <h2 id="security-log-title">{l.heading}</h2>
-      {failed ? (
-        <p role="alert" className="notice notice--error">
-          {l.failed}
-        </p>
-      ) : null}
+      <Notice tone="error" role="alert">
+        {failed && l.failed}
+      </Notice>
       {entries === null ? (
         <button
           type="button"

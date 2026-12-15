@@ -1,7 +1,7 @@
 import type { PresetRecord } from '@balance/core';
 import { t } from '../../i18n';
 import type { PresetApplication } from '../../features/presets';
-import { Notice } from '../expenses/fields';
+import { Notice } from '../../components/Notice';
 
 interface PresetNotesProps {
   chosen: PresetRecord | undefined;
@@ -28,11 +28,11 @@ export function PresetNotes({
       {chosen !== undefined && edited ? (
         <p className="split-card__note">{p.editedNote(chosen.data.name)}</p>
       ) : null}
-      {application !== null && !application.ok ? (
-        <Notice tone="error" role="alert">
-          {application.error.code === 'NO_ACTIVE_MEMBERS' ? p.noActive : p.cannotApply}
-        </Notice>
-      ) : null}
+      <Notice tone="error" role="alert">
+        {application !== null &&
+          !application.ok &&
+          (application.error.code === 'NO_ACTIVE_MEMBERS' ? p.noActive : p.cannotApply)}
+      </Notice>
       {application?.ok === true && application.warnings.length > 0 ? (
         <div role="status" aria-label={p.warningsLabel} className="notice">
           <ul className="preset-notes">

@@ -8,8 +8,8 @@ import {
   type ScanPhoto,
 } from '../../features/scan/stitch/photos';
 import { t } from '../../i18n';
-import { Notice } from '../expenses/fields';
 import { maxPhotosOn, type ScanFlowState } from './scan-flow';
+import { Notice } from '../../components/Notice';
 
 /**
  * The photos of a scan in the shared Photos sheet (board ScanItemsPhotos): one photo per page,
