@@ -195,7 +195,7 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
     <>
       <Card id="member-shared" title={m.sharedTitle(name, shared.length)}>
         {shared.length === 0 ? (
-          <p className="split-card__empty">{m.noShared(name)}</p>
+          <p className="empty-line">{m.noShared(name)}</p>
         ) : (
           <ul className="shared-list">
             {shared.map(({ record, payerId, between }) => (

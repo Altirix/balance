@@ -61,12 +61,6 @@
   color: var(--color-on-primary);
 }
 
-.cat-sheet__empty {
-  margin: 14px 4px 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
 .cat-list:focus {
   outline: none;
 }

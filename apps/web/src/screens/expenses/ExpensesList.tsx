@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigationType } from '../../app/router';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
-import { PlusIcon } from '../../components/icons';
+import { PlusIcon, ReceiptIcon } from '../../components/icons';
 import { DayGap } from '../../components/DayGap';
 import { PageHeader } from '../../components/PageHeader';
 import { dateInZone } from '../../group/events';
@@ -34,6 +34,7 @@ import {
   rowsTotal,
   type ListFilters,
 } from './list-model';
+import { EmptyState } from '../../components/EmptyState';
 
 /** Expenses tab: newest first by month, then by day, with search, and filters once the list is long. */
 export function Expenses() {
@@ -137,12 +138,15 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
       <PageHeader title={t.common.expenses} action={rows.length === 0 ? undefined : <AddLink />} />
 
       {rows.length === 0 ? (
-        <div className="empty-state">
-          <p className="empty-state__title">{s.empty}</p>
-          <ChildLink className="button" to="/group/add">
-            {s.emptyAction}
-          </ChildLink>
-        </div>
+        <EmptyState
+          icon={<ReceiptIcon className="icon" />}
+          title={s.empty}
+          action={
+            <ChildLink className="button button--secondary" to="/group/add">
+              {s.emptyAction}
+            </ChildLink>
+          }
+        />
       ) : (
         <>
           {waiting > 0 ? (

@@ -111,7 +111,7 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
               </label>
             );
           })}
-          {shown.length === 0 ? <p className="cat-sheet__empty">{t.common.noMatch}</p> : null}
+          {shown.length === 0 ? <p className="empty-line">{t.common.noMatch}</p> : null}
         </div>
         {words.foot === null ? null : (
           <p className="cat-sheet__foot add-split__foot">{words.foot}</p>

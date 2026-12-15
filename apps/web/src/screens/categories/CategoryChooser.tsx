@@ -82,7 +82,7 @@ export function CategoryChooser(props: CategoryChooserProps) {
               </Rows>
             </Card>
             {shown.length === 0 ? (
-              <p className="cat-sheet__empty">{t.categories.picker.noMatch}</p>
+              <p className="empty-line">{t.categories.picker.noMatch}</p>
             ) : null}
           </div>
         </>

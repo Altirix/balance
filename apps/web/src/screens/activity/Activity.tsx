@@ -24,6 +24,8 @@ import {
 } from '../../features/activity/rollback';
 import { ActivityRow, type RowAvatar } from './ActivityRow';
 import { ListSection, RollbackDialog, UndoShell } from './UndoDialog';
+import { EmptyState } from '../../components/EmptyState';
+import { ActivityIcon } from '../../components/icons';
 
 /** Entries that the feed renders first, and how many more each "Load more" adds. */
 const PAGE_SIZE = 50;
@@ -115,9 +117,10 @@ export function Activity() {
       ) : null}
 
       {model === undefined || avatarOf === null ? null : filtered.length === 0 ? (
-        <div className="empty-state">
-          <p className="empty-state__title">{filter === 'all' ? a.empty : a.emptyFiltered}</p>
-        </div>
+        <EmptyState
+          icon={<ActivityIcon className="icon" />}
+          title={filter === 'all' ? a.empty : a.emptyFiltered}
+        />
       ) : (
         <ul className="activity-list" aria-label={a.listLabel}>
           {days.map((day, i) => (

@@ -1,6 +1,7 @@
 import { t } from '../../i18n';
 import { SearchIcon } from '../../components/icons';
 import type { NoResults as NoResultsText } from '../../features/expenses/query';
+import { EmptyState } from '../../components/EmptyState';
 
 interface NoResultsProps {
   says: NoResultsText;
@@ -27,17 +28,15 @@ export function NoResults({ says, offered, onClear }: NoResultsProps) {
     );
   }
   return (
-    <div className="expense-empty">
-      <span className="expense-empty__tile" aria-hidden="true">
-        <SearchIcon className="icon" />
-      </span>
-      <p className="expense-empty__title">{e.title}</p>
-      <p className="expense-empty__text" role="status">
-        {says.text}
-      </p>
-      <button type="button" className="expense-empty__clear" onClick={onClear}>
-        {e.clear}
-      </button>
-    </div>
+    <EmptyState
+      icon={<SearchIcon className="icon" />}
+      title={e.title}
+      text={says.text}
+      action={
+        <button type="button" className="button button--secondary" onClick={onClear}>
+          {e.clear}
+        </button>
+      }
+    />
   );
 }

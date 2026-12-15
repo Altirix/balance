@@ -3,7 +3,7 @@ import type { MemberRecord } from '@balance/core';
 import { IsoDate, MAX_MEMBERS_PER_GROUP, normalizeLabel } from '@balance/schema';
 import { AddRow } from '../../components/Card';
 import { Field } from '../../components/Field';
-import { ChevronRightIcon } from '../../components/icons';
+import { ChevronRightIcon, UsersIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PageHeader } from '../../components/PageHeader';
 import { setSelectedMember } from '../../db/identity';
@@ -29,6 +29,7 @@ import { ImpactStep } from './ImpactStep';
 import { MemberDetail } from './MemberDetail';
 import { checkMemberName, DateField, NameField, statusText } from './parts';
 import { SecurityLog } from './SecurityLog';
+import { EmptyState } from '../../components/EmptyState';
 
 type View =
   | { kind: 'list' }
@@ -125,12 +126,15 @@ export function Members() {
         }}
       />
       {everyone.length === 1 ? (
-        <div className="empty-state">
-          <p className="empty-state__title">{t.members.alone}</p>
-          <button type="button" className="button" onClick={() => void share()}>
-            {t.common.shareLink}
-          </button>
-        </div>
+        <EmptyState
+          icon={<UsersIcon className="icon" />}
+          title={t.members.alone}
+          action={
+            <button type="button" className="button button--secondary" onClick={() => void share()}>
+              {t.common.shareLink}
+            </button>
+          }
+        />
       ) : null}
       <MemberLists
         everyone={everyone.length}

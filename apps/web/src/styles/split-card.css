@@ -48,15 +48,6 @@
   margin: 6px 0 0;
 }
 
-/* A card with nothing in it yet says so in one muted line. */
-.split-card__empty {
-  margin: 0;
-  padding: 10px 0 6px;
-  color: var(--color-text-muted);
-  font-size: var(--text-label);
-  line-height: 1.45;
-}
-
 /* The first row of a card has no line above it. */
 .split-card__rows:first-child > .split-line:first-child,
 .split-card__rows:first-child > li:first-child > .split-line {

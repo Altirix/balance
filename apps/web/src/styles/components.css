@@ -854,21 +854,59 @@ a.app-brand:hover {
   display: none;
 }
 
-/* Empty list or screen: a short title line, an optional hint, an optional action. */
+/* A whole page with nothing to show (sweep 03): tile, title, one line, one action. */
 .empty-state {
   display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-  padding: var(--space-4) 0;
+  justify-items: center;
+  margin: 56px var(--space-2) 0;
+  text-align: center;
 }
 
-.empty-state > p {
-  margin: 0;
+.empty-state__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-card);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.empty-state__tile .icon {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.8;
 }
 
 .empty-state__title {
+  margin: var(--space-4) 0 0;
   font-family: var(--font-mono);
-  font-weight: 500;
+  font-size: 1.125rem;
+}
+
+.empty-state__text {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.empty-state > .button {
+  margin-top: 18px;
+}
+
+/* Nothing in a card or a sheet list: one muted line (sweep 03). */
+.empty-line {
+  margin: 0;
+  padding: var(--space-1) 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.split-card > .empty-line:first-child {
+  padding-top: 10px;
 }
 
 /* Screen shown when the app fails to draw. */

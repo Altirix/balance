@@ -206,7 +206,7 @@ function Preview({ form, view, pair }: { form: PaymentForm; view: BalanceView; p
         {preview !== null && amount.minor !== null ? (
           <After view={view} preview={preview} pair={pair} />
         ) : amount.minor === null || form.rateBlocked ? (
-          <p className="settle-after__empty">
+          <p className="empty-line">
             {amount.minor === null ? s.previewNeedsAmount : s.previewNeedsRate}
           </p>
         ) : null}

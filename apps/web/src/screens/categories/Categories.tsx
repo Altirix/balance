@@ -95,7 +95,7 @@ export function Categories() {
       </SectionLabel>
       {own.length === 0 ? (
         <div className="split-card">
-          <p className="split-card__empty">{p.noOwn}</p>
+          <p className="empty-line">{p.noOwn}</p>
         </div>
       ) : (
         <RowCard labelledBy="categories-custom">

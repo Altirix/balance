@@ -777,54 +777,6 @@ a.expense-row:hover {
   height: 16px;
 }
 
-/* Nothing matches (boards ExpensesNoResults, ExpensesSearchMistakes). */
-.expense-empty {
-  margin: 56px var(--space-2) 0;
-  text-align: center;
-}
-
-.expense-empty__tile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-card);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-}
-
-.expense-empty__tile .icon {
-  width: 28px;
-  height: 28px;
-  stroke-width: 1.8;
-}
-
-.expense-empty__title {
-  margin: var(--space-4) 0 0;
-  font-family: var(--font-mono);
-  font-size: 1.125rem;
-}
-
-.expense-empty__text {
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-
-.expense-empty__clear {
-  margin-top: 18px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent-text);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* With the "Filter instead?" card above: one quiet line (board SearchBOver). */
 .expense-empty__line {
   margin: 40px var(--space-2) 0;

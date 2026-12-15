@@ -22,6 +22,8 @@ import { t } from '../../i18n';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
+import { EmptyState } from '../../components/EmptyState';
+import { ChartIcon } from '../../components/icons';
 import { PeriodControl } from '../../components/PeriodControl';
 import { CategoryBars } from './CategoryBars';
 import { CustomRange } from './CustomRange';
@@ -103,18 +105,21 @@ export function Summary() {
 
       {/* Nothing in the range: offer this year (from this month) or everything. */}
       {result?.count === 0 ? (
-        <div className="empty-state">
-          <p className="empty-state__title">{s.emptyTitle}</p>
-          {preset === 'all' ? null : (
-            <button
-              type="button"
-              className="button"
-              onClick={() => pick(preset === 'thisMonth' ? 'thisYear' : 'all')}
-            >
-              {preset === 'thisMonth' ? s.emptyThisYear : s.emptyAll}
-            </button>
-          )}
-        </div>
+        <EmptyState
+          icon={<ChartIcon className="icon" />}
+          title={s.emptyTitle}
+          action={
+            preset === 'all' ? undefined : (
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() => pick(preset === 'thisMonth' ? 'thisYear' : 'all')}
+              >
+                {preset === 'thisMonth' ? s.emptyThisYear : s.emptyAll}
+              </button>
+            )
+          }
+        />
       ) : null}
 
       {state && result && result.count > 0 ? (
