@@ -89,7 +89,7 @@ describe('step 2, the members', () => {
     renderAt('/more/import');
     await pick('payments');
     await expectHeading({ name: s.members.title });
-    expect(screen.getByText(s.steps.progress(2, 3))).toBeVisible();
+    expect(screen.getByText(new RegExp(`^${s.steps.progress(2, 3)} · `))).toBeVisible();
     const ana = screen.getByLabelText(s.members.choiceLabel('Ana')) as HTMLSelectElement;
     const cleo = screen.getByLabelText(s.members.choiceLabel('Cleo')) as HTMLSelectElement;
     expect(ana.value).toBe(`member:${w.ana}`);
@@ -118,8 +118,8 @@ describe('step 3, the rates', () => {
     await pick('multi-currency');
     await screen.findByRole('heading', { name: s.members.title });
     await next();
-    await expectHeading({ name: s.rates.title });
-    expect(screen.getByText(s.steps.progress(3, 4))).toBeVisible();
+    await expectHeading({ name: s.rates.title('GBP') });
+    expect(screen.getByText(new RegExp(`^${s.steps.progress(3, 4)} · `))).toBeVisible();
     const nextButton = screen.getByRole('button', { name: en.common.next });
     expect(nextButton).toBeDisabled();
     await userEvent.type(screen.getByLabelText(s.rates.label('EUR', 'GBP')), '0');
@@ -137,12 +137,12 @@ describe('step 3, the rates', () => {
     await pick('simple-3-members');
     await screen.findByRole('heading', { name: s.members.title });
     await next();
-    await expectHeading({ name: s.preview.title });
+    await expectHeading({ name: s.preview.countsTitle });
   });
 });
 
 describe('step 4, the preview', () => {
-  it('shows counts, dates, a balance table with a text mark, and writes nothing', async () => {
+  it('shows counts, dates, a balance card with a text mark, and writes nothing', async () => {
     const w = await seedWorld();
     renderAt('/more/import');
     await pick('payments');
@@ -152,17 +152,20 @@ describe('step 4, the preview', () => {
     );
     await next();
     expect(await screen.findByText(s.preview.ready)).toBeVisible();
-    const counts = screen.getByRole('table', { name: s.preview.countsLabel });
-    expect(within(counts).getByText(en.common.expenses).nextSibling).toHaveTextContent('3');
-    expect(within(counts).getByText(en.common.payments).nextSibling).toHaveTextContent('2');
+    const counts = screen.getByRole('list', { name: s.preview.countsLabel });
+    const value = (label: string) => within(counts).getByText(label).closest('li');
+    expect(value(en.common.expenses)).toHaveTextContent('3');
+    expect(value(en.common.payments)).toHaveTextContent('2');
     expect(
       within(counts).getByText(s.preview.dateRangeValue('2026-04-01', '2026-04-05')),
     ).toBeVisible();
-    const table = screen.getByRole('table', { name: s.preview.balanceLabel('GBP') });
-    const rows = within(table).getAllByRole('row').slice(1);
+    const balances = screen.getByRole('list', { name: s.preview.balanceLabel('GBP') });
+    const rows = within(balances).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     for (const row of rows) expect(row).toHaveTextContent(s.preview.matchYes);
-    expect(within(table).getByRole('row', { name: /Ana/ })).toHaveTextContent('+£130.00');
+    const ana = within(balances).getByText('Ana').closest('li');
+    expect(ana).toHaveTextContent('+£130.00');
+    expect(ana).toHaveTextContent(s.preview.fileValue('+£130.00'));
     expect(screen.getByRole('button', { name: s.preview.import })).toBeEnabled();
     expect(await getDb().outbox.count()).toBe(0);
   });
@@ -185,7 +188,7 @@ describe('step 4, the preview', () => {
     await pick('names-and-formulas');
     await screen.findByRole('heading', { name: s.members.title });
     await next();
-    await screen.findByRole('heading', { name: s.preview.title });
+    await screen.findByRole('heading', { name: s.preview.countsTitle });
     await screen
       .findByText(/Matches|Differs|No total/, undefined, { timeout: 3000 })
       .catch(() => {});

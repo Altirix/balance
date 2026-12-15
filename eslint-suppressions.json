@@ -119,11 +119,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/import/PreviewStep.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/import/SplitwiseImport.tsx": {
     "max-lines-per-function": {
       "count": 1

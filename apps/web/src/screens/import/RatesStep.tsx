@@ -1,8 +1,8 @@
 import { checkRate, rowsByCurrency, type ImportFile, type SourceId } from '../../features/import';
 import { rateErrorMessage } from '../../features/currency/rate-text';
 import { t } from '../../i18n';
-import { MoneyField } from '../expenses/fields';
-import { StepHeading } from './StepHeading';
+import { Card, Row, Rows } from '../../components/Card';
+import { StepTitle } from './StepHeading';
 
 const s = t.splitwise.rates;
 
@@ -36,55 +36,66 @@ export function RatesStep({
   onChange,
 }: Props) {
   const counts = rowsByCurrency(file);
+  const settleUp = source === 'settleup';
   return (
-    <section aria-labelledby="import-step-title" className="stack">
-      <StepHeading id="import-step-title">{s.title}</StepHeading>
-      {source === 'settleup' ? (
-        <>
-          <p>{s.aboutFile(baseCurrency)}</p>
-          <label className="field__check" htmlFor="import-own-rates">
-            <input
-              id="import-own-rates"
-              type="checkbox"
-              checked={!useFileRates}
-              onChange={(e) => onUseFileRates(!e.target.checked)}
-            />{' '}
-            {s.ownRates}
-          </label>
-          {useFileRates ? (
-            <p className="field__hint">
-              {needed.length === 0
-                ? s.fileCoversAll(foreign.join(', '))
-                : s.fileCoversSome(
-                    foreign.filter((code) => !needed.includes(code)).join(', ') || '-',
-                  )}
-            </p>
-          ) : (
-            <p className="field__hint">{s.fileIgnored}</p>
-          )}
-        </>
-      ) : (
-        <p>{s.about(baseCurrency)}</p>
-      )}
-      <div className="stack" role="group" aria-label={s.tableLabel}>
-        {needed.map((code) => {
-          const text = rates[code] ?? '';
-          const check = checkRate(text, code, baseCurrency);
-          const error = check.status === 'invalid' ? rateErrorMessage(check.code) : null;
-          return (
-            <MoneyField
-              key={code}
-              id={`splitwise-rate-${code}`}
-              label={s.label(code, baseCurrency)}
-              unit={baseCurrency}
-              hint={`${s.rowsIn(counts.get(code) ?? 0, code)}. ${s.hint}`}
-              value={text}
-              onChange={(value) => onChange(code, value)}
-              error={error}
-            />
-          );
-        })}
-      </div>
-    </section>
+    <>
+      <Card id="import-step-title" title={<StepTitle>{s.title(baseCurrency)}</StepTitle>}>
+        <Rows label={s.tableLabel}>
+          {settleUp ? (
+            <Row label={<label htmlFor="import-own-rates">{s.ownRates}</label>}>
+              <input
+                id="import-own-rates"
+                type="checkbox"
+                checked={!useFileRates}
+                onChange={(e) => onUseFileRates(!e.target.checked)}
+              />
+            </Row>
+          ) : null}
+          {needed.map((code) => {
+            const text = rates[code] ?? '';
+            const check = checkRate(text, code, baseCurrency);
+            const error = check.status === 'invalid' ? rateErrorMessage(check.code) : null;
+            const id = `splitwise-rate-${code}`;
+            return (
+              <Row
+                key={code}
+                label={`1 ${code}`}
+                sub={s.rowsIn(counts.get(code) ?? 0, code)}
+                className="import-rate"
+              >
+                <input
+                  id={id}
+                  className="import-rate__input"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label={s.label(code, baseCurrency)}
+                  aria-invalid={error === null ? undefined : true}
+                  aria-describedby={error === null ? undefined : `${id}-error`}
+                  placeholder={s.hint}
+                  value={text}
+                  onChange={(e) => onChange(code, e.target.value)}
+                />
+                <span className="pick-row__value">{baseCurrency}</span>
+                {error === null ? null : (
+                  <p id={`${id}-error`} className="field__error import-rate__error">
+                    {error}
+                  </p>
+                )}
+              </Row>
+            );
+          })}
+        </Rows>
+      </Card>
+      {settleUp ? <p className="field__hint">{s.aboutFile(baseCurrency)}</p> : null}
+      {settleUp && useFileRates ? (
+        <p className="field__hint">
+          {needed.length === 0
+            ? s.fileCoversAll(foreign.join(', '))
+            : s.fileCoversSome(foreign.filter((code) => !needed.includes(code)).join(', ') || '-')}
+        </p>
+      ) : null}
+      {settleUp && !useFileRates ? <p className="field__hint">{s.fileIgnored}</p> : null}
+      {settleUp ? null : <p className="field__hint">{s.about}</p>}
+    </>
   );
 }

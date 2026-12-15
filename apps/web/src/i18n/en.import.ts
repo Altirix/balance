@@ -9,6 +9,7 @@ export const splitwise = {
   steps: {
     progress: (n: number, total: number) => `Step ${n} of ${total}`,
     nothingSent: 'nothing is sent until you confirm',
+    fileOf: (app: string) => `${app} file`,
   },
   entry: {
     about:
@@ -29,7 +30,6 @@ export const splitwise = {
     sourceAuto: 'Detect from the file',
     sourceSplitwise: 'Splitwise',
     sourceSettleUp: 'Settle Up',
-    detected: (app: string) => `Detected: ${app}`,
     unknownSource:
       'Cannot tell which app this file comes from. Choose Splitwise or Settle Up in the list above.',
     limit: (megabytes: number) => `Up to ${megabytes} MB`,
@@ -43,20 +43,19 @@ export const splitwise = {
   members: {
     title: 'Match the members',
     about:
-      'Each person in the Splitwise file is one column. Say who it is in this group. Names that match a member are already chosen.',
+      'Names that match a member are already chosen. New members join on the date of their first row.',
     tableLabel: 'Members in the file',
     choiceLabel: (name: string) => `Match for ${name}`,
     optionNew: (name: string) => `New member: ${name}`,
     optionSkip: 'Leave out (all amounts are zero)',
     optionTaken: (name: string) => `${name} (already matched)`,
-    skipDisabled: 'This column has amounts, so it cannot be left out.',
+    skipDisabled: 'Has amounts, so it cannot be left out',
     twice: 'Two columns use the same member. Change one.',
-    newNote: 'New members join on the date of their first row.',
   },
   rates: {
-    title: 'Exchange rates',
-    about: (base: string) =>
-      `The file has amounts in other currencies. Enter one rate for each. It is used for every row in that currency, and the rows are converted into ${base}. The balances in the original currency do not depend on the rate.`,
+    title: (base: string) => `Rates to ${base}`,
+    about:
+      'One rate for each currency, used for every row in it. Balances in the original currency do not depend on it.',
     tableLabel: 'Rates',
     label: (from: string, to: string) => `1 ${from} = how many ${to}`,
     hint: 'For example 0.85',
@@ -69,15 +68,12 @@ export const splitwise = {
     rowsIn: (n: number, code: string) => `${n} ${n === 1 ? 'row' : 'rows'} in ${code}`,
   },
   preview: {
-    title: 'Check before you import',
     working: 'Checking the file',
     failed: 'Cannot check the file. Go back and choose it again.',
     nothingSaved: 'Nothing is saved until you tap Import.',
     countsTitle: 'What will be added',
     countsLabel: 'Counts',
     rows: 'Rows read',
-    skipped: 'Rows skipped',
-    rowErrors: 'Rows with a problem',
     membersCreated: 'New members',
     membersMapped: 'Existing members used',
     membersSkipped: 'Members left out',
@@ -88,23 +84,21 @@ export const splitwise = {
     actionCreate: 'New member',
     actionMap: (name: string) => `Existing member: ${name}`,
     actionSkip: 'Left out',
-    balanceAbout:
-      'Each balance in the file is compared with the balance that the import will create. They must match.',
+    balanceAbout: 'Each balance in the file must match the balance the import creates.',
+    fileValue: (amount: string) => `File ${amount}`,
+    rowsSumValue: (amount: string) => `File rows ${amount}`,
+    rowsValue: (rows: number, skipped: number, problems: number) =>
+      `${rows} · ${skipped} skipped · ${problems} with a problem`,
     balanceLabel: (currency: string) => `Balances in ${currency}`,
-    colTotalRow: 'Total row in file',
-    colRowsBalance: "Balance from the file's rows",
-    colImported: 'After import',
-    colMatch: 'Match',
     matchYes: 'Matches',
     matchNo: 'Differs',
     matchNoTotal: 'No total in file',
     matchMarkYes: '✓',
     matchMarkNo: '✗',
     currencyHeading: (currency: string, rate: string | null, base: string, isBase: boolean) =>
-      isBase || rate === null ? currency : `${currency} (1 ${currency} = ${rate} ${base})`,
-    currencyOk: 'All balances in this currency match.',
+      isBase || rate === null ? currency : `${currency} · 1 ${currency} = ${rate} ${base}`,
     currencyBad: 'Some balances in this currency do not match.',
-    baseTitle: (base: string) => `Balances in ${base} after import`,
+    baseTitle: (base: string) => `In ${base} after import`,
     baseLabel: (base: string) => `Balances in ${base} after the import`,
     baseNote: 'Each row is rounded once, so a balance can differ from the total by a few cents.',
     warningsTitle: 'Warnings',
@@ -132,7 +126,6 @@ export const splitwise = {
       'The import cannot start until these are fixed. Go back to change the choices, or choose another file.',
     line: (line: number | null, column: number | null) =>
       line === null ? '' : column === null ? `Line ${line}` : `Line ${line}, column ${column}`,
-    lineLabel: 'Line',
     more: (n: number) => `and ${n} more`,
     ready: 'The check passed. The balances match the file.',
     notReady: 'The import is blocked.',
