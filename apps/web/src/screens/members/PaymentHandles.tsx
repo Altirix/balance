@@ -182,11 +182,13 @@ function HandleSheet({ member, other, start, choices, onSave, onClose }: HandleS
       {provider === null ? (
         <>
           <p className="field__hint">{h.pickHint}</p>
-          <ul className="split-card__rows">
-            {choices.map((p) => (
-              <OpenRow key={p} label={h.fields[p]} onClick={() => setProvider(p)} />
-            ))}
-          </ul>
+          <div className="split-card">
+            <Rows>
+              {choices.map((p) => (
+                <OpenRow key={p} label={h.fields[p]} onClick={() => setProvider(p)} />
+              ))}
+            </Rows>
+          </div>
         </>
       ) : (
         <form
