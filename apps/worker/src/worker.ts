@@ -1,10 +1,5 @@
 import { writeFile } from 'node:fs/promises';
 import { safeErrorLabel, type Log } from '@balance/api/store';
-import type { AttachmentGc } from './attachments/gc';
-import type { DemoJob } from './demo/job';
-import type { RateJob } from './rates/job';
-import type { ResetJob } from './resets/job';
-import type { RetentionJob } from './retention/job';
 import { runTick, type TickDeps, type TickReport } from './tick';
 
 export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
@@ -15,28 +10,18 @@ export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
   /** Called after each tick that completed, with its report: the health signal. */
   onTick?: (report: TickReport, at: Date) => void | Promise<void>;
   /**
-   * Rate fetch job (D12). Runs beside the bill tick on each loop turn. It never throws and never
-   * delays or fails the bill tick, and the heartbeat does not depend on it.
+   * Jobs beside the bills (rates, attachment clean up, retention, demo reset, member resets).
+   * Each starts with the tick and is awaited at its end: a slow or failing job never delays or
+   * fails the bill tick, and the heartbeat does not depend on it.
    */
-  rates?: RateJob;
-  /**
-   * Orphan attachment clean up. Runs beside the bill tick like the rate job: it never
-   * throws, never delays or fails the bill tick, and the heartbeat does not depend on it.
-   */
-  attachments?: AttachmentGc;
-  /**
-   * Inactive group retention (O3). Runs beside the bill tick like the clean up: it never
-   * throws, never delays or fails the bill tick, and the heartbeat does not depend on it.
-   */
-  retention?: RetentionJob;
-  /**
-   * Reset of the public demo group (D36). Runs beside the bill tick like the retention job; it
-   * never throws itself, and the heartbeat does not depend on it.
-   */
-  demo?: DemoJob;
-  /** Member resets that are due (D52). Runs beside the bill tick; it never throws. */
-  resets?: ResetJob;
+  jobs?: readonly SideJob[];
   log: Log;
+}
+
+/** A job beside the bills. A failure is logged as `<name> failed: <class>`; it never stops a tick. */
+export interface SideJob {
+  name: string;
+  run(at: Date): Promise<unknown>;
 }
 
 export interface Worker {
@@ -57,29 +42,12 @@ export function createWorker(options: WorkerOptions): Worker {
   let timer: NodeJS.Timeout | null = null;
   let running: Promise<TickReport | null> | null = null;
 
-  // Jobs beside the bills, with the log text of a failure. Demo and resets log their own.
-  const sideJobs: [job: { run(at: Date): Promise<unknown> } | undefined, failure: string | null][] =
-    [
-      [options.rates, 'rate job failed'],
-      [options.attachments, 'attachment clean up failed'],
-      [options.retention, 'retention failed'],
-      [options.demo, null],
-      [options.resets, null],
-    ];
-  const runSideJob = async (
-    job: { run(at: Date): Promise<unknown> } | undefined,
-    failure: string | null,
-    at: Date,
-  ): Promise<void> => {
-    if (job === undefined || stopping) return;
-    if (failure === null) {
-      await job.run(at);
-      return;
-    }
+  const runSideJob = async (job: SideJob, at: Date): Promise<void> => {
+    if (stopping) return;
     try {
       await job.run(at);
     } catch (err) {
-      log('error', `${failure}: ${safeErrorLabel(err)}`);
+      log('error', `${job.name} failed: ${safeErrorLabel(err)}`);
     }
   };
 
@@ -87,7 +55,7 @@ export function createWorker(options: WorkerOptions): Worker {
     const at = options.now();
     // Started first and awaited last: a slow or failing provider or object store cannot hold up
     // the bills.
-    const sideRuns = sideJobs.map(([job, failure]) => runSideJob(job, failure, at));
+    const sideRuns = (options.jobs ?? []).map((job) => runSideJob(job, at));
     try {
       const report = await runTick({ ...options, shouldStop: () => stopping }, at);
       log(

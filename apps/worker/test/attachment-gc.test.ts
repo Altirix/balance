@@ -160,7 +160,7 @@ describe('orphan attachment clean up in the worker', () => {
       intervalMs: 60_000,
       now: () => new Date('2027-01-15T12:00:00Z'),
       log: () => undefined,
-      attachments: job,
+      jobs: [{ name: 'attachment clean up', ...job }],
       onTick: (_report, at) => {
         beats.push(at.toISOString());
       },
@@ -182,11 +182,14 @@ describe('orphan attachment clean up in the worker', () => {
       intervalMs: 60_000,
       now: () => new Date('2027-01-15T12:00:00Z'),
       log: (_at, msg) => lines.push(msg),
-      attachments: {
-        run: async () => {
-          throw new TypeError('contains a secret');
+      jobs: [
+        {
+          name: 'attachment clean up',
+          run: async () => {
+            throw new TypeError('contains a secret');
+          },
         },
-      },
+      ],
     });
     expect((await worker.tick())?.posted).toBe(1);
     expect(lines).toContain('attachment clean up failed: TypeError');

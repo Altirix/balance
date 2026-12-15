@@ -1,6 +1,5 @@
 import {
   finishDueResets,
-  safeErrorLabel,
   type Database,
   type GroupStateLoader,
   type Log,
@@ -16,7 +15,7 @@ export interface ResetJobOptions {
 }
 
 export interface ResetJob {
-  /** Finishes the resets that are due at `at`. Never throws. */
+  /** Finishes the resets that are due at `at`. The worker logs a failure. */
   run(at: Date): Promise<void>;
 }
 
@@ -27,12 +26,8 @@ export interface ResetJob {
 export function createResetJob(options: ResetJobOptions): ResetJob {
   return {
     async run(at) {
-      try {
-        const n = await finishDueResets(options.db, options.loader, at, RESETS_PER_RUN);
-        if (n > 0) options.log('info', `member resets finished: ${n}`);
-      } catch (err) {
-        options.log('error', `member reset failed: ${safeErrorLabel(err)}`);
-      }
+      const n = await finishDueResets(options.db, options.loader, at, RESETS_PER_RUN);
+      if (n > 0) options.log('info', `member resets finished: ${n}`);
     },
   };
 }

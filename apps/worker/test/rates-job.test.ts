@@ -365,7 +365,7 @@ describe('rate job in the worker loop', () => {
       now: () => new Date('2027-01-15T17:00:00Z'),
       log: silentLog,
       onTick: (_r, at) => void beats.push(at.toISOString()),
-      rates: job(provider),
+      jobs: [{ name: 'rate job', ...job(provider) }],
     });
     const report = await worker.tick();
     expect(report?.posted).toBe(1);
@@ -384,9 +384,7 @@ describe('rate job in the worker loop', () => {
       intervalMs: 60_000,
       now: () => new Date('2027-01-15T17:00:00Z'),
       log: silentLog,
-      rates: {
-        run: () => Promise.reject(new Error('boom')),
-      },
+      jobs: [{ name: 'rate job', run: () => Promise.reject(new Error('boom')) }],
     });
     expect((await worker.tick())?.posted).toBe(1);
   });
@@ -400,7 +398,7 @@ describe('rate job in the worker loop', () => {
       intervalMs: 60_000,
       now: () => new Date('2027-01-15T17:00:00Z'),
       log: silentLog,
-      rates: job(provider),
+      jobs: [{ name: 'rate job', ...job(provider) }],
     });
     await worker.tick();
     expect(calls.length).toBeGreaterThan(0);
