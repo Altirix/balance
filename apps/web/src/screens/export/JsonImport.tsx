@@ -1,5 +1,5 @@
-import { useRef, useState, type ChangeEvent } from 'react';
-import { Field } from '../../components/Field';
+import { useRef, useState } from 'react';
+import { Card, FileRow, Row, Rows } from '../../components/Card';
 import { useNavigate } from '../../app/router';
 import { MAX_EXPORT_FILE_BYTES, newId } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
@@ -77,9 +77,7 @@ export function JsonImport() {
     null,
   );
 
-  async function onFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file === undefined) return;
+  async function onFile(file: File) {
     setError(null);
     if (file.size > MAX_EXPORT_FILE_BYTES) {
       setError(refusalText({ ok: false, code: 'too-large' }));
@@ -155,7 +153,7 @@ export function JsonImport() {
 
   if (closed) {
     return (
-      <section aria-labelledby="screen-title" className="export stack">
+      <section aria-labelledby="screen-title" className="export-rows stack">
         <PageHeader
           title={t.common.restoreAGroup}
           backTo={EXPORT_PATH}
@@ -169,7 +167,7 @@ export function JsonImport() {
   }
 
   return (
-    <section aria-labelledby="screen-title" className="export stack">
+    <section aria-labelledby="screen-title" className="export-rows stack">
       <PageHeader
         title={t.common.restoreAGroup}
         backTo={EXPORT_PATH}
@@ -198,7 +196,7 @@ export function JsonImport() {
 interface PickStepProps {
   checking: boolean;
   error: string | null;
-  onFile: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
+  onFile: (file: File) => Promise<void>;
 }
 
 /** Pick the file, with the check running and the refusal. */
@@ -206,21 +204,21 @@ function PickStep({ checking, error, onFile }: PickStepProps) {
   const s = t.exportData.import;
   return (
     <>
-      <p>{s.intro}</p>
-      <p className="notice notice--info">{s.photosNote}</p>
-      <Field id="import-file" label={s.fileLabel}>
-        {(aria) => (
-          <input
+      <Card id="restore-file-title" title={s.fileTitle}>
+        <Rows>
+          <FileRow
             id="import-file"
-            className="input"
-            type="file"
+            label={s.fileLabel}
+            sub={s.fileSub}
+            value={s.choose}
             accept=".json,application/json"
             disabled={checking}
-            onChange={(e) => void onFile(e)}
-            {...aria}
+            onFile={(file) => void onFile(file)}
           />
-        )}
-      </Field>
+        </Rows>
+      </Card>
+      <p>{s.intro}</p>
+      <p className="notice notice--info">{s.photosNote}</p>
       {checking ? (
         <p role="status" className="field__hint">
           {s.checking}
@@ -309,44 +307,41 @@ function incompleteText(phase: Extract<Phase, { name: 'incomplete' }>): string {
 function Preview({ prepared }: { prepared: PreparedImport }) {
   const s = t.exportData.import;
   const p = prepared.preview;
+  const facts: [string, string | number][] = [
+    [t.common.groupName, p.groupName],
+    [t.common.groupCurrency, p.currency],
+    [t.common.members, p.memberCount],
+    [t.common.expenses, p.expenseCount],
+    [t.common.payments, p.paymentCount],
+    [s.previewChanges, p.eventCount],
+  ];
+  if (p.firstDate !== null && p.lastDate !== null) {
+    facts.push([t.common.period, s.previewPeriod(p.firstDate, p.lastDate)]);
+  }
   return (
-    <section aria-labelledby="import-preview-title" className="stack">
-      <h2 id="import-preview-title">{s.previewTitle}</h2>
-      <dl className="export__facts">
-        <dt>{t.common.groupName}</dt>
-        <dd>{p.groupName}</dd>
-        <dt>{t.common.groupCurrency}</dt>
-        <dd>{p.currency}</dd>
-        <dt>{t.common.members}</dt>
-        <dd>{p.memberCount}</dd>
-        <dt>{t.common.expenses}</dt>
-        <dd>{p.expenseCount}</dd>
-        <dt>{t.common.payments}</dt>
-        <dd>{p.paymentCount}</dd>
-        <dt>{s.previewChanges}</dt>
-        <dd>{p.eventCount}</dd>
-        {p.firstDate !== null && p.lastDate !== null ? (
-          <>
-            <dt>{t.common.period}</dt>
-            <dd>
-              {p.firstDate} - {p.lastDate}
-            </dd>
-          </>
-        ) : null}
-      </dl>
-      <h3>{s.previewBalances}</h3>
-      <ul className="export__balances">
-        {p.balances.map((row) => (
-          <li key={row.memberId}>
-            <span>{row.name}</span>
-            <span>{formatSigned(row.amount, p.currency)}</span>
-          </li>
-        ))}
-      </ul>
+    <>
+      <Card id="import-preview-title" title={s.previewTitle}>
+        <Rows>
+          {facts.map(([label, value]) => (
+            <Row key={label} label={label}>
+              {value}
+            </Row>
+          ))}
+        </Rows>
+      </Card>
+      <Card id="restore-balances" title={s.previewBalances}>
+        <Rows label={s.previewBalances}>
+          {p.balances.map((row) => (
+            <Row key={row.memberId} label={row.name}>
+              <span className="split-line__amount">{formatSigned(row.amount, p.currency)}</span>
+            </Row>
+          ))}
+        </Rows>
+      </Card>
       {p.photoCount > 0 ? (
         <p className="notice notice--info">{s.previewPhotos(p.photoCount)}</p>
       ) : null}
       {p.systemCount > 0 ? <p className="field__hint">{s.previewSystem(p.systemCount)}</p> : null}
-    </section>
+    </>
   );
 }

@@ -1,35 +1,6 @@
 /* Export, restore, and print view (F13). Tokens only. No inline styles (CSP). */
-.export {
-  gap: var(--space-6);
-}
 
-.export > section.stack {
-  gap: var(--space-3);
-}
-
-.export h1,
-.export h2,
-.export p {
-  margin: 0;
-}
-
-.export h2 {
-  font-size: var(--text-lg);
-}
-
-/* Action buttons: one full-width column, equal heights. */
-.export .button-row {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.export p > .button,
-.export .button-row > .button {
-  display: flex;
-  width: 100%;
-}
-
-/* Export rows (card-reuse sheet 04): eyebrow groups and the print card. */
+/* Export and Restore a group: card groups with their notes (card-reuse sheet 04). */
 .export-rows {
   gap: var(--space-3);
 }
@@ -46,38 +17,6 @@
   color: var(--color-text);
   font: inherit;
   text-align: right;
-}
-
-.export__facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-}
-
-.export__facts dt {
-  color: var(--color-text-muted);
-}
-
-.export__facts dd {
-  margin: 0;
-  overflow-wrap: break-word;
-}
-
-.export__balances {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.export__balances li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
 }
 
 /* Print view on screen. */

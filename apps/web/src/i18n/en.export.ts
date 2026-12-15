@@ -82,11 +82,15 @@ export const exportData = {
   import: {
     intro:
       'Pick a JSON file that Balance exported. It makes a new group with a new group link. The old group does not change.',
-    fileLabel: 'File to restore',
+    fileTitle: 'The file',
+    fileLabel: 'File',
+    fileSub: 'Exported by Balance',
+    choose: 'Choose a JSON',
     photosNote:
       'Photos are not restored. The file keeps only their details, so photos show as missing.',
     checking: 'Checking the file.',
-    previewTitle: 'What the file holds',
+    previewTitle: 'In the file',
+    previewPeriod: (from: string, to: string) => `${from} – ${to}`,
     previewChanges: 'Changes in the history',
     previewBalances: 'Balances after the restore',
     previewSystem: (n: number) =>

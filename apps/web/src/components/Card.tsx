@@ -285,6 +285,39 @@ export function OpenRow({ label, sub, to, onClick, disabled }: OpenRowProps) {
   return <li className="split-line">{row}</li>;
 }
 
+interface FileRowProps {
+  id: string;
+  label: ReactNode;
+  sub?: ReactNode;
+  /** The chosen file's name, or "Choose a CSV" before one is picked. */
+  value: string;
+  accept: string;
+  disabled?: boolean;
+  onFile: (file: File) => void;
+}
+
+/** A card row that picks a file: "File · Choose a CSV ›". A native file input over the row picks. */
+export function FileRow({ id, label, sub, value, accept, disabled, onFile }: FileRowProps) {
+  return (
+    <Row label={<label htmlFor={id}>{label}</label>} sub={sub} className="pick-row">
+      <span className="pick-row__value" aria-hidden="true">
+        {value} ›
+      </span>
+      <input
+        id={id}
+        className="pick-row__input"
+        type="file"
+        accept={accept}
+        disabled={disabled}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file !== undefined) onFile(file);
+        }}
+      />
+    </Row>
+  );
+}
+
 interface SelectRowProps<T extends string> {
   id: string;
   label: ReactNode;

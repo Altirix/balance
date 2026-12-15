@@ -119,12 +119,12 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   const c = await newDevice('C');
   await c.page.goto('/');
   await c.page.getByRole('link', { name: 'Restore from a file' }).click();
-  await c.page.getByLabel('File to restore').setInputFiles({
+  await c.page.getByLabel('File', { exact: true }).setInputFiles({
     name: json.name,
     mimeType: 'application/json',
     buffer: Buffer.from(json.text, 'utf8'),
   });
-  await expect(c.page.getByRole('heading', { name: 'What the file holds' })).toBeVisible();
+  await expect(c.page.getByRole('heading', { name: 'In the file' })).toBeVisible();
   await c.page.getByRole('button', { name: 'Make a new group' }).click();
   await expect(c.page.getByRole('heading', { name: 'Group created' })).toBeVisible();
   const restoredLink = await shownLink(c.page);
