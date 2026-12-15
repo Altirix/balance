@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Card } from '../../components/Card';
+import { Side } from '../../components/HeaderSlot';
 import { t } from '../../i18n';
 import { clockOf, type ActivityEntry } from '../../features/activity';
 import { ChildLink } from '../../components/ChildLink';
@@ -18,6 +20,11 @@ interface Props {
   ownDeviceId: string | null;
   /** Starts the undo of this entry. Missing when this device has no member (no undo). */
   onUndo?: OnUndo;
+  /**
+   * A wide window (board DesktopActivity): one entry at a time is picked, and its changes show in
+   * the side column instead of under the row.
+   */
+  pick?: { on: boolean; set: () => void };
 }
 
 /** A piece of an Activity sentence; `strong` pieces are the names the row sets in bold. */
@@ -81,9 +88,10 @@ function undoOf(entry: ActivityEntry, onUndo: OnUndo) {
  * change panel with every change and the undo; the bold name opens the expense (gap 89). A delete
  * shows a round undo button on the row.
  */
-export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Props) {
+export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick }: Props) {
   const a = t.activity;
-  const [open, setOpen] = useState(false);
+  const [unfolded, setOpen] = useState(false);
+  const open = pick?.on ?? unfolded;
   const undo = undoOf(entry, onUndo);
   const rowUndo = entry.removal && undo !== null;
   const canOpen =
@@ -96,6 +104,7 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Pr
   const path = targetPath(entry);
   // The bold name opens the expense (gap 89); without a name in the sentence the panel keeps it.
   const subjectLinks = parts.some((p) => p.subject === true) && path !== null;
+  const whatChanged = a.panel.whatChanged(clockOf(entry.at, timeZone));
 
   return (
     <li className="activity-row" data-open={open}>
@@ -107,7 +116,7 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Pr
           aria-label={entry.sentence}
           aria-expanded={open}
           aria-controls={panelId}
-          onClick={() => setOpen(!open)}
+          onClick={pick?.set ?? (() => setOpen(!open))}
         />
       ) : null}
       <Avatar avatar={avatar} />
@@ -135,18 +144,20 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Pr
           <p className="activity-row__conflict">{a.conflict.notice}</p>
         )}
         {canOpen ? (
-          <ChangePanel
-            id={panelId}
-            open={open}
-            entry={entry}
-            ownDevice={entry.deviceId !== null && entry.deviceId === ownDeviceId}
-            undo={rowUndo || onUndo === undefined || undo === null ? null : { ...undo, onUndo }}
-            link={
-              subjectLinks || path === null || entry.target === null
-                ? null
-                : { ...entry.target, path }
-            }
-          />
+          <PanelPlace picked={pick !== undefined} open={open} title={whatChanged}>
+            <ChangePanel
+              id={panelId}
+              open={open}
+              entry={entry}
+              ownDevice={entry.deviceId !== null && entry.deviceId === ownDeviceId}
+              undo={rowUndo || onUndo === undefined || undo === null ? null : { ...undo, onUndo }}
+              link={
+                subjectLinks || path === null || entry.target === null
+                  ? null
+                  : { ...entry.target, path }
+              }
+            />
+          </PanelPlace>
         ) : null}
       </div>
       {entry.undo?.kind === 'done' ? (
@@ -160,7 +171,7 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Pr
         >
           <UndoIcon className="icon" />
         </button>
-      ) : open ? (
+      ) : open && pick === undefined ? (
         <span className="activity-row__side activity-row__chevron" aria-hidden="true">
           <ChevronUpIcon className="icon" />
         </span>
@@ -204,6 +215,29 @@ function MetaLine({ entry, timeZone }: { entry: ActivityEntry; timeZone: string 
         </>
       ) : null}
     </p>
+  );
+}
+
+/** Where the change panel goes: under the row, or for the picked entry, the side column. */
+function PanelPlace({
+  picked,
+  open,
+  title,
+  children,
+}: {
+  picked: boolean;
+  open: boolean;
+  title: string;
+  children: ReactNode;
+}) {
+  if (!picked) return children;
+  if (!open) return null;
+  return (
+    <Side>
+      <Card id="activity-changed" title={title} className="activity-changed">
+        {children}
+      </Card>
+    </Side>
   );
 }
 

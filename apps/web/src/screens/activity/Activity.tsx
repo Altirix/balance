@@ -26,6 +26,7 @@ import { ActivityRow, type RowAvatar } from './ActivityRow';
 import { ListSection, RollbackDialog, UndoShell } from './UndoDialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ActivityIcon } from '../../components/icons';
+import { useWide } from '../../features/layout/wide';
 
 /** Entries that the feed renders first, and how many more each "Load more" adds. */
 const PAGE_SIZE = 50;
@@ -78,6 +79,7 @@ export function Activity() {
     [model, filter],
   );
   const shown = filtered.slice(0, limit);
+  const pickOf = usePick(shown);
   const days = model === undefined ? [] : groupByDay(shown, model.timeZone);
 
   function startUndo(entry: ActivityEntry) {
@@ -139,6 +141,7 @@ export function Activity() {
                     timeZone={model.timeZone}
                     ownDeviceId={ownDeviceId}
                     onUndo={who === null ? undefined : startUndo}
+                    pick={pickOf(entry.key)}
                   />
                 ))}
               </ul>
@@ -232,4 +235,15 @@ export function BatchRollbackDialog({ prepared, who, ...rest }: BatchProps) {
       ) : null}
     </UndoShell>
   );
+}
+
+/**
+ * A wide window shows the changes of one entry in the side column (board DesktopActivity): the
+ * newest shown until another is picked. On a phone each row unfolds its own (undefined).
+ */
+function usePick(shown: readonly { key: string }[]) {
+  const wide = useWide();
+  const [picked, setPicked] = useState<string | null>(null);
+  const current = shown.some((e) => e.key === picked) ? picked : (shown[0]?.key ?? null);
+  return (key: string) => (wide ? { on: key === current, set: () => setPicked(key) } : undefined);
 }

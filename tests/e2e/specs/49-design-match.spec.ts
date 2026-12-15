@@ -616,6 +616,14 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Settle up' }).click();
     await page.getByRole('dialog', { name: 'Settle up' }).waitFor();
   },
+  'activity-desktop': async (page) => {
+    await page.goto('/activity');
+    await page.getByRole('heading', { name: /^What changed · / }).waitFor();
+  },
+  'summary-desktop': async (page) => {
+    await page.goto('/summaries');
+    await page.getByRole('heading', { name: 'By member' }).waitFor();
+  },
   'expenses-desktop': async (page) => {
     await page.goto('/expenses');
     await page.getByRole('link', { name: /^Groceries/ }).click();

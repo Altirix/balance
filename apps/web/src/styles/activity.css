@@ -419,3 +419,22 @@
     border-radius: var(--radius-md);
   }
 }
+
+/* A wide window (board DesktopActivity): the picked row is tinted, and its changes are the rows of
+   the "What changed" card in the side column. */
+.app-shell--wide .activity-row[data-open='true'] {
+  border-radius: var(--radius-row);
+  background: var(--color-sunken);
+}
+
+.activity-changed .activity-panel {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  background: none;
+}
+
+.activity-changed .activity-panel__line {
+  padding: var(--space-3) 0;
+  color: var(--color-text);
+}
