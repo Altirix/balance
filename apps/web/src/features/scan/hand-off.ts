@@ -140,7 +140,7 @@ export function addDifferenceLine(
 }
 
 /** Takes the sum of the items as the amount and sets the printed total aside. */
-export function useItemsSum(form: ScanHandOff, receiptTotal: number | null): ScanHandOff {
+export function itemsSumAsAmount(form: ScanHandOff, receiptTotal: number | null): ScanHandOff {
   if (receiptTotal === null) return form;
   return {
     ...form,

@@ -111,13 +111,17 @@ describe('scan session', () => {
     expect(session.get().form).toBeNull();
     session.byHand();
     expect(session.get().form?.draft.split.method).toBe('item');
+    expect(session.get().edited).toBe(false);
     session.editDraft((d) => ({ ...d, title: 'Market' }));
+    // An edit of the form counts as the member's, so a new reading asks first.
+    expect(session.get().edited).toBe(true);
     expect(loadScanForm(GROUP)?.draft.title).toBe('Market');
     expect(new ScanSession(envOf()).get().form?.draft.title).toBe('Market');
     const keep = { keepPicture: false, keepWhole: true, keepOriginals: false };
     session.editForm((form) => ({ ...form, keep }));
     session.edit((r) => ({ ...r, title: 'Lunch' }));
     expect(session.get().form?.draft.title).toBe('Lunch');
+    expect(session.get().edited).toBe(false);
     // The keep switches live on the form: a new reading leaves them as set, and so does a reload.
     expect(session.get().form?.keep).toEqual(keep);
     expect(loadScanForm(GROUP)?.keep).toEqual(keep);

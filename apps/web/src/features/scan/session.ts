@@ -210,6 +210,8 @@ export class ScanSession {
 
   // The lines as the scan made them, to tell whether the member edited them.
   private fresh: string | null = null;
+  // True once the member changed the form's draft since it was last made from the review.
+  private formEdited = false;
   private abort: AbortController | null = null;
 
   // Both readers on at the capture screen: after the device read, ask to send for a compare.
@@ -252,7 +254,8 @@ export class ScanSession {
 
   private snapshotOf = (): ScanSnapshot => ({
     ...this.state,
-    edited: this.state.review !== null && isEdited(this.state.review, this.fresh),
+    edited:
+      this.state.review !== null && (this.formEdited || isEdited(this.state.review, this.fresh)),
     restored:
       this.restoredDraft !== null &&
       this.state.photo === null &&
@@ -270,6 +273,7 @@ export class ScanSession {
     // switches live on the form, so they stay as the member set them.
     if (this.state.review !== was.review && patch.form === undefined) {
       const form = this.state.review === null ? null : this.formOf(this.state.review);
+      this.formEdited = false;
       this.state.form =
         form === null || was.form === null ? form : { ...form, keep: was.form.keep };
     }
@@ -785,7 +789,9 @@ export class ScanSession {
   /** The one way the form changes between readings (a total fix sets the printed total aside). */
   editForm = (update: (form: ScanHandOff) => ScanHandOff) => {
     const { form } = this.state;
-    if (form !== null) this.set({ form: update(form) });
+    if (form === null) return;
+    this.formEdited = true;
+    this.set({ form: update(form) });
   };
 
   editDraft = (update: (draft: ExpenseDraft) => ExpenseDraft) =>

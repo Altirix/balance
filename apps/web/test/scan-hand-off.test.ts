@@ -4,7 +4,7 @@ import {
   addDifferenceLine,
   printedTotalGap,
   scanDraftOf,
-  useItemsSum,
+  itemsSumAsAmount,
   type ScanHandOff,
 } from '../src/features/scan/hand-off';
 import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
@@ -77,7 +77,7 @@ describe('the total check of a reading in the form', () => {
     expect(printedTotalGap(printed(840), null)).toEqual({ kind: 'even' });
     const form = printed(840);
     expect(addDifferenceLine(form, 840, 'Difference')).toBe(form);
-    expect(useItemsSum(form, null)).toBe(form);
+    expect(itemsSumAsAmount(form, null)).toBe(form);
   });
 
   it('adds a line for the difference, negative when the items are over', () => {
@@ -91,7 +91,7 @@ describe('the total check of a reading in the form', () => {
   });
 
   it('takes the sum of the items and sets the printed total aside', () => {
-    const out = useItemsSum(printed(900), 840);
+    const out = itemsSumAsAmount(printed(900), 840);
     expect(out.draft.amount).toBe('8.40');
     expect(out.printedTotal).toBeNull();
     expect(printedTotalGap(out, 840)).toEqual({ kind: 'even' });
