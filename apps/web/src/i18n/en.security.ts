@@ -9,6 +9,10 @@ export const security = {
     about:
       'A PIN is an extra check. A new device must enter it before it can open the group. ' +
       'The PIN does not encrypt your data. Anyone with the link and the PIN can open the group.',
+    aboutSet:
+      'This group has a PIN. A new device must enter it before it can open the group. ' +
+      'The PIN does not encrypt your data.',
+    aboutRemove: 'Removing the PIN means the link alone opens the group again.',
     stateUnknown: 'Connect to the internet to see the PIN setting.',
     format: `Use ${MIN_PIN_LENGTH} to ${MAX_PIN_LENGTH} digits.`,
     current: 'Current PIN',

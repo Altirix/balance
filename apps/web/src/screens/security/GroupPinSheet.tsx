@@ -8,6 +8,7 @@ import { refreshPinState, removePin, setPin, type SecurityOutcome } from '../../
 import { t } from '../../i18n';
 import { Card, Rows } from '../../components/Card';
 import { FieldRow } from '../../components/FieldRow';
+import { TrashIcon } from '../../components/icons';
 import { outcomeMessage, PIN_INPUT } from './PinField';
 
 const s = t.security.pin;
@@ -15,12 +16,13 @@ const s = t.security.pin;
 type Mode = 'set' | 'change' | 'remove';
 type Field = 'current' | 'next' | 'again';
 
-/** The fields, button and done text of each form, and the call it makes. */
+/** The fields, hint, button and done text of each form, and the call it makes. */
 const MODES: Record<
   Mode,
   {
     fields: Field[];
     label: string;
+    about: string;
     done: string;
     send: (groupId: string, pins: Record<Field, string>) => Promise<SecurityOutcome>;
   }
@@ -28,18 +30,21 @@ const MODES: Record<
   set: {
     fields: ['next', 'again'],
     label: s.set,
+    about: s.about,
     done: s.doneSet,
     send: (groupId, pins) => setPin(groupId, null, pins.next),
   },
   change: {
     fields: ['current', 'next', 'again'],
     label: s.change,
+    about: s.aboutSet,
     done: s.doneChanged,
     send: (groupId, pins) => setPin(groupId, pins.current, pins.next),
   },
   remove: {
     fields: ['current'],
     label: s.remove,
+    about: s.aboutRemove,
     done: s.doneRemoved,
     send: (groupId, pins) => removePin(groupId, pins.current),
   },
@@ -134,7 +139,7 @@ export function GroupPinSheet({ groupId, returnRef, onClose }: SheetProps) {
       busy={busy}
       onClose={onClose}
     >
-      <p className="field__hint">{s.about}</p>
+      <p className="field__hint">{pinSet === undefined ? s.about : MODES[mode].about}</p>
       {done === null ? null : (
         <p role="status" className="notice notice--success">
           {done}
@@ -178,6 +183,7 @@ export function GroupPinSheet({ groupId, returnRef, onClose }: SheetProps) {
             }
             disabled={busy}
           >
+            {mode === 'remove' && !busy ? <TrashIcon className="icon" /> : null}
             {busy ? t.common.saving : label}
           </button>
           {mode === 'set' ? null : (

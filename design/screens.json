@@ -2373,6 +2373,74 @@
       ]
     },
     {
+      "id": "settings-pin-set",
+      "route": "/more/settings",
+      "state": "the Group PIN row with a PIN: change it",
+      "boards": {
+        "light": "SettingsPinSet",
+        "dark": "SettingsPinSetDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Group PIN"
+        },
+        {
+          "text": "This group has a PIN."
+        },
+        {
+          "role": "heading",
+          "name": "Change PIN",
+          "level": 2
+        },
+        {
+          "text": "Current PIN"
+        },
+        {
+          "role": "button",
+          "name": "Change PIN"
+        },
+        {
+          "role": "button",
+          "name": "Remove PIN"
+        }
+      ]
+    },
+    {
+      "id": "settings-pin-remove",
+      "route": "/more/settings",
+      "state": "the Group PIN row with a PIN: remove it",
+      "boards": {
+        "light": "SettingsPinRemove",
+        "dark": "SettingsPinRemoveDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Group PIN"
+        },
+        {
+          "text": "Removing the PIN means the link alone opens the group again."
+        },
+        {
+          "role": "heading",
+          "name": "Remove PIN",
+          "level": 2
+        },
+        {
+          "text": "Current PIN"
+        },
+        {
+          "role": "button",
+          "name": "Remove PIN"
+        },
+        {
+          "role": "button",
+          "name": "Change PIN"
+        }
+      ]
+    },
+    {
       "id": "export",
       "route": "/more/export",
       "boards": {
