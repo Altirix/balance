@@ -70,6 +70,25 @@ describe('Assign items: changing items and the extras', () => {
     await user.click(screen.getByRole('button', { name: /^Pizza, / }));
     expect(screen.queryByRole('button', { name: /^Discount/ })).toBeNull();
   });
+
+  it('names each fee in its sheet, and keeps two fees as two rows', async () => {
+    const user = await twoItems();
+    await addExtra('service', '4.00', user);
+    await user.type(screen.getByRole('textbox', { name: it_.feeName }), 'Service');
+    await closeCharge(user);
+    await addExtra('service', '', user);
+    expect(screen.getByRole('textbox', { name: it_.feeName })).toHaveValue('');
+    await user.type(screen.getByRole('textbox', { name: it_.feeName }), 'Bag fee');
+    await user.type(screen.getByLabelText(it_.amount('Bag fee')), '0.40');
+    await closeCharge(user);
+    // 4.00 of the 40.00 of items: the rate shows on a fee shared by item value.
+    expect(screen.getByRole('button', { name: /^Service\d/ })).toHaveTextContent(
+      it_.withRate('10', it_.byValue),
+    );
+    expect(
+      within(screen.getByRole('button', { name: /^Bag fee\d/ })).getByText('0.40'),
+    ).toBeVisible();
+  });
 });
 
 /** Closes the open charge sheet with its Done. */

@@ -51,6 +51,7 @@ export async function addExtra(
 ) {
   await user.click(screen.getByRole('button', { name: items.addExtra }));
   await user.click(screen.getByRole('button', { name: items.extras[kind] }));
-  if (amount !== '')
-    await user.type(screen.getByLabelText(items.amount(items.extras[kind])), amount);
+  // A new fee has no name yet: its amount is labelled as a service charge.
+  const label = kind === 'service' ? items.unnamedFee : items.extras[kind];
+  if (amount !== '') await user.type(screen.getByLabelText(items.amount(label)), amount);
 }

@@ -512,7 +512,7 @@ describe('the Scanned receipt screen', () => {
   it('keeps the service charge of the receipt in the Charges card', async () => {
     await openReview(gbpDraft({ service_minor: 60, total_minor: 900 }));
     const charges = screen.getByRole('region', { name: sc.charges });
-    expect(charges).toHaveTextContent(en.sheets.items.extras.service);
+    expect(charges).toHaveTextContent(en.sheets.items.unnamedFee);
     expect(charges).toHaveTextContent('0.60');
     await waitFor(() =>
       expect(loadScanForm(world.groupId)?.draft.split.items.fees?.map((f) => f.amount)).toEqual([

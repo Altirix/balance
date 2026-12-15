@@ -500,7 +500,8 @@
       "route": "/group/add",
       "state": "Assign items: the menu of Add tax, tip or charge, the tip already added",
       "boards": {
-        "light": "ScanManualExtras"
+        "light": "ScanItemsChargeMenu",
+        "dark": "ScanItemsChargeMenuDark"
       },
       "elements": [
         {
@@ -513,7 +514,7 @@
         },
         {
           "role": "button",
-          "name": "Service charge"
+          "name": "Fee or charge"
         },
         {
           "role": "button",
