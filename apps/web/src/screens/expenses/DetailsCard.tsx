@@ -4,7 +4,7 @@ import type { ProjectionState } from '@balance/core';
 import { MAX_TITLE_LENGTH } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
-import { CategoryGlyph } from '../../components/CategoryTile';
+import { CategoryTile } from '../../components/CategoryTile';
 import { pathLabel, useCategoryGroups } from '../../components/category-groups';
 import { LazyCategorySheet } from '../../components/lazy-category-sheet';
 import { ChevronRightIcon } from '../../components/icons';
@@ -157,7 +157,7 @@ function CategoryRow({
           </span>
         ) : null}
         <span className="details-card__value">
-          {shown === '' ? null : <CategoryGlyph visual={categoryVisual(state, categoryId)} />}
+          {shown === '' ? null : <CategoryTile visual={categoryVisual(state, categoryId)} size="chip" />}
           <span className="details-card__path">{shown}</span>
         </span>
         <ChevronRightIcon className="icon details-card__chevron" />

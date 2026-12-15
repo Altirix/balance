@@ -9,8 +9,38 @@
   color: var(--color-error);
 }
 
+/* The problem row under the payer rows: ! and label, then names or the amount in the amounts' column. */
 .payers-card__problem {
-  margin: 6px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin: 0;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-error);
+  font-size: 15px;
+}
+
+.payers-card__problem .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.payers-card__problem-names {
+  margin-left: auto;
+  text-align: right;
+}
+
+/* As wide as the amount boxes, then the × column's width. */
+.payers-card__problem-money {
+  width: 96px;
+  margin-left: auto;
+  margin-right: 34px;
+  padding-right: 10px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: right;
 }
 
 /* The one payer (G122): name, the whole amount and a ▾; a native select over the row picks. */
@@ -54,12 +84,8 @@
   margin: 0;
 }
 
-/* A bad payer amount: red text under the row (item 11). */
-.payer-row {
-  flex-wrap: wrap;
-}
-
-.payer-row__error {
-  flex-basis: 100%;
-  margin: -6px 0 var(--space-2);
+/* A bad payer amount: a red outline on its box; the words go in the one line under the rows. */
+.payer-row .split-line__money:has(input[aria-invalid='true']) {
+  outline: 1.5px solid var(--color-error);
+  outline-offset: 1px;
 }
