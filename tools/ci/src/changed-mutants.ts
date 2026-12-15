@@ -13,24 +13,31 @@ const CORE_SRC = 'packages/core/src/';
 /** Files that hold no logic to mutate, as in stryker.config.mjs. */
 const SKIPPED = new Set(['index.ts', 'types.ts']);
 
-/** Source folders of packages/core that the shards mutate, from stryker.shards.json. */
-export function shardFolders(shards: Record<string, unknown>): Set<string> {
+/**
+ * Modules of packages/core that the shards mutate, from stryker.shards.json. A module is a folder
+ * of `packages/core/src` or a single file there, named without `.ts`.
+ */
+export function shardModules(shards: Record<string, unknown>): Set<string> {
   const out = new Set<string>();
-  for (const [name, folders] of Object.entries(shards)) {
-    if (name.startsWith('_') || !Array.isArray(folders)) continue;
-    for (const f of folders) if (typeof f === 'string') out.add(f);
+  for (const [name, modules] of Object.entries(shards)) {
+    if (name.startsWith('_') || !Array.isArray(modules)) continue;
+    for (const m of modules) if (typeof m === 'string') out.add(m);
   }
   return out;
 }
 
-/** Stryker ranges of the changed lines in the shard folders, one run of lines each. */
-export function mutateRanges(changed: Map<string, Set<number>>, folders: Set<string>): string[] {
+/** The module of a path under `packages/core/src`: its folder, or the file name without `.ts`. */
+function moduleOf(parts: string[]): string {
+  return parts.length === 1 ? (parts[0] ?? '').replace(/\.ts$/, '') : (parts[0] ?? '');
+}
+
+/** Stryker ranges of the changed lines in the shard modules, one run of lines each. */
+export function mutateRanges(changed: Map<string, Set<number>>, modules: Set<string>): string[] {
   const out: string[] = [];
   for (const [file, lines] of [...changed].sort(([a], [b]) => a.localeCompare(b))) {
     if (!file.startsWith(CORE_SRC) || !file.endsWith('.ts')) continue;
     const parts = file.slice(CORE_SRC.length).split('/');
-    if (parts.length < 2 || !folders.has(parts[0] ?? '') || SKIPPED.has(parts.at(-1) ?? ''))
-      continue;
+    if (!modules.has(moduleOf(parts)) || SKIPPED.has(parts.at(-1) ?? '')) continue;
     const sorted = [...lines].sort((a, b) => a - b);
     for (const r of ranges(sorted)) out.push(`${file}:${r.includes('-') ? r : `${r}-${r}`}`);
   }
@@ -45,7 +52,7 @@ function main(): void {
   }
   const { root, changed } = changedSince(base, CORE_SRC);
   const shards = readJson<Record<string, unknown>>(path.join(root, 'stryker.shards.json'));
-  const mutate = mutateRanges(changed, shardFolders(shards));
+  const mutate = mutateRanges(changed, shardModules(shards));
   if (mutate.length > 0) process.stdout.write(`${mutate.join('\n')}\n`);
 }
 
