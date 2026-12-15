@@ -4,7 +4,7 @@
  * rotated rectangle, grown back by the unclip ratio). Pure.
  */
 import { minAreaRect, unclipBox, type Point, type RotatedBox } from './geometry';
-import { sampleBilinear, type OcrPicture } from './picture';
+import { addBilinear, type OcrPicture } from './picture';
 
 /** A region of the detector map. */
 export interface DetectedBox extends RotatedBox {
@@ -155,17 +155,18 @@ export function detectorTensor(pic: OcrPicture, w: number, h: number): Float32Ar
     stepsY: Math.max(1, Math.round(pic.height / h)),
   };
   const plane = w * h;
-  // Output B, G, R planes from RGB; one grey channel fills all three.
-  const grey = pic.channels === 1;
-  const channels = grey ? [0] : [2, 1, 0];
+  const sum = new Float64Array(pic.channels);
+  const divisor = grid.stepsX * grid.stepsY * 255;
+  // B, G, R planes from RGB (channel 2 - q of the picture); one grey channel fills all three.
+  const source = pic.channels === 1 ? [0, 0, 0] : [2, 1, 0];
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      channels.forEach((c, k) => {
-        const v = areaMean(pic, grid, x, y, c);
-        for (const q of grey ? [0, 1, 2] : [k]) {
-          out[q * plane + y * w + x] = (v - (MEAN_BGR[q] as number)) / (STD_BGR[q] as number);
-        }
-      });
+      areaSum(pic, grid, x, y, sum);
+      const at = y * w + x;
+      for (let q = 0; q < 3; q += 1) {
+        const v = (sum[source[q] as number] as number) / divisor;
+        out[q * plane + at] = (v - (MEAN_BGR[q] as number)) / (STD_BGR[q] as number);
+      }
     }
   }
   return out;
@@ -183,15 +184,17 @@ interface SampleGrid {
   readonly stepsY: number;
 }
 
-/** The mean of channel `c` over the picture area of tensor pixel (x, y), from 0 to 1. */
-function areaMean(pic: OcrPicture, grid: SampleGrid, x: number, y: number, c: number): number {
+/**
+ * The sum, per channel, of the samples over the picture area of tensor pixel (x, y), into `sum`.
+ * Divided by `stepsX * stepsY * 255` it is the mean from 0 to 1.
+ */
+function areaSum(pic: OcrPicture, grid: SampleGrid, x: number, y: number, sum: Float64Array): void {
   const { sx, sy, stepsX, stepsY } = grid;
-  let v = 0;
+  sum.fill(0);
   for (let j = 0; j < stepsY; j += 1) {
     const yy = (y + (j + 0.5) / stepsY) * sy - 0.5;
     for (let i = 0; i < stepsX; i += 1) {
-      v += sampleBilinear(pic, (x + (i + 0.5) / stepsX) * sx - 0.5, yy, c);
+      addBilinear(pic, (x + (i + 0.5) / stepsX) * sx - 0.5, yy, sum);
     }
   }
-  return v / (stepsX * stepsY * 255);
 }
