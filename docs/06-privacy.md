@@ -74,7 +74,7 @@ flowchart LR
 | Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
 | Hosted receipt scan | API, for one scan job | The photos of that scan, in order, and fixed reading instructions. The operator's API key. The provider also sees the server's own IP address. A receipt photo can show personal data: the shop and its address, the date and time, what was bought, and often the last digits of a card or a loyalty number. | Group name, member names, the group link, other events, user IP addresses, device IDs | Only with `SCAN_PROVIDER=anthropic` in the operator's `config/api.env`. Off by default. Each scan is a choice of the member in the app: "External LLM". The on-device reader is the default and sends nothing. The server does not store the photos after the job. Anthropic's own terms set what it keeps. Photo budgets per IP and per group cap the volume. |
 
-Comparing the two readers adds no new flow. "Compare with the external LLM" sends the photos like any other server scan. It never starts by itself. The app shows the same words as the capture view first. They say when the photos go on to Anthropic. Nothing is sent until the member taps "Send the photos and compare". Turning on both readers on the capture screen is off by default and asks again before the photos go. "Compare with on-device OCR" sends nothing. Both readings and the choices stay in memory with the review draft. The expense keeps the final lines, and the kept pictures of section 3b. The photos for the server get the same re-encode as attachments. It removes all metadata (place, time, camera) before they leave the device.
+Comparing the two readers adds no new flow. "Compare with the LLM" (or "Compare with the external LLM" after a reload) sends the photos like any other server scan. It never starts by itself. The app shows the same words as the capture view first. They say when the photos go on to Anthropic. Nothing is sent until the member taps "Send the photos and compare". Turning on both readers on the capture screen is off by default and asks again before the photos go. "Compare with on-device OCR" sends nothing. Both readings and the choices stay in memory with the scan's draft. The expense keeps the final lines, and the kept pictures of section 3b. The photos for the server get the same re-encode as attachments. It removes all metadata (place, time, camera) before they leave the device.
 
 ## 3a. Group delete and inactive groups
 
@@ -92,7 +92,7 @@ The operator sets the periods in the `retention` section of `config/limits.json`
 
 ## 3b. Kept receipt pictures
 
-After any scan, the review offers "Keep the photos with the expense". Kept pictures are uploaded to the server and stored with the expense, where everyone in the group can see them. The screen says so at the choice, before the save. This is separate from reading: a photo read by the server is not stored by the scan, only by this choice.
+After any scan, Scanned receipt offers "Keep the photos with the expense". Kept pictures are uploaded to the server and stored with the expense, where everyone in the group can see them. The screen says so at the choice, before the save. This is separate from reading: a photo read by the server is not stored by the scan, only by this choice.
 
 | Question | Answer |
 |---|---|
@@ -104,7 +104,7 @@ After any scan, the review offers "Keep the photos with the expense". Kept pictu
 | Who can see it? | Every member of the group (anyone with the link and the PIN, when set) and the server operator. |
 | Can it be removed? | A member removes it like any photo. The lines then show no peek. A JSON restore does not bring pictures back. |
 | Can it be turned off? | Yes. "Keep the photos with the expense" off keeps no picture. |
-| The demo group | Keeps no pictures. The review says why in place of the choice. |
+| The demo group | Keeps no pictures. Scanned receipt says why in place of the choice. |
 
 ## 3c. The operator tool
 

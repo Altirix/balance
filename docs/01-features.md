@@ -447,9 +447,9 @@ flowchart LR
 | F14-A10 | A scan quota and a queue limit protect the server reader. Over the limit, the app shows a clear refusal. |
 | F14-A11 | The member can compare a device reading and a server reading line by line, and take either side. Photos go to the server only after a tap. |
 | F14-A12 | The expense can keep the processed receipt picture, cut at the totals, and the position of each line. Every member can see where a line was read. |
-| F14-A13 | The member can pick a receipt PDF. A page with text is read from that text, with no OCR, and the review says so. A page that is only a picture is read like a photo. The PDF never leaves the device. Too big, too many pages, locked, damaged and empty files each get a plain message. |
+| F14-A13 | The member can pick a receipt PDF. A page with text is read from that text, with no OCR, and Scanned receipt says so. A page that is only a picture is read like a photo. The PDF never leaves the device. Too big, too many pages, locked, damaged and empty files each get a plain message. |
 | F14-A14 | A long screenshot of a shop app's receipt is cut into parts at blank rows and read in order. A camera photo is never cut this way. |
-| F14-A15 | Each receipt can say how its service charge is split: in proportion (the default), equally between everyone with an item, or one person pays it all. The choice shows on the scan review and the receipt form. It is kept when the expense is edited. |
+| F14-A15 | Each receipt can say how each charge is split: by item value (the default), equally between everyone with an item, or one person pays it all. A receipt can have several named fees, each with its own split. The choice is the "Split it" row of the charge's sheet, on Scanned receipt and in Assign items. It is kept when the expense is edited. |
 
 ### F15 Category and spending summaries
 

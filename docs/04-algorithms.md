@@ -423,7 +423,7 @@ The scan draft input type `ReceiptScanInput` is plain data in core. It matches t
 
 ### 3.10 Receipt text parser (on-device scan, D33)
 
-The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. The layout reader in the receipt reader package (`readReceiptLayout`, then `layoutScanDraft`; `parseReceiptText` for one page) turns the lines into the same draft as the server scan (`ScanDraft`, section 13 of [02 Architecture](02-architecture.md)). The review screen is the same for both. Code: `packages/receipt-reader/src/text`. Tests: `packages/receipt-reader/test/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
+The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. The layout reader in the receipt reader package (`readReceiptLayout`, then `layoutScanDraft`; `parseReceiptText` for one page) turns the lines into the same draft as the server scan (`ScanDraft`, section 13 of [02 Architecture](02-architecture.md)). Scanned receipt is the same for both. Code: `packages/receipt-reader/src/text`. Tests: `packages/receipt-reader/test/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
 
 ```mermaid
 flowchart TD
@@ -578,7 +578,7 @@ Many receipts print a tax code after each price and a tax table at the end. Cost
 
 | Rule | Value |
 |---|---|
-| Mode | A `tax_included` of true or false is kept, so the person's switch in the review wins. Only a missing or null flag goes to `inferTaxMode`. The reader runs `inferTaxMode` on the model's output first. |
+| Mode | A `tax_included` of true or false is kept, so the person's switch on Scanned receipt wins. Only a missing or null flag goes to `inferTaxMode`. The reader runs `inferTaxMode` on the model's output first. |
 | Codes | Cleaned (`normalizeTaxCode`). A code that names no group is dropped: the line is untyped. |
 | Coupons | With `negativeLines: 'coupons'`, a negative line goes on the line just before it when the codes match or one is missing and the coupons stay at most the list price. The item takes the coupon code when it has none. Others go to the receipt discount. A scan draft already carries `coupon_minor`. |
 | Missing code | `inferTaxCodes`: when one group falls short and the lines with no code fill the gap exactly, they get its code. Else one such line gets the code of the one group whose gap equals its amount. |
@@ -774,7 +774,7 @@ Equal lines are not always copies. The same item is often bought twice in a row,
 
 A simulation tests this with no phone. The synthetic warehouse receipt is cut into windows with any overlap from 0 to 95 percent. Windows come out of order, repeated, after a step back, or two places back. Names, digits, and item numbers are misread. Rows are lost or cut at the edges. Items are bought twice in a row or again far below. On a fixed set of 300 captures, 238 show every line. The earlier merge only joined the bottom of one photo to the top of the next. It gave the right list for 79 of them (33 percent). The alignment gives it for 232 (97.5 percent). The rest are two photos swapped that share no line, and a misread sign. And a copy placed next to the wrong one of two equal lines, where the totals agree either way.
 
-The review then checks for duplicates (`findRepeatedRuns` in `receipt/repeats.ts`). A run of 2 or more lines that repeats an earlier run line for line is marked. Two lines are the same when the amounts are equal. The item numbers must be equal too, or the names at least 80 percent alike. One repeated line is never marked. The review shows the printed total and item count now and without the copy. It removes the copy only on a tap.
+Scanned receipt then checks for duplicates (`findRepeatedRuns` in `receipt/repeats.ts`). A run of 2 or more lines that repeats an earlier run line for line is flagged "Read twice?". Two lines are the same when the amounts are equal. The item numbers must be equal too, or the names at least 80 percent alike. One repeated line is never flagged. The item sheet shows the item count and total now, without the copy, and on the receipt. It removes the copy only on a tap.
 
 ### 3.15 The receipt camera: trigger and sweep
 
