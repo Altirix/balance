@@ -1341,12 +1341,12 @@ The models come from the npm package `paddle-ocr-onnx-models` 0.2.0 (`ch_PP-OCRv
 | Offline | A `CacheFirst` route for each version folder. Later scans work offline. |
 | Worker | A module worker of the app origin (`paddle.worker.ts`, 10 KB). One runtime and one pair of model sessions are made at the first photo and kept for the next ones. Each photo's pixels and tensors are released when its reading ends. It ends after 30 s idle, on cancel, on a 2 minute timeout per photo, and when the screen closes. |
 | CSP | Nothing new. `'wasm-unsafe-eval'` lets it compile WebAssembly; `worker-src 'self'` covers the worker. |
-| Threads | One thread. WebAssembly threads need cross-origin isolation (`Cross-Origin-Embedder-Policy` next to the existing `Cross-Origin-Opener-Policy`). It is not turned on (see the note below). With isolation the worker would use up to 4 threads (`paddleThreads`). |
+| Threads | Up to 4 (`paddleThreads`). WebAssembly threads need cross-origin isolation: `config/security-headers.caddy` sends `Cross-Origin-Embedder-Policy: require-corp` next to `Cross-Origin-Opener-Policy: same-origin`. Without them (another server) the worker runs one thread. |
 | Code | `features/scan/ocr/`: `device.ts` (the interfaces, the reader of the page and its state), `assets.ts` (download and cache), `run.ts`, and the PaddleOCR module: `paddle-constants.ts`, `paddle-engine.ts` (worker messages, files, engine), `paddle-worker-core.ts`, `paddle.worker.ts`. |
 
 #### Limits
 
-- Speed. A 4 core cloud machine ran single thread WebAssembly. PaddleOCR took about 10 to 13 s per photo of a long receipt. A phone core is often 1.5 to 3 times slower. So a phone may take 15 to 40 s per photo. No phone was measured.
+- Speed. On a 4 core cloud machine (December 2026) a reading of a 2016 x 1512 photo takes about 1.5 s with 4 threads and about 4.5 s with one. A phone core is often 1.5 to 3 times slower. No phone was measured.
 - Memory. One reading peaks at a few hundred MB in the worker. Not measured on a phone.
 - Accuracy was measured on one receipt from one shop (`tests/eval/results/ocr-bakeoff.md`). The reader still misses a line at the end of that receipt, on curled paper.
 - A long, slanted, or pen-marked receipt still needs a check line by line. The review marks what the checks doubt. It cannot see an error that every reading shares.

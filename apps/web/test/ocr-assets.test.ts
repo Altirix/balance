@@ -123,6 +123,28 @@ describe('the first download', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it('keeps each file with the embedder policy, also a copy kept before it was sent', async () => {
+    const { storage, stores } = fakeCaches();
+    const deps = { caches: storage, fetch: fakeFetch() as unknown as typeof fetch };
+    const set = paddleFileSet(ORIGIN);
+    await downloadFileSet(set, {}, deps);
+    const store = stores.get(PADDLE_CACHE_NAME);
+    const runtime = set.files[0]!.url;
+    expect(store?.get(runtime)?.headers.get('Cross-Origin-Embedder-Policy')).toBe('require-corp');
+
+    // An older copy without the header gets it on the next download, with no request.
+    const old = store?.get(runtime);
+    store?.set(
+      runtime,
+      new Response(await old!.blob(), { headers: { 'Content-Type': 'text/javascript' } }),
+    );
+    const fetcher = fakeFetch();
+    await downloadFileSet(set, {}, { ...deps, fetch: fetcher as unknown as typeof fetch });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(store?.get(runtime)?.headers.get('Cross-Origin-Embedder-Policy')).toBe('require-corp');
+    expect(store?.get(runtime)?.headers.get('Content-Type')).toBe('text/javascript');
+  });
+
   it('a file with another hash is refused and never put in the cache', async () => {
     const { storage, stores } = fakeCaches();
     const fetcher = fakeFetch(PADDLE_FILES.detector.file);

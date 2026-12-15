@@ -150,6 +150,21 @@ async function fetchFile(
   }
 }
 
+/** The header a cross-origin isolated page asks of a worker script. */
+const EMBEDDER_POLICY = 'Cross-Origin-Embedder-Policy';
+
+/**
+ * The copy of a reader file kept in Cache Storage. It carries the page's embedder policy:
+ * ONNX Runtime starts its thread workers from the runtime file, and a cross-origin isolated page
+ * refuses a worker script without that header (the reading would never start).
+ */
+function keptCopy(blob: Blob, type: string): Response {
+  return new Response(blob, {
+    status: 200,
+    headers: { 'Content-Type': type, [EMBEDDER_POLICY]: 'require-corp' },
+  });
+}
+
 /**
  * Gets the files of a set that are not in its cache yet, and calls `onProgress` with a share
  * from 0 to 1. A file that is cached counts as done. Throws `ReaderDownloadError`. The files are
@@ -167,7 +182,15 @@ export async function downloadFileSet(
   const report = () => options.onProgress?.(Math.min(1, done / total));
   report();
   for (const { url, pin: expected } of set.files) {
-    if (cache !== undefined && (await cache.match(url)) !== undefined) {
+    const cached = await cache?.match(url);
+    if (cached !== undefined) {
+      // A copy kept before the page was cross-origin isolated gets the header added in place.
+      if (cache !== undefined && !cached.headers.has(EMBEDDER_POLICY)) {
+        await cache.put(
+          url,
+          keptCopy(await cached.blob(), cached.headers.get('Content-Type') ?? ''),
+        );
+      }
       done += expected.bytes;
       report();
       continue;
@@ -181,8 +204,7 @@ export async function downloadFileSet(
       throw new ReaderDownloadError('integrity');
     }
     // No room or no permission: the files still work from the browser's HTTP cache.
-    const kept = new Response(blob, { status: 200, headers: { 'Content-Type': type } });
-    await cache?.put(url, kept).catch(() => undefined);
+    await cache?.put(url, keptCopy(blob, type)).catch(() => undefined);
   }
   await pruneReaderCaches(set.cacheName, deps);
 }
