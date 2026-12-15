@@ -94,7 +94,9 @@ describe('account screen (D52)', () => {
     await userEvent.clear(field);
     await userEvent.type(field, '01234-56789-abcde-fghjk-mnpqr');
     await userEvent.click(screen.getByRole('button', { name: a.recover.submit }));
-    expect(await screen.findByRole('heading', { name: en.common.recoveryCode })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: en.common.recoveryCode }),
+    ).toBeInTheDocument();
     expect(server.recovery).not.toBe('0123456789ABCDEFGHJKMNPQR');
   });
 
@@ -199,7 +201,9 @@ describe('account screen (D52)', () => {
   it('deletes the account after a confirm', async () => {
     await signInHere();
     renderAt('/account');
-    await userEvent.click(await screen.findByRole('button', { name: new RegExp(en.common.deleteAccount) }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: new RegExp(en.common.deleteAccount) }),
+    );
     await userEvent.click(screen.getByRole('button', { name: a.remove.yes }));
     expect(
       await screen.findByRole('button', { name: new RegExp(a.signIn.submit) }),
