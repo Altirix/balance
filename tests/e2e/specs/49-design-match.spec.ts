@@ -465,14 +465,14 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('alertdialog', { name: 'Delete this expense?' }).waitFor();
   },
   'category-edit': async (page) => {
-    // Surf, inside Entertainment (picked from More…), with the waves icon: board CategoryEdit.
+    // Surf, inside Entertainment (picked in the category sheet), with the waves icon: board CategoryEdit.
     await openCategories(page);
     await page.getByRole('link', { name: 'New category' }).click();
-    await page.getByLabel('Name', { exact: true }).fill('Surf');
-    await page.getByRole('button', { name: 'More parents' }).click();
-    await page.getByRole('dialog').getByRole('option', { name: 'Entertainment' }).click();
+    await page.getByRole('button', { name: /^Choose a category/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Entertainment' }).click();
+    await page.getByLabel('Sub-category', { exact: true }).fill('Surf');
     await page.getByRole('radio', { name: 'waves' }).click();
-    await page.getByRole('button', { name: 'Create category' }).click();
+    await page.getByRole('button', { name: 'Create sub-category' }).click();
     await page.getByRole('link', { name: /^Surf/ }).click();
     await expect(page.getByRole('button', { name: 'Delete Surf' })).toBeVisible();
   },
@@ -480,12 +480,15 @@ const REACH: Record<string, Reach> = {
     // Day trips, with a sub-category Museums: board CategoryDetailYours.
     await openCategories(page);
     await page.getByRole('link', { name: 'New category' }).click();
+    await page.getByRole('button', { name: /^Choose a category/ }).click();
+    await page.getByRole('button', { name: 'Add new category' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Day trips');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByRole('button', { name: 'Create category' }).click();
     await page.getByRole('link', { name: /^Day trips/ }).click();
     await page.getByRole('link', { name: 'Add a sub-category to Day trips' }).click();
-    await page.getByLabel('Name', { exact: true }).fill('Museums');
-    await page.getByRole('button', { name: 'Create category' }).click();
+    await page.getByLabel('Sub-category', { exact: true }).fill('Museums');
+    await page.getByRole('button', { name: 'Create sub-category' }).click();
     await expect(page.getByRole('link', { name: /^Museums/ })).toBeVisible();
   },
   'categories-deleted': async (page) => {

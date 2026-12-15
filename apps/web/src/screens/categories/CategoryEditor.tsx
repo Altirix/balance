@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
-import { hasSubcategories, type CategoryRecord, type ProjectionState } from '@balance/core';
+import type { CategoryRecord, ProjectionState } from '@balance/core';
 import { CategoryId, MAX_CATEGORY_NAME_LENGTH, newId, normalizeLabel } from '@balance/schema';
-import { CategorySheet } from '../../components/CategorySheet';
+import { Rows } from '../../components/Card';
 import { CategoryTile } from '../../components/CategoryTile';
+import { ChevronRightIcon } from '../../components/icons';
 import { setBudget } from '../../features/budget';
 import {
   archiveCategory,
@@ -13,27 +14,30 @@ import {
   parentChoices,
   updateCategory,
 } from '../../features/categories';
+import { budgetRowMeta, spentThisMonth, type MonthBudgets } from '../../features/categories/pages';
 import {
-  budgetRowMeta,
-  parentChips,
-  spentThisMonth,
-  type MonthBudgets,
-} from '../../features/categories/pages';
-import { draftVisual } from '../../features/categories/visual';
+  categoryVisual,
+  draftVisual,
+  UNCHOSEN_VISUAL,
+  type CategoryVisual,
+} from '../../features/categories/visual';
 import { categoryDisplay } from '../../features/expenses/view';
 import { formatAmount } from '../../features/currency/format';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
 import { BudgetSheet, storedBudget, type BudgetTarget } from './BudgetSheet';
+import { CategoryChooser } from './CategoryChooser';
 import { ButtonRow, Eyebrow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
+import { nameErrorOf } from './name-error';
+import '../../styles/details-card.css';
 
 /** What the editor edits: a new category (inside `parentId` when set), or one of the group's. */
 export type Editing =
   | {
       kind: 'new';
       parentId: string | null;
-      /** Filled in from the picker's search. */ name?: string;
+      /** Filled in from the picker's search: the name of a new top-level category. */ name?: string;
     }
   | { kind: 'edit'; category: CategoryRecord };
 
@@ -46,66 +50,55 @@ interface CategoryEditorProps {
   onDone: (notice: string, deleted: boolean, id?: string) => void;
 }
 
-function nameErrorOf(problem: ReturnType<typeof categoryNameProblem>): string | null {
-  const c = t.categories;
-  if (problem === null) return null;
-  if (problem === 'duplicate') return c.errorDuplicate;
-  return problem === 'chars' ? c.errorChars : c.errorName(MAX_CATEGORY_NAME_LENGTH);
-}
-
-/** The head line: "Entertainment › Surf · yours", "top level · colour picked for you". */
-function headLine(editing: Editing, parentName: string | null, name: string): string {
-  const e = t.categories.editor;
-  if (editing.kind === 'new') return parentName === null ? e.headNewTop : e.headNewIn(parentName);
-  if (parentName === null) return e.headTop;
-  return e.headIn(t.categories.path(parentName, name));
+/**
+ * The fields of the Category card (card-reuse sheet 17). `parent` is a chosen category, `top` the
+ * name of a new top-level one (at most one of the two), and `name` the typed line: the
+ * sub-category, or the name of one of yours at the top level.
+ */
+interface Draft {
+  parent: string;
+  top: string;
+  name: string;
+  icon: string;
 }
 
 /**
- * The category editor (boards CategoryEdit, CategoryNew; gaps 99–102): the tile and where it sits,
- * Name, Inside as chips (Top level, the current parent, the most-used parents, More…), the 32
- * icons, the monthly budget, then Delete and Save, or Create category for a new one.
+ * The category editor (boards CategoryEdit, CategoryNew; card-reuse sheet 17): one Category card.
+ * Its first line is the category, picked in the category sheet or added there by name; its second
+ * line is an optional sub-category typed in place. One of yours at the top level is renamed on the
+ * first line instead. Then the 32 icons, the monthly budget, and Delete and Save, or Create.
  */
 export function CategoryEditor({ state, who, budgets, editing, onDone }: CategoryEditorProps) {
   const c = t.categories;
-  const e = c.editor;
   const own = editing.kind === 'edit' ? editing.category : null;
-  // A new category gets its ID now, so its tile shows the tone it will have.
-  const [id] = useState(() => own?.id ?? newId());
-  const [name, setName] = useState(
-    own?.data.name ?? (editing.kind === 'new' ? (editing.name ?? '') : ''),
-  );
-  const [icon, setIcon] = useState(own?.data.icon ?? '');
-  const [parent, setParent] = useState(
-    own?.data.parent_id ?? (editing.kind === 'new' ? (editing.parentId ?? '') : ''),
-  );
+  // New categories get their IDs now, so the tiles show the tone they will have.
+  const [ids] = useState(() => ({ top: own?.id ?? newId(), sub: own?.id ?? newId() }));
+  const [draft, setDraft] = useState<Draft>(() => firstDraft(editing));
   const [attempted, setAttempted] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<'budget' | 'parents' | null>(null);
+  const [sheet, setSheet] = useState<'budget' | 'category' | null>(null);
   const [pending, setPending] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const moreRef = useRef<HTMLButtonElement>(null);
+  const pickRef = useRef<HTMLButtonElement>(null);
+  const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
-  // A category with sub-categories stays at the top level: one level only (I27).
-  const locked = own !== null && hasSubcategories(state, own.id);
-  const nameProblem = categoryNameProblem(name, state, own?.id ?? null);
-  const nameError = !attempted && name === '' ? null : nameErrorOf(nameProblem);
-  const parentName = parent === '' ? null : categoryDisplay(state, parent).label;
-  const visual = draftVisual(state, id, parent, icon);
+  const ownTop = own !== null && own.data.parent_id === undefined;
+  const problem = draftProblem(state, own, draft);
+  const nameError = !attempted && draft.name === '' ? null : problem.name;
+  const visual = iconVisual(state, ids, ownTop, draft);
   const { target, meta: budgetMeta } = budgetOf(state, who, budgets, own, pending, setPending);
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setAttempted(true);
-    if (nameProblem !== null) {
-      document.getElementById('category-name')?.focus();
-      return;
-    }
+    if (problem.choose) return pickRef.current?.focus();
+    if (problem.name !== null) return document.getElementById('category-name')?.focus();
     setBusy(true);
     setFailed(false);
     try {
-      onDone(await persist(who, own, id, { name, icon, parent }, pending), false, id);
+      const done = await persist(who, own, ids, draft, pending);
+      onDone(done.notice, false, done.id);
     } catch {
       setFailed(true);
       setBusy(false);
@@ -114,32 +107,30 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
 
   return (
     <form className="cat-editor" onSubmit={(ev) => void save(ev)} noValidate>
-      <div className="cat-page__head cat-editor__head">
-        <CategoryTile visual={visual} size="head" />
-        <span className="cat-page__text">
-          <span className="cat-page__title">
-            {name.trim() || (own === null ? t.common.newCategory : '')}
-          </span>
-          <span className="cat-page__meta">{headLine(editing, parentName, name.trim())}</span>
-        </span>
+      <div className="split-card cat-editor__card">
+        <Rows>
+          {ownTop ? (
+            <NameLine visual={visual} label={c.editor.category} {...{ draft, change, nameError }} />
+          ) : (
+            <>
+              <PickLine
+                pickRef={pickRef}
+                state={state}
+                draft={draft}
+                topVisual={draftVisual(state, ids.top, '', draft.icon)}
+                missing={attempted && problem.choose}
+                onPick={() => setSheet('category')}
+              />
+              <NameLine label={c.editor.subName} {...{ draft, change, nameError }} />
+            </>
+          )}
+        </Rows>
       </div>
-
-      <NameField value={name} error={nameError} onChange={setName} />
-
-      <InsideChips
-        state={state}
-        ownId={own?.id ?? null}
-        value={parent}
-        locked={locked}
-        moreRef={moreRef}
-        onChange={setParent}
-        onMore={() => setSheet('parents')}
-      />
 
       <p id="category-icon-label" className="cat-editor__label">
         {c.icon}
       </p>
-      <IconGrid value={icon} onChange={setIcon} tone={visual.tone} />
+      <IconGrid value={draft.icon} onChange={(icon) => change({ icon })} tone={visual.tone} />
 
       <Eyebrow id="category-editor-budget">{c.pages.budgetHeading}</Eyebrow>
       <RowCard labelledBy="category-editor-budget">
@@ -165,13 +156,18 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
           onKeep={() => setConfirm(false)}
         />
       ) : (
-        <EditorActions own={own} busy={busy} onDelete={() => setConfirm(true)} />
+        <EditorActions
+          own={own}
+          create={createLabel(draft)}
+          busy={busy || problem.empty}
+          onDelete={() => setConfirm(true)}
+        />
       )}
 
       {sheet === 'budget' ? (
         <BudgetSheet
           group={false}
-          name={name.trim() || t.common.newCategory}
+          name={draft.top || draft.name.trim() || t.common.newCategory}
           currency={budgets.currency}
           target={target}
           spent={own === null ? 0 : spentThisMonth(state, budgets, own.id)}
@@ -179,16 +175,19 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
           onClose={() => setSheet(null)}
         />
       ) : null}
-      {sheet === 'parents' ? (
-        <CategorySheet
-          legend={e.inside}
-          groups={parentChoices(state, own?.id ?? null).map((top) => ({ top, subs: [] }))}
-          value={parent}
+      {sheet === 'category' ? (
+        <CategoryChooser
           state={state}
-          returnRef={moreRef}
+          options={parentChoices(state, own?.id ?? null)}
+          allowNew={own === null}
+          returnRef={pickRef}
           onClose={() => setSheet(null)}
-          onPick={(picked) => {
-            setParent(picked);
+          onPick={(parent) => {
+            change({ parent, top: '' });
+            setSheet(null);
+          }}
+          onNew={(top) => {
+            change({ parent: '', top: normalizeLabel(top) });
             setSheet(null);
           }}
         />
@@ -197,34 +196,83 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
   );
 }
 
-/** The draft of the editor's fields. */
-interface Draft {
-  name: string;
-  icon: string;
-  parent: string;
+function firstDraft(editing: Editing): Draft {
+  if (editing.kind === 'edit') {
+    const d = editing.category.data;
+    return { parent: d.parent_id ?? '', top: '', name: d.name, icon: d.icon ?? '' };
+  }
+  return { parent: editing.parentId ?? '', top: editing.name ?? '', name: '', icon: '' };
 }
 
-/** Creates or updates the category, with the budget a new one was given. Returns the notice. */
+/**
+ * What stops a save: no category chosen yet (`choose`), a bad typed name, or a chosen category
+ * with no sub-category typed (`empty`: nothing to create, so the button is off).
+ */
+function draftProblem(state: ProjectionState, own: CategoryRecord | null, draft: Draft) {
+  const typed = draft.name.trim();
+  const sameAsTop = draft.top !== '' && typed.toLocaleLowerCase() === draft.top.toLocaleLowerCase();
+  const name =
+    own === null && typed === ''
+      ? null
+      : sameAsTop
+        ? t.categories.errorDuplicate
+        : nameErrorOf(categoryNameProblem(draft.name, state, own?.id ?? null));
+  return {
+    choose: own === null && draft.parent === '' && draft.top === '',
+    empty: own === null && draft.parent !== '' && typed === '',
+    name,
+  };
+}
+
+/** The tile the icon grid tints: the category the icon and budget go to. */
+function iconVisual(
+  state: ProjectionState,
+  ids: { top: string; sub: string },
+  ownTop: boolean,
+  draft: Draft,
+): CategoryVisual {
+  if (ownTop || draft.top !== '') return draftVisual(state, ids.top, '', draft.icon);
+  if (draft.parent === '') {
+    return { ...draftVisual(state, ids.top, '', draft.icon), tone: UNCHOSEN_VISUAL.tone };
+  }
+  return draftVisual(state, ids.sub, draft.parent, draft.icon);
+}
+
+/** Create category, Create sub-category (inside a chosen category), or Create both. */
+function createLabel(draft: Draft): string {
+  const e = t.categories.editor;
+  if (draft.top === '') return draft.parent === '' ? e.create : e.createSub;
+  return draft.name.trim() === '' ? e.create : e.createBoth;
+}
+
+/**
+ * Creates or updates the category. A new top-level category and a sub-category inside it are made
+ * together ("Create both"); the icon and the budget go to the new top-level one, and the
+ * sub-category shows the same icon. Returns the notice and the category to open.
+ */
 async function persist(
   who: Who,
   own: CategoryRecord | null,
-  id: string,
+  ids: { top: string; sub: string },
   draft: Draft,
   pending: number | null,
-): Promise<string> {
+): Promise<{ notice: string; id: string }> {
   const c = t.categories;
-  const payload = {
-    name: normalizeLabel(draft.name),
-    icon: categoryIconValue(draft.icon),
-    ...(draft.parent === '' ? {} : { parent_id: CategoryId.parse(draft.parent) }),
-  };
+  const icon = categoryIconValue(draft.icon);
+  const name = normalizeLabel(draft.name);
+  const inside = (parent: string) => (parent === '' ? {} : { parent_id: CategoryId.parse(parent) });
   if (own !== null) {
-    await updateCategory(who, own, payload);
-    return c.saved(payload.name);
+    await updateCategory(who, own, { name, icon, ...inside(draft.parent) });
+    return { notice: c.saved(name), id: own.id };
   }
-  await createCategory(who, payload, id);
-  if (pending !== null) await setBudget(who, id, pending);
-  return c.added(payload.name);
+  let parent = draft.parent;
+  if (draft.top !== '') {
+    parent = await createCategory(who, { name: draft.top, icon }, ids.top);
+  }
+  const id =
+    name === '' ? parent : await createCategory(who, { name, icon, ...inside(parent) }, ids.sub);
+  if (pending !== null) await setBudget(who, draft.top !== '' ? parent : id, pending);
+  return { notice: c.added(name || draft.top), id };
 }
 
 /**
@@ -255,39 +303,97 @@ function budgetOf(
   return { target: storedBudget(who, own.id, record), meta: budgetRowMeta(line, budgets.currency) };
 }
 
-function NameField(props: {
-  value: string;
-  error: string | null;
-  onChange: (value: string) => void;
+/**
+ * The card's first line: the chosen category, a new one by name, or "Choose a category". A tap
+ * opens the category sheet.
+ */
+function PickLine(props: {
+  pickRef: RefObject<HTMLButtonElement | null>;
+  state: ProjectionState;
+  draft: Draft;
+  topVisual: CategoryVisual;
+  missing: boolean;
+  onPick: () => void;
 }) {
-  const c = t.categories;
+  const e = t.categories.editor;
+  const { parent, top } = props.draft;
+  const label = parent === '' ? top : categoryDisplay(props.state, parent).label;
+  const [visual, title, meta] =
+    parent !== ''
+      ? [categoryVisual(props.state, parent), label, e.colourOf(label)]
+      : top !== ''
+        ? [props.topVisual, top, e.newMeta]
+        : [UNCHOSEN_VISUAL, e.choose, e.chooseHint];
+  return (
+    <li className="split-line">
+      <button
+        ref={props.pickRef}
+        type="button"
+        className="cat-editor__pick"
+        aria-describedby={props.missing ? 'category-choose-error' : undefined}
+        onClick={props.onPick}
+      >
+        <CategoryTile visual={visual} />
+        <span className="cat-page__text">
+          <span className="cat-page__title">{title}</span>
+          <span className="cat-page__meta">{meta}</span>
+        </span>
+        <ChevronRightIcon className="cat-page__chevron" />
+      </button>
+      {props.missing ? (
+        <span id="category-choose-error" className="field__error">
+          {e.chooseError}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+/** A name typed in place: the sub-category, or one of yours at the top level (with its tile). */
+function NameLine(props: {
+  label: string;
+  visual?: CategoryVisual;
+  draft: Draft;
+  change: (patch: Partial<Draft>) => void;
+  nameError: string | null;
+}) {
+  const e = t.categories.editor;
+  const { nameError } = props;
   return (
     <>
-      <label className="cat-editor__label" htmlFor="category-name">
-        {t.common.name}
-      </label>
-      <input
-        id="category-name"
-        className="cat-editor__input"
-        value={props.value}
-        placeholder={c.editor.namePlaceholder}
-        autoComplete="off"
-        maxLength={MAX_CATEGORY_NAME_LENGTH}
-        aria-invalid={props.error === null ? undefined : true}
-        aria-describedby={props.error === null ? undefined : 'category-name-error'}
-        onChange={(ev) => props.onChange(ev.target.value)}
-      />
-      {props.error === null ? null : (
-        <p id="category-name-error" className="cat-editor__error">
-          {props.error}
-        </p>
+      <li className="split-line details-card__row">
+        {props.visual === undefined ? null : <CategoryTile visual={props.visual} />}
+        <label className="split-line__name" htmlFor="category-name">
+          {props.label}
+        </label>
+        <input
+          id="category-name"
+          className="details-card__input"
+          value={props.draft.name}
+          placeholder={props.visual === undefined ? e.subPlaceholder : e.namePlaceholder}
+          autoComplete="off"
+          maxLength={MAX_CATEGORY_NAME_LENGTH}
+          aria-invalid={nameError === null ? undefined : true}
+          aria-describedby={nameError === null ? undefined : 'category-name-error'}
+          onChange={(ev) => props.change({ name: ev.target.value })}
+        />
+      </li>
+      {nameError === null ? null : (
+        <li id="category-name-error" className="field__error details-card__error">
+          {nameError}
+        </li>
       )}
     </>
   );
 }
 
-/** Delete and Save for one of yours, Create category for a new one. */
-function EditorActions(props: { own: CategoryRecord | null; busy: boolean; onDelete: () => void }) {
+/** Delete and Save for one of yours, Create … for a new one. */
+function EditorActions(props: {
+  own: CategoryRecord | null;
+  create: string;
+  busy: boolean;
+  onDelete: () => void;
+}) {
   const e = t.categories.editor;
   return (
     <div className="cat-editor__actions">
@@ -302,73 +408,9 @@ function EditorActions(props: { own: CategoryRecord | null; busy: boolean; onDel
         </button>
       )}
       <button type="submit" className="budget-sheet__save" disabled={props.busy}>
-        {props.own === null ? e.create : t.common.save}
+        {props.own === null ? props.create : t.common.save}
       </button>
     </div>
-  );
-}
-
-/** Inside: Top level, then up to three parents as chips, then More… (gap 101). */
-function InsideChips(props: {
-  state: ProjectionState;
-  ownId: string | null;
-  value: string;
-  locked: boolean;
-  moreRef: RefObject<HTMLButtonElement | null>;
-  onChange: (parent: string) => void;
-  onMore: () => void;
-}) {
-  const c = t.categories;
-  const e = c.editor;
-  // The chips are chosen once, so a tap does not reorder them under the finger.
-  const [chips] = useState(() => parentChips(props.state, props.value, props.ownId));
-  const shown =
-    props.value === '' || chips.includes(props.value)
-      ? chips
-      : [props.value, ...chips.slice(0, -1)];
-  const chip = (value: string, label: string) => (
-    <button
-      key={value || 'top'}
-      type="button"
-      role="radio"
-      aria-checked={props.value === value}
-      className="cat-editor__chip"
-      disabled={props.locked}
-      onClick={() => props.onChange(value)}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <>
-      <p id="category-parent-label" className="cat-editor__label">
-        {e.inside}
-      </p>
-      <div
-        className="cat-editor__chips"
-        role="radiogroup"
-        aria-labelledby="category-parent-label"
-        aria-describedby={props.locked ? 'category-parent-locked' : undefined}
-      >
-        {chip('', e.topLevel)}
-        {shown.map((id) => chip(id, categoryDisplay(props.state, id).label))}
-        <button
-          ref={props.moreRef}
-          type="button"
-          className="cat-editor__chip"
-          aria-label={e.moreLabel}
-          disabled={props.locked}
-          onClick={props.onMore}
-        >
-          {t.common.more}
-        </button>
-      </div>
-      {props.locked ? (
-        <p id="category-parent-locked" className="cat-page__hint cat-editor__hint">
-          {c.parentLocked}
-        </p>
-      ) : null}
-    </>
   );
 }
 

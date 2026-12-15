@@ -246,6 +246,12 @@
   color: var(--color-on-primary);
 }
 
+/* Nothing to create yet (a chosen category with no sub-category): the .button disabled look. */
+.budget-sheet__save:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* The limit note under Your categories (gap 104, board CategoriesLimit). */
 .cat-page__limit {
   margin: 12px 0 0;
@@ -280,6 +286,8 @@
 /* The category editor (boards CategoryEdit, CategoryNew). */
 .cat-editor {
   display: grid;
+  /* One column that never grows past the screen, whatever the rows' widest content. */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .cat-editor__head {
@@ -292,64 +300,59 @@
   font-weight: 500;
 }
 
-.cat-editor__head + .cat-editor__label {
-  margin-top: 18px;
+/* The Category card (card-reuse sheet 17): the category line, then the sub-category typed in place. */
+.cat-editor__card .split-line:first-child {
+  border-top: 0;
 }
 
-.cat-editor__input {
-  box-sizing: border-box;
-  height: 50px;
-  padding: 0 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 25px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-}
-
-.cat-editor__input[aria-invalid='true'] {
-  border-color: var(--color-error);
-}
-
-.cat-editor__error {
-  margin: 6px var(--space-2) 0;
-  color: var(--color-error);
-  font-size: 13px;
-}
-
-.cat-editor__chips {
-  display: flex;
+.cat-editor__card .split-line {
   flex-wrap: wrap;
-  gap: 8px;
 }
 
-.cat-editor__chip {
-  display: inline-flex;
+.cat-editor__pick,
+.cat-choose {
+  display: flex;
+  flex: 1;
   align-items: center;
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 18px;
-  background: var(--color-surface);
-  color: var(--color-text);
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
   font: inherit;
-  font-size: 14px;
+  text-align: start;
   cursor: pointer;
 }
 
-.cat-editor__chip[aria-checked='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+.cat-editor__pick {
+  min-height: 58px;
+  padding: 0;
 }
 
-.cat-editor__chip:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.cat-editor__pick .cat-page__text {
+  flex: 1;
+  min-width: 0;
 }
 
-.cat-editor__hint {
-  margin-top: 6px;
+.cat-editor__pick .cat-page__title {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.cat-editor__card + .cat-editor__label {
+  margin-top: 18px;
+}
+
+/* The category sheet's rows ("Who had it" layout): tile and name. */
+.cat-choose {
+  height: 52px;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+  font-size: 15px;
+}
+
+.cat-choose__add {
+  margin-top: 16px;
 }
 
 .cat-editor .cat-page__eyebrow {

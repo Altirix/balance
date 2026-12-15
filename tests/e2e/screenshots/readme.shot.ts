@@ -186,7 +186,10 @@ test('README screenshots', async ({ browser }) => {
   await openTab(page, 'More');
   await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
   await page.getByRole('link', { name: 'New category' }).click();
+  await page.getByRole('button', { name: /^Choose a category/ }).click();
+  await page.getByRole('button', { name: 'Add new category' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Surf lessons');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('radio', { name: 'waves' }).click();
   await page.getByRole('button', { name: 'Create category' }).click();
   await expect(page.getByText('The category Surf lessons was added.')).toBeVisible();

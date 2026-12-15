@@ -36,7 +36,10 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
 
   await openCategories(b.page);
   await b.page.getByRole('link', { name: 'New category' }).click();
+  await b.page.getByRole('button', { name: /^Choose a category/ }).click();
+  await b.page.getByRole('button', { name: 'Add new category' }).click();
   await b.page.getByLabel('Name', { exact: true }).fill('Pets');
+  await b.page.getByRole('button', { name: 'Add', exact: true }).click();
   await b.page.getByRole('radio', { name: 'paw print' }).click();
   await b.page.getByRole('button', { name: 'Create category' }).click();
   await expect(b.page.getByText('The category Pets was added.')).toBeVisible();

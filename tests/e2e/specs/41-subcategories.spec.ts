@@ -29,10 +29,10 @@ test('a custom sub-category rolls up into its parent in Summaries', async ({
   await openCategories(a.page);
   await a.page.getByRole('link', { name: /^Utilities/ }).click();
   await a.page.getByRole('link', { name: 'Add a sub-category to Utilities' }).click();
-  await expect(a.page.getByRole('radio', { name: 'Utilities' })).toBeChecked();
-  await a.page.getByLabel('Name', { exact: true }).fill('Council bins');
+  await expect(a.page.getByText('Utilities’s colour')).toBeVisible();
+  await a.page.getByLabel('Sub-category', { exact: true }).fill('Council bins');
   await a.page.getByRole('radio', { name: 'house' }).click();
-  await a.page.getByRole('button', { name: 'Create category' }).click();
+  await a.page.getByRole('button', { name: 'Create sub-category' }).click();
   await expect(a.page.getByText('The category Council bins was added.')).toBeVisible();
   await expect(a.page.getByRole('link', { name: /^Council bins/ })).toBeVisible();
 
