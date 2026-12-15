@@ -101,7 +101,7 @@
   }
 
   .sheet {
-    border-radius: var(--radius-pill);
+    border-radius: 28px;
   }
 
   .sheet--tall {
