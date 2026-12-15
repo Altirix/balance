@@ -3,16 +3,13 @@ import { Notice } from '../expenses/fields';
 import { t } from '../../i18n';
 import { appliedOf } from '../../features/scan/results';
 import type { ReviewState } from '../../features/scan/review';
-import { addPhotos, removePhoto, retakePhoto } from '../../features/scan/stitch/photos';
 import { MergeSummary, ReaderNotes } from './MergeSummary';
-import { PhotosPanel } from './PhotosPanel';
 import { DeviceCheck, Warnings } from './ScanNotices';
 import { TotalsMark } from './TotalsMark';
 import { warningText } from './review-text';
 import type { ScanFlowState } from './scan-flow';
-import { marksOf, maxPhotosOn, photosOffered } from './scan-flow';
+import { marksOf, photosOffered } from './scan-flow';
 import { CompareEntry } from './CompareEntry';
-import type { usePhotoThumbs } from './usePhotoThumbs';
 
 /** Every place of a receipt warning: the form's fields are not on this screen. */
 const PLACES = ['general', 'currency', 'tax', 'service', 'tip', 'discount', 'total'] as const;
@@ -24,16 +21,15 @@ interface ScanChecksProps {
   compareByPick: 'device' | 'server' | null;
   /** The live tax table, item count and savings checks of the form's lines. */
   checks: readonly ScanWarning[];
-  thumbs: ReturnType<typeof usePhotoThumbs>;
 }
 
 /**
  * What the readers say about the receipt, under the Scanned receipt cards: the notes of the
- * readers, a compare still to go through, the photos to add or retake, the device check, the
+ * readers, a compare still to go through, the device check, the
  * offer to read it with the LLM, and the general warnings.
  */
 export function ScanChecks(props: ScanChecksProps) {
-  const { state, flow, compareByPick, checks, thumbs } = props;
+  const { state, flow, compareByPick, checks } = props;
   const r = t.scan.review;
   const { session, snapshot, reader } = flow;
   const marks = marksOf(appliedOf(snapshot.compare), state);
@@ -84,7 +80,12 @@ export function ScanChecks(props: ScanChecksProps) {
       ) : (
         <ReaderNotes notes={state.readerNotes} />
       )}
-      {showPhotos ? <ScanPhotos state={state} flow={flow} thumbs={thumbs} /> : null}
+      {/* Why the last change of the photos did not work: the reading before it stays. */}
+      {snapshot.notice === null ? null : (
+        <Notice tone="error" role="alert">
+          {snapshot.notice}
+        </Notice>
+      )}
       {photosGone ? (
         <p className="field__hint" data-testid="scan-photos-gone">
           {t.scan.stitch.gone}
@@ -110,42 +111,5 @@ export function ScanChecks(props: ScanChecksProps) {
         <Warnings key={place} items={state.warnings} place={place} currency={state.currency} />
       ))}
     </div>
-  );
-}
-
-/** The photos of the reading: add, retake, remove. A change reads the receipt again, on its path. */
-function ScanPhotos({
-  state,
-  flow,
-  thumbs,
-}: {
-  state: ReviewState;
-  flow: ScanFlowState;
-  thumbs: ReturnType<typeof usePhotoThumbs>;
-}) {
-  const { session, snapshot, reader } = flow;
-  const { list } = snapshot;
-  const toServer = state.source === 'server';
-  const max = maxPhotosOn(state.source, reader.serverMax);
-  const change = toServer ? session.send : session.stitch;
-  return (
-    <PhotosPanel
-      photos={list.photos}
-      thumbs={thumbs}
-      max={max}
-      edited={snapshot.edited}
-      notice={snapshot.notice}
-      {...(toServer ? { server: { hosted: reader.hosted } } : {})}
-      onAdd={(files) => {
-        const { list: next, dropped } = addPhotos(list, files, max);
-        if (next.photos.length > list.photos.length) change(next, dropped);
-      }}
-      onRetake={(id, file) => change(retakePhoto(list, id, file))}
-      onRemove={(id) => {
-        const next = removePhoto(list, id);
-        if (next.photos.length === 0) session.startOver();
-        else change(next);
-      }}
-    />
   );
 }

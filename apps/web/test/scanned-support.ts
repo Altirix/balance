@@ -104,3 +104,25 @@ export async function saveScannedAsItems(title: string, user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
   await user.click(screen.getByRole('button', { name: en.expenses.form.save }));
 }
+
+/** The Receipt card's Photos row (board ScanItemsList), or null while no photo is in memory. */
+export function photosRow(): HTMLElement | null {
+  return screen.queryByRole('button', { name: new RegExp(`^${sc.photos}\\d`) });
+}
+
+/** Opens the Photos sheet on photo `n` (from 1) and gives its queries. */
+export async function openPhotos(n = 1, user = userEvent.setup()) {
+  const row = photosRow();
+  if (row === null) throw new Error('no Photos row');
+  await user.click(row);
+  const sheet = within(screen.getByRole('dialog', { name: en.attachments.section.title }));
+  for (let i = 1; i < n; i += 1)
+    await user.click(sheet.getByRole('button', { name: en.common.next }));
+  return sheet;
+}
+
+/** Opens the Photos sheet on photo `n` and taps Remove. */
+export async function removePhotoN(n: number, user = userEvent.setup()): Promise<void> {
+  const sheet = await openPhotos(n, user);
+  await user.click(sheet.getByRole('button', { name: en.attachments.viewer.remove }));
+}

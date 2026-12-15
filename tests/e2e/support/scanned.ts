@@ -98,3 +98,16 @@ export async function renameFirstItem(page: Page, name: string): Promise<void> {
   await sheet.getByLabel('Item name').fill(name);
   await sheet.getByRole('button', { name: 'Done' }).click();
 }
+
+/** The Receipt card's Photos row ("Photos · 3 photos"), shown while the photos can change. */
+export function photosRow(page: Page): Locator {
+  return receiptCard(page).getByRole('button', { name: /^Photos\s*\d/ });
+}
+
+/** Opens the Photos sheet (board ScanItemsPhotos) on photo `n`, from 1. */
+export async function openPhotos(page: Page, n = 1): Promise<Locator> {
+  await photosRow(page).click();
+  const sheet = page.getByRole('dialog', { name: 'Photos' });
+  for (let i = 1; i < n; i += 1) await sheet.getByRole('button', { name: 'Next' }).click();
+  return sheet;
+}

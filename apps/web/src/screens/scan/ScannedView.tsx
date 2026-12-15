@@ -29,8 +29,15 @@ import { CombineRows, ItemPlaces } from './ItemPlaces';
 import { ReceiptCard } from './ReceiptCard';
 import { KeepNotices } from './ScanNotices';
 import { ScanChecks } from './ScanChecks';
+import { ScanPhotosSheet } from './ScanPhotosSheet';
 import { ScannedReceipt } from './ScannedReceipt';
-import { compareOffered, peekOf, type ReviewPictures, type ScanFlowState } from './scan-flow';
+import {
+  compareOffered,
+  peekOf,
+  photosOffered,
+  type ReviewPictures,
+  type ScanFlowState,
+} from './scan-flow';
 import { TotalCheck } from './TotalCheck';
 import type { usePhotoThumbs } from './usePhotoThumbs';
 
@@ -40,6 +47,9 @@ interface ScannedViewProps {
   review: ReviewState;
   pictures: ReviewPictures | null;
   thumbs: ReturnType<typeof usePhotoThumbs>;
+  /** Kept by the flow, so the Photos sheet is open again after a change reads the receipt. */
+  photosOpen: boolean;
+  onPhotosOpen: (open: boolean) => void;
   onBack: () => void;
 }
 
@@ -47,7 +57,8 @@ interface ScannedViewProps {
  * The scan's Scanned receipt screen (boards ScanItemsList, ScanItemsClear): the form's items of
  * the reading, edited in place, then handed to Add expense with "Use these items".
  */
-export function ScannedView({ ctx, flow, review, pictures, thumbs, ...nav }: ScannedViewProps) {
+export function ScannedView(props: ScannedViewProps) {
+  const { ctx, flow, review, pictures, thumbs, photosOpen, onPhotosOpen } = props;
   const { session, snapshot } = flow;
   const form = snapshot.form;
   // A receipt typed by hand starts with its one empty item open, to type it in.
@@ -82,6 +93,8 @@ export function ScannedView({ ctx, flow, review, pictures, thumbs, ...nav }: Sca
       review={review}
       pictures={demo ? null : pictures}
       onPhotos={() => setViewerOpen(true)}
+      thumbs={thumbs}
+      onPhotoList={() => onPhotosOpen(true)}
       compare={offered && inMemory ? { toward, onStart: session.startCompare } : undefined}
     />
   );
@@ -109,7 +122,6 @@ export function ScannedView({ ctx, flow, review, pictures, thumbs, ...nav }: Sca
         state={review}
         flow={flow}
         compareByPick={offered && !inMemory ? toward : null}
-        thumbs={thumbs}
       />
     </>
   );
@@ -134,18 +146,14 @@ export function ScannedView({ ctx, flow, review, pictures, thumbs, ...nav }: Sca
         combineOf={slots.combineOf}
         openId={openId}
         onOpen={setOpenId}
-        onBack={nav.onBack}
+        onBack={props.onBack}
         onChange={setItems}
         onClear={() => setClearing(true)}
-        onUse={() => {
-          // The form's amount is what the items add up to now, after the edits on this screen.
-          if (receiptTotal !== null) {
-            const amount = amountToInputText(receiptTotal, currency);
-            session.editDraft((d) => ({ ...d, amount }));
-          }
-          session.toForm();
-        }}
+        onUse={() => applyTheseItems(session, receiptTotal, currency)}
       />
+      {photosOpen ? (
+        <ScanPhotosSheet review={review} flow={flow} onClose={() => onPhotosOpen(false)} />
+      ) : null}
       {viewerOpen && viewer !== null ? (
         <ReceiptViewer
           photos={viewer.photos}
@@ -169,6 +177,19 @@ export function ScannedView({ ctx, flow, review, pictures, thumbs, ...nav }: Sca
       ) : null}
     </>
   );
+}
+
+/** "Use these items": the form's amount becomes what the items add up to now, then the form opens. */
+function applyTheseItems(
+  session: ScanFlowState['session'],
+  receiptTotal: number | null,
+  currency: string,
+): void {
+  if (receiptTotal !== null) {
+    const amount = amountToInputText(receiptTotal, currency);
+    session.editDraft((d) => ({ ...d, amount }));
+  }
+  session.toForm();
 }
 
 /** The id of the one item of a form that has nothing typed yet, or null. */
@@ -240,6 +261,8 @@ function ScanReceiptCard({
   review,
   pictures,
   onPhotos,
+  thumbs,
+  onPhotoList,
   compare,
 }: {
   flow: ScanFlowState;
@@ -248,12 +271,19 @@ function ScanReceiptCard({
   /** Null in the demo group, which keeps no pictures. */
   pictures: ReviewPictures | null;
   onPhotos: () => void;
+  thumbs: ScannedViewProps['thumbs'];
+  /** Opens the Photos sheet, offered while the photos can still change. */
+  onPhotoList: () => void;
   compare: { toward: 'device' | 'server'; onStart: () => void } | undefined;
 }) {
   const save = pictures?.save ?? null;
   const originals = pictures?.originals.length ?? 0;
   const hasStrips = (save?.strips ?? []).some((x) => x !== null);
   const { keep } = form;
+  const { snapshot } = flow;
+  const photoList = photosOffered(review, flow.reader.serverMax, snapshot.list, snapshot.pieces)
+    ? { thumbs: snapshot.list.photos.map((p) => thumbs[p.id] ?? null), onOpen: onPhotoList }
+    : undefined;
   const summary = scanKeepSummary(form, review, { save, originals: pictures?.originals ?? [] });
   const set = (change: Partial<KeepChoices>) =>
     flow.session.editForm((f) => ({ ...f, keep: { ...f.keep, ...change } }));
@@ -263,6 +293,7 @@ function ScanReceiptCard({
       hosted={flow.reader.hosted}
       photos={pictures?.viewer?.photos.length ?? 0}
       onPhotos={onPhotos}
+      {...(photoList === undefined ? {} : { photoList })}
       {...(compare === undefined ? {} : { compare })}
       {...(!hasStrips && originals === 0
         ? {}
@@ -292,9 +323,6 @@ function ScanReceiptCard({
   );
 }
 
-/** The id of the one item of a form that has nothing typed yet, or null. */
-
-/** What each line of the list shows beside it: its flags, the ghost lines after it, its reads and its peek. */
 /** The line whose places hold the place `placeId`, after a change: the sheet follows it. */
 function lineHolding(items: ItemsDraft, placeId: string): string | null {
   return items.lines.find((l) => partsOf(l).some((p) => p.id === placeId))?.id ?? null;

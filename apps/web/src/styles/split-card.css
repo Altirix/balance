@@ -454,6 +454,22 @@
   cursor: default;
 }
 
+/* The Photos row's small pictures, before its chevron (board ScanItemsList). */
+.receipt-thumbs {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.receipt-thumbs__thumb {
+  width: 32px;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-sunken);
+  object-fit: cover;
+}
+
 /* An ActionRow inside a card: the card's row height and rules, no inset. */
 .split-line > .more__row {
   flex: 1;

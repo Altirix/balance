@@ -46,6 +46,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   // Why the guided camera could not start, shown above the photo inputs. Null: no problem.
   const [cameraProblem, setCameraProblem] = useState<CameraErrorCode | null>(null);
   const thumbs = usePhotoThumbs(list.photos);
+  // The Photos sheet stays open while a change reads the receipt again, and is there on return.
+  const [photosOpen, setPhotosOpen] = useState(false);
   // Their decodes stay for the peeks while the flow is open. A picture that is replaced, "Start
   // over", and leaving the screen close them at once.
   useHeldPictures([...snapshot.prepared.values()].map((p) => p.image));
@@ -130,6 +132,8 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         review={review}
         pictures={reviewPictures}
         thumbs={thumbs}
+        photosOpen={photosOpen}
+        onPhotosOpen={setPhotosOpen}
         onBack={back}
       />
     );
