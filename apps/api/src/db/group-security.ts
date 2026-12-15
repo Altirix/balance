@@ -59,17 +59,33 @@ export class SecretInUseError extends Error {
 
 const UNIQUE_VIOLATION = '23505';
 
+/**
+ * Locks the row of a group for the rest of the transaction and reads it. Every change that must
+ * not race a link rotation, a PIN change, a delete or another append takes this lock first.
+ */
+export async function lockGroupRow(tx: Pick<Transaction, 'select'>, groupId: string) {
+  const [row] = await tx
+    .select({
+      tokenHash: groups.tokenHash,
+      pinHash: groups.pinHash,
+      deletedAt: groups.deletedAt,
+      headSeq: groups.headSeq,
+      name: groups.name,
+      storageBytes: groups.storageBytes,
+    })
+    .from(groups)
+    .where(eq(groups.id, groupId))
+    .for('update');
+  return row;
+}
+
 /** Locks the group row when the token hash still opens it. Returns its PIN hash. */
 async function lockGroup(
   tx: Transaction,
   groupId: string,
   tokenHash: Uint8Array,
 ): Promise<{ pinHash: string | null }> {
-  const [row] = await tx
-    .select({ tokenHash: groups.tokenHash, pinHash: groups.pinHash, deletedAt: groups.deletedAt })
-    .from(groups)
-    .where(eq(groups.id, groupId))
-    .for('update');
+  const row = await lockGroupRow(tx, groupId);
   if (row === undefined || !tokenHashesEqual(row.tokenHash, tokenHash)) {
     throw new CredentialsChangedError();
   }

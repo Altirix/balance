@@ -69,6 +69,7 @@ import { assertCredentials, GroupDeletedError, type RequestCredentials } from '.
 import { notifyGroupHead } from './head-notify';
 import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
+import { lockGroupRow } from './group-security';
 
 export type { Transaction } from './client';
 export { rowToStoredEvent, toStoredEventJson } from './stored-event';
@@ -458,20 +459,10 @@ function abortPlanned(results: AppendResult[], plannedIds: ReadonlySet<string>):
  * Locks the group row and checks that the push may store: the group exists, is not being deleted,
  * and the caller's credentials are still the current ones.
  */
-async function lockGroupRow(tx: Transaction, groupId: string, caller: AppendOptions['caller']) {
+async function lockForAppend(tx: Transaction, groupId: string, caller: AppendOptions['caller']) {
   // The row lock serialises appends for one group: head_seq + 1 is gapless (I02), and the state
   // loaded after it stays current until commit.
-  const [group] = await tx
-    .select({
-      headSeq: groups.headSeq,
-      storageBytes: groups.storageBytes,
-      tokenHash: groups.tokenHash,
-      pinHash: groups.pinHash,
-      deletedAt: groups.deletedAt,
-    })
-    .from(groups)
-    .where(eq(groups.id, groupId))
-    .for('update');
+  const group = await lockGroupRow(tx, groupId);
   if (group === undefined) throw new GroupNotFoundError();
   // A group delete in progress (D27, O3): nothing more is stored, also not by the worker.
   if (group.deletedAt !== null) throw new GroupDeletedError();
@@ -483,7 +474,7 @@ async function lockGroupRow(tx: Transaction, groupId: string, caller: AppendOpti
   return group;
 }
 
-type LockedGroup = Awaited<ReturnType<typeof lockGroupRow>>;
+type LockedGroup = Awaited<ReturnType<typeof lockForAppend>>;
 
 /** Stored events with the IDs of the push, by ID. */
 async function storedById(
@@ -855,7 +846,7 @@ export async function appendInTransaction(
       clientEvents.map((e) => e.payload),
     );
   }
-  const group = await lockGroupRow(tx, groupId, options.caller);
+  const group = await lockForAppend(tx, groupId, options.caller);
   // Linked members are locked (D52). Read under the row lock, so a link or an unlink that
   // commits meanwhile is seen. The worker writes as "system" and is not checked.
   const memberLocks =

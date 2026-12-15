@@ -14,7 +14,6 @@ import {
   claimKey,
   events,
   EventsRejectedError,
-  groups,
   InstanceFullError,
   lastPostedDate,
   OCCURRENCE_EXISTS_REASON,
@@ -40,6 +39,7 @@ import {
 } from './constants';
 import { occurrenceEvent } from './occurrence';
 import { lockRunRate, readRateTable, type RateWaitCode } from './rates/table';
+import { lockGroupRow } from '@balance/api/store';
 
 /** Why a bill posted nothing (or less than was due) in a tick. Codes only, no data. */
 type BillFailureCode =
@@ -417,11 +417,7 @@ async function postChunk(
   const where = and(eq(recurringBills.groupId, bill.groupId), eq(recurringBills.id, bill.billId));
   const outcome = await db.transaction(async (tx): Promise<ChunkOutcome> => {
     if (!(await tryLockBill(tx, bill))) return { kind: 'busy' };
-    const [group] = await tx
-      .select({ headSeq: groups.headSeq, deletedAt: groups.deletedAt })
-      .from(groups)
-      .where(eq(groups.id, bill.groupId))
-      .for('update');
+    const group = await lockGroupRow(tx, bill.groupId);
     // A deleted group (D27, O3) gets no more posts; its purge removes the bill row.
     if (group === undefined || group.deletedAt !== null) return { kind: 'idle' };
     const [row] = await tx.select().from(recurringBills).where(where);

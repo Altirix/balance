@@ -1,4 +1,3 @@
-import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod/mini';
 import { GroupToken } from '@balance/schema';
@@ -31,12 +30,12 @@ import {
 } from '../db/member-access';
 import { assertCredentials, GroupDeletedError } from '../db/group-security';
 import { notifyGroupChanged } from '../db/head-notify';
-import { groups } from '../db/schema/index';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import { utcDate } from '../local-date';
 import type { RateLimits } from '../security/rate-limit';
 import type { GroupStateLoader } from '../sync/state-loader';
+import { lockGroupRow } from '../db/group-security';
 
 /** The link fields of `GET /groups/:id` and of every link route (D52). */
 export async function linkFields(
@@ -182,16 +181,7 @@ export function memberLinkRoutes(
       const now = options.now?.() ?? new Date();
       const date = utcDate(now);
       await db.transaction(async (tx) => {
-        const [row] = await tx
-          .select({
-            tokenHash: groups.tokenHash,
-            pinHash: groups.pinHash,
-            deletedAt: groups.deletedAt,
-            headSeq: groups.headSeq,
-          })
-          .from(groups)
-          .where(eq(groups.id, group.id))
-          .for('update');
+        const row = await lockGroupRow(tx, group.id);
         if (row === undefined) throw new GroupDeletedError();
         // The PIN or link may have changed since the auth check (PIN review, R2).
         await assertCredentials(tx, group.id, row, { tokenHash, grantHash });

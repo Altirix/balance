@@ -28,6 +28,7 @@ import {
   recurringBills,
   recurringOccurrences,
 } from './schema/index';
+import { lockGroupRow } from './group-security';
 
 /**
  * Group delete (D27) and the purge of a deleted group (D27, O3). One order for a member delete
@@ -142,17 +143,7 @@ export interface MemberDeleteInput {
  */
 export async function deleteGroupByMember(db: Database, input: MemberDeleteInput): Promise<void> {
   await db.transaction(async (tx) => {
-    const [row] = await tx
-      .select({
-        tokenHash: groups.tokenHash,
-        pinHash: groups.pinHash,
-        deletedAt: groups.deletedAt,
-        headSeq: groups.headSeq,
-        name: groups.name,
-      })
-      .from(groups)
-      .where(eq(groups.id, input.groupId))
-      .for('update');
+    const row = await lockGroupRow(tx, input.groupId);
     if (row === undefined) {
       if (await isDeletedGroupToken(tx, input.credentials.tokenHash)) throw new GroupDeletedError();
       throw new CredentialsChangedError();
@@ -193,11 +184,7 @@ export async function lockAndMarkDeleted(
   tx: Transaction,
   groupId: string,
 ): Promise<OperatorDeleteResult> {
-  const [row] = await tx
-    .select({ tokenHash: groups.tokenHash, deletedAt: groups.deletedAt })
-    .from(groups)
-    .where(eq(groups.id, groupId))
-    .for('update');
+  const row = await lockGroupRow(tx, groupId);
   if (row === undefined) return 'not_found';
   if (row.deletedAt !== null) return 'already_marked';
   await markGroupDeleted(tx, groupId, row.tokenHash);
