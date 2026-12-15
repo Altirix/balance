@@ -192,10 +192,14 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   );
 }
 
-/** The round + in the header pill (board Expenses). */
+/** The round framed + in the header pill (sweep 04, board Expenses). */
 function AddLink() {
   return (
-    <ChildLink className="screen-bar__add" to="/group/add" aria-label={t.common.addExpense}>
+    <ChildLink
+      className="icon-button icon-button--framed header-add"
+      to="/group/add"
+      aria-label={t.common.addExpense}
+    >
       <PlusIcon className="icon" />
     </ChildLink>
   );

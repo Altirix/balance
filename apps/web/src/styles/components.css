@@ -234,21 +234,18 @@ a.app-brand:hover {
   transform: scale(0.98);
 }
 
+/* Secondary: grey filled, no frame (sweep 05). Danger text on it stays red (.detail-delete). */
 .button--secondary {
-  border-color: var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.button--secondary:hover {
-  border-color: var(--color-border-strong);
+  border-color: transparent;
   background: var(--color-sunken);
   color: var(--color-text);
 }
 
+.button--secondary:hover,
 .button--secondary:active {
-  border-color: var(--color-border-strong);
+  border-color: transparent;
   background: var(--color-skeleton);
+  color: var(--color-text);
 }
 
 /* Destructive action: the error colour, filled. */
@@ -290,8 +287,8 @@ a.app-brand:hover {
 
 .button--secondary:disabled:hover,
 .button--secondary[aria-disabled='true']:hover {
-  border-color: var(--color-border);
-  background: var(--color-surface);
+  border-color: transparent;
+  background: var(--color-sunken);
 }
 
 .button--ghost:disabled:hover,
@@ -382,27 +379,15 @@ a.app-brand:hover {
   flex: 1;
 }
 
-/* The round "+" at the end of a screen's bar (board Expenses: Add expense). */
-.screen-bar__add {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-touch);
-  height: var(--size-touch);
-  border-radius: 22px;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+/* The one add action of a header (sweep 04): a framed round + (Expenses, Categories). */
+.header-add .icon {
+  width: 20px;
+  height: 20px;
 }
 
-.screen-bar__add:hover {
-  background: var(--color-primary-hover);
-  color: var(--color-on-primary);
-}
-
-.screen-bar__add .icon {
-  width: 18px;
-  height: 18px;
+.header-add[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* A dot in the accent colour before the group name. */
@@ -1043,8 +1028,7 @@ details[open] > summary::after {
   color: var(--color-avatar-3-text);
 }
 
-/* A pill at the end of the header (boards AddExpense "Scan", Categories "+ New",
-   CategoryDetailYours "Edit"): panel colours, an icon and a short word. */
+/* A pill at the end of the header (boards AddExpense "Scan", CategoryDetailYours "Edit"): panel colours, an icon and a short word. */
 .page-header__pill {
   display: inline-flex;
   flex: none;
@@ -1064,9 +1048,4 @@ details[open] > summary::after {
 .page-header__pill .icon {
   width: 16px;
   height: 16px;
-}
-
-.page-header__pill[data-disabled='true'] {
-  opacity: 0.45;
-  cursor: not-allowed;
 }

@@ -317,8 +317,8 @@
   cursor: pointer;
 }
 
-/* An add row first in a list has no line over it (sheets 09, 10). */
-.split-card__rows > li:first-child > .add-row {
+/* An add row first in a list or card has no line over it (sheets 09, 10). */
+.add-row:first-child {
   border-top: 0;
 }
 
