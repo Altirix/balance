@@ -27,6 +27,7 @@ import { SCAN_MAX_PHOTOS } from './constants';
 import { clearReviewDraft, saveReviewDraft } from './draft-slot';
 import { loadReviewDraft, loadScanForm, loadScanStep } from './draft-store';
 import { scanDraftOf, type ScanHandOff } from './hand-off';
+import { carryForm, rebaseForm } from './rebase';
 import type { ScanFailure } from './failure';
 import { deviceReader } from './ocr/device';
 import { isPdfFile, planPicked } from './pdf/run';
@@ -277,13 +278,15 @@ export class ScanSession {
   private set = (patch: Partial<SessionState>) => {
     const was = this.state;
     this.state = { ...this.state, ...patch };
-    // A new review makes the form's draft again, unless the patch brings its own. The keep
-    // switches live on the form, so they stay as the member set them.
+    // A new review makes the form's lines again, unless the patch brings its own. The other
+    // fields and the keep switches live on the form, so they stay as the member set them.
     if (this.state.review !== was.review && patch.form === undefined) {
       const form = this.state.review === null ? null : this.formOf(this.state.review);
       this.formEdited = false;
       this.state.form =
-        form === null || was.form === null ? form : { ...form, keep: was.form.keep };
+        form === null || was.form === null || was.review === null
+          ? form
+          : carryForm(was.form, this.formOf(was.review), form);
     }
     // A draft that waits in the tab session is kept up to date while the member edits it, with
     // the step it is on, so a reload opens the same one.
@@ -380,11 +383,22 @@ export class ScanSession {
     sent: Math.min(files.length, this.env.serverMax),
   });
 
-  /** A change that the compare makes to the review. It keeps the "edited" mark of the member. */
-  private programmatic = (next: ReviewState) => {
+  /**
+   * A change that the compare makes to the review. It keeps the "edited" mark of the member, and
+   * the form takes the change only where the member has not edited it (`rebaseForm`).
+   */
+  private programmatic = (next: ReviewState, patch: Partial<SessionState> = {}) => {
     const edited = this.state.review !== null && isEdited(this.state.review, this.fresh);
     if (!edited) this.fresh = linesPrint(next);
-    this.set({ review: next });
+    this.set({ review: next, form: this.rebased(next), ...patch });
+  };
+
+  /** The form after the review becomes `next` by a compare choice. */
+  private rebased = (next: ReviewState): ScanHandOff | null => {
+    const { review, form } = this.state;
+    if (form === null || review === null) return null;
+    const before = { review, form: this.formOf(review) };
+    return rebaseForm(form, before, { review: next, form: this.formOf(next) });
   };
 
   private scanFile = (file: File, path: ScanMode) => {
@@ -546,7 +560,8 @@ export class ScanSession {
       // The lines get their rows now, so the marks show on the review after Back as well as
       // after "Use this result". The review is the reading of the current side, so it holds the
       // default choices already.
-      this.programmatic(attachRows(review, next));
+      // Only the rows and places of the lines change: the form stays as it is.
+      this.programmatic(attachRows(review, next), { form: this.state.form });
       this.set({ compare: { ...next, applied: true }, phase: { kind: 'compare' } });
     } else this.set({ compare: next, phase: { kind: 'compare' } });
   };
@@ -786,8 +801,8 @@ export class ScanSession {
     };
     try {
       const made = reviewFromSession(next, review, choices);
+      this.programmatic(made, { compare: next, notice: null, phase: { kind: 'review' } });
       this.fresh = linesPrint(made);
-      this.set({ compare: next, review: made, notice: null, phase: { kind: 'review' } });
     } catch {
       this.toReview();
     }
@@ -810,8 +825,10 @@ export class ScanSession {
   editForm = (update: (form: ScanHandOff) => ScanHandOff) => {
     const { form } = this.state;
     if (form === null) return;
-    this.formEdited = true;
-    this.set({ form: update(form) });
+    const next = update(form);
+    // Only the lines and charges are what a new reading replaces.
+    if (next.draft.split.items !== form.draft.split.items) this.formEdited = true;
+    this.set({ form: next });
   };
 
   editDraft = (update: (draft: ExpenseDraft) => ExpenseDraft) =>

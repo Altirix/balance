@@ -60,6 +60,20 @@ function joined(
   };
 }
 
+/**
+ * The line `line` with these places, keeping its ID and people: the places of a combined line
+ * after a change, a single line when one is left, or null when none is.
+ */
+export function withParts(
+  line: ItemLineDraft,
+  parts: ItemLineDraft[],
+  currency: string,
+): ItemLineDraft | null {
+  if (line.parts === undefined) return parts[0] ?? null;
+  const made = joined(parts, line.assignees, currency);
+  return made === null || parts.length === 1 ? made : { ...made, id: line.id };
+}
+
 /** What makes two lines the same item, or null for a line that is never combined on its own. */
 function sameItemKey(line: ItemLineDraft, currency: string): string | null {
   const price = priceOf(line, currency);
