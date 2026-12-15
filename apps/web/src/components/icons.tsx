@@ -409,7 +409,7 @@ export function ScanIcon({ className }: IconProps) {
   );
 }
 
-/** Trash (Lucide `trash-2`): remove an item being changed (board ScanManualEdit). */
+/** Trash (Lucide `trash-2`): delete actions. */
 export function TrashIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

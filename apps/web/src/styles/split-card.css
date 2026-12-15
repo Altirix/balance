@@ -461,3 +461,29 @@
   padding-inline: 0;
   border-radius: 0;
 }
+
+/* A whole-width button in a card frame: Delete item, Clear all (board ScanItemsSheet). */
+.card-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-button);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card-button--danger {
+  color: var(--color-error);
+}
+
+.card-button .icon {
+  width: 20px;
+  height: 20px;
+}

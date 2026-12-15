@@ -2,7 +2,13 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en';
-import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
+import {
+  addExtra,
+  chooseFor,
+  itemSheet,
+  openEmptyItemEditor,
+  typeItem,
+} from './item-editor-support';
 
 const it_ = en.sheets.items;
 
@@ -17,16 +23,16 @@ async function twoItems() {
 }
 
 describe('Assign items: changing items and the extras', () => {
-  it('opens a typed item from its price, changes it, and removes another', async () => {
+  it('opens a typed item in its sheet, changes it, and deletes another', async () => {
     const user = await twoItems();
     await user.click(screen.getByRole('button', { name: it_.editPrice('Pizza') }));
-    expect(screen.getByText(it_.editHint)).toBeVisible();
-    const price = screen.getByRole('textbox', { name: it_.price });
-    expect(price).toHaveFocus();
-    await user.clear(price);
-    await user.type(price, '32.00');
+    const sheet = within(itemSheet());
+    const total = sheet.getByRole('textbox', { name: en.sheets.item.total });
+    await user.clear(total);
+    await user.type(total, '32.00');
+    await user.click(sheet.getByRole('button', { name: en.common.done }));
     await user.click(screen.getByRole('button', { name: it_.editName('Salad') }));
-    await user.click(screen.getByRole('button', { name: it_.remove('Salad') }));
+    await user.click(within(itemSheet()).getByRole('button', { name: en.sheets.item.delete }));
     expect(screen.queryByRole('button', { name: /^Salad, / })).toBeNull();
     expect(screen.getByRole('button', { name: /^Pizza, / })).toHaveAccessibleName(
       'Pizza, £\u202f32.00, shared by Ana',
