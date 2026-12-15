@@ -45,12 +45,11 @@ afterEach(() => {
 });
 
 describe('settings entry point', () => {
-  it('shows an Export section that links to the export screen', async () => {
+  it('has an Export and import row that opens the export screen', async () => {
     const { log, ana } = richLog();
     await seedLog(log, ana);
     renderAt('/more/settings');
-    const section = await screen.findByRole('region', { name: en.common.exportAndImport });
-    await userEvent.click(within(section).getByRole('link', { name: en.common.exportAndImport }));
+    await userEvent.click(await screen.findByRole('link', { name: en.common.exportAndImport }));
     await expectHeading({ level: 1, name: en.common.exportAndImport });
   });
 });

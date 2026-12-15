@@ -141,7 +141,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   // A deletes the source group. B, online in it, lands on the deleted screen.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await a.page.getByRole('button', { name: 'Delete group' }).click();
+  await a.page.getByRole('button', { name: /^Delete group/ }).click();
   const confirm = a.page.getByRole('alertdialog');
   await confirm.getByLabel('Group name').fill('Flat 12');
   await confirm.getByRole('button', { name: 'Delete for everyone' }).click();

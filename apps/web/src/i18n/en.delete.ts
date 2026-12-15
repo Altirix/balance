@@ -11,7 +11,8 @@ export const groupDelete = {
   },
   confirm: {
     title: 'Delete this group for everyone?',
-    body: (name: string) => `Type the group name "${name}" to confirm.`,
+    heading: 'Confirm',
+    placeholder: (name: string) => `Type “${name}”`,
     unsynced: (n: number) =>
       n === 1
         ? '1 change on this device is not sent yet. It will be lost.'

@@ -487,6 +487,11 @@ a.app-brand:hover {
   gap: var(--space-4);
 }
 
+/* Settings starts a step lower than More (board Settings). */
+.more--settings {
+  padding-top: var(--space-3);
+}
+
 /* Rows reach the card's edges on hover, the text stays in line with the card's padding. */
 .more__row {
   display: flex;
@@ -501,7 +506,8 @@ a.app-brand:hover {
 }
 
 .more__row--button {
-  width: 100%;
+  /* The row's negative margins reach the card's edges; the width has to grow by them too. */
+  width: calc(100% + 2 * var(--space-2));
   border: 0;
   background: none;
   font: inherit;
@@ -514,12 +520,15 @@ a.app-brand:hover {
   cursor: default;
 }
 
+/* Leave, Delete and Sign out: label and icon in the error red, also on hover. */
 .more__row--danger,
-.more__row--danger .more__row-icon {
+.more__row--danger .more__row-icon,
+button.more__row--danger:hover {
   color: var(--color-error);
 }
 
-.more__row:hover {
+a.more__row:hover,
+button.more__row:hover {
   background: var(--color-accent-tint);
   color: var(--color-text);
 }
@@ -551,6 +560,11 @@ a.app-brand:hover {
   margin-inline: var(--space-0-5);
   color: var(--color-accent-text);
   stroke-width: 1.8;
+}
+
+.more__row-value {
+  flex: none;
+  color: var(--color-text-muted);
 }
 
 .more__row-chevron {

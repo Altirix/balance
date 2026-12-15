@@ -442,7 +442,7 @@ export function SwapIcon({ className }: IconProps) {
   );
 }
 
-/** A phone: show or scan a code on another device. */
+/** A phone: this device, or show or scan a code on another device. */
 export function PhoneIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
@@ -452,7 +452,18 @@ export function PhoneIcon({ className }: IconProps) {
   );
 }
 
-/** A padlock: a member locked to an account, or not yet. */
+/** Group currency: a banknote. */
+export function BanknoteIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M6 12h.01M18 12h.01" />
+    </Icon>
+  );
+}
+
+/** A padlock: a member locked to an account, or the group PIN. */
 export function LockIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
@@ -462,7 +473,7 @@ export function LockIcon({ className }: IconProps) {
   );
 }
 
-/** A door with an arrow out: sign out. */
+/** A door with an arrow out: sign out, or leave the group on this device. */
 export function SignOutIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

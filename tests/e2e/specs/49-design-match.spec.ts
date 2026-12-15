@@ -56,6 +56,13 @@ async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<voi
   await openTab(page, name);
 }
 
+/** More › Settings and privacy. */
+async function openSettings(page: Page): Promise<void> {
+  await tab(page, 'More');
+  await page.getByRole('link', { name: 'Settings and privacy' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Settings and privacy' }).waitFor();
+}
+
 /** The Summary tab with its period control: an opened view closes first (gap 98). */
 async function summaryPeriods(page: Page): Promise<void> {
   await tab(page, 'Summary');
@@ -462,6 +469,25 @@ const REACH: Record<string, Reach> = {
   'summary-custom': async (page) => {
     await summaryPeriods(page);
     await page.getByRole('button', { name: 'Custom' }).click();
+  },
+  settings: async (page) => {
+    await openSettings(page);
+  },
+  'settings-pin': async (page) => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Group PIN/ }).click();
+  },
+  'settings-link': async (page) => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Group link/ }).click();
+  },
+  'settings-leave': async (page) => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Leave group on this device/ }).click();
+  },
+  'settings-delete': async (page) => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Delete group/ }).click();
   },
   more: async (page) => {
     // Board More is drawn for a server with accounts on (D52): the instance answer says so, and

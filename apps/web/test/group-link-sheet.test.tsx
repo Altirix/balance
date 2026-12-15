@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../src/i18n/en';
-import { GroupLinkSection } from '../src/screens/security/GroupLinkSection';
+import { GroupLinkSheet } from '../src/screens/security/GroupLinkSheet';
 
 const s = en.security.link;
 const GROUP = 'group-1';
@@ -20,18 +20,21 @@ afterEach(() => {
   stored.row = { token: 'old-token', pin_set: false };
 });
 
-describe('group link section', () => {
+describe('group link sheet', () => {
   it('never shows the replaced link as the new one while the stored row lags', async () => {
     const user = userEvent.setup();
-    const view = render(<GroupLinkSection groupId={GROUP} />);
-    await user.click(screen.getByRole('button', { name: s.rotate }));
+    const view = render(
+      <GroupLinkSheet groupId={GROUP} returnRef={{ current: null }} onClose={() => {}} />,
+    );
     await user.click(screen.getByRole('button', { name: s.confirm }));
 
     // The rotation is done, but the live query still gives the old row.
     expect(screen.queryByRole('button', { name: s.copy })).toBeNull();
 
     stored.row = { token: 'new-token', pin_set: false };
-    view.rerender(<GroupLinkSection groupId={GROUP} />);
+    view.rerender(
+      <GroupLinkSheet groupId={GROUP} returnRef={{ current: null }} onClose={() => {}} />,
+    );
     const pill = await screen.findByRole('button', { name: s.copy });
     expect(pill.textContent).toContain('new-token');
     expect(pill.textContent).not.toContain('old-token');

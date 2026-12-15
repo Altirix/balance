@@ -37,9 +37,8 @@ describe('entry points', () => {
   it('has a section in settings and a link in the export screen', async () => {
     await seedWorld();
     renderAt('/more/settings');
-    const section = await screen.findByRole('region', { name: en.common.importFromAnotherApp });
     await userEvent.click(
-      within(section).getByRole('link', { name: en.common.importFromAnotherApp }),
+      await screen.findByRole('link', { name: new RegExp(`^${en.common.importFromAnotherApp}`) }),
     );
     await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
   });
@@ -301,7 +300,7 @@ describe('steps 5 and 6, import and done', () => {
     online = true;
     renderAt('/more/settings');
     expect(await screen.findByText(s.entry.unfinished)).toBeVisible();
-    await userEvent.click(screen.getByRole('link', { name: s.entry.continue }));
+    await userEvent.click(screen.getByRole('link', { name: new RegExp(`^${s.entry.continue}`) }));
     expect(
       await screen.findByRole('heading', { name: s.done.title }, { timeout: 8000 }),
     ).toBeVisible();
@@ -315,7 +314,9 @@ describe('leave group', () => {
     await seedLog(log, ana);
     window.localStorage.setItem(`balance:last-currency:${log.groupId}`, 'EUR');
     renderAt('/more/settings');
-    await userEvent.click(await screen.findByRole('button', { name: en.security.leave.action }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Leave group on this device/ }),
+    );
     await userEvent.click(await screen.findByRole('button', { name: en.security.leave.confirm }));
     await waitFor(() =>
       expect(window.localStorage.getItem(`balance:last-currency:${log.groupId}`)).toBeNull(),

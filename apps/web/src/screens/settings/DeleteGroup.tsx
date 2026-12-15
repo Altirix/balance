@@ -1,6 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { Link, useNavigate } from '../../app/router';
 import { groupNameConfirms, MAX_GROUP_NAME_LENGTH } from '@balance/schema';
+import { Card, Rows } from '../../components/Card';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
+import { FieldRow } from '../../components/FieldRow';
+import { TrashIcon } from '../../components/icons';
 import { useGroupState } from '../../features/expenses/state';
 import { EXPORT_PATH } from '../../features/export/constants';
 import { deleteGroup, type DeleteOutcome } from '../../group/deleted';
@@ -9,130 +13,71 @@ import { t } from '../../i18n';
 
 const s = t.groupDelete;
 
-/** Id of the settings section, for links such as "Delete group" from elsewhere. */
-const DELETE_GROUP_ANCHOR = 'delete-group';
-
-const ERRORS: Record<Exclude<DeleteOutcome, 'deleted'>, string> = {
-  mismatch: s.errors.mismatch,
-  offline: s.errors.offline,
-  access: s.errors.access,
-  busy: s.errors.busy,
-  failed: s.errors.failed,
-};
-
 interface DeleteGroupProps {
   groupId: string;
+  returnRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
 }
 
 /**
- * Settings section "Delete group" (D27). The member types the group name to confirm; the server
- * checks it again. The dialog offers the export first and says how many changes of this device
- * are not sent yet. After the delete the group and its data leave this device.
+ * "Delete group" (D27, board SettingsDelete): the confirm sheet. The member types the group name;
+ * the server checks it again. It offers the export first and says how many changes of this
+ * device are not sent yet. After the delete the group and its data leave this device.
  */
-export function DeleteGroup({ groupId }: DeleteGroupProps) {
+export function DeleteGroupSheet({ groupId, returnRef, onClose }: DeleteGroupProps) {
   const navigate = useNavigate();
-  const state = useGroupState(groupId);
-  const name = state?.group?.data.name ?? '';
-  const [open, setOpen] = useState(false);
+  const name = useGroupState(groupId)?.group?.data.name ?? '';
   const [typed, setTyped] = useState('');
   const [unsynced, setUnsynced] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const matches = name !== '' && groupNameConfirms(typed, name);
+  const [outcome, setOutcome] = useState<DeleteOutcome>('failed');
 
-  async function ask() {
-    setError(null);
-    setTyped('');
-    setUnsynced(await countWaiting(groupId).catch(() => 0));
-    setOpen(true);
-  }
+  useEffect(() => {
+    void countWaiting(groupId)
+      .catch(() => 0)
+      .then(setUnsynced);
+  }, [groupId]);
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!matches || busy) return;
-    setBusy(true);
-    setError(null);
-    const outcome = await deleteGroup(groupId, typed).catch((): DeleteOutcome => 'failed');
-    if (outcome === 'deleted') {
+  async function remove() {
+    const result = await deleteGroup(groupId, typed).catch((): DeleteOutcome => 'failed');
+    if (result === 'deleted') {
       void navigate('/deleted', { replace: true });
       return;
     }
-    setError(ERRORS[outcome]);
-    setBusy(false);
+    setOutcome(result);
+    // The sheet stays open and shows why.
+    throw new Error(result);
   }
 
-  const errorId = error === null ? undefined : 'delete-group-error';
   return (
-    <section id={DELETE_GROUP_ANCHOR} aria-labelledby="delete-group-title" className="stack">
-      <h2 id="delete-group-title">{t.common.deleteGroup}</h2>
-      <p className="field__hint">{s.section.about}</p>
+    <ConfirmSheet
+      title={s.confirm.title}
+      closeLabel={t.common.cancel}
+      yes={s.confirm.submit}
+      yesIcon={<TrashIcon className="icon" />}
+      ready={name !== '' && groupNameConfirms(typed, name)}
+      failed={outcome === 'deleted' ? '' : s.errors[outcome]}
+      onYes={remove}
+      onClose={onClose}
+      returnRef={returnRef}
+    >
       <p>
-        <Link to={EXPORT_PATH}>{s.section.exportFirst}</Link>
+        {s.section.about} <Link to={EXPORT_PATH}>{s.section.exportFirst}</Link>
       </p>
-      {!open ? (
-        <p>
-          <button
-            type="button"
-            className="button button--danger"
-            disabled={name === ''}
-            onClick={() => void ask()}
-          >
-            {t.common.deleteGroup}
-          </button>
-        </p>
-      ) : (
-        <form
-          role="alertdialog"
-          aria-labelledby="delete-confirm-title"
-          aria-describedby="delete-confirm-body"
-          className="notice notice--error stack"
-          onSubmit={(e) => void onSubmit(e)}
-          noValidate
-        >
-          <h3 id="delete-confirm-title">{s.confirm.title}</h3>
-          <p id="delete-confirm-body">{s.confirm.body(name)}</p>
-          {unsynced > 0 ? <p className="field__error">{s.confirm.unsynced(unsynced)}</p> : null}
-          <p>
-            <Link to={EXPORT_PATH}>{s.section.exportFirst}</Link>
-          </p>
-          <div className="field">
-            <label className="field__label" htmlFor="delete-confirm-name">
-              {t.common.groupName}
-            </label>
-            <input
-              id="delete-confirm-name"
-              className="input"
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={MAX_GROUP_NAME_LENGTH * 2}
-              value={typed}
-              onChange={(e) => setTyped(e.currentTarget.value)}
-              aria-invalid={error !== null}
-              aria-describedby={errorId}
-              autoFocus
-            />
-          </div>
-          <div className="button-row">
-            <button type="submit" className="button button--danger" disabled={!matches || busy}>
-              {busy ? s.confirm.busy : s.confirm.submit}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              disabled={busy}
-              onClick={() => setOpen(false)}
-            >
-              {t.common.cancel}
-            </button>
-          </div>
-          {error === null ? null : (
-            <p id={errorId} role="alert" className="field__error">
-              {error}
-            </p>
-          )}
-        </form>
-      )}
-    </section>
+      {unsynced > 0 ? <p className="field__error">{s.confirm.unsynced(unsynced)}</p> : null}
+      <Card id="delete-confirm" title={s.confirm.heading}>
+        <Rows>
+          <FieldRow
+            id="delete-confirm-name"
+            label={t.common.groupName}
+            placeholder={s.confirm.placeholder(name)}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={MAX_GROUP_NAME_LENGTH * 2}
+            value={typed}
+            onChange={(e) => setTyped(e.currentTarget.value)}
+          />
+        </Rows>
+      </Card>
+    </ConfirmSheet>
   );
 }

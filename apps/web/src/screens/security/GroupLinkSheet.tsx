@@ -1,6 +1,9 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
+import { BottomSheet } from '../../components/BottomSheet';
+import { useModal } from '../../components/useModal';
 import { useLiveQuery } from '../../db/live';
 import { getDb } from '../../db/schema';
+import { LinkIcon } from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
 import { buildGroupLink } from '../../group/link';
 import { rotateLink } from '../../group/security';
@@ -9,19 +12,28 @@ import { outcomeMessage } from './PinField';
 
 const s = t.security.link;
 
-type Step = 'view' | 'confirm' | 'working' | 'done';
+type Step = 'ask' | 'working' | 'done';
 
 /**
- * Settings section "Group link": "Get a new link" (D26). The new token is made on this device.
+ * The "Get a new link?" sheet of Settings (D26, board SettingsLink). The new token is made on this device.
  * The old link stops working at once for every device. The new link is shown once here; the
  * member copies it and sends it to the other members.
  */
-export function GroupLinkSection({ groupId }: { groupId: string }) {
+export function GroupLinkSheet(props: {
+  groupId: string;
+  returnRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}) {
+  const { groupId } = props;
+  const uid = useId();
   const row = useLiveQuery(() => getDb().groups.get(groupId), [groupId]);
-  const [step, setStep] = useState<Step>('view');
+  const [step, setStep] = useState<Step>('ask');
   const [error, setError] = useState<string | null>(null);
   // The token that the rotation replaced. The new link shows only once the stored row has moved on.
   const replaced = useRef<string | null>(null);
+  const working = step === 'working';
+  // Focus starts on the ×, so Escape and Tab work at once (nothing here is typed).
+  const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, working, props.returnRef);
 
   async function rotate() {
     setStep('working');
@@ -37,7 +49,7 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
     } catch {
       setError(t.security.pin.errorFailed);
     }
-    setStep('view');
+    setStep('ask');
   }
 
   // The link is built from IndexedDB at render time and never kept in component state.
@@ -45,8 +57,16 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
     row === undefined || row.token === replaced.current ? null : buildGroupLink(groupId, row.token);
 
   return (
-    <section aria-labelledby="group-link-title" className="stack">
-      <h2 id="group-link-title">{t.common.groupLink}</h2>
+    <BottomSheet
+      modal={{ rootRef, onKeyDown }}
+      titleId={`${uid}-title`}
+      title={s.confirmTitle}
+      closeLabel={t.common.close}
+      closeRef={keepRef}
+      className="stack"
+      busy={working}
+      onClose={props.onClose}
+    >
       <p className="field__hint">{s.rotateAbout}</p>
       {row?.pin_set === true ? <p className="field__hint">{s.rotateWithPin}</p> : null}
       {error === null ? null : (
@@ -54,41 +74,17 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
           {error}
         </p>
       )}
-      {step === 'view' ? (
-        <p>
-          <button
-            type="button"
-            className="button button--secondary"
-            onClick={() => setStep('confirm')}
-          >
-            {s.rotate}
-          </button>
-        </p>
-      ) : null}
-      {step === 'confirm' || step === 'working' ? (
-        <div role="group" aria-labelledby="rotate-confirm-title" className="notice stack">
-          <h3 id="rotate-confirm-title">{s.confirmTitle}</h3>
-          <p>{s.confirmBody}</p>
-          <div className="button-row">
-            <button
-              type="button"
-              className="button"
-              disabled={step === 'working'}
-              onClick={() => void rotate()}
-            >
-              {step === 'working' ? s.working : s.confirm}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              disabled={step === 'working'}
-              onClick={() => setStep('view')}
-            >
-              {t.common.cancel}
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {step === 'done' ? null : (
+        <button
+          type="button"
+          className="button button--block"
+          disabled={working}
+          onClick={() => void rotate()}
+        >
+          <LinkIcon className="icon" />
+          {working ? s.working : s.confirm}
+        </button>
+      )}
       {step === 'done' && link !== null ? (
         <div className="stack">
           <p role="status" className="notice notice--success">
@@ -103,6 +99,6 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
           />
         </div>
       ) : null}
-    </section>
+    </BottomSheet>
   );
 }

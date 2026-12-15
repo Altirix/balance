@@ -2239,7 +2239,138 @@
       "boards": {
         "light": "Settings",
         "dark": "SettingsDark"
-      }
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "This device",
+          "level": 2
+        },
+        {
+          "role": "button",
+          "name": "/^You are Ana/"
+        },
+        {
+          "text": "GBP"
+        },
+        {
+          "role": "button",
+          "name": "/^Group PIN/"
+        },
+        {
+          "role": "button",
+          "name": "/^Group link/"
+        },
+        {
+          "role": "link",
+          "name": "Export and import"
+        },
+        {
+          "role": "heading",
+          "name": "Leave or delete",
+          "level": 2
+        },
+        {
+          "role": "button",
+          "name": "/^Delete group/"
+        }
+      ]
+    },
+    {
+      "id": "settings-pin",
+      "route": "/more/settings",
+      "state": "the Group PIN row: the PIN sheet, no PIN yet",
+      "boards": {
+        "light": "SettingsPin",
+        "dark": "SettingsPinDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Group PIN"
+        },
+        {
+          "role": "heading",
+          "name": "Set a PIN",
+          "level": 2
+        },
+        {
+          "text": "New PIN"
+        },
+        {
+          "role": "button",
+          "name": "Set PIN"
+        }
+      ]
+    },
+    {
+      "id": "settings-link",
+      "route": "/more/settings",
+      "state": "the Group link row: the new link sheet",
+      "boards": {
+        "light": "SettingsLink",
+        "dark": "SettingsLinkDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Get a new link?"
+        },
+        {
+          "role": "button",
+          "name": "Yes, get a new link"
+        }
+      ]
+    },
+    {
+      "id": "settings-leave",
+      "route": "/more/settings",
+      "state": "the Leave row: the leave confirm sheet",
+      "boards": {
+        "light": "SettingsLeave",
+        "dark": "SettingsLeaveDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Leave the group on this device?"
+        },
+        {
+          "text": "All your changes are on the server."
+        },
+        {
+          "role": "button",
+          "name": "Leave and remove data"
+        }
+      ]
+    },
+    {
+      "id": "settings-delete",
+      "route": "/more/settings",
+      "state": "the Delete row: the delete confirm sheet",
+      "boards": {
+        "light": "SettingsDelete",
+        "dark": "SettingsDeleteDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Delete this group for everyone?"
+        },
+        {
+          "role": "link",
+          "name": "Export the data first"
+        },
+        {
+          "role": "heading",
+          "name": "Confirm",
+          "level": 2
+        },
+        {
+          "role": "button",
+          "name": "Delete for everyone"
+        }
+      ]
     },
     {
       "id": "export",

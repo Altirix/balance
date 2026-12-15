@@ -307,10 +307,19 @@ const eager = {
       groupLine: (members: number, currency: string, me: string) =>
         `${members === 1 ? '1 member' : `${members} members`} · ${currency} · you are ${me}`,
     },
+    /** Settings and privacy as More-style rows (card-reuse sheet 02). */
     settings: {
-      youAre: (member: string, group: string) => `You are ${member} in ${group}.`,
+      youAre: (member: string) => `You are ${member}`,
       unknownMember: 'Your member was not found in this group.',
-      changeHint: 'Only this device stores the choice.',
+      deviceSub: 'Only this device keeps this',
+      currencySub: 'Set when the group was made',
+      pinSub: 'An extra check on new devices',
+      pinOn: 'On',
+      pinOff: 'None',
+      linkSub: 'Get a new link if it leaked',
+      leaveHeading: 'Leave or delete',
+      leaveSub: 'The group stays for the others',
+      deleteSub: 'For every member. Cannot be undone',
     },
     notFound: { title: 'Page not found', body: 'This page does not exist.' },
   },

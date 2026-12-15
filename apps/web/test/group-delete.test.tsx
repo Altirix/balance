@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId } from '@balance/schema';
 import { createMemoryRouter } from '../src/app/router';
@@ -295,7 +295,9 @@ describe('screens', () => {
 
   /** The "Delete group" button, once the group name is loaded and the button is enabled. */
   async function openButton(): Promise<HTMLElement> {
-    const button = await screen.findByRole('button', { name: en.common.deleteGroup });
+    const button = await screen.findByRole('button', {
+      name: new RegExp(`^${en.common.deleteGroup}`),
+    });
     await waitFor(() => expect(button).toBeEnabled());
     return button;
   }
@@ -345,7 +347,10 @@ describe('screens', () => {
     const user = userEvent.setup();
     await user.click(await openButton());
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent(d.confirm.body('Flat 12'));
+    expect(within(dialog).getByLabelText(en.common.groupName)).toHaveAttribute(
+      'placeholder',
+      d.confirm.placeholder('Flat 12'),
+    );
     expect(screen.getAllByRole('link', { name: d.section.exportFirst }).length).toBeGreaterThan(0);
     const submit = screen.getByRole('button', { name: d.confirm.submit });
     const field = screen.getByLabelText(en.common.groupName);
