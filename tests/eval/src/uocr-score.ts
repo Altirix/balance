@@ -26,7 +26,7 @@ import {
   type OcrLine,
   type OcrPage,
   type ReceiptLayoutPage,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import {
   alignToTruth,
   formatChecks,

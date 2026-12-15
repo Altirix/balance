@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
+import type { CompareSide, MergeChoices, RowChoice } from '@balance/receipt-reader';
 import type { ExpenseDraft } from '../expenses/expense-draft';
 import type { ExpenseScreenContext } from '../expenses/state';
 import { useIsDemoGroup } from '../demo';

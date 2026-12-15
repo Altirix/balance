@@ -1,4 +1,4 @@
-import { unionBox, type NormBox } from '@balance/core';
+import { unionBox, type NormBox } from '@balance/receipt-reader';
 
 /*
  * The geometry of the peek (02 Architecture 13.5): which part of the processed receipt picture a

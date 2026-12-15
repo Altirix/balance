@@ -7,7 +7,7 @@ import {
   type LayoutLine,
   type LayoutTaxGroup,
   type LayoutTotals,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import type { ScanDraft } from '@balance/schema';
 
 /** An item number printed before or after the name: 4 to 8 digits on their own. */

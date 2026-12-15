@@ -27,9 +27,9 @@ const holder = vi.hoisted(() => ({ camera: null as CameraSource | null }));
 // The screen takes a photo anyway once the overlap has been lost for LOST_CAPTURE_MS (2.5 s, tested
 // in core). A slow runner can spend that long between a pan and the check of the "lost" guidance,
 // so here the wait is long enough never to fire.
-vi.mock('@balance/core', async (importOriginal) => {
-  const core = await importOriginal<typeof import('@balance/core')>();
-  return { ...core, CAPTURE_CONFIG: { ...core.CAPTURE_CONFIG, lostCaptureMs: 600_000 } };
+vi.mock('@balance/receipt-reader', async (importOriginal) => {
+  const reader = await importOriginal<typeof import('@balance/receipt-reader')>();
+  return { ...reader, CAPTURE_CONFIG: { ...reader.CAPTURE_CONFIG, lostCaptureMs: 600_000 } };
 });
 vi.mock('../src/features/scan/camera/browser', () => ({
   browserCamera: {

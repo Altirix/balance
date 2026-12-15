@@ -1,4 +1,4 @@
-import { PADDLE_READING, type OcrLine, type OcrPage } from '@balance/core';
+import { PADDLE_READING, type OcrLine, type OcrPage } from '@balance/receipt-reader';
 import { OcrError } from '../failure';
 import type { ReaderFileSet } from './assets';
 import type { DeviceFacts, OcrEngine, ReaderModule, RecognizeOptions } from './device';

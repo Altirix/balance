@@ -8,7 +8,7 @@ import {
   type GreyImage,
   type OcrPage,
   type OutlinePoint,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
 import { canvasPng, releaseCanvas } from '../canvas';
 import { failureFromImageError, OcrError, type ScanFailure } from '../failure';

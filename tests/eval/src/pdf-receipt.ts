@@ -31,7 +31,7 @@ import {
   toOcrPage,
   type GreyImage,
   type OcrPage,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import {
   assembleStitch,
   DIGITAL_READ_WIDTH,

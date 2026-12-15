@@ -44,7 +44,7 @@ import {
   type GreyImage,
   type OcrPage,
   type ReceiptLayoutPage,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import { createReader, loadRuntime, MODELS } from './paddle-engine';
 import {
   formatChecks,

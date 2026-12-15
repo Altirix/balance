@@ -4,7 +4,7 @@ import {
   type ItemPosition,
   type NormBox,
   type OcrPage,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import { SCAN_OCR_MAX_BYTES, SCAN_OCR_MAX_LINES, type ScanOcrLines } from '@balance/schema';
 
 /*

@@ -1,4 +1,4 @@
-import type { RgbaFrame } from '@balance/core';
+import type { RgbaFrame } from '@balance/receipt-reader';
 
 /*
  * The camera behind a small interface, so the screen does not care where

@@ -9,8 +9,8 @@ import {
   type ReceiptDraft,
   type ReceiptMismatchResolution,
   type ReceiptScanInput,
-  type ItemPosition,
 } from '@balance/core';
+import { type ItemPosition } from '@balance/receipt-reader';
 import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_RECEIPT_ITEMS,

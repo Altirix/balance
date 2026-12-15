@@ -115,7 +115,12 @@ export default tseslint.config(
             // data, read as JSON (the node:fs reader of costco-uk.ts does not load under jsdom).
             'apps/web/test/costco-support.ts -> packages/core/test/receipt/fixtures/uk-warehouse.truth.json',
             // The stitch tests read the synthetic OCR pages of the same receipt (7 photos).
-            'apps/web/test/stitch-support.ts -> packages/core/test/receipt/fixtures/uk-warehouse-pages',
+            'apps/web/test/stitch-support.ts -> packages/receipt-reader/test/fixtures/uk-warehouse-pages',
+            // The receipt reader tests share the test helpers and the Costco UK receipt of core.
+            'packages/receipt-reader/test/compare.test.ts -> packages/core/test/support/fc-config',
+            'packages/receipt-reader/test/text-properties.test.ts -> packages/core/test/support/fc-config',
+            'packages/receipt-reader/test/text-scan-draft.test.ts -> packages/core/test/projection/builders',
+            'packages/receipt-reader/test/text-scan-draft.test.ts -> packages/core/test/receipt/costco-uk',
             // The PDF eval script runs the app's PDF and strip reading in Node, through one entry.
             'tests/eval/src/pdf-receipt.ts -> apps/web/src/features/scan/pdf/eval-entry',
           ],
@@ -135,11 +140,12 @@ export default tseslint.config(
     },
   },
 
-  // packages/core: only @balance/schema. No I/O, no clock, no random.
-  // Time and ids come in as arguments. Today the code of core already does this, so the rules
+  // packages/core and packages/receipt-reader: no I/O, no clock, no random. Core imports only
+  // @balance/schema (so never the reader); the reader imports core and schema (next block).
+  // Time and ids come in as arguments. Today the code of both already does this, so the rules
   // are errors. `new Date(value)` with an argument is pure and stays allowed.
   {
-    files: ['packages/core/src/**/*.{ts,tsx}'],
+    files: ['packages/{core,receipt-reader}/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -211,6 +217,25 @@ export default tseslint.config(
     },
   },
 
+  // packages/receipt-reader: core and schema only.
+  {
+    files: ['packages/receipt-reader/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: NODE_BUILTINS,
+          patterns: [
+            workspaceExcept(
+              '(core|schema)(/|$)',
+              'packages/receipt-reader imports only @balance/core and @balance/schema.',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+
   // apps/api: core and schema only (and its own files).
   {
     files: ['apps/api/src/**/*.{ts,tsx}'],
@@ -256,7 +281,7 @@ export default tseslint.config(
         {
           patterns: [
             workspaceExcept(
-              '(core|schema)(/|$)',
+              '(core|receipt-reader|schema)(/|$)',
               'apps/web never imports @balance/api or @balance/worker.',
             ),
           ],

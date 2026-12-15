@@ -114,6 +114,9 @@ importers:
       '@balance/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@balance/receipt-reader':
+        specifier: workspace:*
+        version: link:../../packages/receipt-reader
       '@balance/schema':
         specifier: workspace:*
         version: link:../../packages/schema
@@ -214,6 +217,19 @@ importers:
         specifier: ^4.11.0
         version: 4.11.0
 
+  packages/receipt-reader:
+    dependencies:
+      '@balance/core':
+        specifier: workspace:*
+        version: link:../core
+      '@balance/schema':
+        specifier: workspace:*
+        version: link:../schema
+    devDependencies:
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
+
   packages/schema:
     dependencies:
       uuidv7:
@@ -252,9 +268,9 @@ importers:
       '@balance/api':
         specifier: workspace:*
         version: link:../../apps/api
-      '@balance/core':
+      '@balance/receipt-reader':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/receipt-reader
       '@balance/schema':
         specifier: workspace:*
         version: link:../../packages/schema

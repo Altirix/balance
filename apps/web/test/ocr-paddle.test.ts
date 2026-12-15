@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { EN_CHARSET } from '@balance/core';
+import { EN_CHARSET } from '@balance/receipt-reader';
 import { OcrError } from '../src/features/scan/ocr/device';
 import {
   createPaddleEngine,

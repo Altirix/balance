@@ -1,4 +1,4 @@
-import type { OcrPage, ReceiptReadingOptions } from '@balance/core';
+import type { OcrPage, ReceiptReadingOptions } from '@balance/receipt-reader';
 import { useEffect, useState } from 'react';
 import {
   downloadFileSet,

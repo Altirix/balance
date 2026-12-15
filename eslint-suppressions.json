@@ -329,17 +329,17 @@
       "count": 3
     }
   },
-  "packages/core/test/receipt/capture-trigger.test.ts": {
+  "packages/receipt-reader/test/capture-trigger.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 1
     }
   },
-  "packages/core/test/receipt/capture.test.ts": {
+  "packages/receipt-reader/test/capture.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 1
     }
   },
-  "packages/core/test/receipt/compare.test.ts": {
+  "packages/receipt-reader/test/compare.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 4
     }
@@ -349,12 +349,12 @@
       "count": 5
     }
   },
-  "packages/core/test/receipt/text-digital.test.ts": {
+  "packages/receipt-reader/test/text-digital.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 1
     }
   },
-  "packages/core/test/receipt/text-properties.test.ts": {
+  "packages/receipt-reader/test/text-properties.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 2
     }

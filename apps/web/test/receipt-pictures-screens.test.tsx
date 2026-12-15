@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ItemPosition } from '@balance/core';
+import type { ItemPosition } from '@balance/receipt-reader';
 import { ExpenseCreatedPayload } from '@balance/schema';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';

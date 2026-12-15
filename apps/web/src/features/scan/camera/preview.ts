@@ -1,4 +1,4 @@
-import { PREVIEW_DEFAULT_ADVANCE, previewLayout, type RowProfile } from '@balance/core';
+import { PREVIEW_DEFAULT_ADVANCE, previewLayout, type RowProfile } from '@balance/receipt-reader';
 import { PREVIEW_JPEG_QUALITY, PREVIEW_WIDTH } from './config';
 import { canvasBlob, releaseCanvas } from '../canvas';
 

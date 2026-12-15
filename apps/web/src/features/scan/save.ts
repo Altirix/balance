@@ -1,11 +1,5 @@
-import {
-  ReceiptError,
-  buildReceiptExpense,
-  type ReceiptScanInput,
-  type PagePoint,
-  type ItemPosition,
-  type StripPlacement,
-} from '@balance/core';
+import { ReceiptError, buildReceiptExpense, type ReceiptScanInput } from '@balance/core';
+import { type PagePoint, type ItemPosition, type StripPlacement } from '@balance/receipt-reader';
 import { CategoryId, ExpenseCreatedPayload, MemberId, newId } from '@balance/schema';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { t } from '../../i18n';

@@ -1,4 +1,4 @@
-import { EMPTY_TOTALS, type LayoutLine } from '@balance/core';
+import { EMPTY_TOTALS, type LayoutLine } from '@balance/receipt-reader';
 import { describe, expect, it } from 'vitest';
 import {
   alignToTruth,

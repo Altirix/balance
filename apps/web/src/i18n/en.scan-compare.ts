@@ -1,4 +1,4 @@
-import type { CompareField, CompareTotalsField } from '@balance/core';
+import type { CompareField, CompareTotalsField } from '@balance/receipt-reader';
 
 /** Strings of the compare of the two readings of a receipt. Merged into `scan` as `compare`. */
 export const compare = {

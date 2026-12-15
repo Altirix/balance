@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { PADDLE_READING, type OcrPage } from '@balance/core';
+import { PADDLE_READING, type OcrPage } from '@balance/receipt-reader';
 import { describe, expect, it, vi } from 'vitest';
 import type { PreparedImage } from '../src/features/attachments/image';
 import { OcrError, type OcrEngine } from '../src/features/scan/ocr/device';

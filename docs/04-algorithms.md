@@ -220,7 +220,7 @@ Base amounts in another currency: each refund converts its own total. So two par
 
 ## 3. Item split with tax, tip, discount
 
-Features F03 and F14: item split, tax and tip in proportion, receipt rules, tap-to-assign events, and on-device scan (section 3.10). The service charge split is in section 3.16. Decisions D20, D21, D33. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/core/test/projection/item-assignment.test.ts`.
+Features F03 and F14: item split, tax and tip in proportion, receipt rules, tap-to-assign events, and on-device scan (section 3.10). The service charge split is in section 3.16. Decisions D20, D21, D33. Code: `packages/core/src/split/item.ts`, `packages/core/src/receipt`, `packages/receipt-reader`. Tests: `packages/core/test/split`, `packages/core/test/receipt`, `packages/receipt-reader/test`, `packages/core/test/projection/item-assignment.test.ts`.
 
 ### 3.1 Flow
 
@@ -423,7 +423,7 @@ The scan draft input type `ReceiptScanInput` is plain data in core. It matches t
 
 ### 3.10 Receipt text parser (on-device scan, D33)
 
-The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. The layout reader in core (`readReceiptLayout`, then `layoutScanDraft`; `parseReceiptText` for one page) turns the lines into the same draft as the server scan (`ScanDraft`, section 13 of [02 Architecture](02-architecture.md)). The review screen is the same for both. Code: `packages/core/src/receipt/text`. Tests: `packages/core/test/receipt/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
+The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. The layout reader in the receipt reader package (`readReceiptLayout`, then `layoutScanDraft`; `parseReceiptText` for one page) turns the lines into the same draft as the server scan (`ScanDraft`, section 13 of [02 Architecture](02-architecture.md)). The review screen is the same for both. Code: `packages/receipt-reader/src/text`. Tests: `packages/receipt-reader/test/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
 
 ```mermaid
 flowchart TD
@@ -697,7 +697,7 @@ The kept crop runs over the joined strips:
 
 ### 3.13 PDF receipts, screenshots and digital layouts
 
-Some shops send the receipt as a PDF or show it in their app. The scan reads these too ([02 Architecture](02-architecture.md) section 13.6). Code: `packages/core/src/receipt/text/pdf-text.ts`, `pdf-plan.ts`, `digital.ts` and `stack.ts`, and `apps/web/src/features/scan/pdf/`. Tests: `text-digital.test.ts` (core) and `scan-pdf.test.ts` (web).
+Some shops send the receipt as a PDF or show it in their app. The scan reads these too ([02 Architecture](02-architecture.md) section 13.6). Code: `packages/receipt-reader/src/text/pdf-text.ts`, `pdf-plan.ts`, `digital.ts` and `stack.ts`, and `apps/web/src/features/scan/pdf/`. Tests: `text-digital.test.ts` (core) and `scan-pdf.test.ts` (web).
 
 **From the text layer to rows** (`ocrPageFromTextItems`). The PDF library gives positioned text items. Each has a string, a matrix and a width.
 
@@ -746,7 +746,7 @@ A total printed twice (at the top and on the payment line) counts once. Numbers 
 
 ### 3.14 Joining the photos of a long receipt
 
-A long receipt is read from several photos. `mergeReceiptPages` in core joins their lines into one list. Code: `packages/core/src/receipt/text/merge.ts` and `align.ts`. Tests: `merge.test.ts` and `merge-simulation.test.ts`.
+A long receipt is read from several photos. `mergeReceiptPages` in the receipt reader joins their lines into one list. Code: `packages/receipt-reader/src/text/merge.ts` and `align.ts`. Tests: `merge.test.ts` and `merge-simulation.test.ts`.
 
 Photos can overlap by any amount, from nothing to nearly all. They can come in any order. One can be taken twice, after a step back, or two places back. The merge does not trust the order or the overlap. It aligns lines.
 
@@ -778,7 +778,7 @@ The review then checks for duplicates (`findRepeatedRuns` in `receipt/repeats.ts
 
 ### 3.15 The receipt camera: trigger and sweep
 
-The camera of [02 Architecture](02-architecture.md) section 13.3 asks core when to take a photo. Code: `packages/core/src/receipt/capture/`. Every number is in `config.ts` with a note on how it was chosen.
+The camera of [02 Architecture](02-architecture.md) section 13.3 asks the receipt reader when to take a photo. Code: `packages/receipt-reader/src/capture/`. Every number is in `config.ts` with a note on how it was chosen.
 
 The trigger of photo mode (`trigger.ts`):
 

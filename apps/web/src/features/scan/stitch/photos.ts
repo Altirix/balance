@@ -1,4 +1,4 @@
-import type { OcrPage, ReceiptLayoutPage } from '@balance/core';
+import type { OcrPage, ReceiptLayoutPage } from '@balance/receipt-reader';
 import type { ScanFailure } from '../failure';
 
 /*

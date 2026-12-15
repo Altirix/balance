@@ -1,4 +1,9 @@
-import { stackStrips, type NormBox, type OutlinePoint, type StripPlacement } from '@balance/core';
+import {
+  stackStrips,
+  type NormBox,
+  type OutlinePoint,
+  type StripPlacement,
+} from '@balance/receipt-reader';
 import type { PeekPicture } from './peek';
 
 /*

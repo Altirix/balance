@@ -1,4 +1,4 @@
-import { trackTravel, CAPTURE_CONFIG } from '@balance/core';
+import { trackTravel, CAPTURE_CONFIG } from '@balance/receipt-reader';
 import type { CameraPiece } from '../../features/scan/camera/preview';
 import type { ScannerView } from '../../features/scan/camera/useCameraScanner';
 import { t } from '../../i18n';

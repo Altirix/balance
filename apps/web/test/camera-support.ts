@@ -1,4 +1,4 @@
-import type { RgbaFrame } from '@balance/core';
+import type { RgbaFrame } from '@balance/receipt-reader';
 import type { CameraSession, CameraSource } from '../src/features/scan/camera/source';
 import { CameraError, type CameraErrorCode } from '../src/features/scan/camera/source';
 
