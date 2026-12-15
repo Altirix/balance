@@ -192,7 +192,7 @@ describe('monthly budget', () => {
     const byCategory = await screen.findByRole('region', { name: en.summary.byCategory });
     const groupRow = within(byCategory).getAllByRole('listitem')[0];
     expect(groupRow).toHaveTextContent(
-      `${en.common.wholeGroup}£120.00 of £100Budget £100 this month · £20.00 over`,
+      `${en.common.wholeGroup}£ 120.00 of £ 100Budget £ 100 this month · £ 20.00 over`,
     );
     expect(groupRow).toHaveAttribute('data-budget', 'over');
     // The old Budget section is gone: budgets are set on the category pages (gap 97).
@@ -203,7 +203,7 @@ describe('monthly budget', () => {
       await screen.findByRole('region', { name: en.summary.byCategory }),
     ).getAllByRole('listitem')[0];
     expect(yearRow).toHaveTextContent(
-      `${en.common.wholeGroup}£120 of £1,200Budget £100 a month × 12 · £1,080 left`,
+      `${en.common.wholeGroup}£ 120 of £ 1,200Budget £ 100 a month × 12 · £ 1,080 left`,
     );
 
     // A category budget, from its page (board CategoryBudget).
@@ -216,7 +216,7 @@ describe('monthly budget', () => {
     await router.navigate('/summaries');
     expect(
       await within(await screen.findByRole('region', { name: en.summary.byCategory })).findByText(
-        /£110\.00 left/,
+        /£ 110\.00 left/,
       ),
     ).toBeInTheDocument();
     expect(document.querySelector('[style]')).toBeNull();
@@ -254,7 +254,7 @@ describe('monthly budget', () => {
     const sentences = model.entries.map((e) => e.sentence);
     expect(sentences).toContain(b.activity.set('Ana', en.common.wholeGroup));
     expect(sentences).toContain(b.activity.cleared('Ana', en.common.wholeGroup));
-    const edit = model.entries.find((e) => e.lines.some((l) => l.includes('£600.00')));
-    expect(edit?.lines.join(' ')).toContain('£500.00');
+    const edit = model.entries.find((e) => e.lines.some((l) => l.includes('£\u202f600.00')));
+    expect(edit?.lines.join(' ')).toContain('£\u202f500.00');
   });
 });

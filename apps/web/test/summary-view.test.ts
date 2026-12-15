@@ -78,9 +78,9 @@ describe('summary header and total (board Summaries)', () => {
   });
 
   it('rounds to whole units for averages and month bars', () => {
-    expect(formatWhole(7245, 'EUR')).toBe('€72');
-    expect(formatWhole(118049, 'EUR')).toBe('€1,180');
-    expect(formatWhole(4800, 'JPY')).toBe('¥4,800');
+    expect(formatWhole(7245, 'EUR')).toBe('€\u202f72');
+    expect(formatWhole(118049, 'EUR')).toBe('€\u202f1,180');
+    expect(formatWhole(4800, 'JPY')).toBe('¥\u202f4,800');
   });
 
   it('counts days from the first to the last day of spending, with the daily average', () => {
@@ -94,7 +94,7 @@ describe('summary header and total (board Summaries)', () => {
     });
     expect(spanLine(month, 'days', { from: '2026-06-01', to: '2026-06-30' })).toEqual({
       text: '23 expenses over 9 days',
-      perDay: '€72',
+      perDay: '€\u202f72',
     });
     const year = result({
       total: 490200,
@@ -122,7 +122,7 @@ describe('summary cards', () => {
     );
     expect(model.recent.map((r) => r.label)).toEqual(['Jul', 'Aug', 'Oct', 'Dec']);
     expect(model.older.map((r) => r.label)).toEqual(['Jan', 'May']);
-    expect(model.recent[1]).toMatchObject({ amount: '€720', bar: 100 });
+    expect(model.recent[1]).toMatchObject({ amount: '€\u202f720', bar: 100 });
   });
 
   it('shows every month when the year is young', () => {
@@ -172,8 +172,8 @@ describe('by category rows', () => {
   });
 
   it('shows cents for a month and whole amounts for a year (boards Summaries, SummaryYear)', () => {
-    expect(categoryRows(state, year, null)[0]?.amount).toBe('€2,400.00');
-    expect(categoryRows(state, year, null, true)[0]?.amount).toBe('€2,400');
+    expect(categoryRows(state, year, null)[0]?.amount).toBe('€\u202f2,400.00');
+    expect(categoryRows(state, year, null, true)[0]?.amount).toBe('€\u202f2,400');
     expect(categoryRows(state, year, null, true)[0]?.share).toBe('100%');
   });
 });

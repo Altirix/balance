@@ -69,11 +69,11 @@ describe('day heat grid', () => {
   it('names each day with its amount and count, and reads out the chosen day', async () => {
     render(<DayHeat byDay={TRIP} range={JUNE} currency="EUR" />);
     expect(screen.getByRole('group', { name: s.dayGrid })).toBeInTheDocument();
-    const peak = screen.getByRole('button', { name: 'Thu 4 June, €148.00, 4 expenses' });
+    const peak = screen.getByRole('button', { name: 'Thu 4 June, €\u202f148.00, 4 expenses' });
     expect(peak).toHaveAttribute('aria-pressed', 'true');
     expect(peak).toHaveAttribute('tabindex', '0');
-    expect(screen.getByText('Thu 4 Jun · €148.00 · 4 expenses')).toBeInTheDocument();
-    expect(screen.getByText('peak: Thu 4, €148')).toBeInTheDocument();
+    expect(screen.getByText('Thu 4 Jun · € 148.00 · 4 expenses')).toBeInTheDocument();
+    expect(screen.getByText('peak: Thu 4, € 148')).toBeInTheDocument();
 
     const empty = screen.getByRole('button', { name: `${formatDayLong('2026-06-05')}, nothing` });
     await userEvent.click(empty);

@@ -1,0 +1,51 @@
+import type { ReactNode } from 'react';
+import '../styles/money-hero.css';
+
+/*
+ * The big amount of a screen (sweep sheets 02b, 02c, 02e): a mono caps label, the amount at one
+ * size, then an optional muted line. Balances, Member, Summary and Expense detail use it; the typed
+ * amounts of Add expense, Refund and Settle up share its sizes through money-hero.css.
+ */
+
+/** "−£ 16.00" as the sign and symbol, then the digits, so the hero can colour them apart. */
+export function Money({ text }: { text: string }) {
+  const digitsAt = text.search(/\d/);
+  if (digitsAt <= 0) return <>{text}</>;
+  return (
+    <>
+      <span className="amount-hero__sign">{text.slice(0, digitsAt)}</span>
+      {text.slice(digitsAt)}
+    </>
+  );
+}
+
+interface AmountHeroProps {
+  label: ReactNode;
+  /**
+   * How the line above the amount reads: mono caps ("YOU OWE THE GROUP", the default), a plain
+   * line (Member: "Member since 15 Dec · is owed overall"), or the screen's title (Expense detail).
+   */
+  labelKind?: 'caps' | 'line' | { title: string };
+  /** Red for owes, green for owed; plain otherwise. */
+  tone?: 'owes' | 'owed' | 'settled';
+  /** The muted line under the amount. */
+  sub?: ReactNode;
+  /** The amount, usually `<Money />`; none while there is nothing to show yet. */
+  children?: ReactNode;
+}
+
+export function AmountHero({ label, labelKind = 'caps', tone, sub, children }: AmountHeroProps) {
+  return (
+    <div className="amount-hero-text" data-tone={tone}>
+      {typeof labelKind === 'object' ? (
+        <h1 id={labelKind.title} className="amount-hero__title">
+          {label}
+        </h1>
+      ) : (
+        <p className={labelKind === 'caps' ? 'amount-hero__label' : 'amount-hero__line'}>{label}</p>
+      )}
+      {children === undefined ? null : <p className="amount-hero__amount">{children}</p>}
+      {sub === undefined ? null : <p className="amount-hero__sub">{sub}</p>}
+    </div>
+  );
+}

@@ -12,15 +12,15 @@ export function currencySymbol(code: string): string {
   return currencyByCode(code)?.symbol ?? code;
 }
 
-/** True when the symbol is made of letters, so a space must follow ("CHF 5.00", "Kz 5.00"). */
-function needsSpace(symbol: string): boolean {
-  return /^[\p{L}.]+$/u.test(symbol);
-}
+/**
+ * The gap between the symbol and the digits (sweep sheet 02e): a narrow no-break space, the same
+ * for "£ 5.00" and "CHF 5.00", so every amount reads alike and never breaks across lines.
+ */
+export const MONEY_GAP = '\u202f';
 
-/** What goes before the digits: "£", or "CHF " (with a space) when the symbol is letters. */
+/** What goes before the digits: the symbol and the gap, "£ ". */
 export function currencyPrefix(code: string): string {
-  const symbol = currencySymbol(code);
-  return needsSpace(symbol) ? `${symbol} ` : symbol;
+  return `${currencySymbol(code)}${MONEY_GAP}`;
 }
 
 /** Name of a currency ("Euro"), or the code when it is not in the list. */
@@ -46,7 +46,7 @@ function digitsOf(amount: number, currency: string): string {
 }
 
 /**
- * Money for a person: "£1,250.00", "¥4,800", "KD 12.500". A negative amount shows a leading
+ * Money for a person: "£ 1,250.00", "¥ 4,800", "KD 12.500". A negative amount shows a leading
  * minus before the symbol. `withCode` shows the code instead of the symbol ("AUD 40.00"), for
  * the case where two currencies share a symbol.
  */
@@ -58,11 +58,11 @@ export function formatAmount(
   const digits = digitsOf(amount, currency);
   const negative = digits.startsWith('-');
   const body = negative ? digits.slice(1) : digits;
-  const prefix = options.withCode === true ? `${currency} ` : currencyPrefix(currency);
+  const prefix = options.withCode === true ? `${currency}${MONEY_GAP}` : currencyPrefix(currency);
   return `${negative ? '-' : ''}${prefix}${body}`;
 }
 
-/** "+£45.00" or "−£30.00" for a balance, with a real minus sign (U+2212); zero has no sign. */
+/** "+£ 45.00" or "−£ 30.00" for a balance, with a real minus sign (U+2212); zero has no sign. */
 export function formatSigned(minor: number, currency: string): string {
   const body = formatAmount(Math.abs(minor), currency);
   return minor > 0 ? `+${body}` : minor < 0 ? `\u2212${body}` : body;

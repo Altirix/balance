@@ -47,23 +47,23 @@ describe('assign screen with tax codes (Costco UK)', () => {
     await screen.findByRole('button', { name: /^PURINA ONE 7.5KG, / });
     // 24.99 before VAT plus 4.99 VAT.
     expect(line('PURINA ONE 7.5KG')).toHaveAccessibleName(
-      'PURINA ONE 7.5KG, £29.98, Ana, incl. £4.99 tax (A)',
+      'PURINA ONE 7.5KG, £\u202f29.98, Ana, incl. £\u202f4.99 tax (A)',
     );
     // List 7.99, coupon 2.00, 5.99 after it, VAT 1.20.
     expect(line('OLD JAMAICA 24X330')).toHaveAccessibleName(
-      'OLD JAMAICA 24X330, £7.19, Ana, £7.99, coupon -£2.00, incl. £1.20 tax (A)',
+      'OLD JAMAICA 24X330, £\u202f7.19, Ana, £\u202f7.99, coupon -£\u202f2.00, incl. £\u202f1.20 tax (A)',
     );
     expect(line('DELVERDE FSILI KG')).toHaveAccessibleName(
-      'DELVERDE FSILI KG, £4.79, Ben, no tax (Z)',
+      'DELVERDE FSILI KG, £\u202f4.79, Ben, no tax (Z)',
     );
     const row = line('PURINA ONE 7.5KG').closest('li') as HTMLElement;
     // The row stays on one line: the chip shows the code and rate, the tax part is its title.
-    const chip = within(row).getByTitle('incl. £4.99 tax (A)');
+    const chip = within(row).getByTitle('incl. £ 4.99 tax (A)');
     expect(chip).toHaveTextContent(/^A\s*20%$/);
     // A coupon is the only thing that adds a second, small line.
     expect(within(row).queryByText(/coupon/)).toBeNull();
     const coupon = line('OLD JAMAICA 24X330').closest('li') as HTMLElement;
-    expect(within(coupon).getByText('£7.99, coupon -£2.00')).toBeVisible();
+    expect(within(coupon).getByText('£ 7.99, coupon -£ 2.00')).toBeVisible();
   });
 
   it('shows net, tax, and total for each member, and a member of Z lines pays no tax', async () => {
@@ -73,13 +73,13 @@ describe('assign screen with tax codes (Costco UK)', () => {
     const totals = screen.getByRole('region', { name: s.totalsHeading });
     const ana = within(totals).getByText('Ana').closest('li') as HTMLElement;
     const ben = within(totals).getByText('Ben').closest('li') as HTMLElement;
-    expect(ana).toHaveTextContent('Net £163.74, Tax £32.74');
-    expect(within(ana).getByText('£196.48')).toBeVisible();
-    expect(ben).toHaveTextContent('Net £258.27, Tax £0.00');
-    expect(within(ben).getByText('£258.27')).toBeVisible();
+    expect(ana).toHaveTextContent('Net £ 163.74, Tax £ 32.74');
+    expect(within(ana).getByText('£ 196.48')).toBeVisible();
+    expect(ben).toHaveTextContent('Net £ 258.27, Tax £ 0.00');
+    expect(within(ben).getByText('£ 258.27')).toBeVisible();
     const total = within(totals).getByText(en.common.receiptTotal).closest('li') as HTMLElement;
-    expect(total).toHaveTextContent('£454.75');
-    expect(total).toHaveTextContent('Net £422.01, Tax £32.74');
+    expect(total).toHaveTextContent('£ 454.75');
+    expect(total).toHaveTextContent('Net £ 422.01, Tax £ 32.74');
     expect(screen.getByText(s.counted)).toBeVisible();
   });
 
@@ -89,11 +89,11 @@ describe('assign screen with tax codes (Costco UK)', () => {
     await screen.findByRole('button', { name: /^PURINA ONE 7.5KG, / });
     const totals = screen.getByRole('region', { name: s.totalsHeading });
     const open = within(totals).getByText(en.common.notAssignedYet).closest('li') as HTMLElement;
-    expect(open).toHaveTextContent(s.unassignedAmount(1, '£9.99'));
-    expect(open).toHaveTextContent('Net £9.99, Tax £0.00');
+    expect(open).toHaveTextContent(s.unassignedAmount(1, '£ 9.99'));
+    expect(open).toHaveTextContent('Net £ 9.99, Tax £ 0.00');
     // Members and the open part add up to the receipt, to the penny.
     expect(within(totals).getByText(en.common.receiptTotal).closest('li')).toHaveTextContent(
-      '£454.75',
+      '£ 454.75',
     );
   });
 
@@ -113,7 +113,7 @@ describe('assign screen with tax codes (Costco UK)', () => {
     const z = lines.find((l) => l.taxCode === 'Z');
     const a = lines.find((l) => l.taxCode === 'A');
     expect(lineTaxText(z as never, 'GBP')).toMatch(/^no tax \(Z\)$/);
-    expect(lineTaxText(a as never, 'GBP')).toMatch(/^incl\. £\d+\.\d\d tax \(A\)$/);
+    expect(lineTaxText(a as never, 'GBP')).toMatch(/^incl\. £\u202f\d+\.\d\d tax \(A\)$/);
     expect(lineCouponText(z as never, 'GBP')).toBeNull();
   });
 
@@ -121,7 +121,9 @@ describe('assign screen with tax codes (Costco UK)', () => {
     const { seedReceipt } = await import('./receipt-support');
     const g = await seedReceipt();
     renderAt(`/group/expenses/${g.expenseId}/assign`);
-    expect(await screen.findByRole('button', { name: 'Pizza, £12.00, no one yet' })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' }),
+    ).toBeVisible();
     expect(screen.queryByText(/incl\./)).toBeNull();
   });
 });
@@ -137,7 +139,7 @@ describe('expense detail with tax codes', () => {
     expect(rows[0]).toHaveTextContent(d.taxCode('Z', '0'));
     const dates = within(list).getAllByText('PITD MEDJOOL DATE')[0]?.closest('li') as HTMLElement;
     expect(within(dates).getByTestId('receipt-line-tax')).toHaveTextContent(
-      `${d.taxCode('Z', '0')}, ${d.coupon('-£4.50')}`,
+      `${d.taxCode('Z', '0')}, ${d.coupon('-£ 4.50')}`,
     );
     const purina = within(list).getByText('PURINA ONE 7.5KG').closest('li') as HTMLElement;
     expect(within(purina).getByTestId('receipt-line-tax')).toHaveTextContent('Tax code A, 20%');
@@ -176,8 +178,8 @@ describe('the receipt in the activity log', () => {
       items: i.items.map((l) => (l.coupon === 450 ? { ...l, coupon: 500 } : l)),
     }));
     expect(coupon).toEqual([
-      'Coupon of PITD MEDJOOL DATE £4.50 → £5.00',
-      'Coupon of PITD MEDJOOL DATE £4.50 → £5.00',
+      'Coupon of PITD MEDJOOL DATE £\u202f4.50 → £\u202f5.00',
+      'Coupon of PITD MEDJOOL DATE £\u202f4.50 → £\u202f5.00',
     ]);
   });
 
@@ -190,7 +192,7 @@ describe('the receipt in the activity log', () => {
           g.code === 'A' ? { ...g, amount: 3000, rate: '18' } : g,
         ),
       })),
-    ).toEqual(['Tax code A rate 20% → 18%', 'Tax code A amount £32.74 → £30.00']);
+    ).toEqual(['Tax code A rate 20% → 18%', 'Tax code A amount £\u202f32.74 → £\u202f30.00']);
     expect(
       change((i) => ({ ...i, tax_groups: (i.tax_groups ?? []).filter((g) => g.code !== 'Z') })),
     ).toEqual(['Tax code Z removed']);
@@ -199,7 +201,7 @@ describe('the receipt in the activity log', () => {
         ...i,
         tax_groups: [...(i.tax_groups ?? []), { code: 'B', rate: '5', amount: 0 }],
       })),
-    ).toEqual(['Tax code B added £0.00 at 5%']);
+    ).toEqual(['Tax code B added £\u202f0.00 at 5%']);
     expect(change((i) => ({ ...i, tax_included: true }))).toEqual([
       'Tax added on top → in the prices',
     ]);

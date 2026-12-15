@@ -84,7 +84,7 @@ describe('review of a receipt with tax codes (Costco UK)', () => {
     expect(purina).toHaveAccessibleName(r.taxChipLabel('PURINA ONE 7.5KG', 'A'));
     await userEvent.click(purina);
     expect(purina).toHaveTextContent('Z');
-    expect(within(totals()).getByText('£454.75')).toBeVisible();
+    expect(within(totals()).getByText('£ 454.75')).toBeVisible();
     await userEvent.click(purina);
     expect(purina).toHaveTextContent('-');
     expect(purina).toHaveAccessibleName(r.taxChipLabel('PURINA ONE 7.5KG', null));
@@ -96,11 +96,11 @@ describe('review of a receipt with tax codes (Costco UK)', () => {
     await openReview(costcoDraft());
     const t = within(totals());
     expect(t.getByText(r.totalsItems(45))).toBeVisible();
-    expect(t.getByText('£472.01')).toBeVisible();
-    expect(t.getByText(r.totalsCoupons).nextSibling).toHaveTextContent('-£50.00');
-    expect(t.getByText(r.totalsTaxOnTop).nextSibling).toHaveTextContent('£32.74');
-    expect(t.getByText(r.totalsToPay).nextSibling).toHaveTextContent('£454.75');
-    expect(document.getElementById('scan-total-check')).toHaveTextContent(r.totalMatch('£454.75'));
+    expect(t.getByText('£ 472.01')).toBeVisible();
+    expect(t.getByText(r.totalsCoupons).nextSibling).toHaveTextContent('-£ 50.00');
+    expect(t.getByText(r.totalsTaxOnTop).nextSibling).toHaveTextContent('£ 32.74');
+    expect(t.getByText(r.totalsToPay).nextSibling).toHaveTextContent('£ 454.75');
+    expect(document.getElementById('scan-total-check')).toHaveTextContent(r.totalMatch('£ 454.75'));
     expect(screen.getByText(r.checksAgree)).toBeVisible();
     expect(screen.getByTestId('scan-tax-mode')).toHaveTextContent(r.taxModeOnTop);
   });
@@ -116,9 +116,9 @@ describe('review of a receipt with tax codes (Costco UK)', () => {
     expect(screen.getByLabelText(r.taxGroupRateFor(1))).toHaveValue('20');
     expect(screen.getByLabelText(r.taxGroupTaxFor(1))).toHaveValue('32.74');
     expect(screen.getByLabelText(r.taxGroupTaxFor(2))).toHaveValue('0.00');
-    expect(within(tax()).getByText(r.taxGroupNet('£163.74', 14))).toBeVisible();
-    expect(within(tax()).getByText(r.taxGroupNet('£258.27', 31))).toBeVisible();
-    expect(screen.getByTestId('scan-untyped-tax')).toHaveTextContent(r.untypedTax('£0.00'));
+    expect(within(tax()).getByText(r.taxGroupNet('£ 163.74', 14))).toBeVisible();
+    expect(within(tax()).getByText(r.taxGroupNet('£ 258.27', 31))).toBeVisible();
+    expect(screen.getByTestId('scan-untyped-tax')).toHaveTextContent(r.untypedTax('£ 0.00'));
   });
 
   it('opens the table and names the number that is off when a tax amount is wrong', async () => {
@@ -131,11 +131,11 @@ describe('review of a receipt with tax codes (Costco UK)', () => {
     const checks = screen.getByTestId('scan-checks');
     expect(checks).toHaveTextContent(r.checksOff);
     expect(checks).toHaveTextContent(en.scan.warnings.tax_groups_mismatch);
-    expect(checks).toHaveTextContent(r.checkTaxDiffMore('£2.74'));
+    expect(checks).toHaveTextContent(r.checkTaxDiffMore('£ 2.74'));
     expect(screen.queryByText(r.checksAgree)).toBeNull();
     // The total check is off too, with its own sentence.
     expect(document.getElementById('scan-total-check')).toHaveTextContent(
-      r.mismatchHigher('£2.74'),
+      r.mismatchHigher('£ 2.74'),
     );
   });
 
@@ -191,7 +191,7 @@ describe('review of a receipt without tax codes', () => {
     });
     expect(screen.queryByRole('button', { name: /^Tax code of / })).toBeNull();
     expect(tax()).toHaveTextContent(r.taxTableSummary(0, true));
-    expect(within(totals()).getByText(r.totalsToPay).nextSibling).toHaveTextContent('£6.00');
+    expect(within(totals()).getByText(r.totalsToPay).nextSibling).toHaveTextContent('£ 6.00');
     expect(screen.getByText(r.checksAgree)).toBeVisible();
   });
 });

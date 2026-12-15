@@ -110,8 +110,8 @@ describe('conflict notice (D07, flow l)', () => {
     // Exactly what was lost, field by field: now and the other version.
     expect(onB.conflicts[0]?.rows).toContainEqual({
       label: en.common.amount,
-      now: '£64.00',
-      after: '£62.00',
+      now: '£\u202f64.00',
+      after: '£\u202f62.00',
     });
 
     renderBanner();
@@ -148,7 +148,7 @@ describe('conflict notice (D07, flow l)', () => {
     const sheet = await screen.findByRole('dialog', { name: en.common.bothVersions });
     const table = within(sheet).getByRole('table');
     expect(within(table).getByText('Supper')).toBeVisible();
-    expect(within(table).getByText('£64.00')).toBeVisible();
+    expect(within(table).getByText('£ 64.00')).toBeVisible();
     await userEvent.click(
       within(sheet).getByRole('button', { name: en.syncNotices.useMineLabel('Dinner') }),
     );

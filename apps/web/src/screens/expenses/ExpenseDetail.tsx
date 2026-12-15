@@ -71,10 +71,6 @@ function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
           ) : null
         }
       />
-      <h1 id="screen-title" className="detail-title">
-        {data.title}
-      </h1>
-
       <AmountLine record={record} refunds={refunds} baseCurrency={baseCurrency} both={both} />
       <InactiveNotice state={state} date={data.expense_date} today={today} lines={data} />
 

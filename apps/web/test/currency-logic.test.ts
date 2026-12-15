@@ -54,37 +54,37 @@ function foreignExpense(amount: string, currency: string, rate: ReadyRate, base 
 }
 
 describe('money formatter', () => {
-  it('knows the minor units: JPY has 0 decimals, GBP 2, KWD 3', () => {
-    expect(formatAmount(4800, 'JPY')).toBe('¥4,800');
-    expect(formatAmount(123456, 'GBP')).toBe('£1,234.56');
-    expect(formatAmount(12345, 'KWD')).toBe('KD 12.345');
-    expect(formatAmount(-1250, 'EUR')).toBe('-€12.50');
+  it('knows the minor units: JPY has 0 decimals, GBP\u202f2, KWD\u202f3', () => {
+    expect(formatAmount(4800, 'JPY')).toBe('¥\u202f4,800');
+    expect(formatAmount(123456, 'GBP')).toBe('£\u202f1,234.56');
+    expect(formatAmount(12345, 'KWD')).toBe('KD\u202f12.345');
+    expect(formatAmount(-1250, 'EUR')).toBe('-€\u202f12.50');
     expect(amountToInputText(12345, 'KWD')).toBe('12.345');
     expect(amountToInputText(4800, 'JPY')).toBe('4800');
   });
 
-  it('puts a space after a symbol that is letters, and falls back to the code', () => {
-    expect(currencyPrefix('CHF')).toBe('CHF ');
-    expect(currencyPrefix('GBP')).toBe('£');
+  it('puts a narrow space after every symbol, and falls back to the code', () => {
+    expect(currencyPrefix('CHF')).toBe('CHF\u202f');
+    expect(currencyPrefix('GBP')).toBe('£\u202f');
     // Core knows these codes, the picker list does not: the plain code shows.
     const unlisted = ['BOV', 'CHE'].filter((code) => !CURRENCIES.some((c) => c.code === code));
     expect(unlisted.length).toBeGreaterThan(0);
-    expect(formatAmount(1050, unlisted[0]!)).toBe(`${unlisted[0]} 10.50`);
+    expect(formatAmount(1050, unlisted[0]!)).toBe(`${unlisted[0]}\u202f10.50`);
     expect(currencyName(unlisted[0]!)).toBe(unlisted[0]);
   });
 
   it('shows a code that core does not know as a plain integer', () => {
-    expect(formatAmount(1050, 'ZZZ')).toBe('ZZZ 1050');
+    expect(formatAmount(1050, 'ZZZ')).toBe('ZZZ\u202f1050');
   });
 
   it('shows the original and the base amount where they differ', () => {
-    expect(formatWithBase(4000, 'EUR', 3445, 'GBP')).toBe('€40.00 (£34.45)');
-    expect(formatWithBase(4000, 'GBP', 4000, 'GBP')).toBe('£40.00');
-    expect(formatWithBase(4800, 'JPY', 2533, 'GBP')).toBe('¥4,800 (£25.33)');
+    expect(formatWithBase(4000, 'EUR', 3445, 'GBP')).toBe('€\u202f40.00 (£\u202f34.45)');
+    expect(formatWithBase(4000, 'GBP', 4000, 'GBP')).toBe('£\u202f40.00');
+    expect(formatWithBase(4800, 'JPY', 2533, 'GBP')).toBe('¥\u202f4,800 (£\u202f25.33)');
   });
 
   it('uses the codes when two currencies share a symbol', () => {
-    expect(formatWithBase(4000, 'AUD', 2610, 'USD')).toBe('AUD 40.00 (USD 26.10)');
+    expect(formatWithBase(4000, 'AUD', 2610, 'USD')).toBe('AUD\u202f40.00 (USD\u202f26.10)');
   });
 });
 
@@ -305,15 +305,15 @@ describe('activity lines', () => {
     const lines = diffLines('expense', record(before), record(after), ctx);
     const base = lines.find((l) => l.includes(en.activity.diff.labels.baseAmount));
     expect(base).toBeDefined();
-    expect(base).toContain('£34.45');
-    expect(base).toContain('£34.28');
+    expect(base).toContain('£\u202f34.45');
+    expect(base).toContain('£\u202f34.28');
     expect(base).not.toContain('€');
     expect(lines.join(' ')).toContain(en.currency.diff.sourceProvisional);
   });
 
   it('shows the original and the base amount in a created line', () => {
     const lines = createdLines('expense', record(foreignExpense('40', 'EUR', EUR_RATE)), ctx);
-    expect(lines[0]).toContain('€40.00 (£34.45)');
+    expect(lines[0]).toContain('€\u202f40.00 (£\u202f34.45)');
   });
 
   it('shows no base amount for an expense in the group currency', () => {
@@ -323,7 +323,7 @@ describe('activity lines', () => {
       amount: '40',
     };
     const payload = buildExpensePayload(draft, { currency: 'GBP', groupMemberIds: MEMBERS });
-    expect(createdLines('expense', record(payload), ctx)[0]).toContain('£40.00');
+    expect(createdLines('expense', record(payload), ctx)[0]).toContain('£\u202f40.00');
     expect(createdLines('expense', record(payload), ctx)[0]).not.toContain('(');
   });
 });

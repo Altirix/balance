@@ -40,7 +40,7 @@ test('a partial settlement lowers the balance on both devices', async ({ newDevi
     expect(await transferCount(device.page)).toBe(2);
     await expect
       .poll(async () => (await readTransfers(device.page)).sort())
-      .toEqual(['Ben pays Ana £6.00', 'Chloe pays Ana £16.00']);
-    await expect(device.page.getByText('Ben paid Ana £10.00')).toBeVisible();
+      .toEqual(['Ben pays Ana £ 6.00', 'Chloe pays Ana £ 16.00']);
+    await expect(device.page.getByText('Ben paid Ana £ 10.00')).toBeVisible();
   }
 });

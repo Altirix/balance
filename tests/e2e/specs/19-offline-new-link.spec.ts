@@ -69,8 +69,8 @@ test('a phone offline through a link rotation keeps its pending expenses and sen
 
   await syncByReload(a.page);
   await openTab(a.page, 'Expenses');
-  await expect(expenseRow(a.page, 'Taxi')).toContainText('£30.00');
-  await expect(expenseRow(a.page, 'Snacks')).toContainText('£4.50');
+  await expect(expenseRow(a.page, 'Taxi')).toContainText('£ 30.00');
+  await expect(expenseRow(a.page, 'Snacks')).toContainText('£ 4.50');
   // The old token still gets nothing.
   const old = await fetch(`${apiUrl}/v1/groups/${link.groupId}/events?after=0`, {
     headers: { Authorization: `Bearer ${link.token}` },

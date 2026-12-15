@@ -1,3 +1,4 @@
+import { AmountHero, Money } from '../../components/AmountHero';
 import { Card, SectionLabel } from '../../components/Card';
 import type { Transfer } from '@balance/core';
 import { Link, useLocation, useParams } from '../../app/router';
@@ -45,17 +46,23 @@ export function MemberBalance() {
   return (
     <section aria-labelledby="screen-title" className="balances member-balance">
       <PageHeader title={member.data.name} backTo="/group" backLabel={t.common.backToBalances} />
-      <div className="member-balance__head" data-direction={direction}>
+      <div className="member-balance__head">
         <MemberAvatar
           name={member.data.name}
           index={memberTones(g.state).get(otherId) ?? 0}
           className="member-balance__avatar"
         />
-        <p className="member-balance__meta">
-          {since === undefined ? null : `${m.since(formatShortDate(since, g.today))} · `}
-          {stateText}
-        </p>
-        <p className="member-balance__amount">{formatSigned(amount, view.currency)}</p>
+        <AmountHero
+          label={
+            since === undefined
+              ? stateText
+              : `${m.since(formatShortDate(since, g.today))} · ${stateText}`
+          }
+          labelKind="line"
+          tone={direction}
+        >
+          <Money text={formatSigned(amount, view.currency)} />
+        </AmountHero>
       </div>
       {isMe ? (
         <section aria-labelledby="member-transfers" className="card-section">

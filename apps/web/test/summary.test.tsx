@@ -10,6 +10,7 @@ import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { resetAll } from './helpers';
+import { findHeroAmount } from './hero-support';
 
 const s = en.summary;
 
@@ -120,18 +121,18 @@ describe('summary screen', () => {
   it('shows the total, category bars and member rows for this month (board Summaries)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
-    expect(await screen.findByText('£120.00', { selector: 'p' })).toBeInTheDocument();
+    expect(await findHeroAmount('£ 120.00')).toBeInTheDocument();
     expect(screen.getByText(s.spentTogether)).toBeVisible();
     expect(screen.getByText(/^2 expenses over 1 day,/)).toHaveTextContent(
-      '2 expenses over 1 day, £120 a day',
+      '2 expenses over 1 day, £ 120 a day',
     );
 
     const categories = within(screen.getByRole('region', { name: s.byCategory })).getAllByRole(
       'listitem',
     );
     expect(categories).toHaveLength(2);
-    expect(categories[0]).toHaveTextContent('Pets£90.0075%');
-    expect(categories[1]).toHaveTextContent('Trips£30.0025%');
+    expect(categories[0]).toHaveTextContent('Pets£ 90.0075%');
+    expect(categories[1]).toHaveTextContent('Trips£ 30.0025%');
     // The largest category fills its bar; the others are measured against it.
     const bars = categories.map((li) => li.querySelector('meter')?.getAttribute('value'));
     expect(bars).toEqual(['100', '33.33333333333333']);
@@ -142,10 +143,10 @@ describe('summary screen', () => {
 
     const members = screen.getByRole('table', { name: s.memberTable });
     expect(within(members).getByRole('row', { name: /Ana/ })).toHaveTextContent(
-      'paid £90.00£55.00',
+      'paid £ 90.00£ 55.00',
     );
     expect(within(members).getByRole('row', { name: /Ben/ })).toHaveTextContent(
-      'paid £30.00£65.00',
+      'paid £ 30.00£ 65.00',
     );
     expect(screen.getByText(s.shareNote)).toBeVisible();
   });
@@ -153,12 +154,12 @@ describe('summary screen', () => {
   it('switches to all time and lists every month in By month', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
-    await screen.findByText('£120.00', { selector: 'p' });
+    await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
-    expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
+    expect(await findHeroAmount('£ 170.00')).toBeInTheDocument();
     const months = within(screen.getByRole('region', { name: s.byMonth })).getAllByRole('listitem');
     expect(months).toHaveLength(2);
-    expect(months[1]).toHaveTextContent('£120');
+    expect(months[1]).toHaveTextContent('£ 120');
     expect(screen.queryByRole('region', { name: s.byDay })).not.toBeInTheDocument();
     const percents = within(screen.getByRole('region', { name: s.byCategory }))
       .getAllByRole('listitem')
@@ -173,12 +174,12 @@ describe('summary screen', () => {
   it('opens a month from By month and goes back (gap 86, board SummaryMonthOpened)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
-    await screen.findByText('£120.00', { selector: 'p' });
+    await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
-    await screen.findByText('£170.00', { selector: 'p' });
+    await findHeroAmount('£ 170.00');
     const month = formatMonth(lastMonthDate().slice(0, 7));
-    await userEvent.click(screen.getByRole('button', { name: s.openMonth(month, '£50') }));
-    expect(await screen.findByText('£50.00', { selector: 'p' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: s.openMonth(month, '£\u202f50') }));
+    expect(await findHeroAmount('£ 50.00')).toBeInTheDocument();
     expect(screen.getByText(month, { selector: '.summary__period' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: s.byDay })).toBeInTheDocument();
     // A breadcrumb replaces the period control (gap 98): × All time › the month.
@@ -186,7 +187,7 @@ describe('summary screen', () => {
     const crumbs = screen.getByRole('navigation', { name: s.crumbs });
     expect(within(crumbs).getByText(month.slice(0, 3))).toHaveAttribute('aria-current', 'page');
     await userEvent.click(within(crumbs).getByRole('button', { name: s.backTo(s.ranges.allTime) }));
-    expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
+    expect(await findHeroAmount('£ 170.00')).toBeInTheDocument();
     const periods = screen.getByRole('group', { name: s.rangeLabel });
     expect(within(periods).getByRole('button', { name: s.ranges.all })).toHaveAttribute(
       'aria-pressed',
@@ -197,11 +198,13 @@ describe('summary screen', () => {
   it('opens a week, then a day, and goes back (gap 95, boards SummaryWeekOpened, SummaryDayOpened)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
-    await screen.findByText('£120.00', { selector: 'p' });
-    await userEvent.click(screen.getByRole('button', { name: /^Week of .*£120/ }));
+    await findHeroAmount('£ 120.00');
+    await userEvent.click(screen.getByRole('button', { name: /^Week of .*£\u202f120/ }));
     const week = screen.getByText(/ – /, { selector: '.summary__period' }).textContent ?? '';
     expect(screen.queryByRole('region', { name: s.byDay })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /£120.00\. Show its expenses$/ }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /£\u202f120.00\. Show its expenses$/ }),
+    );
     const card = await screen.findByRole('region', { name: en.common.expenses });
     expect(within(card).getByText('Vet')).toBeInTheDocument();
     expect(within(card).getByText('Bus')).toBeInTheDocument();
@@ -226,14 +229,14 @@ describe('summary screen', () => {
   it('shows a custom range from the 1st of this month to today (gap 95, board SummaryCustom)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
-    await screen.findByText('£120.00', { selector: 'p' });
+    await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
     const from = screen.getByLabelText(en.common.from);
     expect(from).toHaveValue(`${TODAY.slice(0, 7)}-01`);
     expect(screen.getByLabelText(en.common.to)).toHaveValue(TODAY);
-    expect(await screen.findByText('£120.00', { selector: 'p' })).toBeInTheDocument();
+    expect(await findHeroAmount('£ 120.00')).toBeInTheDocument();
     fireEvent.change(from, { target: { value: lastMonthDate() } });
-    expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
+    expect(await findHeroAmount('£ 170.00')).toBeInTheDocument();
   });
 
   it('offers four periods, with the period in the header pill (gap 82)', async () => {

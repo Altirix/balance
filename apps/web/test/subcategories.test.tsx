@@ -436,15 +436,15 @@ describe('summary breakdown and filters', () => {
       within(card)
         .getAllByRole('listitem')
         .map((r) => r.textContent),
-    ).toEqual(['Utilities£100.0083%', 'Pets£20.0017%']);
+    ).toEqual(['Utilities£\u202f100.0083%', 'Pets£\u202f20.0017%']);
     await userEvent.click(
       within(card).getByRole('button', { name: /Show the sub-categories of Utilities$/ }),
     );
     const subs = within(card).getAllByRole('listitem').slice(1, 4);
     expect(subs.map((r) => r.textContent)).toEqual([
-      'Electricity£60.00',
-      'Water£30.00',
-      'Other Utilities£10.00',
+      'Electricity£\u202f60.00',
+      'Water£\u202f30.00',
+      'Other Utilities£\u202f10.00',
     ]);
     await userEvent.click(
       within(card).getByRole('button', { name: /Hide the sub-categories of Utilities$/ }),

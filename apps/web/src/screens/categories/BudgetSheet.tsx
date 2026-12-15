@@ -3,7 +3,7 @@ import type { BudgetRecord } from '@balance/core';
 import { useModal } from '../../components/useModal';
 import { BottomSheet } from '../../components/BottomSheet';
 import { clearBudget, setBudget } from '../../features/budget';
-import { amountToInputText, currencyPrefix, formatAmount } from '../../features/currency/format';
+import { amountToInputText, currencySymbol, formatAmount } from '../../features/currency/format';
 import { readAmount } from '../../features/settlements/model';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
@@ -79,7 +79,7 @@ function MonthlyAmount(props: {
       </label>
       <div className="budget-sheet__field" data-invalid={invalid ? 'true' : undefined}>
         <span className="budget-sheet__symbol" aria-hidden="true">
-          {currencyPrefix(props.currency)}
+          {currencySymbol(props.currency)}
         </span>
         <input
           id={props.id}

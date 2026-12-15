@@ -70,7 +70,7 @@ describe('recurring bill list', () => {
     renderAt('/more/recurring');
     const li = await row('Rent');
     expect(li).toHaveTextContent('Rent');
-    expect(li).toHaveTextContent('£900.00');
+    expect(li).toHaveTextContent('£ 900.00');
     expect(li).toHaveTextContent('Next run: 1 Jan 2027');
     // A row is a link to the editor, with no buttons of its own.
     expect(within(li).queryAllByRole('button')).toHaveLength(0);
@@ -431,7 +431,7 @@ describe('recurring bill in another currency', () => {
       payload: { title: 'Gym', amount: 4000, currency: 'EUR' },
     });
     const li = await row('Gym');
-    expect(li).toHaveTextContent('€40.00');
+    expect(li).toHaveTextContent('€ 40.00');
   });
 
   it('shows the amount of a saved EUR bill in euros and keeps the currency on edit', async () => {

@@ -9,8 +9,8 @@ import { formatAmount } from '../src/features/expenses/format';
 
 describe('money input', () => {
   it('cleans pasted text: symbols and spaces go, comma becomes the decimal point', () => {
-    expect(cleanAmountText('£ 12,50')).toBe('12.50');
-    expect(cleanAmountText('GBP 1,234.50')).toBe('1234.50');
+    expect(cleanAmountText('£\u202f12,50')).toBe('12.50');
+    expect(cleanAmountText('GBP\u202f1,234.50')).toBe('1234.50');
     expect(cleanAmountText('abc')).toBe('');
     expect(cleanAmountText('1.2.3')).toBe('12.3');
     expect(cleanAmountText('-5')).toBe('-5');
@@ -18,12 +18,12 @@ describe('money input', () => {
 
   it('never drops a typed minus: a minus before the number is its sign, wherever the symbol is', () => {
     expect(cleanAmountText('£-5')).toBe('-5');
-    expect(cleanAmountText('-£5')).toBe('-5');
-    expect(cleanAmountText('- £ 1.234,50')).toBe('-1234.50');
+    expect(cleanAmountText('-£\u202f5')).toBe('-5');
+    expect(cleanAmountText('- £\u202f1.234,50')).toBe('-1234.50');
     expect(cleanAmountText('-')).toBe('-');
     // A minus inside or after the number is not a sign: it stays, and the text is not valid.
     expect(cleanAmountText('5-')).toBe('5-');
-    expect(cleanAmountText('£5-3')).toBe('5-3');
+    expect(cleanAmountText('£\u202f5-3')).toBe('5-3');
     // Typed one key at a time, the field keeps "5." and ".5" as typed.
     expect(cleanAmountText('5.')).toBe('5.');
     expect(cleanAmountText('.5')).toBe('.5');
@@ -97,8 +97,8 @@ describe('money input', () => {
   });
 
   it('formats amounts for display with the currency symbol', () => {
-    expect(formatAmount(123456, 'GBP')).toBe('£1,234.56');
-    expect(formatAmount(-1000, 'GBP')).toBe('-£10.00');
+    expect(formatAmount(123456, 'GBP')).toBe('£\u202f1,234.56');
+    expect(formatAmount(-1000, 'GBP')).toBe('-£\u202f10.00');
     expect(formatAmount(500, 'JPY')).toMatch(/500$/);
   });
 });

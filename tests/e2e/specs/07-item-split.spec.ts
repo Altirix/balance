@@ -27,7 +27,7 @@ const RECEIPT: Line[] = [
   { name: 'Cola', price: '5.00', members: ['Ben', 'Chloe'] },
 ];
 
-const SHARES = { Ana: '£14.58', Ben: '£16.50', Chloe: '£5.22' };
+const SHARES = { Ana: '£ 14.58', Ben: '£ 16.50', Chloe: '£ 5.22' };
 
 /** Taps each member's chip and then the line. */
 async function assignLine(page: Page, line: Line): Promise<void> {
@@ -68,7 +68,7 @@ test('an item split saves the right shares and the other device sees them', asyn
   await openTab(b.page, 'Expenses');
   for (const device of [a, b]) {
     await openTab(device.page, 'Expenses');
-    await device.page.getByRole('link', { name: /^Pizza night, £36\.30, / }).click();
+    await device.page.getByRole('link', { name: /^Pizza night, £\s36\.30, / }).click();
     // The Split row names the method and the people (board ExpenseDetail).
     await expect(device.page.getByText(/^Item · \d+ people$/)).toBeVisible();
     const shares = device.page.getByRole('heading', { name: 'Shares' }).locator('+ ul');

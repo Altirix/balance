@@ -22,9 +22,9 @@ test('searches the expense list by words, amounts and dates', async ({ newDevice
   await expect(rows).toHaveCount(3);
   const status = a.page.locator('.expense-list__count');
 
-  await expect(status).toHaveText('3 expenses, £90.60');
+  await expect(status).toHaveText('3 expenses, £ 90.60');
   await search(a.page, 'TAXI');
-  await expect(status).toHaveText('1 expense, £12.50');
+  await expect(status).toHaveText('1 expense, £ 12.50');
   await expect(rows).toHaveCount(1);
   await expect(expenseRow(a.page, 'Taxi home')).toBeVisible();
 
@@ -34,7 +34,7 @@ test('searches the expense list by words, amounts and dates', async ({ newDevice
   await expect(expenseRow(a.page, 'Taxi home')).toBeVisible();
 
   await search(a.page, 'date:today >30');
-  await expect(status).toHaveText('2 expenses, £78.10');
+  await expect(status).toHaveText('2 expenses, £ 78.10');
   await expect(expenseRow(a.page, 'Taxi home')).toHaveCount(0);
 
   // Back from an expense keeps the search.

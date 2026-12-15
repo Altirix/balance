@@ -42,12 +42,10 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
 
   // Step 4: the preview. The total row of the file matches, and the mark has words.
   await expect(a.page.getByText('The check passed. The balances match the file.')).toBeVisible();
-  const balances = a.page.getByRole('list', { name: 'Balances in GBP', exact: true });
-  await expect(balances.getByRole('listitem').filter({ hasText: 'Ana' })).toContainText('+£130.00');
-  await expect(balances.getByRole('listitem').filter({ hasText: 'Cleo' })).toContainText(
-    '−£180.00',
-  );
-  await expect(balances.getByText('Matches')).toHaveCount(3);
+  const table = a.page.getByRole('table', { name: 'Balances in GBP', exact: true });
+  await expect(table.getByRole('row', { name: /Ana/ })).toContainText('+£ 130.00');
+  await expect(table.getByRole('row', { name: /Cleo/ })).toContainText('−£ 180.00');
+  await expect(table.getByText('Matches')).toHaveCount(3);
 
   // Step 5 and 6: import. The done screen shows after the commit event is accepted.
   await a.page.getByRole('button', { name: 'Import', exact: true }).click();
@@ -80,7 +78,7 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
     await openTab(device.page, 'Balances');
     await expect(device.page.getByText(/imported .+ from Splitwise/)).toHaveCount(0);
   }
-  // With no expenses left, Balances lists everyone at £0.00 (board NewGroup).
+  // With no expenses left, Balances lists everyone at £ 0.00 (board NewGroup).
   const zero = { Ana: 0, Ben: 0, Chloe: 0 };
   await expectBalances(a.page, zero);
   await expectBalances(b.page, zero);

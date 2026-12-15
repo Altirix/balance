@@ -22,39 +22,6 @@
   margin: calc(14px - var(--space-6)) calc(-1 * var(--space-2)) 0;
 }
 
-.summary__hero p {
-  margin: 0;
-}
-
-.summary__hero .summary__eyebrow {
-  margin-bottom: var(--space-2);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-
-.summary__total {
-  font-family: var(--font-mono);
-  font-size: var(--text-amount);
-  font-weight: 700;
-  line-height: var(--leading-tight);
-  font-variant-numeric: tabular-nums;
-}
-
-.summary__hero .summary__span {
-  margin-top: var(--space-1);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-}
-
-.summary__per-day {
-  color: var(--color-primary);
-  font-style: normal;
-}
-
 .summary__meta {
   margin: 0;
   color: var(--color-text-muted);

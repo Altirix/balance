@@ -121,12 +121,12 @@ describe('scan review with many lines', () => {
     await openReview(draftOf(5));
     const bar = screen.getByTestId('scan-totals-bar');
     expect(bar).toHaveAttribute('data-state', 'ok');
-    expect(bar).toHaveTextContent('Adds up to £7.80. Receipt total £7.80.');
+    expect(bar).toHaveTextContent('Adds up to £ 7.80. Receipt total £ 7.80.');
     await userEvent.clear(screen.getByLabelText(r.total));
     await userEvent.type(screen.getByLabelText(r.total), '9.00');
     expect(screen.getByTestId('scan-totals-bar')).toHaveAttribute('data-state', 'bad');
     expect(screen.getByTestId('scan-totals-bar')).toHaveTextContent(
-      'Adds up to £7.80. Receipt total £9.00, £1.20 more.',
+      'Adds up to £ 7.80. Receipt total £ 9.00, £ 1.20 more.',
     );
   });
 
@@ -164,11 +164,14 @@ describe('review line helpers', () => {
   it('words the totals bar for a match, a mismatch, a missing total, and a bad line', () => {
     expect(totalsBarView({ kind: 'match', computed: 1000, stated: 1000 }, 'GBP')).toEqual({
       state: 'ok',
-      text: 'Adds up to £10.00. Receipt total £10.00.',
+      text: 'Adds up to £\u202f10.00. Receipt total £\u202f10.00.',
     });
     expect(
       totalsBarView({ kind: 'mismatch', computed: 1000, stated: 900, difference: -100 }, 'GBP'),
-    ).toEqual({ state: 'bad', text: 'Adds up to £10.00. Receipt total £9.00, £1.00 less.' });
+    ).toEqual({
+      state: 'bad',
+      text: 'Adds up to £\u202f10.00. Receipt total £\u202f9.00, £\u202f1.00 less.',
+    });
     expect(totalsBarView({ kind: 'no_stated_total', computed: 1000 }, 'GBP').state).toBe('idle');
     expect(totalsBarView(null, 'GBP')).toEqual({ state: 'bad', text: r.barIncomplete });
   });

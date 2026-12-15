@@ -98,7 +98,7 @@ describe('search panel', () => {
     render(<Harness start="taxi paid:tiago >20" />);
     const chips = screen.getByRole('group', { name: p.activeRow });
     expect(within(chips).getByText('Paid by Tiago')).toBeVisible();
-    expect(within(chips).getByText('Over €20')).toBeVisible();
+    expect(within(chips).getByText('Over € 20')).toBeVisible();
     await userEvent.click(
       within(chips).getByRole('button', { name: p.removeFilter('Paid by Tiago') }),
     );
@@ -123,9 +123,9 @@ describe('search panel', () => {
   it('closes the offer for that query only', async () => {
     render(<Harness start="dinner over 30" />);
     await userEvent.click(screen.getByRole('button', { name: en.search.suggest.close }));
-    expect(screen.queryByText('Total over €30')).toBeNull();
+    expect(screen.queryByText('Total over € 30')).toBeNull();
     await userEvent.type(field(), ' x');
-    expect(screen.getByText('Total over €30')).toBeVisible();
+    expect(screen.getByText('Total over € 30')).toBeVisible();
   });
 
   it('shows a hint for what it read in its own way', async () => {

@@ -91,15 +91,15 @@ test('a receipt with VAT codes: review, assign, and a member of zero rated lines
   // The totals block says what it adds up to, and that every check agrees.
   const totals = page.getByTestId('scan-totals');
   await expect(totals).toContainText('Items (4)');
-  await expect(totals).toContainText('£28.00');
+  await expect(totals).toContainText('£ 28.00');
   await expect(totals).toContainText('Coupons');
-  await expect(totals).toContainText('-£1.00');
+  await expect(totals).toContainText('-£ 1.00');
   await expect(totals).toContainText('Tax added on top');
-  await expect(totals).toContainText('£2.60');
+  await expect(totals).toContainText('£ 2.60');
   await expect(totals).toContainText('Total to pay');
-  await expect(totals).toContainText('£29.60');
+  await expect(totals).toContainText('£ 29.60');
   await expect(page.locator('#scan-total-check')).toContainText(
-    'The total £29.60 matches the lines.',
+    'The total £ 29.60 matches the lines.',
   );
   await expect(page.getByText('All checks agree: items, coupons, tax, and total.')).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Prices include tax' })).not.toBeChecked();
@@ -114,8 +114,8 @@ test('a receipt with VAT codes: review, assign, and a member of zero rated lines
   await expect(page.getByLabel('Tax of tax row 1')).toHaveValue('2.60');
   await expect(page.getByLabel('Code of tax row 2')).toHaveValue('Z');
   await expect(page.getByLabel('Tax of tax row 2')).toHaveValue('0.00');
-  await expect(table).toContainText('2 lines, £13.00');
-  await expect(table).toContainText('2 lines, £14.00');
+  await expect(table).toContainText('2 lines, £ 13.00');
+  await expect(table).toContainText('2 lines, £ 14.00');
 
   await page.getByLabel('Description').fill('Warehouse run');
   await page.getByRole('button', { name: 'Save and choose who had what' }).click();
@@ -123,13 +123,13 @@ test('a receipt with VAT codes: review, assign, and a member of zero rated lines
 
   // Assign: what the taker pays, VAT in small text, the coupon, and no tax on a Z line.
   await expect(receiptLine(page, 'Batteries')).toHaveAccessibleName(
-    'Batteries, £9.60, no one yet, incl. £1.60 tax (A)',
+    'Batteries, £ 9.60, no one yet, incl. £ 1.60 tax (A)',
   );
   await expect(receiptLine(page, 'Shampoo')).toHaveAccessibleName(
-    'Shampoo, £6.00, no one yet, £6.00, coupon -£1.00, incl. £1.00 tax (A)',
+    'Shampoo, £ 6.00, no one yet, £ 6.00, coupon -£ 1.00, incl. £ 1.00 tax (A)',
   );
   await expect(receiptLine(page, 'Chicken')).toHaveAccessibleName(
-    'Chicken, £10.00, no one yet, no tax (Z)',
+    'Chicken, £ 10.00, no one yet, no tax (Z)',
   );
 
   // Ana takes only zero rated lines. Ben takes the two A lines.
@@ -143,12 +143,12 @@ test('a receipt with VAT codes: review, assign, and a member of zero rated lines
   const region = page.getByRole('region', { name: 'Each member total' });
   const ana = region.getByRole('listitem').filter({ hasText: 'Ana' });
   const ben = region.getByRole('listitem').filter({ hasText: 'Ben' });
-  await expect(ana).toContainText('Net £14.00, Tax £0.00');
-  await expect(ana).toContainText('£14.00');
-  await expect(ben).toContainText('Net £13.00, Tax £2.60');
-  await expect(ben).toContainText('£15.60');
+  await expect(ana).toContainText('Net £ 14.00, Tax £ 0.00');
+  await expect(ana).toContainText('£ 14.00');
+  await expect(ben).toContainText('Net £ 13.00, Tax £ 2.60');
+  await expect(ben).toContainText('£ 15.60');
   await expect(region.getByRole('listitem').filter({ hasText: 'Receipt total' })).toContainText(
-    '£29.60',
+    '£ 29.60',
   );
 
   // Balances: Ana paid 29.60 and owes 14.00, so Ben owes her 15.60.
@@ -162,5 +162,5 @@ test('a receipt with VAT codes: review, assign, and a member of zero rated lines
   const notes = page.getByTestId('receipt-line-tax');
   await expect(notes).toHaveCount(4);
   await expect(notes.nth(0)).toHaveText('Tax code Z, 0%');
-  await expect(notes.nth(3)).toHaveText('Tax code A, 20%, Coupon -£1.00');
+  await expect(notes.nth(3)).toHaveText('Tax code A, 20%, Coupon -£ 1.00');
 });

@@ -90,7 +90,7 @@ async function benTaps(...rows: ItemAssignmentChange[]) {
 describe('assign screen with a second phone', () => {
   it('taps of another member appear with no reload, and local pending taps stay', async () => {
     renderAssign();
-    await screen.findByRole('button', { name: 'Pizza, £12.00, no one yet' });
+    await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     // Ana taps Pizza. It waits in her outbox: this phone is not synced yet.
     await userEvent.click(line('Pizza'));
     await waitFor(async () => expect(await getDb().outbox.count()).toBe(1));
@@ -101,15 +101,15 @@ describe('assign screen with a second phone', () => {
 
     // Ana's phone syncs: it pushes her tap and pulls his.
     expect(await engineFor(w, a).syncNow()).toBe('done');
-    expect(await screen.findByRole('button', { name: 'Beer, £9.00, Ben' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Salad, £6.00, Ben' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Pizza, £12.00, Ana' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Beer, £\u202f9.00, Ben' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Salad, £\u202f6.00, Ben' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, Ana' })).toBeVisible();
     expect(screen.getByText(s.open(1))).toBeVisible();
   });
 
   it('a pending tap stays on top while a live update arrives', async () => {
     renderAssign();
-    await screen.findByRole('button', { name: 'Pizza, £12.00, no one yet' });
+    await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     await userEvent.click(line('Pizza'));
     await waitFor(async () => expect(await getDb().outbox.count()).toBe(1));
     // Ben's tap reaches the server. Ana's phone only pulls: her own tap is not sent yet.
@@ -118,14 +118,14 @@ describe('assign screen with a second phone', () => {
     const group = await getDb().groups.get(w.groupId);
     const page = w.server.log.filter((e) => e.seq > (group?.cursor_seq ?? 0));
     await storePulledPage(getDb(), w.groupId, group?.cursor_seq ?? 0, page);
-    expect(await screen.findByRole('button', { name: 'Water, £2.00, Ben' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Pizza, £12.00, Ana' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Water, £\u202f2.00, Ben' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, Ana' })).toBeVisible();
     expect(await getDb().outbox.count()).toBe(1);
   });
 
   it('two phones tap different lines and the same shared line: both end with the same state', async () => {
     renderAssign();
-    await screen.findByRole('button', { name: 'Pizza, £12.00, no one yet' });
+    await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     // At the same time, neither phone has synced.
     await userEvent.click(line('Pizza'));
     await userEvent.click(line('Beer'));
@@ -140,10 +140,12 @@ describe('assign screen with a second phone', () => {
       expect(await engineFor(w, b).syncNow()).toBe('done');
       expect(await engineFor(w, a).syncNow()).toBe('done');
     }
-    expect(await screen.findByRole('button', { name: 'Pizza, £12.00, Ana and Ben' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Beer, £9.00, Ana' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Salad, £6.00, Ben' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Water, £2.00, Ben' })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, Ana and Ben' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, Ana' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Salad, £\u202f6.00, Ben' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Water, £\u202f2.00, Ben' })).toBeVisible();
     expect(await screen.findByText(s.counted)).toBeVisible();
 
     // Both phones hold the same expense, and the server too.
@@ -159,7 +161,7 @@ describe('assign screen with a second phone', () => {
     expect((await loadSyncNotices(a.db, w.groupId)).conflicts).toEqual([]);
     expect((await loadSyncNotices(b.db, w.groupId)).conflicts).toEqual([]);
     const totals = screen.getByRole('region', { name: s.totalsHeading });
-    expect(within(totals).getByText('£33.50')).toBeVisible();
+    expect(within(totals).getByText('£ 33.50')).toBeVisible();
   });
 
   it('the live stream brings a tap to the open screen', async () => {
@@ -168,16 +170,16 @@ describe('assign screen with a second phone', () => {
     engine.start();
     await until(() => engine.status.get().live);
     renderAssign();
-    await screen.findByRole('button', { name: 'Pizza, £12.00, no one yet' });
+    await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     await benTaps(row(ids.Pizza as string, w.ben));
     await engineFor(w, b).syncNow();
     stream.current?.head(w.server.log.length);
-    expect(await screen.findByRole('button', { name: 'Pizza, £12.00, Ben' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, Ben' })).toBeVisible();
   });
 
   it('an expense that another phone deletes shows the deleted state with no reload', async () => {
     renderAssign();
-    await screen.findByRole('button', { name: 'Pizza, £12.00, no one yet' });
+    await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     const state = await loadState(w.groupId, b.db);
     const version = state.expenses[expenseId]?.version ?? 1;
     w.server.pushDirect([

@@ -49,7 +49,7 @@ test('A archives a member while offline, B sees it, pickers hide them, and resto
   const sheet = a.page.getByRole('alertdialog', { name: 'Archive this member?' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText('They keep their balance and their history.')).toBeVisible();
-  await expect(sheet.getByText('Chloe still owes £10.00. The balance stays.')).toBeVisible();
+  await expect(sheet.getByText('Chloe still owes £ 10.00. The balance stays.')).toBeVisible();
   await sheet.getByRole('button', { name: 'Archive member' }).click();
   await expect(a.page.getByText('Chloe was archived.')).toBeVisible();
   const archivedA = a.page.getByRole('list', { name: 'Archived members' });

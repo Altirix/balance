@@ -167,9 +167,10 @@ describe('extras of a receipt with tax groups', () => {
     const extras = await screen.findByRole('region', { name: s.extrasHeading });
     const items = within(extras).getAllByRole('listitem');
     const text = items.map((li) => li.textContent ?? '');
-    expect(text.some((x) => /^Tax A, 20%£\d+\.\d\d$/.test(x))).toBe(true);
+    expect(text.some((x) => /^Tax A, 20%£\u202f\d+\.\d\d$/.test(x))).toBe(true);
     expect(
-      text.some((x) => /^Tax Z, 0%£0\.00$/.test(x)) || text.some((x) => x.startsWith('Tax Z')),
+      text.some((x) => /^Tax Z, 0%£\u202f0\.00$/.test(x)) ||
+        text.some((x) => x.startsWith('Tax Z')),
     ).toBe(true);
     // The one whole tax line is gone: the groups replace it.
     expect(within(extras).queryByText(s.tax)).toBeNull();
@@ -190,9 +191,9 @@ describe('extras of a receipt with tax groups', () => {
       { code: 'B', rate: null, tax: 100 },
     ]);
     expect(rows.map((r) => [r.label, r.text])).toEqual([
-      ['Tax A, 20%', '£3.00'],
-      ['Tax B', '£1.00'],
-      [s.taxUntyped, '£1.00'],
+      ['Tax A, 20%', '£\u202f3.00'],
+      ['Tax B', '£\u202f1.00'],
+      [s.taxUntyped, '£\u202f1.00'],
     ]);
     const included = extraRows({ ...inputs, tax_included: true }, 'GBP', labels, [
       { code: 'A', rate: '20', tax: 500 },

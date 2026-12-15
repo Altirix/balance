@@ -45,7 +45,7 @@ async function expectOnServer(
 }
 
 /**
- * The Expenses list: the aria-label of each row ("Rent, £90.00, 1 Sep"), newest first. The list
+ * The Expenses list: the aria-label of each row ("Rent, £ 90.00, 1 Sep"), newest first. The list
  * has one group for each day, so the rows of every group are read in page order.
  */
 async function expenseLabels(page: Page): Promise<string[]> {
@@ -92,7 +92,7 @@ async function expectRuns(pages: Page[], dates: string[]): Promise<void> {
       )
       .toEqual(expected);
     const labels = await expenseLabels(page);
-    expect(labels.every((l) => l.startsWith('Rent, £90.00, '))).toBe(true);
+    expect(labels.every((l) => l.startsWith('Rent, £\u202f90.00, '))).toBe(true);
   }
 }
 

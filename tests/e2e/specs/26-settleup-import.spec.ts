@@ -43,11 +43,10 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
 
   // The file has no total row: the check compares the sum of the file's rows.
   await expect(a.page.getByText('The check passed. The balances match the file.')).toBeVisible();
-  const balances = a.page.getByRole('list', { name: 'Balances in GBP', exact: true });
-  const ana = balances.getByRole('listitem').filter({ hasText: 'Ana' });
-  await expect(ana).toContainText('File rows +£2.00');
-  await expect(ana).toContainText('+£2.00');
-  await expect(balances.getByText('Matches')).toHaveCount(3);
+  const table = a.page.getByRole('table', { name: 'Balances in GBP', exact: true });
+  await expect(table.getByText("Balance from the file's rows")).toBeVisible();
+  await expect(table.getByRole('row', { name: /Ana/ })).toContainText('+£ 2.00');
+  await expect(table.getByText('Matches')).toHaveCount(3);
 
   await a.page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(a.page.getByRole('heading', { name: 'Import finished' })).toBeVisible();
@@ -74,7 +73,7 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
   await expect(pill(a.page)).toHaveText('Synced');
 
   await syncByReload(b.page);
-  // With no expenses left, Balances lists everyone at £0.00 (board NewGroup).
+  // With no expenses left, Balances lists everyone at £ 0.00 (board NewGroup).
   await openTab(a.page, 'Balances');
   const zero = { Ana: 0, Ben: 0, Chloe: 0 };
   await expectBalances(a.page, zero);

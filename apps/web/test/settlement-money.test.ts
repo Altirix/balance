@@ -13,7 +13,7 @@ describe('amount input', () => {
     ['5.', '5.'],
     ['  7.25 GBP', '7.25'],
     ['£-5', '-5'],
-    ['-£5', '-5'],
+    ['-£ 5', '-5'],
     ['5-', '5-'],
   ])('cleans %s to %s with the shared cleaner', (raw, clean) => {
     expect(cleanAmountText(raw)).toBe(clean);
@@ -33,7 +33,7 @@ describe('amount input', () => {
     expect(readAmount('-3', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
     // A typed minus is never turned into a positive amount, wherever the symbol is.
     expect(readAmount('£-5', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
-    expect(readAmount('-£5', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
+    expect(readAmount('-£\u202f5', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
     expect(readAmount('5-', 'GBP')).toEqual({ minor: null, problem: 'invalid' });
     expect(readAmount('-', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
     expect(readAmount('1.234', 'GBP')).toEqual({ minor: null, problem: 'precision' });
@@ -41,11 +41,11 @@ describe('amount input', () => {
   });
 
   it('formats amounts with a symbol and sign', () => {
-    expect(formatAmount(3000, 'GBP')).toBe('£30.00');
-    expect(formatSigned(-3000, 'GBP')).toBe('\u2212£30.00');
-    expect(formatSigned(4500, 'GBP')).toBe('+£45.00');
-    expect(formatSigned(0, 'GBP')).toBe('£0.00');
-    expect(formatAmount(1500, 'JPY')).toBe('¥1,500');
+    expect(formatAmount(3000, 'GBP')).toBe('£\u202f30.00');
+    expect(formatSigned(-3000, 'GBP')).toBe('\u2212£\u202f30.00');
+    expect(formatSigned(4500, 'GBP')).toBe('+£\u202f45.00');
+    expect(formatSigned(0, 'GBP')).toBe('£\u202f0.00');
+    expect(formatAmount(1500, 'JPY')).toBe('¥\u202f1,500');
   });
 });
 

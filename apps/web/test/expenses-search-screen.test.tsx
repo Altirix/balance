@@ -64,27 +64,27 @@ describe('expenses list search', () => {
     await screen.findByRole('link', { name: /^Groceries/ });
     expect(rowCount()).toBe(4);
     // The count and total show for the whole list too (board Expenses).
-    expect(screen.getByText(l.resultLine(4, '£1.80'))).toHaveAttribute('role', 'status');
+    expect(screen.getByText(l.resultLine(4, '£ 1.80'))).toHaveAttribute('role', 'status');
     expect(screen.getByRole('search')).toBeInTheDocument();
 
     await userEvent.type(box(), 'market');
-    expect(await screen.findByText(l.resultLine(1, '£42.10'))).toHaveAttribute('role', 'status');
+    expect(await screen.findByText(l.resultLine(1, '£ 42.10'))).toHaveAttribute('role', 'status');
     expect(screen.getByRole('link', { name: /^Groceries/ })).toBeVisible();
 
     await userEvent.clear(box());
     // A number is text only; amount: filters by the total.
     await userEvent.type(box(), 'amount:12,50');
-    await screen.findByText(l.resultLine(1, '£12.50'));
+    await screen.findByText(l.resultLine(1, '£ 12.50'));
     expect(screen.getByRole('link', { name: /^Taxi home/ })).toBeVisible();
 
     // A refund counts as negative in the total.
     await userEvent.clear(box());
     await userEvent.type(box(), 'date:oct2025');
-    expect(await screen.findByText(l.resultLine(2, '-£52.80'))).toBeVisible();
+    expect(await screen.findByText(l.resultLine(2, '-£ 52.80'))).toBeVisible();
 
     await userEvent.clear(box());
     await userEvent.type(box(), 'cafe');
-    await screen.findByText(l.resultLine(1, '£7.20'));
+    await screen.findByText(l.resultLine(1, '£ 7.20'));
   });
 
   it('clears from the empty state, and the count line comes back', async () => {
@@ -102,7 +102,7 @@ describe('expenses list search', () => {
     await userEvent.click(screen.getByRole('button', { name: en.search.empty.clear }));
     expect(box()).toHaveValue('');
     await waitFor(() => expect(rowCount()).toBe(4));
-    expect(screen.getByText(l.resultLine(4, '£1.80'))).toHaveAttribute('role', 'status');
+    expect(screen.getByText(l.resultLine(4, '£ 1.80'))).toHaveAttribute('role', 'status');
   });
 
   it('keeps the search after opening an expense and going back', async () => {
@@ -110,7 +110,7 @@ describe('expenses list search', () => {
     const router = renderAt('/expenses');
     await screen.findByRole('link', { name: /^Groceries/ });
     await userEvent.type(box(), 'taxi');
-    const taxi = await screen.findByText(l.resultLine(1, '£12.50'));
+    const taxi = await screen.findByText(l.resultLine(1, '£ 12.50'));
     expect(taxi).toBeVisible();
     await userEvent.click(screen.getByRole('link', { name: /^Taxi home/ }));
     await screen.findByRole('link', { name: en.common.back });

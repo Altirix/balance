@@ -58,7 +58,7 @@ describe('archive and restore a member', () => {
     expect(within(sheet).getByText(m.archive.keepsBalance)).toBeVisible();
     expect(within(sheet).getByText(m.archive.hidden)).toBeVisible();
     expect(
-      within(sheet).getByText(m.archive.owes('Ben', '£20.00'), { exact: false }),
+      within(sheet).getByText(m.archive.owes('Ben', '£ 20.00'), { exact: false }),
     ).toBeVisible();
     expect(await outboxEvents()).toHaveLength(0);
 

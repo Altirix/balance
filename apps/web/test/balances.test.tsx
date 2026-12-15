@@ -84,7 +84,7 @@ describe('balances screen', () => {
       const row = rows.find((r) => within(r).queryByText(new RegExp(`^${name}`)))!;
       const digits = formatMoney(money(Math.abs(amount), 'GBP'));
       const sign = amount > 0 ? '+' : amount < 0 ? '−' : '';
-      expect(row).toHaveTextContent(`${sign}£${digits}`);
+      expect(row).toHaveTextContent(`${sign}£ ${digits}`);
     }
   });
 
@@ -93,7 +93,7 @@ describe('balances screen', () => {
     renderAt('/group');
     await expectHeading({ level: 1, name: 'Hi, Ben' });
     expect(screen.getByText(s.heroOwes)).toBeInTheDocument();
-    expect(screen.getAllByText('−£40.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('−£ 40.00').length).toBeGreaterThan(0);
     expect(screen.getByText(/^3 people · GBP · /)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: s.shareGroupLink })).toBeInTheDocument();
     // Settle up is in the card head only (13 Dec): no button beside Add expense.
@@ -104,9 +104,11 @@ describe('balances screen', () => {
     await seedBalancesGroup({ ...FLAT, me: 'Ana' });
     renderAt('/group');
     expect(await screen.findByText(s.heroOwed)).toBeInTheDocument();
-    expect(screen.getAllByText('+£80.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('+£ 80.00').length).toBeGreaterThan(0);
     expect(screen.getByText(s.youGet(2))).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: s.receiveLabel('£40.00', 'Ben') })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: s.receiveLabel('£\u202f40.00', 'Ben') }),
+    ).toBeInTheDocument();
   });
 
   it('lists my transfers, then up to two others and "and N more" (boards Main, BalancesSquare)', async () => {
@@ -126,7 +128,7 @@ describe('balances screen', () => {
     expect(others.length).toBe(3);
     expect(await screen.findByText(s.youPay(1))).toBeInTheDocument();
     const lines = await cardLines();
-    expect(lines[0]).toBe('You → Ana£10.00');
+    expect(lines[0]).toBe('You → Ana£\u202f10.00');
     expect(lines.slice(1, 3).every((l) => l.startsWith('Others: '))).toBe(true);
     expect(lines[3]).toBe(s.othersMore(1));
   });
@@ -140,7 +142,7 @@ describe('balances screen', () => {
     renderAt('/group');
     expect(await screen.findByText(s.heroSquare)).toBeInTheDocument();
     expect(screen.getByText(s.nothingForYou)).toBeInTheDocument();
-    expect(await cardLines()).toEqual(['Others: Ben → Ana £20.00']);
+    expect(await cardLines()).toEqual(['Others: Ben → Ana £\u202f20.00']);
   });
 
   it('notes when the greedy method is in use', async () => {
@@ -170,7 +172,7 @@ describe('balances screen', () => {
       '/group/add',
     );
     expect(screen.queryByRole('link', { name: en.common.settleUp })).not.toBeInTheDocument();
-    // No state words on the rows yet, only £0.00.
+    // No state words on the rows yet, only £\u202f0.00.
     expect(within(await balancesSection()).queryByText(s.settled)).not.toBeInTheDocument();
   });
 
@@ -186,7 +188,7 @@ describe('balances screen', () => {
     expect(await screen.findByText(s.heroAllSquare)).toBeInTheDocument();
     expect(screen.getByText(s.nothingToSettle)).toBeInTheDocument();
     expect(
-      screen.getByText(/^Everyone is even\. Last payment: Chloe → Ana, £40\.00 on /),
+      screen.getByText(/^Everyone is even\. Last payment: Chloe → Ana, £ 40\.00 on /),
     ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: s.yourTransfers })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: en.common.settleUp })).not.toBeInTheDocument();
@@ -195,7 +197,7 @@ describe('balances screen', () => {
   it('shows the latest expense line', async () => {
     await seedBalancesGroup(FLAT);
     renderAt('/group');
-    expect(await screen.findByText(s.latest('Groceries', '£120.00', 'Ana'))).toBeInTheDocument();
+    expect(await screen.findByText(s.latest('Groceries', '£ 120.00', 'Ana'))).toBeInTheDocument();
   });
 });
 
@@ -210,7 +212,7 @@ describe('settle up', () => {
     await seedBalancesGroup(FLAT);
     const user = userEvent.setup();
     renderAt('/group');
-    await user.click(await screen.findByRole('link', { name: s.payLabel('Ana', '£40.00') }));
+    await user.click(await screen.findByRole('link', { name: s.payLabel('Ana', '£\u202f40.00') }));
     expect(
       await screen.findByRole('heading', { name: s.transferText('Ben', 'Ana') }),
     ).toBeInTheDocument();
@@ -224,20 +226,20 @@ describe('settle up', () => {
     const seeded = await seedBalancesGroup(FLAT);
     const user = userEvent.setup();
     const router = renderAt('/group');
-    await user.click(await screen.findByRole('link', { name: s.payLabel('Ana', '£40.00') }));
+    await user.click(await screen.findByRole('link', { name: s.payLabel('Ana', '£\u202f40.00') }));
     const field = await screen.findByLabelText(g.amountLabel);
     await user.clear(field);
     await user.type(field, '20.00');
 
     const preview = screen.getByTestId('preview');
     expect(preview).toHaveAttribute('aria-live', 'polite');
-    expect(afterOf(preview, 'Ben')).toBe('\u2212£20.00');
-    expect(afterOf(preview, 'Ana')).toBe('+£60.00');
+    expect(afterOf(preview, 'Ben')).toBe('\u2212£\u202f20.00');
+    expect(afterOf(preview, 'Ana')).toBe('+£\u202f60.00');
     expect(within(preview).getByText(g.transfersLeft(2))).toBeInTheDocument();
     // Less than the transfer is a part payment, and the rest of it leads (board SettleUpPartial).
     expect(screen.getByRole('button', { name: g.payAll })).toBeVisible();
     expect(within(preview).getAllByRole('listitem').at(2)).toHaveTextContent(
-      `${g.arrow('Ben', 'Ana')} · ${g.restOfThis}£20.00`,
+      `${g.arrow('Ben', 'Ana')} · ${g.restOfThis}£ 20.00`,
     );
 
     await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
@@ -263,9 +265,9 @@ describe('settle up', () => {
 
     // The card is recomputed: Ben still owes Ana 20.00, and Chloe 40.00 is among the others.
     expect(
-      await screen.findByRole('link', { name: s.payLabel('Ana', '£20.00') }),
+      await screen.findByRole('link', { name: s.payLabel('Ana', '£\u202f20.00') }),
     ).toBeInTheDocument();
-    expect(await cardLines()).toContain('Others: Chloe → Ana £40.00');
+    expect(await cardLines()).toContain('Others: Chloe → Ana £\u202f40.00');
   });
 
   it('warns about over-payment and needs a confirm', async () => {
@@ -279,12 +281,14 @@ describe('settle up', () => {
     await user.type(field, '55,00');
 
     // The amber line under the amount (board SettleUpOver).
-    expect(screen.getByText(g.overPill('Ben', false, '£40.00', '£15.00'))).toBeInTheDocument();
+    expect(screen.getByText(g.overPill('Ben', false, '£ 40.00', '£ 15.00'))).toBeInTheDocument();
 
     // The sheet (board SettleUpOverConfirm).
     await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     const sheet = await screen.findByRole('alertdialog', { name: g.overSheetTitle });
-    expect(sheet).toHaveAccessibleDescription(g.overSheetFrom('Ben', '£40.00', '£15.00'));
+    expect(sheet).toHaveAccessibleDescription(
+      g.overSheetFrom('Ben', '£\u202f40.00', '£\u202f15.00'),
+    );
     expect(await outboxEvents()).toHaveLength(0);
 
     await user.click(within(sheet).getByRole('button', { name: g.overSheetClose }));
@@ -292,7 +296,7 @@ describe('settle up', () => {
     expect(await outboxEvents()).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
-    await user.click(await screen.findByRole('button', { name: g.overSheetYes('£55.00') }));
+    await user.click(await screen.findByRole('button', { name: g.overSheetYes('£\u202f55.00') }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
     const events = await outboxEvents();
     expect(events).toHaveLength(1);
@@ -316,7 +320,7 @@ describe('settle up', () => {
     await user.type(screen.getByLabelText(g.amountLabel), '5');
     await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     // Chloe owes 40.00 and Ben is owed nothing, so this is an over-payment on the receiver.
-    await user.click(await screen.findByRole('button', { name: g.overSheetYes('£5.00') }));
+    await user.click(await screen.findByRole('button', { name: g.overSheetYes('£\u202f5.00') }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
     expect(await outboxEvents()).toMatchObject([
       {
@@ -352,7 +356,7 @@ describe('payments', () => {
     renderAt('/group');
     const heading = await screen.findByRole('heading', { name: en.common.payments });
     const section = heading.closest('section') as HTMLElement;
-    expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£25.00'))).toBeInTheDocument();
+    expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£ 25.00'))).toBeInTheDocument();
     // A compact row: no photos, Edit or Delete here. They are on the payment.
     expect(within(section).queryByRole('button')).not.toBeInTheDocument();
     expect(
@@ -364,7 +368,7 @@ describe('payments', () => {
     const seeded = await seedBalancesGroup(withPayment);
     const user = userEvent.setup();
     renderAt('/group');
-    const line = s.paymentLine('Ben', 'Ana', '£25.00');
+    const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
     await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
     await user.click(await screen.findByRole('button', { name: s.editLabel(line) }));
     const field = screen.getByLabelText(en.common.amount);
@@ -381,14 +385,14 @@ describe('payments', () => {
       base_version: 1,
       payload: { amount: 3000, base_amount: 3000, settled_date: '2025-09-03' },
     });
-    expect(await screen.findByText(s.paymentLine('Ben', 'Ana', '£30.00'))).toBeInTheDocument();
+    expect(await screen.findByText(s.paymentLine('Ben', 'Ana', '£ 30.00'))).toBeInTheDocument();
   });
 
   it('deletes a payment after a confirm', async () => {
     const seeded = await seedBalancesGroup(withPayment);
     const user = userEvent.setup();
     renderAt('/group');
-    const line = s.paymentLine('Ben', 'Ana', '£25.00');
+    const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
     await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
     await user.click(await screen.findByRole('button', { name: s.deleteLabel(line) }));
     expect(await outboxEvents()).toHaveLength(0);
@@ -410,7 +414,7 @@ describe('payments', () => {
     );
     // The transfer is back to the full 40.00.
     expect(
-      await screen.findByRole('link', { name: s.payLabel('Ana', '£40.00') }),
+      await screen.findByRole('link', { name: s.payLabel('Ana', '£\u202f40.00') }),
     ).toBeInTheDocument();
   });
 });
@@ -479,7 +483,7 @@ describe('payments list', () => {
     const heading = await screen.findByRole('heading', { name: en.common.payments });
     const section = heading.closest('section') as HTMLElement;
     expect(within(section).getAllByRole('link', { name: /^Open/ })).toHaveLength(3);
-    expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£5.00'))).toBeInTheDocument();
+    expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£ 5.00'))).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: s.allPayments(5) }));
     // The title sits in the header pill; the list is in the main landmark.
     await screen.findByRole('heading', { name: en.common.payments, level: 1 });
@@ -498,7 +502,7 @@ describe('payments list', () => {
     await seedBalancesGroup({ ...FLAT, settlements });
     const user = userEvent.setup();
     renderAt('/group?payments=all');
-    await user.click(await screen.findByRole('link', { name: /^Open Ben paid Ana £1.00/ }));
+    await user.click(await screen.findByRole('link', { name: /^Open Ben paid Ana £\u202f1.00/ }));
     expect(await screen.findByRole('heading', { name: en.common.payment })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: s.paymentsBack }));
     expect(
@@ -520,7 +524,7 @@ describe('settle up when everyone is settled', () => {
     expect(await screen.findByText(g.settledTitle)).toBeInTheDocument();
     // The newest payment (board SettleUpSettled).
     const last = screen.getByRole('region', { name: g.lastPayment });
-    expect(last).toHaveTextContent(/^Last paymentChloe → Ana · .*£40\.00$/);
+    expect(last).toHaveTextContent(/^Last paymentChloe → Ana · .*£ 40\.00$/);
     expect(screen.getByRole('link', { name: g.viewPayments })).toHaveAttribute(
       'href',
       '/group?payments=all',

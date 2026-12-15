@@ -499,7 +499,7 @@ describe('the review screen', () => {
     expect(screen.getByLabelText(en.common.tax)).toHaveValue('1.40');
     expect(screen.getByLabelText(r.total)).toHaveValue('8.40');
     expect(screen.getAllByLabelText(r.itemQuantity)[0]).toHaveValue('2');
-    expect(totalCheck()).toHaveTextContent(r.totalMatch('£8.40'));
+    expect(totalCheck()).toHaveTextContent(r.totalMatch('£ 8.40'));
     expect(screen.getByText(r.introScan)).toBeVisible();
   });
 
@@ -564,7 +564,7 @@ describe('the review screen', () => {
     await user.clear(prices()[0] as HTMLElement);
     await user.type(prices()[0] as HTMLElement, '6.00');
     expect(totalCheck()).toHaveAttribute('data-check', 'mismatch');
-    expect(totalCheck()).toHaveTextContent(r.mismatchLower('£1.00'));
+    expect(totalCheck()).toHaveTextContent(r.mismatchLower('£ 1.00'));
     await user.clear(lineNames()[0] as HTMLElement);
     await user.type(lineNames()[0] as HTMLElement, 'Green tea');
     expect(lineNames()[0]).toHaveValue('Green tea');
@@ -578,7 +578,7 @@ describe('the review screen', () => {
     await user.type(lineNames()[2] as HTMLElement, 'Water');
     await user.type(prices()[2] as HTMLElement, '1.00');
     // The lines are 1.00 more than the printed total.
-    expect(totalCheck()).toHaveTextContent(r.mismatchLower('£1.00'));
+    expect(totalCheck()).toHaveTextContent(r.mismatchLower('£ 1.00'));
 
     await user.click(screen.getByRole('button', { name: r.addDiscount }));
     expect(screen.getByText(r.discountLabel(4))).toBeVisible();
@@ -588,7 +588,7 @@ describe('the review screen', () => {
     await user.click(screen.getByRole('button', { name: r.deleteLine('Water') }));
     expect(lineNames()).toHaveLength(3);
     expect(screen.queryByDisplayValue('Water')).toBeNull();
-    expect(totalCheck()).toHaveTextContent(r.mismatchHigher('£1.00'));
+    expect(totalCheck()).toHaveTextContent(r.mismatchHigher('£ 1.00'));
   });
 
   it('the "prices include tax" switch changes the sum and starts from the scan value', async () => {
@@ -598,12 +598,12 @@ describe('the review screen', () => {
     expect(totalCheck()).toHaveAttribute('data-check', 'match');
     await userEvent.click(sw);
     expect(sw).not.toBeChecked();
-    expect(totalCheck()).toHaveTextContent(r.mismatchLower('£1.40'));
+    expect(totalCheck()).toHaveTextContent(r.mismatchLower('£ 1.40'));
   });
 
   it('"Add an adjustment line" fixes a mismatch with one new line', async () => {
     await openReview(gbpDraft({ total_minor: 1000 }));
-    expect(totalCheck()).toHaveTextContent(r.mismatchHigher('£1.60'));
+    expect(totalCheck()).toHaveTextContent(r.mismatchHigher('£ 1.60'));
     await userEvent.click(screen.getByRole('button', { name: r.fixAdjustment }));
     expect(lineNames()).toHaveLength(3);
     expect(lineNames()[2]).toHaveValue('Adjustment');

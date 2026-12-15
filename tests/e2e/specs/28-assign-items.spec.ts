@@ -25,7 +25,7 @@ const LINES = [
 ];
 
 /** What each member owes in the end: the tip of 2.00 is shared in proportion to the lines. */
-const OWES = { Ana: '£17.64', Ben: '£13.36', total: '£31.00' };
+const OWES = { Ana: '£ 17.64', Ben: '£ 13.36', total: '£ 31.00' };
 
 const OPEN_TEXT = 'Open: 4 items have no one yet. This receipt does not count in balances yet.';
 const COUNTED_TEXT = 'All items are assigned. This receipt counts.';
@@ -93,10 +93,10 @@ test('two phones assign items at the same time, and the receipt goes from open t
 
   // Each phone shows its own taps at once and the other phone's taps with no reload.
   const lines = {
-    Pizza: 'Pizza, £12.00, Ana',
-    Beer: 'Beer, £9.00, Ana and Ben',
-    Salad: 'Salad, £6.00, Ben',
-    Water: 'Water, £2.00, Ben',
+    Pizza: 'Pizza, £ 12.00, Ana',
+    Beer: 'Beer, £ 9.00, Ana and Ben',
+    Salad: 'Salad, £ 6.00, Ben',
+    Water: 'Water, £ 2.00, Ben',
   };
   for (const device of [a, b]) {
     for (const name of Object.values(lines)) {

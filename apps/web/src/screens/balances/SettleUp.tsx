@@ -14,7 +14,7 @@ import { photoRowsOf, releaseDrafts, removePhoto } from '../../features/attachme
 import { kickUploads } from '../../features/attachments/queue';
 import {
   amountToInputText,
-  currencyPrefix,
+  currencySymbol,
   formatAmount,
   formatSigned,
   formatWithBase,
@@ -285,7 +285,7 @@ function AmountBlock(props: {
         hero
         label={s.amountLabel}
         unit=""
-        prefix={currencyPrefix(form.currency)}
+        prefix={currencySymbol(form.currency)}
         placeholder="0.00"
         value={form.text}
         onChange={form.setText}

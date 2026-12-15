@@ -99,7 +99,7 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
   await expect(a.page.getByLabel('Item name', { exact: true }).first()).toHaveValue('Margherita');
   await expect(a.page.getByLabel('Price', { exact: true }).nth(1)).toHaveValue('14.50');
   const check = a.page.locator('#scan-total-check');
-  await expect(check).toContainText('The receipt total is £1.50 more than the lines.');
+  await expect(check).toContainText('The receipt total is £ 1.50 more than the lines.');
 
   // Saving is blocked until the mismatch is fixed.
   await a.page.getByLabel('Description').fill('Pizza night');
@@ -110,7 +110,7 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
   await expect(a.page.getByLabel('Item name', { exact: true })).toHaveCount(4);
   await expect(a.page.getByLabel('Item name', { exact: true }).last()).toHaveValue('Adjustment');
   await expect(a.page.getByLabel('Price', { exact: true }).last()).toHaveValue('1.50');
-  await expect(check).toContainText('The total £46.00 matches the lines.');
+  await expect(check).toContainText('The total £ 46.00 matches the lines.');
 
   await a.page.getByRole('button', { name: 'Save and choose who had what' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
