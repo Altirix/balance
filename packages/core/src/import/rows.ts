@@ -21,7 +21,7 @@ export interface RowLines {
 }
 
 /** A transfer between two member indexes. `amount` is above 0. */
-export interface RowTransfer {
+interface RowTransfer {
   readonly from: number;
   readonly to: number;
   readonly amount: number;
