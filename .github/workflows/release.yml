@@ -1,21 +1,16 @@
 name: Release
 
-# Run by hand: Actions, Release, Run workflow. It runs every CI check, then the slow checks that
-# are too long for each pull request (mutation testing of the money logic, Lighthouse), builds the
-# three images, and opens a draft GitHub release. Publishing the draft creates the tag.
+# Pushing a version tag such as v0.2 or v0.2.0-rc.1 makes a release. This workflow then runs every
+# CI check, the slow checks that are too long for each pull request (mutation testing of the money
+# logic, Lighthouse), builds the web app and the three images, and publishes the GitHub release of
+# that tag with the notes and the built files. The badges workflow then updates the README badges.
+# Run it by hand (Actions, Release, Run workflow) for the checks only, on any branch, with no release.
 # Steps and what to do when a check fails: docs/developer-guide.md, section 11.
 
 on:
+  push:
+    tags: ['v[0-9]*']
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version, such as 0.2.0 or 0.2.0-rc.1 (no leading v)'
-        required: true
-        type: string
-      checks_only:
-        description: 'Run the checks only, with no draft release'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -24,22 +19,30 @@ jobs:
   version:
     runs-on: ubuntu-latest
     outputs:
+      version: ${{ steps.check.outputs.version }}
       prerelease: ${{ steps.check.outputs.prerelease }}
+      release: ${{ steps.check.outputs.release }}
     steps:
-      - name: Check the version and that it is new
+      - name: Read the version from the tag
         id: check
         env:
-          VERSION: ${{ inputs.version }}
-          GH_TOKEN: ${{ github.token }}
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
         run: |
-          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$'; then
-            echo "Version '$VERSION' is not like 0.2.0 or 0.2.0-rc.1." >&2
+          if [ "$REF_TYPE" != tag ]; then
+            # A run by hand checks only. Its images are named after the commit.
+            echo "version=dev-${SHA:0:10}" >> "$GITHUB_OUTPUT"
+            echo release=false >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$'; then
+            echo "Tag '$TAG' is not like v0.2, v0.2.0 or v0.2.0-rc.1." >&2
             exit 1
           fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" > /dev/null 2>&1; then
-            echo "Tag $VERSION already exists." >&2
-            exit 1
-          fi
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo release=true >> "$GITHUB_OUTPUT"
           case "$VERSION" in *-*) echo prerelease=true ;; *) echo prerelease=false ;; esac >> "$GITHUB_OUTPUT"
 
   ci:
@@ -98,6 +101,19 @@ jobs:
       - name: Build web app
         run: pnpm --filter @balance/web build
 
+      # The built web app, for a release: any static server with config/Caddyfile's headers serves it.
+      - name: Pack the web app
+        run: tar -czf "balance-web-static-${VERSION}.tar.gz" -C apps/web/dist .
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+
+      - name: Upload the web app
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-static
+          path: balance-web-static-*.tar.gz
+          retention-days: 30
+
       # Budgets in lighthouserc.json.
       - name: Lighthouse
         run: pnpm lighthouse
@@ -112,7 +128,8 @@ jobs:
           path: reports/lighthouse
           retention-days: 30
 
-  # The images of deploy/compose.yaml build from this commit. Nothing is pushed.
+  # The images of deploy/compose.yaml build from this commit. Nothing is pushed to a registry: each
+  # image is saved as a file (`docker load` reads it) and a release attaches it.
   images:
     needs: version
     runs-on: ubuntu-latest
@@ -132,28 +149,65 @@ jobs:
           file: deploy/Dockerfile
           target: ${{ matrix.target }}
           push: false
-          tags: balance-${{ matrix.target }}:${{ inputs.version }}
+          tags: balance-${{ matrix.target }}:${{ needs.version.outputs.version }}
+          outputs: type=docker,dest=balance-${{ matrix.target }}.tar
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
 
-  draft:
+      - name: Compress the image
+        if: ${{ needs.version.outputs.release == 'true' }}
+        run: gzip -9 --stdout "balance-${TARGET}.tar" > "balance-${TARGET}-${VERSION}.docker.tar.gz"
+        env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ needs.version.outputs.version }}
+
+      - name: Upload the image
+        if: ${{ needs.version.outputs.release == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-${{ matrix.target }}
+          path: balance-${{ matrix.target }}-*.docker.tar.gz
+          compression-level: 0
+          retention-days: 30
+
+  # Publishes the release of the pushed tag once every check passed. The notes are
+  # docs/releases/<version>.md when it exists, then the list of merged pull requests since the
+  # last release. The files: the three images, the built web app and the slow check reports.
+  release:
     needs: [version, ci, mutation, lighthouse, images]
-    if: ${{ !inputs.checks_only }}
+    if: ${{ needs.version.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Open a draft release with generated notes
+      - uses: actions/checkout@v7
+
+      - name: Download the built files and reports
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Pack the reports
+        run: |
+          mkdir -p assets
+          mv artifacts/image-*/*.docker.tar.gz artifacts/web-static/*.tar.gz assets/
+          (cd artifacts && zip -qr "../assets/mutation-reports-${VERSION}.zip" mutation-*)
+          (cd artifacts/lighthouse && zip -qr "../../assets/lighthouse-reports-${VERSION}.zip" .)
+          (cd assets && sha256sum * > "SHA256SUMS-${VERSION}.txt")
+          ls -l assets
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.version }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases" \
-            -f tag_name="$VERSION" \
-            -f target_commitish="$GITHUB_SHA" \
-            -f name="$VERSION" \
-            -F draft=true \
-            -F prerelease="$PRERELEASE" \
-            -F generate_release_notes=true \
-            --jq '"Draft release: " + .html_url' >> "$GITHUB_STEP_SUMMARY"
+          notes="docs/releases/${VERSION}.md"
+          if [ ! -f "$notes" ]; then notes="$(mktemp)"; fi
+          set -- --verify-tag --title "Balance $TAG" --notes-file "$notes" --generate-notes
+          if [ "$PRERELEASE" = true ]; then set -- "$@" --prerelease; fi
+          gh release create "$TAG" "$@" assets/*
+          gh release view "$TAG" --json url --jq '"Release: " + .url' >> "$GITHUB_STEP_SUMMARY"

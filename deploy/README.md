@@ -86,6 +86,23 @@ With `GROUP_CREATION=open`, people can also create groups themselves on the star
 
 For a careful first deploy, with a check after each step and a backup drill, follow the [First deploy checklist](#first-deploy-checklist).
 
+### Use the release images
+
+Each [release](https://github.com/Altirix/balance/releases) holds the three images as files, so step 4 of the quick start does not need to build them. Get the code of the same tag in step 1, with `git switch --detach v0.2`. Then, instead of step 4:
+
+```bash
+VERSION=0.2
+for image in api worker web; do
+  curl -fLO "https://github.com/Altirix/balance/releases/download/v$VERSION/balance-$image-$VERSION.docker.tar.gz"
+done
+curl -fLO "https://github.com/Altirix/balance/releases/download/v$VERSION/SHA256SUMS-$VERSION.txt"
+sha256sum --check --ignore-missing "SHA256SUMS-$VERSION.txt"
+for image in api worker web; do docker load --input "balance-$image-$VERSION.docker.tar.gz"; done
+BALANCE_VERSION=$VERSION docker compose -f deploy/compose.yaml up -d
+```
+
+Set `BALANCE_VERSION` for every later `docker compose` command too, or put it in a `.env` file beside `deploy/compose.yaml`.
+
 ### Quick start on NixOS
 
 Import `nixosModules.balance` from [Altirix/nix-packages](https://github.com/Altirix/nix-packages). Its `balance/README.md` has the flake input, a minimal host configuration, and every `services.balance.*` option. The options you set first:

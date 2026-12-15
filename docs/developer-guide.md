@@ -373,9 +373,11 @@ ESLint checks each import as it is written (section 2). dependency-cruiser check
 
 Stryker changes the money logic of `packages/core` one small edit at a time. Then it runs the core tests. A change that no test notices is a "survived" mutant: a test is missing or too weak.
 
-| Shard | Folders of `packages/core/src` |
+Each shard names modules of `packages/core/src`. A module is a folder, or a single file named without `.ts`. A test fails when a module in `stryker.shards.json` no longer exists, so a moved file cannot drop out unseen.
+
+| Shard | Modules of `packages/core/src` |
 |---|---|
-| `split-balance` | split, balance, simplify, money, refund |
+| `split-balance` | split, balance, money, refund |
 | `fx-payment-budget` | fx, payment, budget, preset, roster, summary |
 | `recurrence-suggest` | recurrence, suggest |
 | `projection` | projection |
@@ -394,7 +396,7 @@ Some mutants change nothing a caller can see, for example a fast path that gives
 // Stryker disable next-line ConditionalExpression: the slow path gives the same result
 ```
 
-Each pull request runs Stryker on the lines it changes in the shard folders, in the `mutation-changed` job. `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. The report is the `mutation-changed` artifact. Run the same on your machine:
+Each pull request runs Stryker on the lines it changes in the shard modules, in the `mutation-changed` job. `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. The report is the `mutation-changed` artifact. Run the same on your machine:
 
 ```bash
 STRYKER_MUTATE="$(pnpm --silent --filter @balance/tools-ci changed-mutants origin/main)" pnpm mutation
@@ -445,20 +447,39 @@ The `badges` branch holds only these files. Do not merge it into `main`.
 
 ## 11. Making a release
 
-A release is a run of the Release workflow. Open Actions, then Release, then Run workflow. Give a version such as `0.2.0`, or `0.2.0-rc.1` for a pre-release.
+A release is a version tag. Write the notes in `docs/releases/<version>.md` first, for example `docs/releases/0.2.md` for the tag `v0.2`, and merge them. Then tag the commit on `main` and push the tag:
+
+```bash
+git switch main && git pull
+git tag -a v0.2 -m "Balance v0.2"
+git push origin v0.2
+```
+
+The tag starts the Release workflow. Its name is `v` and then a version such as `0.2`, `0.2.1`, or `0.2.0-rc.1` for a pre-release.
 
 | Job | What it does |
 |---|---|
-| `version` | Checks the version format and that its tag does not exist. |
+| `version` | Reads the version from the tag and checks its format. |
 | `ci` | Runs every job of the CI workflow. |
 | `mutation` | Runs the four mutation shards of section 10.4 at the same time. |
-| `lighthouse` | Runs Lighthouse three times on the start page and on Create group. Budgets are in `lighthouserc.json`. |
-| `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile`. Nothing is pushed. |
-| `draft` | Opens a draft GitHub release with notes made from the merged pull requests. |
+| `lighthouse` | Builds the web app and packs it. Runs Lighthouse three times on the start page and on Create group. Budgets are in `lighthouserc.json`. |
+| `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile` and saves each one as a file. Nothing is pushed to a registry. |
+| `release` | Publishes the GitHub release of the tag, once every check passed. |
 
-Read the draft notes, then publish the draft. Publishing creates the tag on the commit that was checked.
+The release notes are `docs/releases/<version>.md`, then the list of pull requests merged since the last release. The release holds these files:
 
-Tick "Run the checks only" to run every check with no draft release. The reports of the slow checks are artifacts of the run.
+| File | What it is |
+|---|---|
+| `balance-api-<version>.docker.tar.gz`, `balance-worker-...`, `balance-web-...` | The three images. `docker load` reads them, see [deploy/README.md](../deploy/README.md#use-the-release-images). |
+| `balance-web-static-<version>.tar.gz` | The built web app, for any static server. |
+| `mutation-reports-<version>.zip`, `lighthouse-reports-<version>.zip` | The reports of the slow checks. |
+| `SHA256SUMS-<version>.txt` | The checksum of each file. |
+
+After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
+
+When a check fails, no release is made. Fix it on `main`, then push a new tag with the next patch version. Do not move a pushed tag.
+
+To run every check with no release, open Actions, then Release, then Run workflow, on any branch. The reports and the built files are artifacts of the run.
 
 ### 11.1 A faster machine for mutation testing
 
