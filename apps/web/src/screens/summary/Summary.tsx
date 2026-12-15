@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { summarize, type Summary as SummaryResult, type SummaryRange } from '@balance/core';
 import { useGroupState } from '../../features/expenses/state';
 import { formatAmount } from '../../features/currency/format';
@@ -20,6 +20,7 @@ import {
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ScreenBar } from '../../components/HeaderSlot';
+import { Card } from '../../components/Card';
 import { PeriodControl } from '../../components/PeriodControl';
 import { CategoryBars } from './CategoryBars';
 import { CustomRange } from './CustomRange';
@@ -165,18 +166,18 @@ function Report({ state, result, view, range, today, memberId, open }: ReportPro
 
       {/* By month (months), By day (a grid for a month, bars for a week) or the day's Expenses. */}
       {shape === 'months' ? (
-        <Card id="summary-month" title={s.byMonth}>
+        <Card id="summary-month" title={s.byMonth} className="summary-card">
           <MonthBars
             model={monthBars(result.byMonth, range, today, result.currency)}
             onOpen={(month) => open({ kind: 'month', month })}
           />
         </Card>
       ) : view.kind === 'day' ? (
-        <Card id="summary-expenses" title={t.common.expenses}>
+        <Card id="summary-expenses" title={t.common.expenses} className="summary-card">
           <DayExpenses state={state} memberId={memberId} date={view.date} today={today} />
         </Card>
       ) : (
-        <Card id="summary-day" title={s.byDay}>
+        <Card id="summary-day" title={s.byDay} className="summary-card">
           {shape === 'week' ? (
             <WeekBars
               byDay={result.byDay}
@@ -198,28 +199,16 @@ function Report({ state, result, view, range, today, memberId, open }: ReportPro
       )}
 
       {shape === 'day' ? null : (
-        <Card id="summary-category" title={s.byCategory}>
+        <Card id="summary-category" title={s.byCategory} className="summary-card">
           <CategoryBars
             rows={categoryRows(state, result, scope, whole)}
             group={groupBudgetRow(state, result, scope, whole)}
           />
         </Card>
       )}
-      <Card id="summary-member" title={s.byMember}>
+      <Card id="summary-member" title={s.byMember} className="summary-card">
         <MemberRows rows={result.byMember} currency={result.currency} />
       </Card>
     </>
-  );
-}
-
-/** A white card with its title in the accent mono (board Summaries). */
-function Card({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="summary-card">
-      <h2 id={id} className="summary-card__title">
-        {title}
-      </h2>
-      {children}
-    </section>
   );
 }

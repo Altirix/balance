@@ -61,20 +61,9 @@
   font-size: var(--text-sm);
 }
 
-/* A white card with its title in the accent mono. */
-.summary-card {
+/* Summary cards hold charts, not rows: even padding all round. */
+.split-card.summary-card {
   padding: 14px var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.summary-card__title {
-  margin: 0 0 10px;
-  color: var(--color-accent-text);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
 }
 
 /* "All 6 categories ›": a full-width button in panel colours (gap 93). */

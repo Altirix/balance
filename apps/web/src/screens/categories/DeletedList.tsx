@@ -1,3 +1,4 @@
+import { SectionLabel } from '../../components/Card';
 import { useState } from 'react';
 import { useLiveQuery } from '../../db/live';
 import type { ProjectionState } from '@balance/core';
@@ -10,7 +11,6 @@ import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
-import { Eyebrow } from './CategoryRows';
 
 /** The day each delete happened, from the log or the outbox, in the group time zone. */
 function useDeletedDays(
@@ -73,7 +73,7 @@ export function DeletedList({
 
   return (
     <section aria-labelledby="categories-deleted">
-      <Eyebrow id="categories-deleted">{p.deletedHeading(rows.length)}</Eyebrow>
+      <SectionLabel id="categories-deleted">{p.deletedHeading(rows.length)}</SectionLabel>
       <ul className="cat-page__card" aria-labelledby="categories-deleted">
         {rows.map((row) => (
           <li key={row.id}>

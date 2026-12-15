@@ -439,9 +439,10 @@ describe('big groups', () => {
         .getAllByRole('listitem')
         .map((row) => row.querySelector('.balance-row__name')?.textContent);
     expect(names()).toEqual(['M1', 'M3', 'M6', 'M2', 'M7']);
-    await user.click(within(section).getByRole('button', { name: s.showAll(8) }));
+    // Show all sits under the card, outside the section.
+    await user.click(screen.getByRole('button', { name: s.showAll(8) }));
     expect(names()).toEqual(['M1', 'M3', 'M6', 'M2', 'M7', 'M4 (you)', 'M5', 'M8']);
-    await user.click(within(section).getByRole('button', { name: s.showFewer }));
+    await user.click(screen.getByRole('button', { name: s.showFewer }));
     expect(names()).toHaveLength(5);
   });
 
@@ -479,7 +480,7 @@ describe('payments list', () => {
     const section = heading.closest('section') as HTMLElement;
     expect(within(section).getAllByRole('link', { name: /^Open/ })).toHaveLength(3);
     expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£5.00'))).toBeInTheDocument();
-    await user.click(within(section).getByRole('link', { name: s.allPayments(5) }));
+    await user.click(screen.getByRole('link', { name: s.allPayments(5) }));
     // The title sits in the header pill; the list is in the main landmark.
     await screen.findByRole('heading', { name: en.common.payments, level: 1 });
     const all = screen.getByRole('main');

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Card } from '../../components/Card';
 import { Link, useLocation, useNavigate } from '../../app/router';
 import { ChevronRightIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
@@ -71,15 +72,16 @@ export function PaymentList({ g }: { g: GroupView }) {
   const { payments } = g.view;
   if (payments.length === 0) return null;
   return (
-    <section aria-labelledby="payments-title" className="balances__section">
-      <h2 id="payments-title">{t.common.payments}</h2>
-      <PaymentRows g={g} payments={payments.slice(0, RECENT_PAYMENTS)} />
+    <>
+      <Card id="payments-title" title={t.common.payments}>
+        <PaymentRows g={g} payments={payments.slice(0, RECENT_PAYMENTS)} />
+      </Card>
       {payments.length > RECENT_PAYMENTS ? (
         <Link className="button button--secondary button--block" to="/group?payments=all">
           {t.balances.allPayments(payments.length)}
         </Link>
       ) : null}
-    </section>
+    </>
   );
 }
 

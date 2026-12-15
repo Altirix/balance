@@ -5,7 +5,7 @@ import { ChevronRightIcon, PlusIcon } from './icons';
 import '../styles/split-card.css';
 
 /*
- * The shared card pieces of the redesign: a card with a mono title (Details, Paid by, Split),
+ * The shared card pieces of the redesign: a card under a mono caps name (Details, Paid by, Split),
  * label/value rows, add rows with a round + tile, More-style navigation rows and a segmented tab
  * row. Screens build forms and lists from these instead of their own markup.
  */
@@ -16,32 +16,47 @@ interface CardProps {
   title: ReactNode;
   /** The muted part after the title: "· 3 people". */
   count?: ReactNode;
-  /** Something on the right of the head, such as "Preset ▾". */
+  /** Something at the right end of the name's line, such as "Preset ▾". */
   action?: ReactNode;
   className?: string;
   children: ReactNode;
 }
 
-/** A card: the head line, then whatever the screen puts in it (usually `Rows`). */
+/** A section's name, mono caps above its content; `action` sits at the right end of the line. */
+export function SectionLabel({
+  id,
+  action,
+  children,
+}: {
+  id?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const label = (
+    <h2 id={id} className="section-label">
+      {children}
+    </h2>
+  );
+  if (action === undefined) return label;
+  return (
+    <div className="section-label__line">
+      {label}
+      {action}
+    </div>
+  );
+}
+
+/** A card under its name: the label line, then whatever the screen puts in it (usually `Rows`). */
 export function Card({ id, title, count, action, className, children }: CardProps) {
   return (
-    <section
-      className={className === undefined ? 'split-card' : `split-card ${className}`}
-      aria-labelledby={id}
-    >
-      <div className="split-card__head">
-        <h2 id={id} className="split-card__title">
-          {title}
-          {count === undefined ? null : (
-            <>
-              {' '}
-              <span className="split-card__count">· {count}</span>
-            </>
-          )}
-        </h2>
-        {action}
+    <section className="card-section" aria-labelledby={id}>
+      <SectionLabel id={id} action={action}>
+        {title}
+        {count === undefined ? null : <> · {count}</>}
+      </SectionLabel>
+      <div className={className === undefined ? 'split-card' : `split-card ${className}`}>
+        {children}
       </div>
-      {children}
     </section>
   );
 }
@@ -95,15 +110,12 @@ export function AddRow({ label, Icon = PlusIcon, disabled, onClick }: AddRowProp
   );
 }
 
-/** A list of More-style rows under a mono eyebrow (board More). */
+/** A card of More-style rows under its name (board More). */
 export function RowGroup(props: { id: string; heading: string; children: ReactNode }) {
   return (
-    <section className="more__section" aria-labelledby={props.id}>
-      <h2 id={props.id} className="more__heading">
-        {props.heading}
-      </h2>
-      <ul className="more__list">{props.children}</ul>
-    </section>
+    <Card id={props.id} title={props.heading}>
+      <Rows>{props.children}</Rows>
+    </Card>
   );
 }
 

@@ -1,3 +1,4 @@
+import { SectionLabel } from '../../components/Card';
 import { Link } from '../../app/router';
 import { isOpenReceipt, refundOriginal, refundStatus, type ProjectionState } from '@balance/core';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
@@ -192,8 +193,8 @@ interface MoneyRowsProps {
 /** A titled list of members with an amount each: the payers or the shares (board ExpenseDetail). */
 export function MoneyRows({ title, lines, state, both, memberId }: MoneyRowsProps) {
   return (
-    <>
-      <h2 className="detail-head">{title}</h2>
+    <section className="card-section">
+      <SectionLabel>{title}</SectionLabel>
       <ul className="card__rows card detail-shares">
         {lines.map((line) => {
           const name = memberName(state, line.member_id);
@@ -208,7 +209,7 @@ export function MoneyRows({ title, lines, state, both, memberId }: MoneyRowsProp
           );
         })}
       </ul>
-    </>
+    </section>
   );
 }
 
@@ -217,8 +218,8 @@ export function RefundList({ refunds, today }: { refunds: Refunds; today: string
   const r = t.refunds;
   if (refunds === null || refunds.refunds.length === 0) return null;
   return (
-    <>
-      <h2 className="detail-head">{r.listTitle}</h2>
+    <section className="card-section">
+      <SectionLabel>{r.listTitle}</SectionLabel>
       <ul className="card__rows card detail-shares">
         {refunds.refunds.map((refund) => (
           <li key={refund.id} className="card__row">
@@ -232,7 +233,7 @@ export function RefundList({ refunds, today }: { refunds: Refunds; today: string
           </li>
         ))}
       </ul>
-    </>
+    </section>
   );
 }
 

@@ -102,15 +102,10 @@ a.shared-row:hover {
 .balances > * + * {
   margin-top: var(--space-5);
 }
-.balances > .balances__section {
+.balances > .card-section {
   margin-top: var(--space-6);
 }
-.balances__section {
-  display: grid;
-  gap: var(--space-2);
-}
-/* Section titles are labels: Maple Mono 13, muted. */
-.balances__section h2,
+/* Settle up's section titles: Maple Mono 13, muted. */
 .settle h2 {
   margin: 0;
   color: var(--color-text-muted);
@@ -355,7 +350,9 @@ a.shared-row:hover {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+}
+.balance-item + .balance-item .balance-row {
+  border-top: 1px solid var(--color-border);
 }
 .balance-row::before {
   content: counter(balance-row, decimal-leading-zero);

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react';
+import { SectionLabel } from '../../components/Card';
 import type { ProjectionState } from '@balance/core';
 import { MAX_ATTACHMENTS_PER_OWNER, type AttachmentAddedPayload } from '@balance/schema';
 import { useLiveQuery } from '../../db/live';
@@ -115,8 +116,8 @@ export function PhotoSection(props: Props) {
   const viewingIndex = items.findIndex((i) => i.photo.id === viewing);
   const removingItem = items.find((i) => i.photo.id === removing);
   return (
-    <section className="photos" aria-labelledby="photos-title">
-      <h2 id="photos-title">{a.section.title}</h2>
+    <section className="photos card-section" aria-labelledby="photos-title">
+      <SectionLabel id="photos-title">{a.section.title}</SectionLabel>
       {items.length === 0 && readOnly ? <p className="field__hint">{a.section.empty}</p> : null}
       {items.length > 0 || !readOnly ? (
         <ul className="photos__list">

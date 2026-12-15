@@ -4,33 +4,65 @@
  */
 .split-card {
   position: relative;
-  padding: 14px 16px 6px;
+  padding: 4px 16px 6px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
-.split-card__head {
+/* A card and its name above it (sweep sheet 01b). */
+.card-section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* A section's name above its rows: mono caps, muted. Controls such as "Preset ▾" sit at the right of its line. */
+.section-label {
+  margin: 20px 0 var(--space-2);
+  padding: 0 4px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.section-label__line {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: 10px;
+  min-height: 24px;
+  margin: 20px 0 var(--space-2);
+  padding-right: 4px;
 }
 
-.split-card__title {
+.section-label__line > .section-label {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  font-weight: 700;
 }
 
-.split-card__count {
+/* In a card's section the grid gap spaces it from the card. */
+.card-section > .section-label,
+.card-section > .section-label__line {
+  margin: 6px 0 0;
+}
+
+/* A card with nothing in it yet says so in one muted line. */
+.split-card__empty {
+  margin: 0;
+  padding: 10px 0 6px;
   color: var(--color-text-muted);
-  font-weight: 400;
+  font-size: var(--text-label);
+  line-height: 1.45;
 }
 
-/* "Preset ▾" on the head line (board AddExpenseMore). */
+/* The first row of a card has no line above it. */
+.split-card__rows:first-child > .split-line:first-child {
+  border-top: 0;
+}
+
+/* "Preset ▾" on the label line (board AddExpenseMore). */
 .split-card__preset {
   height: 28px;
   padding: 0 var(--space-3);
@@ -48,9 +80,10 @@
 }
 
 /* Equal / Shares / Exact: a full-width segmented row, the chosen one raised. */
+/* As much space above (to the card edge) as below (to the first row's line). */
 .split-card__methods {
   display: flex;
-  margin-bottom: 10px;
+  margin: 6px 0 10px;
   padding: 3px;
   border-radius: 17px;
   background: var(--color-sunken);

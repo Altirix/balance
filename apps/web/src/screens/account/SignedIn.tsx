@@ -70,7 +70,7 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
         </section>
       )}
       <section aria-labelledby="device-title" className="stack">
-        <h2 id="device-title" className="more__heading">
+        <h2 id="device-title" className="section-label">
           {t.common.addADevice}
         </h2>
         <AccountRows

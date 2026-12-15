@@ -85,7 +85,7 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
       </form>
 
       <section aria-labelledby="sign-in-title" className="stack">
-        <h2 id="sign-in-title" className="more__heading">
+        <h2 id="sign-in-title" className="section-label">
           {a.signIn.heading}
         </h2>
         <AccountRows
