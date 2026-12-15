@@ -54,7 +54,8 @@
   color: var(--color-text);
 }
 
-.theme-toggle__icon {
+.theme-toggle__icon,
+.landing-invite__svg {
   width: 18px;
   height: 18px;
   stroke-width: 1.8;
@@ -197,12 +198,18 @@
   letter-spacing: var(--tracking-tight);
 }
 
-.landing-groups__list {
-  margin: var(--space-6) 0 0;
-  padding: var(--space-1);
+/* The cards: the group list, How it works, the invite. */
+.landing-groups__list,
+.landing-how,
+.landing-invite {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
+}
+
+.landing-groups__list {
+  margin: var(--space-6) 0 0;
+  padding: var(--space-1);
   list-style: none;
 }
 
@@ -275,11 +282,13 @@
   font-weight: 700;
 }
 
-.landing-group__balance[data-direction='owes'] .landing-group__amount {
+.landing-group__balance[data-direction='owes'] .landing-group__amount,
+.landing-example__amount[data-direction='owes'] {
   color: var(--color-error);
 }
 
-.landing-group__balance[data-direction='owed'] .landing-group__amount {
+.landing-group__balance[data-direction='owed'] .landing-group__amount,
+.landing-example__amount[data-direction='owed'] {
   color: var(--color-success);
 }
 
@@ -363,9 +372,6 @@
 
 .landing-how {
   padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
 }
 
 .landing-how__title {
@@ -461,14 +467,6 @@
   font-weight: 700;
 }
 
-.landing-example__amount[data-direction='owed'] {
-  color: var(--color-success);
-}
-
-.landing-example__amount[data-direction='owes'] {
-  color: var(--color-error);
-}
-
 .landing-example__foot {
   margin: var(--space-3) 0 0;
   color: var(--color-accent-text);
@@ -539,19 +537,16 @@
   padding-top: var(--space-4);
 }
 
-/* Board LandingClosed: the title starts the page, and one card replaces the actions. */
 /* On the phone the title opens the page, right under the header pill (boards Landing, LandingClosed). */
 .landing-first:not(.landing-first--wide) .landing__title {
   margin-top: 0;
 }
 
+/* Board LandingClosed: one card replaces the actions. */
 .landing-invite {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
 }
 
 .landing-invite__icon {
@@ -564,12 +559,6 @@
   border-radius: 50%;
   background: var(--color-accent-tint);
   color: var(--color-accent-text);
-}
-
-.landing-invite__svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: 1.8;
 }
 
 .landing-invite__text {
