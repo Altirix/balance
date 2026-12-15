@@ -4,9 +4,12 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ComponentProps,
   type ReactNode,
   type RefObject,
 } from 'react';
+import { SectionLabel } from '../../components/Card';
+import { PhotosSheet } from '../../components/PhotosSheet';
 import type { ProjectionState } from '@balance/core';
 import { MAX_ATTACHMENTS_PER_OWNER, type AttachmentAddedPayload } from '@balance/schema';
 import { useLiveQuery } from '../../db/live';
@@ -25,7 +28,6 @@ import { AddRow, Card } from '../../components/Card';
 import { CameraIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { Notice } from '../expenses/fields';
-import { PhotoViewer } from './PhotoViewer';
 import { canFetch, photoItems, usePhotoFile, type Item } from './usePhotoFile';
 import '../../styles/attachments.css';
 
@@ -91,10 +93,8 @@ export function PhotoSection(props: Props) {
   const full = items.length >= MAX_ATTACHMENTS_PER_OWNER;
   const settlement = ownerType === 'settlement';
 
-  async function onFiles(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const files = [...(input.files ?? [])].slice(0, MAX_ATTACHMENTS_PER_OWNER - items.length);
-    input.value = '';
+  async function addFiles(picked: File[], replacing?: Item) {
+    const files = picked.slice(0, MAX_ATTACHMENTS_PER_OWNER - items.length + (replacing ? 1 : 0));
     if (files.length === 0) return;
     setProblem(null);
     setBusy(true);
@@ -102,6 +102,8 @@ export function PhotoSection(props: Props) {
       for (const file of files) {
         await addPhoto({ groupId, memberId, ownerType, ownerId }, file, { draft });
       }
+      // A retake keeps the new photo and drops the one it replaces.
+      if (replacing !== undefined) await removeItem(replacing);
     } catch (error) {
       setProblem(addFailureText(error));
     } finally {
@@ -125,8 +127,7 @@ export function PhotoSection(props: Props) {
     setBusy(true);
     setRemoveFailed(false);
     try {
-      const record = item.version === null ? null : { version: item.version };
-      await removePhoto({ groupId, memberId }, item.photo.id, record);
+      await removeItem(item);
       setRemoving(null);
       if (viewing === item.photo.id) setViewing(nextAfter(items, item.photo.id));
     } catch {
@@ -137,7 +138,13 @@ export function PhotoSection(props: Props) {
   }
 
   const viewingIndex = items.findIndex((i) => i.photo.id === viewing);
-  const removingItem = items.find((i) => i.photo.id === removing);
+  const viewingItem = items[viewingIndex];
+  const problemNotice =
+    problem === null ? null : (
+      <Notice tone="error" role="alert">
+        {problem}
+      </Notice>
+    );
   return (
     <section className="photos" aria-labelledby="photos-title">
       <h2 id="photos-title" className="photos__title">
@@ -153,12 +160,7 @@ export function PhotoSection(props: Props) {
               n={index + 1}
               total={items.length}
               settlement={settlement}
-              readOnly={readOnly}
               onOpen={() => setViewing(item.photo.id)}
-              onRemove={() => {
-                setRemoveFailed(false);
-                setRemoving(item.photo.id);
-              }}
             />
           ))}
         </ul>
@@ -176,64 +178,81 @@ export function PhotoSection(props: Props) {
       {items.some((i) => i.notice === 'instance_full') ? (
         <Notice role="status">{a.notice.instanceFull}</Notice>
       ) : null}
-      {problem !== null ? (
-        <Notice tone="error" role="alert">
-          {problem}
-        </Notice>
-      ) : null}
       {problemNotice}
 
       {readOnly ? <DemoRefusal reason={t.demo.refused.photos} /> : null}
       {readOnly ? null : (
-        <AddControls
-          off={full || busy}
-          full={full}
-          pick={pick}
-          camera={camera}
-          onFiles={(e) => void onFiles(e)}
-        />
+        <AddControls off={full || busy} full={full} pick={pick} camera={camera} onFiles={onFiles} />
       )}
 
-      {removingItem !== undefined ? (
-        <RemoveConfirm
-          settlement={settlement}
-          failed={removeFailed}
-          busy={busy}
-          onYes={() => void confirmRemove(removingItem)}
-          onNo={() => setRemoving(null)}
-        />
-      ) : null}
-
-      {viewingIndex >= 0 ? (
-        <PhotoViewer
-          photos={items.map((i) => ({ photo: i.photo, canFetch: canFetch(i) }))}
+      {viewingItem === undefined ? null : (
+        <OpenPhotos
+          items={items}
           index={viewingIndex}
-          label={a.viewer.title}
-          onIndex={(i) => setViewing(items[i]?.photo.id ?? null)}
-          onClose={() => setViewing(null)}
+          confirming={removing === viewing}
+          confirm={
+            <RemoveConfirm
+              settlement={settlement}
+              failed={removeFailed}
+              busy={busy}
+              onYes={() => void confirmRemove(viewingItem)}
+              onNo={() => setRemoving(null)}
+            />
+          }
+          notice={problemNotice}
+          edit={
+            readOnly
+              ? undefined
+              : {
+                  busy,
+                  full,
+                  onRetake: (file) => void addFiles([file], viewingItem),
+                  onRemove: () => {
+                    setRemoveFailed(false);
+                    setRemoving(viewingItem.photo.id);
+                  },
+                  onAdd: (files) => void addFiles(files),
+                }
+          }
+          onView={(id) => {
+            setRemoving(null);
+            setViewing(id);
+          }}
         />
-      ) : null}
-    </Frame>
-  );
-}
-
-/** The Photos card, or a plain labelled group where a card row already holds the photos. */
-function Frame({ embedded, children }: { embedded: boolean; children: ReactNode }) {
-  if (!embedded) {
-    return (
-      <Card id="photos-title" title={a.section.title} className="photos">
-        {children}
-      </Card>
-    );
-  }
-  return (
-    <section className="photos photos--embedded" aria-label={a.section.title}>
-      {children}
+      )}
     </section>
   );
 }
 
-/** Add a photo, Take a photo on touch devices, the limit note, and the hidden file inputs. */
+/** The Photos sheet on one photo of the row; `onView(null)` closes it. */
+function OpenPhotos(props: {
+  items: readonly Item[];
+  index: number;
+  /** True while "Remove this photo?" shows in place of the buttons. */
+  confirming: boolean;
+  confirm: ReactNode;
+  notice: ReactNode;
+  edit: ComponentProps<typeof PhotosSheet>['edit'];
+  onView: (id: string | null) => void;
+}) {
+  const item = props.items[props.index];
+  if (item === undefined) return null;
+  return (
+    <PhotosSheet
+      count={props.items.length}
+      index={props.index}
+      onIndex={(i) => props.onView(props.items[i]?.photo.id ?? null)}
+      confirm={props.confirming ? props.confirm : undefined}
+      notice={props.notice}
+      edit={props.edit}
+      onClose={() => props.onView(null)}
+    >
+      <PhotoPage key={item.photo.id} item={item} />
+    </PhotosSheet>
+  );
+}
+
+/** "Take a photo" on touch devices, the limit note, and the hidden file inputs. */
 function AddControls(props: {
   off: boolean;
   full: boolean;
@@ -348,17 +367,16 @@ interface CardProps {
   n: number;
   total: number;
   settlement: boolean;
-  readOnly: boolean;
   onOpen: () => void;
-  onRemove: () => void;
 }
 
-/** One 72px thumbnail with a remove icon button and a small status dot. */
-function PhotoCard({ item, n, total, settlement, readOnly, onOpen, onRemove }: CardProps) {
+/** One 72px thumbnail with a small status dot. It opens the Photos sheet. */
+function PhotoCard({ item, n, total, settlement, onOpen }: CardProps) {
   const { file } = usePhotoFile(item.photo, canFetch(item));
   const { local } = item;
+  // A sent photo is like one from another device: no dot (board ExpenseDetailPhotos).
   const stateText =
-    local === null || local === 'remote'
+    local === null || local === 'remote' || local === 'uploaded'
       ? null
       : local === 'draft' && settlement
         ? a.states.draftSettlement
@@ -388,24 +406,32 @@ function PhotoCard({ item, n, total, settlement, readOnly, onOpen, onRemove }: C
           <span className="photos__state">{stateText}</span>
         </span>
       ) : null}
-      {readOnly ? null : (
-        <button
-          type="button"
-          className="photos__remove"
-          aria-label={a.removeN(n)}
-          onClick={onRemove}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <path
-              d="M4 4l8 8M12 4l-8 8"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-      )}
     </li>
   );
+}
+
+/** The photo after the one that goes, or the one before it when it was last; null when none. */
+function nextAfter(items: readonly Item[], id: string): string | null {
+  const index = items.findIndex((i) => i.photo.id === id);
+  return (items[index + 1] ?? items[index - 1])?.photo.id ?? null;
+}
+
+/** One page of the Photos sheet: the full photo, or why it does not show. */
+function PhotoPage({ item }: { item: Item }) {
+  const { file, retry } = usePhotoFile(item.photo, canFetch(item));
+  const { width, height } = item.photo.data;
+  if (file.status === 'ready') {
+    return <img src={file.url} {...{ width, height }} alt={a.viewer.alt} />;
+  }
+  if (file.status === 'error') {
+    return (
+      <div className="stack">
+        <p role="alert">{a.viewer.loadFailed}</p>
+        <button type="button" className="button button--secondary" onClick={retry}>
+          {a.viewer.retryLoad}
+        </button>
+      </div>
+    );
+  }
+  return <p role="status">{file.status === 'loading' ? a.viewer.loading : a.viewer.unavailable}</p>;
 }
