@@ -328,17 +328,18 @@
   color: var(--color-accent-strong);
 }
 
-/* A row whose value is a choice ("Period · All ▾"): a native select over the row picks. */
-.select-row {
+/* A row whose value is a pick ("Period · All ▾", "File · Choose a CSV ›"): a native select or
+   file input lies unseen over the row. */
+.pick-row {
   position: relative;
 }
 
-.select-row__value {
+.pick-row__value {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 
-.select-row__select {
+.pick-row__input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -346,7 +347,7 @@
   cursor: pointer;
 }
 
-.select-row:has(.select-row__select:focus-visible) {
+.pick-row:has(.pick-row__input:focus-visible) {
   border-radius: 8px;
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -372,23 +373,4 @@
 .open-row[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
-}
-
-/* The file row: the native file input over the row picks the file. */
-.file-row {
-  position: relative;
-}
-
-.file-row__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.file-row:has(.file-row__input:focus-visible) {
-  border-radius: 8px;
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }

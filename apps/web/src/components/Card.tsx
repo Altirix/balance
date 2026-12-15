@@ -168,8 +168,6 @@ export function ActionRow({ End = ChevronRightIcon, name, onClick, ...text }: Ac
 }
 
 interface OpenRowProps {
-  /** Unique on the page: names the row's label and second line. */
-  id: string;
   label: ReactNode;
   sub?: ReactNode;
   /** A link to this path; without it the row is a button. */
@@ -180,44 +178,35 @@ interface OpenRowProps {
 }
 
 /** A card row that opens something: the label, its second line and a ›. */
-export function OpenRow({ id, label, sub, to, onClick, disabled }: OpenRowProps) {
-  const aria = {
-    className: 'open-row',
-    'aria-labelledby': `${id}-label`,
-    'aria-describedby': sub === undefined ? undefined : `${id}-sub`,
-  };
+export function OpenRow({ label, sub, to, onClick, disabled }: OpenRowProps) {
   const body = (
     <>
       <span className="split-line__who">
-        <span id={`${id}-label`} className="split-line__name">
-          {label}
-        </span>
-        {sub === undefined ? null : (
-          <span id={`${id}-sub`} className="split-line__sub">
-            {sub}
-          </span>
-        )}
+        <span className="split-line__name">{label}</span>
+        {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
       </span>
       <ChevronRightIcon className="icon more__row-chevron" />
     </>
   );
-  return (
-    <li className="split-line">
-      {disabled === true ? (
-        <span {...aria} aria-disabled="true">
-          {body}
-        </span>
-      ) : to === undefined ? (
-        <button type="button" {...aria} onClick={onClick}>
-          {body}
-        </button>
-      ) : (
-        <Link to={to} {...aria}>
-          {body}
-        </Link>
-      )}
-    </li>
+  let row = (
+    <span className="open-row" aria-disabled="true">
+      {body}
+    </span>
   );
+  if (disabled !== true && to !== undefined) {
+    row = (
+      <Link className="open-row" to={to}>
+        {body}
+      </Link>
+    );
+  } else if (disabled !== true) {
+    row = (
+      <button type="button" className="open-row" onClick={onClick}>
+        {body}
+      </button>
+    );
+  }
+  return <li className="split-line">{row}</li>;
 }
 
 interface SelectRowProps<T extends string> {
@@ -238,14 +227,14 @@ export function SelectRow<T extends string>(props: SelectRowProps<T>) {
     <Row
       label={<label htmlFor={props.id}>{props.label}</label>}
       sub={props.sub}
-      className="select-row"
+      className="pick-row"
     >
-      <span className="select-row__value" aria-hidden="true">
+      <span className="pick-row__value" aria-hidden="true">
         {props.name(props.value)} ▾
       </span>
       <select
         id={props.id}
-        className="select-row__select"
+        className="pick-row__input"
         value={props.value}
         disabled={props.disabled}
         onChange={(e) => props.onChange(e.target.value as T)}

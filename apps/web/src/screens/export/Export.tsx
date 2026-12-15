@@ -156,13 +156,7 @@ export function Export() {
                 </Row>
               ))
             : null}
-          <OpenRow
-            id="export-open"
-            label={s.pdfOpen}
-            sub={s.pdfOpenSub}
-            to={printTo}
-            disabled={backwards}
-          />
+          <OpenRow label={s.pdfOpen} sub={s.pdfOpenSub} to={printTo} disabled={backwards} />
         </Rows>
       </Card>
       {backwards ? (

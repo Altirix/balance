@@ -108,14 +108,14 @@ export function FileStep({ runner, onLoaded }: Props) {
           <Row
             label={<label htmlFor="splitwise-file">{s.label}</label>}
             sub={s.limit(megabytes)}
-            className="file-row"
+            className="pick-row"
           >
-            <span className="select-row__value" aria-hidden="true">
+            <span className="pick-row__value" aria-hidden="true">
               {bytes?.name ?? s.choose} ›
             </span>
             <input
               id="splitwise-file"
-              className="file-row__input"
+              className="pick-row__input"
               type="file"
               accept={FILE_ACCEPT}
               disabled={busy}
@@ -131,7 +131,7 @@ export function FileStep({ runner, onLoaded }: Props) {
             disabled={busy}
             onChange={onChoice}
           />
-          <OpenRow id="import-how" label={s.howTitle} sub={s.howSub} onClick={() => setHow(true)} />
+          <OpenRow label={s.howTitle} sub={s.howSub} onClick={() => setHow(true)} />
         </Rows>
       </Card>
       <p className="notice notice--info">{s.settleUpNote}</p>
