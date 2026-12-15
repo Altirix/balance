@@ -118,8 +118,8 @@ function useSecondsLeft(until: number | null): number {
 
 /**
  * A QR code as one SVG path, with the standard 4-module quiet zone. Made on this device: the link
- * never goes to a QR service. Dark
- * modules on a light square, whatever the theme, so every camera can read it.
+ * never goes to a QR service. Dark modules on a light square, whatever the theme, so every camera
+ * can read it.
  */
 function QrCode({ value, label }: { value: string; label: string }) {
   const { size, path } = useMemo(() => {
