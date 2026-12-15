@@ -5,7 +5,7 @@ import { parseAmountText } from '../expenses/money-input';
 import type { ItemLineDraft, ItemsDraft } from '../expenses/split-draft';
 import { partsOf } from './combine';
 import type { CompareSession } from './compare';
-import { duplicateGroups } from './duplicates';
+import { copyRuns, type DuplicateGroup } from './duplicates';
 import { printedTotalGap, type ScanHandOff } from './hand-off';
 import { scanLineFields, type ReviewLine, type ReviewState } from './review';
 import { formTaxChecks } from './tax-checks';
@@ -34,7 +34,7 @@ export type LineFlag =
   /** A reader could not read the line clearly. */
   | { reason: 'unsure' }
   /** The line looks like a second copy of an earlier one (a long receipt read twice). */
-  | { reason: 'twice' }
+  | { reason: 'twice'; run: DuplicateGroup }
   /** The two readers read the line differently. */
   | { reason: 'differ'; reads: Record<Reader, ReadValue> }
   /** Only one reader found the line. */
@@ -89,7 +89,7 @@ export function scanFlags(
   receiptTotal: number | null,
 ): ScanFlags {
   const byKey = new Map(review.lines.map((l) => [l.key, l]));
-  const twice = new Set(duplicateGroups(review).flatMap((g) => g.copyKeys));
+  const twice = new Map(copyRuns(form, review).flatMap((g) => g.copyKeys.map((k) => [k, g])));
   const rows = new Map(compare?.result.rows.map((r) => [r.id, r]));
   const places = form.draft.split.items.lines.flatMap(partsOf);
   const lineOf = (id: string): ReviewLine | undefined => byKey.get(form.lineKeys[id] ?? '');
@@ -118,12 +118,13 @@ export function scanFlags(
 function placeFlags(
   line: ReviewLine | undefined,
   row: CompareRow | undefined,
-  twice: ReadonlySet<string>,
+  twice: ReadonlyMap<string, DuplicateGroup>,
   currency: string,
 ): LineFlag[] {
   const flags: LineFlag[] = [];
   if (line?.warnings.some((w) => UNSURE.has(w))) flags.push({ reason: 'unsure' });
-  if (line !== undefined && twice.has(line.key)) flags.push({ reason: 'twice' });
+  const run = line === undefined ? undefined : twice.get(line.key);
+  if (run !== undefined) flags.push({ reason: 'twice', run });
   if (row === undefined) return flags;
   const { device, server } = readsOf(row, currency);
   if (row.kind === 'different' && device !== null && server !== null) {

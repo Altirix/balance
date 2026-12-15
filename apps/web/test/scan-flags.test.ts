@@ -1,6 +1,8 @@
 import { MemberId, newId, type ScanDraft } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
+import type { ItemLineDraft } from '../src/features/expenses/split-draft';
 import { partsOf } from '../src/features/scan/combine';
+import { copyFacts, copyRuns, keepBoth, removeCopy } from '../src/features/scan/duplicates';
 import { attachRows, startSession, type CompareSession } from '../src/features/scan/compare';
 import {
   addGhost,
@@ -145,7 +147,7 @@ describe('flags of a reading in the form', () => {
     expect(scanFlags(form, review, compare, 915).lines).not.toHaveProperty('total');
   });
 
-  it('mark the second copy of a stretch read twice, also on a combined line', () => {
+  it('mark the second copy of a stretch read twice, and remove it or keep both', () => {
     const { review, form } = scanned(
       gbpDraft({
         items: [item('Tea', 250), item('Cake', 200), item('Tea', 250), item('Cake', 200)],
@@ -154,13 +156,34 @@ describe('flags of a reading in the form', () => {
       null,
     );
     const flags = scanFlags(form, review, null, 1040);
-    const [tea, cake] = form.draft.split.items.lines;
-    expect(partsOf(tea as (typeof form.draft.split.items.lines)[number])).toHaveLength(2);
-    expect(flagsOfLine(flags, tea as (typeof form.draft.split.items.lines)[number])).toEqual([
-      { reason: 'twice' },
+    const [tea, cake] = form.draft.split.items.lines as [ItemLineDraft, ItemLineDraft];
+    expect(partsOf(tea)).toHaveLength(2);
+    const [run] = copyRuns(form, review);
+    if (run === undefined) throw new Error('no copy found');
+    expect(flagsOfLine(flags, tea)).toEqual([{ reason: 'twice', run }]);
+    expect(flagsOfLine(flags, cake)).toEqual([{ reason: 'twice', run }]);
+
+    // What removing the copy changes, against the receipt's own figures.
+    expect(copyFacts(form, review, run, 1040)).toEqual({
+      itemsBefore: 4,
+      itemsAfter: 2,
+      totalBefore: 1040,
+      totalAfter: 590,
+      printedItems: null,
+      printedTotal: 1040,
+    });
+    expect(copyFacts(form, review, run, null)).toBeNull();
+    const removed = removeCopy(form, run);
+    expect(removed.draft.split.items.lines.map((l) => [l.name, l.price, l.quantity ?? 1])).toEqual([
+      ['Tea', '2.50', 1],
+      ['Cake', '2.00', 1],
     ]);
-    expect(flagsOfLine(flags, cake as (typeof form.draft.split.items.lines)[number])).toEqual([
-      { reason: 'twice' },
-    ]);
+    expect(Object.values(scanFlags(removed, review, null, 590).lines).flat()).toEqual([]);
+
+    // Keep both: the copy stays, unflagged, also after a reload.
+    const kept = keepBoth(form, run);
+    expect(kept.draft.split.items.lines).toEqual(form.draft.split.items.lines);
+    expect(copyRuns(kept, review)).toEqual([]);
+    expect(Object.values(scanFlags(kept, review, null, 1040).lines).flat()).toEqual([]);
   });
 });
