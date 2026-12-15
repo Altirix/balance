@@ -233,26 +233,32 @@ const StoredDraft = z.object({
   state: StoredReview,
   // A draft kept before Scan into Items has no form: the session makes it from the review.
   form: z.catch(z.optional(z.nullable(StoredForm)), undefined),
+  // Which step the scan was on: the review, or the expense form ("Use these items").
+  step: z.catch(z.enum(['review', 'form']), 'review'),
 });
+
+/** The kept draft of a group's scan, or undefined when there is none or it does not read. */
+function storedDraft(groupId: string) {
+  const raw = storedReviewDraft(groupId);
+  if (raw === null) return undefined;
+  try {
+    return StoredDraft.safeParse(JSON.parse(raw)).data;
+  } catch {
+    return undefined;
+  }
+}
 
 /** The kept review of a group, or null when there is none or it is not of this version. */
 export function loadReviewDraft(groupId: string): ReviewState | null {
-  const raw = storedReviewDraft(groupId);
-  if (raw === null) return null;
-  try {
-    return StoredDraft.safeParse(JSON.parse(raw)).data?.state ?? null;
-  } catch {
-    return null;
-  }
+  return storedDraft(groupId)?.state ?? null;
 }
 
 /** The kept form draft of a group's scan, or null when there is none or it does not read. */
 export function loadScanForm(groupId: string): ScanHandOff | null {
-  const raw = storedReviewDraft(groupId);
-  if (raw === null) return null;
-  try {
-    return StoredDraft.safeParse(JSON.parse(raw)).data?.form ?? null;
-  } catch {
-    return null;
-  }
+  return storedDraft(groupId)?.form ?? null;
+}
+
+/** The step a group's kept scan was on, or null when none is kept. */
+export function loadScanStep(groupId: string): 'review' | 'form' | null {
+  return storedDraft(groupId)?.step ?? null;
 }

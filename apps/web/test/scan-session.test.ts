@@ -129,4 +129,22 @@ describe('scan session', () => {
     expect(session.get().form).toBeNull();
     expect(loadScanForm(GROUP)).toBeNull();
   });
+
+  it('opens the expense form on the reading, keeps that step on a reload, and ends on finish', () => {
+    const session = new ScanSession(envOf());
+    session.toForm();
+    expect(session.get().phase.kind).toBe('capture');
+    session.byHand();
+    session.toForm();
+    session.editDraft((d) => ({ ...d, title: 'Market' }));
+    const again = new ScanSession(envOf());
+    expect(again.get().phase.kind).toBe('form');
+    expect(again.get().form?.draft.title).toBe('Market');
+    again.backToReview();
+    expect(new ScanSession(envOf()).get().phase.kind).toBe('review');
+    again.toForm();
+    again.finish();
+    expect(again.get()).toMatchObject({ phase: { kind: 'capture' }, review: null, form: null });
+    expect(new ScanSession(envOf()).get().phase.kind).toBe('capture');
+  });
 });

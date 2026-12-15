@@ -1,5 +1,5 @@
 import type { CompareRow } from '@balance/core';
-import { newId, type ScanDraft } from '@balance/schema';
+import { newId, type ScanDraft, type ScanWarning } from '@balance/schema';
 import { amountToInputText } from '../expenses/format';
 import { parseAmountText } from '../expenses/money-input';
 import type { ItemLineDraft, ItemsDraft } from '../expenses/split-draft';
@@ -8,6 +8,7 @@ import type { CompareSession } from './compare';
 import { duplicateGroups } from './duplicates';
 import { printedTotalGap, type ScanHandOff } from './hand-off';
 import { scanLineFields, type ReviewLine, type ReviewState } from './review';
+import { formTaxChecks } from './tax-checks';
 
 /*
  * Why a line of a reading needs a look, in the form (Scan into Items, board ScanItemsFlags): each
@@ -37,7 +38,9 @@ export type LineFlag =
   /** The two readers read the line differently. */
   | { reason: 'differ'; reads: Record<Reader, ReadValue> }
   /** Only one reader found the line. */
-  | { reason: 'only'; reader: Reader; value: ReadValue };
+  | { reason: 'only'; reader: Reader; value: ReadValue }
+  /** The tax table does not add up, and moving the line to the group `code` fixes it. */
+  | { reason: 'tax'; code: string };
 
 export type FlagReason = LineFlag['reason'];
 
@@ -52,9 +55,11 @@ export interface GhostLine {
 }
 
 export interface ScanFlags {
-  /** By `ItemLineDraft.id` (of the place): the reasons, in the order above. */
+  /** By `ItemLineDraft.id` (of the place): the reasons of the line. */
   lines: Readonly<Record<string, readonly LineFlag[]>>;
   ghosts: readonly GhostLine[];
+  /** The tax table, item count and savings checks of the lines now (`formTaxChecks`). */
+  checks: readonly ScanWarning[];
 }
 
 /** Starts the `lineKeys` value of a line added from a ghost: it names the compare row. */
@@ -104,7 +109,11 @@ export function scanFlags(
   for (const [id, guess] of totalSuspects(form, places, lines, rowOf, receiptTotal)) {
     lines[id] = [{ reason: 'total', guess }, ...(lines[id] ?? [])];
   }
-  return { lines, ghosts: ghostsOf(form, compare, places, rowOf) };
+  const tax = formTaxChecks(form, review);
+  for (const [id, code] of Object.entries(tax.causes)) {
+    lines[id] = [...(lines[id] ?? []), { reason: 'tax', code }];
+  }
+  return { lines, ghosts: ghostsOf(form, compare, places, rowOf), checks: tax.checks };
 }
 
 /** The flags of one place, from its review line and its compare row. */
