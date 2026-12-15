@@ -72,6 +72,8 @@ export const categories = {
     newMeta: 'New · colour picked for you',
     colourOf: (name: string) => `${name}’s colour`,
     subName: 'Sub-category',
+    topLevel: 'Top level',
+    topLevelMeta: 'Tap to put it inside another',
     subPlaceholder: 'Optional, e.g. Takeaway',
     namePlaceholder: 'e.g. Day trips',
     search: 'Search',
@@ -104,6 +106,7 @@ export const categories = {
     save: 'Save budget',
   },
   /** Category field and its list of categories in a sheet. */
+  parentLocked: 'Has sub-categories, so it stays top level',
   picker: {
     /** Name of the field's button: "Category: Utilities › Electricity, change". */
     trigger: (legend: string, name: string) => `${legend}: ${name}, change`,

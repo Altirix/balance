@@ -268,7 +268,7 @@ describe('categories screen with sub-categories', () => {
     const p = c.pages;
     const ed = c.editor;
     const row = (name: string) => screen.getByRole('link', { name: new RegExp(`^${name}`) });
-    const parents = () => screen.getByRole('list', { name: ed.categories });
+    const parents = () => screen.getByRole('dialog');
     const builtIn = await screen.findByRole('list', { name: p.builtIn });
     expect(within(builtIn).getByText(p.subCount(6))).toBeInTheDocument();
 
@@ -328,12 +328,13 @@ describe('categories screen with sub-categories', () => {
     await userEvent.click(within(parents()).getByRole('button', { name: 'Pets' }));
     expect(screen.getByText(ed.colourOf('Pets'))).toBeInTheDocument();
 
-    // One of yours at the top level is renamed in place, with no category to pick.
+    // Pets has a sub-category: it stays at the top level.
     await router.navigate('/more/categories');
     await userEvent.click(await screen.findByRole('link', { name: /^Pets/ }));
     await userEvent.click(await screen.findByRole('link', { name: p.editLabel('Pets') }));
-    expect(await screen.findByLabelText(ed.category)).toHaveValue('Pets');
-    expect(screen.queryByRole('button', { name: new RegExp(ed.choose) })).toBeNull();
+    expect(await screen.findByLabelText(en.common.name)).toHaveValue('Pets');
+    expect(screen.getByRole('button', { name: /^Top level/ })).toBeDisabled();
+    expect(screen.getByText(c.parentLocked)).toBeVisible();
 
     // Vet opens its editor directly, and can move to another top-level parent, never under itself.
     await router.navigate('/more/categories');
@@ -350,11 +351,27 @@ describe('categories screen with sub-categories', () => {
     const moved = events.at(-1);
     expect(moved?.type === 'category.updated' && moved.payload.parent_id).toBe(UTILITIES);
 
-    // Back under Pets, then delete Pets: Vet leaves the lists with it.
+    // Promoted to the top level from the sheet's first row: it is saved with no parent.
     await router.navigate('/more/categories');
     await userEvent.click(await screen.findByRole('link', { name: /^Vet/ }));
     await userEvent.click(await screen.findByRole('button', { name: /colour$/ }));
+    await userEvent.click(within(parents()).getByRole('button', { name: ed.topLevel }));
+    expect(screen.getByLabelText(en.common.name)).toHaveValue('Vet');
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
+    await screen.findByText(c.saved('Vet'));
+    const promoted = (await outboxEvents()).at(-1);
+    expect(promoted?.type === 'category.updated' && promoted.payload).not.toHaveProperty(
+      'parent_id',
+    );
+
+    // Demoted back under Pets from its Top level line, then delete Pets: Vet leaves with it.
+    await router.navigate('/more/categories');
+    await userEvent.click(await screen.findByRole('link', { name: /^Vet/ }));
+    await userEvent.click(await screen.findByRole('link', { name: p.editLabel('Vet') }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Top level/ }));
+    expect(within(parents()).queryByRole('button', { name: ed.topLevel })).toBeNull();
     await userEvent.click(within(parents()).getByRole('button', { name: 'Pets' }));
+    expect(screen.getByLabelText(ed.subName)).toHaveValue('Vet');
     await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     await screen.findByText(c.saved('Vet'));
     await router.navigate('/more/categories');

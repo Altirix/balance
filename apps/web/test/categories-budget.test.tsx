@@ -113,8 +113,8 @@ describe('categories screen', () => {
     // Yours open their page, with Edit in the header (gap 102).
     await userEvent.click(within(list).getByRole('link', { name: /^Pets/ }));
     await userEvent.click(await screen.findByRole('link', { name: c.pages.editLabel('Pets') }));
-    await userEvent.clear(await screen.findByLabelText(e.category));
-    await userEvent.type(screen.getByLabelText(e.category), 'Animals');
+    await userEvent.clear(await screen.findByLabelText(en.common.name));
+    await userEvent.type(screen.getByLabelText(en.common.name), 'Animals');
     // The icon grid (board CategoryIcons): one radio per line icon, 32 in all (gap 100).
     const icons = screen.getByRole('radiogroup', { name: c.icon });
     expect(within(icons).getAllByRole('radio')).toHaveLength(32);

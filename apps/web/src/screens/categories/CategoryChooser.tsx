@@ -4,7 +4,7 @@ import { MAX_CATEGORY_NAME_LENGTH } from '@balance/schema';
 import { AddRow, Card, Rows } from '../../components/Card';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CategoryTile } from '../../components/CategoryTile';
-import { SearchIcon } from '../../components/icons';
+import { ChevronUpIcon, SearchIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { categoryNameProblem, type CategoryOption } from '../../features/categories';
 import { categoryVisual } from '../../features/categories/visual';
@@ -17,6 +17,8 @@ interface CategoryChooserProps {
   options: readonly CategoryOption[];
   /** Offers "Add new category" first, which asks for a name (card-reuse sheet 17). */
   allowNew: boolean;
+  /** Offers "Top level" first, which takes one of yours out of its parent. */
+  topLevel: boolean;
   returnRef: RefObject<HTMLButtonElement | null>;
   onPick: (categoryId: string) => void;
   onNew: (name: string) => void;
@@ -65,6 +67,9 @@ export function CategoryChooser(props: CategoryChooserProps) {
           <div className="cat-sheet__body">
             <Card id={`${uid}-list`} title={e.categories} count={props.options.length}>
               {props.allowNew ? <AddRow label={e.addNew} onClick={() => setNaming(true)} /> : null}
+              {props.topLevel ? (
+                <AddRow label={e.topLevel} Icon={ChevronUpIcon} onClick={() => props.onPick('')} />
+              ) : null}
               <Rows label={e.categories}>
                 {shown.map((o) => (
                   <li key={o.id}>

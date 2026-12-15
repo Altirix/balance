@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
-import type { CategoryRecord, ProjectionState } from '@balance/core';
+import { hasSubcategories, type CategoryRecord, type ProjectionState } from '@balance/core';
 import { CategoryId, MAX_CATEGORY_NAME_LENGTH, newId, normalizeLabel } from '@balance/schema';
 import { Rows } from '../../components/Card';
 import { CategoryTile } from '../../components/CategoryTile';
@@ -83,7 +83,9 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
   const pickRef = useRef<HTMLButtonElement>(null);
   const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
-  const ownTop = own !== null && own.data.parent_id === undefined;
+  const ownTop = own !== null && draft.parent === '';
+  // A category with sub-categories stays at the top level: one level only (I27).
+  const locked = own !== null && hasSubcategories(state, own.id);
   const problem = draftProblem(state, own, draft);
   const nameError = !attempted && draft.name === '' ? null : problem.name;
   const visual = iconVisual(state, ids, ownTop, draft);
@@ -109,21 +111,20 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
     <form className="cat-editor" onSubmit={(ev) => void save(ev)} noValidate>
       <div className="split-card cat-editor__card">
         <Rows>
-          {ownTop ? (
-            <NameLine visual={visual} label={c.editor.category} {...{ draft, change, nameError }} />
-          ) : (
-            <>
-              <PickLine
-                pickRef={pickRef}
-                state={state}
-                draft={draft}
-                topVisual={draftVisual(state, ids.top, '', draft.icon)}
-                missing={attempted && problem.choose}
-                onPick={() => setSheet('category')}
-              />
-              <NameLine label={c.editor.subName} {...{ draft, change, nameError }} />
-            </>
-          )}
+          <PickLine
+            pickRef={pickRef}
+            state={state}
+            draft={draft}
+            topVisual={draftVisual(state, ids.top, '', draft.icon)}
+            own={own === null ? null : { locked }}
+            missing={attempted && problem.choose}
+            onPick={() => setSheet('category')}
+          />
+          <NameLine
+            label={ownTop ? t.common.name : c.editor.subName}
+            placeholder={ownTop ? c.editor.namePlaceholder : c.editor.subPlaceholder}
+            {...{ draft, change, nameError }}
+          />
         </Rows>
       </div>
 
@@ -180,6 +181,7 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
           state={state}
           options={parentChoices(state, own?.id ?? null)}
           allowNew={own === null}
+          topLevel={own !== null && !ownTop}
           returnRef={pickRef}
           onClose={() => setSheet(null)}
           onPick={(parent) => {
@@ -312,6 +314,8 @@ function PickLine(props: {
   state: ProjectionState;
   draft: Draft;
   topVisual: CategoryVisual;
+  /** Editing one of yours: at the top level, the line moves it inside another, unless `locked`. */
+  own: { locked: boolean } | null;
   missing: boolean;
   onPick: () => void;
 }) {
@@ -321,15 +325,22 @@ function PickLine(props: {
   const [visual, title, meta] =
     parent !== ''
       ? [categoryVisual(props.state, parent), label, e.colourOf(label)]
-      : top !== ''
-        ? [props.topVisual, top, e.newMeta]
-        : [UNCHOSEN_VISUAL, e.choose, e.chooseHint];
+      : props.own !== null
+        ? [
+            props.topVisual,
+            e.topLevel,
+            props.own.locked ? t.categories.parentLocked : e.topLevelMeta,
+          ]
+        : top !== ''
+          ? [props.topVisual, top, e.newMeta]
+          : [UNCHOSEN_VISUAL, e.choose, e.chooseHint];
   return (
     <li className="split-line">
       <button
         ref={props.pickRef}
         type="button"
         className="cat-editor__pick"
+        disabled={props.own?.locked === true}
         aria-describedby={props.missing ? 'category-choose-error' : undefined}
         onClick={props.onPick}
       >
@@ -338,7 +349,7 @@ function PickLine(props: {
           <span className="cat-page__title">{title}</span>
           <span className="cat-page__meta">{meta}</span>
         </span>
-        <ChevronRightIcon className="cat-page__chevron" />
+        {props.own?.locked === true ? null : <ChevronRightIcon className="cat-page__chevron" />}
       </button>
       {props.missing ? (
         <span id="category-choose-error" className="field__error">
@@ -349,20 +360,18 @@ function PickLine(props: {
   );
 }
 
-/** A name typed in place: the sub-category, or one of yours at the top level (with its tile). */
+/** A name typed in place: the sub-category, or the name of one of yours at the top level. */
 function NameLine(props: {
   label: string;
-  visual?: CategoryVisual;
+  placeholder: string;
   draft: Draft;
   change: (patch: Partial<Draft>) => void;
   nameError: string | null;
 }) {
-  const e = t.categories.editor;
   const { nameError } = props;
   return (
     <>
       <li className="split-line details-card__row">
-        {props.visual === undefined ? null : <CategoryTile visual={props.visual} />}
         <label className="split-line__name" htmlFor="category-name">
           {props.label}
         </label>
@@ -370,7 +379,7 @@ function NameLine(props: {
           id="category-name"
           className="details-card__input"
           value={props.draft.name}
-          placeholder={props.visual === undefined ? e.subPlaceholder : e.namePlaceholder}
+          placeholder={props.placeholder}
           autoComplete="off"
           maxLength={MAX_CATEGORY_NAME_LENGTH}
           aria-invalid={nameError === null ? undefined : true}
