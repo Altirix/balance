@@ -338,6 +338,46 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     expect(await screen.findByRole('button', { name: p.detail.view })).toBeVisible();
   });
 
+  it('a reopened expense swipes through every kept place of a combined item', async () => {
+    const TEA_AGAIN: ItemPosition = { page: 0, box: { x0: 0.05, y0: 0.5, x1: 0.95, y1: 0.53 } };
+    const tea = { name: 'Tea', quantity: 1, unit_minor: 250, line_minor: 250 };
+    device.mockImplementation((input) => {
+      input.onPrepared?.(picture());
+      return Promise.resolve({
+        kind: 'done',
+        draft: gbpDraft({
+          items: [tea, { name: 'Cake', quantity: 1, unit_minor: 200, line_minor: 200 }, tea],
+          tax_minor: 0,
+          total_minor: 700,
+        }),
+        warnings: [],
+        info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
+        places: {
+          items: [TEA, CAKE, TEA_AGAIN],
+          placements: [{ page: 0, top: 0 }],
+          totalsEnd: { page: 0, y: 0.6 },
+        },
+      } satisfies StitchOutcome);
+    });
+    const router = await openReview();
+    const user = userEvent.setup();
+    await saveScannedAsItems('Shop', user);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
+    const event = (await outboxEvents()).find((e) => e.type === 'expense.created');
+    await act(() => router.navigate(`/expenses/${event?.entity_id}/edit`));
+    await user.click(await screen.findByRole('button', { name: new RegExp(en.sheets.items.open) }));
+    await user.click(await screen.findByRole('button', { name: en.sheets.items.editName('Tea') }));
+    const where = en.sheets.item.places;
+    expect(itemSheet().getByText(where.of(1, 2))).toBeVisible();
+    await waitFor(() =>
+      expect(within(sheetPeek() as HTMLElement).getByTestId('line-peek-canvas')).toBeVisible(),
+    );
+    await user.click(itemSheet().getByRole('button', { name: where.show(2, 2) }));
+    expect(itemSheet().getByText(where.of(2, 2))).toBeVisible();
+    // A saved line is not split from here: no "Not a Tea".
+    expect(itemSheet().queryByRole('button', { name: sc.places.notA('Tea') })).toBeNull();
+  });
+
   it('says when the pictures pass the limit of one expense, and saves without them', async () => {
     stitch.mockImplementation((input) => {
       input.photos.forEach((ph, i) => input.onPrepared?.(ph.id, picture(i)));

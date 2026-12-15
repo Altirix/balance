@@ -418,8 +418,6 @@ export const scan = {
     addFound: (name: string) => `Add ${name}`,
     // The places of an item on the receipt and joining lines (board ScanItemsCombine).
     places: {
-      of: (n: number, all: number) => `${n} of ${all} on the receipt · swipe`,
-      show: (n: number, all: number) => `Show place ${n} of ${all}`,
       notA: (name: string) => `Not a ${name}`,
       splitAll: (n: number) => `Split all ${n}`,
       combine: 'Combine with…',

@@ -146,6 +146,11 @@ export const sheets = {
     title: 'Item',
     name: 'Item name',
     peek: 'Where this line was read on the receipt',
+    // Several places of one item on the receipt (board ScanItemsCombine).
+    places: {
+      of: (n: number, all: number) => `${n} of ${all} on the receipt · swipe`,
+      show: (n: number, all: number) => `Show place ${n} of ${all}`,
+    },
     each: (quantity: number, each: string) => `${quantity} × ${each} each`,
     details: 'Details',
     quantity: 'Quantity',

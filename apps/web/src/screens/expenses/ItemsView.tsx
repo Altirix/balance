@@ -22,6 +22,7 @@ import {
 } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { ALL_TAX, AddExtra, ExtraRows, taxKey, type ExtraKey, type ExtraKind } from './ItemsExtras';
+import { StoredPlaces, type StoredSource } from '../receipt-pictures/StoredPictures';
 import { ItemSheet } from './ItemSheet';
 import { amountMessage, itemNameMessage } from './messages';
 import '../../styles/items-view.css';
@@ -43,6 +44,8 @@ interface ItemsViewProps {
   onDone: () => void;
   /** The cut-out of the receipt where a line was read (a scan's form), for its item sheet. */
   peekOf?: (line: ItemLineDraft) => ReactNode;
+  /** Where kept receipt pictures load from, for the places of a saved expense's lines. */
+  stored?: Omit<StoredSource, 'pictures'>;
 }
 
 /**
@@ -156,6 +159,7 @@ export default function ItemsView(props: ItemsViewProps) {
           currency={currency}
           taxGroups={items.taxGroups ?? []}
           peek={props.peekOf?.(openLine)}
+          places={props.peekOf === undefined ? storedPlaces(props, openLine) : undefined}
           onPatch={(patch) => patchLine(openLine.id, patch)}
           onDelete={() => {
             setOpenState(null);
@@ -166,6 +170,13 @@ export default function ItemsView(props: ItemsViewProps) {
       )}
     </section>
   );
+}
+
+/** The kept places of a saved line, when the expense kept receipt pictures. */
+function storedPlaces(props: ItemsViewProps, line: ItemLineDraft): ReactNode {
+  const pictures = props.items.receiptPictures;
+  if (props.stored === undefined || pictures === undefined) return undefined;
+  return <StoredPlaces source={{ ...props.stored, pictures }} line={line} />;
 }
 
 /**
