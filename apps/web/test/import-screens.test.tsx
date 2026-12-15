@@ -47,7 +47,9 @@ describe('entry points', () => {
   it('links from the export screen', async () => {
     await seedWorld();
     renderAt('/more/export');
-    const link = await screen.findByRole('link', { name: en.common.importFromAnotherApp });
+    const link = await screen.findByRole('link', {
+      name: new RegExp(`^${en.common.importFromAnotherApp}`),
+    });
     expect(link).toHaveAttribute('href', '/more/import');
   });
 

@@ -40,7 +40,7 @@ test('CSV download, then a JSON copy restores into a new group with the same bal
   expect(balancesCsv.text).toContain('Chloe');
 
   // The photos note is shown before the JSON download.
-  await expect(a.page.getByText(/^Photos are not in the file\./)).toBeVisible();
+  await expect(a.page.getByText('Photos stay out: only their details')).toBeVisible();
   const json = await download(a.page, 'Download full copy');
   expect(json.name).toMatch(/^flat-12-copy-\d{4}-\d{2}-\d{2}\.json$/);
   expect(json.text).not.toContain(link.token);

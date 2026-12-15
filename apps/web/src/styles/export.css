@@ -29,10 +29,23 @@
   width: 100%;
 }
 
-.export__custom {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* Export rows (card-reuse sheet 04): eyebrow groups and the print card. */
+.export-rows {
   gap: var(--space-3);
+}
+
+.export-rows p {
+  margin: 0;
+}
+
+/* From and To of a custom period: the day on the right of the row, like a value. */
+.export__date {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: right;
 }
 
 .export__facts {

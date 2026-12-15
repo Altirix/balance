@@ -29,7 +29,7 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
   ).toBeVisible();
   // The file step warns that the Settle Up format was not checked against a real export.
   await expect(a.page.getByText(/Settle Up format has not been checked/)).toBeVisible();
-  await a.page.getByLabel('File (CSV)').setInputFiles({
+  await a.page.getByLabel('File', { exact: true }).setInputFiles({
     name: 'transfers.csv',
     mimeType: 'text/csv',
     buffer,

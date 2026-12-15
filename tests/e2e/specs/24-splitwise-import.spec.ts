@@ -28,7 +28,7 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   await expect(
     a.page.getByRole('heading', { level: 1, name: 'Import from another app' }),
   ).toBeVisible();
-  await a.page.getByLabel('File (CSV)').setInputFiles({
+  await a.page.getByLabel('File', { exact: true }).setInputFiles({
     name: 'payments.csv',
     mimeType: 'text/csv',
     buffer,

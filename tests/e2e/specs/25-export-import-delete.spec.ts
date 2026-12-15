@@ -88,7 +88,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
 
   // Import a Splitwise file and undo it: the balances come back to the source balances.
   await a.page.getByRole('link', { name: 'Import from another app' }).click();
-  await a.page.getByLabel('File (CSV)').setInputFiles({
+  await a.page.getByLabel('File', { exact: true }).setInputFiles({
     name: 'payments.csv',
     mimeType: 'text/csv',
     buffer: await readFile(SPLITWISE),
