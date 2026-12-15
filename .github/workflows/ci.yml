@@ -69,6 +69,9 @@ jobs:
           pnpm --filter @balance/web exec vite build --sourcemap --outDir "$RUNNER_TEMP/web-map" --emptyOutDir
           pnpm --filter @balance/tools-ci chunk-sources --dir "$RUNNER_TEMP/web-map/assets"
 
+      - name: Install Chromium for the request audit
+        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
+
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
 
