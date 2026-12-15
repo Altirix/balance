@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import { matchPath, NavLink, Outlet, useElementAt, useLocation } from '../app/router';
+import { matchPath, NavLink, Outlet, useLocation } from '../app/router';
 import { useGroupSession } from '../group/session';
 import { useRecordTrail } from '../features/navigation/up';
 import { t } from '../i18n';
@@ -20,8 +20,9 @@ import { useWide } from '../features/layout/wide';
 import { panelOf } from '../features/layout/panels';
 import '../styles/desktop.css';
 
-// A screen opened as a panel on a wide window; loads only there.
-const DeskPanel = lazy(() => import('./DeskPanel'));
+// A screen opened as a panel on a wide window, with the screen it belongs to; loads only there.
+const loadDeskPanel = () => import('./DeskPanel');
+const DeskPanel = lazy(loadDeskPanel);
 
 /** Path of "Who are you", the one entry screen that belongs to a group. */
 const WHO_PATH = '/who';
@@ -64,6 +65,10 @@ export function AppShell({ withNav }: AppShellProps) {
   const sheet = withNav && isSheetPath(pathname) && panel === null;
   // The history trail that Back uses to tell "pop" from "replace" (features/navigation/up.ts).
   useRecordTrail();
+  // Fetch the panel code once the window is wide, so a panel opens without a blank frame.
+  useEffect(() => {
+    if (wideWindow) void loadDeskPanel();
+  }, [wideWindow]);
   const header = useHeaderSlotState();
   const side = useSideSlotState();
   // A wide window shows the desktop boards: the tabs in the header pill, a side column.
@@ -115,7 +120,20 @@ export function AppShell({ withNav }: AppShellProps) {
             ref={mainRef}
             tabIndex={-1}
           >
-            {wide ? <Desk panel={panel} side={side} /> : <Outlet />}
+            {!wide ? (
+              <Outlet />
+            ) : panel !== null ? (
+              <Suspense fallback={null}>
+                <DeskPanel panel={panel} side={side} />
+              </Suspense>
+            ) : (
+              <div className="app-desk">
+                <div className="app-desk__main">
+                  <Outlet />
+                </div>
+                <aside className="app-side" ref={side.setTarget} hidden={!side.claimed} />
+              </div>
+            )}
           </main>
           {withNav && !sheet && !wide ? <BottomNav /> : null}
         </div>
@@ -129,40 +147,6 @@ function shellClass(withNav: boolean, sheet: boolean, wide: boolean): string {
   if (!withNav) return 'app-shell app-shell--entry';
   if (sheet) return 'app-shell app-shell--sheet';
   return wide ? 'app-shell app-shell--wide' : 'app-shell';
-}
-
-/**
- * The main area of a wide window: the screen and the side column it fills, or, for a screen
- * opened as a panel, the screen it belongs to with the panel over it or beside it.
- */
-function Desk({
-  panel,
-  side,
-}: {
-  panel: ReturnType<typeof panelOf>;
-  side: ReturnType<typeof useSideSlotState>;
-}) {
-  const behind = useElementAt()(panel?.behind ?? '');
-  const look = panel?.look;
-  return (
-    <>
-      {look === 'modal' ? (
-        <Suspense fallback={null}>
-          <DeskPanel look="modal" />
-        </Suspense>
-      ) : null}
-      <div className="app-desk" inert={look === 'modal'}>
-        <div className="app-desk__main">{panel === null ? <Outlet /> : behind}</div>
-        {look === 'side' ? (
-          <Suspense fallback={null}>
-            <DeskPanel look="side" />
-          </Suspense>
-        ) : (
-          <aside className="app-side" ref={side.setTarget} hidden={!side.claimed} />
-        )}
-      </div>
-    </>
-  );
 }
 
 /**

@@ -1,15 +1,48 @@
 import { useEffect, useRef } from 'react';
-import { Outlet } from '../app/router';
-import type { PanelLook } from '../features/layout/panels';
-import { HeaderSlotProvider, InPanel, useHeaderSlotState } from './HeaderSlot';
+import { Outlet, useElementAt } from '../app/router';
+import type { PanelLook, panelOf } from '../features/layout/panels';
+import {
+  HeaderSlotProvider,
+  InPanel,
+  useHeaderSlotState,
+  type useSideSlotState,
+} from './HeaderSlot';
 import '../styles/desk-panel.css';
+
+/**
+ * The main area of a wide window when the screen opens as a panel: the screen it belongs to,
+ * with the panel over it (`modal`) or beside it in place of the side column (`side`).
+ */
+export default function DeskWithPanel({
+  panel,
+  side,
+}: {
+  panel: NonNullable<ReturnType<typeof panelOf>>;
+  side: ReturnType<typeof useSideSlotState>;
+}) {
+  const behind = useElementAt()(panel.behind);
+  const modal = panel.look === 'modal';
+  return (
+    <>
+      {modal ? <DeskPanel look="modal" /> : null}
+      <div className="app-desk" inert={modal}>
+        <div className="app-desk__main">{behind}</div>
+        {modal ? (
+          <aside className="app-side" ref={side.setTarget} hidden={!side.claimed} />
+        ) : (
+          <DeskPanel look="side" />
+        )}
+      </div>
+    </>
+  );
+}
 
 /**
  * A screen opened as a panel on a wide window (features/layout/panels.ts). The screen's bar goes
  * to the panel's own bar, where Back shows ×. A `modal` panel dims the page behind it: a click
  * there or Escape does what the screen's Back does, so a form keeps its own leave rules.
  */
-export default function DeskPanel({ look }: { look: PanelLook }) {
+function DeskPanel({ look }: { look: PanelLook }) {
   const bar = useHeaderSlotState();
   const panelRef = useRef<HTMLElement>(null);
   const close = () => panelRef.current?.querySelector<HTMLElement>('.screen-bar__back')?.click();
