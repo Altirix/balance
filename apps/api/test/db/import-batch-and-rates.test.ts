@@ -26,10 +26,6 @@ beforeEach(async () => {
   app = makeApp(t, limitsWith({}, { maxOpenBatchesPerGroup: 1 }));
 });
 
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
-});
-
 interface EventOptions {
   baseVersion?: number;
   batchId?: string | null;

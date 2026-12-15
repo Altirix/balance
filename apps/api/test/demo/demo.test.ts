@@ -48,7 +48,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   for (const s of scans.splice(0)) s.close();
-  await t.client.close();
 });
 
 function limitsWith(

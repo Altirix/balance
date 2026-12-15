@@ -1,15 +1,11 @@
-import { PGlite } from '@electric-sql/pglite';
 import { and, asc, eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/pglite';
 import { ClientEvent, newId } from '@balance/schema';
 import {
   appendEvents,
   createFoldingStateLoader,
   createGroupWithEvents,
-  dbSchema,
   events,
   hashGroupToken,
-  migrateConnection,
   newGroupToken,
   recurringBills,
   type Database,
@@ -20,18 +16,7 @@ import {
 import { upsertSnapshots } from '../src/rates/store';
 import { runTick, type TickDeps, type TickReport } from '../src/tick';
 
-/** Fresh in-memory PGlite database with the API migrations applied. */
-export interface TestDb {
-  client: PGlite;
-  db: Database;
-}
-
-export async function openTestDb(): Promise<TestDb> {
-  const client = new PGlite();
-  const db = drizzle(client, { schema: dbSchema });
-  await migrateConnection(client);
-  return { client, db };
-}
+export { openTestDb, type TestDb } from '@balance/api/testing';
 
 /** One member period. */
 export interface Period {

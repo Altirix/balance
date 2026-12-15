@@ -93,7 +93,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   for (const s of services.splice(0)) s.close();
-  if (!t.client.closed) await t.client.close();
 });
 
 describe('a server provider added through the registry', () => {

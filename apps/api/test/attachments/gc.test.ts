@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ClientEvent, newId } from '@balance/schema';
 import type { Hono } from 'hono';
@@ -22,10 +22,6 @@ beforeEach(async () => {
   t = await openTestDb();
   storage = createMemoryStorage();
   app = makeApp(t, PERMISSIVE_TEST_LIMITS, { storage });
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 async function upload(g: Group, bytes = f.webp(800, 600, Math.floor(Math.random() * 1000) * 2)) {

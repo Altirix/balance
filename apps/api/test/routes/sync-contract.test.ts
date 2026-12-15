@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { newId, PushRejectedResponse, PushResponse, type ClientEvent } from '@balance/schema';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import {
@@ -16,9 +16,6 @@ import { createGroup, limitsWith, makeApp, oneMember, pull, push } from '../secu
 let t: TestDb;
 beforeAll(async () => {
   t = await openTestDb();
-});
-afterAll(async () => {
-  await t.client.close();
 });
 
 /** A valid member event whose fields are changed after the schema check, as an old client could. */

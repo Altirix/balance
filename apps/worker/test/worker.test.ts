@@ -15,7 +15,6 @@ beforeEach(async () => {
 }, 60_000);
 
 afterEach(async () => {
-  await t.client.close();
   await rm(dir, { recursive: true, force: true });
 });
 

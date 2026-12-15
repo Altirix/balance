@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { budgetEntityId, project } from '@balance/core';
 import { ClientEvent, newId, StoredEvent } from '@balance/schema';
@@ -34,10 +34,6 @@ let loader: GroupStateLoader;
 beforeEach(async () => {
   t = await openTestDb();
   loader = createFoldingStateLoader();
-});
-
-afterEach(async () => {
-  await t.client.close();
 });
 
 const append = (groupId: string, batch: readonly ClientEvent[]) =>

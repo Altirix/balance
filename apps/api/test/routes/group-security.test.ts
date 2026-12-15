@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { GroupResponse, GroupSecurityResponse, newId } from '@balance/schema';
 import type { Hono } from 'hono';
@@ -29,10 +29,6 @@ let app: Hono;
 beforeEach(async () => {
   t = await openTestDb();
   app = makeApp(t, PERMISSIVE_TEST_LIMITS);
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 /** Credentials of one device: the group token and, when the group has a PIN, a grant. */

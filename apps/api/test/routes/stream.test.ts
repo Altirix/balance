@@ -140,7 +140,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await Promise.all(readers.splice(0).map((r) => r.cancel()));
   await hub.close();
-  await t.client.close();
 });
 
 describe('GET /v1/groups/:id/stream', () => {

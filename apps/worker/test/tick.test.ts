@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { newId, PullResponse } from '@balance/schema';
 import { createApp } from '@balance/api';
 import {
@@ -31,10 +31,6 @@ let t: TestDb;
 beforeEach(async () => {
   t = await openTestDb();
 }, 60_000);
-
-afterEach(async () => {
-  await t.client.close();
-});
 
 const dates = async (groupId: string) =>
   (await postedExpenses(t.db, groupId)).map((e) => e.payload.occurrence_date);

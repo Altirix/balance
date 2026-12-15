@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { project } from '@balance/core';
 import type { z } from 'zod/mini';
 import {
@@ -57,10 +57,6 @@ beforeEach(async () => {
       },
     },
   });
-});
-
-afterEach(async () => {
-  await t.client.close();
 });
 
 interface TestGroup {

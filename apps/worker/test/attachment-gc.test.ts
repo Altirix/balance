@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { newId } from '@balance/schema';
 import {
   attachmentObjects,
@@ -23,10 +23,6 @@ let t: TestDb;
 beforeEach(async () => {
   t = await openTestDb();
 }, 60_000);
-
-afterEach(async () => {
-  await t.client.close();
-});
 
 const NOW = new Date('2027-03-01T12:00:00Z');
 const HOUR = 3_600_000;

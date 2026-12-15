@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { asc } from 'drizzle-orm';
 import { fxRates, createFoldingStateLoader, silentLog } from '@balance/api/store';
 import { createFrankfurterProvider } from '../src/rates/frankfurter';
@@ -22,10 +22,6 @@ let t: TestDb;
 beforeEach(async () => {
   t = await openTestDb();
 }, 60_000);
-
-afterEach(async () => {
-  await t.client.close();
-});
 
 const PUBLISH = { hour: 16, minute: 30 };
 

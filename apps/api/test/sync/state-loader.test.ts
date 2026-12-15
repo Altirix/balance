@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { project } from '@balance/core';
 import { MAX_PUSH_EVENTS, type ClientEvent } from '@balance/schema';
 import {
@@ -15,10 +15,6 @@ let t: TestDb;
 
 beforeEach(async () => {
   t = await openTestDb();
-});
-
-afterEach(async () => {
-  await t.client.close();
 });
 
 const expense = (groupId: string): ClientEvent =>

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import {
   createFoldingStateLoader,
@@ -24,10 +24,6 @@ beforeEach(async () => {
   t = await openTestDb();
   lines = [];
 }, 60_000);
-
-afterEach(async () => {
-  await t.client.close();
-});
 
 function job() {
   return createDemoJob({ db: t.db, loader: createFoldingStateLoader(), limits, log });

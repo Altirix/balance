@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { newGroupToken } from '../../src/auth/token';
 import { openTestDb, type TestDb } from '../db/helpers';
 import { createGroup, createGroupRaw, limitsWith, makeApp, pull, socket } from './helpers';
@@ -6,9 +6,6 @@ import { createGroup, createGroupRaw, limitsWith, makeApp, pull, socket } from '
 let t: TestDb;
 beforeAll(async () => {
   t = await openTestDb();
-});
-afterAll(async () => {
-  await t.client.close();
 });
 
 const preflight = (app: ReturnType<typeof makeApp>, origin: string) =>

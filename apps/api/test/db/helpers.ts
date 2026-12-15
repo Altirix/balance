@@ -1,43 +1,13 @@
-import { PGlite } from '@electric-sql/pglite';
 import { eq, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/pglite';
 import { ClientEvent, newId } from '@balance/schema';
 import type { Database } from '../../src/db/client';
-import { dbSchema } from '../../src/db/client';
 import { createGroupWithEvents } from '../../src/db/event-store';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { notifyGroupChanged } from '../../src/db/head-notify';
-import { migrateConnection } from '../../src/db/migrate';
 import { groups } from '../../src/db/schema/index';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 
-/** Fresh in-memory PGlite database with all migrations applied. */
-export interface TestDb {
-  client: PGlite;
-  db: Database;
-}
-
-/**
- * The data folder of a migrated database, made once per test file. A new PGlite loads it far
- * faster than it can start empty and run every migration.
- */
-let migrated: Promise<File | Blob> | undefined;
-
-async function migratedDataDir(): Promise<File | Blob> {
-  const client = new PGlite();
-  await migrateConnection(client);
-  const dump = await client.dumpDataDir('none');
-  await client.close();
-  return dump;
-}
-
-/** Opens a new in-memory PGlite database with the drizzle-kit migrations applied. */
-export async function openTestDb(): Promise<TestDb> {
-  migrated ??= migratedDataDir();
-  const client = new PGlite({ loadDataDir: await migrated });
-  await client.waitReady;
-  return { client, db: drizzle(client, { schema: dbSchema }) };
-}
+export { openTestDb, type TestDb } from './test-db';
 
 /** Member ID of the creator that `seedGroup` adds; the default author of test events. */
 export const CREATOR = newId();

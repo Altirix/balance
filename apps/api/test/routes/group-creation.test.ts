@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { GROUP_CREATION_CLOSED_CODE, InstanceResponse } from '@balance/schema';
 import { groups } from '../../src/db/schema/index';
@@ -19,10 +19,6 @@ let t: TestDb;
 
 beforeEach(async () => {
   t = await openTestDb();
-});
-
-afterEach(async () => {
-  await t.client.close();
 });
 
 async function groupCount(): Promise<number> {

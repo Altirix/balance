@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ClientEvent, MAX_CUSTOM_CATEGORIES, newId } from '@balance/schema';
 import type { Hono } from 'hono';
@@ -15,10 +15,6 @@ beforeEach(async () => {
   t = await openTestDb();
   app = makeApp(t, PERMISSIVE_TEST_LIMITS);
   tick = 0;
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 function body(g: Group, entityId: string, baseVersion: number) {

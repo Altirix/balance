@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { appendEvents, SERVER_CALLER } from '../../src/db/event-store';
 import { eventStorageBytes } from '../../src/security/quota';
 import { safeErrorLabel } from '../../src/security/safe-error';
@@ -15,9 +15,6 @@ import {
 let t: TestDb;
 beforeAll(async () => {
   t = await openTestDb();
-});
-afterAll(async () => {
-  await t.client.close();
 });
 
 async function eventsTableBytes(): Promise<number> {

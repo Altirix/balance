@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { convertMinor } from '@balance/core';
 import { lockRunRate } from '../src/rates/table';
 import {
@@ -18,10 +18,6 @@ let t: TestDb;
 beforeEach(async () => {
   t = await openTestDb();
 }, 60_000);
-
-afterEach(async () => {
-  await t.client.close();
-});
 
 /** A GBP group: the bills below are in EUR (the pivot) or USD (a cross rate). */
 const gbpGroup = () => seedGroup(t.db, {}, undefined, 'GBP');
