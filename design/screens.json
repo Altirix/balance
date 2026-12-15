@@ -526,8 +526,8 @@
       "route": "/group/add",
       "state": "Assign items: the service charge sheet, split equally; discount and tip added",
       "boards": {
-        "light": "ScanItemsChargeFee",
-        "dark": "ScanItemsChargeFeeDark"
+        "light": "ScanItemsChargeService",
+        "dark": "ScanItemsChargeServiceDark"
       },
       "elements": [
         {
@@ -541,10 +541,6 @@
         {
           "role": "group",
           "name": "Split it"
-        },
-        {
-          "text": "Delivery fee",
-          "drift": "The board is a named fee; named fees come once the logic stores them."
         },
         {
           "role": "button",

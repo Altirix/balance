@@ -305,9 +305,9 @@ function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: strin
                 error={null}
                 onChange={onRate}
               />
+              <ServiceSplit {...props} />
             </Rows>
           </Card>
-          <ServiceSplit {...props} />
         </>
       ) : (
         <Card id={`${uid}-split`} title={c().splitIt}>
@@ -326,7 +326,10 @@ function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: strin
   );
 }
 
-/** "Split it": By item value | Equally | One person, then a row per person for One person. */
+/**
+ * The split rows in the Details card: By item value | Equally | One person, then a row per person
+ * for One person.
+ */
 function ServiceSplit(props: ChargeSheetProps) {
   const { items, members, meId } = props;
   const uid = useId();
@@ -336,40 +339,38 @@ function ServiceSplit(props: ChargeSheetProps) {
     props.onChange({ ...items, serviceSplit: chooseServiceMode(split, mode, fallback) });
   const payer = split.mode === 'member' ? split.member_id : null;
   return (
-    <Card id={`${uid}-split`} title={c().splitIt}>
-      <Rows>
-        <li className="charge-sheet__tabs">
-          <Segments
-            label={c().splitIt}
-            options={SERVICE_SPLIT_MODES}
-            value={split.mode}
-            name={(mode) => c().serviceModes[mode]}
-            onChange={choose}
-          />
-        </li>
-        {payer === null
-          ? null
-          : members.map((m) => (
-              <li key={m.id} className="split-line">
-                <label className="charge-sheet__tick charge-sheet__tick--person">
-                  <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
-                  <span className="split-line__name">{m.id === meId ? c().you : m.name}</span>
-                  <input
-                    type="radio"
-                    name={`${uid}-payer`}
-                    checked={m.id === payer}
-                    onChange={() =>
-                      props.onChange({ ...items, serviceSplit: chooseServiceMember(m.id) })
-                    }
-                  />
-                  <span className="charge-sheet__circle" aria-hidden="true">
-                    <CheckIcon className="icon" />
-                  </span>
-                </label>
-              </li>
-            ))}
-      </Rows>
-    </Card>
+    <>
+      <li className="charge-sheet__tabs">
+        <Segments
+          label={c().splitIt}
+          options={SERVICE_SPLIT_MODES}
+          value={split.mode}
+          name={(mode) => c().serviceModes[mode]}
+          onChange={choose}
+        />
+      </li>
+      {payer === null
+        ? null
+        : members.map((m) => (
+            <li key={m.id} className="split-line">
+              <label className="charge-sheet__tick charge-sheet__tick--person">
+                <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
+                <span className="split-line__name">{m.id === meId ? c().you : m.name}</span>
+                <input
+                  type="radio"
+                  name={`${uid}-payer`}
+                  checked={m.id === payer}
+                  onChange={() =>
+                    props.onChange({ ...items, serviceSplit: chooseServiceMember(m.id) })
+                  }
+                />
+                <span className="charge-sheet__circle" aria-hidden="true">
+                  <CheckIcon className="icon" />
+                </span>
+              </label>
+            </li>
+          ))}
+    </>
   );
 }
 
