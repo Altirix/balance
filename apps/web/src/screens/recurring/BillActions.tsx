@@ -101,7 +101,8 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
           title={r.confirmTitle}
           name={title}
           meta={formatAmount(bill.data.amount, bill.data.currency)}
-          body={r.confirmBody}
+          failed={t.common.changeNotSaved}
+          yesIcon={<TrashIcon className="icon" />}
           yes={r.confirmYes}
           closeLabel={t.common.keepIt}
           returnRef={deleteRef}
@@ -110,7 +111,9 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
             done(r.deleted(title));
           }}
           onClose={() => setSheet(null)}
-        />
+        >
+          <p>{r.confirmBody}</p>
+        </ConfirmSheet>
       ) : null}
     </Card>
   );

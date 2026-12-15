@@ -40,13 +40,16 @@ export function PresetActions({ ctx, preset }: PresetActionsProps) {
         <ConfirmSheet
           title={p.confirmTitle}
           name={name}
-          body={p.confirmBody}
+          failed={t.common.changeNotSaved}
+          yesIcon={<TrashIcon className="icon" />}
           yes={p.confirmYes}
           closeLabel={t.common.keepIt}
           returnRef={rowRef}
           onYes={remove}
           onClose={() => setConfirming(false)}
-        />
+        >
+          <p>{p.confirmBody}</p>
+        </ConfirmSheet>
       ) : null}
     </Card>
   );
