@@ -173,7 +173,7 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await expect(canvas).toBeHidden();
 
   // The viewer: the joined strips with the read lines outlined. A tap on a line opens its item.
-  await a.page.getByRole('button', { name: /^Photos/ }).click();
+  await a.page.getByRole('button', { name: /^See the photo/ }).click();
   const viewer = a.page.getByTestId('receipt-viewer');
   await viewer.getByRole('button', { name: 'Joined', exact: true }).click();
   await expect(viewer).toHaveAttribute('data-mode', 'joined');
