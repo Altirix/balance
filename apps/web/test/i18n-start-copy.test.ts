@@ -7,12 +7,13 @@ import { lazyCopy } from '../src/i18n/en.lazy';
  * The copy in i18n/en.lazy.ts loads with the first screen that loads on first use. A module of
  * the start page that reads it would find it missing. This walks the modules the start page can
  * run: every static import from main.tsx, and every dynamic import except the screens of the
- * route table (those wait for the copy, app/lazy.tsx) and parts loaded after `loadLazyCopy()`.
- * None of them may read a lazy namespace.
+ * route table (those wait for the copy, app/lazy.tsx) and imports loaded together with the copy
+ * (`Promise.all([import('./X'), loadLazyCopy()])`). None of them may read a lazy namespace.
  */
 
 const SRC = resolve(__dirname, '../src');
 const ROUTES = resolve(SRC, 'app/routes.tsx');
+const WITH_COPY = /Promise\.all\(\[\s*import\(\s*['"][^'"]+['"]\s*\),\s*loadLazyCopy\(\)\s*\]\)/g;
 
 function resolveImport(from: string, spec: string): string | null {
   if (!spec.startsWith('.')) return null;
@@ -23,16 +24,11 @@ function resolveImport(from: string, spec: string): string | null {
 
 /** The value imports of a module (type-only imports carry no code). */
 function importsOf(file: string, source: string): string[] {
-  const statics = [
-    ...source.matchAll(/^(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gms),
-  ].map((m) => m[1]);
-  // A part that waits for the copy first (`loadLazyCopy().then(() => import(…))`) may read it.
+  const statics = source.matchAll(
+    /^(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gms,
+  );
   const dynamics =
-    file === ROUTES
-      ? []
-      : [...source.matchAll(/(loadLazyCopy\(\)\s*\.then\(\(\) => )?import\(\s*['"]([^'"]+)['"]/g)]
-          .filter((m) => m[1] === undefined)
-          .map((m) => m[2]);
+    file === ROUTES ? [] : source.replace(WITH_COPY, '').matchAll(/import\(\s*['"]([^'"]+)['"]/g);
   return [...statics, ...dynamics]
     .map((spec) => resolveImport(file, spec ?? ''))
     .filter((f): f is string => f !== null && /\.tsx?$/.test(f));
