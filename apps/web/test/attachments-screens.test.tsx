@@ -170,18 +170,18 @@ describe('photos in the add expense form', () => {
 });
 
 describe('photos on the expense detail', () => {
-  it('adds a photo with a greyed "+" tile, last in the thumbnail row, and the actions on the expense come after', async () => {
+  it('adds a photo with the "Add a photo" row of the Photos card, under the thumbnails', async () => {
     const expenseId = await pendingExpense(g);
     upload.mockResolvedValue(undefined);
     renderAt(`/expenses/${expenseId}`);
 
-    // No photo yet: the row holds the tile alone, and there is no "Add photo" button elsewhere.
+    // No photo yet: the card holds the add row alone, and there is no other add button.
     const section = (await screen.findByRole('heading', { name: a.section.title })).closest(
       'section',
     ) as HTMLElement;
     const tile = within(section).getByRole('button', { name: a.section.add });
-    expect(tile).toHaveClass('photos__thumb', 'photos__add');
-    expect(tile).toHaveTextContent('+');
+    expect(tile).toHaveClass('add-row');
+    expect(within(section).queryByRole('list')).toBeNull();
     expect(within(section).getAllByRole('button', { name: a.section.add })).toHaveLength(1);
     const click = vi.spyOn(screen.getByTestId('photo-file-input'), 'click');
     await userEvent.click(tile);
@@ -194,15 +194,16 @@ describe('photos on the expense detail', () => {
       });
     }
     await screen.findByRole('button', { name: a.section.open(2, 2) });
-    const items = within(section).getAllByRole('listitem');
-    // Two thumbnails, then the tile last.
-    expect(within(items[2] as HTMLElement).getByRole('button', { name: a.section.add })).toBe(
-      within(section).getByRole('button', { name: a.section.add }),
-    );
-    // No × on the thumbnails: Remove sits in the Photos sheet and asks first.
-    expect(within(section).queryByRole('button', { name: a.removeN(1) })).toBeNull();
-    const sheet = await removeFromSheet(2, 2);
-    const dialog = within(sheet).getByRole('alertdialog', { name: a.confirm.title });
+    // Two thumbnails, then the add row after the list.
+    const list = within(section).getByRole('list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(list.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: a.removeN(1) })).toBeVisible();
+    expect(screen.getByRole('button', { name: a.removeN(2) })).toBeVisible();
+
+    // The x of photo 2 asks first.
+    await userEvent.click(screen.getByRole('button', { name: a.removeN(2) }));
+    const dialog = screen.getByRole('alertdialog', { name: a.confirm.title });
     await userEvent.click(within(dialog).getByRole('button', { name: a.confirm.no }));
     expect(within(sheet).getByRole('button', { name: a.viewer.retake(2) })).toBeVisible();
     await userEvent.keyboard('{Escape}');

@@ -13,7 +13,7 @@ export const attachments = {
   section: {
     title: 'Photos',
     add: 'Add a photo',
-    take: 'Take photo',
+    take: 'Take a photo',
     empty: 'No photos yet.',
     limit: (max: number) => `You can add up to ${max} photos. Remove one to add another.`,
     saveFailed: 'We could not keep this photo on this device. Try again.',
