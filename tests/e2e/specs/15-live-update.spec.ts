@@ -62,7 +62,10 @@ test('live update: an expense, a worker post, and a new link reach the other pho
     .poll(async () => (await serverLog(apiUrl, link)).some((e) => e.type === 'recurring.created'))
     .toBe(true);
   await openTab(a.page, 'Expenses');
-  expect(await runWorkerTick(`${today}T23:00:00.000Z`)).toMatchObject({ posted: 1, failures: [] });
+  expect(await runWorkerTick(`${today}T23:00:00.000Z`, link.groupId)).toMatchObject({
+    posted: 1,
+    failures: [],
+  });
   await expect(expenseRow(a.page, 'Rent')).toBeVisible({ timeout: LIVE_MS });
   await expect(expenseRow(b.page, 'Rent')).toBeVisible({ timeout: LIVE_MS });
 

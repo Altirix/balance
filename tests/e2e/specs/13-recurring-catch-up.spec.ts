@@ -128,7 +128,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   await expectOnServer(apiUrl, link, 'recurring.created');
 
   // The first tick posts the three missed runs.
-  const first1 = await runWorkerTick(noon(afterThree));
+  const first1 = await runWorkerTick(noon(afterThree), link.groupId);
   expect(first1).toMatchObject({ posted: 3, failures: [] });
 
   await syncByReload(a.page);
@@ -150,7 +150,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   await expect(activityEntry(a.page, 'Balance added Rent').first()).toBeVisible();
 
   // A second tick with the same clock adds nothing.
-  expect(await runWorkerTick(noon(afterThree))).toMatchObject({ posted: 0 });
+  expect(await runWorkerTick(noon(afterThree), link.groupId)).toMatchObject({ posted: 0 });
 
   // A pauses the bill. A later tick adds nothing, even though a run is due by then.
   await openTab(a.page, 'More');
@@ -159,7 +159,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   await a.page.getByRole('button', { name: 'Pause Rent' }).click();
   await expect(a.page.getByText('Rent is paused.')).toBeVisible();
   await expectOnServer(apiUrl, link, 'recurring.paused');
-  expect(await runWorkerTick(noon(addDays(missed, 1)))).toMatchObject({ posted: 0 });
+  expect(await runWorkerTick(noon(addDays(missed, 1)), link.groupId)).toMatchObject({ posted: 0 });
 
   // A resumes from the fourth run. The run in between was due while the bill was paused, so it
   // never posts. The tick one day after the fourth run posts that one run, once.
@@ -171,8 +171,8 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   await pickInSheet(a.page, 'Resume from', resumeFrom);
   await expectOnServer(apiUrl, link, 'recurring.resumed');
   const later = noon(addDays(resumeFrom, 1));
-  expect(await runWorkerTick(later)).toMatchObject({ posted: 1, failures: [] });
-  expect(await runWorkerTick(later)).toMatchObject({ posted: 0 });
+  expect(await runWorkerTick(later, link.groupId)).toMatchObject({ posted: 1, failures: [] });
+  expect(await runWorkerTick(later, link.groupId)).toMatchObject({ posted: 0 });
 
   await syncByReload(a.page);
   await syncByReload(b.page);

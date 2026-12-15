@@ -93,6 +93,20 @@ describe('recurring worker tick', () => {
     expect(report.failures).toEqual([]);
   }, 60_000);
 
+  it('posts only the bills of one group with the onlyGroup test hook', async () => {
+    const mine = await seedGroup(t.db);
+    const other = await seedGroup(t.db);
+    await createBill(t.db, mine, { anchor: '2027-01-15' });
+    await createBill(t.db, other, { anchor: '2027-01-15' });
+    const report = await tickAt(
+      { ...tickDeps(t.db), onlyGroup: mine.groupId },
+      '2027-01-15T12:00:00Z',
+    );
+    expect(report).toMatchObject({ bills: 1, posted: 1 });
+    expect(await dates(mine.groupId)).toEqual(['2027-01-15']);
+    expect(await dates(other.groupId)).toEqual([]);
+  });
+
   it('posts once with a double tick and with two workers at the same time', async () => {
     const g = await seedGroup(t.db);
     const billId = await createBill(t.db, g, { anchor: '2027-01-15' });

@@ -44,7 +44,8 @@ export interface ScanCall {
  * part of apps/api. It listens on 127.0.0.1 only, and the static server does not proxy it, so a
  * page under test cannot reach it.
  *
- *   POST /tick?now=2026-12-04T12:00:00Z   runs one recurring worker tick with that clock
+ *   POST /tick?now=2026-12-04T12:00:00Z&group=<id>   runs one recurring worker tick with that
+ *                 clock, for the bills of that group only (parallel tests share the database)
  *   POST /rates   body {"2026-12-04": {"GBP": "0.8571"}, ...}   stores provider rates (base EUR)
  *                 for those days in the rate table of the API, as the rate job of the worker
  *                 would. The rates route of the API then serves them.
@@ -60,7 +61,7 @@ export interface ScanCall {
  *   POST /demo/reset   replaces the demo group now: {"groupId": "...", "replaced": "..."}.
  */
 export async function startControlServer(
-  tick: (now: Date) => Promise<TickResult>,
+  tick: (now: Date, group: string) => Promise<TickResult>,
   seedRates?: (days: Record<string, Record<string, string>>) => Promise<number>,
   setScan?: (control: ScanControl) => void,
   scanCalls?: () => ScanCall[],
@@ -101,13 +102,14 @@ export async function startControlServer(
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         const route = routes.get(`${req.method} ${url.pathname}`);
         const now = new Date(url.searchParams.get('now') ?? '');
+        const group = url.searchParams.get('group') ?? '';
         const isTick = req.method === 'POST' && url.pathname === '/tick';
-        if (route === undefined && (!isTick || Number.isNaN(now.getTime()))) {
+        if (route === undefined && (!isTick || Number.isNaN(now.getTime()) || group === '')) {
           res.writeHead(400, { 'content-type': 'text/plain' });
-          res.end('POST /tick?now=<ISO time>');
+          res.end('POST /tick?now=<ISO time>&group=<group ID>');
           return;
         }
-        const answer = route === undefined ? await tick(now) : await route(req);
+        const answer = route === undefined ? await tick(now, group) : await route(req);
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify(answer));
       } catch {
