@@ -43,7 +43,7 @@ const ROW_GROUPS = [
       { step: 'delete', Icon: TrashIcon, label: t.common.deleteAccount, sub: a.remove.sub },
     ],
   },
-] as const satisfies readonly { rows: readonly { step: Step }[] }[];
+] as const;
 
 /** The account screen of a signed-in device (sheet 12): passkeys, devices, this account. */
 export function SignedIn({ onCode, onView }: SignedInProps) {
@@ -104,7 +104,7 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
                 {...row}
                 danger={step === 'delete'}
                 disabled={busy}
-                onClick={() => steps[step]()}
+                onClick={steps[step]}
               />
             </li>
           ))}

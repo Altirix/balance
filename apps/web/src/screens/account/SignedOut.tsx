@@ -60,26 +60,26 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
         </Card>
       )}
 
-      <form className="stack" onSubmit={create} noValidate>
-        <Card id="create-title" title={a.create.heading}>
-          <Rows>
-            <Row
-              className="details-card__row"
-              label={<label htmlFor="passkey-label">{a.create.label}</label>}
-              sub={a.create.labelHint}
-            >
-              <input
-                id="passkey-label"
-                className="details-card__input"
-                value={label}
-                maxLength={MAX_PASSKEY_LABEL_LENGTH}
-                autoComplete="off"
-                onChange={(e) => setLabel(e.target.value)}
-              />
-            </Row>
-          </Rows>
-        </Card>
+      <form className="member-card" onSubmit={create} noValidate aria-labelledby="create-title">
+        <h2 id="create-title">{a.create.heading}</h2>
         <p className="field__hint">{a.intro}</p>
+        <div className="field">
+          <label className="field__label" htmlFor="passkey-label">
+            {a.create.label}
+          </label>
+          <input
+            id="passkey-label"
+            className="input"
+            value={label}
+            maxLength={MAX_PASSKEY_LABEL_LENGTH}
+            autoComplete="off"
+            onChange={(e) => setLabel(e.target.value)}
+            aria-describedby="passkey-label-hint"
+          />
+          <p id="passkey-label-hint" className="field__hint">
+            {a.create.labelHint}
+          </p>
+        </div>
         <button type="submit" className="button" disabled={busy}>
           {a.create.submit}
         </button>
