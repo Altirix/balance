@@ -133,7 +133,13 @@ async function typeItem(page: Page, name: string, price: string): Promise<void> 
  */
 async function scannedByHand(page: Page): Promise<void> {
   await newExpense(page);
-  await scanFromForm(page);
+  // The form's own Scan pill: on a wide window the page under the Add expense panel has one too.
+  await page
+    .getByRole('link', {
+      name: 'Scan receipt',
+      description: 'Take a photo and we read the items for you.',
+    })
+    .click();
   await page.getByRole('button', { name: 'Enter the items by hand' }).click();
   const sheet = page.getByRole('dialog', { name: 'Item' });
   for (const [i, [name, price, quantity]] of (
@@ -217,7 +223,13 @@ async function expenseWithPhotos(page: Page): Promise<void> {
 /** Back into the scan: its draft is kept, so it opens where it was left. */
 async function reopenScan(page: Page): Promise<void> {
   await newExpense(page);
-  await scanFromForm(page);
+  // The form's own Scan pill: on a wide window the page under the Add expense panel has one too.
+  await page
+    .getByRole('link', {
+      name: 'Scan receipt',
+      description: 'Take a photo and we read the items for you.',
+    })
+    .click();
   await expect(
     page.getByRole('heading', { level: 1, name: /^(Scanned receipt|New expense)$/ }),
   ).toBeVisible();
