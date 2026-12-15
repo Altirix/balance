@@ -7,8 +7,8 @@
 .date-sheet__modes {
   display: flex;
   gap: var(--space-0-5);
-  padding: 3px;
-  border-radius: 17px;
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
   background: var(--color-sunken);
 }
 
@@ -16,7 +16,7 @@
   flex: 1;
   min-height: 36px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
@@ -122,7 +122,7 @@
 }
 
 .date-sheet__day[aria-pressed='true'] {
-  border-radius: 19px;
+  border-radius: var(--radius-pill);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font-weight: 700;
@@ -157,7 +157,7 @@
 
 /* Today on the form's sheet: a ring until it is picked (board AddExpenseDate). */
 .date-sheet__day--today[aria-pressed='false'] {
-  border-radius: 19px;
+  border-radius: var(--radius-pill);
   box-shadow: inset 0 0 0 1.5px var(--color-primary);
 }
 

@@ -2,12 +2,26 @@
  * The Items tab of the split card (boards AddExpenseItemsNew, EditExpenseItems): the empty text,
  * "+ Add item" and "Scan the receipt", or what each person had and "Open items".
  */
+.items-card__empty {
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.split-line__amount {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
 .items-card__open {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  padding: 8px 0 10px;
+  padding: var(--space-2) 0 var(--space-3);
   border: 0;
   border-top: 1px solid var(--color-border);
   background: transparent;

@@ -11,36 +11,7 @@
 
 /* The problem row under the payer rows: ! and label, then names or the amount in the amounts' column. */
 .payers-card__problem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  margin: 0;
-  border-top: 1px solid var(--color-border);
-  color: var(--color-error);
-  font-size: var(--text-body);
-}
-
-.payers-card__problem .icon {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-
-.payers-card__problem-names {
-  margin-left: auto;
-  text-align: right;
-}
-
-/* As wide as the amount boxes, then the × column's width. */
-.payers-card__problem-money {
-  width: 96px;
-  margin-left: auto;
-  margin-right: 34px;
-  padding-right: 10px;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  text-align: right;
+  margin: var(--space-2) 0 0;
 }
 
 /* The one payer (G122): name, the whole amount and a ▾; a native select over the row picks. */
@@ -62,7 +33,7 @@
 .payer-one__caret {
   margin-left: -4px;
   color: var(--color-text-muted);
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 
 .payer-one__select {

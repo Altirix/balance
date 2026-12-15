@@ -44,12 +44,12 @@
   width: 40px;
   height: 4px;
   margin: 0 auto var(--space-3);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--color-token-dashed);
 }
 
 .sheet--tall .sheet__grab {
-  margin: 10px auto 0;
+  margin: var(--space-3) auto 0;
   background: var(--color-border-strong);
 }
 
@@ -60,14 +60,14 @@
 
 .sheet--tall .sheet__head {
   gap: var(--space-2);
-  padding: 6px 12px 0 24px;
+  padding: var(--space-2) var(--space-3) 0 var(--space-6);
 }
 
 .sheet__title {
   flex: 1;
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 18px;
+  font-size: var(--text-title);
   font-weight: 400;
 }
 
@@ -101,7 +101,7 @@
   }
 
   .sheet {
-    border-radius: 28px;
+    border-radius: var(--radius-pill);
   }
 
   .sheet--tall {

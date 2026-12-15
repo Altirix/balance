@@ -15,10 +15,10 @@
 
 .preset-menu__title {
   margin: 0;
-  padding: 8px 14px 6px;
+  padding: var(--space-2) var(--space-4) var(--space-2);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
@@ -33,7 +33,7 @@
   grid-template-columns: 1fr auto;
   column-gap: var(--space-2);
   align-items: center;
-  padding: 9px 14px;
+  padding: var(--space-2) var(--space-4);
   border: 0;
   border-top: 1px solid var(--color-border);
   background: none;
@@ -54,7 +54,7 @@
   grid-column: 1;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--text-2xs);
 }
 
 .preset-menu__tick {
@@ -65,14 +65,14 @@
 
 .preset-menu__status {
   margin: 0;
-  padding: 6px 14px;
+  padding: var(--space-2) var(--space-4);
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
 
 .preset-menu__save-link {
   width: 100%;
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   border: 0;
   border-top: 1px solid var(--color-border);
   background: none;
@@ -88,5 +88,5 @@
 }
 
 .preset-menu__save {
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
 }
