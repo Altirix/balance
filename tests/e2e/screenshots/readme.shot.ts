@@ -125,7 +125,7 @@ async function fillExpense(page: Page, e: Expense): Promise<void> {
   await pickCurrency(page, e.currency ?? 'EUR');
   await page.getByLabel('Amount', { exact: true }).fill(e.amount);
   await page.getByLabel('Description').fill(e.title);
-  await page.getByLabel('Paid by').selectOption({ label: e.paidBy });
+  await page.getByLabel('Paid by', { exact: true }).selectOption({ label: e.paidBy });
   await pickFormDate(page, e.day);
   await pickCategory(page, e.category);
   // The split card on the form (boards AddExpense, AddExpenseShares).
@@ -433,11 +433,11 @@ test('README screenshots', async ({ browser }) => {
     sub?: string;
     first: string;
   }[] = [
-    { title: 'Rent', amount: '1050.00', every: 'Every month', category: 'Rent', first: nextMonth },
+    { title: 'Rent', amount: '1050.00', every: 'Month', category: 'Rent', first: nextMonth },
     {
       title: 'Internet',
       amount: '39.90',
-      every: 'Every month',
+      every: 'Month',
       category: 'Utilities',
       sub: 'Internet',
       first: addDays(nextMonth, 4),
@@ -445,7 +445,7 @@ test('README screenshots', async ({ browser }) => {
     {
       title: 'Cleaner',
       amount: '30.00',
-      every: 'Every week',
+      every: 'Week',
       category: 'Household',
       first: addDays(end, 3),
     },
@@ -453,13 +453,13 @@ test('README screenshots', async ({ browser }) => {
   await openTab(flat.page, 'More');
   await flat.page.getByRole('link', { name: 'Recurring bills' }).click();
   for (const bill of bills) {
-    await flat.page.getByRole('link', { name: 'New recurring bill' }).click();
+    await flat.page.getByRole('button', { name: 'New recurring bill' }).click();
     await flat.page.getByLabel('Amount', { exact: true }).fill(bill.amount);
     await flat.page.getByLabel('Description').fill(bill.title);
-    await flat.page.getByRole('radio', { name: bill.every, exact: true }).check();
+    await flat.page.getByRole('tab', { name: bill.every, exact: true }).click();
     if (bill.sub !== undefined) await pickSubcategory(flat.page, bill.category, bill.sub);
     else await pickCategory(flat.page, bill.category);
-    await flat.page.getByLabel('First date').fill(bill.first);
+    await pickFormDate(flat.page, bill.first, 'First date');
     await flat.page.getByRole('button', { name: 'Save recurring bill' }).click();
     await expect(flat.page.getByText(`The recurring bill ${bill.title} was saved.`)).toBeVisible();
   }
