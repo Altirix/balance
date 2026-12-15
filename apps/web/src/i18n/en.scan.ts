@@ -305,13 +305,6 @@ export const scan = {
     adjustmentName: 'Adjustment',
     taxIncluded: 'Prices include tax',
     totalsHeading: 'What the receipt adds up to',
-    total: 'Total on the receipt',
-    mismatchHigher: (diff: string) => `The receipt total is ${diff} more than the lines.`,
-    mismatchLower: (diff: string) => `The receipt total is ${diff} less than the lines.`,
-    fixAdjustment: 'Add an adjustment line',
-    fixAdjustmentHint: 'One line with the difference. You assign it like any item.',
-    fixUseSum: 'Use the sum of the lines',
-    fixUseSumHint: 'Trust the lines. The printed total is set to their sum.',
     titleHint: 'For example: Dinner at Luigi',
     keepPhoto: 'Keep the photos with the expense',
     keepPhotoHint:
@@ -423,6 +416,35 @@ export const scan = {
     },
     add: 'Add',
     addFound: (name: string) => `Add ${name}`,
+    // The places of an item on the receipt and joining lines (board ScanItemsCombine).
+    places: {
+      of: (n: number, all: number) => `${n} of ${all} on the receipt · swipe`,
+      show: (n: number, all: number) => `Show place ${n} of ${all}`,
+      notA: (name: string) => `Not a ${name}`,
+      splitAll: (n: number) => `Split all ${n}`,
+      combine: 'Combine with…',
+      combineWith: (name: string, price: string) => `Combine with ${name}, ${price}`,
+    },
+    // The red total card over Use these items (board ScanItemsFlags).
+    totalCheck: {
+      head: (items: string, printed: string) => `Items ${items} · receipt total ${printed}`,
+      less: (diff: string) => `${diff} less than the receipt.`,
+      more: (diff: string) => `${diff} more than the receipt.`,
+      suspect: 'Check the line in red.',
+      addLine: (diff: string) => `Add an adjustment line of ${diff}`,
+      useSum: 'Use the sum of the lines',
+    },
+    // A stretch of the receipt read twice: what removing the copy changes.
+    twice: {
+      title: 'Read twice?',
+      now: 'Now',
+      without: 'Without the copy',
+      printed: 'On the receipt',
+      figures: (items: number, total: string) =>
+        `${items === 1 ? '1 item' : `${items} items`} · ${total}`,
+      remove: 'Remove the copy',
+      keep: 'Keep both',
+    },
     // What each reader found (board ScanItemsReads).
     reads: 'What each reader found',
     readerDevice: 'On-device OCR',

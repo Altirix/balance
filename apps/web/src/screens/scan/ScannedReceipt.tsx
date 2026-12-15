@@ -31,8 +31,11 @@ interface ScannedReceiptProps {
   receipt: ReactNode;
   /** What to check before using the items: notes of the readers, the total check. */
   checks?: ReactNode;
-  /** Where a line was read on the photos (a peek), or null. */
-  peekOf: (line: ItemLineDraft) => ReactNode;
+  /** The red total card, in the footer in place of its summary line (board ScanItemsFlags). */
+  totalCheck?: ReactNode;
+  /** The places of a line in its sheet (cut-outs, "Not a X"), and "Combine with…" rows. */
+  placesOf: (line: ItemLineDraft) => ReactNode;
+  combineOf: (line: ItemLineDraft) => ReactNode;
   /** Why each line needs a look, as pills under its name. */
   flagsOf: (line: ItemLineDraft) => readonly LineFlag[];
   /** The lines only one reader found, shown after the line `afterId` (null: at the top). */
@@ -53,20 +56,23 @@ function UseFooter(props: {
   items: number;
   printed: number | null;
   currency: string;
+  totalCheck?: ReactNode;
   onUse: () => void;
 }) {
   const s = t.scan.scanned;
   return (
     <div className="form-actions">
-      <p role="status" className="form-actions__summary">
-        {s.footer} <strong>{formatAmount(props.items, props.currency)}</strong>
-        {props.printed === null ? null : (
-          <>
-            {' · '}
-            {s.footerTotal} <strong>{formatAmount(props.printed, props.currency)}</strong>
-          </>
-        )}
-      </p>
+      {props.totalCheck ?? (
+        <p role="status" className="form-actions__summary">
+          {s.footer} <strong>{formatAmount(props.items, props.currency)}</strong>
+          {props.printed === null ? null : (
+            <>
+              {' · '}
+              {s.footerTotal} <strong>{formatAmount(props.printed, props.currency)}</strong>
+            </>
+          )}
+        </p>
+      )}
       <button type="button" className="button button--block" onClick={props.onUse}>
         {s.use}
       </button>
@@ -168,6 +174,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
         items={props.receiptTotal ?? sum}
         printed={props.printedTotal}
         currency={currency}
+        totalCheck={props.totalCheck}
         onUse={props.onUse}
       />
       {open === null ? null : (
@@ -175,8 +182,9 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
           line={open}
           currency={currency}
           taxGroups={items.taxGroups ?? []}
-          peek={props.peekOf(open)}
+          places={props.placesOf(open)}
           reads={props.readsOf(open)}
+          combine={props.combineOf(open)}
           returnRef={rowRef}
           onPatch={(patch) =>
             setLines(items.lines.map((l) => (l.id === open.id ? { ...l, ...patch } : l)))

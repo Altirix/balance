@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import type { ScanDraft } from '@balance/schema';
@@ -107,7 +107,7 @@ describe('lines read twice', () => {
       'Apples 2.50',
       'Cheese 4.50',
     ]);
-    expect(document.querySelector('.scanned__total')).toBeNull();
+    expect(document.querySelector('.total-check')).toBeNull();
   }, 20_000);
 
   it('flags the copies even when the printed total agrees with the lines as they are', async () => {
@@ -118,7 +118,7 @@ describe('lines read twice', () => {
       `Eggs 12 ×2${sc.flags.twice} 6.00`,
       'Apples 2.50',
     ]);
-    expect(document.querySelector('.scanned__total')).toBeNull();
+    expect(document.querySelector('.total-check')).toBeNull();
   }, 20_000);
 
   it('does not flag one item bought twice', async () => {
@@ -127,9 +127,97 @@ describe('lines read twice', () => {
   }, 20_000);
 });
 
+describe('a copy in the item sheet', () => {
+  const twiceCard = () => screen.getByRole('region', { name: sc.twice.title });
+
+  it('shows what removing the copy changes, and removes it', async () => {
+    await openReview(draftOf([A, B, C, D, B, C, E], 1270));
+    const user = userEvent.setup();
+    await openItem('Bread', user);
+    // Seven items now; five without the copied Bread and Eggs, as the printed total says.
+    const rows = within(twiceCard())
+      .getAllByRole('listitem')
+      .map((r) => (r.textContent ?? '').replace(/\s+/g, ' '));
+    expect(rows.slice(0, 3)).toEqual([
+      `${sc.twice.now}7 items · £ 16.90`,
+      `${sc.twice.without}5 items · £ 12.70`,
+      `${sc.twice.printed}£ 12.70`,
+    ]);
+    await user.click(within(twiceCard()).getByRole('button', { name: sc.twice.remove }));
+    // The sheet stays on Bread, now one, with no flag left to answer.
+    expect(screen.queryByRole('region', { name: sc.twice.title })).toBeNull();
+    await closeItem(user);
+    expect(itemRowNames()).toEqual([
+      'Milk 2L 1.50',
+      'Bread 1.20',
+      'Eggs 12 3.00',
+      'Apples 2.50',
+      'Cheese 4.50',
+    ]);
+    expect(document.querySelector('.total-check')).toBeNull();
+  }, 20_000);
+
+  it('keeps both, and asks no more', async () => {
+    await openReview(draftOf([A, B, C, B, C, D], 1240));
+    const user = userEvent.setup();
+    await openItem('Bread', user);
+    await user.click(within(twiceCard()).getByRole('button', { name: sc.twice.keep }));
+    await closeItem(user);
+    expect(itemRowNames()).toEqual([
+      'Milk 2L 1.50',
+      'Bread ×2 2.40',
+      'Eggs 12 ×2 6.00',
+      'Apples 2.50',
+    ]);
+  }, 20_000);
+});
+
+describe('the places of a combined item', () => {
+  const p = () => sc.places;
+
+  it('takes one place off with "Not a", and splits all', async () => {
+    await openReview(draftOf([A, B, D, B, C, B], 990));
+    const user = userEvent.setup();
+    let sheet = await openItem('Bread', user);
+    expect(sheet.getByText(p().of(1, 3))).toBeVisible();
+    await user.click(sheet.getByRole('button', { name: p().show(2, 3) }));
+    expect(sheet.getByText(p().of(2, 3))).toBeVisible();
+    await user.click(sheet.getByRole('button', { name: p().notA('Bread') }));
+    // The sheet follows the two places left.
+    expect(sheet.getByText(p().of(1, 2))).toBeVisible();
+    await closeItem(user);
+    expect(itemRowNames()).toEqual([
+      'Milk 2L 1.50',
+      'Bread ×2 2.40',
+      'Bread 1.20',
+      'Apples 2.50',
+      'Eggs 12 3.00',
+    ]);
+    sheet = await openItem('Bread ×2', user);
+    await user.click(sheet.getByRole('button', { name: p().splitAll(2) }));
+    await closeItem(user);
+    expect(itemRowNames().filter((n) => n.startsWith('Bread'))).toEqual([
+      'Bread 1.20',
+      'Bread 1.20',
+      'Bread 1.20',
+    ]);
+  }, 20_000);
+
+  it('combines a line with another read under another name', async () => {
+    await openReview(draftOf([A, B, D], 520));
+    const user = userEvent.setup();
+    const sheet = await openItem('Milk 2L', user);
+    await user.click(sheet.getByRole('button', { name: p().combine }));
+    await user.click(sheet.getByRole('button', { name: p().combineWith('Apples', '£\u202f2.50') }));
+    expect(sheet.getByText(p().of(1, 2))).toBeVisible();
+    await closeItem(user);
+    expect(itemRowNames()).toEqual(['Milk 2L ×2 4.00', 'Bread 1.20']);
+  }, 20_000);
+});
+
 /** The red card of a printed total that the lines do not reach (board ScanItemsFlags). */
 function totalCard(): HTMLElement {
-  const card = document.querySelector<HTMLElement>('.scanned__total');
+  const card = document.querySelector<HTMLElement>('.total-check');
   if (card === null) throw new Error('no total card');
   return card;
 }

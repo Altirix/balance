@@ -87,7 +87,8 @@ export function receiptCard(page: Page): Locator {
 
 /** The footer line over "Use these items": "Items £ 6.00 · receipt total £ 6.00". */
 export function scannedFooter(page: Page): Locator {
-  return page.locator('.scanned .form-actions__summary');
+  // With a gap, the red total card's first line names both totals in place of the summary.
+  return page.locator('.scanned :is(.form-actions__summary, .total-check__head)');
 }
 
 /** Renames the first item in its sheet. */

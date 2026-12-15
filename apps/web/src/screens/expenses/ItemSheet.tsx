@@ -30,8 +30,12 @@ interface ItemSheetProps {
   taxGroups: readonly ItemTaxGroup[];
   /** Where the line was read on the receipt photos (a peek canvas), or null. */
   peek?: ReactNode;
+  /** The places of a scanned line in place of the peek: its cut-outs, "Not a X", "Split all". */
+  places?: ReactNode;
   /** What each reader found on the line, above its details (board ScanItemsReads). */
   reads?: ReactNode;
+  /** Rows at the end of the Details card: "Combine with…" on a scanned receipt. */
+  combine?: ReactNode;
   returnRef?: RefObject<HTMLElement | null>;
   onPatch: (patch: Partial<ItemLineDraft>) => void;
   onDelete: () => void;
@@ -113,11 +117,12 @@ export function ItemSheet(props: ItemSheetProps) {
       className="item-sheet"
       onClose={props.onClose}
     >
-      {props.peek == null ? null : (
-        <figure className="item-sheet__peek" aria-label={s.peek}>
-          {props.peek}
-        </figure>
-      )}
+      {props.places ??
+        (props.peek == null ? null : (
+          <figure className="item-sheet__peek" aria-label={s.peek}>
+            {props.peek}
+          </figure>
+        ))}
       <ItemHero
         nameRef={nameRef}
         errorId={`${uid}-name-error`}
@@ -146,6 +151,7 @@ export function ItemSheet(props: ItemSheetProps) {
               onChange={(code) => props.onPatch({ taxCode: code === '' ? undefined : code })}
             />
           )}
+          {props.combine}
         </Rows>
       </Card>
       <button type="button" className="card-button card-button--danger" onClick={props.onDelete}>

@@ -7,7 +7,8 @@ import { amountToInputText, formatAmount } from '../../features/expenses/format'
 import { selectableMembers } from '../../features/expenses/members';
 import type { ItemLineDraft, ItemsDraft } from '../../features/expenses/split-draft';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
-import { partsOf } from '../../features/scan/combine';
+import { combineWith, partsOf, splitAll, splitOff } from '../../features/scan/combine';
+import { copyFacts, keepBoth, removeCopy } from '../../features/scan/duplicates';
 import {
   addDifferenceLine,
   printedTotalGap,
@@ -23,7 +24,8 @@ import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { PeekCanvas } from '../receipt-pictures/LinePeek';
 import { ReceiptViewer, type ViewerLine } from '../receipt-pictures/ReceiptViewer';
-import { GhostRow, ReadsCard } from './FlagPills';
+import { GhostRow, ReadsCard, TwiceCard } from './FlagPills';
+import { CombineRows, ItemPlaces } from './ItemPlaces';
 import { ReceiptCard } from './ReceiptCard';
 import { KeepNotices } from './ScanNotices';
 import { ScanChecks } from './ScanChecks';
@@ -64,7 +66,7 @@ export function ScannedView({ ctx, flow, review, pictures, thumbs, ...nav }: Sca
   const setItems = (next: ItemsDraft) =>
     session.editDraft((d) => ({ ...d, split: { ...d.split, items: next } }));
   const flags = scanFlags(form, review, appliedOf(snapshot.compare), receiptTotal);
-  const slots = lineSlots({ form, review, flags, pictures, session, setItems });
+  const slots = lineSlots({ form, review, flags, pictures, session, receiptTotal, setOpenId });
   const inMemory = photosInMemory(snapshot.list.photos, snapshot.photo).length > 0;
   const toward = review.source === 'device' ? 'server' : 'device';
   const offered = compareOffered(review, flow.reader.limits !== null);
@@ -84,17 +86,24 @@ export function ScannedView({ ctx, flow, review, pictures, thumbs, ...nav }: Sca
     />
   );
 
-  const checks = (
-    <>
-      {demo ? <DemoRefusal reason={t.demo.refused.pictures} /> : <KeepNotices keep={keep} />}
+  const gap = printedTotalGap(form, receiptTotal);
+  const totalCheck =
+    gap.kind === 'even' || receiptTotal === null ? undefined : (
       <TotalCheck
-        gap={printedTotalGap(form, receiptTotal)}
+        gap={gap}
+        items={receiptTotal}
+        printed={form.printedTotal}
+        suspect={items.lines.some((l) => slots.flagsOf(l).some((f) => f.reason === 'total'))}
         currency={currency}
         onAddLine={() =>
           session.editForm((f) => addDifferenceLine(f, receiptTotal, t.scan.review.adjustmentName))
         }
         onUseSum={() => session.editForm((f) => itemsSumAsAmount(f, receiptTotal))}
       />
+    );
+  const checks = (
+    <>
+      {demo ? <DemoRefusal reason={t.demo.refused.pictures} /> : <KeepNotices keep={keep} />}
       <ScanChecks
         checks={flags.checks}
         state={review}
@@ -117,10 +126,12 @@ export function ScannedView({ ctx, flow, review, pictures, thumbs, ...nav }: Sca
         tones={tones}
         receipt={receipt}
         checks={checks}
-        peekOf={slots.peekOf}
+        totalCheck={totalCheck}
         flagsOf={slots.flagsOf}
         ghostsAfter={slots.ghostsAfter}
         readsOf={slots.readsOf}
+        placesOf={slots.placesOf}
+        combineOf={slots.combineOf}
         openId={openId}
         onOpen={setOpenId}
         onBack={nav.onBack}
@@ -284,23 +295,34 @@ function ScanReceiptCard({
 /** The id of the one item of a form that has nothing typed yet, or null. */
 
 /** What each line of the list shows beside it: its flags, the ghost lines after it, its reads and its peek. */
+/** The line whose places hold the place `placeId`, after a change: the sheet follows it. */
+function lineHolding(items: ItemsDraft, placeId: string): string | null {
+  return items.lines.find((l) => partsOf(l).some((p) => p.id === placeId))?.id ?? null;
+}
+
 function lineSlots({
   form,
   review,
   flags,
   pictures,
   session,
-  setItems,
+  receiptTotal,
+  setOpenId,
 }: {
   form: ScanHandOff;
   review: ReviewState;
   flags: ReturnType<typeof scanFlags>;
   pictures: ReviewPictures | null;
   session: ScanFlowState['session'];
-  setItems: (next: ItemsDraft) => void;
+  receiptTotal: number | null;
+  setOpenId: (id: string | null) => void;
 }) {
   const { currency } = form;
   const items = form.draft.split.items;
+  const setItems = (next: ItemsDraft, follow?: string) => {
+    session.editDraft((d) => ({ ...d, split: { ...d.split, items: next } }));
+    if (follow !== undefined) setOpenId(lineHolding(next, follow));
+  };
   const flagsOf = (line: ItemLineDraft) => flagsOfLine(flags, line);
   const ghostsAfter = (afterId: string | null) =>
     flags.ghosts
@@ -313,14 +335,56 @@ function lineSlots({
           onAdd={() => session.editForm((f) => addGhost(f, g))}
         />
       ));
-  const readsOf = (line: ItemLineDraft) => (
-    <ReadsCard
-      flags={flagsOf(line)}
-      currency={currency}
-      onUse={(value) => setItems(readInto(items, line.id, value))}
+  const readsOf = (line: ItemLineDraft) => {
+    const twice = flagsOf(line).find((f) => f.reason === 'twice');
+    return (
+      <>
+        {twice === undefined ? null : (
+          <TwiceCard
+            facts={copyFacts(form, review, twice.run, receiptTotal)}
+            currency={currency}
+            onRemove={() => {
+              // The sheet stays on the line while a place of it is left; it closes when none is.
+              const after = removeCopy(form, twice.run).draft.split.items;
+              const left = partsOf(line).find((p) => lineHolding(after, p.id) !== null);
+              session.editForm((f) => removeCopy(f, twice.run));
+              setOpenId(left === undefined ? null : lineHolding(after, left.id));
+            }}
+            onKeep={() => session.editForm((f) => keepBoth(f, twice.run))}
+          />
+        )}
+        <ReadsCard
+          flags={flagsOf(line)}
+          currency={currency}
+          onUse={(value) => setItems(readInto(items, line.id, value))}
+        />
+      </>
+    );
+  };
+  const peekOfPlace = linePeek(form, review, pictures);
+  const placesOf = (line: ItemLineDraft) => (
+    <ItemPlaces
+      key={line.id}
+      line={line}
+      peekOf={peekOfPlace}
+      onSplitOff={(place) => {
+        const rest = partsOf(line).find((p) => p.id !== place.id);
+        setItems(splitOff(items, line.id, place.id, currency), rest?.id);
+      }}
+      onSplitAll={() => setItems(splitAll(items, line.id), partsOf(line)[0]?.id)}
     />
   );
-  return { flagsOf, ghostsAfter, readsOf, peekOf: linePeek(form, review, pictures) };
+  const combineOf = (line: ItemLineDraft) => (
+    <CombineRows
+      line={line}
+      lines={items.lines}
+      currency={currency}
+      onCombine={(other) =>
+        setItems(combineWith(items, line.id, other.id, currency), partsOf(line)[0]?.id)
+      }
+    />
+  );
+  return { flagsOf, ghostsAfter, readsOf, placesOf, combineOf };
 }
 
 /** The cut-out of the receipt where a line was read, for its item sheet; null when unknown. */
