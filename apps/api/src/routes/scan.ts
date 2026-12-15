@@ -4,7 +4,10 @@ import {
   SCAN_BUSY_CODE,
   SCAN_MULTIPART_OVERHEAD_BYTES,
   SCAN_MULTIPART_TYPE,
+  SCAN_OCR_FIELD,
+  SCAN_OCR_MAX_BYTES,
   SCAN_PHOTO_FIELD,
+  ScanOcrLines,
   SCAN_TOO_MANY_PHOTOS_CODE,
   SCAN_IMAGE_DIMENSIONS_CODE,
   SCAN_IMAGE_INVALID_CODE,
@@ -54,7 +57,8 @@ const notFound = (c: Context): Response => c.json(errorBody('not_found', 'Route 
 /** Safe wire shape of a job view. Holds the job ID, the status, and the draft or reason. */
 function wire(jobId: string, view: ScanJobView): Record<string, unknown> {
   if (view.status === 'done') {
-    return { job_id: jobId, status: 'done', draft: view.draft, warnings: view.warnings };
+    const lines = view.itemLines === undefined ? {} : { item_lines: view.itemLines };
+    return { job_id: jobId, status: 'done', draft: view.draft, warnings: view.warnings, ...lines };
   }
   if (view.status === 'failed') return { job_id: jobId, status: 'failed', reason: view.reason };
   return { job_id: jobId, status: view.status };
@@ -123,17 +127,35 @@ function totalImageBytes(limits: LimitsConfig['scan'], maxPhotos: number): numbe
     : limits.maxImageBytes;
 }
 
+/** The photos of a scan upload, in order, and the OCR lines the app sent with them. */
+interface ScanUpload {
+  photos: ScanImage[];
+  ocr: ScanOcrLines | null;
+}
+
+/** The OCR part of a form: JSON of `ScanOcrLines` within `SCAN_OCR_MAX_BYTES`, else null. */
+function ocrOfPart(value: string): ScanOcrLines | null | 'invalid' {
+  if (new TextEncoder().encode(value).byteLength > SCAN_OCR_MAX_BYTES) return 'invalid';
+  try {
+    const parsed = ScanOcrLines.safeParse(JSON.parse(value));
+    return parsed.success ? parsed.data : 'invalid';
+  } catch {
+    return 'invalid';
+  }
+}
+
 /**
- * The photos of a multipart upload, in order, each checked like a single upload. Every entry must
- * be a file part named `SCAN_PHOTO_FIELD` with an accepted image type. The body was already read
- * under its byte cap, so the parse works on bounded memory.
+ * The photos of a multipart upload, in order, each checked like a single upload. Every photo must
+ * be a file part named `SCAN_PHOTO_FIELD` with an accepted image type. One text part named
+ * `SCAN_OCR_FIELD` may follow the photos. The body was already read under its byte cap, so the
+ * parse works on bounded memory.
  */
-async function photosOfForm(
+async function uploadOfForm(
   bytes: Uint8Array,
   header: string,
   maxPhotos: number,
   limits: LimitsConfig['scan'],
-): Promise<ScanImage[] | PhotoProblem> {
+): Promise<ScanUpload | PhotoProblem> {
   const invalid: PhotoProblem = {
     code: SCAN_IMAGE_INVALID_CODE,
     text: `The upload must be a multipart form of photo parts named "${SCAN_PHOTO_FIELD}".`,
@@ -149,6 +171,14 @@ async function photosOfForm(
     return invalid;
   }
   const entries = [...form.entries()];
+  const last = entries[entries.length - 1];
+  let ocr: ScanOcrLines | null = null;
+  if (last !== undefined && last[0] === SCAN_OCR_FIELD) {
+    const read = typeof last[1] === 'string' ? ocrOfPart(last[1]) : 'invalid';
+    if (read === 'invalid') return invalid;
+    ocr = read;
+    entries.pop();
+  }
   if (entries.length === 0) return invalid;
   if (entries.length > maxPhotos) {
     return {
@@ -177,27 +207,28 @@ async function photosOfForm(
     if (isProblem(photo)) return photo;
     photos.push(photo);
   }
-  return photos;
+  return { photos, ocr };
 }
 
-/** The photos of a scan body: one raw photo of the declared type, or the photos of a form. */
-async function photosOfBody(
+/** The upload of a scan body: one raw photo of the declared type, or the parts of a form. */
+async function uploadOfBody(
   bytes: Uint8Array,
   declared: ScanImageMime | null,
   contentType: string,
   maxPhotos: number,
   limits: LimitsConfig['scan'],
-): Promise<ScanImage[] | PhotoProblem> {
-  if (declared === null) return photosOfForm(bytes, contentType, maxPhotos, limits);
+): Promise<ScanUpload | PhotoProblem> {
+  if (declared === null) return uploadOfForm(bytes, contentType, maxPhotos, limits);
   const photo = checkPhoto(bytes, declared, limits);
-  return isProblem(photo) ? photo : [photo];
+  return isProblem(photo) ? photo : { photos: [photo], ocr: null };
 }
 
 /**
  * Receipt scan routes under the API prefix (D20):
  * - `GET /scan/status`: no auth. Says whether this server scans, so the app can hide the button.
  * - `POST /groups/:id/scan`: one photo as the raw body, or a multipart form of 1 to `maxPhotos()`
- *   photos of one receipt in order (parts named `photo`). Answers 202 with a job ID. More photos
+ *   photos of one receipt in order (parts named `photo`), then optionally the app's OCR lines (a
+ *   part named `ocr`). Answers 202 with a job ID. More photos
  *   than the provider takes gets 422 `scan_too_many_photos`.
  * - `GET /groups/:id/scan/:jobId`: the job state. A finished job answers once.
  *
@@ -239,6 +270,7 @@ export function scanRoutes(
         provider: service.provider(),
         max_photos: photos,
         max_total_image_bytes: totalImageBytes(limits, photos),
+        reads_ocr: true,
       };
     }
     return c.json(body);
@@ -349,7 +381,7 @@ export function scanRoutes(
     }
     const maxPhotos = scan.maxPhotos();
     const cap = multipart
-      ? totalImageBytes(limits, maxPhotos) + SCAN_MULTIPART_OVERHEAD_BYTES
+      ? totalImageBytes(limits, maxPhotos) + SCAN_MULTIPART_OVERHEAD_BYTES + SCAN_OCR_MAX_BYTES
       : limits.maxImageBytes;
 
     // A cheap early refusal. It is not the control: the stream below enforces the size.
@@ -365,12 +397,12 @@ export function scanRoutes(
 
     const bytes = await readScanBody(c, ip, cap, announced);
     if (bytes instanceof Response) return bytes;
-    const photos = await photosOfBody(bytes, declared, contentType ?? '', maxPhotos, limits);
-    if (!Array.isArray(photos)) return reject(c, photos.code, photos.text, photos.status);
+    const upload = await uploadOfBody(bytes, declared, contentType ?? '', maxPhotos, limits);
+    if (!('photos' in upload)) return reject(c, upload.code, upload.text, upload.status);
 
     // No mark means the guard did not run: treat the request as older than every drop.
     const since = marks.get(c.req.raw) ?? -1;
-    const queued = scan.submit(group.id, ip, group.baseCurrency, photos, since);
+    const queued = scan.submit(group.id, ip, group.baseCurrency, upload.photos, since, upload.ocr);
     if (!queued.ok) return refuse(c, queued);
     const body: Omit<ScanJobCreatedResponse, 'job_id'> & { job_id: string } = {
       job_id: queued.jobId,

@@ -297,6 +297,29 @@ describe('photos of a receipt with no item codes', () => {
     expect(out.merge).toEqual({ photos: 1, unreadable: [], messages: [] });
   });
 
+  describe('the offer of the external LLM, and the OCR lines it gets', () => {
+    const one = (texts: string[]) => {
+      const lines = texts.map((text) => ({ text, confidence: 95 }));
+      const layout = readReceiptLayout({ lines }, { currency: GBP, locale: 'en' }, 0);
+      const out = assembleStitch([{ read: { kind: 'ok', ocr: { lines }, layout } as const }], GBP);
+      if (out.kind !== 'done') throw new Error('expected a draft');
+      return out;
+    };
+
+    it('is not made when the items add up to the printed total', () => {
+      const out = one(CAFE.lines.map((l) => l.text));
+      expect(out.info.suggestServer).toBe(false);
+      // The lines go along whenever the server is asked anyway (the compare button).
+      expect(out.ocr?.lines).toEqual(CAFE.lines.map((l) => l.text));
+    });
+
+    it("is made when the items don't add up, there is no total, or only the total was read", () => {
+      expect(one(['Latte 3.50', 'Croissant 2.75', 'TOTAL 9.20']).info.suggestServer).toBe(true);
+      expect(one(['Latte 3.50', 'Croissant 2.75']).info.suggestServer).toBe(true);
+      expect(one(['Village Inn', 'Table 21', 'TOTAL 33.01']).info.suggestServer).toBe(true);
+    });
+  });
+
   it('merges several photos where they overlap, with each line once', () => {
     const read = (lines: typeof CAFE.lines, photo: number) => {
       const layout = readReceiptLayout({ lines }, { currency: GBP, locale: 'en' }, photo);

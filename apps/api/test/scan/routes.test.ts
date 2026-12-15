@@ -229,6 +229,7 @@ describe('GET /v1/scan/status', () => {
       provider: 'test',
       max_photos: 1,
       max_total_image_bytes: 1_000_000,
+      reads_ocr: true,
     });
   });
 

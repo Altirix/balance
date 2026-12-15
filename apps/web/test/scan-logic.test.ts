@@ -332,6 +332,47 @@ describe('runScan', () => {
     waits = [];
   });
 
+  it('sends the OCR lines only to a server that reads them, and keeps the item lines', async () => {
+    const done = { ...doneJob(restaurantDraft(), []), item_lines: [[0], [1, 2], []] };
+    const older = setup([done as ScanJobResponse]);
+    await runScan(
+      {
+        groupId: 'g',
+        auth: AUTH,
+        files: [image],
+        limits: LIMITS,
+        signal: new AbortController().signal,
+        onStage: () => undefined,
+        ocr: ['A'],
+      },
+      older.deps,
+    );
+    expect(older.deps.start).toHaveBeenCalledWith(
+      'g',
+      AUTH,
+      expect.anything(),
+      expect.anything(),
+      null,
+    );
+    const reads = setup([done as ScanJobResponse]);
+    const out = await runScan(
+      {
+        groupId: 'g',
+        auth: AUTH,
+        files: [image],
+        limits: { ...LIMITS, reads_ocr: true },
+        signal: new AbortController().signal,
+        onStage: () => undefined,
+        ocr: ['A'],
+      },
+      reads.deps,
+    );
+    expect(reads.deps.start).toHaveBeenCalledWith('g', AUTH, expect.anything(), expect.anything(), [
+      'A',
+    ]);
+    expect(out.kind === 'done' && out.itemLines).toEqual([[0], [1, 2], []]);
+  });
+
   it('polls every 2 seconds until the job is done and returns the draft once', async () => {
     const { run, stages, deps } = setup([
       { job_id: JOB_ID, status: 'queued' },

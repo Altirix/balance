@@ -5,6 +5,9 @@ import type { Hono } from 'hono';
 import {
   MAX_ITEM_LABEL_LENGTH,
   SCAN_MAX_PHOTOS,
+  SCAN_OCR_FIELD,
+  SCAN_OCR_MAX_BYTES,
+  SCAN_OCR_MAX_LINES,
   SCAN_PHOTO_FIELD,
   ScanJobCreatedResponse,
   ScanJobResponse,
@@ -46,14 +49,16 @@ beforeEach(async () => {
 /** A runtime that records the photos of each call and answers at once. */
 function recordingRuntime(maxPhotos?: number, answer: string = GOOD) {
   const calls: ScanImage[][] = [];
+  const ocrCalls: (readonly string[] | null)[] = [];
   const runtime: ScanRuntime = {
     maxPhotos: maxPhotos ?? 1,
-    async infer(images) {
+    async infer(images, _signal, ocr = null) {
       calls.push([...images]);
+      ocrCalls.push(ocr);
       return answer;
     },
   };
-  return { runtime, calls };
+  return { runtime, calls, ocrCalls };
 }
 
 function build(
@@ -159,6 +164,7 @@ describe('GET /v1/scan/status, provider and photos', () => {
       provider: 'anthropic',
       max_photos: SCAN_MAX_PHOTOS,
       max_total_image_bytes: PERMISSIVE_TEST_LIMITS.scan.maxTotalImageBytes,
+      reads_ocr: true,
     });
     const fewer = build(recordingRuntime(SCAN_MAX_PHOTOS).runtime, {
       provider: 'anthropic',
@@ -330,7 +336,118 @@ describe('multipart upload', () => {
       socket(IP),
     );
     expect(res.status).toBe(413);
-    expect(sent).toBeLessThan(25_000 + 65_536 + 50_000);
+    expect(sent).toBeLessThan(25_000 + 65_536 + SCAN_OCR_MAX_BYTES + 50_000);
+  });
+});
+
+describe('OCR lines with the photos', () => {
+  /** A model answer whose items name OCR lines: a coupon under the milk, one number too high. */
+  const WITH_LINES = JSON.stringify({
+    currency: 'GBP',
+    items: [
+      {
+        name: 'Milk',
+        quantity: 1,
+        unit_price: null,
+        line_price: '1.20',
+        tax_code: null,
+        lines: [0, 1],
+      },
+      {
+        name: 'Coupon',
+        quantity: 1,
+        unit_price: null,
+        line_price: '-0.20',
+        tax_code: null,
+        lines: [2],
+      },
+      {
+        name: 'Bread',
+        quantity: 1,
+        unit_price: null,
+        line_price: '2.00',
+        tax_code: null,
+        lines: [3, 9],
+      },
+    ],
+    tax: null,
+    tax_included: null,
+    tax_summary: null,
+    service: null,
+    tip: null,
+    discount: null,
+    total: '3.00',
+    item_count: null,
+    savings: null,
+  });
+  const OCR = ['MILK', '1.20', 'COUPON -0.20', 'BREAD 2.00', 'TOTAL 3.00'];
+
+  function withOcr(parts: Part[], ocr: string): FormData {
+    const fd = form(parts);
+    fd.append(SCAN_OCR_FIELD, ocr);
+    return fd;
+  }
+
+  it("passes the app's OCR lines to the reader and answers each item's lines", async () => {
+    const { runtime, ocrCalls } = recordingRuntime(SCAN_MAX_PHOTOS, WITH_LINES);
+    const app = build(runtime, { provider: 'anthropic' });
+    const g = await createGroup(app);
+    const res = await postForm(
+      app,
+      g,
+      withOcr([[png(640, 480), 'image/png']], JSON.stringify(OCR)),
+    );
+    expect(res.status).toBe(202);
+    const job = await finished(app, g, ScanJobCreatedResponse.parse(await res.json()).job_id);
+    expect(ocrCalls).toEqual([OCR]);
+    if (job.status !== 'done') throw new Error('expected done');
+    expect(job.draft.items.map((i) => [i.name, i.coupon_minor])).toEqual([
+      ['Milk', 20],
+      ['Bread', undefined],
+    ]);
+    // The coupon's line goes to its item; a number past the lines sent is dropped.
+    expect(job.item_lines).toEqual([[0, 1, 2], [3]]);
+  });
+
+  it('answers no item lines when no OCR lines were sent', async () => {
+    const { runtime, ocrCalls } = recordingRuntime(SCAN_MAX_PHOTOS, WITH_LINES);
+    const app = build(runtime, { provider: 'anthropic' });
+    const g = await createGroup(app);
+    const res = await postForm(app, g, form([[png(640, 480), 'image/png']]));
+    const job = await finished(app, g, ScanJobCreatedResponse.parse(await res.json()).job_id);
+    expect(ocrCalls).toEqual([null]);
+    expect(job.status === 'done' && job.item_lines).toBe(undefined);
+  });
+
+  it('refuses an OCR part that is not a short list of lines, or not after the photos', async () => {
+    const app = build(recordingRuntime(SCAN_MAX_PHOTOS).runtime, { provider: 'anthropic' });
+    const g = await createGroup(app);
+    const photo: Part = [png(640, 480), 'image/png'];
+    const tooMany = JSON.stringify(Array.from({ length: SCAN_OCR_MAX_LINES + 1 }, () => 'x'));
+    const tooBig = JSON.stringify(['x'.repeat(SCAN_OCR_MAX_BYTES)]);
+    const bodies = [
+      withOcr([photo], 'not json'),
+      withOcr([photo], '{"lines": []}'),
+      withOcr([photo], '[]'),
+      withOcr([photo], tooMany),
+      withOcr([photo], tooBig),
+      withOcr([], JSON.stringify(OCR)),
+    ];
+    const first = new FormData();
+    first.append(SCAN_OCR_FIELD, JSON.stringify(OCR));
+    first.append(
+      SCAN_PHOTO_FIELD,
+      new Blob([new Uint8Array(png(640, 480))], { type: 'image/png' }),
+    );
+    const asFile = form([
+      photo,
+      [new TextEncoder().encode('["x"]'), 'application/json', SCAN_OCR_FIELD],
+    ]);
+    for (const body of [...bodies, first, asFile]) {
+      const res = await postForm(app, g, body);
+      expect(res.status).toBe(422);
+      expect(await code(res)).toBe('scan_image_invalid');
+    }
   });
 });
 

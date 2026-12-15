@@ -13,6 +13,7 @@ import {
   type RowChoice,
 } from '@balance/core';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
+import type { ScanOcr } from './ocr-lines';
 import type { DeviceReviewInfo, ScanPlaces } from './stitch/draft';
 import {
   reviewFromScan,
@@ -39,8 +40,13 @@ export interface Reading {
   info?: DeviceReviewInfo;
   merge?: ReviewMerge | null;
   serverPhotos?: number;
-  /** Where the device reading found each item. Absent for a server reading. */
+  /**
+   * Where the reading found each item. A server reading has them only when it named the OCR
+   * lines of the device reading of the same photos.
+   */
   places?: ScanPlaces;
+  /** The OCR lines of a device reading, for the server reading that follows it. */
+  ocr?: ScanOcr;
   /** Which photos this reading is of, so a reading of other photos is never compared. */
   key: string;
 }

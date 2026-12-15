@@ -63,7 +63,10 @@ describe('an on-device scan of a page with item codes', () => {
     if (out.kind !== 'done') return;
     expect(recognize).toHaveBeenCalledTimes(1);
     expect(out.draft.items.length).toBeGreaterThan(5);
-    expect(out.info.suggestServer).toBe(false);
+    // The top photo of a long receipt prints no total, so nothing checks its items: the reader
+    // asks for help.
+    expect(out.draft.total_minor).toBeNull();
+    expect(out.info.suggestServer).toBe(true);
   });
 
   it('a reader that runs out of memory gives no reading at all', async () => {

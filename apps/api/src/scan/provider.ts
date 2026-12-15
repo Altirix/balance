@@ -1,4 +1,10 @@
-import type { ScanDraft, ScanFailureReason, ScanImageMime, ScanWarning } from '@balance/schema';
+import type {
+  ScanDraft,
+  ScanFailureReason,
+  ScanImageMime,
+  ScanOcrLines,
+  ScanWarning,
+} from '@balance/schema';
 import type { LimitsConfig } from '../config';
 import { buildDraft, parseModelOutput } from './output';
 
@@ -17,12 +23,16 @@ export interface ScanImage {
 /** What a provider needs to make a draft: the group currency sets the decimal places. */
 interface ScanReadOptions {
   baseCurrency: string;
+  /** The OCR lines of the app's own reading, sent with the photos. Null when none. */
+  ocr?: ScanOcrLines | null;
 }
 
 /** The structured receipt result of one job. The service checks it with `ScanJobResponse`. */
 interface ScanReadResult {
   draft: ScanDraft;
   warnings: ScanWarning[];
+  /** With OCR lines: for each draft item, the OCR line numbers it came from. */
+  itemLines?: number[][];
 }
 
 /**
@@ -126,7 +136,11 @@ export interface ScanProvider {
  */
 export interface ScanRuntime {
   readonly maxPhotos: number;
-  infer(images: readonly ScanImage[], signal: AbortSignal): Promise<string>;
+  infer(
+    images: readonly ScanImage[],
+    signal: AbortSignal,
+    ocr?: ScanOcrLines | null,
+  ): Promise<string>;
 }
 
 /**
@@ -138,8 +152,10 @@ export function readerFromAnswers(runtime: ScanRuntime): ScanReader {
   return {
     maxPhotos: runtime.maxPhotos,
     async read(images, options, signal) {
-      const output = parseModelOutput(await runtime.infer(images, signal));
-      const built = output === null ? null : buildDraft(output, options.baseCurrency);
+      const ocr = options.ocr ?? null;
+      const output = parseModelOutput(await runtime.infer(images, signal, ocr));
+      const built =
+        output === null ? null : buildDraft(output, options.baseCurrency, ocr?.length ?? 0);
       if (built === null) throw new ScanRuntimeError('bad_output');
       return built;
     },

@@ -287,11 +287,11 @@ export const scan = {
     heading: 'Check the receipt',
     checkTitle: 'Check these lines',
     checkHint: 'The reader was not sure about these lines of the receipt:',
-    serverOffer: 'This photo was hard to read. The external LLM may read it better.',
-    tryServer: 'Try the external LLM instead',
-    tryServerHint: 'The photo is uploaded to this server to be read. This replaces the draft.',
+    tryServer: 'Check with the external LLM',
+    tryServerHint:
+      'The photos and the text this phone read are uploaded to this server to be read. Lines where the two readings differ are marked.',
     tryServerHintHosted:
-      "The photo is uploaded to this server and sent on to Anthropic's Claude API to be read. This replaces the draft.",
+      "The photos and the text this phone read are uploaded to this server and sent on to Anthropic's Claude API to be read. Lines where the two readings differ are marked.",
     startOver: 'Start over',
     lineLabel: (n: number) => `Line ${n}`,
     adjustmentName: 'Adjustment',

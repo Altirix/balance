@@ -3,6 +3,7 @@ import {
   SCAN_MAX_PHOTOS,
   SCAN_MAX_RESPONSE_BYTES,
   scanModelJsonSchema,
+  type ScanOcrLines,
 } from '@balance/schema';
 import type { LimitsConfig } from '../config';
 import { isPlainUrl, parseInteger, readInt, type Get } from '../env';
@@ -184,7 +185,8 @@ function readAnswer(body: unknown): { text: string; stopReason: unknown } | null
  * - The key goes in the `x-api-key` header and nowhere else. It is never logged and never put in an
  *   error. An error holds a reason code and a fixed detail word only, never a provider body.
  * - The instructions are the system prompt. The user message holds the photos, in order, as
- *   base64 image blocks, and nothing else: no text of ours sits next to the text of the receipt.
+ *   base64 image blocks, then the app's OCR lines (when sent) as one text block of their JSON
+ *   array, and nothing else: no text of ours sits next to the text of the receipt.
  * - With `SCAN_RESPONSE_FORMAT=json_schema` it asks for structured output with the schema of the
  *   model output. The answer is checked by `parseModelOutput` in any case.
  * - 429, 5xx, and 529 (overloaded) get at most one retry, after `retry-after` (at most 10 s) or a
@@ -208,7 +210,7 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRu
   const url = `${config.baseUrl}${ANTHROPIC_MESSAGES_PATH}`;
   const schema = config.responseFormat === 'json_schema' ? anthropicOutputSchema() : null;
 
-  function body(images: readonly ScanImage[]): string {
+  function body(images: readonly ScanImage[], ocr: ScanOcrLines | null): string {
     return JSON.stringify({
       model: config.model,
       max_tokens: config.maxTokens,
@@ -216,14 +218,18 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRu
       messages: [
         {
           role: 'user',
-          content: images.map((image) => ({
-            type: 'image',
-            source: {
-              type: 'base64',
-              media_type: image.mime,
-              data: Buffer.from(image.bytes).toString('base64'),
-            },
-          })),
+          content: [
+            ...images.map((image) => ({
+              type: 'image',
+              source: {
+                type: 'base64',
+                media_type: image.mime,
+                data: Buffer.from(image.bytes).toString('base64'),
+              },
+            })),
+            // The JSON array keeps the lines data: a line cannot close it or start a new block.
+            ...(ocr === null ? [] : [{ type: 'text', text: JSON.stringify(ocr) }]),
+          ],
         },
       ],
       ...(schema === null ? {} : { output_config: { format: { type: 'json_schema', schema } } }),
@@ -307,11 +313,11 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRu
 
   return {
     maxPhotos: SCAN_MAX_PHOTOS,
-    async infer(images, signal) {
+    async infer(images, signal, ocr = null) {
       if (images.length < 1 || images.length > SCAN_MAX_PHOTOS) {
         throw new ScanRuntimeError('internal', 'photo_count');
       }
-      const payload = body(images);
+      const payload = body(images, ocr);
       let outcome = await attempt(payload, signal);
       if (retryable(outcome.status)) {
         const announced = retryAfterMs(outcome.retryAfter);

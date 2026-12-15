@@ -353,21 +353,24 @@ describe('the reader on the device', () => {
     expect(panel.querySelector('b')).toBeNull();
   });
 
-  it('offers "Try the server instead" after a weak result, and the server draft replaces it', async () => {
+  it('offers the external LLM when the reader needs help, and the tap opens the compare', async () => {
     device.mockResolvedValue(lines({ suggestServer: true }));
-    scanEnds({ kind: 'done', draft: restaurantDraft(), warnings: [] });
+    scanEnds({ kind: 'done', draft: gbpDraft(), warnings: [] });
     renderAt('/group/scan');
     const file = photo();
     await pickPhoto(file, 'device');
-    expect(await screen.findByText(r.serverOffer)).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: r.tryServer }));
+    const offer = await screen.findByTestId('scan-server-offer');
+    // Where the photos go, and that the text read here goes with them.
+    expect(within(offer).getByTestId('scan-try-server-hint')).toHaveTextContent(
+      /the text this phone read/,
+    );
+    await userEvent.click(within(offer).getByRole('button', { name: r.tryServer }));
     await waitFor(() =>
       expect(scan).toHaveBeenCalledWith(expect.objectContaining({ files: [file] })),
     );
-    expect(
-      await screen.findByRole('region', { name: `${sc.receipt} · ${sc.readServer}` }),
-    ).toBeVisible();
-    expect(screen.queryByText(r.serverOffer)).toBeNull();
+    // The tap was the consent: the two readings open side by side with no second ask.
+    expect(await screen.findByTestId('compare-view')).toBeVisible();
+    expect(screen.queryByTestId('compare-consent')).toBeNull();
   });
 
   it('does not offer the server when the operator has the scan off', async () => {

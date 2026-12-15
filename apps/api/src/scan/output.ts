@@ -224,6 +224,8 @@ function readTaxRows(
 export interface BuiltDraft {
   draft: ScanDraft;
   warnings: ScanWarning[];
+  /** With OCR lines sent: for each draft item, the OCR line numbers it came from. */
+  itemLines?: number[][];
 }
 
 /**
@@ -235,6 +237,8 @@ export interface BuiltDraft {
  * - A negative item line right after an item is a coupon of that item (`coupon_minor`) when it
  *   fits (`attachCoupon`); any other negative line leaves the list and adds to `discount_minor`.
  * - Items over `SCAN_MAX_ITEMS` are dropped with a warning.
+ * - With `ocrCount` OCR lines sent: the line numbers the model named for each item (a coupon's
+ *   go to its item), without numbers past the lines sent, as `itemLines`.
  * - A line at least `SCAN_OUTLIER_FACTOR` times the median of the other lines gets a warning.
  * - Sum check: items plus service, tip, and (unless included) tax, minus discount, against the total.
  * - `tax_included`: told by the sums (`inferTaxMode`), else the model's answer, else absent with a
@@ -285,6 +289,8 @@ function itemAmounts(
 /** The item list as the model lines are read, with the discount from negative lines. */
 interface ItemsRead {
   items: ScanDraftItem[];
+  /** For each item, the OCR line numbers the model named, below the count of lines sent. */
+  lines: number[][];
   discount: number;
   /** True while the last model line was a kept item or a coupon put on it. */
   lastWasItem: boolean;
@@ -298,16 +304,19 @@ function addNegativeLine(
   read: ItemsRead,
   minor: number,
   code: string | null,
+  lines: readonly number[],
   warnings: ScanWarning[],
 ): void {
-  const last = read.items[read.items.length - 1];
+  const at = read.items.length - 1;
+  const last = read.items[at];
   const attached = read.lastWasItem && last !== undefined ? attachCoupon(last, minor, code) : null;
   if (attached !== null) {
     const { tax_code: lastCode, ...rest } = attached;
-    read.items[read.items.length - 1] = {
+    read.items[at] = {
       ...rest,
       ...(lastCode === null || lastCode === undefined ? {} : { tax_code: lastCode }),
     };
+    read.lines[at] = [...new Set([...(read.lines[at] ?? []), ...lines])];
     return;
   }
   read.discount += minor;
@@ -320,6 +329,7 @@ function addModelLine(
   read: ItemsRead,
   raw: ModelItem,
   exponent: number,
+  ocrCount: number,
   warnings: ScanWarning[],
 ): void {
   const at = read.items.length;
@@ -328,8 +338,10 @@ function addModelLine(
   if (quantityRead === null) warnings.push({ code: 'quantity_not_whole', index: at });
   const { lineMinor, unitMinor } = itemAmounts(raw, quantity, exponent);
   const code = normalizeTaxCode(raw.tax_code ?? null);
+  // A line number past the lines sent is a mistake of the model: it is dropped.
+  const lines = (raw.lines ?? []).filter((n) => n < ocrCount);
   if (lineMinor !== null && lineMinor < 0) {
-    addNegativeLine(read, -lineMinor, code, warnings);
+    addNegativeLine(read, -lineMinor, code, lines, warnings);
     return;
   }
   if (lineMinor === null) warnings.push({ code: 'item_price_invalid', index: at });
@@ -342,6 +354,7 @@ function addModelLine(
     line_minor: lineMinor ?? 0,
     ...(code === null ? {} : { tax_code: code }),
   });
+  read.lines.push([...new Set(lines)]);
   read.lastWasItem = true;
 }
 
@@ -349,23 +362,24 @@ function addModelLine(
 function readItems(
   output: ScanModelOutput,
   exponent: number,
+  ocrCount: number,
   warnings: ScanWarning[],
-): { items: ScanDraftItem[]; discount: number } {
-  const read: ItemsRead = { items: [], discount: 0, lastWasItem: false };
+): ItemsRead {
+  const read: ItemsRead = { items: [], lines: [], discount: 0, lastWasItem: false };
   let truncated = false;
   for (const raw of output.items) {
     if (read.items.length >= SCAN_MAX_ITEMS) {
       truncated = true;
       break;
     }
-    addModelLine(read, raw, exponent, warnings);
+    addModelLine(read, raw, exponent, ocrCount, warnings);
   }
   if (truncated) warnings.push({ code: 'items_truncated' });
   // One line far above the others is a hint to check it, even when the total matches (M5 review, U11).
   for (const index of outlierItemIndexes(read.items.map((item) => item.line_minor))) {
     warnings.push({ code: 'item_amount_outlier', index });
   }
-  return { items: read.items, discount: read.discount };
+  return read;
 }
 
 /** Puts the tax codes told from the summary on the items that had none. */
@@ -442,11 +456,16 @@ function readSides(
   return { tax, service, tip, discount, total, itemCount, savings };
 }
 
-export function buildDraft(output: ScanModelOutput, baseCurrency: string): BuiltDraft | null {
+export function buildDraft(
+  output: ScanModelOutput,
+  baseCurrency: string,
+  ocrCount = 0,
+): BuiltDraft | null {
   const warnings: ScanWarning[] = [];
   const currency = readCurrency(output, baseCurrency, warnings);
   const exponent = currencyExponent(currency);
-  const { items, discount: lineDiscount } = readItems(output, exponent, warnings);
+  const read = readItems(output, exponent, ocrCount, warnings);
+  const { items, discount: lineDiscount } = read;
   const taxGroups = readTaxRows(output.tax_summary ?? [], exponent, warnings);
   const sides = readSides(output, exponent, taxGroups, warnings);
   const { tax, service, tip, itemCount, savings } = sides;
@@ -490,5 +509,9 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
   });
   if (!draft.success) return null;
   warnings.push(...scanTaxWarnings(draft.data));
-  return { draft: draft.data, warnings: warnings.slice(0, SCAN_MAX_WARNINGS) };
+  return {
+    draft: draft.data,
+    warnings: warnings.slice(0, SCAN_MAX_WARNINGS),
+    ...(ocrCount > 0 ? { itemLines: read.lines } : {}),
+  };
 }

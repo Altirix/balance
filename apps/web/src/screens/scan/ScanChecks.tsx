@@ -93,8 +93,8 @@ export function ScanChecks(props: ScanChecksProps) {
       ) : null}
       <DeviceCheck state={state} />
       {state.source === 'device' && state.suggestServer && flow.canTryServer ? (
+        // The warnings above say what does not add up; the offer only says what the tap does.
         <div className="stack" data-testid="scan-server-offer">
-          <Notice>{r.serverOffer}</Notice>
           <button
             type="button"
             className="button button--secondary button--block"

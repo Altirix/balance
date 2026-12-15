@@ -2,8 +2,10 @@ import {
   ScanJobCreatedResponse,
   ScanJobResponse,
   ScanStatusResponse,
+  SCAN_OCR_FIELD,
   SCAN_PHOTO_FIELD,
   type ScanImageMime,
+  type ScanOcrLines,
 } from '@balance/schema';
 import {
   apiFetch,
@@ -27,19 +29,24 @@ export interface ScanUpload {
 }
 
 /**
- * The body of one scan. One photo: the raw image with its type. Several photos: one multipart
- * form with a part named `photo` for each, in receipt order (top first). The browser writes the
- * multipart `Content-Type` with its boundary, so it is not set here.
+ * The body of one scan. One photo with no OCR lines: the raw image with its type. Else one
+ * multipart form with a part named `photo` for each photo, in receipt order (top first), then the
+ * OCR lines as a text part named `ocr`. The browser writes the multipart `Content-Type` with its
+ * boundary, so it is not set here.
  */
-function uploadBody(uploads: readonly ScanUpload[]): Pick<CallInit, 'headers' | 'body'> {
+function uploadBody(
+  uploads: readonly ScanUpload[],
+  ocr: ScanOcrLines | null,
+): Pick<CallInit, 'headers' | 'body'> {
   const [only] = uploads;
-  if (uploads.length === 1 && only !== undefined) {
+  if (uploads.length === 1 && only !== undefined && ocr === null) {
     return { headers: { 'Content-Type': only.mime }, body: only.blob };
   }
   const form = new FormData();
   uploads.forEach((upload, i) => {
     form.append(SCAN_PHOTO_FIELD, new Blob([upload.blob], { type: upload.mime }), `photo-${i + 1}`);
   });
+  if (ocr !== null) form.append(SCAN_OCR_FIELD, JSON.stringify(ocr));
   return { body: form };
 }
 
@@ -59,16 +66,18 @@ async function scanCall<T>(
 }
 
 /**
- * `POST /v1/groups/{id}/scan`: one image as the raw body, or several photos of one receipt as a
- * multipart form. Answers 202 with the job ID.
+ * `POST /v1/groups/{id}/scan`: one image as the raw body, or several photos of one receipt (and
+ * the OCR lines of this device, for a server that reads them) as a multipart form. Answers 202
+ * with the job ID.
  */
 export function startScan(
   groupId: string,
   auth: GroupAuth,
   upload: ScanUpload | readonly ScanUpload[],
   signal?: AbortSignal,
+  ocr: ScanOcrLines | null = null,
 ): Promise<ScanJobCreatedResponse> {
-  const { headers, body } = uploadBody('blob' in upload ? [upload] : upload);
+  const { headers, body } = uploadBody('blob' in upload ? [upload] : upload, ocr);
   return scanCall(
     groupPath(groupId, 'scan'),
     {
