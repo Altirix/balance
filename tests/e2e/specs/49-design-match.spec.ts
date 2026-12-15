@@ -253,7 +253,6 @@ const REACH: Record<string, Reach> = {
     await openSettleUp(page);
     // Photos are picked on Choose a payment (board SettleUpPick), then shown on Settle up.
     await page.getByRole('button', { name: /^Choose a payment/ }).click();
-    await page.getByRole('button', { name: /^Add a photo/ }).click();
     await page.evaluate(installImageFixtures);
     const bytes = await page.evaluate(async () =>
       Array.from(await window.imageFixtures.jpeg({ width: 800, height: 600, orientation: 1 })),

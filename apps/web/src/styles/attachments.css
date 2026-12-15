@@ -3,8 +3,15 @@
   margin-block: var(--space-4);
 }
 
-.photos--embedded {
-  margin-block: 0;
+/* The same small caps label as SHARES (board ExpenseDetail), wherever the photos show. */
+.photos > h2 {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .photos__list {

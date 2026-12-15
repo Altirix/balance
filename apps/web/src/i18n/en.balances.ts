@@ -112,8 +112,6 @@ const settle = {
   pickOtherHint:
     'Any member can pay any member. You set the amount on the next screen, so it can be part of what they owe.',
   pickWith: 'With the payment',
-  addPhoto: 'Add a photo',
-  addPhotoHint: 'A receipt or bank screenshot',
   otherCurrency: 'Paid in another currency',
   otherCurrencyHint: 'The rate shows under the amount',
   usePayment: 'Use this payment',

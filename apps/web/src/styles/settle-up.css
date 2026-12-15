@@ -365,14 +365,6 @@
   font-family: var(--font-mono);
   font-size: 11px;
 }
-.settle-pick__row .icon {
-  width: 18px;
-  height: 18px;
-  color: var(--color-accent-text);
-}
-.settle-pick__photos {
-  padding: 0 16px 12px;
-}
 .settle-pick__pair {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -893,7 +893,7 @@
         },
         {
           "role": "button",
-          "name": "/^Add a photo/"
+          "name": "Add photo"
         },
         {
           "role": "button",
