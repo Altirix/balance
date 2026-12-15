@@ -226,6 +226,19 @@ describe('summary screen', () => {
     expect(await screen.findByRole('group', { name: s.rangeLabel })).toBeInTheDocument();
   });
 
+  it('opens on a view another screen asks for (wide Balances, board Desktop)', async () => {
+    await seedBalancesGroup(GROUP);
+    const router = createMemoryRouter(routes, {
+      initialEntries: [{ pathname: '/summaries', state: { open: { kind: 'day', date: TODAY } } }],
+    });
+    render(<App router={router} />);
+    const card = await screen.findByRole('region', { name: en.common.expenses });
+    expect(within(card).getByText('Vet')).toBeInTheDocument();
+    // × goes back to this month, the view under the one asked for.
+    await userEvent.click(screen.getByRole('button', { name: s.crumbsClose }));
+    expect(await screen.findByRole('group', { name: s.rangeLabel })).toBeInTheDocument();
+  });
+
   it('shows a custom range from the 1st of this month to today (gap 95, board SummaryCustom)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();

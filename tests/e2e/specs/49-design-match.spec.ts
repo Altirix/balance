@@ -19,7 +19,7 @@ import {
   categorySheetOpener,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
-import { expect, test, type Device } from '../support/fixtures.ts';
+import { expect, PHONE, test, type Device } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
 
 /*
@@ -37,6 +37,9 @@ type Reach = (page: Page) => Promise<void | (() => Promise<void>)>;
 
 /** The PIN the settings-pin states set and remove again. */
 const PIN = '246810';
+
+/** The size of the desktop boards, for screens marked `wide`. */
+const DESKTOP = { width: 1280, height: 1080 };
 
 /** More, then Categories, from wherever the last state left the page. */
 async function openCategories(page: Page): Promise<void> {
@@ -594,6 +597,10 @@ const REACH: Record<string, Reach> = {
     await openSettings(page);
     await page.getByRole('button', { name: /^Delete group/ }).click();
   },
+  'balances-desktop': async (page) => {
+    await page.goto('/group');
+    await page.getByRole('heading', { name: 'Recently' }).waitFor();
+  },
   more: async (page) => {
     // Board More is drawn for a server with accounts on (D52): the instance answer says so, and
     // the app is reloaded to read it.
@@ -940,12 +947,14 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
       grown = true;
     }
     await test.step(screen.id, async () => {
+      if (screen.wide === true) await page.setViewportSize(DESKTOP);
       const undo = await reach(page);
       await checkScreen(page, screen);
       await sideBySide(browser, page, screen);
       if ((await openSheets(page)) > 0) await page.keyboard.press('Escape');
       if (undo !== undefined) await undo();
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
+      if (screen.wide === true) await page.setViewportSize(PHONE);
     });
   }
 

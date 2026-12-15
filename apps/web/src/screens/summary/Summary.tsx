@@ -20,6 +20,7 @@ import {
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ScreenBar } from '../../components/HeaderSlot';
+import { useLocation } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
@@ -52,7 +53,11 @@ export function Summary() {
   const groupId = session.status === 'ready' ? session.group.group_id : undefined;
   const state = useGroupState(groupId);
   const s = t.summary;
-  const [trail, setTrail] = useState<readonly SummaryView[]>([START]);
+  // Another screen may open a view on top of this month (the By day card on wide Balances).
+  const asked = (useLocation().state as { open?: SummaryView } | null)?.open;
+  const [trail, setTrail] = useState<readonly SummaryView[]>(() =>
+    asked === undefined ? [START] : [START, asked],
+  );
   const base = trail[0] ?? START;
   const view = trail[trail.length - 1] ?? START;
   const opened = trail.length > 1;

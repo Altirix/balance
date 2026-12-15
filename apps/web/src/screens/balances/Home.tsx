@@ -1,20 +1,23 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { Link, useSearchParams } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
-import { ScreenBar } from '../../components/HeaderSlot';
+import { ScreenBar, Side } from '../../components/HeaderSlot';
 import { CopyIcon, LinkIcon, PlusIcon, TickIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { formatAmount, formatSigned } from '../../features/currency/format';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';
 import type { BalanceRow, BalanceView } from '../../features/settlements/model';
+import { listExpenseRows } from '../../features/expenses/view';
+import { useWide } from '../../features/layout/wide';
 import { formatShortDate } from '../../group/format';
 import { buildGroupLink } from '../../group/link';
 import { shareGroupLink } from '../../group/share';
-import { t } from '../../i18n';
+import { loadLazyCopy, t } from '../../i18n';
+import { ExpenseListRow } from '../expenses/ExpenseListRow';
 import { PaymentDetail, PaymentList, PaymentsAll } from './Payments';
 import { MyTransfer, OtherLine, settlePath, useGroupView, type GroupView } from './shared';
 import { ChevronRightIcon } from '../../components/icons';
@@ -24,6 +27,13 @@ import '../../styles/balances.css';
 const SHOWN_ROWS = 5;
 /** Transfers between others on the card before "and N more" (board BalancesSquare). */
 const OTHERS_SHOWN = 2;
+/** Latest expenses in the Recently card of a wide window (board Desktop). */
+const RECENT_SHOWN = 3;
+
+// The side column of a wide window, loaded only there (board Desktop).
+const desktop = () => Promise.all([import('./Desktop'), loadLazyCopy()]).then(([m]) => m);
+const GroupCard = lazy(() => desktop().then((m) => ({ default: m.GroupCard })));
+const ByDay = lazy(() => desktop().then((m) => ({ default: m.ByDay })));
 
 /**
  * Group home (Balances tab, boards Main, BalancesOwed, BalancesSquare, Settled, NewGroup): where
@@ -49,6 +59,7 @@ function HomeBody({ g }: { g: GroupView }) {
   const open = openReceiptIds(g.state);
   const fresh = view.expenses.length === 0 && view.payments.length === 0;
   const latest = view.expenses[0]?.data;
+  const wide = useWide();
 
   async function share() {
     const { group_id: id, token, name } = group;
@@ -65,6 +76,7 @@ function HomeBody({ g }: { g: GroupView }) {
           <span className="group-dot" aria-hidden="true" />
           <span className="app-brand__name">{group.name}</span>
         </p>
+        {wide ? <p className="page-header__title">{t.common.balances}</p> : null}
         <button
           type="button"
           className="icon-button icon-button--framed share-button"
@@ -83,6 +95,11 @@ function HomeBody({ g }: { g: GroupView }) {
           <PlusIcon className="home-actions__icon" />
           {t.common.addExpense}
         </ChildLink>
+        {wide ? (
+          <ChildLink className="button button--secondary" to="/group/scan">
+            {t.common.scanReceipt}
+          </ChildLink>
+        ) : null}
       </div>
       {open.length > 0 ? (
         <Link
@@ -93,17 +110,19 @@ function HomeBody({ g }: { g: GroupView }) {
         </Link>
       ) : null}
       <BalanceList rows={view.rows} currency={view.currency} fresh={fresh} />
-      {fresh ? (
-        <InviteCard groupId={group.group_id} token={group.token} />
-      ) : view.transfers.length === 0 ? (
-        <SettledCard g={g} />
+      {wide ? (
+        <Side>
+          <Suspense fallback={null}>
+            <GroupCard g={g} />
+            <Transfers g={g} fresh={fresh} />
+            <ByDay g={g} />
+          </Suspense>
+        </Side>
       ) : (
-        <YourTransfers view={view} meId={g.who.memberId} />
+        <Transfers g={g} fresh={fresh} />
       )}
-      {view.method === 'greedy' && view.transfers.length > 0 ? (
-        <p className="field__hint">{s.greedyNote(EXACT_MEMBER_LIMIT)}</p>
-      ) : null}
-      {latest ? (
+      {wide ? <Recently g={g} /> : null}
+      {latest && !wide ? (
         <p className="balances__latest">
           {s.latest(
             latest.title,
@@ -119,6 +138,45 @@ function HomeBody({ g }: { g: GroupView }) {
       ) : null}
       <PaymentList g={g} />
     </section>
+  );
+}
+
+/** Where the member's money goes: an invite, everyone square, or the transfers card. */
+function Transfers({ g, fresh }: { g: GroupView; fresh: boolean }) {
+  const { view, group } = g;
+  return (
+    <>
+      {fresh ? (
+        <InviteCard groupId={group.group_id} token={group.token} />
+      ) : view.transfers.length === 0 ? (
+        <SettledCard g={g} />
+      ) : (
+        <YourTransfers view={view} meId={g.who.memberId} />
+      )}
+      {view.method === 'greedy' && view.transfers.length > 0 ? (
+        <p className="field__hint">{t.balances.greedyNote(EXACT_MEMBER_LIMIT)}</p>
+      ) : null}
+    </>
+  );
+}
+
+/** The latest expenses as rows of the Expenses list (board Desktop, "Recently"). */
+function Recently({ g }: { g: GroupView }) {
+  const rows = useMemo(
+    () => listExpenseRows(g.state, g.who.memberId).slice(0, RECENT_SHOWN),
+    [g.state, g.who.memberId],
+  );
+  if (rows.length === 0) return null;
+  return (
+    <Card id="balances-recent" title={t.balances.recently}>
+      <ul className="balances__recent">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <ExpenseListRow row={row} today={g.today} />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

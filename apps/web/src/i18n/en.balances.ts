@@ -12,6 +12,12 @@ const home = {
   heroAllSquare: 'you’re all square',
   heroEmpty: 'no expenses yet',
   shareGroupLink: 'Share group link',
+  // The desktop board (Desktop): the latest expenses, and the group card on the right.
+  recently: 'Recently',
+  theGroup: 'The group',
+  statSpent: 'spent',
+  statExpenses: (n: number) => (n === 1 ? 'expense' : 'expenses'),
+  statMembers: (n: number) => (n === 1 ? 'member' : 'members'),
   // The card of your transfers (boards Main, BalancesOwed, BalancesSquare).
   yourTransfers: 'Your transfers',
   youPay: (n: number) => (n === 1 ? 'You pay · 1 transfer' : `You pay · ${n} transfers`),

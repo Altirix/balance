@@ -1,0 +1,143 @@
+/*
+ * The desktop shell (boards Desktop, DesktopExpenses, DesktopActivity, DesktopSummary), from 960px
+ * wide on group screens (`.app-shell--wide`, features/layout/wide.ts). The header pill spans 1180px
+ * and holds the group name, the screen as "/ title", the five tabs as text and the screen's action.
+ * Under it: the main column and a 380px side column, 48px apart.
+ */
+.app-shell--wide {
+  --size-content-max: 1180px;
+}
+
+.app-shell--wide .app-header {
+  padding-inline: var(--space-6);
+}
+
+.app-shell--wide .app-header__inner {
+  flex-wrap: nowrap;
+  max-width: var(--size-content-max);
+  margin-inline: auto;
+}
+
+.app-shell--wide .app-brand {
+  flex: none;
+  font-size: var(--text-title);
+}
+
+/* The screen's bar gives its parts to the pill: title after the group, action after the tabs. */
+.app-shell--wide .screen-bar {
+  display: contents;
+}
+
+.app-shell--wide .screen-bar[hidden],
+.app-shell--wide .screen-bar > .app-brand {
+  display: none;
+}
+
+.app-shell--wide .page-header__title {
+  flex: 0 1 auto;
+  padding-inline-start: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  text-transform: lowercase;
+}
+
+.app-shell--wide .page-header__title::before {
+  content: '/ ';
+}
+
+.app-shell--wide .screen-bar > .page-header__action,
+.app-shell--wide .screen-bar > .icon-button,
+.app-shell--wide .summary__period {
+  order: 3;
+}
+
+.app-shell--wide .sync-pill {
+  order: 4;
+}
+
+.header-tabs {
+  order: 2;
+  margin-inline-start: auto;
+}
+
+.header-tabs__list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A text tab; the open one in the accent, bold, with a dot under it. */
+.header-tabs__link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch);
+  padding-inline: var(--space-4);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.header-tabs__link:hover {
+  color: var(--color-text);
+}
+
+.header-tabs__link[aria-current='page'] {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.header-tabs__link[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  bottom: var(--space-1);
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* No tab bar under the content. */
+.app-shell--wide .app-main {
+  padding-bottom: var(--space-8);
+}
+
+.app-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  align-items: start;
+  gap: var(--space-8);
+}
+
+.app-desk__main {
+  min-width: 0;
+}
+
+.app-side {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.app-side[hidden] {
+  display: none;
+}
+
+/* Balances (board Desktop): Add expense and Scan receipt side by side at their own widths. */
+.app-shell--wide .home-actions__add {
+  flex: none;
+}
+
+.balances__recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.balances__recent > li + li {
+  border-top: 1px solid var(--color-border);
+}
