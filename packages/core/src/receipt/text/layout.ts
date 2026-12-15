@@ -1518,9 +1518,8 @@ class LayoutWalker {
   }
 
   /**
-   * A line with no name takes the rows right above it (a coded line only the one row), and a run
-   * of name rows over a run of as many price rows pairs them in order (split columns read one
-   * after the other). A line with its
+   * A line with no name takes the rows right above it, and a run of name rows over a run of as
+   * many price rows pairs them in order (split columns read one after the other). A line with its
    * own name takes them only when they wrap onto it: in the item list, or lined up with it and not
    * a heading, or when the line goes on in lower case.
    */
@@ -1545,7 +1544,17 @@ class LayoutWalker {
     }
     const run = names.slice(from);
     const inList = this.header || this.lines.length > 0;
-    if (own === null) return this.namesOfUnnamed(r, read, run, inList);
+    if (own === null) {
+      if (run.length > 1 && this.priceRun(r) === run.length) {
+        this.pairedNames = run.slice(1);
+        return run.slice(0, 1);
+      }
+      const row = this.rows[r] as Row;
+      const joins =
+        !run.some((n) => n.noise) &&
+        (inList || run.every((n) => aligned(this.rows[n.row] as Row, row)));
+      return joins ? run : run.slice(-1);
+    }
     if (read.t !== 'line' || read.coded || last.row !== r - 1 || last.noise) return [];
     const above = this.rows[last.row] as Row;
     const lower = own[0] !== undefined && own[0] >= 'a' && own[0] <= 'z';
@@ -1553,26 +1562,6 @@ class LayoutWalker {
       inList || (aligned(above, this.rows[r] as Row) && !headingAbove(above.text, own)) || lower;
     if (!joins) return [];
     return inList ? run.slice(-(MAX_NAME_ROWS - 1)) : run.slice(-1);
-  }
-
-  /** The names of a line with no name of its own, from the run of name rows right above it. */
-  private namesOfUnnamed(
-    r: number,
-    read: LineRead | QtyRead,
-    run: PendingName[],
-    inList: boolean,
-  ): PendingName[] {
-    // A coded row's name is the one row above it; rows over that are a heading or not read.
-    if (read.t === 'line' && read.coded) return run.slice(-1);
-    if (run.length > 1 && this.priceRun(r) === run.length) {
-      this.pairedNames = run.slice(1);
-      return run.slice(0, 1);
-    }
-    const row = this.rows[r] as Row;
-    const joins =
-      !run.some((n) => n.noise) &&
-      (inList || run.every((n) => aligned(this.rows[n.row] as Row, row)));
-    return joins ? run : run.slice(-1);
   }
 
   /** How many rows from `r` on are only an amount. */
