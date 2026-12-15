@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
@@ -11,13 +11,11 @@ import { formatAmount, formatSigned } from '../../features/currency/format';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';
 import type { BalanceRow, BalanceView } from '../../features/settlements/model';
-import { listExpenseRows } from '../../features/expenses/view';
 import { useWide } from '../../features/layout/wide';
 import { formatShortDate } from '../../group/format';
 import { buildGroupLink } from '../../group/link';
 import { shareGroupLink } from '../../group/share';
 import { loadLazyCopy, t } from '../../i18n';
-import { ExpenseListRow } from '../expenses/ExpenseListRow';
 import { PaymentDetail, PaymentList, PaymentsAll } from './Payments';
 import { MyTransfer, OtherLine, settlePath, useGroupView, type GroupView } from './shared';
 import { ChevronRightIcon } from '../../components/icons';
@@ -27,13 +25,11 @@ import '../../styles/balances.css';
 const SHOWN_ROWS = 5;
 /** Transfers between others on the card before "and N more" (board BalancesSquare). */
 const OTHERS_SHOWN = 2;
-/** Latest expenses in the Recently card of a wide window (board Desktop). */
-const RECENT_SHOWN = 3;
 
 // The side column of a wide window, loaded only there (board Desktop).
-const desktop = () => Promise.all([import('./Desktop'), loadLazyCopy()]).then(([m]) => m);
-const GroupCard = lazy(() => desktop().then((m) => ({ default: m.GroupCard })));
-const ByDay = lazy(() => desktop().then((m) => ({ default: m.ByDay })));
+const desktop = () => loadLazyCopy().then(() => import('./Desktop'));
+const DeskSide = lazy(() => desktop().then((m) => ({ default: m.DeskSide })));
+const Recently = lazy(() => desktop().then((m) => ({ default: m.Recently })));
 
 /**
  * Group home (Balances tab, boards Main, BalancesOwed, BalancesSquare, Settled, NewGroup): where
@@ -113,15 +109,19 @@ function HomeBody({ g }: { g: GroupView }) {
       {wide ? (
         <Side>
           <Suspense fallback={null}>
-            <GroupCard g={g} />
-            <Transfers g={g} fresh={fresh} />
-            <ByDay g={g} />
+            <DeskSide g={g}>
+              <Transfers g={g} fresh={fresh} />
+            </DeskSide>
           </Suspense>
         </Side>
       ) : (
         <Transfers g={g} fresh={fresh} />
       )}
-      {wide ? <Recently g={g} /> : null}
+      {wide ? (
+        <Suspense fallback={null}>
+          <Recently g={g} />
+        </Suspense>
+      ) : null}
       {latest && !wide ? (
         <p className="balances__latest">
           {s.latest(
@@ -157,26 +157,6 @@ function Transfers({ g, fresh }: { g: GroupView; fresh: boolean }) {
         <p className="field__hint">{t.balances.greedyNote(EXACT_MEMBER_LIMIT)}</p>
       ) : null}
     </>
-  );
-}
-
-/** The latest expenses as rows of the Expenses list (board Desktop, "Recently"). */
-function Recently({ g }: { g: GroupView }) {
-  const rows = useMemo(
-    () => listExpenseRows(g.state, g.who.memberId).slice(0, RECENT_SHOWN),
-    [g.state, g.who.memberId],
-  );
-  if (rows.length === 0) return null;
-  return (
-    <Card id="balances-recent" title={t.balances.recently}>
-      <ul className="balances__recent">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <ExpenseListRow row={row} today={g.today} />
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }
 
