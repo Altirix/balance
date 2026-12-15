@@ -8,6 +8,7 @@ import {
   type ReceiptAssignView,
 } from '@balance/core';
 import {
+  linePlaces,
   MAX_RECEIPT_ASSIGNEE_ENTRIES,
   type ItemAssignmentChange,
   type ItemId,
@@ -133,6 +134,8 @@ export interface ReceiptLineView {
   tax: number;
   /** Where the line was read on the kept receipt pictures (13.5), or null. Display only. */
   position: ReceiptLinePosition | null;
+  /** Every place the line was read, in receipt order (several for a combined item). */
+  places: readonly ReceiptLinePosition[];
 }
 
 /** Name of each line: the label of the stored item row, else "Item 3". */
@@ -173,6 +176,7 @@ export function receiptLines(
       gross: exact ? lineTax.gross : line.price,
       tax: exact ? lineTax.tax : 0,
       position: line.position ?? null,
+      places: linePlaces(line),
     };
   });
 }

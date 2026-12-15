@@ -174,6 +174,7 @@ const StoredFormLine = z.object({
   taxCode: z.optional(z.string()),
   coupon: z.optional(whole),
   position: z.optional(ReceiptLinePosition),
+  positions: z.optional(z.array(ReceiptLinePosition)),
   apart: z.optional(z.boolean()),
 });
 const StoredItemLine = z.extend(StoredFormLine, { parts: z.optional(z.array(StoredFormLine)) });

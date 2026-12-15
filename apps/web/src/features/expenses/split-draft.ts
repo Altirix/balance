@@ -53,8 +53,13 @@ export interface ItemLineDraft {
    */
   position?: ReceiptLinePosition;
   /**
+   * Every place of a saved line read on several places of the receipt, in receipt order
+   * (`position` is the first). Display only, kept like `position`.
+   */
+  positions?: ReceiptLinePosition[];
+  /**
    * The lines of a reading combined into this one, one per place on the receipt (scan/combine).
-   * Draft only: a save writes the combined line with the first place.
+   * Draft only: a save writes the place of each part.
    */
   parts?: ItemLineDraft[];
   /** A line split off a combined one: never combined again on its own. Draft only. */
@@ -415,6 +420,7 @@ function itemInputsOf(draft: SplitDraft, prices: Record<string, number>, amounts
       ...(line.taxCode === undefined ? {} : { tax_code: line.taxCode }),
       ...(line.coupon === undefined ? {} : { coupon: line.coupon }),
       ...(line.position === undefined ? {} : { position: line.position }),
+      ...(line.positions === undefined ? {} : { positions: line.positions }),
       assignees: line.assignees.map((id) => ({
         member_id: MemberId.parse(id),
         weight: line.weights?.[id] ?? 1,
@@ -661,6 +667,7 @@ export function draftFromSplit(
             ...(i.tax_code === undefined ? {} : { taxCode: i.tax_code }),
             ...(i.coupon === undefined ? {} : { coupon: i.coupon }),
             ...(i.position === undefined ? {} : { position: i.position }),
+            ...(i.positions === undefined ? {} : { positions: [...i.positions] }),
           })),
           discount: optional(discount),
           tax: optional(tax),

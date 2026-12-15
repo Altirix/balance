@@ -68,6 +68,9 @@ function withPositions(payer: string, other: string) {
     ...l,
     position: { picture: i, box: box(1000 + i * 500), ...(i === 0 ? { coupon: box(1500) } : {}) },
   }));
+  // Milk was printed twice and combined: both places are kept, the first as its position.
+  const milk = items[1] as { position: unknown };
+  items[1] = { ...milk, positions: [milk.position, { picture: 1, box: box(3000) }] };
   return {
     ...plain,
     split: {
@@ -124,6 +127,7 @@ describe('receipt positions in the fold (I24)', () => {
       coupon: box(1500),
     });
     expect(split.inputs.items[1]?.position?.picture).toBe(1);
+    expect(split.inputs.items[1]?.positions?.map((p) => p.box.y0)).toEqual([1500, 3000]);
     sameAsReference(log.events);
   });
 
@@ -140,6 +144,19 @@ describe('receipt positions in the fold (I24)', () => {
         items: [
           { ...items[0], position: { picture: 0, box: { ...box(1000), x1: 10_001 } } },
           items[1],
+        ],
+      },
+      {
+        ...inputs,
+        items: [
+          items[0],
+          {
+            ...items[1],
+            positions: [
+              { picture: 1, box: box(1500) },
+              { picture: 2, box: box(0) },
+            ],
+          },
         ],
       },
       {

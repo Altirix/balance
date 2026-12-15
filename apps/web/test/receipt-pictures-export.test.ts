@@ -20,7 +20,10 @@ import { receiptPayload } from './receipt-support';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 
-/** A group with a saved receipt that has two kept pictures and a position on every line. */
+/**
+ * A group with a saved receipt that has two kept pictures and a position on every line; the first
+ * line has two places.
+ */
 function receiptLog() {
   const log = new LogMaker();
   log.group('Flat');
@@ -37,12 +40,15 @@ function receiptLog() {
   }));
   const split = built.payload.split;
   if (split.method !== 'item') throw new Error('item split expected');
+  const placeOf = (picture: number, y: number) => ({
+    picture,
+    box: { x0: 300, y0: y, x1: 9600, y1: y + 500 },
+  });
+  // The first line is an item printed twice, combined into one line with both places.
   const items = split.inputs.items.map((line, i) => ({
     ...line,
-    position: {
-      picture: i % 2,
-      box: { x0: 300, y0: 1000 + i * 600, x1: 9600, y1: 1500 + i * 600 },
-    },
+    position: placeOf(i % 2, 1000 + i * 600),
+    ...(i === 0 ? { positions: [placeOf(0, 1000), placeOf(1, 4000)] } : {}),
   }));
   const payload = {
     ...built.payload,
@@ -76,7 +82,12 @@ describe('receipt pictures in the exports', () => {
     const inputs = (created?.payload as { split: { inputs: Record<string, unknown> } }).split
       .inputs;
     expect(inputs.receipt_pictures).toBeUndefined();
-    expect((inputs.items as Record<string, unknown>[]).every((i) => !('position' in i))).toBe(true);
+    expect(text).toContain('"positions"');
+    expect(
+      (inputs.items as Record<string, unknown>[]).every(
+        (i) => !('position' in i || 'positions' in i),
+      ),
+    ).toBe(true);
     // The money is untouched.
     const before = log.state.expenses[expenseId]?.data;
     const after = created?.payload as typeof before;
@@ -129,6 +140,19 @@ describe('receipt pictures when the expense is edited', () => {
     );
     const rebuilt = buildExpensePayload(draft, { currency: 'GBP', groupMemberIds: [ana, ben] });
     expect(rebuilt.shares).toEqual(payload.shares);
+  });
+
+  it('loads every place of a combined line back, and a line without them stays as it was', () => {
+    const { payload, ana, ben } = receiptLog();
+    if (payload.split.method !== 'item') throw new Error('item');
+    const stored = payload.split.inputs.items;
+    const draft = draftFromExpense(payload, 'GBP');
+    const [combined, single] = draft.split.items.lines;
+    expect(combined?.positions).toEqual(stored[0]?.positions);
+    expect(single !== undefined && 'positions' in single).toBe(false);
+    const again = evaluateSplit(draft.split, ctx([ana, ben])).split;
+    if (again?.method !== 'item') throw new Error('item');
+    expect(again.inputs.items.map((i) => i.positions)).toEqual(stored.map((i) => i.positions));
   });
 
   it('drops the position with its line, and the others keep theirs', () => {

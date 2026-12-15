@@ -108,12 +108,13 @@ function withoutReceiptPictures(e: ExportEvent): ExportEvent {
     receipt_pictures?: unknown;
     items?: Record<string, unknown>[];
   };
-  const placed = Array.isArray(items) && items.some((i) => 'position' in i);
+  const placed = Array.isArray(items) && items.some((i) => 'position' in i || 'positions' in i);
   if (pictures === undefined && !placed) return e;
   const bare = Array.isArray(items)
     ? items.map((item) => {
-        const { position, ...line } = item;
+        const { position, positions, ...line } = item;
         void position;
+        void positions;
         return line;
       })
     : items;

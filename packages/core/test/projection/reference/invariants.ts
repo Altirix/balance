@@ -81,11 +81,14 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
         ids.push(p.attachment_id);
       }
       if (pictures.length > 5) out.push({ invariant: 'I24', message: 'too many receipt pictures' });
-      for (const line of split.inputs.items) {
-        if (line.position === undefined) continue;
-        const boxes = [line.position.box];
-        if (line.position.coupon !== undefined) boxes.push(line.position.coupon);
-        const inPicture = line.position.picture >= 0 && line.position.picture < pictures.length;
+      const places = split.inputs.items.flatMap((line) => [
+        ...(line.position === undefined ? [] : [line.position]),
+        ...(line.positions ?? []),
+      ]);
+      for (const place of places) {
+        const boxes = [place.box];
+        if (place.coupon !== undefined) boxes.push(place.coupon);
+        const inPicture = place.picture >= 0 && place.picture < pictures.length;
         const boxesOk = boxes.every(
           (b) =>
             b.x0 >= 0 &&
