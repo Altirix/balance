@@ -36,13 +36,13 @@ const TILL: TillRow[] = [
   ['GREEN LEAF GROCER', ''],
   ['12 Sample Road', ''],
   ['', ''],
-  ['Oat drink 1L', '£ 1.45'],
-  ['Sourdough loaf', '£ 2.60'],
-  ['Cherry tomatoes', '£ 1.80'],
-  ['Free range eggs 6', '£ 2.35'],
+  ['Oat drink 1L', '£1.45'],
+  ['Sourdough loaf', '£2.60'],
+  ['Cherry tomatoes', '£1.80'],
+  ['Free range eggs 6', '£2.35'],
   ['', ''],
-  ['TOTAL', '£ 8.20'],
-  ['CARD', '£ 8.20'],
+  ['TOTAL', '£8.20'],
+  ['CARD', '£8.20'],
   ['Thank you', ''],
 ];
 const TILL_ITEMS = [
@@ -178,16 +178,16 @@ test('a wide table, two pages and a very tall page read exactly; a bad file says
     browser,
     tableHtml(
       [
-        ['Wood screws 40mm', '2', '£ 3.45', '20%', '£ 6.90'],
-        ['Masking tape', '3', '£ 1.20', '20%', '£ 3.60'],
-        ['Seed potatoes 2kg', '1', '£ 4.50', '0%', '£ 4.50'],
-        ['Garden twine', '2', '£ 0.95', '20%', '£ 1.90'],
+        ['Wood screws 40mm', '2', '£3.45', '20%', '£6.90'],
+        ['Masking tape', '3', '£1.20', '20%', '£3.60'],
+        ['Seed potatoes 2kg', '1', '£4.50', '0%', '£4.50'],
+        ['Garden twine', '2', '£0.95', '20%', '£1.90'],
       ],
       [
-        ['Subtotal', '£ 16.90'],
-        ['VAT 20%', '£ 2.07'],
-        ['VAT 0%', '£ 0.00'],
-        ['Total', '£ 16.90'],
+        ['Subtotal', '£16.90'],
+        ['VAT 20%', '£2.07'],
+        ['VAT 0%', '£0.00'],
+        ['Total', '£16.90'],
       ],
     ),
     { width: '210mm', height: '297mm' },
@@ -210,8 +210,8 @@ test('a wide table, two pages and a very tall page read exactly; a bad file says
   // Two pages: the page break cuts no row, and two equal lines one after the other stay two.
   await startOver(a.page);
   const two: TillRow[] = [['RIVERSIDE MARKET', '']];
-  for (let i = 0; i < 26; i += 1) two.push([`Apple pack ${String.fromCharCode(65 + i)}`, '£ 1.00']);
-  two.push(['Milk 1L', '£ 1.10'], ['Milk 1L', '£ 1.10'], ['TOTAL', '£ 28.20']);
+  for (let i = 0; i < 26; i += 1) two.push([`Apple pack ${String.fromCharCode(65 + i)}`, '£1.00']);
+  two.push(['Milk 1L', '£1.10'], ['Milk 1L', '£1.10'], ['TOTAL', '£28.20']);
   await pick(a.page, [
     pdfPart('two.pdf', await htmlPdf(browser, tillHtml(two), { width: '302px', height: '420px' })),
   ]);
@@ -227,8 +227,8 @@ test('a wide table, two pages and a very tall page read exactly; a bad file says
   // A very tall page: rendered in strips, every row read once.
   await startOver(a.page);
   const tall: TillRow[] = [['LONG LIST STORES', '']];
-  for (let i = 0; i < 160; i += 1) tall.push([`Bolt pack ${i + 1}`, '£ 0.50']);
-  tall.push(['TOTAL', '£ 80.00']);
+  for (let i = 0; i < 160; i += 1) tall.push([`Bolt pack ${i + 1}`, '£0.50']);
+  tall.push(['TOTAL', '£80.00']);
   const tallPdf = await htmlPdf(browser, tillHtml(tall), {
     width: '302px',
     height: `${TILL_TOP * 2 + TILL_ROW * tall.length}px`,
@@ -322,12 +322,12 @@ function appReceiptHtml(): string {
       <div class="gap"></div>
       ${row('', '£')}
       ${row('Granola', '1.99 A')}
-      ${row('Orange juice 2 x £ 1.25', '2.50 A')}
+      ${row('Orange juice 2 x £1.25', '2.50 A')}
       ${row('DISCOUNT 20%', '-0.50', 'in')}
       ${row('Cheddar', '3.20 B')}
       ${row('Price Cut', '-0.40', 'in')}
       ${row('Bananas', '1.58 A')}
-      ${row('0.790 kg @ £ 2.00/kg', '', 'in')}
+      ${row('0.790 kg @ £2.00/kg', '', 'in')}
       <div class="gap"></div>
       ${row('TOTAL', '8.37')}
       ${row('CARD', '8.37')}
@@ -338,7 +338,7 @@ function appReceiptHtml(): string {
       <div class="gap"></div>
       ${row('TOTAL DISCOUNT', '0.90')}
     </div>
-    <div class="apps"><div>Share receipt</div><div>Report a problem</div><div>Back to home</div><div>Offers for you £ 5.00</div></div>
+    <div class="apps"><div>Share receipt</div><div>Report a problem</div><div>Back to home</div><div>Offers for you £5.00</div></div>
     <div class="gap"></div><div class="gap"></div><div class="gap"></div><div class="gap"></div>
     <div class="gap"></div><div class="gap"></div><div class="gap"></div><div class="gap"></div>
   </body></html>`;
