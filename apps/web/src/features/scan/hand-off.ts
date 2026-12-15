@@ -2,7 +2,13 @@ import { receiptSplitInputs } from '@balance/core';
 import { newId } from '@balance/schema';
 import { newExpenseDraft, type ExpenseDraft } from '../expenses/expense-draft';
 import { amountToInputText } from '../expenses/format';
-import { draftFromSplit, type ItemLineDraft, type SplitDraft } from '../expenses/split-draft';
+import { itemsGap, type ItemsGap } from '../expenses/items-card';
+import {
+  draftFromSplit,
+  newItemLine,
+  type ItemLineDraft,
+  type SplitDraft,
+} from '../expenses/split-draft';
 import { evaluateReview, type ReviewContext, type ReviewLine, type ReviewState } from './review';
 
 /** A reading, handed to the expense form: the draft opens on Items with no one on the lines. */
@@ -83,4 +89,48 @@ function lineKeysOf(
   const items = review.length === lines.length ? review : review.filter((l) => l.kind === 'item');
   if (items.length !== lines.length) return {};
   return Object.fromEntries(lines.map((line, i) => [line.id, (items[i] as ReviewLine).key]));
+}
+
+/*
+ * The total check of a reading in the form: the printed total against what the items add up to
+ * (`receiptTotal` of the form's split evaluation, null while a line does not read). A gap offers
+ * two fixes: a line for the difference, so the items reach the printed total, or the sum of the
+ * items as the amount, which sets the printed total aside.
+ */
+
+/** How the items stand against the printed total; `even` when either is unknown. */
+export function printedTotalGap(form: ScanHandOff, receiptTotal: number | null): ItemsGap {
+  return itemsGap(form.printedTotal, receiptTotal);
+}
+
+/** Adds a line named `name` for the difference, negative when the items are over the total. */
+export function addDifferenceLine(
+  form: ScanHandOff,
+  receiptTotal: number | null,
+  name: string,
+): ScanHandOff {
+  const gap = printedTotalGap(form, receiptTotal);
+  if (gap.kind === 'even' || form.printedTotal === null) return form;
+  const price = amountToInputText(gap.gap, form.currency);
+  const line = { ...newItemLine(name), price: gap.kind === 'over' ? `-${price}` : price };
+  const { draft } = form;
+  const items = { ...draft.split.items, lines: [...draft.split.items.lines, line] };
+  return {
+    ...form,
+    draft: {
+      ...draft,
+      amount: amountToInputText(form.printedTotal, form.currency),
+      split: { ...draft.split, items },
+    },
+  };
+}
+
+/** Takes the sum of the items as the amount and sets the printed total aside. */
+export function useItemsSum(form: ScanHandOff, receiptTotal: number | null): ScanHandOff {
+  if (receiptTotal === null) return form;
+  return {
+    ...form,
+    draft: { ...form.draft, amount: amountToInputText(receiptTotal, form.currency) },
+    printedTotal: null,
+  };
 }

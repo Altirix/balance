@@ -1,6 +1,12 @@
 import { MemberId, newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { scanDraftOf } from '../src/features/scan/hand-off';
+import {
+  addDifferenceLine,
+  printedTotalGap,
+  scanDraftOf,
+  useItemsSum,
+  type ScanHandOff,
+} from '../src/features/scan/hand-off';
 import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
 import { gbpDraft } from './scan-support';
 
@@ -56,5 +62,38 @@ describe('a reading handed to the expense form', () => {
     const out = scanDraftOf(editLine(review, tea, { price: '' }), ctx);
     expect(out.draft.split.items.lines.map((l) => l.price)).toEqual(['', '2.00', '-1.00']);
     expect(Object.values(out.lineKeys)).toEqual(review.lines.map((l) => l.key));
+  });
+});
+
+describe('the total check of a reading in the form', () => {
+  const printed = (total: number): ScanHandOff => ({
+    ...scanDraftOf(reading(), ctx),
+    printedTotal: total,
+  });
+  const last = (form: ScanHandOff) => form.draft.split.items.lines.at(-1);
+
+  it('is even when the items reach the printed total or either is unknown', () => {
+    expect(printedTotalGap(printed(840), 840)).toEqual({ kind: 'even' });
+    expect(printedTotalGap(printed(840), null)).toEqual({ kind: 'even' });
+    const form = printed(840);
+    expect(addDifferenceLine(form, 840, 'Difference')).toBe(form);
+    expect(useItemsSum(form, null)).toBe(form);
+  });
+
+  it('adds a line for the difference, negative when the items are over', () => {
+    const short = addDifferenceLine(printed(900), 840, 'Difference');
+    expect(printedTotalGap(printed(900), 840)).toEqual({ kind: 'left', gap: 60 });
+    expect(last(short)).toMatchObject({ name: 'Difference', price: '0.60', assignees: [] });
+    expect(short.draft.amount).toBe('9.00');
+    const over = addDifferenceLine(printed(800), 840, 'Difference');
+    expect(last(over)).toMatchObject({ price: '-0.40' });
+    expect(over.draft.amount).toBe('8.00');
+  });
+
+  it('takes the sum of the items and sets the printed total aside', () => {
+    const out = useItemsSum(printed(900), 840);
+    expect(out.draft.amount).toBe('8.40');
+    expect(out.printedTotal).toBeNull();
+    expect(printedTotalGap(out, 840)).toEqual({ kind: 'even' });
   });
 });

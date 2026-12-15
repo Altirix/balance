@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
+import type { ExpenseDraft } from '../expenses/expense-draft';
 import type { ExpenseScreenContext } from '../expenses/state';
 import { useIsDemoGroup } from '../demo';
 import { t } from '../../i18n';
@@ -26,7 +27,6 @@ import { SCAN_MAX_PHOTOS } from './constants';
 import { clearReviewDraft, saveReviewDraft } from './draft-slot';
 import { loadReviewDraft, loadScanForm } from './draft-store';
 import { scanDraftOf, type ScanHandOff } from './hand-off';
-import type { ExpenseDraft } from '../expenses/expense-draft';
 import type { ScanFailure } from './failure';
 import { deviceReader } from './ocr/device';
 import { isPdfFile, planPicked } from './pdf/run';
@@ -779,11 +779,14 @@ export class ScanSession {
     );
   };
 
-  /** The one way the form's draft changes between readings. */
-  editDraft = (update: (draft: ExpenseDraft) => ExpenseDraft) => {
+  /** The one way the form changes between readings (a total fix sets the printed total aside). */
+  editForm = (update: (form: ScanHandOff) => ScanHandOff) => {
     const { form } = this.state;
-    if (form !== null) this.set({ form: { ...form, draft: update(form.draft) } });
+    if (form !== null) this.set({ form: update(form) });
   };
+
+  editDraft = (update: (draft: ExpenseDraft) => ExpenseDraft) =>
+    this.editForm((form) => ({ ...form, draft: update(form.draft) }));
 
   /** What the review can do with the marks of an applied compare, or undefined. */
   compareActions = () => {
