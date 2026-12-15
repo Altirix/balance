@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { ExpenseCreatedPayload } from '@balance/schema';
-import type { ItemLineDraft } from '../../features/expenses/split-draft';
+import type { StripPlacement } from '@balance/core';
+import type { ItemLineDraft, ItemsDraft } from '../../features/expenses/split-draft';
+import type { ViewerLine, ViewerPhoto } from '../../features/receipt-pictures/viewer';
 import type { ExpenseDraft } from '../../features/expenses/expense-draft';
 import type { KeptPictures } from '../../features/scan/save';
 
@@ -24,6 +26,28 @@ export interface ScanStep {
   onSaved: () => void;
   /** The cut-out of the receipt where a line was read, for its item sheet in Assign items. */
   peekOf: (line: ItemLineDraft) => ReactNode;
+  /** On a wide window, the whole receipt beside Assign items (board ScanItemsDeskAssign). */
+  desk: ScanDesk;
+}
+
+/** The receipt pane and the places of the open item, for Assign items on a wide window. */
+export interface ScanDesk {
+  /** The kept pictures with the items' lines on them; null when the scan keeps none here. */
+  pane: (lines: readonly ItemLineDraft[]) => {
+    photos: readonly ViewerPhoto[];
+    placements: readonly StripPlacement[] | null;
+    lines: readonly ViewerLine[];
+  } | null;
+  /**
+   * The places of an item, switched with ‹ › (`at` is the one the pane shows), with "Not a X"
+   * and "Split all". `onItems` takes the items after a split and the line the sheet stays on.
+   */
+  places: (
+    line: ItemLineDraft,
+    items: ItemsDraft,
+    onItems: (next: ItemsDraft, openId: string | null) => void,
+    at: { at: number; onAt: (index: number) => void },
+  ) => ReactNode;
 }
 
 /**

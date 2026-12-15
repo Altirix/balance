@@ -6,7 +6,7 @@ import type { ReviewState } from '../../features/scan/review';
 import { keepScanPictures } from '../../features/scan/save';
 import { ScanExpenseForm } from '../expenses/ExpenseForm';
 import type { ReviewPictures, ScanFlowState } from './scan-flow';
-import { linePeek } from './ScannedView';
+import { linePeek, scanDesk } from './ScannedView';
 
 interface ScanFormStepProps {
   ctx: ExpenseScreenContext;
@@ -41,6 +41,7 @@ export function ScanFormStep({ ctx, flow, review, form, pictures }: ScanFormStep
           }),
         onSaved: session.finish,
         peekOf: linePeek(form, review, pictures),
+        desk: scanDesk(form, review, pictures),
       }}
     />
   );

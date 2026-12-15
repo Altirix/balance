@@ -443,6 +443,7 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
           currency={currency}
           onChange={(items) => changeSplit({ ...draft.split, method: 'item', items })}
           peekOf={scan?.peekOf}
+          desk={scan?.desk}
           stored={{ groupId: ctx.groupId, state }}
           presets={presets}
           onDone={() => {
