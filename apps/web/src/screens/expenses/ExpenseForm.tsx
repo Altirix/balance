@@ -5,7 +5,7 @@ import type { ExpenseRecord } from '@balance/core';
 import { IsoDate, newId, type PresetSplit } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
-import { t } from '../../i18n';
+import { loadLazyCopy, t } from '../../i18n';
 import { recentCategories } from '../../features/categories/history';
 import {
   followDescription,
@@ -60,7 +60,7 @@ import { splitFooter } from './split-card-model';
 
 // The full split editor (behind "Add a person" and an item split's Edit) loads when first opened.
 // Assign items (board ScanManual) loads when first opened.
-const ItemsView = lazy(() => import('./ItemsView'));
+const ItemsView = lazy(() => loadLazyCopy().then(() => import('./ItemsView')));
 
 // "Create …" in the category sheet opens the New category page; its editor loads when first used.
 const NewCategoryView = lazy(() =>

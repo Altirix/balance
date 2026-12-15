@@ -94,7 +94,6 @@ export const sheets = {
     yours: 'Your items',
     theirs: (name: string) => `${name}’s items`,
     itemsOf: 'Items',
-    charges: 'Charges',
     of: 'of',
     toggle: (name: string, price: string, who: string) => `${name}, ${price}, ${who}`,
     nobody: 'no one yet',
@@ -171,21 +170,6 @@ export const sheets = {
     delete: 'Delete item',
     invalid: 'Enter an amount, for example 2.75.',
     discountTooBig: 'The discount is more than the price.',
-    // The people on an item (boards ScanItemsWho, WhoAdd, Preset, BigAdd, BigSheet).
-    who: {
-      title: 'Who had it',
-      rows: 'People who had it',
-      add: 'Add a person',
-      lead: 'Add:',
-      addOneLabel: (name: string) => `Add ${name} to this item`,
-      remove: (name: string) => `Take ${name} off this item`,
-      count: (name: string) => `How many ${name} had`,
-      less: (name: string) => `One fewer for ${name}`,
-      more: (name: string) => `One more for ${name}`,
-      notHad: (n: number) =>
-        n === 1 ? '1 member did not have it.' : `${n} members did not have it.`,
-      everyoneNot: 'Everyone not on this item',
-    },
   },
   settle: {
     summary: 'Records the payment for everyone in the group',

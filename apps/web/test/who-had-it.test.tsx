@@ -15,7 +15,7 @@ import { chooseFor, itemSheet, openEmptyItemEditor, typeItem } from './item-edit
 
 afterEach(resetAll);
 
-const w = en.sheets.item.who;
+const w = en.assign.who;
 const it_ = en.sheets.items;
 
 /** Opens Pizza's sheet and gives its Who had it card. */

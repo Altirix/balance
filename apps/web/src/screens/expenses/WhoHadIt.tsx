@@ -40,7 +40,7 @@ interface WhoHadItProps {
  */
 export function WhoHadIt(props: WhoHadItProps) {
   const { line, members } = props;
-  const w = t.sheets.item.who;
+  const w = t.assign.who;
   const order = members.map((m) => m.id);
   const on = members.filter((m) => line.assignees.includes(m.id));
   const addable = members.filter((m) => !line.assignees.includes(m.id));
@@ -129,7 +129,7 @@ function AddPeople(props: {
   tones: ReadonlyMap<string, number>;
   onAdd: (ids: readonly string[]) => void;
 }) {
-  const w = t.sheets.item.who;
+  const w = t.assign.who;
   const [open, setOpen] = useState(false);
   if (props.addable.length === 0) return null;
   if (!open) return <AddRow label={w.add} onClick={() => setOpen(true)} />;

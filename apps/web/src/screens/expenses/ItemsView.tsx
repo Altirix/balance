@@ -203,7 +203,7 @@ function ChargesCard(
   },
 ) {
   return (
-    <Card id="items-view-charges" title={t.sheets.items.charges}>
+    <Card id="items-view-charges" title={t.assign.charges}>
       <ul aria-labelledby="items-view-charges" className="split-card__rows">
         <ExtraRows
           items={props.items}
