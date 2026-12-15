@@ -139,7 +139,10 @@ export function PhotoSection(props: Props) {
   const viewingIndex = items.findIndex((i) => i.photo.id === viewing);
   const removingItem = items.find((i) => i.photo.id === removing);
   return (
-    <Frame embedded={embedded}>
+    <section className="photos" aria-labelledby="photos-title">
+      <h2 id="photos-title" className="photos__title">
+        {a.section.title}
+      </h2>
       {items.length === 0 && readOnly ? <p className="field__hint">{a.section.empty}</p> : null}
       {items.length > 0 ? (
         <ul className="photos__list">
