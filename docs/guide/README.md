@@ -91,7 +91,7 @@ To add an expense:
 3. Enter a **Description**, for example "Groceries".
 4. Check **Date**. It shows the day, such as "14 Dec". Tap it to open a calendar with **Today** and **Yesterday** quick picks. Days in the future cannot be picked.
 5. Check **Paid by**. It is you at first. Tap the name and amount to pick someone else. To add a second payer, see [Several payers](#4-several-payers-and-refunds).
-6. Check **Category**. The row of chips shows the categories the group used recently. The app picks one from the description and marks it **Suggested**. Tap another chip to change it, or tap **"More…"** to see every category, search them, or create a new one.
+6. Check **Category**, in the Details card. The app picks one from the description and marks it **Suggested**. Tap the row to see every category, search them, or create a new one.
 7. Check the **Split** card, then tap **"Save expense"**. The line above the button sums it up, for example "€38.00 · split 4 ways · €9.50 each".
 
 By default, everyone who is a member on that date shares the cost equally. To change that, see [Choose how to split](#3-choose-how-to-split).
@@ -175,7 +175,7 @@ A payer who left the group before the expense date is marked in red, for example
 
 ## 5. Scan a receipt
 
-A scan reads the items and prices from a photo of a receipt. You check the lines, and then say who had what.
+A scan reads the items and prices from a photo of a receipt. You check the items, and then say who had what on the Add expense form.
 
 To scan a receipt:
 
@@ -185,14 +185,15 @@ To scan a receipt:
    - **"Photo or PDF"** picks photos you already took, or one PDF or screenshot of the receipt. You can choose several photos for a long receipt.
    - **"Scan with camera"** guides you down a long receipt. See below.
 3. Wait while the app reads the receipt. Keep the screen open.
-4. Check every line on the "Check the receipt" screen. Fix what is wrong.
-5. Tap **"Save and choose who had what"**.
+4. The **"Scanned receipt"** screen lists the items and the charges. Check every line. A mark such as **"Hard to read"** or **"Read twice?"** shows the lines that need a look.
+5. Tap **"Use these items"**. Add expense opens with the total filled in and the items on the **Items** tab of the split card.
+6. Add a description, check **Paid by**, and say who had what, as in [section 6](#6-say-who-had-what). Then tap **"Save expense"**.
 
-If the scan does not work, tap **"Enter the items by hand"**.
+If the scan does not work, tap **"Enter the items by hand"**. You then type each item on the same Scanned receipt screen.
 
 ### A receipt as a PDF or a screenshot
 
-Got the receipt as a PDF from the shop's app? Pick the file with **"Photo or PDF"**. The app reads the PDF's own text, so the lines are exact. It still shows them for you to check. A page that is only a picture of a receipt is read like a photo, and the review says so.
+Got the receipt as a PDF from the shop's app? Pick the file with **"Photo or PDF"**. The app reads the PDF's own text, so the lines are exact. It still shows them on Scanned receipt for you to check. A page that is only a picture of a receipt is read like a photo.
 
 A long screenshot of a receipt in a shop's app works too. Pick it on its own. The app cuts it into parts and reads them in order.
 
@@ -237,27 +238,28 @@ If the camera gives a small picture, the screen asks you to hold the phone close
 
 ### Lines read twice
 
-A long receipt is read from several pictures. Sometimes two pictures show the same part, and a few lines show up twice. The check screen marks such lines **"May be read twice"**. It says which lines look the same, and shows the printed total and item count now and without them.
+A long receipt is read from several pictures. Sometimes two pictures show the same part, and a few lines show up twice. Scanned receipt marks such lines **"Read twice?"**. Tap one to see the item count and the total now, without the copy, and as printed on the receipt.
 
-- If the numbers agree without them, tap **"Remove the duplicates"**.
-- If the numbers agree as it is, you may really have bought the same things twice. Keep them.
+- If the numbers agree without the copy, tap **"Remove the copy"**.
+- If the numbers agree as it is, you may really have bought the same things twice. Tap **"Keep both"**.
 - Nothing is removed until you tap.
 
 One item listed twice is never marked. That is often a real second purchase.
 
 ### Check the lines
 
-The "Check the receipt" screen lists each line with its name and price. Lines the reader was not sure about are marked.
+Scanned receipt lists each item with its price, then the charges, such as tax or a tip. A coloured mark says why a line needs a look.
 
-- To see where a line was read, tap **"Show where this line was read"**. A small picture of that spot on the receipt opens.
-- To see the whole picture the reader used, tap **"See what the reader sees"**.
-- The bar at the bottom says if the lines add up to the printed total. If not, fix a price, or use **"Add an adjustment line"**.
+- Tap a line to open its sheet. Change the name, the price or the quantity there.
+- **"See the photo"** shows the picture the reader used. Tap a line to find it on the picture.
+- The card above **"Use these items"** compares the items with the printed total. When they differ, it says by how much. Fix a price, tap **"Add an adjustment line"**, or tap **"Use the sum of the lines"**.
+- When the lines do not add up and the server offers it, **"Check with the external LLM"** reads the photos again, with the text your phone found. Lines where the two readings differ are marked.
 
 ### Compare two readers
 
 When the server reader is on, you can read the same receipt both ways. Turn on both **"On-device OCR"** and **"External LLM"** before you take the photo, or do it after one reading:
 
-1. On the check screen, tap **"Compare with the external LLM"** or **"Compare with on-device OCR"**.
+1. On Scanned receipt, tap **"Compare with the LLM"** or **"Compare with on-device OCR"**.
 2. Before photos go to the server, the app asks. Tap **"Send the photos and compare"**.
 3. Lines where the two readers differ are marked. For each one, choose **OCR**, **LLM**, **Keep**, or **Leave out**.
 4. Tap **"Use this result"**.
@@ -266,7 +268,7 @@ A server reading counts as one more scan of the day for the group.
 
 ### Keep the photos with the expense
 
-The check screen has one switch: **"Keep the photos with the expense"**. Kept photos are uploaded and stored on the server with the expense. Everyone in the group can view them later on the expense, under its photos, and with **"See the receipt picture"**. A member can remove them like any photo.
+Scanned receipt has one switch: **"Keep the photos with the expense"**. Kept photos are uploaded and stored on the server with the expense. Everyone in the group can view them later on the expense, under its photos, and with **"See the receipt picture"**. A member can remove them like any photo.
 
 | Read | Default | What is kept |
 |---|---|---|
@@ -281,23 +283,24 @@ The demo group keeps no photos, and says so in place of the switch.
   <img src="../img/screens/07-receipt-assign.png" width="240" alt="Assigning receipt items to members">
 </p>
 
-After a scan, or after you enter the items by hand, you say who had each item.
+After a scan, or after you enter the items by hand, you say who had each item. On Add expense, the **Items** tab of the split card shows who had what so far.
 
-1. On the "Assign items" screen, pick a name at the top. "I am choosing my items" is you.
-2. Tap each item that person had. Tap again to remove them.
-3. For an item shared unevenly, tap **"Set shares for"** that item. A member with 2 shares pays twice as much as 1.
-4. To give everything left to everyone, tap **"Split the rest"**.
-5. Tap **"Done"**.
+1. Tap **"Open items"**. The "Assign items" screen opens over the form.
+2. Under **"Choosing items for"**, pick a name. **"You"** is you.
+3. Tap each item that person had. Tap again to take them off.
+4. To change who had one item, or how many each had, tap its name. Its sheet has **"Who had it"**, with a count for each person.
+5. To give everything left to everyone, tap **"Split the rest"**.
+6. Tap **"Done"**, then **"Save expense"**.
 
 Everyone can choose their own items on their own phone at the same time. Tax and tip are shared in proportion to the items.
 
-The service charge is shared in proportion too, unless you choose otherwise. Under the service charge, on the scan review or the **Item** tab, pick one of three choices:
+To add a charge, tap **"Add tax, tip or charge"** and pick **Tax**, **Tip**, **Fee or charge** or **Discount**. A fee can have its own name. The service charge and other fees are shared in proportion too, unless you choose otherwise. In the charge's sheet, the **"Split it"** row has three choices:
 
-- **In proportion**: each person pays a part that matches what they had.
+- **By item value**: each person pays a part that matches what they had.
 - **Equally**: everyone with an item pays the same part.
 - **One person**: one member pays all of it, even with no item. Pick them from the list.
 
-For example, Ana had 30.00 and Ben had 10.00, and the service charge is 4.00. In proportion, Ana pays 3.00 of it and Ben pays 1.00. Equally, they pay 2.00 each.
+For example, Ana had 30.00 and Ben had 10.00, and the service charge is 4.00. By item value, Ana pays 3.00 of it and Ben pays 1.00. Equally, they pay 2.00 each.
 
 To change the choice later, edit the expense.
 

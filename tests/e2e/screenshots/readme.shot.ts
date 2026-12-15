@@ -5,6 +5,7 @@ import { ENV_BASE_URL, ENV_CONTROL_URL, REPO_ROOT, required } from '../harness/p
 import {
   addDays,
   createGroup,
+  enterReceiptByHand,
   addReceiptExtra,
   leaveSheet,
   addPaymentDetail,
@@ -271,29 +272,13 @@ test('README screenshots', async ({ browser }) => {
   // A receipt with items, typed by hand (D50): each line goes to the people who shared it, and the
   // tip is shared in proportion.
   await marta.setDay(day(4));
-  await openAddExpense(page);
-  await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await page.getByRole('button', { name: 'Enter the items by hand' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
-  await pickCurrency(page, 'EUR');
-  const lines = [
+  await enterReceiptByHand(page, 'Dinner at Taberna do Mar', 'Tiago', [
     { name: 'Bacalhau a bras', price: '17.50' },
     { name: 'Polvo grelhado', price: '21.00' },
     { name: 'Arroz de marisco', price: '26.00' },
     { name: 'Vinho verde', price: '18.00' },
     { name: 'Pudim', price: '7.50' },
-  ];
-  for (const [i, { name, price }] of lines.entries()) {
-    if (i > 0) await page.getByRole('button', { name: 'Add line' }).click();
-    await page.getByLabel('Item name', { exact: true }).last().fill(name);
-    await page.getByLabel('Price', { exact: true }).last().fill(price);
-  }
-  await page.getByLabel('Description').fill('Dinner at Taberna do Mar');
-  await page.getByLabel('Paid by').selectOption({ label: 'Tiago' });
-  await page.getByLabel('Date').fill(day(4));
-  await page.getByRole('button', { name: 'Save and choose who had what' }).click();
-  await page.getByRole('link', { name: 'Back to expense' }).click();
-  await page.getByRole('link', { name: 'Edit expense' }).click();
+  ]);
   await pickCategory(page, 'Eating out');
   await page.getByRole('button', { name: 'Open items' }).click();
   const who: Record<string, string[]> = {
@@ -308,14 +293,15 @@ test('README screenshots', async ({ browser }) => {
       .getByRole('group', { name: 'Choosing items for' })
       .getByRole('button', { name: member === 'Marta' ? 'You' : member, exact: true })
       .click();
-    for (const name of picked) await receiptLine(page, name).click();
+    // The name and the price of a line are buttons of their own over the row (rename, price), and
+    // a long name covers the row's middle, so the row is pressed from the keyboard.
+    for (const name of picked) await receiptLine(page, name).press('Enter');
   }
   await addReceiptExtra(page, 'Tip', '6.00');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Dinner at Taberna do Mar' }),
-  ).toBeVisible();
+  // A new expense saves back to the list.
+  await expect(page.getByRole('link', { name: /^Dinner at Taberna do Mar, / })).toBeVisible();
 
   // Ines on her own phone: she saves her payment details, so the others can pay her.
   const ines = await newPhone(browser, appUrl, day(4));

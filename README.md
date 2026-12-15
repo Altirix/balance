@@ -12,7 +12,7 @@ Split bills with a link. No sign up. No ads. Works offline.
 
 <p align="center">
   <img src="docs/img/screens/01-group-home.png" width="190" alt="Your balance, your transfers, and the balance of each member">
-  <img src="docs/img/screens/02-add-expense.png" width="190" alt="Add an expense with the Paid by card and category chips">
+  <img src="docs/img/screens/02-add-expense.png" width="190" alt="Add an expense with the Details and Paid by cards">
   <img src="docs/img/screens/03-split-editor.png" width="190" alt="The split card on Shares, with percents">
   <img src="docs/img/screens/04-settle-up.png" width="190" alt="Settle up with the balances after this payment">
 </p>
