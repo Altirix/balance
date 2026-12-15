@@ -183,6 +183,11 @@
         "reason": "Text of a React error message. Never fetched by the app."
       },
       {
+        "prefix": "https://simplewebauthn.dev/docs/",
+        "onlyIn": ["apps/web/dist/assets/account-*.js"],
+        "reason": "Text of a passkey library error message (D52). Never fetched by the app."
+      },
+      {
         "prefix": "https://reactrouter.com/",
         "reason": "Text of a React Router warning. Never fetched by the app."
       },
