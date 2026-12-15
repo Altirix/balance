@@ -313,6 +313,11 @@ const REACH: Record<string, Reach> = {
     await reopenScan(page);
     await page.getByRole('button', { name: 'Clear all' }).click();
   },
+  'scan-desk': reopenScan,
+  'scan-desk-item': async (page) => {
+    await reopenScan(page);
+    await page.getByRole('button', { name: /^Croissant/ }).click();
+  },
   'scan-form': scannedForm,
   'scan-form-kept': async (page) => {
     await reopenScan(page);

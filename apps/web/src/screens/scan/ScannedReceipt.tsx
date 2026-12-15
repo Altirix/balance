@@ -22,6 +22,7 @@ import {
   type ExtraKey,
   type ExtraKind,
 } from '../expenses/ItemsExtras';
+import '../../styles/items-view.css';
 import '../../styles/scanned.css';
 
 interface ScannedReceiptProps {
@@ -56,6 +57,12 @@ interface ScannedReceiptProps {
   onChange: (items: ItemsDraft) => void;
   onClear: () => void;
   onUse: () => void;
+  /** Wide windows: the column the open item shows in, and the item under the pointer. */
+  desk?: {
+    panel: HTMLElement | null;
+    hoverId: string | null;
+    onHover: (id: string | null) => void;
+  };
 }
 
 /** "Items £x · receipt total £y" over "Use these items". */
@@ -127,6 +134,8 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
           <ItemRows
             lines={items.lines}
             currency={currency}
+            openId={props.desk === undefined ? null : openId}
+            desk={props.desk}
             flagsOf={props.flagsOf}
             ghostsAfter={props.ghostsAfter}
             onOpen={(line, row) => {
@@ -193,6 +202,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
           reads={props.readsOf(open)}
           combine={props.combineOf(open)}
           returnRef={rowRef}
+          panelTarget={props.desk?.panel}
           onPatch={(patch) =>
             setLines(items.lines.map((l) => (l.id === open.id ? { ...l, ...patch } : l)))
           }
@@ -211,6 +221,12 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
       )}
     </section>
   );
+}
+
+/** On a wide window the open item's row is tinted, and the row under the pointer outlined. */
+function rowClass(id: string, openId: string | null, hoverId: string | null): string {
+  if (id === openId) return 'split-line scanned__row scanned__row--open';
+  return id === hoverId ? 'split-line scanned__row scanned__row--hover' : 'split-line scanned__row';
 }
 
 /** The row a pick in "Add tax, tip or charge" opens: a new fee is added first. */
@@ -242,6 +258,8 @@ function priceText(line: ItemLineDraft, currency: string): string {
 function ItemRows(props: {
   lines: readonly ItemLineDraft[];
   currency: string;
+  openId: string | null;
+  desk: ScannedReceiptProps['desk'];
   flagsOf: (line: ItemLineDraft) => readonly LineFlag[];
   ghostsAfter: (afterId: string | null) => ReactNode;
   onOpen: (id: string, row: HTMLElement) => void;
@@ -251,8 +269,11 @@ function ItemRows(props: {
       <li>
         <button
           type="button"
-          className="split-line scanned__row"
+          className={rowClass(line.id, props.openId, props.desk?.hoverId ?? null)}
+          aria-current={props.desk !== undefined && line.id === props.openId ? 'true' : undefined}
           onClick={(e) => props.onOpen(line.id, e.currentTarget)}
+          onPointerEnter={() => props.desk?.onHover(line.id)}
+          onPointerLeave={() => props.desk?.onHover(null)}
         >
           <span className="scanned__what">
             <span className="split-line__name">

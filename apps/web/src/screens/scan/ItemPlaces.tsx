@@ -17,6 +17,8 @@ export function ItemPlaces(props: {
   peekOf: (place: ItemLineDraft) => ReactNode;
   onSplitOff: (place: ItemLineDraft) => void;
   onSplitAll: () => void;
+  /** Desktop: the place shown is kept by the screen, for the photo pane. */
+  desk?: { at: number; onAt: (index: number) => void };
 }) {
   const s = t.scan.scanned.places;
   const places = partsOf(props.line);
@@ -25,6 +27,13 @@ export function ItemPlaces(props: {
     <PlaceSwipe
       count={places.length}
       peekAt={(i) => props.peekOf(placeAt(i))}
+      {...(props.desk === undefined
+        ? {}
+        : {
+            at: props.desk.at,
+            onAt: props.desk.onAt,
+            arrows: { label: s.here, previous: s.previous, next: s.next },
+          })}
       actions={(i) => (
         <div className="item-places__chips">
           <button

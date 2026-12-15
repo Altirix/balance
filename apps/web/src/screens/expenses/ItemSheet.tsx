@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import type { ItemTaxGroup } from '@balance/schema';
 import { Money } from '../../components/AmountHero';
 import { BottomSheet } from '../../components/BottomSheet';
@@ -42,6 +43,8 @@ interface ItemSheetProps {
   /** The "Who had it" card under the details, in Assign items (board ScanItemsWho). */
   who?: ReactNode;
   returnRef?: RefObject<HTMLElement | null>;
+  /** Wide windows: the column the item shows in, in place of a sheet (board ScanItemsDeskItem). */
+  panelTarget?: HTMLElement | null;
   onPatch: (patch: Partial<ItemLineDraft>) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -55,10 +58,59 @@ type MoneyField = 'each' | 'total' | 'discount';
  * and Tax. Every change is patched on the line at once, so closing the sheet keeps it.
  */
 export function ItemSheet(props: ItemSheetProps) {
+  if (props.panelTarget == null) return <ItemModal {...props} />;
+  return createPortal(<ItemPanel {...props} />, props.panelTarget);
+}
+
+/** On a phone: the item in a sheet over the list. */
+function ItemModal(props: ItemSheetProps) {
+  const uid = useId();
+  const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, false, props.returnRef);
+  return (
+    <BottomSheet
+      look="cat"
+      modal={{ rootRef, onKeyDown }}
+      titleId={`${uid}-title`}
+      title={t.sheets.item.title}
+      closeLabel={t.common.done}
+      closeRef={keepRef}
+      className="item-sheet"
+      onClose={props.onClose}
+    >
+      <ItemBody {...props} />
+    </BottomSheet>
+  );
+}
+
+/**
+ * On a wide window (board ScanItemsDeskItem): the item in a column beside the list, not a modal.
+ * Escape closes it, as another row opens another item.
+ */
+function ItemPanel(props: ItemSheetProps) {
+  const uid = useId();
+  return (
+    <section
+      className="item-sheet item-panel"
+      aria-labelledby={`${uid}-title`}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        props.onClose();
+      }}
+    >
+      <h2 id={`${uid}-title`} className="sr-only">
+        {t.sheets.item.title}
+      </h2>
+      <ItemBody {...props} />
+    </section>
+  );
+}
+
+/** What the item shows: its places, name and total, Details, Who had it and Delete item. */
+function ItemBody(props: ItemSheetProps) {
   const { line, currency } = props;
   const s = t.sheets.item;
   const uid = useId();
-  const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, false, props.returnRef);
   const n = itemNumbers(line, currency);
   // Text being typed into a money row, kept until it reads; null shows the line's own value.
   const [typing, setTyping] = useState<Partial<Record<MoneyField, string>>>({});
@@ -112,16 +164,7 @@ export function ItemSheet(props: ItemSheetProps) {
   };
 
   return (
-    <BottomSheet
-      look="cat"
-      modal={{ rootRef, onKeyDown }}
-      titleId={`${uid}-title`}
-      title={s.title}
-      closeLabel={t.common.done}
-      closeRef={keepRef}
-      className="item-sheet"
-      onClose={props.onClose}
-    >
+    <>
       {props.places ??
         (props.peek == null ? null : (
           <figure className="item-sheet__peek" aria-label={s.peek}>
@@ -164,7 +207,7 @@ export function ItemSheet(props: ItemSheetProps) {
         <TrashIcon className="icon" />
         {s.delete}
       </button>
-    </BottomSheet>
+    </>
   );
 }
 
