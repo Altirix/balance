@@ -1,9 +1,8 @@
-import { useId, useState, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { useNavigate } from '../../app/router';
 import type { ExpenseRecord, ProjectionState } from '@balance/core';
 import { TrashIcon } from '../../components/icons';
-import { useModal } from '../../components/useModal';
-import { BottomSheet } from '../../components/BottomSheet';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { deleteExpense } from '../../features/expenses/actions';
 import { formatAmount } from '../../features/expenses/format';
 import { memberName } from '../../features/expenses/members';
@@ -11,9 +10,7 @@ import { payerNamesOf } from '../../features/expenses/view';
 import { navigateUp } from '../../features/navigation/up';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { Notice } from './fields';
 import '../../styles/category-sheet.css';
-import '../../styles/delete-sheet.css';
 
 interface DeleteExpenseSheetProps {
   groupId: string;
@@ -54,77 +51,37 @@ function touched(state: ProjectionState, record: ExpenseRecord): string[] {
  */
 export function DeleteExpenseSheet(props: DeleteExpenseSheetProps) {
   const d = t.expenses.detail;
-  const uid = useId();
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, busy, props.returnRef);
   const { data } = props.record;
   const ways = data.shares.filter((s) => s.amount !== 0).length;
-  const meta = d.sheetMeta(
-    formatShortDate(data.expense_date, props.today),
-    t.expenses.list.severalPaid(payerNamesOf(props.state, data.payers)),
-    ways,
-  );
-
-  async function remove() {
-    setBusy(true);
-    setFailed(false);
-    try {
-      await deleteExpense(
-        { groupId: props.groupId, memberId: props.memberId },
-        props.record.id,
-        props.record.version,
-      );
-      navigateUp(navigate, '/expenses');
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
 
   return (
-    <BottomSheet
-      look="cat"
-      modal={{ rootRef, onKeyDown }}
-      role="alertdialog"
-      titleId={`${uid}-title`}
+    <ConfirmSheet
       title={d.confirmTitle}
-      describedBy={`${uid}-body`}
       closeLabel={d.sheetClose}
-      closeRef={keepRef}
-      className="delete-sheet"
-      busy={busy}
-      portal={false}
+      name={data.title}
+      meta={d.sheetMeta(
+        formatShortDate(data.expense_date, props.today),
+        t.expenses.list.severalPaid(payerNamesOf(props.state, data.payers)),
+        ways,
+      )}
+      amount={formatAmount(Math.abs(data.amount), data.currency)}
+      yes={d.confirmYes}
+      yesIcon={<TrashIcon className="icon" />}
+      failed={d.deleteFailed}
+      returnRef={props.returnRef}
       onClose={props.onClose}
+      onYes={async () => {
+        await deleteExpense(
+          { groupId: props.groupId, memberId: props.memberId },
+          props.record.id,
+          props.record.version,
+        );
+        navigateUp(navigate, '/expenses');
+      }}
     >
-      <div className="delete-sheet__card">
-        <span className="delete-sheet__text">
-          <span className="delete-sheet__name">{data.title}</span>
-          <span className="delete-sheet__meta">{meta}</span>
-        </span>
-        <span className="delete-sheet__amount">
-          {formatAmount(Math.abs(data.amount), data.currency)}
-        </span>
-      </div>
-      <p id={`${uid}-body`} className="delete-sheet__body">
-        {d.sheetBalances(andList(touched(props.state, props.record)))}
-        {props.refundCount > 0 ? ` ${d.sheetRefunds(props.refundCount)}` : ''} {d.sheetUndo}
-      </p>
-      {failed ? (
-        <Notice tone="error" role="alert">
-          {d.deleteFailed}
-        </Notice>
-      ) : null}
-      <button
-        type="button"
-        className="button button--block button--danger delete-sheet__yes"
-        disabled={busy}
-        onClick={() => void remove()}
-      >
-        <TrashIcon className="icon" />
-        {d.confirmYes}
-      </button>
-    </BottomSheet>
+      {d.sheetBalances(andList(touched(props.state, props.record)))}
+      {props.refundCount > 0 ? ` ${d.sheetRefunds(props.refundCount)}` : ''} {d.sheetUndo}
+    </ConfirmSheet>
   );
 }
