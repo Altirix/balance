@@ -11,10 +11,10 @@
 A web app for splitting shared costs in a group. Source-available under PolyForm Noncommercial 1.0.0, self-hosted.
 
 <p align="center">
-  <img src="docs/design/app/light/mobile/balances.webp" width="190" alt="Balances: what you owe and who you pay">
-  <img src="docs/design/app/light/mobile/add-expense.webp" width="190" alt="Add an expense">
-  <img src="docs/design/app/light/mobile/settle-up.webp" width="190" alt="Settle up">
-  <img src="docs/design/app/light/mobile/summaries.webp" width="190" alt="Summary by day and category">
+  <img src="docs/img/screens/01-group-home.png" width="190" alt="Your balance, your transfers, and the balance of each member">
+  <img src="docs/img/screens/02-add-expense.png" width="190" alt="Add an expense with the Details and Paid by cards">
+  <img src="docs/img/screens/03-split-editor.png" width="190" alt="The split card on Shares, with percents">
+  <img src="docs/img/screens/04-settle-up.png" width="190" alt="Settle up with the balances after this payment">
 </p>
 
 Make a group, share its link, and add what each person paid. Balance works out who owes whom with the fewest payments. It installs as a phone app and works offline.
