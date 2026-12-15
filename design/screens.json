@@ -1291,6 +1291,15 @@
       ]
     },
     {
+      "id": "expenses-empty",
+      "route": "/expenses",
+      "state": "a group with no expenses yet",
+      "boards": {
+        "light": "ExpensesEmpty",
+        "dark": "ExpensesEmptyDark"
+      }
+    },
+    {
       "id": "activity",
       "route": "/activity",
       "boards": {
@@ -1359,6 +1368,15 @@
           "name": "/^Open expense: Groceries$/"
         }
       ]
+    },
+    {
+      "id": "activity-empty",
+      "route": "/activity",
+      "state": "a filter with no entries (Payments)",
+      "boards": {
+        "light": "ActivityEmpty",
+        "dark": "ActivityEmptyDark"
+      }
     },
     {
       "id": "summaries",
@@ -1528,6 +1546,15 @@
           "name": "By category"
         }
       ]
+    },
+    {
+      "id": "summary-empty",
+      "route": "/summaries",
+      "state": "no expenses in the period",
+      "boards": {
+        "light": "SummaryEmpty",
+        "dark": "SummaryEmptyDark"
+      }
     },
     {
       "id": "more",
@@ -1758,6 +1785,15 @@
       "boards": {
         "light": "Members",
         "dark": "MembersDark"
+      }
+    },
+    {
+      "id": "members-alone",
+      "route": "/more/members",
+      "state": "the only member of the group",
+      "boards": {
+        "light": "MembersAlone",
+        "dark": "MembersAloneDark"
       }
     },
     {
