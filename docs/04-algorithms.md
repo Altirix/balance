@@ -423,7 +423,7 @@ The scan draft input type `ReceiptScanInput` is plain data in core. It matches t
 
 ### 3.10 Receipt text parser (on-device scan, D33)
 
-The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. `parseReceiptText` in core turns the lines into the same draft as the server scan (`ScanDraft`, section 13 of [02 Architecture](02-architecture.md)). The review screen is the same for both. Code: `packages/core/src/receipt/text`. Tests: `packages/core/test/receipt/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
+The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. The layout reader in core (`readReceiptLayout`, then `layoutScanDraft`; `parseReceiptText` for one page) turns the lines into the same draft as the server scan (`ScanDraft`, section 13 of [02 Architecture](02-architecture.md)). The review screen is the same for both. Code: `packages/core/src/receipt/text`. Tests: `packages/core/test/receipt/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
 
 ```mermaid
 flowchart TD
@@ -726,7 +726,7 @@ Some shops send the receipt as a PDF or show it in their app. The scan reads the
 
 **Joining.** Pages and strips never show the same line twice, so there is no overlap search. Their lines are joined into one page (`joinPieces` in the app). Each part is scaled to the width of the first and put below the one before. The receipt is read once from that page. So a tax table or a discount that a break cuts keeps its context. Two equal lines one after the other stay two lines. Each place found is given back to the part it is on, for the viewer and the peek. `stackReceiptPages` in core joins layout pages the same way. It also repairs one row cut by a break. A line may sit in the bottom 4 percent of one page and the top 4 percent of the next. If the two read alike, it is kept once. Pages read from their own text are never repaired.
 
-**Rules for digital layouts.** These rules are in the text parser and the coded layout reader. Every till paper fixture still passes.
+**Rules for digital layouts.** These rules are in the layout reader. Every till paper fixture still passes.
 
 | Rule | What it does |
 |---|---|

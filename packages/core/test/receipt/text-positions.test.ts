@@ -388,7 +388,7 @@ describe('position helpers', () => {
     expect(cuts?.[0]?.y1 ?? 0).toBeGreaterThan(0.7);
   });
 
-  it('gives the plain parser positions from the OCR boxes', () => {
+  it('gives the text reader positions from the OCR boxes', () => {
     const page: OcrPage = {
       width: 1000,
       height: 500,

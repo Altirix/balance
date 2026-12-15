@@ -1,5 +1,6 @@
 import { linkLayoutCoupons } from './checks';
 import type { LayoutLine, LayoutTaxGroup, LayoutTotals, ReceiptLayoutPage } from './layout-types';
+import { totalsOf } from './layout-types';
 import { amountReadings, key, LINE_MATCH_MIN, lineSimilarity, nameRatio } from './similarity';
 
 /*
@@ -258,15 +259,10 @@ function voteTotals(all: readonly LayoutTotals[]): LayoutTotals {
     taxMinor: taxes[i] ?? null,
     grossMinor: c.gross[0] ?? null,
   }));
+  const settled = { totalExclMinor: excl, taxMinor: taxSum };
   return {
-    totalMinor: pick((t) => t.totalMinor),
-    totalExclMinor: excl,
-    taxMinor: taxSum,
-    paymentMinor: pick((t) => t.paymentMinor),
-    itemsSold: pick((t) => t.itemsSold),
-    savingsMinor: pick((t) => t.savingsMinor),
-    couponCount: pick((t) => t.couponCount),
-    taxGroups: groups,
+    ...totalsOf((field) => pick((t) => t[field]), groups, all),
+    ...settled,
   };
 }
 
@@ -286,7 +282,6 @@ export function fuseReadings(
       lines: [],
       totals: voteTotals([]),
       hasEnd: false,
-      codedRows: 0,
     };
   }
   if (readings.length === 1) return first;
@@ -325,7 +320,6 @@ export function fuseReadings(
     lines: linkLayoutCoupons(lines),
     totals: voteTotals(readings.map((r) => r.totals)),
     hasEnd: readings.some((r) => r.hasEnd),
-    codedRows: Math.max(...readings.map((r) => r.codedRows)),
     // Every reading is of the same paper: the first one that knows gives the size and the end.
     aspect: readings.find((r) => (r.aspect ?? null) !== null)?.aspect ?? null,
     totalsEnd: readings.find((r) => (r.totalsEnd ?? null) !== null)?.totalsEnd ?? null,

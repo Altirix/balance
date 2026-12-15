@@ -53,6 +53,8 @@ export interface LayoutLine {
    * that two photos share keeps the better placed reading (farther from the photo edge).
    */
   readonly place?: LinePlace | null;
+  /** True when the amount was read only after fixing OCR letters in it (`9.5O`, `S3.99`). */
+  readonly corrected?: boolean;
 }
 
 /** One row of a printed tax summary table ("A 20.00% 163.74 32.74"). */
@@ -84,6 +86,14 @@ export interface LayoutTotals {
   readonly savingsMinor: number | null;
   /** The printed count of coupons ("11 Coupon(s)"). */
   readonly couponCount: number | null;
+  /** The tip rows above the total, added up ("Tip 16.00"). */
+  readonly tipMinor: number | null;
+  /** Service charges and fees above the total, added up ("Service Charge 12.5% 6.93"). */
+  readonly serviceMinor: number | null;
+  /** Discounts of the whole receipt, under the item list ("Store Coupon 3.00-"). Positive. */
+  readonly discountMinor: number | null;
+  /** True when a tax row says the tax is in the prices ("incl. VAT 1.68"), else null. */
+  readonly taxIncludedStated: true | null;
   readonly taxGroups: readonly LayoutTaxGroup[];
 }
 
@@ -94,8 +104,10 @@ export interface ReceiptLayoutPage {
   readonly totals: LayoutTotals;
   /** True when the page shows the end of the item list (a total, payment, or tax table). */
   readonly hasEnd: boolean;
-  /** Count of rows read as tax-coded item rows: tells whether the layout fits the receipt. */
-  readonly codedRows: number;
+  /** OCR lines in or under the item list that were read as no part of it. */
+  readonly unread?: readonly number[];
+  /** Currencies printed with the line amounts and the total (ISO codes). */
+  readonly currencies?: readonly string[];
   /** Height over width of the picture read, when its size is known. */
   readonly aspect?: number | null;
   /**
@@ -220,4 +232,52 @@ export interface MergedReceipt extends LayoutCheckResult {
   readonly placements: readonly StripPlacement[];
   /** The bottom of the totals block on the receipt, or null when no photo read a total. */
   readonly totalsEnd: PagePoint | null;
+}
+
+/** The number fields of the totals block, for code that treats them all alike. */
+export const TOTAL_NUMBER_FIELDS = [
+  'totalMinor',
+  'totalExclMinor',
+  'taxMinor',
+  'paymentMinor',
+  'itemsSold',
+  'savingsMinor',
+  'couponCount',
+  'tipMinor',
+  'serviceMinor',
+  'discountMinor',
+] as const satisfies readonly (keyof LayoutTotals)[];
+
+/** A totals block with nothing read. */
+export const EMPTY_TOTALS: LayoutTotals = {
+  totalMinor: null,
+  totalExclMinor: null,
+  taxMinor: null,
+  paymentMinor: null,
+  itemsSold: null,
+  savingsMinor: null,
+  couponCount: null,
+  tipMinor: null,
+  serviceMinor: null,
+  discountMinor: null,
+  taxIncludedStated: null,
+  taxGroups: [],
+};
+
+/**
+ * A totals block from a reading of each number field, the tax table, and the totals of the
+ * readings it joins (any of them may state that the tax is in the prices).
+ */
+export function totalsOf(
+  value: (field: (typeof TOTAL_NUMBER_FIELDS)[number]) => number | null,
+  taxGroups: readonly LayoutTaxGroup[],
+  joined: readonly LayoutTotals[],
+): LayoutTotals {
+  const totals: { -readonly [K in keyof LayoutTotals]: LayoutTotals[K] } = {
+    ...EMPTY_TOTALS,
+    taxGroups,
+    taxIncludedStated: joined.some((t) => t.taxIncludedStated === true) ? true : null,
+  };
+  for (const field of TOTAL_NUMBER_FIELDS) totals[field] = value(field);
+  return totals;
 }

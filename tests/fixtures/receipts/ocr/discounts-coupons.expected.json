@@ -14,19 +14,22 @@
         "name": "Greek Yogurt",
         "quantity": 1,
         "unit_minor": null,
-        "line_minor": 499
+        "line_minor": 499,
+        "coupon_minor": 100
       },
       {
         "name": "Coffee Beans 12oz",
         "quantity": 1,
         "unit_minor": null,
-        "line_minor": 1199
+        "line_minor": 1199,
+        "coupon_minor": 200
       },
       {
         "name": "Paper Towels 6 Roll",
         "quantity": 1,
         "unit_minor": null,
-        "line_minor": 849
+        "line_minor": 849,
+        "coupon_minor": 85
       },
       {
         "name": "Ground Beef 1lb",
@@ -38,11 +41,13 @@
     "tax_minor": 65,
     "tax_included": false,
     "tip_minor": 0,
-    "discount_minor": 685,
-    "total_minor": 3175
+    "discount_minor": 300,
+    "total_minor": 3175,
+    "item_count": 5,
+    "savings_minor": 685
   },
   "warnings": [],
-  "item_lines": [[3], [4], [6], [8], [10]],
+  "item_lines": [[3], [4, 5], [6, 7], [8, 9], [10]],
   "confidence": {
     "mean": null,
     "low_lines": [],

@@ -51,7 +51,7 @@ import {
 } from '../../../apps/web/src/features/scan/pdf/eval-entry';
 import { createReader, loadRuntime, MODELS, type PaddleReader } from './paddle-engine';
 import { decode, load, type Browser } from './receipt-photos';
-import { EVAL_ROOT, option, runIfMain } from './cli';
+import { chromiumOptions, EVAL_ROOT, option, runIfMain } from './cli';
 
 declare global {
   // The app's settings read Vite's `import.meta.env`; `src/vite-env.mjs` gives them an empty one.
@@ -252,7 +252,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const playwright = load<{ chromium: { launch(): Promise<Browser> } }>(
+  const playwright = load<{ chromium: { launch(options: object): Promise<Browser> } }>(
     'tests/e2e',
     '@playwright/test',
   );
@@ -260,7 +260,7 @@ async function main(): Promise<void> {
     console.log('skipped: Playwright (tests/e2e) is not installed');
     return;
   }
-  const browser = await playwright.chromium.launch();
+  const browser = await playwright.chromium.launch(chromiumOptions());
   try {
     const picture = await decode(browser, bytes);
     const rgba = new Uint8ClampedArray(

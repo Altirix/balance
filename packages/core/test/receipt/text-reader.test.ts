@@ -14,6 +14,7 @@ import {
   type LayoutLine,
   type LayoutTotals,
   type ReceiptLayoutPage,
+  EMPTY_TOTALS,
 } from '../../src/receipt/index';
 import { lookalikeCode, checkReceiptLayout } from '../../src/receipt/text/checks';
 import { voteLines } from '../../src/receipt/text/fuse';
@@ -318,21 +319,13 @@ const line = (over: Partial<LayoutLine> = {}): LayoutLine => ({
 });
 
 const noTotals: LayoutTotals = {
-  totalMinor: null,
-  totalExclMinor: null,
-  taxMinor: null,
-  paymentMinor: null,
-  itemsSold: null,
-  savingsMinor: null,
-  couponCount: null,
-  taxGroups: [],
+  ...EMPTY_TOTALS,
 };
 
 const page = (lines: LayoutLine[], totals: Partial<LayoutTotals> = {}): ReceiptLayoutPage => ({
   lines,
   totals: { ...noTotals, ...totals },
   hasEnd: Object.keys(totals).length > 0,
-  codedRows: lines.length,
 });
 
 describe('voteLines', () => {

@@ -9,7 +9,8 @@
     "claude-receipts": "tsx src/claude-receipts.ts",
     "ocr-bakeoff": "tsx src/ocr-bakeoff.ts",
     "uocr-score": "tsx src/uocr-score.ts",
-    "pdf-receipt": "tsx --import ./src/vite-env.mjs src/pdf-receipt.ts"
+    "pdf-receipt": "tsx --import ./src/vite-env.mjs src/pdf-receipt.ts",
+    "single-photos": "tsx src/single-photos.ts"
   },
   "dependencies": {
     "@balance/api": "workspace:*",

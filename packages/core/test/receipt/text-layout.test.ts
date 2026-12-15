@@ -6,6 +6,7 @@ import {
   type LayoutLine,
   type LayoutTotals,
   type OcrPage,
+  EMPTY_TOTALS,
 } from '../../src/index';
 import { checkReceiptLayout } from '../../src/receipt/text/checks';
 import { readPriceWord } from '../../src/receipt/text/layout';
@@ -74,7 +75,6 @@ describe('readReceiptLayout on the clean receipt text', () => {
 
   it('reads every line exactly: name, item number, quantity, prices, sign, code, coupon link', () => {
     expect(page.lines.map(shape)).toEqual(TRUTH_LINES);
-    expect(page.codedRows).toBe(56);
     expect(page.hasEnd).toBe(true);
   });
 
@@ -87,6 +87,10 @@ describe('readReceiptLayout on the clean receipt text', () => {
       itemsSold: 45,
       savingsMinor: 5000,
       couponCount: 11,
+      tipMinor: null,
+      serviceMinor: null,
+      discountMinor: null,
+      taxIncludedStated: null,
       taxGroups: [
         { code: 'A', rateBasisPoints: 2000, netMinor: 16374, taxMinor: 3274, grossMinor: 19648 },
         { code: 'Z', rateBasisPoints: 0, netMinor: 25827, taxMinor: 0, grossMinor: 25827 },
@@ -207,11 +211,12 @@ describe('readReceiptLayout rows', () => {
 });
 
 describe('parseReceiptText keeps the draft and adds the layout', () => {
-  it('reads the coupons as a discount, the VAT on top, and the paid total', () => {
+  it('reads the coupons on their items, the VAT on top, and the paid total', () => {
     const result = parseReceiptText(receiptText(), GBP);
     expect(result.draft.total_minor).toBe(45475);
     expect(result.draft.tax_minor).toBe(3274);
-    expect(result.draft.discount_minor).toBe(5000);
+    expect(result.draft.discount_minor).toBe(0);
+    expect(result.draft.items.reduce((n, i) => n + (i.coupon_minor ?? 0), 0)).toBe(5000);
     expect(result.draft.tax_included).toBe(false);
     expect(result.draft.items).toHaveLength(45);
     expect(result.warnings.some((w) => w.code === 'total_mismatch')).toBe(false);
@@ -379,14 +384,7 @@ describe('checkReceiptLayout', () => {
     ...extra,
   });
   const totals = (over: Partial<LayoutTotals>): LayoutTotals => ({
-    totalMinor: null,
-    totalExclMinor: null,
-    taxMinor: null,
-    paymentMinor: null,
-    itemsSold: null,
-    savingsMinor: null,
-    couponCount: null,
-    taxGroups: [],
+    ...EMPTY_TOTALS,
     ...over,
   });
 

@@ -22,18 +22,16 @@ import {
 } from './words';
 
 /*
- * What one visual row says, on its own (04 Algorithms section 3.10, rules R1 to R8). The order of
- * the rows is used later, in parse.ts.
+ * What one visual row says, on its own (04 Algorithms section 3.10, rules R1 to R8). The layout
+ * reader (layout.ts) uses it for rows without an item number and puts the rows in order.
  */
 
-type RowShape =
+export type RowShape =
   | { readonly t: 'blank' }
   /** No letters and no amount: a rule line such as `-----`. */
   | { readonly t: 'sep' }
   /** Column header of the item list. */
   | { readonly t: 'colhead' }
-  /** Header of a VAT summary table. */
-  | { readonly t: 'vathead' }
   | {
       readonly t: 'kw';
       readonly kw: RowKeyword;
@@ -72,15 +70,6 @@ type RowShape =
       readonly lowerStart: boolean;
     };
 
-/** A row with the facts that the table rules need. */
-export interface RowFacts {
-  readonly shape: RowShape;
-  /** Amounts of the words that read as an amount on their own, in order. */
-  readonly amounts: readonly number[];
-  readonly percent: boolean;
-  readonly folded: readonly string[];
-}
-
 /** A folded phrase, matched anywhere in the row or (with a leading `^`) at the first word. */
 export interface Phrase {
   readonly words: readonly string[];
@@ -115,8 +104,6 @@ export interface PreparedLocale {
   readonly phrases: readonly CompiledPhrase[];
   readonly included: ReadonlySet<string>;
   readonly columnHeader: ReadonlySet<string>;
-  readonly vatTable: ReadonlySet<string>;
-  readonly vatTableKey: ReadonlySet<string>;
   readonly modifier: ReadonlySet<string>;
   readonly noise: ReadonlySet<string>;
   readonly each: ReadonlySet<string>;
@@ -137,8 +124,6 @@ export function prepareLocale(table: ReceiptTextLocaleTable): PreparedLocale {
     phrases,
     included: new Set(table.includedWords),
     columnHeader: new Set(table.columnHeaderWords),
-    vatTable: new Set(table.vatTableWords),
-    vatTableKey: new Set(table.vatTableKeyWords),
     modifier: new Set(table.modifierWords),
     noise: new Set(table.noiseWords),
     each: new Set(table.eachWords),
@@ -153,7 +138,7 @@ const KEYWORD_START_WORDS = 3;
 /** Folded words this long (keyword and label) may differ by one letter. */
 const FUZZY_MIN_LENGTH = 6;
 
-export function wordMatches(keyword: string, word: string): boolean {
+function wordMatches(keyword: string, word: string): boolean {
   if (keyword === word) return true;
   return (
     keyword.length >= FUZZY_MIN_LENGTH &&
@@ -179,14 +164,6 @@ function isColumnHeader(words: readonly string[], locale: PreparedLocale): boole
   if (countIn(words, locale.columnHeader) !== words.length) return false;
   // "Total amount" alone is a total without its amount, not a header.
   return words.length >= 2 && words.some((w) => w !== 'total' && w !== 'amount');
-}
-
-function isVatHeader(words: readonly string[], locale: PreparedLocale): boolean {
-  return (
-    words.length <= 8 &&
-    countIn(words, locale.vatTable) >= 2 &&
-    countIn(words, locale.vatTableKey) >= 1
-  );
 }
 
 /** R7: header and footer text (address, phone, date, time, card digits, web address). */
@@ -536,7 +513,6 @@ function shapeWithoutAmount(
 ): RowShape {
   const plain = letterWords(text);
   if (isColumnHeader(plain, locale)) return { t: 'colhead' };
-  if (isVatHeader(plain, locale)) return { t: 'vathead' };
   const kw = matchKeyword(folded, locale);
   if (kw !== null && kw !== 'info' && kw !== 'noise') {
     return { t: 'kw', kw, amount: null, included: countIn(plain, locale.included) > 0 };
@@ -626,26 +602,17 @@ function shapeWithAmount(
   return itemShape(label, amount, exponent, locale);
 }
 
-/** Facts of one row of text (rules R1 to R8 that need only the row). */
-export function analyzeRow(text: string, exponent: number, locale: PreparedLocale): RowFacts {
-  if (text === '') return { shape: { t: 'blank' }, amounts: [], percent: false, folded: [] };
+/** What one row of text says on its own (rules R1 to R8 that need only the row). */
+export function analyzeRow(text: string, exponent: number, locale: PreparedLocale): RowShape {
+  if (text === '') return { t: 'blank' };
   const marks = locale.table.decimalMarks;
   const words = splitWords(text);
-  const amounts: number[] = [];
-  let percent = false;
-  for (const w of words) {
-    if (w.includes('%')) percent = true;
-    const read = parseAmountWord(w, exponent, marks);
-    if (read !== null) amounts.push(read.minor);
-  }
   const trailing = trailingAmount(words, exponent, marks);
   if (trailing === null) {
-    const folded = foldWords(text);
-    const shape = shapeWithoutAmount(text, words, folded, exponent, locale);
-    return { shape, amounts, percent, folded };
+    return shapeWithoutAmount(text, words, foldWords(text), exponent, locale);
   }
   const label = words.slice(0, trailing.start);
   const folded = foldWords(label.join(' '));
-  const shape = shapeWithAmount(label, trailing.amount, folded, percent, exponent, locale);
-  return { shape, amounts, percent, folded };
+  const percent = text.includes('%');
+  return shapeWithAmount(label, trailing.amount, folded, percent, exponent, locale);
 }

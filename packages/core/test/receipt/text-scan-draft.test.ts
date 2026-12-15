@@ -7,6 +7,7 @@ import {
   receiptDraftFromScan,
   type LayoutLine,
   type LayoutTotals,
+  EMPTY_TOTALS,
 } from '../../src/index';
 import { KIND, uid } from '../projection/builders';
 import { COSTCO_UK_LINES, COSTCO_UK_SUMMARY } from './costco-uk';
@@ -57,14 +58,7 @@ function line(
 
 function totals(over: Partial<LayoutTotals>): LayoutTotals {
   return {
-    totalMinor: null,
-    totalExclMinor: null,
-    taxMinor: null,
-    paymentMinor: null,
-    itemsSold: null,
-    savingsMinor: null,
-    couponCount: null,
-    taxGroups: [],
+    ...EMPTY_TOTALS,
     ...over,
   };
 }

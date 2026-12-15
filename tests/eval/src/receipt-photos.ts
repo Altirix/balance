@@ -54,7 +54,7 @@ import {
   scoreTotals,
   type ReceiptTruth,
 } from './receipt-truth';
-import { EVAL_ROOT, ROOT, localPhotos, option, runIfMain } from './cli';
+import { chromiumOptions, EVAL_ROOT, localPhotos, option, ROOT, runIfMain } from './cli';
 
 /** CRC-32 of the PNG chunks. */
 const CRC_TABLE = (() => {
@@ -176,7 +176,7 @@ async function main(): Promise<void> {
   const photos = localPhotos(args);
   if (photos === null) return;
   const { dir, truthFile, files } = photos;
-  const playwright = load<{ chromium: { launch(): Promise<Browser> } }>(
+  const playwright = load<{ chromium: { launch(options: object): Promise<Browser> } }>(
     'tests/e2e',
     '@playwright/test',
   );
@@ -191,7 +191,7 @@ async function main(): Promise<void> {
     return;
   }
   const truth = JSON.parse(readFileSync(truthFile, 'utf8')) as ReceiptTruth;
-  const browser = await playwright.chromium.launch();
+  const browser = await playwright.chromium.launch(chromiumOptions());
   const options = { currency: truth.currency, locale: 'en' as const };
   const modes = mode === 'all' ? ['grey', 'legacy', 'straight', 'soft'] : [mode];
   const titles: Record<string, string> = {

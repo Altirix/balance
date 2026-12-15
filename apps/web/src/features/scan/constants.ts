@@ -24,12 +24,6 @@ export const SCAN_MIN_SIDE = 900;
 /** Most photos of one receipt that the reader on this device stitches together (F14). */
 export const SCAN_MAX_PHOTOS = 12;
 
-/**
- * Photos stitch as text when they hold at least this many coded item rows together. Fewer rows
- * mean a receipt with no item codes, which the plain reader handles.
- */
-export const SCAN_STITCH_MIN_CODED_ROWS = 3;
-
 /** Photos are made smaller than this on their longest side before the device reader reads them. */
 export const OCR_MAX_SIDE = 2_048;
 

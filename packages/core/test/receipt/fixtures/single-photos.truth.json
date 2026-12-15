@@ -1,0 +1,50 @@
+{
+  "description": "Ground truth of six single receipt photos (the photos are not in the repository), transcribed by eye: item names and line prices after any discount printed under the line, and the printed total. Shop, card, customer and contact details are left out. IMG_6909/6910: a train ticket with a card fee (the fee is not an item). IMG_6923: two of three prices are faded past reading, so only the readable line is listed.",
+  "currency": "GBP",
+  "photos": {
+    "IMG_6833.png": {
+      "items": [
+        { "name": "Woodfired Sourdough", "line_minor": 288 },
+        { "name": "Medium Melton Pie", "line_minor": 99 },
+        { "name": "Summer Fruits", "line_minor": 149 },
+        { "name": "Apple & Blackcurrant", "line_minor": 149 },
+        { "name": "Roasted Cashews", "line_minor": 99 },
+        { "name": "Spicy Capocollo", "line_minor": 700 },
+        { "name": "Sable Grapes", "line_minor": 149 },
+        { "name": "12 Toasting Waffles", "line_minor": 155 }
+      ],
+      "total_minor": 1788
+    },
+    "IMG_6909.jpeg": {
+      "items": [{ "name": "Ticket price", "line_minor": 2215 }],
+      "total_minor": 2254
+    },
+    "IMG_6910.jpeg": {
+      "items": [{ "name": "Ticket price", "line_minor": 2215 }],
+      "total_minor": 2254
+    },
+    "IMG_6922.jpeg": {
+      "items": [
+        { "name": "HOTDOG & SODA", "line_minor": 150 },
+        { "name": "CHICKEN BAKE", "line_minor": 379 },
+        { "name": "5 CHEESE SLICE", "line_minor": 199 }
+      ],
+      "total_minor": 728
+    },
+    "IMG_6923.jpeg": {
+      "items": [{ "name": "Pint Coke Zero", "line_minor": 490 }],
+      "total_minor": 3301
+    },
+    "IMG_6924.jpeg": {
+      "items": [
+        { "name": "Glutinous Rice 4.5kg Dragon", "line_minor": 650 },
+        { "name": "Fragrant Rice Golden Swan 10kg", "line_minor": 1295 },
+        { "name": "Japanese Sushi Rice 10kg Golden Lily", "line_minor": 1599 },
+        { "name": "Amoy White Rice Vinegar 500ml", "line_minor": 295 },
+        { "name": "Frozen Dumpling Pastry 450g WF", "line_minor": 350 },
+        { "name": "Chinese Pork Sausage Kam Kee 450g", "line_minor": 975 }
+      ],
+      "total_minor": 5164
+    }
+  }
+}

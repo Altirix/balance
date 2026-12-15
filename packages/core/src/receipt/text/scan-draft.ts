@@ -4,6 +4,7 @@ import {
   SCAN_MAX_ITEMS,
   SCAN_MAX_QUANTITY,
   SCAN_MAX_WARNINGS,
+  SCAN_TEXT_LOW_CONFIDENCE,
   ScanDraft,
   type ScanDraftItem,
   type ScanDraftTaxGroup,
@@ -59,6 +60,15 @@ export interface LayoutScanDraft {
    * coupon when that coupon was read on the same photo. Null when the line has no place.
    */
   readonly item_positions: readonly (ItemPosition | null)[];
+  /**
+   * Draft items to check against the receipt: read with low confidence, with OCR letters fixed in
+   * the amount, or with no name.
+   */
+  readonly check_items: readonly number[];
+  /** Mean OCR confidence of the lines read (0 to 100), or null when the reader gave none. */
+  readonly mean_confidence: number | null;
+  /** The printed subtotal minus the lines, when the lines do not add up to it; else null. */
+  readonly subtotal_gap: number | null;
 }
 
 /** The position of a draft item from the reading lines it came from (item line first). */
@@ -239,6 +249,34 @@ function printedAmounts(
   return { tax, printed, fromExcl };
 }
 
+/**
+ * False when the printed subtotal and the tax add up to the total: the tax is on top, even when a
+ * line was missed. Null when they do not tell.
+ */
+function addsUpBeforeTax(
+  totals: LayoutTotals,
+  extras: Extras,
+  tax: number,
+  printed: number | undefined,
+): false | null {
+  const excl = totals.totalExclMinor;
+  if (excl === null || tax <= 0 || printed === undefined) return null;
+  return excl - extras.discount + extras.service + extras.tip + tax === printed ? false : null;
+}
+
+/** The printed subtotal minus the lines, when they differ in every way the receipt may count. */
+function subtotalGap(
+  totals: LayoutTotals,
+  lines: number,
+  extras: Extras,
+  tax: number,
+): number | null {
+  const excl = totals.totalExclMinor;
+  if (excl === null || !inMoney(excl)) return null;
+  const fits = [lines, lines - extras.discount, lines + tax].includes(excl);
+  return fits ? null : excl - lines;
+}
+
 /** Warns when there are no items, no total, or a total the items do not add up to. */
 function totalWarnings(
   itemCount: number,
@@ -272,6 +310,35 @@ function countAndSavings(totals: LayoutTotals): { item_count?: number; savings_m
   };
 }
 
+/** The tip, the fees, and the discounts of the whole receipt, each in the money range. */
+interface Extras {
+  readonly tip: number;
+  readonly service: number;
+  readonly discount: number;
+}
+
+function extrasOf(totals: LayoutTotals, couponsLeft: number): Extras {
+  const money = (n: number | null): number => Math.min(MONEY_MAX_ABS, Math.max(0, n ?? 0));
+  return {
+    tip: money(totals.tipMinor),
+    service: money(totals.serviceMinor),
+    discount: money(couponsLeft + (totals.discountMinor ?? 0)),
+  };
+}
+
+/**
+ * D5: a receipt with a total and no item lines (a ride, a fee) is one line of its total, so the
+ * draft still splits and checks.
+ */
+function totalOnly(built: DraftItems, totals: LayoutTotals, extras: Extras): void {
+  const total = totals.totalMinor ?? totals.paymentMinor;
+  if (!inMoney(total) || total === 0) return;
+  const line = total + extras.discount - extras.service - extras.tip;
+  if (line <= 0) return;
+  built.items.push({ name: 'Total', quantity: 1, unit_minor: null, line_minor: line });
+  built.itemLines.push([]);
+}
+
 /**
  * Maps a coded layout reading to a scan draft. Items carry the printed list price, their tax
  * code, and the coupons printed under them (`attachCoupon`; a coupon that does not fit goes to the
@@ -285,21 +352,24 @@ export function layoutScanDraft(
   options: LayoutScanDraftOptions,
 ): LayoutScanDraft {
   const built = new DraftItems(reading.lines);
-  const { items, itemLines, warnings, discount } = built;
-  const groups = draftGroups(reading.totals);
   const { totals } = reading;
+  const extras = extrasOf(totals, built.discount);
+  if (built.items.length === 0) totalOnly(built, totals, extras);
+  const { items, itemLines, warnings } = built;
+  const groups = draftGroups(totals);
   const lines = items.reduce((n, i) => n + i.line_minor - (i.coupon_minor ?? 0), 0);
+  const base = lines - extras.discount + extras.service + extras.tip;
   const { tax, printed, fromExcl } = printedAmounts(totals, groups);
   const nets = groups.every((g) => g.net_minor !== undefined)
     ? groups.map((g) => g.net_minor as number)
     : null;
   const mode = inferTaxMode({
     lines,
-    base: lines - discount,
+    base,
     tax,
     total: printed ?? null,
     groupNets: nets,
-    stated: null,
+    stated: totals.taxIncludedStated ?? addsUpBeforeTax(totals, extras, tax, printed),
   });
   const included = mode.taxIncluded;
   if (mode.totalExcludesTax || fromExcl) warnings.push({ code: 'total_excludes_tax' });
@@ -307,16 +377,18 @@ export function layoutScanDraft(
   built.inferCodes(groups, included);
 
   const total = mode.total !== null && inMoney(mode.total) ? mode.total : null;
-  const sum = lines - discount + (included === true ? 0 : tax);
+  const sum = base + (included === true ? 0 : tax);
   totalWarnings(items.length, total, sum, warnings);
+  const gap = subtotalGap(totals, lines, extras, tax);
 
   const parsed = ScanDraft.safeParse({
     currency: options.currency,
     items,
     tax_minor: tax,
     ...(included === undefined ? {} : { tax_included: included }),
-    tip_minor: 0,
-    discount_minor: Math.min(discount, MONEY_MAX_ABS),
+    ...(extras.service > 0 ? { service_minor: extras.service } : {}),
+    tip_minor: extras.tip,
+    discount_minor: extras.discount,
     total_minor: total,
     ...(groups.length > 0 ? { tax_groups: groups } : {}),
     ...countAndSavings(totals),
@@ -338,6 +410,9 @@ export function layoutScanDraft(
       mergeWarnings,
       item_lines: [],
       item_positions: [],
+      check_items: [],
+      mean_confidence: null,
+      subtotal_gap: null,
     };
   }
   return {
@@ -346,5 +421,26 @@ export function layoutScanDraft(
     mergeWarnings,
     item_lines: itemLines,
     item_positions: itemLines.map((indexes) => itemPosition(reading.lines, indexes)),
+    ...confidenceOf(reading.lines, itemLines, parsed.data),
+    subtotal_gap: gap,
   };
+}
+
+/** The items to check and the mean confidence of the lines read. */
+function confidenceOf(
+  lines: readonly LayoutLine[],
+  itemLines: readonly (readonly number[])[],
+  draft: ScanDraft,
+): Pick<LayoutScanDraft, 'check_items' | 'mean_confidence'> {
+  const doubt = (line: LayoutLine | undefined): boolean =>
+    line !== undefined &&
+    ((line.confidence !== null && line.confidence < SCAN_TEXT_LOW_CONFIDENCE) ||
+      line.corrected === true);
+  const checkItems = itemLines.flatMap((indexes, i) =>
+    draft.items[i]?.name === '' || indexes.some((k) => doubt(lines[k])) ? [i] : [],
+  );
+  const known = lines.flatMap((l) => (l.confidence === null ? [] : [l.confidence]));
+  const mean =
+    known.length === 0 ? null : Math.round(known.reduce((n, c) => n + c, 0) / known.length);
+  return { check_items: checkItems, mean_confidence: mean };
 }

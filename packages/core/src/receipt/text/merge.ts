@@ -15,6 +15,7 @@ import type {
   LayoutTotals,
   LayoutTaxGroup,
 } from './layout-types';
+import { totalsOf } from './layout-types';
 
 /*
  * Merge of several photos of one long receipt (04 Algorithms section 3.14). The photos are
@@ -220,16 +221,7 @@ function mergeTotals(order: readonly number[], pages: readonly ReceiptLayoutPage
       grossMinor: field((x) => x.grossMinor),
     };
   });
-  return {
-    totalMinor: pick((t) => t.totalMinor),
-    totalExclMinor: pick((t) => t.totalExclMinor),
-    taxMinor: pick((t) => t.taxMinor),
-    paymentMinor: pick((t) => t.paymentMinor),
-    itemsSold: pick((t) => t.itemsSold),
-    savingsMinor: pick((t) => t.savingsMinor),
-    couponCount: pick((t) => t.couponCount),
-    taxGroups: groups,
-  };
+  return totalsOf((field) => pick((t) => t[field]), groups, all);
 }
 
 /** A line code must be on this many lines to name a code of the tax table. */

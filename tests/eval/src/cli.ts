@@ -45,6 +45,15 @@ export function localPhotos(
 }
 
 /** The scan settings of the Claude API provider: these keys of the environment, and no other. */
+/**
+ * Launch options for Playwright's Chromium: `CHROMIUM_PATH` points at a browser of the machine
+ * when the one Playwright pins is not installed.
+ */
+export function chromiumOptions(): { executablePath?: string } {
+  const path = process.env.CHROMIUM_PATH;
+  return path === undefined ? {} : { executablePath: path };
+}
+
 export function anthropicEnv(keys: readonly string[]): Record<string, string> {
   const env: Record<string, string> = { SCAN_PROVIDER: 'anthropic' };
   for (const key of keys) {

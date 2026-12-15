@@ -1,7 +1,7 @@
 import type { ReceiptTextLocaleTable } from './locale';
 
 /*
- * English keyword table of the receipt text parser (D33). Data only: the rules are in parse.ts.
+ * English keyword table of the receipt text parser (D33). Data only: the rules are in analyze.ts and layout.ts.
  * Phrases are matched case-insensitively on whole words, with OCR letter noise folded (0 as o,
  * 1 and i as l, 5 as s, 8 as b) and, for words of 5 letters or more, one wrong letter allowed.
  * A phrase must start within the first 3 words of the row label, or at the first word when it is
@@ -161,8 +161,6 @@ export const RECEIPT_TEXT_EN: ReceiptTextLocaleTable = {
     'unit',
     'total',
   ],
-  vatTableWords: ['vat', 'tax', 'rate', 'net', 'gross', 'code', 'excl', 'incl', 'amount', 'total'],
-  vatTableKeyWords: ['net', 'gross', 'rate'],
   modifierWords: ['with', 'w', 'no', 'add', 'extra', 'without', 'sub', 'side'],
   noiseWords: [
     'tel',

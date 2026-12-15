@@ -1282,7 +1282,7 @@ A reader is one module behind two interfaces in `features/scan/ocr/device.ts`:
 
 Everything after recognition depends only on `OcrPage`, so the parsers of core are the same for any reader. PaddleOCR goes through exactly this path (`paddle-engine.ts`). Adding a reader: [Developer guide](developer-guide.md), "Adding a receipt reader".
 
-The OCR page goes to the parsers of core. Coded receipts use `readReceiptLayout`, `mergeReceiptPages` and `layoutScanDraft`. The rest use `parseReceiptText` ([04 Algorithms](04-algorithms.md) section 3.10).
+The OCR page goes to the one receipt reader of core: `readReceiptLayout`, then `mergeReceiptPages` for photos or `stackReceiptPages` for pages, then `layoutScanDraft`. `parseReceiptText` runs the same steps for one page ([04 Algorithms](04-algorithms.md) section 3.10).
 
 The pure parts of the PaddleOCR reader are in core, in `packages/core/src/receipt/ocr/`. They are the detector post-processing, the strip cut, the CTC decoding and the row join. Spaces are put back from the gaps between characters. `readOcrBoxes` runs the two models through a small runtime interface. The app's worker and the eval harness use the same code.
 
@@ -1357,7 +1357,7 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 | Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` with the `reading` of the engine (one picture), the reader, then `readReceiptLayout`. Progress still reads "Reading photo 3 of 7". The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
 | Keep | Each photo keeps only its text lines and its layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
 | Bad photo | A photo that fails (no text, timeout) is reported with its number and skipped. A reader that cannot run on the device, or cannot be had, ends the run (`reader_unavailable`, `reader_offline`). |
-| Join | With 3 or more coded rows in all photos (`SCAN_STITCH_MIN_CODED_ROWS`): `mergeReceiptPages`, then `layoutScanDraft`, then `reviewFromScan`. Otherwise the lines of the photos are joined in list order and read by `parseReceiptText`, with a note that a line may show twice. |
+| Join | `mergeReceiptPages` finds where the photos overlap and keeps each line once, then `layoutScanDraft`, then `reviewFromScan`. Receipts with and without item codes take the same path. |
 | Review | `ReviewState.merge` holds the photo count, the unreadable photos, and the merge messages as text. The review shows "7 photos, 45 items" and each message at the top. The draft store keeps this text. It never keeps a photo. |
 | Duplicates | The review marks a run of two or more lines that reads the same as an earlier run, line for line ([04 Algorithms](04-algorithms.md) section 3.14). It says which lines, and shows the printed total and item count now and without the copy. "Remove the duplicates" removes the copy in one tap. Nothing is removed without the tap. One line bought twice is not marked. It works the same for gallery photos and the server reading: it looks only at the lines. Code: `features/scan/duplicates.ts`, `screens/scan/DuplicateRuns.tsx`. |
 | Change | Add, retake, and remove run the join again and replace the lines. When the member edited the lines, the screen asks first. The description, date, category, and payer stay. Cancel or a failure goes back to the review as it was. |

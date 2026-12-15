@@ -1,4 +1,4 @@
-import type { LayoutLine } from '@balance/core';
+import { EMPTY_TOTALS, type LayoutLine } from '@balance/core';
 import { describe, expect, it } from 'vitest';
 import {
   alignToTruth,
@@ -112,10 +112,9 @@ describe('receipt truth scoring', () => {
     };
     const got = scoreTotals(
       {
+        ...EMPTY_TOTALS,
         totalMinor: 1900,
-        totalExclMinor: null,
         taxMinor: 272,
-        paymentMinor: null,
         itemsSold: 4,
         savingsMinor: 300,
         couponCount: 1,

@@ -97,12 +97,17 @@ function sumsOf(lines: readonly LayoutLine[]): Sums {
   return { count, lineSum, byCode, coupons, couponSum };
 }
 
-/** The printed number the lines should add up to, for a tax mode. */
+/**
+ * The printed number the lines should add up to, for a tax mode. Tips and fees are not lines, and
+ * a discount of the whole receipt is taken off the amount paid.
+ */
 function lineTarget(totals: LayoutTotals, included: boolean): number | null {
-  if (included) return totals.totalMinor ?? totals.paymentMinor;
-  if (totals.totalExclMinor !== null) return totals.totalExclMinor;
   const paid = totals.totalMinor ?? totals.paymentMinor;
-  if (paid !== null && totals.taxMinor !== null) return paid - totals.taxMinor;
+  const extras = (totals.tipMinor ?? 0) + (totals.serviceMinor ?? 0) - (totals.discountMinor ?? 0);
+  if (included) return paid === null ? null : paid - extras;
+  // A subtotal is printed above the tip, the fees, and the receipt discount.
+  if (totals.totalExclMinor !== null) return totals.totalExclMinor;
+  if (paid !== null && totals.taxMinor !== null) return paid - totals.taxMinor - extras;
   let net = 0;
   for (const g of totals.taxGroups) {
     if (g.netMinor === null) return null;
