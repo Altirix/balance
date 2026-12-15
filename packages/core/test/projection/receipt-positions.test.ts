@@ -64,13 +64,17 @@ function receipt(payer: string, other: string, extra: Record<string, unknown> = 
 function withPositions(payer: string, other: string) {
   const plain = receipt(payer, other);
   const split = plain.split as { inputs: { items: Record<string, unknown>[] } };
-  const items = split.inputs.items.map((l, i) => ({
-    ...l,
-    position: { picture: i, box: box(1000 + i * 500), ...(i === 0 ? { coupon: box(1500) } : {}) },
-  }));
   // Milk was printed twice and combined: both places are kept, the first as its position.
-  const milk = items[1] as { position: unknown };
-  items[1] = { ...milk, positions: [milk.position, { picture: 1, box: box(3000) }] };
+  const items = split.inputs.items.map((l, i) => {
+    const position = {
+      picture: i,
+      box: box(1000 + i * 500),
+      ...(i === 0 ? { coupon: box(1500) } : {}),
+    };
+    return i === 1
+      ? { ...l, position, positions: [position, { picture: 1, box: box(3000) }] }
+      : { ...l, position };
+  });
   return {
     ...plain,
     split: {
