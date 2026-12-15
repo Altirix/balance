@@ -16,6 +16,8 @@ interface BottomSheetProps {
   describedBy?: string;
   closeLabel: string;
   closeRef?: Ref<HTMLButtonElement>;
+  /** A sheet that closes by its backdrop or a swipe: the × is there for screen readers only. */
+  hideClose?: boolean;
   /** Classes after the look's own class. */
   className?: string;
   /** A save runs: the backdrop does not close the sheet, and the `cat` × is disabled. */
@@ -69,7 +71,7 @@ export function BottomSheet(props: BottomSheetProps) {
           <button
             ref={props.closeRef}
             type="button"
-            className={c.close}
+            className={props.hideClose === true ? 'sr-only' : c.close}
             aria-label={props.closeLabel}
             disabled={look === 'cat' && busy}
             onClick={props.onClose}

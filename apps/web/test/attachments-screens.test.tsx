@@ -67,6 +67,14 @@ async function pick(label = 'one') {
   });
 }
 
+/** Opens photo n of total in the Photos sheet and presses Remove there. */
+async function removeFromSheet(n: number, total: number) {
+  await userEvent.click(await screen.findByRole('button', { name: a.section.open(n, total) }));
+  const sheet = await screen.findByRole('dialog', { name: a.section.title });
+  await userEvent.click(within(sheet).getByRole('button', { name: a.viewer.remove }));
+  return sheet;
+}
+
 describe('photos in the add expense form', () => {
   it('stores a picked photo at once, shows a blob thumbnail, and uploads after the expense is saved', async () => {
     upload.mockResolvedValue(undefined);
@@ -126,7 +134,7 @@ describe('photos in the add expense form', () => {
     renderAt('/group/add');
     await pick();
     await screen.findByRole('button', { name: a.section.open(1, 1) });
-    await userEvent.click(screen.getByRole('button', { name: a.removeN(1) }));
+    await removeFromSheet(1, 1);
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).toHaveTextContent('activity log');
     await userEvent.click(within(dialog).getByRole('button', { name: a.confirm.yes }));
@@ -184,17 +192,18 @@ describe('photos on the expense detail', () => {
       });
     }
     await screen.findByRole('button', { name: a.section.open(2, 2) });
-    // Two thumbnails, then the add row after the list.
-    const list = within(section).getByRole('list');
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(list.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('button', { name: a.removeN(1) })).toBeVisible();
-    expect(screen.getByRole('button', { name: a.removeN(2) })).toBeVisible();
-
-    // The x of photo 2 asks first.
-    await userEvent.click(screen.getByRole('button', { name: a.removeN(2) }));
-    const dialog = screen.getByRole('alertdialog', { name: a.confirm.title });
+    const items = within(section).getAllByRole('listitem');
+    // Two thumbnails, then the tile last.
+    expect(within(items[2] as HTMLElement).getByRole('button', { name: a.section.add })).toBe(
+      within(section).getByRole('button', { name: a.section.add }),
+    );
+    // No × on the thumbnails: Remove sits in the Photos sheet and asks first.
+    expect(within(section).queryByRole('button', { name: a.removeN(1) })).toBeNull();
+    const sheet = await removeFromSheet(2, 2);
+    const dialog = within(sheet).getByRole('alertdialog', { name: a.confirm.title });
     await userEvent.click(within(dialog).getByRole('button', { name: a.confirm.no }));
+    expect(within(sheet).getByRole('button', { name: a.viewer.retake(2) })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     expect(screen.getByRole('button', { name: a.section.open(2, 2) })).toBeVisible();
 
     // Edit is the header pencil; Delete sits in the foot after the photos (board ExpenseDetail).
@@ -221,10 +230,13 @@ describe('photos on the expense detail', () => {
     expect((await getDb().blobs.get(attachmentId))?.group_id).toBe(g.groupId);
 
     await userEvent.click(thumb);
-    const dialog = await screen.findByRole('dialog', { name: a.viewer.title });
-    // The viewer reads the stored photo itself, so the picture comes a moment after the dialog.
+    const dialog = await screen.findByRole('dialog', { name: a.section.title });
+    // The sheet reads the stored photo itself, so the picture comes a moment after the dialog.
     expect((await within(dialog).findByRole('img')).getAttribute('src')).toMatch(/^blob:/);
-    expect(within(dialog).getByRole('button', { name: en.common.close })).toHaveFocus();
+    // The × is for screen readers only (the sheet closes by its backdrop or a swipe).
+    const done = within(dialog).getByRole('button', { name: en.common.done });
+    expect(done).toHaveFocus();
+    expect(done).toHaveClass('sr-only');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(thumb).toHaveFocus();
@@ -255,7 +267,9 @@ describe('photos on the expense detail', () => {
     upload.mockResolvedValue(undefined);
     await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
     await waitFor(async () => expect(await outboxTypes()).toContain('attachment.added'));
-    expect(await screen.findByText(a.states.uploaded)).toBeInTheDocument();
+    // Sent: the dot goes, as for a photo from another device.
+    await waitFor(() => expect(screen.queryByText(a.states.failed)).toBeNull());
+    expect(screen.queryByText(a.states.uploaded)).toBeNull();
   });
 
   it('shows a photo that a reload left uploading as waiting, offline, and tries no upload', async () => {
@@ -287,11 +301,53 @@ describe('photos on the expense detail', () => {
     fireEvent.change(await screen.findByTestId('photo-file-input'), {
       target: { files: [new File(['raw'], 'a.jpg', { type: 'image/jpeg' })] },
     });
-    await screen.findByText(a.states.uploaded);
-    await userEvent.click(screen.getByRole('button', { name: a.removeN(1) }));
+    await waitFor(async () => expect(await outboxTypes()).toContain('attachment.added'));
+    await removeFromSheet(1, 1);
     expect(screen.getByRole('alertdialog')).toHaveTextContent(a.confirm.body);
     await userEvent.click(screen.getByRole('button', { name: a.confirm.yes }));
     await waitFor(async () => expect(await outboxTypes()).toContain('attachment.removed'));
-    await waitFor(() => expect(screen.queryByText(a.states.uploaded)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: a.section.open(1, 1) })).toBeNull(),
+    );
+    // The last photo went, so the sheet closed.
+    expect(screen.queryByRole('dialog', { name: a.section.title })).toBeNull();
+  });
+
+  it('turns the pages of the Photos sheet and retakes a photo in its place', async () => {
+    const expenseId = await pendingExpense(g);
+    upload.mockResolvedValue(undefined);
+    renderAt(`/expenses/${expenseId}`);
+    for (const label of ['one', 'two']) {
+      prepare.mockResolvedValueOnce(await fakePrepared(label));
+      fireEvent.change(await screen.findByTestId('photo-file-input'), {
+        target: { files: [new File(['raw'], `${label}.jpg`, { type: 'image/jpeg' })] },
+      });
+      await screen.findByRole('button', {
+        name: a.section.open(label === 'one' ? 1 : 2, label === 'one' ? 1 : 2),
+      });
+    }
+    await userEvent.click(screen.getByRole('button', { name: a.section.open(1, 2) }));
+    const sheet = await screen.findByRole('dialog', { name: a.section.title });
+    expect(within(sheet).getByText(a.viewer.counter(1, 2))).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: a.viewer.previous })).toBeDisabled();
+    await waitFor(() =>
+      expect(within(sheet).getByRole('button', { name: en.common.done })).toHaveFocus(),
+    );
+    await userEvent.keyboard('{ArrowRight}');
+    expect(within(sheet).getByText(a.viewer.counter(2, 2))).toBeVisible();
+    await userEvent.click(within(sheet).getByRole('button', { name: a.viewer.previous }));
+    expect(within(sheet).getByText(a.viewer.counter(1, 2))).toBeVisible();
+
+    // Retake photo 1: the new photo is added and the old one removed.
+    const before = (await getDb().attachments.toArray()).map((r) => r.id);
+    prepare.mockResolvedValueOnce(await fakePrepared('three'));
+    fireEvent.change(within(sheet).getByTestId('photo-retake-input'), {
+      target: { files: [new File(['raw'], 'three.jpg', { type: 'image/jpeg' })] },
+    });
+    await waitFor(async () => {
+      const ids = (await getDb().attachments.toArray()).map((r) => r.id);
+      expect(ids).toHaveLength(2);
+      expect(ids).not.toContain(before[0]);
+    });
   });
 });

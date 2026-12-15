@@ -1,0 +1,71 @@
+/* The Photos sheet (components/PhotosSheet, boards ExpensePhotos and ScanItemsPhotos). */
+.sheet--tall.photos-sheet {
+  padding: 0 var(--space-4) var(--space-5);
+  overflow-y: auto;
+}
+
+.photos-sheet .sheet__head {
+  padding: 6px 0 0 var(--space-2);
+}
+
+.photos-sheet__page {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: min(468px, 60dvh);
+  margin-top: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  touch-action: pan-y;
+}
+
+.photos-sheet__page img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.photos-sheet__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+}
+
+.photos-sheet__pager p {
+  margin: 0;
+}
+
+.photos-sheet__pager button {
+  padding: 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.photos-sheet__pager button:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.photos-sheet__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.photos-sheet__actions .card-button {
+  border-radius: var(--radius-pill);
+}
+
+.photos-sheet__add {
+  grid-column: 1 / -1;
+}
