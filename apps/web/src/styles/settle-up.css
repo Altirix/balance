@@ -359,7 +359,7 @@
 .settle-pick__sub {
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: 11px;
 }
 .settle-pick__pair {
   display: grid;
