@@ -28,17 +28,10 @@ import {
   type SignInRequest,
   type StartDeviceCodeRequest,
 } from '@balance/schema';
-import {
-  ApiError,
-  call,
-  classifyError,
-  setAccountSession,
-  type ErrorTable,
-} from '../../api/client';
+import { ApiError, call, classifyError, type ErrorTable } from '../../api/client';
 import { PUBLIC_ORIGIN } from '../../config';
-import { getDb, type BalanceDb } from '../../db/schema';
 import { newGroupToken } from '../../group/token';
-import { createStore } from '../../state/create-store';
+import { forgetSession, keepSession } from './session';
 
 /**
  * Accounts on this device (D52): one account per person, no email, no password. Sessions, pairing
@@ -46,36 +39,8 @@ import { createStore } from '../../state/create-store';
  * session lives in the `meta` store, like a group token in its row. Nothing here is logged.
  */
 
-/** Meta key of the account session (secret). */
-const ACCOUNT_SESSION_KEY = 'account_session';
-
 /** Seconds between two checks of a device code that waits for approval. */
 const DEVICE_CODE_POLL_SECONDS = 3;
-
-/** True while this device holds an account session, as far as this page knows. */
-export const signedIn = createStore<boolean>(false);
-
-/** Reads the stored session and sends it from now on. Call once at start. */
-export async function loadAccountSession(db: BalanceDb = getDb()): Promise<void> {
-  const row = await db.meta.get(ACCOUNT_SESSION_KEY);
-  const session = typeof row?.value === 'string' ? row.value : null;
-  setAccountSession(session);
-  signedIn.set(session !== null);
-}
-
-/** Keeps a session that this device made and the server accepted. */
-export async function keepSession(session: string, db: BalanceDb = getDb()): Promise<void> {
-  await db.meta.put({ key: ACCOUNT_SESSION_KEY, value: session });
-  setAccountSession(session);
-  signedIn.set(true);
-}
-
-/** Forgets the session on this device (signed out, ended, or the account was deleted). */
-async function forgetSession(db: BalanceDb = getDb()): Promise<void> {
-  await db.meta.delete(ACCOUNT_SESSION_KEY);
-  setAccountSession(null);
-  signedIn.set(false);
-}
 
 /** Why an account step failed, for the screen. */
 export type AccountProblem =

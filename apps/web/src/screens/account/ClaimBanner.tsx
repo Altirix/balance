@@ -5,7 +5,7 @@ import { ApiError } from '../../api/client';
 import type { GroupRow } from '../../db/schema';
 import { runMemberAction } from '../../features/account/links';
 import { clearClaim, pendingClaim } from '../../features/account/pending';
-import { signedIn } from '../../features/account/account';
+import { signedIn } from '../../features/account/session';
 import { t } from '../../i18n';
 
 interface ClaimBannerProps {

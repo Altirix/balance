@@ -5,7 +5,7 @@ import { memberActionCall, type MemberAction } from '../../api/accounts';
 import type { GroupRow } from '../../db/schema';
 import { createStore } from '../../state/create-store';
 import { syncInputs } from '../../state/sync-status';
-import { signedIn } from './account';
+import { signedIn } from './session';
 
 /**
  * Who is linked to an account in each group, who the account of this device acts as, and who the

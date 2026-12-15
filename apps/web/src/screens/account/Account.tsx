@@ -6,8 +6,8 @@ import {
   offerDeviceCode,
   offerPairCode,
   passkeysSupported,
-  signedIn,
 } from '../../features/account/account';
+import { signedIn } from '../../features/account/session';
 import { pendingApprove, pendingClaim } from '../../features/account/pending';
 import { useAccountsAvailable } from '../../features/instance';
 import { useGroupSession } from '../../group/session';
