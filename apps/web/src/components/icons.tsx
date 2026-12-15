@@ -217,6 +217,15 @@ export function RepeatIcon({ className }: IconProps) {
   );
 }
 
+/** Pause: two bars. */
+export function PauseIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M8 5v14M16 5v14" />
+    </Icon>
+  );
+}
+
 /** Export: an arrow out of a tray. */
 export function DownloadIcon({ className }: IconProps) {
   return (

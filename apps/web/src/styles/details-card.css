@@ -24,6 +24,29 @@
   width: 100%;
 }
 
+/* A native picker as a row value ("Same as first date ▾"). */
+.details-card__select {
+  max-width: 60%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: end;
+  cursor: pointer;
+  appearance: none;
+}
+
+.details-card__caret {
+  font-size: var(--text-sm);
+}
+
+.details-card__select:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .details-card__input::placeholder {
   color: var(--color-text-muted);
 }

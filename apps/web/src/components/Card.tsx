@@ -1,4 +1,4 @@
-import { useId, useRef, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, type ComponentType, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { Link } from '../app/router';
 import { ChildLink } from './ChildLink';
 import { ChevronRightIcon, PlusIcon } from './icons';
@@ -92,18 +92,68 @@ export function Row({ label, sub, className, children }: RowProps) {
   );
 }
 
+interface LinkRowProps {
+  to: string;
+  label: ReactNode;
+  sub?: ReactNode;
+  /** The value on the right, before the ›. */
+  value?: ReactNode;
+  /** The link's name when the visible words are not enough ("Edit Rent"). */
+  name?: string;
+}
+
+/** A row of a list in a card that opens the item (a preset, a recurring bill). */
+export function LinkRow({ to, label, sub, value, name }: LinkRowProps) {
+  return (
+    <li>
+      <Link className="split-line link-row" to={to} aria-label={name}>
+        <span className="split-line__who">
+          <span className="split-line__name">{label}</span>
+          {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
+        </span>
+        {value === undefined ? null : <span className="link-row__value">{value}</span>}
+        <ChevronRightIcon className="icon link-row__chevron" />
+      </Link>
+    </li>
+  );
+}
+
 interface AddRowProps {
   label: ReactNode;
   /** The mark in the round tile; + by default. */
   Icon?: ComponentType<{ className?: string }>;
   disabled?: boolean;
+  /** A red row for Delete; it opens the confirm sheet. */
+  danger?: boolean;
+  /** The name when the visible words are not enough ("Delete Rent"). */
+  name?: string;
+  /** The button, for focus to come back to when a sheet it opened closes. */
+  ref?: Ref<HTMLButtonElement>;
   onClick: () => void;
 }
 
-/** An add action as a list row: round + tile, then the label in body text (Add a member, Add item). */
-export function AddRow({ label, Icon = PlusIcon, disabled, onClick }: AddRowProps) {
+/**
+ * An action as a list row: round tile, then the label in body text (Add a member, Add item,
+ * Pause, Delete).
+ */
+export function AddRow({
+  label,
+  Icon = PlusIcon,
+  disabled,
+  danger,
+  name,
+  ref,
+  onClick,
+}: AddRowProps) {
   return (
-    <button type="button" className="add-row" disabled={disabled} onClick={onClick}>
+    <button
+      ref={ref}
+      type="button"
+      className={danger === true ? 'add-row add-row--danger' : 'add-row'}
+      disabled={disabled}
+      aria-label={name}
+      onClick={onClick}
+    >
       <Icon className="icon" />
       {label}
     </button>

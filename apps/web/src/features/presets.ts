@@ -4,6 +4,8 @@ import {
   newId,
   normalizeLabel,
   type PresetCreatedPayload,
+  type PresetSplit,
+  type Split,
 } from '@balance/schema';
 import { buildEnvelope, type EventAuthor } from '../group/envelope';
 import {
@@ -264,4 +266,26 @@ export function presetIssueMessage(issue: PresetIssue): string {
   const own: Partial<Record<PresetIssue['code'], string>> = t.presets.issues;
   const split: Partial<Record<PresetIssue['code'], string>> = t.expenses.split.errors;
   return own[issue.code] ?? split[issue.code] ?? t.presets.issueFallback;
+}
+
+/** One share, in thousandths: how an Equal split is saved as a preset. */
+const ONE_SHARE = 1000;
+
+/**
+ * The split as a preset: Shares as they are, Equal as one share each (board AddExpenseMore saves
+ * "Everyone equally" from an Equal split). Exact cannot be a preset.
+ */
+export function presetSplitOf(split: Split | null): PresetSplit | null {
+  if (split === null) return null;
+  if (split.method === 'percent' || split.method === 'weight') return split;
+  if (split.method !== 'equal') return null;
+  return {
+    method: 'weight',
+    inputs: {
+      participants: split.inputs.participants.map((p) => ({
+        member_id: p.member_id,
+        thousandths: ONE_SHARE,
+      })),
+    },
+  };
 }

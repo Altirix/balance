@@ -1,11 +1,11 @@
 import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import type { PresetRecord, ProjectionState } from '@balance/core';
-import type { PresetSplit, Split } from '@balance/schema';
+import type { PresetSplit } from '@balance/schema';
 import type { ExpenseDraft, ExpenseEvaluation } from '../../features/expenses/expense-draft';
 import { memberName, membersForSplit } from '../../features/expenses/members';
 import type { SplitDraft } from '../../features/expenses/split-draft';
-import { byOftenSplit, splitCounts } from '../../features/expenses/split-people';
-import { presetLine, type PresetApplication } from '../../features/presets';
+import { addableMembers, splitCounts } from '../../features/expenses/split-people';
+import { presetLine, presetSplitOf, type PresetApplication } from '../../features/presets';
 import { formatShortDate } from '../../group/format';
 import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
@@ -18,9 +18,6 @@ const PresetMenu = lazy(() => import('../presets/PresetMenu'));
 
 /** The Items tab loads when first chosen, with its styles. */
 const ItemsCard = lazy(() => import('./ItemsCard'));
-
-/** One share, in thousandths: how an Equal split is saved as a preset. */
-const ONE_SHARE = 1000;
 
 interface SplitSectionProps {
   draft: ExpenseDraft;
@@ -56,14 +53,10 @@ export function SplitSection(props: SplitSectionProps) {
     () => membersForSplit(state, draft.date, split.included),
     [state, draft.date, split.included],
   );
-  const addable = useMemo(() => {
-    const out = members.filter((m) => !split.included.includes(m.id));
-    const order = byOftenSplit(
-      out.map((m) => m.id),
-      counts,
-    );
-    return order.flatMap((id) => out.filter((m) => m.id === id));
-  }, [members, split.included, counts]);
+  const addable = useMemo(
+    () => addableMembers(members, split.included, counts),
+    [members, split.included, counts],
+  );
   // Everyone on a line of the receipt, also those who left since.
   const itemMembers = useMemo(
     () =>
@@ -82,7 +75,7 @@ export function SplitSection(props: SplitSectionProps) {
     [state, draft.date, split.included, today],
   );
 
-  const shares = asPresetSplit(evaluation.split.split);
+  const shares = presetSplitOf(evaluation.split.split);
   const p = t.presets.picker;
   return (
     <SplitPanel
@@ -143,23 +136,4 @@ export function SplitSection(props: SplitSectionProps) {
       onChange={props.onChange}
     />
   );
-}
-
-/**
- * The split as a preset: Shares as they are, Equal as one share each (board AddExpenseMore saves
- * "Everyone equally" from an Equal split). Exact cannot be a preset.
- */
-function asPresetSplit(split: Split | null): PresetSplit | null {
-  if (split === null) return null;
-  if (split.method === 'percent' || split.method === 'weight') return split;
-  if (split.method !== 'equal') return null;
-  return {
-    method: 'weight',
-    inputs: {
-      participants: split.inputs.participants.map((p) => ({
-        member_id: p.member_id,
-        thousandths: ONE_SHARE,
-      })),
-    },
-  };
 }

@@ -3,6 +3,7 @@ import { useModal } from '../../components/useModal';
 import { BottomSheet } from '../../components/BottomSheet';
 import { addDays } from '../../features/expenses/query/values';
 import type { ProjectionState } from '@balance/core';
+import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import {
   daysAgo,
   expenseDates,
@@ -22,11 +23,23 @@ interface FormDateSheetProps {
   state: ProjectionState;
   onUse: (day: string) => void;
   onClose: () => void;
+  /** The sheet title: "Date" by default; a recurring bill has "First date" and "Ends". */
+  title?: string;
+  /** A muted line under the title. */
+  note?: string;
+  /** Days after today can be picked too (a bill's dates, a resume date). */
+  later?: boolean;
+  /** A first chip that clears the date and closes ("Never" for a bill's end). */
+  none?: { label: string; onUse: () => void };
 }
+
+const FIRST_DAY = `${MIN_YEAR}-01-01`;
+const LAST_DAY = `${MAX_YEAR}-12-31`;
 
 /**
  * The Date sheet of the expense form (board AddExpenseDate): Today, Yesterday and the last date
  * used; the month with today ringed and later days greyed; the day picked, how long ago, and Use.
+ * Recurring bills use it for their dates, with later days open and "Never" for no end.
  */
 export default function FormDateSheet(props: FormDateSheetProps) {
   const d = t.expenses.form.dateSheet;
@@ -44,18 +57,34 @@ export default function FormDateSheet(props: FormDateSheetProps) {
   ];
   const [lastUsed] = useState(() => lastUsedDay(expenseDates(props.state), props.today));
   if (lastUsed !== null) chips.push({ key: 'last', label: longDay(lastUsed), day: lastUsed });
+  const pickable = (x: string) =>
+    props.later === true ? x >= FIRST_DAY && x <= LAST_DAY : isPickableDay(x, props.today);
+  const { none } = props;
 
   return (
     <BottomSheet
       modal={{ rootRef, onKeyDown }}
       titleId={`${uid}-title`}
-      title={t.common.date}
+      title={props.title ?? t.common.date}
       closeLabel={d.close}
       closeRef={keepRef}
       className="date-sheet"
       onClose={props.onClose}
     >
+      {props.note === undefined ? null : <p className="date-sheet__note">{props.note}</p>}
       <div role="group" aria-label={t.common.quickPicks} className="date-sheet__presets">
+        {none === undefined ? null : (
+          <button
+            type="button"
+            className="cat-chip"
+            onClick={() => {
+              none.onUse();
+              props.onClose();
+            }}
+          >
+            {none.label}
+          </button>
+        )}
         {chips.map((chip) => (
           <button key={chip.key} type="button" className="cat-chip" onClick={() => pick(chip.day)}>
             {chip.label}
@@ -66,7 +95,7 @@ export default function FormDateSheet(props: FormDateSheetProps) {
         month={month}
         today={props.today}
         isEnd={(x) => x === day}
-        disabled={(x) => !isPickableDay(x, props.today)}
+        disabled={(x) => !pickable(x)}
         onMove={(by) => setMonth(movedMonth(month, by))}
         onTap={setDay}
       />

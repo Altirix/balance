@@ -4,7 +4,9 @@
  */
 .split-card {
   position: relative;
-  padding: 4px 16px 6px;
+  /* In a grid stack, a card's inputs must not widen the column. */
+  min-width: 0;
+  padding: 14px 16px 6px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -326,6 +328,11 @@
   cursor: pointer;
 }
 
+/* An add row first in a list has no line over it (sheets 09, 10). */
+.split-card__rows > li:first-child > .add-row {
+  border-top: 0;
+}
+
 .add-row:disabled {
   color: var(--color-text-muted);
   cursor: default;
@@ -341,6 +348,47 @@
   border-radius: 50%;
   background: var(--color-accent-tint);
   color: var(--color-accent-strong);
+}
+
+/* A red action row: Delete opens the confirm sheet. */
+.add-row--danger {
+  color: var(--color-error);
+}
+
+.add-row--danger .icon {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+/* A row that opens the item: label and second line, the value, ›. */
+.link-row {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link-row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.link-row__value {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.link-row__chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-muted);
+}
+
+/* One muted line under a card ("Or save one from a split: …"). */
+.card-hint {
+  margin: 0 4px;
+  color: var(--color-text-muted);
+  font-size: 13px;
 }
 
 /* "Add a member:" and its chips (boards AddExpenseAddPerson, AddExpenseAddMany). */

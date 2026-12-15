@@ -103,6 +103,17 @@ select.input {
   outline-offset: 2px;
 }
 
+/* A switch on the right of a card row. */
+.switch--row {
+  position: relative;
+  flex: none;
+}
+
+.switch--row .switch__input {
+  top: 0;
+  right: 0;
+}
+
 .switch__hint {
   margin-left: 56px;
 }
