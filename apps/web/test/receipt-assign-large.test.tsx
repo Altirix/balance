@@ -8,7 +8,7 @@ import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/schema';
 import type { ItemInputs } from '../src/features/receipt-assign/model';
 import { extraRows } from '../src/features/receipt-assign/extras';
-import { buildMemberAdded } from '../src/group/events';
+import { buildMemberAdded } from '@balance/core';
 import { toStoredEvent } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedCostco } from './costco-support';

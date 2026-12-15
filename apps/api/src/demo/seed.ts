@@ -1,5 +1,7 @@
 import {
+  EVENT_SCHEMA_VERSION,
   buildReceiptExpense,
+  firstGroupEvents,
   computeShares,
   convertExpenseLines,
   validateExpenseInvariants,
@@ -25,9 +27,6 @@ import {
 
 /** Device ID of the demo seed events. A fixed label, like the operator tool's. */
 const DEMO_SEED_DEVICE_ID = 'demo-seed';
-
-/** Event schema version of the seed events: the version the app writes. */
-const SCHEMA_VERSION = 1;
 
 const DAY_MS = 86_400_000;
 
@@ -76,7 +75,7 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
       device_id: DEMO_SEED_DEVICE_ID,
       batch_id: null,
       client_ts: daysAgo(days).toISOString(),
-      schema_version: SCHEMA_VERSION,
+      schema_version: EVENT_SCHEMA_VERSION,
       ...body,
     });
 
@@ -90,32 +89,16 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
     return categoryById(key).entityId as CategoryId;
   };
 
-  const groupCreated = event(
-    {
-      type: 'group.created',
-      entity_type: 'group',
-      payload: { name: group.name, base_currency: group.currency, time_zone: group.timeZone },
-    },
+  const [groupCreated, ...followUp] = firstGroupEvents({
+    name: group.name,
+    baseCurrency: group.currency,
+    timeZone: group.timeZone,
+    members: DEMO_SEED.members,
+    memberIds: [...memberIds.values()],
     groupId,
-    creator,
-    DEMO_SEED.joinedDaysAgo,
-  );
-  const followUp: ClientEvent[] = DEMO_SEED.members.map((name) =>
-    event(
-      {
-        type: 'member.added',
-        entity_type: 'member',
-        payload: {
-          name,
-          periods: [{ join_date: dateOf(DEMO_SEED.joinedDaysAgo), leave_date: null }],
-          payment_handles: [],
-        },
-      },
-      member(name),
-      creator,
-      DEMO_SEED.joinedDaysAgo,
-    ),
-  );
+    deviceId: DEMO_SEED_DEVICE_ID,
+    now: daysAgo(DEMO_SEED.joinedDaysAgo),
+  }).events as [ClientEvent, ...ClientEvent[]];
   for (const c of DEMO_SEED.categories) {
     followUp.push(
       event(

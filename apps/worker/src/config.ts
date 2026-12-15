@@ -25,18 +25,31 @@ type WorkerEnv = (typeof WORKER_ENVS)[number];
 
 /** Default seconds between two ticks (02 Architecture section 6.2: 15 minutes). */
 export const DEFAULT_TICK_SECONDS = 900;
-/** Shortest and longest tick interval the worker accepts. */
-const MIN_TICK_SECONDS = 10;
-const MAX_TICK_SECONDS = 86_400;
-
 /** Default number of due bills that one query of a tick reads. */
 export const DEFAULT_BATCH_SIZE = 100;
-/** Largest batch size the worker accepts. */
-const MAX_BATCH_SIZE = 10_000;
 
-/** Default and largest number of past days the rate backfill loads at start. */
-const DEFAULT_RATES_BACKFILL_DAYS = 90;
-const MAX_RATES_BACKFILL_DAYS = 365;
+/**
+ * The whole-number settings: key, default, lowest and highest value. Each is read with the same
+ * rule and message, so a new one is one row.
+ */
+const INTS = {
+  /** Seconds from the end of one tick to the start of the next. */
+  WORKER_TICK_SECONDS: [DEFAULT_TICK_SECONDS, 10, 86_400],
+  /** Due bills read by one query; a tick reads pages until none is left. */
+  WORKER_BATCH_SIZE: [DEFAULT_BATCH_SIZE, 1, 10_000],
+  /** Days of rate history loaded at start. */
+  RATES_BACKFILL_DAYS: [90, 1, 365],
+  /**
+   * An attachment file younger than this is never an orphan: 24 hours by default (02 section
+   * 6b). A device that was offline may push its event much later.
+   */
+  ATTACHMENT_GC_GRACE_SECONDS: [ORPHAN_GRACE_SECONDS, 3600, 2_592_000],
+  /** Orphan files handled by one call of the clean up. */
+  ATTACHMENT_GC_BATCH_SIZE: [100, 1, 1000],
+  /** Calls of the clean up in one tick, so a huge backlog is spread over ticks. */
+  ATTACHMENT_GC_MAX_BATCHES: [20, 1, 1000],
+} as const satisfies Record<string, readonly [fallback: number, min: number, max: number]>;
+
 /** Default UTC time after which the daily rate fetch runs (ECB publishes about 16:00 CET). */
 const DEFAULT_RATES_PUBLISH_UTC = '16:30';
 /** Default rate provider URL (Frankfurter API version 2, D12). Version 1 is deprecated. */
@@ -45,18 +58,6 @@ const DEFAULT_RATES_PROVIDER_URL = 'https://api.frankfurter.dev/v2';
 const DEFAULT_RATES_REFERENCE_PROVIDER = 'ECB';
 /** Default for currencies the reference provider does not publish: leave them out. */
 const DEFAULT_RATES_FALLBACK: RatesFallback = 'none';
-
-/** Grace time before an attachment file without an event is an orphan: 24 hours (02 section 6b). */
-const DEFAULT_ATTACHMENT_GRACE_SECONDS = ORPHAN_GRACE_SECONDS;
-/** Shortest and longest grace time. A device that was offline may push its event much later. */
-const MIN_ATTACHMENT_GRACE_SECONDS = 3600;
-const MAX_ATTACHMENT_GRACE_SECONDS = 2_592_000;
-/** Default and largest number of orphan files handled by one call of the clean up. */
-const DEFAULT_ATTACHMENT_GC_BATCH = 100;
-const MAX_ATTACHMENT_GC_BATCH = 1000;
-/** Default and largest number of calls in one tick, so a huge backlog is spread over ticks. */
-const DEFAULT_ATTACHMENT_GC_MAX_BATCHES = 20;
-const MAX_ATTACHMENT_GC_MAX_BATCHES = 1000;
 
 /** Settings of the orphan attachment clean up (02 Architecture section 9). */
 interface AttachmentGcConfig {
@@ -137,14 +138,6 @@ function readRates(get: Get, issues: string[], development: boolean) {
     issues.push('RATES_FALLBACK must be none or blend');
   }
   const ratesFallback: RatesFallback = ratesFallbackRaw === 'blend' ? 'blend' : 'none';
-  const ratesBackfillDays = readInt(
-    get,
-    issues,
-    'RATES_BACKFILL_DAYS',
-    DEFAULT_RATES_BACKFILL_DAYS,
-    1,
-    MAX_RATES_BACKFILL_DAYS,
-  );
   const publishMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(
     get('RATES_PUBLISH_UTC') ?? DEFAULT_RATES_PUBLISH_UTC,
   );
@@ -154,45 +147,8 @@ function readRates(get: Get, issues: string[], development: boolean) {
     ratesProviderUrl,
     ratesReferenceProvider,
     ratesFallback,
-    ratesBackfillDays,
     publishMatch,
   };
-}
-
-/** The attachment clean up settings, or null when any of them is wrong. */
-function readAttachmentGc(
-  get: Get,
-  issues: string[],
-  objectStorage: ObjectStorageConfig,
-): AttachmentGcConfig | null {
-  const graceSeconds = readInt(
-    get,
-    issues,
-    'ATTACHMENT_GC_GRACE_SECONDS',
-    DEFAULT_ATTACHMENT_GRACE_SECONDS,
-    MIN_ATTACHMENT_GRACE_SECONDS,
-    MAX_ATTACHMENT_GRACE_SECONDS,
-  );
-  const batchSize = readInt(
-    get,
-    issues,
-    'ATTACHMENT_GC_BATCH_SIZE',
-    DEFAULT_ATTACHMENT_GC_BATCH,
-    1,
-    MAX_ATTACHMENT_GC_BATCH,
-  );
-  const maxBatches = readInt(
-    get,
-    issues,
-    'ATTACHMENT_GC_MAX_BATCHES',
-    DEFAULT_ATTACHMENT_GC_MAX_BATCHES,
-    1,
-    MAX_ATTACHMENT_GC_MAX_BATCHES,
-  );
-  if (graceSeconds === undefined || batchSize === undefined || maxBatches === undefined) {
-    return null;
-  }
-  return { objectStorage, graceSeconds, batchSize, maxBatches };
 }
 
 /** Reads and validates the worker configuration. Throws WorkerConfigError listing every problem. */
@@ -202,22 +158,6 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
 
   const databaseUrl = readDatabaseUrl(get, issues);
   const logLevel = readChoice(get, issues, 'LOG_LEVEL', LOG_LEVELS, 'info', false);
-  const tickSeconds = readInt(
-    get,
-    issues,
-    'WORKER_TICK_SECONDS',
-    DEFAULT_TICK_SECONDS,
-    MIN_TICK_SECONDS,
-    MAX_TICK_SECONDS,
-  );
-  const batchSize = readInt(
-    get,
-    issues,
-    'WORKER_BATCH_SIZE',
-    DEFAULT_BATCH_SIZE,
-    1,
-    MAX_BATCH_SIZE,
-  );
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
   const healthFile = get('WORKER_HEALTH_FILE') ?? null;
 
@@ -230,6 +170,12 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   const rates = readRates(get, issues, development);
   const gcOn = readSwitch(get, issues, 'ATTACHMENT_GC_ENABLED', 'true');
   const retentionOn = readSwitch(get, issues, 'GROUP_RETENTION_ENABLED', 'true');
+  // The clean up's numbers are read only while it is on.
+  const ints = Object.fromEntries(
+    Object.entries(INTS)
+      .filter(([key]) => gcOn || !key.startsWith('ATTACHMENT_GC_'))
+      .map(([key, [fallback, min, max]]) => [key, readInt(get, issues, key, fallback, min, max)]),
+  ) as Record<keyof typeof INTS, number>;
   // The same keys and rules as the API, including the refusal of the placeholder secret. Read
   // once, for the clean up and for the purge of deleted groups.
   let objectStorage: ObjectStorageConfig | null = null;
@@ -240,26 +186,16 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   }
   const demoGroup = parseDemoGroup(get, issues);
   const retention = retentionOn && objectStorage !== null ? { objectStorage } : null;
-  const attachmentGc =
-    gcOn && objectStorage !== null ? readAttachmentGc(get, issues, objectStorage) : null;
-
-  const { publishMatch, ratesBackfillDays } = rates;
-  if (
-    issues.length > 0 ||
-    logLevel === undefined ||
-    tickSeconds === undefined ||
-    batchSize === undefined ||
-    workerEnv === undefined ||
-    ratesBackfillDays === undefined ||
-    publishMatch === null
-  ) {
+  const { publishMatch } = rates;
+  // Any problem, an unknown choice or a number out of range included, is in `issues`.
+  if (issues.length > 0 || logLevel === undefined || workerEnv === undefined || !publishMatch) {
     throw new WorkerConfigError(issues);
   }
   return {
     databaseUrl: databaseUrl as string,
     logLevel,
-    tickSeconds,
-    batchSize,
+    tickSeconds: ints.WORKER_TICK_SECONDS,
+    batchSize: ints.WORKER_BATCH_SIZE,
     limitsFile,
     healthFile,
     workerEnv,
@@ -267,9 +203,17 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     ratesProviderUrl: rates.ratesProviderUrl,
     ratesReferenceProvider: rates.ratesReferenceProvider,
     ratesFallback: rates.ratesFallback,
-    ratesBackfillDays,
+    ratesBackfillDays: ints.RATES_BACKFILL_DAYS,
     ratesPublishAt: { hour: Number(publishMatch[1]), minute: Number(publishMatch[2]) },
-    attachmentGc,
+    attachmentGc:
+      gcOn && objectStorage !== null
+        ? {
+            objectStorage,
+            graceSeconds: ints.ATTACHMENT_GC_GRACE_SECONDS,
+            batchSize: ints.ATTACHMENT_GC_BATCH_SIZE,
+            maxBatches: ints.ATTACHMENT_GC_MAX_BATCHES,
+          }
+        : null,
     retention,
     demoGroup,
   };
