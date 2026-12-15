@@ -12,11 +12,18 @@ interface ItemInputs {
   readonly tax_included: boolean;
   readonly tax_groups?: readonly { readonly code: string; readonly amount: number }[] | undefined;
   readonly service?: number | undefined;
-  readonly service_split?:
-    | { readonly mode: 'proportional' | 'equal' }
-    | { readonly mode: 'member'; readonly member_id: string }
-    | undefined;
+  readonly service_split?: Rule | undefined;
+  readonly fees?: readonly { readonly amount: number; readonly split: Rule }[] | undefined;
   readonly tip: number;
+}
+
+type Rule =
+  | { readonly mode: 'proportional' | 'equal' }
+  | { readonly mode: 'member'; readonly member_id: string };
+
+/** The fees of a receipt: its named fees, or its one service charge. */
+function feesOf(inputs: ItemInputs): readonly { amount: number; split?: Rule | undefined }[] {
+  return inputs.fees ?? [{ amount: inputs.service ?? 0, split: inputs.service_split }];
 }
 
 /*
@@ -94,23 +101,30 @@ function spread(amount: number, ids: readonly string[], weights: readonly number
 }
 
 /**
- * The service charge of each member (04 Algorithms 3.16, I26), written out plainly. In proportion
- * to the subtotals when the rule is absent or `proportional`. `equal`: one part for each member
- * with a weight above 0 on some line. `member`: all of it to that member.
+ * The fees of each member (04 Algorithms 3.16, I26), written out plainly, each fee by its rule
+ * and added up. In proportion to the subtotals when the rule is absent or `proportional`.
+ * `equal`: one part for each member with a weight above 0 on some line. `member`: all of it to
+ * that member.
  */
 function serviceOf(inputs: ItemInputs, ids: readonly string[], s: readonly number[]): number[] {
-  const service = inputs.service ?? 0;
-  const rule = inputs.service_split;
-  if (rule === undefined || rule.mode === 'proportional') return spread(service, ids, s);
-  if (rule.mode === 'member') return ids.map((id) => (id === rule.member_id ? service : 0));
   const eaters = new Set(
     inputs.items.flatMap((l) => l.assignees.filter((a) => a.weight > 0).map((a) => a.member_id)),
   );
-  return spread(
-    service,
-    ids,
-    ids.map((id) => (eaters.has(id) ? 1 : 0)),
-  );
+  const total = ids.map(() => 0);
+  for (const { amount, split: rule } of feesOf(inputs)) {
+    const parts =
+      rule === undefined || rule.mode === 'proportional'
+        ? spread(amount, ids, s)
+        : rule.mode === 'member'
+          ? ids.map((id) => (id === rule.member_id ? amount : 0))
+          : spread(
+              amount,
+              ids,
+              ids.map((id) => (eaters.has(id) ? 1 : 0)),
+            );
+    parts.forEach((part, k) => (total[k] = (total[k] ?? 0) + part));
+  }
+  return total;
 }
 
 /** Result of `referenceReceipt`. */
@@ -146,8 +160,11 @@ export function referenceReceipt(inputs: ItemInputs): ReferenceReceipt {
       coded.set(id, (coded.get(id) ?? 0) + (taxParts[k] ?? 0));
     });
   }
-  const payer = inputs.service_split?.mode === 'member' ? inputs.service_split.member_id : null;
-  if (payer !== null && (inputs.service ?? 0) > 0 && !subtotal.has(payer)) subtotal.set(payer, 0);
+  for (const { amount, split: rule } of feesOf(inputs)) {
+    if (rule?.mode === 'member' && amount > 0 && !subtotal.has(rule.member_id)) {
+      subtotal.set(rule.member_id, 0);
+    }
+  }
   const ids = [...subtotal.keys()].sort(byId);
   const s = ids.map((id) => subtotal.get(id) ?? 0);
   if (s.some((v) => v < 0)) return { open: true, shares: [] };

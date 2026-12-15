@@ -1,5 +1,6 @@
 import {
   MAX_RECEIPT_ASSIGNEE_ENTRIES,
+  type ItemFee,
   type ItemId,
   type MemberId,
   type ServiceSplit,
@@ -249,16 +250,45 @@ export function serviceSplitInput(
 }
 
 /**
- * Member IDs that an item split names: every assignee, and the member who pays the whole
- * service charge (I26). Group membership of each is checked (I06).
+ * Member IDs that an item split names: every assignee, and each member who pays a whole fee or
+ * the whole service charge (I26). Group membership of each is checked (I06).
  */
 export function itemSplitMemberIds(
-  inputs: Pick<ItemSplitInputs, 'items' | 'service_split'>,
+  inputs: Pick<ItemSplitInputs, 'items' | 'service' | 'service_split' | 'fees'>,
 ): string[] {
   const ids = inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id as string));
-  const rule = inputs.service_split;
-  if (rule?.mode === 'member') ids.push(rule.member_id);
+  for (const fee of feeRules(inputs)) {
+    if (fee.split.mode === 'member') ids.push(fee.split.member_id);
+  }
   return ids;
+}
+
+/** A fee as the fold reads it: an amount (0 for an old receipt's absent service) and its rule. */
+interface FeeRule {
+  readonly amount: number;
+  readonly split: ServiceSplit;
+}
+
+/**
+ * The fees of a receipt with their rules: the named `fees`, or the single service charge of a
+ * receipt from before them (amount 0 when absent, so its rule is still checked as before).
+ */
+function feeRules(
+  inputs: Pick<ItemSplitInputs, 'service' | 'service_split' | 'fees'>,
+): readonly FeeRule[] {
+  return inputs.fees ?? [{ amount: inputs.service ?? 0, split: serviceSplitOf(inputs) }];
+}
+
+/**
+ * The fees of a receipt as one list: its named `fees`, or the service charge of an older receipt
+ * as one unnamed fee (none when it has no service). Views and drafts read this, not `service`.
+ */
+export function receiptFees(
+  inputs: Pick<ItemSplitInputs, 'service' | 'service_split' | 'fees'>,
+): readonly ItemFee[] {
+  if (inputs.fees !== undefined) return inputs.fees;
+  const service = inputs.service ?? 0;
+  return service > 0 ? [{ amount: service, split: serviceSplitOf(inputs) }] : [];
 }
 
 /**
@@ -414,16 +444,15 @@ function checkAssignees(
   return { subtotals, withItems };
 }
 
-/** The member who pays the whole service charge must be in the group and gets a share line. */
-function addServicePayer(
-  rule: ReturnType<typeof serviceSplitOf>,
-  service: number,
+/** The member who pays a whole fee must be in the group and gets a share line (I26). */
+function addFeePayer(
+  fee: FeeRule,
   context: ResolvedSplitContext | null,
   subtotals: Map<string, number>,
 ): void {
-  if (rule.mode !== 'member') return;
-  if (context !== null) assertMembers([rule.member_id], context, 'service payer');
-  if (service > 0 && !subtotals.has(rule.member_id)) subtotals.set(rule.member_id, 0);
+  if (fee.split.mode !== 'member') return;
+  if (context !== null) assertMembers([fee.split.member_id], context, 'fee payer');
+  if (fee.amount > 0 && !subtotals.has(fee.split.member_id)) subtotals.set(fee.split.member_id, 0);
 }
 
 /**
@@ -439,17 +468,20 @@ function addServicePayer(
 function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null): Breakdown {
   assertReceiptSize(inputs);
   const { items, discount, tax, tax_included: taxIncluded, tip } = inputs;
-  const service = inputs.service ?? 0;
+  const fees = feeRules(inputs);
   assertReceiptAmount(discount, 'discount');
   assertReceiptAmount(tax, 'tax');
-  assertReceiptAmount(service, 'service charge');
+  fees.forEach((fee, i) =>
+    assertReceiptAmount(fee.amount, inputs.fees === undefined ? 'service charge' : `fee ${i + 1}`),
+  );
+  assertSumInRange(exactSum(fees.map((fee) => fee.amount)), 'fees');
+  const service = fees.reduce((sum, fee) => sum + fee.amount, 0);
   assertReceiptAmount(tip, 'tip');
 
   const { subtotals, withItems } = checkAssignees(items, context);
-  // I26: the member who pays the whole service charge is a group member and gets a share line,
-  // with or without items. A service of 0 adds no line, as for the other rules.
-  const rule = serviceSplitOf(inputs);
-  addServicePayer(rule, service, context, subtotals);
+  // I26: the member who pays a whole fee is a group member and gets a share line, with or without
+  // items. A fee of 0 adds no line, as for the other rules.
+  for (const fee of fees) addFeePayer(fee, context, subtotals);
   // Positive and negative lines each stay in range, so every partial sum is a safe integer.
   assertSumInRange(exactSum(items.map((i) => Math.max(i.price, 0))), 'item prices');
   assertSumInRange(exactSum(items.map((i) => Math.min(i.price, 0))), 'discount lines');
@@ -509,7 +541,13 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
   const untypedBase = untypedWeights.some((w) => w > 0) ? untypedWeights : weights;
   const discountParts = spread(0 - discount);
   const untypedParts = spreadOver(plan.untyped, untypedBase);
-  const feeParts = serviceParts(service, rule, keys, weights, withItems);
+  // Each fee follows its own rule (I26); a member's fee part is the sum over the fees.
+  const feeParts = keys.map(() => 0);
+  for (const fee of fees) {
+    serviceParts(fee.amount, fee.split, keys, weights, withItems).forEach((part, i) => {
+      feeParts[i] = (feeParts[i] as number) + part;
+    });
+  }
   const tipParts = spread(tip);
   const memberTax = memberIds.map((id, i) => (codedTax.get(id) ?? 0) + (untypedParts[i] as number));
   const taxAdded = taxIncluded ? 0 : tax;

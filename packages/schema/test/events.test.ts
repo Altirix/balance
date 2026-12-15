@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ClientEvent, EVENT_TYPES, StoredEvent, newId } from '../src/index';
+import { ClientEvent, EVENT_TYPES, MAX_RECEIPT_FEES, StoredEvent, newId } from '../src/index';
 import { ids, samples } from './fixtures';
 
 function envelope(type: string, entityType: string, payload: unknown) {
@@ -121,6 +121,36 @@ describe('split inputs', () => {
     const zeroQuantity = line({ quantity: 0 });
     const negativeService = { ...line({}), inputs: { ...line({}).inputs, service: -1 } };
     for (const split of [dup, zeroQuantity, negativeService]) {
+      expect(ClientEvent.safeParse(withSplit(split)).success).toBe(false);
+    }
+  });
+
+  it('accepts named fees, and refuses them beside a service charge, empty, or over the limit', () => {
+    const receipt = (extra: Record<string, unknown>) => ({
+      method: 'item',
+      inputs: {
+        items: [{ item_id: ids.item1, price: 1800, assignees: [{ member_id: ids.ana }] }],
+        discount: 0,
+        tax: 0,
+        tax_included: false,
+        tip: 0,
+        ...extra,
+      },
+    });
+    const delivery = { name: 'Delivery', amount: 300, split: { mode: 'equal' } };
+    const service = { amount: 150, split: { mode: 'member', member_id: ids.ana } };
+    const fees = receipt({ fees: [delivery, service], service: 0 });
+    expect(ClientEvent.safeParse(withSplit(fees)).error?.issues ?? []).toEqual([]);
+    const refused = [
+      receipt({ fees: [delivery], service: 100 }),
+      receipt({ fees: [delivery], service_split: { mode: 'equal' } }),
+      receipt({ fees: [] }),
+      receipt({ fees: Array.from({ length: MAX_RECEIPT_FEES + 1 }, () => delivery) }),
+      receipt({ fees: [{ ...delivery, amount: 0 }] }),
+      receipt({ fees: [{ amount: 300 }] }),
+      receipt({ fees: [{ ...delivery, name: '' }] }),
+    ];
+    for (const split of refused) {
       expect(ClientEvent.safeParse(withSplit(split)).success).toBe(false);
     }
   });

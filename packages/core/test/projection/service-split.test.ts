@@ -1,7 +1,13 @@
 import fc from 'fast-check';
 import type { StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { computeBalances, isOpenReceipt, project, type ProjectionState } from '../../src/index';
+import {
+  computeBalances,
+  isOpenReceipt,
+  project,
+  receiptFees,
+  type ProjectionState,
+} from '../../src/index';
 import {
   body,
   clientEvent,
@@ -179,19 +185,22 @@ describe('service split in the fold (I26)', () => {
     sameAsReference(log.events);
   });
 
-  it('random programs make counted receipts with each rule, and both folds agree', () => {
-    const seen = { equal: 0, member: 0 };
+  it('random programs make counted receipts with each rule and named fees, and both folds agree', () => {
+    const seen = { equal: 0, member: 0, named: 0 };
     for (const program of fc.sample(steps(40), { numRuns: 80, seed: 26 })) {
       const log = runProgram(program);
       for (const e of Object.values(log.state.expenses)) {
         const split = e.data.split;
         if (split.method !== 'item' || isOpenReceipt(split)) continue;
-        const mode = split.inputs.service_split?.mode;
-        if (mode === 'equal' || mode === 'member') seen[mode] += 1;
+        if (split.inputs.fees !== undefined) seen.named += 1;
+        for (const { split: rule } of receiptFees(split.inputs)) {
+          if (rule.mode === 'equal' || rule.mode === 'member') seen[rule.mode] += 1;
+        }
       }
       sameAsReference(log.events);
     }
     expect(seen.equal).toBeGreaterThan(2);
     expect(seen.member).toBeGreaterThan(2);
+    expect(seen.named).toBeGreaterThan(2);
   });
 });

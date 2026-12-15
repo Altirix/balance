@@ -21,6 +21,7 @@ export {
   itemSplitPreview,
   openReceiptError,
   receiptAssigneeEntries,
+  receiptFees,
   serviceSplitInput,
   serviceSplitOf,
   SPLIT_SERVICE_DEFAULT,
