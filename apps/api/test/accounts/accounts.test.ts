@@ -10,6 +10,7 @@ import {
   PasskeyOptionsResponse,
   RECOVERY_CODE_ALPHABET,
   RECOVERY_CODE_LENGTH,
+  SIGN_IN_CODE_LENGTH,
   SecurityLogResponse,
 } from '@balance/schema';
 import type { Hono } from 'hono';
@@ -43,12 +44,13 @@ afterEach(async () => {
   if (!t.client.closed) await t.client.close();
 });
 
-function recoveryCode(): string {
-  return Array.from(
-    { length: RECOVERY_CODE_LENGTH },
+const randomCode = (length: number) =>
+  Array.from(
+    { length },
     () => RECOVERY_CODE_ALPHABET[randomInt(RECOVERY_CODE_ALPHABET.length)],
   ).join('');
-}
+const recoveryCode = () => randomCode(RECOVERY_CODE_LENGTH);
+const signInCode = () => randomCode(SIGN_IN_CODE_LENGTH);
 
 function post(path: string, body: unknown, headers: Record<string, string> = {}) {
   return app.request(
@@ -230,14 +232,14 @@ describe('accounts with passkeys (D52)', () => {
 
   it('adds a device with a one-use pairing code that runs out', async () => {
     const a = await createAccount();
-    const code = newGroupToken();
+    const code = signInCode();
     expect((await post('/accounts/me/pair', { code }, sessionHeader(a.session))).status).toBe(200);
     const session = newGroupToken();
     expect((await post('/accounts/pair', { code, session })).status).toBe(200);
     expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
     // One use only.
     expect((await post('/accounts/pair', { code, session: newGroupToken() })).status).toBe(403);
-    const late = newGroupToken();
+    const late = signInCode();
     await post('/accounts/me/pair', { code: late }, sessionHeader(a.session));
     clock += 301_000;
     expect((await post('/accounts/pair', { code: late, session: newGroupToken() })).status).toBe(
@@ -247,7 +249,7 @@ describe('accounts with passkeys (D52)', () => {
 
   it('adds a device that shows a code, once a signed-in device approves it', async () => {
     const a = await createAccount();
-    const code = newGroupToken();
+    const code = signInCode();
     const secret = newGroupToken();
     const session = newGroupToken();
     const label = 'Firefox on Linux';
@@ -265,7 +267,7 @@ describe('accounts with passkeys (D52)', () => {
       (
         await post(
           '/accounts/me/device-code/approve',
-          { code: newGroupToken() },
+          { code: signInCode() },
           sessionHeader(a.session),
         )
       ).status,
@@ -291,7 +293,7 @@ describe('accounts with passkeys (D52)', () => {
 
   it('runs a device code out after 5 minutes', async () => {
     const a = await createAccount();
-    const code = newGroupToken();
+    const code = signInCode();
     const secret = newGroupToken();
     await post('/accounts/device-code', { code, secret, label: 'Phone' });
     clock += 301_000;

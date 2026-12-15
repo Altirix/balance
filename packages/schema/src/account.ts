@@ -24,13 +24,6 @@ export type AccountSession = z.infer<typeof AccountSession>;
 /** Request header that carries the account session of this device. */
 export const ACCOUNT_SESSION_HEADER = 'X-Account-Session';
 
-/**
- * Pairing code of "Add a device": a signed-in device makes it and shows it as a QR code. It is
- * good for `PAIR_CODE_TTL_SECONDS` and for one use. Same format as a group token.
- */
-export const PairCode = GroupToken;
-export type PairCode = z.infer<typeof PairCode>;
-
 /** Seconds a pairing code stays good. */
 export const PAIR_CODE_TTL_SECONDS = 300;
 
@@ -56,6 +49,28 @@ export const RecoveryCode = z
   );
 export type RecoveryCode = z.infer<typeof RecoveryCode>;
 
+/**
+ * Symbols of a sign-in code (a pairing code or a device code): 8 of the recovery code's 32 give
+ * 40 random bits. It is short enough to type from the other screen. Guessing stays out of reach:
+ * a code works once, for `PAIR_CODE_TTL_SECONDS`, and the per-IP account limit caps tries.
+ */
+export const SIGN_IN_CODE_LENGTH = 8;
+
+/** A sign-in code in canonical form: upper-case Crockford base32 with no dash. */
+export const SignInCode = z
+  .string()
+  .check(
+    z.length(SIGN_IN_CODE_LENGTH),
+    z.regex(/^[0-9A-HJKMNP-TV-Z]+$/, 'Expected a sign-in code'),
+  );
+
+/**
+ * Pairing code of "Add a device": a signed-in device makes it and shows it as a QR code and as
+ * text to type. It is good for `PAIR_CODE_TTL_SECONDS` and for one use.
+ */
+export const PairCode = SignInCode;
+export type PairCode = z.infer<typeof PairCode>;
+
 /** Typed symbols in canonical form: no spaces or dashes, upper case, O as 0, I and L as 1. */
 function canonicalSymbols(typed: string): string {
   return typed.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
@@ -71,9 +86,20 @@ export function normalizeRecoveryCode(typed: string): string | null {
   return RecoveryCode.safeParse(code).success ? code : null;
 }
 
+/** A sign-in code as typed, in canonical form, or null when it is not one. */
+export function normalizeSignInCode(typed: string): string | null {
+  const code = canonicalSymbols(typed);
+  return SignInCode.safeParse(code).success ? code : null;
+}
+
 /** Shows a recovery code in groups of five, for reading and writing down. */
 export function formatRecoveryCode(code: string): string {
   return (code.match(/.{1,5}/g) ?? []).join('-');
+}
+
+/** Shows a sign-in code in two groups of four: 4F7K-9TQ2. */
+export function formatSignInCode(code: string): string {
+  return (code.match(/.{1,4}/g) ?? []).join('-');
 }
 
 /** Error code (403): the push writes as a linked member, and the request is not signed in as it. */
@@ -169,20 +195,14 @@ export const StartPairRequest = z.strictObject({
 export type StartPairRequest = z.infer<typeof StartPairRequest>;
 
 /**
- * Device code (D52), the other way to add a device: the new device shows it in a QR code and a
- * link, and a signed-in device scans the code or pastes the link, then approves. Same format as a
- * group token: 128 random bits, one use, `PAIR_CODE_TTL_SECONDS`. The new device also keeps a
- * `DeviceSecret` that never leaves it until it collects its session, so a code seen over a
- * shoulder signs nobody in.
+ * Device code (D52), the other way to add a device: the new device shows it as a QR code and as
+ * text, and a signed-in device scans or types it, then approves. A sign-in code, one use,
+ * `PAIR_CODE_TTL_SECONDS`. The new device also keeps a `DeviceSecret` that never leaves it until
+ * it collects its session, so a code seen over a shoulder signs nobody in.
  */
-export const DeviceCode = GroupToken;
+export const DeviceCode = SignInCode;
 /** The secret of a device code, made on the new device. Stored as its SHA-256. */
 export const DeviceSecret = GroupToken;
-/**
- * Symbols of the match code: both screens show it, made from the device code, so a person can
- * check by eye that they approve the device in their hand. Never a credential.
- */
-export const DEVICE_MATCH_CODE_LENGTH = 4;
 
 /** Body of `POST /v1/accounts/device-code`: a new device offers its code for 5 minutes. */
 export const StartDeviceCodeRequest = z.strictObject({
@@ -201,7 +221,7 @@ export const ClaimDeviceCodeRequest = z.strictObject({
 });
 export type ClaimDeviceCodeRequest = z.infer<typeof ClaimDeviceCodeRequest>;
 
-/** Body of `.../device-code/peek` and `.../device-code/approve`: the code from the QR or link. */
+/** Body of `.../device-code/peek` and `.../device-code/approve`: the code, scanned or typed. */
 export const ApproveDeviceCodeRequest = z.strictObject({ code: DeviceCode });
 export type ApproveDeviceCodeRequest = z.infer<typeof ApproveDeviceCodeRequest>;
 

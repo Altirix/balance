@@ -24,6 +24,7 @@ vi.mock('@simplewebauthn/browser', () => ({
 
 const a = en.account;
 const SESSION = 'AAAAAAAAAAAAAAAAAAAAAA';
+const CODE = '4F7K9TQ2';
 let server: AccountServer;
 let seeded: Seeded;
 
@@ -101,8 +102,8 @@ describe('account screen (D52)', () => {
   });
 
   it('signs in with a pairing code from a link, once', async () => {
-    server.pairCode = SESSION;
-    pendingPair.set(SESSION);
+    server.pairCode = CODE;
+    pendingPair.set(CODE);
     renderAt('/account');
     await userEvent.click(await screen.findByRole('button', { name: a.pair.submit }));
     expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
@@ -141,46 +142,44 @@ describe('account screen (D52)', () => {
     expect(server.deviceCode).toBeNull();
   });
 
-  it('shows the code and match code while it waits', async () => {
+  it('shows the code while it waits', async () => {
     renderAt('/account');
     await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.device.show) }));
     expect(await screen.findByRole('img', { name: a.device.qrLabel })).toBeInTheDocument();
-    expect(await screen.findByText(a.device.matchCode)).toBeInTheDocument();
+    expect(await screen.findByText(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/)).toBeInTheDocument();
     expect(screen.getByText(a.device.waiting)).toBeInTheDocument();
     expect(server.deviceCode?.approved).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: a.device.scanInstead }));
-    expect(await screen.findByLabelText(a.scan.link)).toBeInTheDocument();
+    expect(await screen.findByLabelText(a.scan.code)).toBeInTheDocument();
   });
 
-  it('signs in on a new device by pasting a pairing link', async () => {
-    server.pairCode = SESSION;
+  it('signs in on a new device by typing a pairing code', async () => {
+    server.pairCode = CODE;
     renderAt('/account');
     await userEvent.click(
       await screen.findByRole('button', { name: new RegExp(en.common.scanACode) }),
     );
     expect(await screen.findByText(a.scan.noCamera)).toBeInTheDocument();
-    const field = screen.getByLabelText(a.scan.link);
-    await userEvent.type(field, 'not a link');
-    await userEvent.click(screen.getByRole('button', { name: en.common.useThisLink }));
-    expect(await screen.findByText(a.scan.wrongLink)).toBeInTheDocument();
+    const field = screen.getByLabelText(a.scan.code);
+    await userEvent.type(field, 'hello{Enter}');
+    expect(await screen.findByText(a.scan.wrongCode)).toBeInTheDocument();
     await userEvent.clear(field);
-    await userEvent.type(field, codeLink('pair', SESSION, 'https://balance.test'));
-    await userEvent.click(screen.getByRole('button', { name: en.common.useThisLink }));
+    await userEvent.type(field, '4f7k-9tq2');
     expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
   });
 
-  it('approves a new device from its pasted link, after the match code', async () => {
+  it('approves a new device from its scanned link, after the code check', async () => {
     await signInHere();
-    server.deviceCode = { code: SESSION, secret: 'x', label: 'Firefox on Linux', approved: false };
+    server.deviceCode = { code: CODE, secret: 'x', label: 'Firefox on Linux', approved: false };
     renderAt('/account');
     await userEvent.click(
       await screen.findByRole('button', { name: new RegExp(en.common.scanACode) }),
     );
     await userEvent.type(
-      await screen.findByLabelText(a.scan.link),
-      codeLink('approve', SESSION, 'https://balance.test'),
+      await screen.findByLabelText(a.scan.code),
+      `${codeLink('approve', CODE, 'https://balance.test')}{Enter}`,
     );
-    await userEvent.click(screen.getByRole('button', { name: en.common.useThisLink }));
+    expect(await screen.findByText('4F7K-9TQ2')).toBeInTheDocument();
     expect(await screen.findByText('Firefox on Linux')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: a.approve.yes }));
     expect(await screen.findByRole('status')).toHaveTextContent(a.approve.done('Firefox on Linux'));
@@ -189,7 +188,7 @@ describe('account screen (D52)', () => {
 
   it('opens a scanned approve link, and says so when the code is gone', async () => {
     await signInHere();
-    pendingApprove.set(SESSION);
+    pendingApprove.set(CODE);
     renderAt('/account');
     expect(await screen.findByRole('heading', { name: a.approve.heading })).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(a.approve.gone);

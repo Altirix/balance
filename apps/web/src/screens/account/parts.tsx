@@ -9,7 +9,7 @@ import '../../styles/details-card.css';
 /** The views of the account screen (D52). */
 export type AccountView =
   | { kind: 'home' }
-  /** Scan a code: a pairing link when signed out, a device code when signed in. */
+  /** Scan or type a code: a pairing code when signed out, a device code when signed in. */
   | { kind: 'scan' }
   /** Show a code: a device code when signed out, a pairing code when signed in. */
   | { kind: 'show' }
@@ -125,9 +125,11 @@ export function RecoveryCodeView({ code, onDone }: { code: string; onDone: () =>
         </Rows>
       </Card>
       <p className="field__hint">{r.intro}</p>
-      <button type="button" className="button" onClick={onDone}>
-        {r.saved}
-      </button>
+      <div className="account__foot">
+        <button type="button" className="button" onClick={onDone}>
+          {r.saved}
+        </button>
+      </div>
     </>
   );
 }

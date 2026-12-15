@@ -20,19 +20,42 @@
   vertical-align: middle;
 }
 
-.account-code__left {
-  font-family: var(--font-mono);
-}
-
-.account-match {
-  margin: 0;
-}
-
-/* The match code: big and spaced, so two screens are easy to compare. */
+/* The code in an approve row: mono and bold, to compare with the other screen. */
 .account-match__code {
   font-family: var(--font-mono);
-  font-size: 1.5rem;
-  letter-spacing: 0.2em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+/* The code under the QR: big, to read and type from the other screen. */
+.account-code__code {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-mono);
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+/* The page of the account screen fills the screen, so its buttons sit at the bottom. */
+.app-main:has(> .account) {
+  display: flex;
+  flex-direction: column;
+}
+
+.account {
+  flex: 1;
+  align-content: start;
+}
+
+.account:has(> .account__foot) {
+  display: flex;
+  flex-direction: column;
+}
+
+.account__foot {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
 }
 
 .account-camera {

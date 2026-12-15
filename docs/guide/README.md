@@ -464,7 +464,7 @@ Anyone with the link can change a member, unless that member is linked to an acc
 | Make an account | Open **More**, then **"Your account"**. Tap **"Create account with a passkey"**. Save the recovery code, then tap **"I saved it"**. |
 | Lock your member | Open **More**, then **Members**, then your name. Under **Account**, tap **"Link to my account"**. |
 | Join a group that has an admin | Open the claim link that an admin sent you. Sign in, then tap **"Claim this member"**. |
-| Sign in on another device | Either device can show the code. On the signed-in device, open **"Your account"** and tap **"Show a code"**. Scan it with the new device. Or tap **"Show a code"** on the new device. Then scan it with the signed-in device under **"Scan a code"**. Check that the match code is the same on both, and tap **"Sign it in"**. Then add a passkey on the new device. |
+| Sign in on another device | Either device can show the code. On the signed-in device, open **"Your account"** and tap **"Show a code"**. Scan it or type it on the new device under **"Scan a code"**. Or tap **"Show a code"** on the new device. Then scan it or type it on the signed-in device under **"Scan a code"**. Check that the code is the same on both, and tap **"Sign it in"**. Then add a passkey on the new device. |
 | Use your recovery code | Open **"Your account"** and use **"Use your recovery code"**. You get a new code. |
 
 The first member who links a group becomes its admin. An admin opens a free member and taps **"Make a claim link"**. The link works once, for 7 days. An admin cannot change or claim a member that is linked already.
