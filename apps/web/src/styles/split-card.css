@@ -58,7 +58,8 @@
 }
 
 /* The first row of a card has no line above it. */
-.split-card__rows:first-child > .split-line:first-child {
+.split-card__rows:first-child > .split-line:first-child,
+.split-card__rows:first-child > li:first-child > .split-line {
   border-top: 0;
 }
 
