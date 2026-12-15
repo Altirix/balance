@@ -11,9 +11,10 @@ import {
   amountAtRate,
   canAddGroup,
   cleanRate,
-  extraAmount,
   rateOf,
+  removeFee,
   removeTaxLine,
+  setFee,
   setTaxLine,
   taxBase,
   tickItem,
@@ -28,9 +29,8 @@ import {
   SERVICE_SPLIT_MODES,
   chooseServiceMember,
   chooseServiceMode,
-  defaultServiceSplit,
 } from '../../features/expenses/service-split';
-import type { ItemsDraft } from '../../features/expenses/split-draft';
+import type { FeeDraft, ItemsDraft } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { TextRow } from './DetailsCard';
 import '../../styles/item-sheet.css';
@@ -44,8 +44,8 @@ import '../../styles/item-sheet.css';
 
 const c = () => t.sheets.items;
 
-/** The tax line or the field the sheet edits. */
-export type ChargeOf = { tax: TaxLine } | { field: ExtraField };
+/** The tax line, the fee (by ID) or the field the sheet edits. */
+export type ChargeOf = { tax: TaxLine } | { fee: string } | { field: ExtraField };
 
 export interface ChargeSheetProps {
   charge: ChargeOf;
@@ -73,9 +73,14 @@ function itemsValue(items: ItemsDraft, currency: string): number {
 export function ChargeSheet(props: ChargeSheetProps) {
   const uid = useId();
   const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, false);
-  const tax = 'tax' in props.charge ? props.charge.tax : null;
+  const { charge } = props;
+  const fee = 'fee' in charge ? props.items.fees?.find((f) => f.id === charge.fee) : undefined;
   const label =
-    tax === null ? c().extras[(props.charge as { field: ExtraField }).field] : c().extras.tax;
+    'tax' in charge
+      ? c().extras.tax
+      : 'field' in charge
+        ? c().extras[charge.field]
+        : fee?.name.trim() || c().extras.service;
   return (
     <BottomSheet
       look="cat"
@@ -87,14 +92,12 @@ export function ChargeSheet(props: ChargeSheetProps) {
       className="item-sheet charge-sheet"
       onClose={props.onClose}
     >
-      {tax === null ? (
-        <FieldCharge
-          {...props}
-          field={(props.charge as { field: ExtraField }).field}
-          label={label}
-        />
-      ) : (
-        <TaxCharge {...props} line={tax} label={label} />
+      {'tax' in charge ? (
+        <TaxCharge {...props} line={charge.tax} label={label} />
+      ) : 'field' in charge ? (
+        <FieldCharge {...props} field={charge.field} label={label} />
+      ) : fee === undefined ? null : (
+        <FeeCharge {...props} fee={fee} label={label} />
       )}
     </BottomSheet>
   );
@@ -257,16 +260,43 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
   );
 }
 
-/** A tip, service charge or discount: its amount, and for the service charge a rate and a split. */
+/** A tip or discount: its amount, shared by item value. */
 function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: string }) {
-  const { items, currency, field } = props;
+  const { items, field } = props;
+  const uid = useId();
+  return (
+    <>
+      <ChargeHero
+        label={props.label}
+        amount={items[field]}
+        currency={props.currency}
+        onAmount={(text) => props.onChange({ ...items, [field]: text })}
+      />
+      <Card id={`${uid}-split`} title={c().splitIt}>
+        <Rows>
+          <Row label={c().serviceModes.proportional} />
+        </Rows>
+      </Card>
+      <DeleteCharge
+        onDelete={() => {
+          props.onChange({ ...items, [field]: '' });
+          props.onClose();
+        }}
+      />
+    </>
+  );
+}
+
+/** A fee (delivery, service charge): its amount, a rate of the items' value, and its split. */
+function FeeCharge(props: ChargeSheetProps & { fee: FeeDraft; label: string }) {
+  const { items, currency, fee } = props;
   const uid = useId();
   const value = itemsValue(items, currency);
   const [rateText, setRateText] = useState(
-    () => rateOf(value, extraAmount(items, field, currency)) ?? '',
+    () => rateOf(value, minor(fee.amount, currency) ?? 0) ?? '',
   );
   const onAmount = (text: string) => {
-    props.onChange({ ...items, [field]: text });
+    props.onChange(setFee(items, fee.id, { amount: text }));
     const amount = minor(text, currency);
     if (amount !== null) setRateText(amount === 0 ? '' : (rateOf(value, amount) ?? ''));
   };
@@ -274,47 +304,30 @@ function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: strin
     setRateText(text);
     const amount = amountAtRate(value, text);
     if (amount !== null) {
-      props.onChange({
-        ...items,
-        [field]: amount === 0 ? '' : amountToInputText(amount, currency),
-      });
+      const typed = amount === 0 ? '' : amountToInputText(amount, currency);
+      props.onChange(setFee(items, fee.id, { amount: typed }));
     }
   };
   return (
     <>
-      <ChargeHero
-        label={props.label}
-        amount={items[field] ?? ''}
-        currency={currency}
-        onAmount={onAmount}
-      />
-      {field === 'service' ? (
-        <>
-          <Card id={`${uid}-details`} title={t.sheets.item.details}>
-            <Rows>
-              <TextRow
-                id={`${uid}-rate`}
-                label={c().rateLabel}
-                value={rateText}
-                placeholder="—"
-                inputMode="decimal"
-                error={null}
-                onChange={onRate}
-              />
-              <ServiceSplit {...props} />
-            </Rows>
-          </Card>
-        </>
-      ) : (
-        <Card id={`${uid}-details`} title={t.sheets.item.details}>
-          <Rows>
-            <SplitByValue />
-          </Rows>
-        </Card>
-      )}
+      <ChargeHero label={props.label} amount={fee.amount} currency={currency} onAmount={onAmount} />
+      <Card id={`${uid}-details`} title={t.sheets.item.details}>
+        <Rows>
+          <TextRow
+            id={`${uid}-rate`}
+            label={c().rateLabel}
+            value={rateText}
+            placeholder="—"
+            inputMode="decimal"
+            error={null}
+            onChange={onRate}
+          />
+          <ServiceSplit {...props} />
+        </Rows>
+      </Card>
       <DeleteCharge
         onDelete={() => {
-          props.onChange({ ...items, [field]: '' });
+          props.onChange(removeFee(items, fee.id));
           props.onClose();
         }}
       />
@@ -335,13 +348,13 @@ function SplitByValue() {
  * The split rows in the Details card: By item value | Equally | One person, then a row per person
  * for One person.
  */
-function ServiceSplit(props: ChargeSheetProps) {
-  const { items, members, meId } = props;
+function ServiceSplit(props: ChargeSheetProps & { fee: FeeDraft }) {
+  const { items, members, meId, fee } = props;
   const uid = useId();
-  const split = items.serviceSplit ?? defaultServiceSplit();
+  const { split } = fee;
   const fallback = members.some((m) => m.id === meId) ? meId : (members[0]?.id ?? meId);
   const choose = (mode: ServiceSplitMode) =>
-    props.onChange({ ...items, serviceSplit: chooseServiceMode(split, mode, fallback) });
+    props.onChange(setFee(items, fee.id, { split: chooseServiceMode(split, mode, fallback) }));
   const payer = split.mode === 'member' ? split.member_id : null;
   return (
     <>
@@ -366,7 +379,7 @@ function ServiceSplit(props: ChargeSheetProps) {
                   name={`${uid}-payer`}
                   checked={m.id === payer}
                   onChange={() =>
-                    props.onChange({ ...items, serviceSplit: chooseServiceMember(m.id) })
+                    props.onChange(setFee(items, fee.id, { split: chooseServiceMember(m.id) }))
                   }
                 />
                 <span className="charge-sheet__circle" aria-hidden="true">

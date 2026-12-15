@@ -157,3 +157,31 @@ describe('scan session', () => {
     expect(new ScanSession(envOf()).get().phase.kind).toBe('capture');
   });
 });
+
+describe('a kept form from before named fees', () => {
+  it('reads its one service charge as one unnamed fee', () => {
+    const session = new ScanSession(envOf());
+    session.byHand();
+    const { form, review } = session.get();
+    if (form === null || review === null) throw new Error('form expected');
+    const { fees, ...items } = form.draft.split.items;
+    expect(fees).toEqual([]);
+    const old = {
+      ...form,
+      draft: {
+        ...form.draft,
+        split: {
+          ...form.draft.split,
+          items: { ...items, service: '0.60', serviceSplit: { mode: 'equal' } },
+        },
+      },
+    };
+    saveReviewDraft(GROUP, review, old as never, true);
+    expect(loadScanForm(GROUP)?.draft.split.items.fees).toEqual([
+      { id: expect.any(String), name: '', amount: '0.60', split: { mode: 'equal' } },
+    ]);
+    const plain = { ...old, draft: { ...old.draft, split: { ...old.draft.split, items } } };
+    saveReviewDraft(GROUP, review, plain as never, true);
+    expect(loadScanForm(GROUP)?.draft.split.items.fees).toEqual([]);
+  });
+});

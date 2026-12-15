@@ -7,7 +7,7 @@ import {
   itemSplitPreview,
   money,
   negate,
-  serviceSplitInput,
+  receiptFees,
   sum,
   type ItemSplitPreview,
   type ShareLine,
@@ -66,16 +66,26 @@ export interface ItemLineDraft {
   apart?: boolean;
 }
 
+/** One fee of a receipt as the form keeps it: a delivery fee, a service charge. */
+export interface FeeDraft {
+  /** Draft only: the stored fee has no ID, its place in the list is its identity. */
+  id: string;
+  /** Empty: shown under the plain name ("Service charge"). */
+  name: string;
+  /** Empty or 0: the fee is left out on save. */
+  amount: string;
+  /** How the fee is split (04 Algorithms 3.16). */
+  split: ServiceSplit;
+}
+
 export interface ItemsDraft {
   lines: ItemLineDraft[];
   discount: string;
   tax: string;
   taxIncluded: boolean;
   tip: string;
-  /** Service charge. Empty is 0. Optional so older drafts stay valid. */
-  service?: string;
-  /** How the service charge is split (04 Algorithms 3.16). Absent: in proportion to the items. */
-  serviceSplit?: ServiceSplit;
+  /** The fees of the receipt (delivery, service charge), in order. Absent: none. */
+  fees?: FeeDraft[];
   /** Tax groups of a saved receipt. The form has no field for them and keeps them as saved. */
   taxGroups?: ItemTaxGroup[];
   /** The kept receipt pictures of a saved receipt (13.5). Kept as saved. */
@@ -119,6 +129,19 @@ function keepsPercent(draft: SplitDraft): boolean {
   return draft.included.every(
     (id) => from[id] !== undefined && (draft.weight[id] ?? '').trim() === from[id],
   );
+}
+
+/** A stored fee (or an old service charge) as the form keeps it, with a new draft ID. */
+export function feeDraft(
+  fee: { name?: string | undefined; amount: number; split: ServiceSplit },
+  currency: string,
+): FeeDraft {
+  return {
+    id: newId(),
+    name: fee.name ?? '',
+    amount: amountToInputText(fee.amount, currency),
+    split: { ...fee.split },
+  };
 }
 
 function emptyItems(): ItemsDraft {
@@ -176,7 +199,8 @@ interface ItemFieldErrors {
   discount: boolean;
   tax: boolean;
   tip: boolean;
-  service?: boolean;
+  /** By fee ID: the name is too long, or the amount does not read. */
+  fees: Record<string, { name: NameProblem | null; amount: boolean }>;
 }
 
 export interface SplitEvaluation {
@@ -199,7 +223,13 @@ export interface SplitEvaluation {
   valid: boolean;
 }
 
-const NO_ITEM_ERRORS: ItemFieldErrors = { lines: {}, discount: false, tax: false, tip: false };
+const NO_ITEM_ERRORS: ItemFieldErrors = {
+  lines: {},
+  discount: false,
+  tax: false,
+  tip: false,
+  fees: {},
+};
 const PENDING: SplitBalance = { kind: 'pending', unit: 'none', gap: 0 };
 /** Placeholder total that lets core check inputs that do not depend on the amount. */
 const PROBE_TOTAL = 100;
@@ -379,7 +409,7 @@ function optionalAmount(text: string, currency: string): number | null {
 
 /** Prices of the lines, the optional amounts, and which fields are not valid. */
 function readItemFields(draft: SplitDraft, currency: string) {
-  const itemErrors: ItemFieldErrors = { lines: {}, discount: false, tax: false, tip: false };
+  const itemErrors: ItemFieldErrors = { ...NO_ITEM_ERRORS, lines: {}, fees: {} };
   const prices: Record<string, number> = {};
   for (const line of draft.items.lines) {
     // A negative price is a discount line.
@@ -391,18 +421,21 @@ function readItemFields(draft: SplitDraft, currency: string) {
     discount: optionalAmount(draft.items.discount, currency),
     tax: optionalAmount(draft.items.tax, currency),
     tip: optionalAmount(draft.items.tip, currency),
-    service: optionalAmount(draft.items.service ?? '', currency),
+    fees: (draft.items.fees ?? []).map((fee) => optionalAmount(fee.amount, currency)),
   };
   itemErrors.discount = amounts.discount === null;
   itemErrors.tax = amounts.tax === null;
   itemErrors.tip = amounts.tip === null;
-  itemErrors.service = amounts.service === null;
+  (draft.items.fees ?? []).forEach((fee, i) => {
+    const name = fee.name.trim() === '' ? null : itemNameProblem(fee.name);
+    itemErrors.fees[fee.id] = { name, amount: amounts.fees[i] === null };
+  });
   const invalid =
     Object.values(itemErrors.lines).some((e) => e.price) ||
+    Object.values(itemErrors.fees).some((e) => e.amount || e.name !== null) ||
     itemErrors.discount ||
     itemErrors.tax ||
-    itemErrors.tip ||
-    itemErrors.service;
+    itemErrors.tip;
   return { itemErrors, prices, amounts, invalid };
 }
 
@@ -411,7 +444,11 @@ type ItemAmounts = ReturnType<typeof readItemFields>['amounts'];
 /** The item split inputs for core. */
 function itemInputsOf(draft: SplitDraft, prices: Record<string, number>, amounts: ItemAmounts) {
   const { items } = draft;
-  const service = amounts.service ?? 0;
+  const fees = (items.fees ?? []).flatMap((fee, i) => {
+    const amount = amounts.fees[i] ?? 0;
+    const name = fee.name.trim();
+    return amount > 0 ? [{ ...(name === '' ? {} : { name }), amount, split: fee.split }] : [];
+  });
   return {
     items: items.lines.map((line) => ({
       item_id: ItemId.parse(line.id),
@@ -432,8 +469,7 @@ function itemInputsOf(draft: SplitDraft, prices: Record<string, number>, amounts
     ...(items.taxGroups === undefined || items.taxGroups.length === 0
       ? {}
       : { tax_groups: items.taxGroups }),
-    ...(service > 0 ? { service } : {}),
-    ...serviceSplitInput(service, items.serviceSplit),
+    ...(fees.length === 0 ? {} : { fees }),
     tip: amounts.tip ?? 0,
     ...(items.receiptPictures === undefined || items.receiptPictures.length === 0
       ? {}
@@ -645,8 +681,6 @@ export function draftFromSplit(
         tax,
         tax_included: taxIncluded,
         tip,
-        service,
-        service_split: serviceSplit,
         tax_groups: taxGroups,
         receipt_pictures: receiptPictures,
       } = split.inputs;
@@ -654,7 +688,7 @@ export function draftFromSplit(
       return {
         ...base,
         method: 'item',
-        // Everyone with a share: the members on a line, and the member who pays the whole service.
+        // Everyone with a share: the members on a line, and a member who pays a whole fee.
         included: [...new Set(itemSplitMemberIds(split.inputs))],
         items: {
           lines: items.map((i) => ({
@@ -673,8 +707,7 @@ export function draftFromSplit(
           tax: optional(tax),
           taxIncluded,
           tip: optional(tip),
-          service: optional(service ?? 0),
-          ...(serviceSplit === undefined ? {} : { serviceSplit: { ...serviceSplit } }),
+          fees: receiptFees(split.inputs).map((fee) => feeDraft(fee, currency)),
           ...(taxGroups === undefined || taxGroups.length === 0
             ? {}
             : { taxGroups: taxGroups.map((g) => ({ ...g })) }),

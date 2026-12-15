@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_RECEIPT_FEES } from '@balance/schema';
 import {
+  addFee,
+  canAddFee,
+  feeAmounts,
+  removeFee,
+  setFee,
   addTaxGroup,
   amountAtRate,
   cleanRate,
@@ -103,6 +109,31 @@ describe('more tax lines and the rate', () => {
     expect(rateOf(1000, 55)).toBe('5.5');
     expect(rateOf(0, 55)).toBeNull();
     expect(extraAmount({ ...receipt(), tip: '6' }, 'tip', EUR)).toBe(600);
-    expect(extraAmount(receipt(), 'service', EUR)).toBe(0);
+    expect(extraAmount(receipt(), 'discount', EUR)).toBe(0);
+  });
+});
+
+describe('fees', () => {
+  it('adds an unnamed fee, drops empty ones, edits and removes by ID, up to the limit', () => {
+    const first = addFee(receipt(), EUR);
+    expect(first.items.fees).toEqual([
+      { id: first.id, name: '', amount: '', split: { mode: 'proportional' } },
+    ]);
+    // An empty fee goes when another is added.
+    const second = addFee(first.items, EUR);
+    expect(second.items.fees?.map((f) => f.id)).toEqual([second.id]);
+    const typed = setFee(second.items, second.id, { amount: '2.50', name: 'Delivery' });
+    expect(feeAmounts(typed, EUR).map(({ fee, amount }) => [fee.name, amount])).toEqual([
+      ['Delivery', 250],
+    ]);
+    expect(removeFee(typed, second.id).fees).toEqual([]);
+    let full = typed;
+    for (let i = 1; i < MAX_RECEIPT_FEES; i += 1) {
+      const made = addFee(full, EUR);
+      full = setFee(made.items, made.id, { amount: '1' });
+    }
+    expect(full.fees).toHaveLength(MAX_RECEIPT_FEES);
+    expect(canAddFee(full, EUR)).toBe(false);
+    expect(canAddFee(typed, EUR)).toBe(true);
   });
 });

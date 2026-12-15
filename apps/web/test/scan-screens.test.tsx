@@ -515,7 +515,9 @@ describe('the Scanned receipt screen', () => {
     expect(charges).toHaveTextContent(en.sheets.items.extras.service);
     expect(charges).toHaveTextContent('0.60');
     await waitFor(() =>
-      expect(loadScanForm(world.groupId)?.draft.split.items.service).toBe('0.60'),
+      expect(loadScanForm(world.groupId)?.draft.split.items.fees?.map((f) => f.amount)).toEqual([
+        '0.60',
+      ]),
     );
   });
 

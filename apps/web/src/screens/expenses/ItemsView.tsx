@@ -6,9 +6,11 @@ import { PageHeader } from '../../components/PageHeader';
 import { CheckIcon } from '../../components/icons';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
+  addFee,
   addTaxGroup,
   dropEmptyGroups,
   extraAmount,
+  feeAmounts,
   taxLines,
 } from '../../features/expenses/item-extras';
 import { itemsGap, type ItemsGap } from '../../features/expenses/items-card';
@@ -21,7 +23,15 @@ import {
   type SplitEvaluation,
 } from '../../features/expenses/split-draft';
 import { loadLazyCopy, t } from '../../i18n';
-import { ALL_TAX, AddExtra, ExtraRows, taxKey, type ExtraKey, type ExtraKind } from './ItemsExtras';
+import {
+  ALL_TAX,
+  AddExtra,
+  ExtraRows,
+  feeKey,
+  taxKey,
+  type ExtraKey,
+  type ExtraKind,
+} from './ItemsExtras';
 import type { StoredSource } from '../receipt-pictures/StoredPictures';
 import { ItemSheet } from './ItemSheet';
 import { amountMessage, itemNameMessage } from './messages';
@@ -217,6 +227,10 @@ function useOpenRow(items: ItemsDraft, currency: string, onChange: (items: Items
     setOpenState({ line: line.id, isNew: true });
   };
   const pick = (kind: ExtraKind) => {
+    if (kind === 'service') {
+      const made = addFee(items, currency);
+      return setOpen({ extra: feeKey(made.id) }, made.items);
+    }
     if (kind !== 'tax') return setOpen({ extra: kind });
     if (taxLines(items, currency).length === 0) return setOpen({ extra: ALL_TAX });
     const made = addTaxGroup(items);
@@ -283,11 +297,14 @@ function withoutEmptyExtras(
 ): ItemsDraft {
   const keepCode = keep?.startsWith('tax:') === true ? keep.slice('tax:'.length) : null;
   let next = dropEmptyGroups(items, currency, keepCode);
-  for (const field of ['tip', 'service', 'discount'] as const) {
-    const text = next[field] ?? '';
-    if (text !== '' && extraAmount(next, field, currency) === 0) next = { ...next, [field]: '' };
+  for (const field of ['tip', 'discount'] as const) {
+    if (next[field] !== '' && extraAmount(next, field, currency) === 0) {
+      next = { ...next, [field]: '' };
+    }
   }
-  return next;
+  const counted = new Set(feeAmounts(next, currency).map(({ fee }) => fee.id));
+  const fees = (next.fees ?? []).filter((fee) => counted.has(fee.id) || feeKey(fee.id) === keep);
+  return fees.length === (next.fees ?? []).length ? next : { ...next, fees };
 }
 
 /** "Your items" and "Items €19.30 of €38.00"; the items total is red when over (board ScanManualEdit). */

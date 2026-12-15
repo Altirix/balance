@@ -78,6 +78,28 @@ describe('the item list on a split that is not by items', () => {
     );
   });
 
+  it('keeps each fee as a row under its name, and opens them again as fees', () => {
+    const fee = (name: string, amount: string) => ({
+      id: newId(),
+      name,
+      amount,
+      split: { mode: 'proportional' as const },
+    });
+    const draft = scannedEqual({ fees: [fee('Delivery', '2.00'), fee('', '0.80'), fee('', '')] });
+    const payload = buildExpensePayload(draft, ctx);
+    expect(
+      payload.items.filter((i) => i.kind === 'service').map((i) => [i.label, i.amount]),
+    ).toEqual([
+      ['Delivery', 200],
+      ['Service charge', 80],
+    ]);
+    const again = draftFromExpense(payload, 'GBP').split.items.fees;
+    expect(again?.map((f) => [f.name, f.amount])).toEqual([
+      ['Delivery', '2.00'],
+      ['', '0.80'],
+    ]);
+  });
+
   it('is listed for the expense detail, apart from an item split', () => {
     const payload = buildExpensePayload(scannedEqual(), ctx);
     const list = savedItemList(payload);

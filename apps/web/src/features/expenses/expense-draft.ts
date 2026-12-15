@@ -4,6 +4,7 @@ import {
   validateExpenseInvariants,
   negate,
   money,
+  receiptFees,
   type InvariantViolation,
 } from '@balance/core';
 import {
@@ -31,12 +32,14 @@ import type { ReadyRate } from './rate-draft';
 import {
   draftFromSplit,
   evaluateSplit,
+  feeDraft,
   newSplitDraft,
   type ItemsDraft,
   type SplitDraft,
   type SplitEvaluation,
 } from './split-draft';
-import { extraAmount } from './item-extras';
+import { extraAmount, feeAmounts } from './item-extras';
+import { defaultServiceSplit } from './service-split';
 
 /** Category that a new expense starts with. */
 const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
@@ -219,14 +222,25 @@ export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): Expen
   };
 }
 
-/** Tax, service, and tip rows (and the discount of a non-item split), each when above 0. */
-function extraRows(amounts: { discount?: number; tax: number; service: number; tip: number }) {
+/** A fee with an amount, as the item rows save it. */
+interface FeeRow {
+  name?: string | undefined;
+  amount: number;
+}
+
+/**
+ * Tax, fee, and tip rows (and the discount of a non-item split), each when above 0. A fee row
+ * is named after the fee, or "Service charge" when it has no name.
+ */
+function extraRows(amounts: { discount?: number; tax: number; fees: FeeRow[]; tip: number }) {
   const row = (kind: Item['kind'], label: string, amount = 0): Item[] =>
     amount > 0 ? [{ id: ItemId.parse(newId()), kind, label, amount, assignee_ids: [] }] : [];
   return [
     ...row('discount', t.common.discount, amounts.discount),
     ...row('tax', t.common.tax, amounts.tax),
-    ...row('service', t.receipt.detail.service, amounts.service),
+    ...amounts.fees.flatMap((fee) =>
+      row('service', fee.name ?? t.receipt.detail.service, fee.amount),
+    ),
     ...row('tip', t.common.tipOrService, amounts.tip),
   ];
 }
@@ -234,7 +248,7 @@ function extraRows(amounts: { discount?: number; tax: number; service: number; t
 /**
  * Item rows of the expense. An item split saves its lines with who had each. Any other split
  * still saves the list the Items tab holds (a scanned receipt split equally), with no one on the
- * lines: each line with a name and a valid price, then the receipt's discount, tax, service, tip.
+ * lines: each line with a name and a valid price, then the receipt's discount, tax, fees, tip.
  */
 function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: string): Item[] {
   if (draft.method === 'item') {
@@ -249,7 +263,7 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: stri
     }));
     return [
       ...rows,
-      ...extraRows({ tax: inputs.tax, service: inputs.service ?? 0, tip: inputs.tip }),
+      ...extraRows({ tax: inputs.tax, fees: [...receiptFees(inputs)], tip: inputs.tip }),
     ];
   }
   const { items } = draft;
@@ -269,7 +283,10 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: stri
     ...extraRows({
       discount: extraAmount(items, 'discount', currency),
       tax: amountOf(items.tax) ?? 0,
-      service: extraAmount(items, 'service', currency),
+      fees: feeAmounts(items, currency).map(({ fee, amount }) => ({
+        ...(fee.name.trim() === '' ? {} : { name: fee.name.trim() }),
+        amount,
+      })),
       tip: extraAmount(items, 'tip', currency),
     }),
   ];
@@ -297,7 +314,13 @@ function itemsFromRows(rows: readonly Item[], currency: string): ItemsDraft {
     tax: text('tax'),
     taxIncluded: false,
     tip: text('tip'),
-    service: text('service'),
+    // A fee row saved under the plain name is an unnamed fee.
+    fees: rows
+      .filter((r) => r.kind === 'service')
+      .map((r) => ({
+        ...feeDraft({ amount: r.amount, split: defaultServiceSplit() }, currency),
+        name: r.label === t.receipt.detail.service ? '' : r.label,
+      })),
   };
 }
 

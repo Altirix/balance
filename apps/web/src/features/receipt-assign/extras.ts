@@ -1,5 +1,5 @@
-import { serviceSplitOf } from '@balance/core';
-import type { ServiceSplit } from '@balance/schema';
+import { receiptFees } from '@balance/core';
+import type { ItemFee } from '@balance/schema';
 import { formatAmount, formatDeduction } from '../expenses/format';
 import type { ItemInputs } from './model';
 
@@ -19,6 +19,7 @@ export interface ExtraLabels {
   taxGroup?: (code: string, rate: string | null, included: boolean) => string;
   /** The tax that no group holds. */
   taxUntyped?: string;
+  /** The row of a fee with no name. */
   service: string;
   tip: string;
 }
@@ -58,23 +59,26 @@ function taxRows(
 }
 
 /**
- * Discount, tax, service charge, and tip of a receipt. Parts that are 0 are left out. `groups`
- * are the tax groups of the core view: when there are some, the tax shows one row for each.
+ * Discount, tax, fees, and tip of a receipt. Parts that are 0 are left out. `groups` are the tax
+ * groups of the core view: when there are some, the tax shows one row for each. Each fee has a
+ * row, named by `feeLabel` (by default its name, else the plain service row name).
  */
 export function extraRows(
   inputs: ItemInputs,
   currency: string,
   labels: ExtraLabels,
   groups: readonly ExtraTaxGroup[] = [],
+  feeLabel: (fee: ItemFee) => string = (fee) => fee.name ?? labels.service,
 ): ExtraRow[] {
   const rows: (ExtraRow | null)[] = [
     inputs.discount > 0
       ? { label: labels.discount, text: formatDeduction(inputs.discount, currency) }
       : null,
     ...taxRows(inputs, currency, labels, groups),
-    (inputs.service ?? 0) > 0
-      ? { label: labels.service, text: formatAmount(inputs.service ?? 0, currency) }
-      : null,
+    ...receiptFees(inputs).map((fee) => ({
+      label: feeLabel(fee),
+      text: formatAmount(fee.amount, currency),
+    })),
     inputs.tip > 0 ? { label: labels.tip, text: formatAmount(inputs.tip, currency) } : null,
   ];
   return rows.filter((r): r is ExtraRow => r !== null);
@@ -87,19 +91,19 @@ export interface ServiceRowLabels {
 }
 
 /**
- * The name of the service row: `plain` in proportion, else a name that says the rule. Also tells
- * whether the rule is not the default, so the screen can say that only the other extras follow
- * the items.
+ * The name of a fee row: its name, else `plain` in proportion, else a name that says the rule.
+ * Also tells whether the rule is not the default, so the screen can say that only the other
+ * extras follow the items.
  */
 export function serviceRow(
-  inputs: { service_split?: ServiceSplit | undefined },
+  fee: Pick<ItemFee, 'name' | 'split'>,
   plain: string,
   labels: ServiceRowLabels,
   nameOf: (memberId: string) => string,
 ): { label: string; ownRule: boolean } {
-  const rule = serviceSplitOf(inputs);
-  if (rule.mode === 'equal') return { label: labels.rowEqual, ownRule: true };
+  const rule = fee.split;
+  if (rule.mode === 'equal') return { label: fee.name ?? labels.rowEqual, ownRule: true };
   if (rule.mode === 'member')
-    return { label: labels.rowMember(nameOf(rule.member_id)), ownRule: true };
-  return { label: plain, ownRule: false };
+    return { label: fee.name ?? labels.rowMember(nameOf(rule.member_id)), ownRule: true };
+  return { label: fee.name ?? plain, ownRule: false };
 }
