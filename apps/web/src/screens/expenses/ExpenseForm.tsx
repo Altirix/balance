@@ -7,11 +7,7 @@ import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { loadLazyCopy, t } from '../../i18n';
 import { recentCategories } from '../../features/categories/history';
-import {
-  followDescription,
-  isSuggestedCategory,
-  useCategoryHistory,
-} from '../../features/categories/history';
+import { isSuggestedCategory, useCategoryHistory } from '../../features/categories/history';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { ScanIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
@@ -24,17 +20,11 @@ import { formatShortDate } from '../../group/format';
 import { addExpense, updateExpense } from '../../features/expenses/actions';
 import {
   buildExpensePayload,
-  draftFromExpense,
   evaluateExpense,
-  newExpenseDraft,
   type ExpenseDraft,
 } from '../../features/expenses/expense-draft';
 import { amountToInputText } from '../../features/expenses/format';
-import {
-  defaultParticipantIds,
-  membersForSplit,
-  selectableMembers,
-} from '../../features/expenses/members';
+import { membersForSplit, selectableMembers } from '../../features/expenses/members';
 import { payerIdsOf, type PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { MoneyField } from './fields';
@@ -55,7 +45,19 @@ import { DeleteAction } from './DeleteAction';
 import { PayersCard } from './PayersCard';
 import { absentOn } from './absent';
 import { SplitSection } from './SplitSection';
-import { withScan, type ScanStep } from './scan-step';
+import { type ScanStep } from './scan-step';
+import {
+  changeDraftDate,
+  changeDraftSplit,
+  chooseDraftPreset,
+  clearParkedAdd,
+  parkAdd,
+  patchDraft,
+  reapplyPreset,
+  startDraft,
+  takeParked,
+  type DraftRules,
+} from './form-draft';
 import { splitFooter } from './split-card-model';
 
 // The full split editor (behind "Add a person" and an item split's Edit) loads when first opened.
@@ -67,7 +69,7 @@ const NewCategoryView = lazy(() =>
   import('./NewCategoryView').then((m) => ({ default: m.NewCategoryView })),
 );
 import { NotFound } from './NotFound';
-import { newSplitDraft, type SplitDraft } from '../../features/expenses/split-draft';
+import type { SplitDraft } from '../../features/expenses/split-draft';
 import {
   applyPresetToExpense,
   createPreset,
@@ -123,68 +125,6 @@ interface ExpenseFormProps {
   scan?: ScanStep;
 }
 
-/**
- * What was typed in Add expense when the member opened Scan receipt. Back from Scan pops to the
- * same history entry (same location key), and the form opens with it again. A new visit to Add
- * (another key) starts empty. Kept in memory only: a reload starts the form again.
- */
-interface ParkedAdd {
-  key: string;
-  groupId: string;
-  draft: ExpenseDraft;
-  currency: string;
-  manual: string;
-  photoOwnerId: string;
-  /** Merged into a scan's form once: later visits of that form keep its own edits. */
-  merged?: boolean;
-}
-
-let parkedAdd: ParkedAdd | null = null;
-
-/** The parked form of this entry, if any. Read once when the form opens. */
-function takeParked(key: string | null, groupId: string): ParkedAdd | null {
-  const parked = parkedAdd;
-  if (parked === null || parked.key !== key || parked.groupId !== groupId) return null;
-  return parked;
-}
-
-/** The first draft of the form: the saved expense, the parked form, a scan, or a new one. */
-function startDraft(
-  ctx: ExpenseScreenContext,
-  parked: ParkedAdd | null,
-  expense?: ExpenseRecord,
-  scan?: ScanStep,
-): ExpenseDraft {
-  if (scan === undefined) return parked?.draft ?? initialDraft(ctx, expense);
-  if (parked === null || parked.merged === true) return withPeople(ctx, scan.draft);
-  parkedAdd = { ...parked, merged: true };
-  return withPeople(ctx, withScan(parked.draft, scan.draft));
-}
-
-/**
- * A scan names no one in the split: the Equal, Shares and Exact tabs start with the members
- * active on its date, as a new form does. Who had which item is still chosen in Items.
- */
-function withPeople(ctx: ExpenseScreenContext, draft: ExpenseDraft): ExpenseDraft {
-  if (draft.split.included.length > 0) return draft;
-  const included = defaultParticipantIds(ctx.state, draft.date);
-  return { ...draft, split: { ...draft.split, included } };
-}
-
-function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): ExpenseDraft {
-  if (expense) return draftFromExpense(expense.data, expense.data.currency);
-  const date = dateInZone(ctx.timeZone);
-  const selectable = selectableMembers(ctx.state);
-  const payerId = selectable.some((m) => m.id === ctx.memberId)
-    ? ctx.memberId
-    : (selectable[0]?.id ?? '');
-  return newExpenseDraft({
-    date,
-    payerId,
-    participantIds: defaultParticipantIds(ctx.state, date),
-  });
-}
-
 /** Add or edit expense (board AddExpense). Assign items is a second view. */
 function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
   const navigate = useNavigate();
@@ -195,7 +135,9 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
       ? takeParked(scan === undefined ? location.key : scan.parkedKey, ctx.groupId)
       : null,
   );
-  const [draft, setDraft] = useState<ExpenseDraft>(() => startDraft(ctx, parked, expense, scan));
+  const [draft, setDraft] = useState<ExpenseDraft>(() =>
+    startDraft(ctx, parked, expense, scan?.draft),
+  );
   const [view, setView] = useState<'form' | 'items'>('form');
   // The name "Create …" opened the New category page with; null while the form shows.
   const [creating, setCreating] = useState<string | null>(null);
@@ -291,33 +233,11 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
     }
   };
 
-  /** Fields that change what a preset fills in: the preset, the amount, the sign, the date. */
-  const presetInputs = ['presetId', 'amount', 'refund', 'date'] as const;
-
-  /** While a preset is chosen and the split is not changed by hand, fill the split from it. */
-  const reapplyPreset = (next: ExpenseDraft, cur: string = currency): ExpenseDraft => {
-    if (next.presetId === null || next.presetEdited) return next;
-    const preset = state.presets[next.presetId];
-    if (preset === undefined || preset.deleted || !IsoDate.safeParse(next.date).success) {
-      return next;
-    }
-    const { total } = evaluateExpense(next, { currency: cur, groupMemberIds });
-    const applied = applyPresetToExpense(preset, {
-      state,
-      date: next.date,
-      total,
-      currency: cur,
-    });
-    return applied.ok ? { ...next, split: applied.split, splitTouched: true } : next;
-  };
-
-  const patch = (change: Partial<ExpenseDraft>) =>
-    setDraft((d) => {
-      let next = { ...d, ...change };
-      // A new description picks the category, until one is chosen by hand (D41).
-      if ('title' in change) next = followDescription(next, categoryHistory);
-      return presetInputs.some((key) => key in change) ? reapplyPreset(next) : next;
-    });
+  const rules: DraftRules = { state, currency, categoryHistory };
+  const patch = (change: Partial<ExpenseDraft>) => setDraft((d) => patchDraft(d, change, rules));
+  const changeDate = (date: string) => setDraft((d) => changeDraftDate(d, date, rules));
+  const choosePreset = (id: string | null) => setDraft((d) => chooseDraftPreset(d, id, rules));
+  const changeSplit = (split: SplitDraft) => setDraft((d) => changeDraftSplit(d, split));
 
   const changeCurrency = (code: string) => {
     if (code === currency) return;
@@ -325,45 +245,12 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
     // An own rate belongs to one pair of currencies.
     setManual('');
     setManualOpen(false);
-    setDraft((d) => reapplyPreset(d, code));
+    setDraft((d) => reapplyPreset(d, { ...rules, currency: code }));
   };
-
-  const choosePreset = (id: string | null) => {
-    if (id !== null) return patch({ presetId: id, presetEdited: false });
-    // No preset: back to the default split among the members active on the date.
-    patch({
-      presetId: null,
-      presetEdited: false,
-      splitTouched: false,
-      split: newSplitDraft(defaultParticipantIds(state, draft.date)),
-    });
-  };
-
-  const changeDate = (date: string) => {
-    // A chosen preset re-applies in `patch`. A split changed by hand stays as it is.
-    if (draft.splitTouched || draft.presetId !== null) return patch({ date });
-    patch({
-      date,
-      split: {
-        ...draft.split,
-        included: defaultParticipantIds(state, date),
-      },
-    });
-  };
-
-  // A change in the split card or in Assign items.
-  const changeSplit = (split: SplitDraft) =>
-    setDraft((d) => ({
-      ...d,
-      split,
-      splitTouched: true,
-      presetEdited: d.presetEdited || JSON.stringify(split) !== JSON.stringify(d.split),
-    }));
 
   // Scan keeps the form as typed, to come back to (ScanEntry).
-  const park = () => {
-    parkedAdd = { key: location.key, groupId: ctx.groupId, draft, currency, manual, photoOwnerId };
-  };
+  const park = () =>
+    parkAdd({ key: location.key, groupId: ctx.groupId, draft, currency, manual, photoOwnerId });
 
   const errors = expenseErrors(draft, evaluation, attempted, currency);
   const payersEvaluation = evaluation.payers;
@@ -634,7 +521,7 @@ async function storeExpense(
   const kept = scan === undefined ? null : await scan.keep(payload);
   await addExpense(who, kept?.payload ?? payload, getDb(), photoOwnerId);
   await kept?.store({ ...who, expenseId: photoOwnerId });
-  parkedAdd = null;
+  clearParkedAdd();
   // The expense is queued: its photos may upload now. The expense never waits for them.
   await releaseDrafts(getDb(), photoOwnerId);
   kickUploads(ctx.groupId);
