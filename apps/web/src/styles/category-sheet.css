@@ -3,7 +3,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   height: 44px;
   margin: 6px 24px 10px;
   padding: 0 14px;
@@ -46,13 +46,13 @@
   margin: 6px 0;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 
 .cat-sheet__body > .cat-chips__row {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .cat-chip[aria-pressed='true'] {
@@ -64,7 +64,7 @@
 .cat-sheet__empty {
   margin: 14px 4px 0;
   color: var(--color-text-muted);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .cat-list:focus {
@@ -94,7 +94,7 @@
   height: 42px;
   padding-inline-start: 52px;
   border-top: 1px solid var(--color-border);
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 400;
 }
 
@@ -114,8 +114,8 @@
   flex: none;
   align-items: center;
   height: 20px;
-  padding: 0 8px;
-  border-radius: 10px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
   background: var(--color-accent-tint);
   color: var(--color-accent-strong);
   font-family: var(--font-mono);
@@ -157,7 +157,7 @@
   background: transparent;
   color: var(--color-accent-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 500;
   text-align: start;
   cursor: pointer;
@@ -169,7 +169,7 @@
 }
 
 .cat-sheet__foot {
-  margin: 12px 4px 0;
+  margin: var(--space-3) var(--space-1) 0;
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }

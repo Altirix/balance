@@ -21,7 +21,7 @@
 .member-row__main {
   display: grid;
   flex: 1 1 auto;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 

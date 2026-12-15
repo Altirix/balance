@@ -1,6 +1,6 @@
 /* Export, restore, and print view (F13). Tokens only. No inline styles (CSP). */
 .export {
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 
 .export > section.stack {
@@ -165,7 +165,7 @@
 
 .print__list {
   margin: 0;
-  padding-left: var(--space-5);
+  padding-left: var(--space-6);
 }
 
 /* Paper: black on white, no app frame, and rows that do not split across pages. */

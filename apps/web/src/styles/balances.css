@@ -50,7 +50,7 @@
 .shared-row {
   min-height: 54px;
   margin-inline: -8px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border-radius: var(--radius-row);
   color: var(--color-text);
   text-decoration: none;
@@ -100,10 +100,10 @@ a.shared-row:hover {
   display: grid;
 }
 .balances > * + * {
-  margin-top: 20px;
+  margin-top: var(--space-5);
 }
 .balances > .balances__section {
-  margin-top: var(--space-5);
+  margin-top: var(--space-6);
 }
 .balances__section {
   display: grid;
@@ -114,7 +114,7 @@ a.shared-row:hover {
 .settle h2 {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-label);
   font-weight: 400;
 }
 .balances__latest {
@@ -134,7 +134,7 @@ a.shared-row:hover {
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 .home-hero__title {
@@ -157,9 +157,9 @@ a.shared-row:hover {
   font-size: var(--text-sm);
 }
 .home-hero__amount {
-  margin: 2px 0 0;
-  font-size: 2.5rem;
-  line-height: 1.2;
+  margin: var(--space-0-5) 0 0;
+  font-size: var(--text-amount);
+  line-height: var(--leading-tight);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -191,13 +191,13 @@ a.shared-row:hover {
   padding: 12px 14px 6px 16px;
 }
 .your-transfers.member-transfers {
-  margin-top: 20px;
+  margin-top: var(--space-5);
 }
 .your-transfers__head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 0 2px;
+  margin: 0 0 var(--space-0-5);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
@@ -297,7 +297,7 @@ a.shared-row:hover {
   font-weight: 600;
 }
 .home-card__text {
-  margin: 2px 0 0;
+  margin: var(--space-0-5) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
@@ -423,7 +423,7 @@ a.shared-row:hover {
   font-family: var(--font-mono);
   font-size: var(--text-lg);
   font-weight: 700;
-  line-height: 1;
+  line-height: var(--leading-none);
 }
 .transfer-card__text {
   flex: 1;
@@ -521,10 +521,10 @@ a.shared-row:hover {
 .member-transfer {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 20px;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
   padding: 14px 14px 14px 16px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
 }
 .member-transfer__text {
   display: grid;

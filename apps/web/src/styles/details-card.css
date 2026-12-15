@@ -41,7 +41,7 @@
 .details-card__category {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
   min-height: 46px;
   padding: 0;
@@ -74,6 +74,6 @@
 }
 
 .details-card__error {
-  padding-bottom: 8px;
+  padding-bottom: var(--space-2);
   list-style: none;
 }

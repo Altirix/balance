@@ -22,16 +22,16 @@
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 
 .who__title {
   margin: var(--space-3) 0 0;
   font-family: var(--font-mono);
-  font-size: 2.125rem;
+  font-size: var(--text-2xl);
   font-weight: 400;
-  line-height: 1.2;
+  line-height: var(--leading-tight);
 }
 
 .who__title em {
@@ -81,7 +81,7 @@
   margin: 18px 0 6px;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--text-label);
 }
 
 /* Rows reach 8px past the text column, so the hover tint has room around the avatar. */
@@ -208,7 +208,7 @@
   background: var(--color-accent-tint);
   color: var(--color-avatar-3-text);
   font-family: var(--font-mono);
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   font-weight: 700;
 }
 
@@ -220,7 +220,7 @@
   display: block;
   margin: 0 var(--space-1) 6px;
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-label);
 }
 
 .add-me__input {
@@ -235,7 +235,7 @@
 .add-me__hint,
 .add-me__error {
   margin: var(--space-2) var(--space-1) 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-label);
   line-height: 1.4;
 }
 
@@ -277,7 +277,7 @@
 }
 
 .who > :nth-last-child(2) {
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-7);
 }
 
 /* "‹ Settings" in the header pill (board JoinFromSettings). */

@@ -2,7 +2,7 @@
 .payers-card__paid {
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .payers-card__paid--off {
@@ -20,7 +20,7 @@
 
 .payer-one__amount {
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 
@@ -44,7 +44,7 @@
 }
 
 .payer-one:has(.payer-one__select:focus-visible) {
-  border-radius: 8px;
+  border-radius: var(--radius-cell);
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -61,5 +61,5 @@
 
 .payer-row__error {
   flex-basis: 100%;
-  margin: -6px 0 8px;
+  margin: -6px 0 var(--space-2);
 }

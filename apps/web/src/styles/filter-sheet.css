@@ -4,7 +4,7 @@
   align-items: center;
   gap: 10px;
   height: 44px;
-  margin-top: 12px;
+  margin-top: var(--space-3);
   padding: 0 14px;
   border: 1px solid var(--color-border-strong);
   border-radius: 22px;
@@ -36,7 +36,7 @@
 
 .filter-sheet__list {
   min-height: 0;
-  margin-top: 12px;
+  margin-top: var(--space-3);
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--color-border);
@@ -47,7 +47,7 @@
 .filter-sheet__row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 50px;
   padding: 0 14px;
@@ -72,7 +72,7 @@
 .member-avatar.filter-sheet__avatar {
   width: 32px;
   height: 32px;
-  font-size: 0.8125rem;
+  font-size: var(--text-label);
 }
 
 .filter-sheet__name {
@@ -155,7 +155,7 @@
 
 .filter-sheet__readback-op {
   display: block;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   color: var(--color-accent-text);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -178,7 +178,7 @@
 }
 
 .filter-sheet__clear {
-  padding: 0 20px;
+  padding: 0 var(--space-5);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);

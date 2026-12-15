@@ -15,7 +15,7 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: var(--text-body);
-  line-height: 1.5;
+  line-height: var(--leading-body);
   /* Only the shipped faces: no faux bold or faux italic. Maple Mono has an italic face; Inter
      does not. */
   font-synthesis: none;

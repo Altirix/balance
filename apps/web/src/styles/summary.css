@@ -4,7 +4,7 @@
   display: grid;
   /* One column that never grows past the screen: a long breadcrumb scrolls inside itself. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--space-5);
 }
 
 /* The period at the end of the header pill: "Jun 2026". */
@@ -19,7 +19,7 @@
 
 /* The period control sits 14px under the header, 16px from the screen edges. */
 .summary .period-control {
-  margin: calc(14px - var(--space-5)) calc(-1 * var(--space-2)) 0;
+  margin: calc(14px - var(--space-6)) calc(-1 * var(--space-2)) 0;
 }
 
 .summary__hero p {
@@ -31,15 +31,15 @@
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 
 .summary__total {
   font-family: var(--font-mono);
-  font-size: 40px;
+  font-size: var(--text-amount);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: var(--leading-tight);
   font-variant-numeric: tabular-nums;
 }
 
@@ -65,7 +65,7 @@
 .summary-card {
   padding: 14px var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
@@ -82,7 +82,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--space-1);
   width: 100%;
   min-height: var(--size-touch);
   margin-top: var(--space-3);
@@ -92,7 +92,7 @@
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }
@@ -153,7 +153,7 @@
 
 /* Sub-categories: indented, a 15px icon and a 4px bar in the parent's tone. */
 .cat-bars--subs {
-  margin: 4px 0 0 40px;
+  margin: var(--space-1) 0 0 40px;
 }
 
 .cat-bar--sub {
@@ -164,7 +164,7 @@
   width: 15px;
   height: 15px;
   color: var(--cat-fg);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 15px;
 }
 
@@ -284,11 +284,11 @@
 .crumbs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
   max-width: 100%;
   /* The row sits 16px under the header pill, as on the boards. */
-  margin: calc(19px - var(--space-5)) 0 0;
+  margin: calc(19px - var(--space-6)) 0 0;
 }
 
 .crumbs__close,
@@ -299,7 +299,7 @@
   height: 30px;
   border-radius: 15px;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-label);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -322,7 +322,7 @@
 .crumbs__list {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -335,7 +335,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .crumbs__sep {
@@ -441,7 +441,7 @@
   height: 34px;
   padding: 0;
   border: 1px solid var(--color-accent-soft-border);
-  border-radius: 8px;
+  border-radius: var(--radius-cell);
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
   font-family: var(--font-mono);
@@ -473,10 +473,10 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-cell);
   font: inherit;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -521,7 +521,7 @@
 .heat__readout {
   margin: 10px 0 0;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-label);
   font-variant-numeric: tabular-nums;
 }
 
@@ -533,7 +533,7 @@
   margin-top: var(--space-2);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .heat__swatch {

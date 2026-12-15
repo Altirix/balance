@@ -2,7 +2,7 @@
 /* Sized to its content at the bottom, 20px in from the sides, like the delete sheet. */
 .sheet--tall.versions-sheet {
   height: auto;
-  padding: 0 20px 20px;
+  padding: 0 var(--space-5) var(--space-5);
 }
 
 .versions-sheet .sheet__head {
@@ -10,9 +10,9 @@
 }
 
 .versions-sheet__lead {
-  margin: -6px 0 12px;
+  margin: -6px 0 var(--space-3);
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .versions-sheet__table {
@@ -22,7 +22,7 @@
   border-collapse: separate;
   border-spacing: 0;
   background: var(--color-surface);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .versions-sheet__table th,
@@ -37,7 +37,7 @@
   border-top: 0;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   font-weight: 400;
   text-transform: uppercase;
 }
@@ -55,5 +55,5 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
