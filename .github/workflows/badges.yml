@@ -1,6 +1,6 @@
 name: Badges
 
-# Updates the badges of README.md (docs/guide/developer-guide.md, 10.7). After CI passes on main it
+# Updates the badges of README.md (docs/developer-guide.md, 10.7). After CI passes on main it
 # publishes the line coverage. After a release run, from a version tag or by hand on main, it
 # publishes the mutation score and the Lighthouse scores. The badge files are shields.io endpoint
 # files on the badges branch, so no outside coverage service is needed. Pull request runs are

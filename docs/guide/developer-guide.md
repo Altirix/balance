@@ -459,14 +459,12 @@ The release notes are `docs/releases/<version>.md`, then the list of pull reques
 
 | File | What it is |
 |---|---|
-| `balance-api-<version>.docker.tar.gz`, `balance-worker-...`, `balance-web-...` | The three images. `docker load` reads them, see [deploy/README.md](../../deploy/README.md#use-the-release-images). |
+| `balance-api-<version>.docker.tar.gz`, `balance-worker-...`, `balance-web-...` | The three images. `docker load` reads them, see [deploy/README.md](../deploy/README.md#use-the-release-images). |
 | `balance-web-static-<version>.tar.gz` | The built web app, for any static server. |
 | `mutation-reports-<version>.zip`, `lighthouse-reports-<version>.zip` | The reports of the slow checks. |
 | `SHA256SUMS-<version>.txt` | The checksum of each file. |
 
 After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
-
-After the release, the `screenshots` job takes the app pictures in `docs/design/app` again from `main` with `pnpm design:docs`. When a picture changed, it opens a pull request named "App pictures after the vX release". This needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
 
 When a check fails, no release is made. Fix it on `main`, then push a new tag with the next patch version. Do not move a pushed tag.
 
