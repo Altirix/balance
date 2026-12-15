@@ -98,7 +98,7 @@ describe('payment details card (F11-A1, board MemberDetail)', () => {
       },
     });
     // The saved details are rows; the sheet offers only the kinds not saved yet.
-    expect(screen.getByRole('button', { name: /BenB/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /BenB/ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: p.handles.add }));
     const sheet = await screen.findByRole('dialog', { name: p.handles.add });
     expect(within(sheet).queryByRole('button', { name: p.handles.fields.iban })).toBeNull();
