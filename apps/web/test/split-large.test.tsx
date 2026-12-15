@@ -12,7 +12,6 @@ import {
   type PaidBy,
 } from '../src/features/expenses/payers-draft';
 import { PaidByField } from '../src/screens/expenses/PaidByField';
-import { filterMembers } from '../src/screens/expenses/MemberTools';
 import PresetMenu from '../src/screens/presets/PresetMenu';
 import { naturalCompare, sortPresets } from '../src/features/presets';
 
@@ -107,13 +106,5 @@ describe('preset picker', () => {
     expect(names).toEqual(Array.from({ length: 10 }, (_, i) => `Preset ${i + 1}`));
     await userEvent.click(screen.getByRole('button', { name: 'Preset 10' }));
     expect(onChoose).toHaveBeenCalledWith(presets[9]?.id);
-  });
-});
-
-describe('filterMembers', () => {
-  it('ignores case and surrounding spaces', () => {
-    const list = [{ name: 'Ana' }, { name: 'Banana' }, { name: 'Ben' }];
-    expect(filterMembers(list, '  AN ').map((m) => m.name)).toEqual(['Ana', 'Banana']);
-    expect(filterMembers(list, '')).toHaveLength(3);
   });
 });

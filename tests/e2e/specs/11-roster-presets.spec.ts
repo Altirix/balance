@@ -56,10 +56,13 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   // A preset with all three members: Ana 50, Ben 30, Chloe 20 shares.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Presets' }).click();
-  await expect(a.page.getByText('No presets. Save a split to make one.')).toBeVisible();
-  await a.page.getByRole('link', { name: 'New preset' }).click();
+  await expect(
+    a.page.getByText('Or save one from a split: Shares, then Save as preset.'),
+  ).toBeVisible();
+  await a.page.getByRole('button', { name: 'New preset' }).click();
   await a.page.getByLabel('Name', { exact: true }).fill('Flat 50/30/20');
-  await a.page.getByLabel('Include Chloe').check();
+  // Chloe is still active today, so the split starts with all three, one share each.
+  await expect(a.page.getByLabel('Chloe: shares')).toHaveValue('1');
   await a.page.getByLabel('Ana: shares').fill('50');
   await a.page.getByLabel('Ben: shares').fill('30');
   await a.page.getByLabel('Chloe: shares').fill('20');

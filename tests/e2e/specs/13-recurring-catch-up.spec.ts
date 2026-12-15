@@ -5,6 +5,8 @@ import {
   expectBalances,
   londonToday,
   openTab,
+  pickFormDate,
+  pickInSheet,
   readBalances,
   serverLog,
   startFlat,
@@ -113,11 +115,13 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   // Device A sets up the bill in More, Recurring bills.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Recurring bills' }).click();
-  await expect(a.page.getByText('No recurring bills.')).toBeVisible();
-  await a.page.getByRole('link', { name: 'New recurring bill' }).click();
+  await expect(
+    a.page.getByText('Adds an expense by itself, for example rent every month.'),
+  ).toBeVisible();
+  await a.page.getByRole('button', { name: 'New recurring bill' }).click();
   await a.page.getByLabel('Amount', { exact: true }).fill('90.00');
   await a.page.getByLabel('Description').fill('Rent');
-  await a.page.getByLabel('First date').fill(first);
+  await pickFormDate(a.page, first, 'First date');
   await expect(a.page.getByRole('heading', { name: 'Next 3 dates' })).toBeVisible();
   await a.page.getByRole('button', { name: 'Save recurring bill' }).click();
   await expect(a.page.getByText('The recurring bill Rent was saved.')).toBeVisible();
@@ -164,8 +168,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   await expect(
     a.page.getByText('Runs before this date are skipped.', { exact: false }),
   ).toBeVisible();
-  await a.page.getByLabel('Resume from').fill(resumeFrom);
-  await a.page.getByRole('button', { name: 'Resume bill' }).click();
+  await pickInSheet(a.page, 'Resume from', resumeFrom);
   await expectOnServer(apiUrl, link, 'recurring.resumed');
   const later = noon(addDays(resumeFrom, 1));
   expect(await runWorkerTick(later)).toMatchObject({ posted: 1, failures: [] });

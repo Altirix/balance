@@ -1,70 +1,53 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from '../../app/router';
 import type { PresetRecord } from '@balance/core';
+import { AddRow, Card } from '../../components/Card';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
+import { TrashIcon } from '../../components/icons';
 import { deletePreset } from '../../features/presets';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { t } from '../../i18n';
-import '../../styles/compact-list.css';
 
 interface PresetActionsProps {
   ctx: ExpenseScreenContext;
   preset: PresetRecord;
 }
 
-/** Delete of one saved preset. It lives in the editor so that the list rows stay short. */
+/** Delete of one saved preset: a red row that opens the confirm sheet. */
 export function PresetActions({ ctx, preset }: PresetActionsProps) {
   const p = t.presets;
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const rowRef = useRef<HTMLButtonElement>(null);
   const name = preset.data.name;
 
   async function remove() {
-    setFailed(false);
-    try {
-      await deletePreset({ groupId: ctx.groupId, memberId: ctx.memberId }, preset);
-      void navigate('/more/presets', { replace: true, state: { notice: p.deleted(name) } });
-    } catch {
-      setFailed(true);
-    }
+    await deletePreset({ groupId: ctx.groupId, memberId: ctx.memberId }, preset);
+    void navigate('/more/presets', { replace: true, state: { notice: p.deleted(name) } });
   }
 
   return (
-    <section className="bill-actions" aria-labelledby="preset-actions-title">
-      <h2 id="preset-actions-title">{p.manage}</h2>
-      {failed ? (
-        <p role="alert" className="notice notice--error">
-          {t.common.changeNotSaved}
-        </p>
-      ) : null}
+    <Card id="preset-actions-title" title={p.manage}>
+      <AddRow
+        ref={rowRef}
+        label={t.common.delete}
+        name={p.remove(name)}
+        Icon={TrashIcon}
+        danger
+        onClick={() => setConfirming(true)}
+      />
       {confirming ? (
-        <div className="stack" role="group" aria-label={p.confirmDelete(name)}>
-          <p>{p.confirmDelete(name)}</p>
-          <div className="button-row">
-            <button type="button" className="button button--danger" onClick={() => void remove()}>
-              {p.confirmYes}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setConfirming(false)}
-            >
-              {t.common.keepIt}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="button-row">
-          <button
-            type="button"
-            className="button button--danger"
-            aria-label={p.remove(name)}
-            onClick={() => setConfirming(true)}
-          >
-            {t.common.delete}
-          </button>
-        </div>
-      )}
-    </section>
+        <ConfirmSheet
+          title={p.confirmTitle}
+          name={name}
+          body={p.confirmBody}
+          yes={p.confirmYes}
+          closeLabel={t.common.keepIt}
+          returnRef={rowRef}
+          onYes={remove}
+          onClose={() => setConfirming(false)}
+        />
+      ) : null}
+    </Card>
   );
 }

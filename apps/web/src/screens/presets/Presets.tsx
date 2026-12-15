@@ -1,18 +1,21 @@
-import { Link } from '../../app/router';
+import { useNavigate } from '../../app/router';
 import { useArrivalNotice } from '../../components/useArrivalNotice';
 import type { PresetRecord } from '@balance/core';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
-import { ChildLink } from '../../components/ChildLink';
+import { AddRow, Card, LinkRow, Rows } from '../../components/Card';
 import { livePresets, presetRows, sortPresets } from '../../features/presets';
 import { t } from '../../i18n';
-import '../../styles/compact-list.css';
 
-/** Preset list (F07): saved percent and weight splits. A row opens the editor, where Delete is. */
+/**
+ * Preset list (F07, sheet 09): a Presets card with a row for each saved split and "New preset" as
+ * its last row. A row opens the editor, where Delete is.
+ */
 export function Presets() {
   const ctx = useExpenseScreenContext();
   const notice = useArrivalNotice();
+  const navigate = useNavigate();
   const p = t.presets;
 
   if (ctx === null) {
@@ -33,12 +36,8 @@ export function Presets() {
   }
 
   return (
-    <section aria-labelledby="screen-title" className="stack presets">
+    <section aria-labelledby="screen-title" className="stack">
       <PageHeader title={t.common.presets} backTo="/more" />
-
-      <Link className="button" to="/more/presets/new">
-        {t.common.newPreset}
-      </Link>
 
       {notice !== null ? (
         <p role="status" className="notice notice--success">
@@ -46,35 +45,24 @@ export function Presets() {
         </p>
       ) : null}
 
-      {presets.length === 0 ? (
-        <div className="empty-state">
-          <p className="empty-state__title">{p.empty}</p>
-          <p className="field__hint">{p.emptyHint}</p>
-          <ChildLink className="button button--secondary" to="/group/add">
-            {p.emptyAction}
-          </ChildLink>
-        </div>
-      ) : (
-        <ul className="bill-list" aria-label={p.listLabel}>
+      <Card id="presets-card-title" title={t.common.presets}>
+        <Rows label={p.listLabel}>
           {presets.map((preset) => (
-            <li key={preset.id}>
-              <Link
-                className="bill-link"
-                to={`/more/presets/${preset.id}`}
-                aria-label={p.edit(preset.data.name)}
-              >
-                <span className="bill-link__title" title={preset.data.name}>
-                  {preset.data.name}
-                </span>
-                <span className="bill-link__amount">
-                  {preset.data.split.method === 'percent' ? p.methodPercent : t.common.shares}
-                </span>
-                <span className="bill-link__meta">{summary(preset)}</span>
-              </Link>
-            </li>
+            <LinkRow
+              key={preset.id}
+              to={`/more/presets/${preset.id}`}
+              name={p.edit(preset.data.name)}
+              label={preset.data.name}
+              sub={summary(preset)}
+              value={preset.data.split.method === 'percent' ? p.methodPercent : t.common.shares}
+            />
           ))}
-        </ul>
-      )}
+          <li>
+            <AddRow label={t.common.newPreset} onClick={() => void navigate('/more/presets/new')} />
+          </li>
+        </Rows>
+      </Card>
+      <p className="card-hint">{p.hint}</p>
     </section>
   );
 }

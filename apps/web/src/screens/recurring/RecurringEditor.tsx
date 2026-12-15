@@ -1,30 +1,24 @@
 import { BillActions } from './BillActions';
-import { type FormEvent, type ReactNode, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from '../../app/router';
+import { BillSplit } from './BillSplit';
+import { REPEATS_IDS, RepeatsCard } from './RepeatsCard';
+import { type FormEvent, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from '../../app/router';
 import type { PresetRecord, ProjectionState, RecurringRecord } from '@balance/core';
-import {
-  type Frequency,
-  MAX_RECURRING_CATCH_UP,
-  MAX_TITLE_LENGTH,
-  MAX_YEAR,
-  MIN_YEAR,
-  type SplitMethod,
-} from '@balance/schema';
-import { CategoryChips, CHIP_COUNT } from '../../components/CategoryChips';
-import { recentCategories } from '../../features/categories/history';
-import { useCategoryHistory } from '../../features/categories/history';
+import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
+import { Card, Row, Rows } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
-import { SegmentedControl } from '../../components/SegmentedControl';
+import { recentCategories, useCategoryHistory } from '../../features/categories/history';
+import { currencySymbol } from '../../features/currency/format';
 import {
   defaultParticipantIds,
-  initialOf,
-  memberName,
   type MemberOption,
   selectableMembers,
 } from '../../features/expenses/members';
+import { newPayersDraft } from '../../features/expenses/payers-draft';
+import { draftFromSplit } from '../../features/expenses/split-draft';
 import { type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/state';
-import { livePresets, presetRows } from '../../features/presets';
+import { livePresets } from '../../features/presets';
 import {
   createRecurring,
   draftFromRecurring,
@@ -40,35 +34,24 @@ import {
   updateRecurring,
 } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
-import { t } from '../../i18n';
-import { Avatar, MoneyField, Notice, Switch } from '../expenses/fields';
-import { SplitPanel } from '../expenses/SplitPanel';
-import { FIELD_IDS } from '../expenses/expense-form-model';
-import { memberTones } from '../../group/local';
-import { Field } from '../../components/Field';
 import { formatShortDate } from '../../group/format';
+import { memberTones } from '../../group/local';
+import { t } from '../../i18n';
+import { DetailsCard } from '../expenses/DetailsCard';
+import { FIELD_IDS } from '../expenses/expense-form-model';
+import { MoneyField, Notice } from '../expenses/fields';
 import { shownAmountMessage, splitProblem, titleMessage } from '../expenses/messages';
+import { PayersCard } from '../expenses/PayersCard';
+import '../../styles/details-card.css';
 
-const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 const NO_ABSENT: ReadonlyMap<string, string | null> = new Map();
-const MIN_DATE = `${MIN_YEAR}-01-01`;
-const MAX_DATE = `${MAX_YEAR}-12-31`;
-const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
-/** A bill has no Item split: a receipt does not repeat. */
-/** Equal, Shares, Exact, as in the expense editor (D50). */
-const ALL_METHODS: readonly SplitMethod[] = ['equal', 'weight', 'exact'];
-/** Exact amounts cannot follow the days of a member, so pro-rata leaves Exact out. */
-const PRO_RATA_METHODS: readonly SplitMethod[] = ['equal', 'weight'];
+const RECENT_CATEGORIES = 3;
 
 const IDS = {
-  title: 'recurring-title',
+  title: FIELD_IDS.title,
   amount: 'recurring-amount',
   currency: 'recurring-currency',
   payer: 'recurring-payer',
-  anchor: 'recurring-anchor',
-  day: 'recurring-day',
-  end: 'recurring-end',
-  preset: 'recurring-preset',
 } as const;
 
 /** Routes "/more/recurring/new" and "/more/recurring/:billId". */
@@ -101,7 +84,7 @@ interface EditorFormProps {
 }
 
 function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']): RecurringDraft {
-  if (bill) return draftFromRecurring(bill.data);
+  if (bill) return withPresetSplit(draftFromRecurring(bill.data), ctx.state.presets);
   const date = dateInZone(ctx.timeZone);
   const selectable = selectableMembers(ctx.state);
   const payerId = selectable.some((m) => m.id === ctx.memberId)
@@ -115,7 +98,21 @@ function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']):
   });
 }
 
-/** Create or edit one recurring bill. The split editor is a second view, like Add expense. */
+/** A bill split by a preset shows the preset's shares in the split card. */
+function withPresetSplit(
+  draft: RecurringDraft,
+  presets: Readonly<Record<string, PresetRecord>>,
+): RecurringDraft {
+  const preset = draft.presetId === null ? undefined : presets[draft.presetId];
+  if (preset === undefined || preset.deleted) return draft;
+  return { ...draft, split: draftFromSplit(preset.data.split, draft.currency, {}) };
+}
+
+/**
+ * Create or edit one recurring bill (sheet 01): the Add expense form (amount, Details, Paid by,
+ * the split card) with a Repeats card. A preset from Preset ▾ fills the split and splits each run;
+ * a change to the split makes it the bill's own.
+ */
 function EditorForm({ ctx, bill }: EditorFormProps) {
   const f = t.recurring.form;
   const navigate = useNavigate();
@@ -126,28 +123,18 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const baseVersion = useRef(bill?.version ?? 0);
-  const currency = draft.currency;
-  const foreign = currency !== ctx.currency;
   const today = dateInZone(ctx.timeZone);
 
   const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
-  const payers = useMemo(() => selectableMembers(state), [state]);
-  const presets = useMemo(() => livePresets(state), [state]);
-  const livePresetIds = useMemo(() => presets.map((p) => p.id), [presets]);
+  const members = useMemo(() => selectableMembers(state), [state]);
+  const tones = useMemo(() => memberTones(state), [state]);
+  const livePresetIds = useMemo(() => livePresets(state).map((p) => p.id), [state]);
   const evaluation = useMemo(
     () => evaluateRecurring(draft, { groupMemberIds, livePresetIds }),
     [draft, groupMemberIds, livePresetIds],
   );
 
   const patch = (change: Partial<RecurringDraft>) => setDraft((d) => ({ ...d, ...change }));
-  const preset = draft.presetId === null ? undefined : state.presets[draft.presetId];
-
-  // Past runs and the next dates come from core, from the draft as it is now.
-  const lastPosted = bill ? lastPostedRun(state, bill.id) : null;
-  const notice = useMemo(
-    () => runNotice(evaluation.payload, bill, lastPosted, today),
-    [evaluation.payload, bill, lastPosted, today],
-  );
 
   const errors = recurringErrors(draft, evaluation, attempted);
 
@@ -157,14 +144,14 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
     setFailed(null);
     const payload = evaluation.payload;
     if (!evaluation.valid || payload === null) {
-      const first = firstProblemId(evaluation);
-      document.getElementById(first)?.focus();
+      document.getElementById(firstProblemId(evaluation))?.focus();
       return;
     }
     setBusy(true);
     const who = { groupId: ctx.groupId, memberId: ctx.memberId };
     try {
-      await storeBill(who, bill, baseVersion.current, payload);
+      if (bill) await updateRecurring(who, bill.id, baseVersion.current, payload);
+      else await createRecurring(who, payload);
       void navigate('/more/recurring', {
         replace: true,
         state: { notice: t.recurring.saved(payload.title) },
@@ -175,10 +162,8 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
     }
   }
 
-  const methods = draft.proRata ? PRO_RATA_METHODS : ALL_METHODS;
-
   return (
-    <section aria-labelledby="screen-title" className="stack recurring-form">
+    <section aria-labelledby="screen-title" className="stack">
       <PageHeader
         title={bill ? f.titleEdit : t.common.newRecurringBill}
         backTo="/more/recurring"
@@ -186,157 +171,55 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
       />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
-        <div className="amount-row">
-          <div className="amount-row__amount">
-            <MoneyField
-              id={IDS.amount}
-              large
-              label={t.common.amount}
-              unit=""
-              hint={f.amountHint}
-              hintWhen="focus"
-              value={draft.amount}
-              onChange={(amount) => patch({ amount })}
-              error={errors.amount}
-            />
-          </div>
-          <div className="amount-row__currency">
-            <CurrencyPicker
-              id={IDS.currency}
-              label={t.common.currency}
-              value={currency}
-              onChange={(code) => patch({ currency: code })}
-            />
-          </div>
-        </div>
-        {foreign ? (
-          <p id="recurring-currency-hint" className="field__hint amount-row__hint">
-            {f.foreignHint}
-          </p>
-        ) : null}
-
-        <TitleField
-          value={draft.title}
-          error={errors.title}
-          onChange={(title) => patch({ title })}
+        <BillAmount
+          draft={draft}
+          error={errors.amount}
+          groupCurrency={ctx.currency}
+          onChange={patch}
         />
 
-        <PayerField
-          payers={payers}
-          value={draft.payerId}
-          error={errors.payer}
-          onChange={(payerId) => patch({ payerId })}
-        />
-
-        <CategoryChips
-          recent={recentCategories(categoryHistory, CHIP_COUNT)}
-          legend={t.common.category}
-          name="recurring-category"
-          state={state}
-          value={draft.categoryId}
-          onChange={(categoryId) => patch({ categoryId })}
-        />
-
-        <SegmentedControl<Frequency>
-          name="recurring-frequency"
-          legend={f.frequency}
-          options={FREQUENCIES.map((q) => ({ value: q, label: f.frequencies[q] }))}
-          value={draft.frequency}
-          onChange={(frequency) => patch({ frequency })}
-        />
-
-        <Field id={IDS.anchor} label={f.anchor} hint={f.anchorHint} error={errors.anchor}>
-          {(aria) => (
-            <input
-              id={IDS.anchor}
-              className="input"
-              type="date"
-              min={MIN_DATE}
-              max={MAX_DATE}
-              value={draft.anchor}
-              onChange={(e) => patch({ anchor: e.target.value })}
-              {...aria}
-            />
-          )}
-        </Field>
-
-        {draft.frequency !== 'weekly' ? (
-          <Field id={IDS.day} label={f.dayOfMonth} hint={f.dayOfMonthHint} error={errors.day}>
-            {(aria) => (
-              <input
-                id={IDS.day}
-                className="input"
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                value={draft.dayOfMonth}
-                onChange={(e) =>
-                  patch({ dayOfMonth: e.target.value.replace(/\D/g, '').slice(0, 2) })
-                }
-                {...aria}
-              />
-            )}
-          </Field>
-        ) : null}
-
-        <Field id={IDS.end} label={f.endDate} hint={f.endDateHint} error={errors.end}>
-          {(aria) => (
-            <input
-              id={IDS.end}
-              className="input"
-              type="date"
-              min={MIN_DATE}
-              max={MAX_DATE}
-              value={draft.endDate}
-              onChange={(e) => patch({ endDate: e.target.value })}
-              {...aria}
-            />
-          )}
-        </Field>
-
-        <PresetField
-          presets={presets}
-          value={draft.presetId}
-          onChange={(presetId) => patch({ presetId })}
-        />
-
-        {draft.presetId === null ? (
-          <SplitPanel
-            split={draft.split}
-            evaluation={evaluation.split}
-            total={evaluation.total}
-            currency={draft.currency}
-            members={payers}
-            addable={payers.filter((m) => !draft.split.included.includes(m.id))}
-            counts={NO_COUNTS}
-            tones={memberTones(state)}
-            absent={NO_ABSENT}
-            methods={methods}
-            error={errors.split}
-            onChange={(split) => patch({ split })}
-          />
-        ) : (
-          <PresetCard state={state} preset={preset} error={errors.split} />
-        )}
-
-        <Switch
-          label={f.proRata}
-          hint={f.proRataHint}
-          hintWhen="focus"
-          checked={draft.proRata}
-          onChange={(proRata) => patch({ proRata })}
-        />
-        {errors.rule !== null ? (
-          <p role="alert" className="field__error" id="recurring-rule-error">
-            {errors.rule}
-          </p>
-        ) : null}
-
-        <RunPreview
-          past={notice.past}
-          dates={evaluation.payload === null ? null : notice.dates}
+        <DetailsCard
+          title={draft.title}
+          categoryId={draft.categoryId}
+          errors={{ title: errors.title }}
+          titleHint={f.descriptionHint}
           today={today}
+          state={state}
+          recent={recentCategories(categoryHistory, RECENT_CATEGORIES)}
+          suggested={false}
+          onTitle={(title) => patch({ title })}
+          onCategory={(categoryId) => patch({ categoryId })}
         />
+
+        <RepeatsCard
+          draft={draft}
+          today={today}
+          state={state}
+          endError={errors.end}
+          ruleError={errors.rule}
+          onChange={patch}
+        />
+
+        <BillPayer
+          draft={draft}
+          total={evaluation.total}
+          members={members}
+          tones={tones}
+          error={errors.payer}
+          onChange={patch}
+        />
+
+        <BillSplit
+          draft={draft}
+          evaluation={evaluation}
+          state={state}
+          members={members}
+          tones={tones}
+          error={errors.split}
+          onChange={patch}
+        />
+
+        <RunPreview payload={evaluation.payload} bill={bill} state={state} today={today} />
 
         {attempted && !evaluation.valid ? (
           <Notice tone="error" role="alert">
@@ -349,17 +232,79 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           </Notice>
         ) : null}
 
-        <div className="button-row button-row--end">
-          <Link className="button button--secondary" to="/more/recurring">
-            {t.common.cancel}
-          </Link>
-          <button type="submit" className="button" disabled={busy}>
-            {busy ? t.common.saving : f.save}
-          </button>
-        </div>
+        <button type="submit" className="button button--block" disabled={busy}>
+          {busy ? t.common.saving : f.save}
+        </button>
       </form>
       {bill ? <BillActions ctx={ctx} bill={bill} /> : null}
     </section>
+  );
+}
+
+/** The amount, big and centred, with the currency as a pill under it (as on Add expense). */
+function BillAmount(props: {
+  draft: RecurringDraft;
+  error: string | null;
+  groupCurrency: string;
+  onChange: (change: Partial<RecurringDraft>) => void;
+}) {
+  const { draft, onChange } = props;
+  const f = t.recurring.form;
+  return (
+    <>
+      <div className="amount-hero">
+        <MoneyField
+          id={IDS.amount}
+          hero
+          label={t.common.amount}
+          unit=""
+          prefix={currencySymbol(draft.currency)}
+          placeholder="0.00"
+          hint={f.amountHint}
+          hintWhen="focus"
+          value={draft.amount}
+          onChange={(amount) => onChange({ amount })}
+          error={props.error}
+        />
+        <CurrencyPicker
+          id={IDS.currency}
+          pill
+          value={draft.currency}
+          onChange={(currency) => onChange({ currency })}
+        />
+      </div>
+      {draft.currency === props.groupCurrency ? null : (
+        <p className="field__hint">{f.foreignHint}</p>
+      )}
+    </>
+  );
+}
+
+/** The Paid by card with one payer: a bill stores one payer, picked in the row. */
+function BillPayer(props: {
+  draft: RecurringDraft;
+  total: number | null;
+  members: readonly MemberOption[];
+  tones: ReadonlyMap<string, number>;
+  error: string | null;
+  onChange: (change: Partial<RecurringDraft>) => void;
+}) {
+  const { draft } = props;
+  return (
+    <PayersCard
+      value={{ payerId: draft.payerId, payers: newPayersDraft() }}
+      evaluation={null}
+      total={props.total}
+      currency={draft.currency}
+      members={props.members}
+      addable={props.members}
+      pickerId={IDS.payer}
+      error={props.error}
+      absent={NO_ABSENT}
+      tones={props.tones}
+      single
+      onChange={(next) => props.onChange({ payerId: next.payerId })}
+    />
   );
 }
 
@@ -368,15 +313,13 @@ function firstProblemId(evaluation: RecurringEvaluation): string {
   const order: readonly [boolean, string][] = [
     [evaluation.amountError !== null, IDS.amount],
     [evaluation.titleError !== null, IDS.title],
-    [evaluation.anchorError, IDS.anchor],
-    [evaluation.dayError !== null, IDS.day],
-    [evaluation.endError !== null, IDS.end],
+    [evaluation.endError !== null, REPEATS_IDS.end],
     [evaluation.payerError, IDS.payer],
   ];
   return order.find(([problem]) => problem)?.[1] ?? FIELD_IDS.split;
 }
 
-/** Past runs and the next dates come from core, from the draft as it is now. */
+/** Past runs and the next dates. */
 function runNotice(
   payload: RecurringEvaluation['payload'],
   bill: RecurringRecord | undefined,
@@ -393,128 +336,15 @@ function runNotice(
   };
 }
 
-type Who = Parameters<typeof createRecurring>[0];
-type Payload = NonNullable<RecurringEvaluation['payload']>;
-
-/** Creates the bill, or updates it from the version the form opened with. */
-async function storeBill(
-  who: Who,
-  bill: RecurringRecord | undefined,
-  baseVersion: number,
-  payload: Payload,
-): Promise<void> {
-  if (bill) await updateRecurring(who, bill.id, baseVersion, payload);
-  else await createRecurring(who, payload);
-}
-
 function failureMessage(error: unknown): string {
   return error instanceof RecurringInvalidError
     ? t.recurring.issues[error.code]
     : t.common.changeNotSaved;
 }
 
-interface PayerFieldProps {
-  payers: MemberOption[];
-  value: string;
-  error: string | null;
-  onChange: (payerId: string) => void;
-}
-
-function PayerField({ payers, value, error, onChange }: PayerFieldProps) {
-  return (
-    <Field id={IDS.payer} label={t.common.paidBy} error={error}>
-      {(aria) => (
-        <select
-          id={IDS.payer}
-          className="input"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          {...aria}
-        >
-          {payers.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
-  );
-}
-
-function TitleField({
-  value,
-  error,
-  onChange,
-}: {
-  value: string;
-  error: string | null;
-  onChange: (title: string) => void;
-}) {
-  const f = t.recurring.form;
-  return (
-    <Field id={IDS.title} label={t.common.description} error={error}>
-      {(aria) => (
-        <input
-          id={IDS.title}
-          className="input"
-          value={value}
-          maxLength={MAX_TITLE_LENGTH}
-          autoComplete="off"
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={f.descriptionHint}
-          {...aria}
-        />
-      )}
-    </Field>
-  );
-}
-
-/** "Split like a preset": shown only when the group has presets. */
-function PresetField({
-  presets,
-  value,
-  onChange,
-}: {
-  presets: readonly PresetRecord[];
-  value: string | null;
-  onChange: (presetId: string | null) => void;
-}) {
-  const f = t.recurring.form;
-  if (presets.length === 0) return null;
-  return (
-    <Field id={IDS.preset} label={f.presetLabel}>
-      {(aria) => (
-        <select
-          id={IDS.preset}
-          className="input"
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
-          {...aria}
-        >
-          <option value="">{f.presetNone}</option>
-          {presets.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.data.name}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
-  );
-}
-
-/*
- * Parts of the recurring bill form (`RecurringEditor`) that only show the draft.
- */
-
-const f = t.recurring.form;
-
 interface RecurringErrors {
   amount: string | null;
   title: string | null;
-  anchor: string | null;
-  day: string | null;
   end: string | null;
   payer: string | null;
   split: string | null;
@@ -527,21 +357,15 @@ function recurringErrors(
   evaluation: RecurringEvaluation,
   attempted: boolean,
 ): RecurringErrors {
+  const f = t.recurring.form;
   return {
     amount: shownAmountMessage(evaluation.amountError, draft.amount, attempted, draft.currency),
     title: attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null,
-    anchor: evaluation.anchorError ? f.errors.date : null,
-    day: evaluation.dayError !== null ? f.errors.day : null,
-    end: endErrorOf(evaluation.endError),
+    end: evaluation.endError === null ? null : f.errors.endBefore,
     payer: attempted && evaluation.payerError ? f.errors.payer : null,
     split: splitErrorOf(draft, evaluation, attempted),
     rule: evaluation.ruleError !== null ? t.recurring.issues[evaluation.ruleError] : null,
   };
-}
-
-function endErrorOf(error: RecurringEvaluation['endError']): string | null {
-  if (error === 'before') return f.errors.endBefore;
-  return error === 'invalid' ? f.errors.endInvalid : null;
 }
 
 function splitErrorOf(
@@ -549,86 +373,28 @@ function splitErrorOf(
   evaluation: RecurringEvaluation,
   attempted: boolean,
 ): string | null {
+  const f = t.recurring.form;
   if (draft.presetId !== null) return evaluation.presetError ? f.errors.preset : null;
   if (evaluation.total === null) return attempted ? f.errors.needAmount : null;
   return splitProblem(evaluation.split, draft.currency);
 }
 
-/** The chosen preset's shares, in place of the split card while a preset is chosen. */
-function PresetCard({
-  state,
-  preset,
-  error,
-}: {
-  state: ProjectionState;
-  preset: PresetRecord | undefined;
-  error: string | null;
-}) {
-  return (
-    <section className="card" aria-labelledby="recurring-split-title">
-      <div className="card__head">
-        <h2 id="recurring-split-title" className="card__title">
-          {f.splitSummary(preset?.data.name ?? '')}
-        </h2>
-      </div>
-      {preset !== undefined ? <PresetShares state={state} preset={preset} /> : null}
-      {error ? (
-        <p id="recurring-split-error" className="field__error">
-          {error}
-        </p>
-      ) : null}
-    </section>
-  );
-}
-
-function MemberRow({
-  state,
-  memberId,
-  value,
-}: {
-  state: ProjectionState;
-  memberId: string;
-  value: ReactNode;
-}) {
-  return (
-    <li className="card__row">
-      <span className="card__who">
-        <Avatar letter={initialOf(memberName(state, memberId))} />
-        {memberName(state, memberId)}
-      </span>
-      <span>{value}</span>
-    </li>
-  );
-}
-
-function PresetShares({ state, preset }: { state: ProjectionState; preset: PresetRecord }) {
-  const percent = preset.data.split.method === 'percent';
-  return (
-    <>
-      <p className="field__hint">{f.presetNote(preset.data.name)}</p>
-      <ul className="card__rows" aria-label={f.sharesLabel}>
-        {presetRows(preset).map((row) => (
-          <MemberRow
-            key={row.memberId}
-            state={state}
-            memberId={row.memberId}
-            value={percent ? `${row.value}%` : row.value}
-          />
-        ))}
-      </ul>
-    </>
-  );
-}
-
 interface RunPreviewProps {
-  past: PastRuns | null;
-  /** The next dates, or null while the bill cannot be saved. */
-  dates: readonly string[] | null;
+  /** The bill as it would be saved, or null while it cannot be. */
+  payload: RecurringEvaluation['payload'];
+  bill: RecurringRecord | undefined;
+  state: ProjectionState;
   today: string;
 }
 
-/** Runs that post at once, and the next dates of the bill. */
-function RunPreview({ past, dates, today }: RunPreviewProps) {
+/** Runs that post at once, and the next dates of the bill, from core and the draft as it is now. */
+function RunPreview({ payload, bill, state, today }: RunPreviewProps) {
+  const f = t.recurring.form;
+  const lastPosted = bill ? lastPostedRun(state, bill.id) : null;
+  const { past, dates } = useMemo(
+    () => runNotice(payload, bill, lastPosted, today),
+    [payload, bill, lastPosted, today],
+  );
   return (
     <>
       {past !== null && past.count > 0 ? (
@@ -637,23 +403,16 @@ function RunPreview({ past, dates, today }: RunPreviewProps) {
           {past.capped ? ` ${f.pastCapped(MAX_RECURRING_CATCH_UP)}` : ''}
         </Notice>
       ) : null}
-      {dates !== null ? (
-        <section className="card" aria-labelledby="recurring-preview-title">
-          <h2 id="recurring-preview-title" className="card__title">
-            {f.previewHeading}
-          </h2>
-          {dates.length === 0 ? (
-            <p className="field__hint">{f.previewNone}</p>
-          ) : (
-            <ul className="card__rows" aria-label={f.previewLabel}>
-              {dates.map((d) => (
-                <li key={d} className="card__row">
-                  {formatShortDate(d, today)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      {payload !== null ? (
+        <Card id="recurring-preview-title" title={f.previewHeading}>
+          <Rows label={f.previewLabel}>
+            {dates.length === 0 ? (
+              <Row label={f.previewNone} />
+            ) : (
+              dates.map((d) => <Row key={d} label={formatShortDate(d, today)} />)
+            )}
+          </Rows>
+        </Card>
       ) : null}
     </>
   );
