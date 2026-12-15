@@ -423,9 +423,10 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
     );
   }
 
-  // The items total becomes the amount when none is typed, and on a saved receipt, whose amount is
-  // its items (I14). A typed amount waits for the items to reach it (board ScanManual).
-  const amountFollowsItems = draft.amount.trim() === '' || expense?.data.split.method === 'item';
+  // The items total becomes the amount when none is typed, and on a scanned or saved receipt, whose
+  // amount is its items (I14). A typed amount waits for the items to reach it (board ScanManual).
+  const amountFollowsItems =
+    draft.amount.trim() === '' || scan !== undefined || expense?.data.split.method === 'item';
   if (view === 'items') {
     return (
       <Suspense fallback={null}>
