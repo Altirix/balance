@@ -136,6 +136,14 @@ describe('readReceiptLayout rows', () => {
     expect(page.totals.totalMinor).toBe(410);
   });
 
+  it('takes only the one name row above a coded row, not the shop name over it', () => {
+    const page = readReceiptLayout(
+      ['WAREHOUSE CLUB', 'ARTICHOKES', '100201   1x   2.50   2.50 Z', 'TOTAL 2.50'].join('\n'),
+      GBP,
+    );
+    expect(page.lines.map((l) => l.name)).toEqual(['ARTICHOKES']);
+  });
+
   it('takes a second reading when the quantity times the unit price is not the line amount', () => {
     const page = readReceiptLayout('CHICKEN THIGHS\n1243 1x 6.48 6.43 Z', GBP);
     expect(page.lines[0]).toMatchObject({ lineMinor: 643, altLineMinor: 648, unitMinor: 648 });
