@@ -8,7 +8,7 @@ import {
   occurrenceKey,
   occurrenceUuid,
 } from '../../src/recurrence';
-import { sha256 } from '../../src/recurrence';
+import { sha256 } from '../../src/sha256';
 import { fcParams } from '../support/fc-config';
 import { GROUP_ID, KIND, OTHER_GROUP_ID, uid } from '../projection/builders';
 

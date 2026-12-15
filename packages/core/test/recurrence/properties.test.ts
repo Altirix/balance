@@ -9,7 +9,7 @@ import {
   occurrenceIndex,
   type RecurrenceRule,
 } from '../../src/recurrence';
-import { localDate } from '../../src/recurrence';
+import { localDate } from '../../src/calendar';
 import { fcParams } from '../support/fc-config';
 import { runs } from './helpers';
 

@@ -18,7 +18,7 @@ import {
   fromDayNumber,
   parseCalendarDate,
   RecurrenceError,
-} from './recurrence';
+} from './calendar';
 /**
  * Error codes for currency conversion and rate lock (04 Algorithms section 4).
  * The spec gives no codes for section 4, so this unit names them.

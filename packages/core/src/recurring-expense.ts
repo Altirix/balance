@@ -18,7 +18,8 @@ import { applyPresetSplit } from './preset';
 import { splitMemberIds, validateExpenseInvariants } from './projection/invariants';
 import { computeShares } from './split/compute';
 import { SplitError } from './split/errors';
-import { isOccurrence, RecurrenceError } from './recurrence';
+import { RecurrenceError } from './calendar';
+import { isOccurrence } from './recurrence';
 /** Roster facts for one run. The roster module computes them; this module only reads them. */
 export interface OccurrenceRoster {
   /** Members active on the run date (D15, section 6.1). */

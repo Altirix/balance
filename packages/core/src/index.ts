@@ -4,6 +4,7 @@ export * from './split/index';
 export * from './balance';
 export * from './preset';
 export * from './roster/index';
+export * from './calendar';
 export * from './recurrence';
 export * from './summary/index';
 export * from './budget/index';

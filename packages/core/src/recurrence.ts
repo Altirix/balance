@@ -1,148 +1,23 @@
-import { CodedError } from './money/errors';
+import {
+  MS_PER_DAY,
+  RecurrenceError,
+  addDays,
+  dayNumber,
+  daysInMonth,
+  formatCalendarDate,
+  fromDayNumber,
+  localDate,
+  parseCalendarDate,
+  type CalendarDate,
+} from './calendar';
+import { derivedUuid } from './sha256';
 import {
   EventId,
   ExpenseId,
   type Frequency,
-  isKnownTimeZone,
   MAX_RECURRING_CATCH_UP,
   MAX_YEAR,
-  MIN_YEAR,
 } from '@balance/schema';
-
-/**
- * Error codes for recurrence functions (04 Algorithms section 8).
- * The spec gives no codes for section 8, so this unit names them.
- * `NO_ACTIVE_MEMBERS` matches the section 6.2 fallback case without any active member.
- */
-export type RecurrenceErrorCode =
-  | 'DATE_INVALID'
-  | 'RULE_INVALID'
-  | 'TIME_ZONE_UNKNOWN'
-  | 'LIMIT_INVALID'
-  | 'NOT_AN_OCCURRENCE'
-  | 'PRESET_MISSING'
-  | 'ROSTER_INVALID'
-  | 'NO_ACTIVE_MEMBERS'
-  | 'SPLIT_UNSUPPORTED'
-  | 'CURRENCY_CONVERSION_UNSUPPORTED'
-  | 'EXPENSE_INVALID';
-
-/** Error thrown by recurrence functions. Read `code` for a stable machine-readable reason. */
-export class RecurrenceError extends CodedError<RecurrenceErrorCode> {
-  override name = 'RecurrenceError';
-}
-
-/**
- * Calendar date maths on `YYYY-MM-DD` dates (G6). No time of day and no time zone takes part,
- * so clock changes (DST) and zone offsets cannot move a date (section 8.1).
- * Day numbers count days since 1970-01-01 in the proleptic Gregorian calendar. `Date.UTC` only
- * maps a date to its day number: UTC has no clock changes, so the result is an exact integer.
- */
-
-/** One calendar date as numbers. `month` is 1 to 12. */
-interface CalendarDate {
-  readonly year: number;
-  readonly month: number;
-  readonly day: number;
-}
-
-const MS_PER_DAY = 86_400_000;
-
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** True for a leap year of the Gregorian calendar. */
-function isLeapYear(year: number): boolean {
-  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-}
-
-/** Number of days in a month. `month` is 1 to 12. */
-export function daysInMonth(year: number, month: number): number {
-  if (month === 2) return isLeapYear(year) ? 29 : 28;
-  return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
-}
-
-function pad(value: number, width: number): string {
-  return String(value).padStart(width, '0');
-}
-
-export function formatCalendarDate(date: CalendarDate): string {
-  return `${pad(date.year, 4)}-${pad(date.month, 2)}-${pad(date.day, 2)}`;
-}
-
-/**
- * Parses a `YYYY-MM-DD` date in the schema year range (F6). Throws `DATE_INVALID` for another
- * shape, a day that the month does not have (2027-02-29), or a year out of range.
- */
-export function parseCalendarDate(text: string, what = 'date'): CalendarDate {
-  const match = typeof text === 'string' ? DATE_PATTERN.exec(text) : null;
-  if (match === null) {
-    throw new RecurrenceError('DATE_INVALID', `${what} is not a date YYYY-MM-DD`);
-  }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (year < MIN_YEAR || year > MAX_YEAR) {
-    throw new RecurrenceError(
-      'DATE_INVALID',
-      `${what} ${text} is not in the years ${MIN_YEAR} to ${MAX_YEAR}`,
-    );
-  }
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
-    throw new RecurrenceError('DATE_INVALID', `${what} ${text} is not a calendar date`);
-  }
-  return { year, month, day };
-}
-
-/** Day number of a calendar date: days since 1970-01-01. */
-export function dayNumber(date: CalendarDate): number {
-  return Date.UTC(date.year, date.month - 1, date.day) / MS_PER_DAY;
-}
-
-/** Calendar date of a day number. */
-export function fromDayNumber(days: number): CalendarDate {
-  const d = new Date(days * MS_PER_DAY);
-  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
-}
-
-/** Adds a number of days (may be negative) to a `YYYY-MM-DD` date. */
-export function addDays(date: string, days: number): string {
-  return formatCalendarDate(fromDayNumber(dayNumber(parseCalendarDate(date)) + days));
-}
-
-const formatters = new Map<string, Intl.DateTimeFormat>();
-
-function formatterFor(timeZone: string): Intl.DateTimeFormat {
-  let formatter = formatters.get(timeZone);
-  if (formatter === undefined) {
-    if (typeof timeZone !== 'string' || !isKnownTimeZone(timeZone)) {
-      throw new RecurrenceError('TIME_ZONE_UNKNOWN', `unknown time zone ${String(timeZone)}`);
-    }
-    formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    formatters.set(timeZone, formatter);
-  }
-  return formatter;
-}
-
-/**
- * Local calendar date `YYYY-MM-DD` of an instant in an IANA time zone (D28, section 8.1).
- * `now` is a `Date` or epoch milliseconds; the caller passes the clock, so this stays pure.
- * Throws `TIME_ZONE_UNKNOWN` for a zone that `Intl` rejects and `DATE_INVALID` for an invalid
- * instant.
- */
-export function localDate(timeZone: string, now: Date | number): string {
-  const ms = typeof now === 'number' ? now : now instanceof Date ? now.getTime() : Number.NaN;
-  if (!Number.isFinite(ms)) {
-    throw new RecurrenceError('DATE_INVALID', 'now is not a valid instant');
-  }
-  const parts = formatterFor(timeZone).formatToParts(ms);
-  const part = (type: string): number => Number(parts.find((p) => p.type === type)?.value);
-  return formatCalendarDate({ year: part('year'), month: part('month'), day: part('day') });
-}
 
 const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
 
@@ -475,111 +350,6 @@ export function dueOccurrencesOn(input: DueOccurrencesInput): CatchUpResult {
  */
 export function dueOccurrences(input: CatchUpInput): CatchUpResult {
   return dueOccurrencesOn({ ...input, today: localDate(input.timeZone, input.now) });
-}
-
-/**
- * SHA-256 (FIPS 180-4) of a UTF-8 string, synchronous and without dependencies.
- * Core runs in the browser and on the server (D17); Web Crypto is async and `node:crypto` is
- * server only, so this small version keeps ID derivation pure and synchronous.
- * For short inputs only (IDs and dates); it is not tuned for large data.
- */
-
-const K = new Uint32Array([
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-]);
-
-const H0 = [
-  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
-];
-
-function rotr(x: number, n: number): number {
-  return (x >>> n) | (x << (32 - n));
-}
-
-/** SHA-256 digest of the UTF-8 bytes of `text`: 32 bytes. */
-export function sha256(text: string): Uint8Array {
-  const data = new TextEncoder().encode(text);
-  const blocks = Math.ceil((data.length + 9) / 64);
-  const padded = new Uint8Array(blocks * 64);
-  padded.set(data);
-  padded[data.length] = 0x80;
-  const view = new DataView(padded.buffer);
-  const bits = data.length * 8;
-  view.setUint32(padded.length - 8, Math.floor(bits / 0x1_0000_0000));
-  view.setUint32(padded.length - 4, bits >>> 0);
-
-  const h = H0.slice();
-  const w = new Uint32Array(64);
-  for (let block = 0; block < blocks; block += 1) {
-    for (let t = 0; t < 16; t += 1) w[t] = view.getUint32(block * 64 + t * 4);
-    for (let t = 16; t < 64; t += 1) {
-      const a = w[t - 15] as number;
-      const b = w[t - 2] as number;
-      const s0 = rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3);
-      const s1 = rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10);
-      w[t] = ((w[t - 16] as number) + s0 + (w[t - 7] as number) + s1) | 0;
-    }
-    let [a, b, c, d, e, f, g, hh] = h as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
-    for (let t = 0; t < 64; t += 1) {
-      const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-      const ch = (e & f) ^ (~e & g);
-      const t1 = (hh + s1 + ch + (K[t] as number) + (w[t] as number)) | 0;
-      const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-      const maj = (a & b) ^ (a & c) ^ (b & c);
-      const t2 = (s0 + maj) | 0;
-      hh = g;
-      g = f;
-      f = e;
-      e = (d + t1) | 0;
-      d = c;
-      c = b;
-      b = a;
-      a = (t1 + t2) | 0;
-    }
-    const next = [a, b, c, d, e, f, g, hh];
-    for (let i = 0; i < 8; i += 1) h[i] = ((h[i] as number) + (next[i] as number)) | 0;
-  }
-  const out = new Uint8Array(32);
-  const outView = new DataView(out.buffer);
-  for (let i = 0; i < 8; i += 1) outView.setUint32(i * 4, (h[i] as number) >>> 0);
-  return out;
-}
-
-/**
- * A valid UUIDv7 (RFC 9562) derived from SHA-256 over `parts` joined by NUL characters: the 48-bit
- * `unix_ts_ms` is `ms`, version 7 and variant `10` are fixed, and `rand_a` and `rand_b` (74 bits)
- * are the first bits of the digest. Same inputs give the same ID on every machine.
- */
-export function derivedUuid(parts: readonly string[], ms: number): string {
-  const digest = sha256(parts.join('\u0000'));
-  const bytes = new Uint8Array(16);
-  let time = ms;
-  for (let i = 5; i >= 0; i -= 1) {
-    bytes[i] = time % 256;
-    time = Math.floor(time / 256);
-  }
-  bytes[6] = 0x70 | ((digest[0] as number) & 0x0f);
-  bytes[7] = digest[1] as number;
-  bytes[8] = 0x80 | ((digest[2] as number) & 0x3f);
-  bytes.set(digest.subarray(3, 10), 9);
-  const h = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 /**

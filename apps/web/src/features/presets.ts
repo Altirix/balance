@@ -243,10 +243,12 @@ export function presetLine(
   return { kind: 'ratio', values };
 }
 
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+/** Made on first use, so the start page doesn't build it unless it sorts presets. */
+let collator: Intl.Collator | undefined;
 
 /** Natural order of names: "Preset 2" comes before "Preset 10". */
 export function naturalCompare(a: string, b: string): number {
+  collator ??= new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   return collator.compare(a, b);
 }
 
