@@ -1,8 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { MemberRecord } from '@balance/core';
 import { IsoDate, MAX_MEMBERS_PER_GROUP, normalizeLabel } from '@balance/schema';
+import { AddRow } from '../../components/Card';
 import { Field } from '../../components/Field';
-import { ChevronRightIcon, PlusIcon } from '../../components/icons';
+import { ChevronRightIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PageHeader } from '../../components/PageHeader';
 import { setSelectedMember } from '../../db/identity';
@@ -233,10 +234,7 @@ function MemberLists({
           onClose={() => setAdding(false)}
         />
       ) : (
-        <button type="button" className="split-card__add" onClick={() => setAdding(true)}>
-          <PlusIcon className="icon" />
-          {t.common.addAMember}
-        </button>
+        <AddRow label={t.common.addAMember} onClick={() => setAdding(true)} />
       )}
       {shownArchived.length === 0 ? null : (
         <section aria-labelledby="archived-title" className="stack">
