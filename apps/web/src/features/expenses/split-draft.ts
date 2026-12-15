@@ -2,6 +2,7 @@ import {
   SplitError,
   allocate,
   computeShares,
+  itemShareOutcome,
   itemSplitMemberIds,
   itemSplitPreview,
   money,
@@ -143,6 +144,11 @@ export interface SplitContext {
   currency: string;
   /** Every member of the group. Core checks the split against this list. */
   groupMemberIds: readonly string[];
+  /**
+   * True for a scanned receipt: an item split with a line nobody has yet is an open receipt
+   * (I21), saved for the members to assign later, instead of an error.
+   */
+  openReceipt?: boolean;
 }
 
 export type FieldKind = 'money' | 'percent' | 'weight';
@@ -183,6 +189,8 @@ export interface SplitEvaluation {
   itemErrors: ItemFieldErrors;
   /** Item method: the total of the receipt, or null when a price is not valid. */
   receiptTotal: number | null;
+  /** Item method: an open receipt (I21). Its shares are the payer lines until all is assigned. */
+  open?: true;
   valid: boolean;
 }
 
@@ -458,6 +466,23 @@ function itemShares(
   }
 }
 
+/**
+ * The open receipt (I21) of these inputs: lines nobody has yet, and every receipt rule kept. Null
+ * when every line has a member, so the split counts as usual.
+ */
+function openReceiptOf(
+  inputs: ReturnType<typeof itemInputsOf>,
+  total: number,
+  ctx: SplitContext,
+): Pick<SplitEvaluation, 'split' | 'shares' | 'error' | 'open'> | null {
+  if (ctx.refund) return null;
+  const parsed = Split.safeParse({ method: 'item', inputs });
+  if (!parsed.success || parsed.data.method !== 'item') return null;
+  const outcome = itemShareOutcome(total, parsed.data.inputs, { memberIds: ctx.groupMemberIds });
+  if (outcome.kind !== 'open') return null;
+  return { split: parsed.data, shares: [], error: outcome.receiptError, open: true };
+}
+
 function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluation {
   const { lines } = draft.items;
   const fields = readItemFields(draft, ctx.currency);
@@ -481,12 +506,17 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
     return { ...base, error: codeOf(e), valid: false };
   }
   const receiptTotal = preview.receipt.total;
+  const namesOk = lines.every((l) => itemNameProblem(l.name) === null);
+  const open =
+    ctx.openReceipt === true ? openReceiptOf(inputs, ctx.total ?? receiptTotal, ctx) : null;
+  if (open !== null) {
+    return { ...base, ...open, preview, receiptTotal, valid: open.error === null && namesOk };
+  }
   const saveError = itemSaveError(preview, lines.length, ctx);
   const made =
     saveError === null
       ? itemShares(inputs, ctx.total ?? receiptTotal, ctx)
       : { split: null, shares: null, error: saveError };
-  const namesOk = lines.every((l) => itemNameProblem(l.name) === null);
   return {
     ...base,
     ...made,
