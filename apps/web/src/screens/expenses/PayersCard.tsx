@@ -90,7 +90,9 @@ export function PayersCard(props: PayersCardProps) {
           />
         ))}
       </ul>
-      {several ? <PaidProblem {...props} evaluation={evaluation} ids={ids} nameOf={nameOf} /> : null}
+      {several ? (
+        <PaidProblem {...props} evaluation={evaluation} ids={ids} nameOf={nameOf} />
+      ) : null}
       <AddPayers
         candidates={candidates}
         everyone={members.length}
@@ -253,7 +255,9 @@ function PaidProblem(
       <span>{label}</span>
       {value === null ? null : <span className="sr-only">: </span>}
       {value === null ? null : (
-        <span className={bad.length > 0 ? 'payers-card__problem-names' : 'payers-card__problem-money'}>
+        <span
+          className={bad.length > 0 ? 'payers-card__problem-names' : 'payers-card__problem-money'}
+        >
           {value}
         </span>
       )}

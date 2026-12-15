@@ -174,7 +174,9 @@ function CategoryRow({
           </span>
         ) : null}
         <span className="details-card__value">
-          {shown === '' ? null : <CategoryTile visual={categoryVisual(state, categoryId)} size="chip" />}
+          {shown === '' ? null : (
+            <CategoryTile visual={categoryVisual(state, categoryId)} size="chip" />
+          )}
           <span className="details-card__path">{shown}</span>
         </span>
         <ChevronRightIcon className="icon details-card__chevron" />
