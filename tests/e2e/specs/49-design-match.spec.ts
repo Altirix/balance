@@ -421,6 +421,9 @@ const REACH: Record<string, Reach> = {
     await REACH['member-payment-pick']!(page);
     await page.getByRole('dialog').getByRole('button', { name: 'Monzo.me name' }).click();
   },
+  'create-group': async (page) => {
+    await page.goto('/new');
+  },
   'member-detail': async (page) => {
     await tab(page, 'More');
     await page.getByRole('link', { name: 'Members' }).click();

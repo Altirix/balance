@@ -125,12 +125,13 @@ export async function createGroup(
   await page.getByRole('link', { name: 'Create group' }).click();
   await page.getByLabel('Group name').fill(input.group);
   if (input.currency !== undefined) {
-    await page.getByLabel('Base currency').selectOption(input.currency);
+    await page.getByLabel('Currency', { exact: true }).selectOption(input.currency);
   }
   await page.getByLabel('Your name').fill(input.you);
-  // Enter in the last member field adds the next one (docs/05 flow a).
+  // "Add a member" adds the first row; Enter in the last one adds the next (docs/05 flow a).
+  if (input.others.length > 0) await page.getByRole('button', { name: 'Add a member' }).click();
   for (const [index, name] of input.others.entries()) {
-    const field = page.getByLabel(`Member ${index + 1}`);
+    const field = page.getByLabel(`Member ${index + 1}`, { exact: true });
     await field.fill(name);
     if (index < input.others.length - 1) await field.press('Enter');
   }

@@ -1,0 +1,4 @@
+/* Create group (board CreateGroup): another member's name is typed in place, from the left. */
+.create-group__member {
+  text-align: start;
+}

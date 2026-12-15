@@ -63,7 +63,7 @@ flowchart LR
   C -.->|"Optional tap: Share link"| F["Native share sheet"]
 ```
 
-The form pre-fills the base currency from the device locale. You enter your name once, so "Who are you" is skipped. Add other members later, or on the form with the Enter key.
+The form pre-fills the base currency from the device locale. You enter your name once, so "Who are you" is skipped. Add other members later, or on the form with "Add a member" (Enter adds the next row).
 
 When the operator has closed group creation (`GROUP_CREATION=operator`, D34), the app reads it from `GET /v1/instance`.
 

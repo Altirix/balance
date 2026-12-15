@@ -324,6 +324,8 @@ interface SelectRowProps<T extends string> {
   sub?: ReactNode;
   value: T;
   options: readonly T[];
+  /** The options under headings ("Common currencies", "All currencies") instead of `options`. */
+  groups?: readonly { label: string; options: readonly T[] }[];
   /** The words of each option; the chosen one shows on the right with a ▾. */
   name: (option: T) => string;
   /** The select's own name when the visible label is not enough ("Match for Ana"). */
@@ -337,6 +339,11 @@ interface SelectRowProps<T extends string> {
 
 /** A card row whose value is a choice: "Period · All ▾". A native select over the row picks. */
 export function SelectRow<T extends string>(props: SelectRowProps<T>) {
+  const option = (o: T) => (
+    <option key={o} value={o} disabled={props.optionDisabled?.(o)}>
+      {props.name(o)}
+    </option>
+  );
   return (
     <Row
       label={<label htmlFor={props.id}>{props.label}</label>}
@@ -355,11 +362,13 @@ export function SelectRow<T extends string>(props: SelectRowProps<T>) {
         disabled={props.disabled}
         onChange={(e) => props.onChange(e.target.value as T)}
       >
-        {props.options.map((o) => (
-          <option key={o} value={o} disabled={props.optionDisabled?.(o)}>
-            {props.name(o)}
-          </option>
-        ))}
+        {props.groups === undefined
+          ? props.options.map(option)
+          : props.groups.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.options.map(option)}
+              </optgroup>
+            ))}
       </select>
     </Row>
   );
