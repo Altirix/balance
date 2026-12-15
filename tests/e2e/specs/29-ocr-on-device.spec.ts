@@ -122,7 +122,9 @@ async function scanAndCheck(page: Page): Promise<number> {
     expect(read.toLowerCase()).not.toContain('cafe');
   }
   // The lines match the printed total: the footer shows both, and no total card asks for a fix.
-  await expect(scannedFooter(page)).toHaveText(`Items £\u202f${TOTAL} · receipt total £\u202f${TOTAL}`);
+  await expect(scannedFooter(page)).toHaveText(
+    `Items £\u202f${TOTAL} · receipt total £\u202f${TOTAL}`,
+  );
   await expect(page.getByRole('button', { name: 'Add an adjustment line' })).toHaveCount(0);
   return seconds;
 }
@@ -190,7 +192,9 @@ test('a device with no WebAssembly SIMD gets no reading on the device, and says 
   await a.page.getByRole('button', { name: 'Enter the items by hand' }).click();
   await expectScanned(a.page);
   // Typed by hand: its one empty item is open in its sheet.
-  await expect(a.page.getByRole('dialog', { name: 'Item' }).getByLabel('Item name')).toHaveValue('');
+  await expect(a.page.getByRole('dialog', { name: 'Item' }).getByLabel('Item name')).toHaveValue(
+    '',
+  );
 
   // Nothing was downloaded or read: no reader file, no request to the scan routes.
   expect(watch.requests.filter((u) => u.includes('/ocr/'))).toEqual([]);
