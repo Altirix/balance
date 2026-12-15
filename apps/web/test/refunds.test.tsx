@@ -74,12 +74,13 @@ describe('Refund action and step', () => {
     const amount = await screen.findByLabelText(r.step.amount);
     expect(amount).toHaveValue('60.00');
     expect(screen.getByText(r.step.context('Dinner', '£60.00', '£60.00'))).toBeVisible();
-    const backTo = screen.getByRole('region', { name: r.step.backTo });
+    // "Money back to · 2 people": one row per payer, name and amount (sheet 06).
+    const backTo = screen.getByRole('region', { name: new RegExp(`^${r.step.backTo} · `) });
     expect(
       within(backTo)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['Ana £40.00', 'Ben £20.00']);
+    ).toEqual(['Ana£40.00', 'Ben£20.00']);
     await userEvent.type(screen.getByLabelText(en.common.note), 'Restaurant closed');
     await userEvent.click(screen.getByRole('button', { name: r.step.save }));
 

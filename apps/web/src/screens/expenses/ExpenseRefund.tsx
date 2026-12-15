@@ -1,8 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Field } from '../../components/Field';
+import { Card, Row, Rows } from '../../components/Card';
 import { useNavigate, useParams } from '../../app/router';
 import { isOpenReceipt, refundStatus } from '@balance/core';
-import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
@@ -17,6 +16,9 @@ import { MoneyField, Notice } from './fields';
 import { NotFound } from './NotFound';
 import { PayersCard } from './PayersCard';
 import { memberTones } from '../../group/local';
+import { currencySymbol } from '../../features/currency/format';
+import { DateRow, RowError } from './DetailsCard';
+import '../../styles/details-card.css';
 
 const NO_ABSENT: ReadonlyMap<string, string | null> = new Map();
 import { defaultReceivers, receiversFromPayers, refundErrors, refundRequest } from './refund-form';
@@ -67,6 +69,7 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
   const data = record?.data;
   const currency = data?.currency ?? ctx.currency;
   const s = t.refunds.step;
+  const today = dateInZone(ctx.timeZone);
   const [amount, setAmount] = useState(() => amountToInputText(remaining, currency));
   const [date, setDate] = useState(() => dateInZone(ctx.timeZone));
   const [note, setNote] = useState('');
@@ -146,21 +149,52 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
   return (
     <section aria-labelledby="screen-title">
       <PageHeader title={t.common.refund} backTo={back} backLabel={t.common.back} />
-      <p>{s.context(data.title, money(data.amount), money(remaining))}</p>
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
-        <MoneyField
-          id={FIELD_IDS.amount}
-          large
-          label={s.amount}
-          unit={currency}
-          hint={s.amountHint}
-          value={amount}
-          onChange={setAmount}
-          error={amountError}
-        />
+        <div className="amount-hero">
+          <MoneyField
+            id={FIELD_IDS.amount}
+            hero
+            label={s.amount}
+            unit=""
+            prefix={currencySymbol(currency)}
+            placeholder="0.00"
+            hint={s.amountHint}
+            value={amount}
+            onChange={setAmount}
+            error={amountError}
+          />
+        </div>
+        <p className="field__hint">{s.context(data.title, money(data.amount), money(remaining))}</p>
 
-        <DateField value={date} onChange={setDate} error={attempted ? dateError : null} />
-        <NoteField value={note} onChange={setNote} error={noteError} />
+        <Card id="refund-details-title" title={t.expenses.form.details}>
+          <Rows>
+            <DateRow
+              id={FIELD_IDS.date}
+              date={date}
+              error={attempted ? dateError : null}
+              today={today}
+              state={state}
+              onDate={setDate}
+            />
+            <RowError id={FIELD_IDS.date} error={attempted ? dateError : null} />
+            <li className="split-line details-card__row">
+              <label className="split-line__name" htmlFor={FIELD_IDS.note}>
+                {t.common.note}
+              </label>
+              <input
+                id={FIELD_IDS.note}
+                className="details-card__input"
+                value={note}
+                autoComplete="off"
+                placeholder={s.noteHint}
+                aria-invalid={noteError ? true : undefined}
+                aria-describedby={noteError ? `${FIELD_IDS.note}-error` : undefined}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </li>
+            <RowError id={FIELD_IDS.note} error={noteError} />
+          </Rows>
+        </Card>
 
         {receivers === null ? (
           <DefaultReceivers
@@ -210,50 +244,6 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
   );
 }
 
-interface TextFieldProps {
-  value: string;
-  onChange: (value: string) => void;
-  error: string | null;
-}
-
-function DateField({ value, onChange, error }: TextFieldProps) {
-  return (
-    <Field id={FIELD_IDS.date} label={t.common.date} error={error}>
-      {(aria) => (
-        <input
-          id={FIELD_IDS.date}
-          className="input"
-          type="date"
-          min={`${MIN_YEAR}-01-01`}
-          max={`${MAX_YEAR}-12-31`}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          {...aria}
-        />
-      )}
-    </Field>
-  );
-}
-
-function NoteField({ value, onChange, error }: TextFieldProps) {
-  const s = t.refunds.step;
-  return (
-    <Field id={FIELD_IDS.note} label={t.common.note} error={error}>
-      {(aria) => (
-        <input
-          id={FIELD_IDS.note}
-          className="input"
-          value={value}
-          autoComplete="off"
-          placeholder={s.noteHint}
-          onChange={(e) => onChange(e.target.value)}
-          {...aria}
-        />
-      )}
-    </Field>
-  );
-}
-
 interface DefaultReceiversProps {
   preview: readonly { member_id: string; amount: number }[];
   state: RefundStepProps['ctx']['state'];
@@ -265,24 +255,28 @@ interface DefaultReceiversProps {
 function DefaultReceivers({ preview, state, money, onChange }: DefaultReceiversProps) {
   const s = t.refunds.step;
   return (
-    <section className="card" aria-labelledby="refund-back-to">
-      <div className="card__head">
-        <h2 id="refund-back-to" className="card__title">
-          {s.backTo}
-        </h2>
-        <button type="button" className="button button--secondary" onClick={onChange}>
-          {s.change}
+    <Card
+      id="refund-back-to"
+      title={s.backTo}
+      count={t.sheets.split.people(preview.length)}
+      action={
+        <button
+          type="button"
+          className="split-card__preset"
+          aria-label={s.change}
+          onClick={onChange}
+        >
+          {t.common.change} <span aria-hidden="true">▾</span>
         </button>
-      </div>
-      {preview.length > 0 ? (
-        <ul className="card__rows" aria-labelledby="refund-back-to">
-          {preview.map((line) => (
-            <li key={line.member_id} className="card__row">
-              {s.receiver(memberName(state, line.member_id), money(-line.amount))}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </section>
+      }
+    >
+      <Rows>
+        {preview.map((line) => (
+          <Row key={line.member_id} label={memberName(state, line.member_id)}>
+            <span className="split-line__amount">{money(-line.amount)}</span>
+          </Row>
+        ))}
+      </Rows>
+    </Card>
   );
 }

@@ -23,8 +23,6 @@ export const refunds = {
     amountHint: 'All that is left by default. Lower it for a partial refund.',
     noteHint: 'Optional',
     backTo: 'Money back to',
-    /** One receiver line: "Ana £12.00". */
-    receiver: (name: string, amount: string) => `${name} ${amount}`,
     change: 'Change who got it',
     sameAsPaid: 'Back to the payers',
     save: 'Save refund',
