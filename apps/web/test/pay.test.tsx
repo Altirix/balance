@@ -52,7 +52,26 @@ async function payPath(): Promise<string> {
 beforeEach(resetAll);
 afterEach(resetAll);
 
-describe('payment details form (F11-A1)', () => {
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Add a payment detail: the add row, the kind on the sheet, then the value. */
+async function addHandle(user: User, provider: PaymentHandle['provider'], value: string) {
+  await user.click(await screen.findByRole('button', { name: p.handles.add }));
+  const sheet = await screen.findByRole('dialog', { name: p.handles.add });
+  await user.click(within(sheet).getByRole('button', { name: p.handles.fields[provider] }));
+  await user.type(within(sheet).getByLabelText(p.handles.fields[provider]), value);
+  await user.click(within(sheet).getByRole('button', { name: p.handles.save }));
+}
+
+/** The sheet of a saved detail, opened from its row. */
+async function openHandle(user: User, provider: PaymentHandle['provider']) {
+  await user.click(
+    await screen.findByRole('button', { name: new RegExp(p.handles.fields[provider]) }),
+  );
+  return screen.findByRole('dialog', { name: p.handles.fields[provider] });
+}
+
+describe('payment details card (F11-A1, board MemberDetail)', () => {
   async function openBen() {
     await seedBalancesGroup(flat(null));
     const router = renderAt('/more/members');
@@ -60,16 +79,15 @@ describe('payment details form (F11-A1)', () => {
     return router;
   }
 
-  it('saves clean handles with member.updated and keeps the name', async () => {
+  it('adds clean handles one at a time with member.updated and keeps the name', async () => {
     const user = userEvent.setup();
     await openBen();
-    await user.type(await screen.findByLabelText(p.handles.fields.paypal), '@BenB');
-    await user.type(screen.getByLabelText(p.handles.fields.iban), 'gb29 nwbk 6016 1331 9268 19');
-    await user.click(screen.getByRole('button', { name: p.handles.save }));
+    await addHandle(user, 'iban', 'gb29 nwbk 6016 1331 9268 19');
     expect(await screen.findByText(p.handles.saved)).toBeInTheDocument();
+    await addHandle(user, 'paypal', '@BenB');
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
     const events = await outboxEvents();
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
+    expect(events[1]).toMatchObject({
       type: 'member.updated',
       payload: {
         name: 'Ben',
@@ -79,29 +97,41 @@ describe('payment details form (F11-A1)', () => {
         ],
       },
     });
+    // The saved details are rows; the sheet offers only the kinds not saved yet.
+    expect(screen.getByRole('button', { name: /BenB/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: p.handles.add }));
+    const sheet = await screen.findByRole('dialog', { name: p.handles.add });
+    expect(within(sheet).queryByRole('button', { name: p.handles.fields.iban })).toBeNull();
   });
 
-  it('refuses a pasted link and a bad IBAN, and saves nothing', async () => {
+  it('refuses a pasted link, a bad IBAN and an empty value, and saves nothing', async () => {
     const user = userEvent.setup();
     await openBen();
-    await user.type(await screen.findByLabelText(p.handles.fields.monzo), 'https://evil.example/x');
-    await user.type(screen.getByLabelText(p.handles.fields.iban), 'GB29NWBK60161331926818');
-    await user.click(screen.getByRole('button', { name: p.handles.save }));
-    expect(await screen.findByText(p.handles.errors.invalid)).toBeInTheDocument();
-    expect(screen.getByText(p.handles.errors.iban)).toBeInTheDocument();
-    expect(screen.getByLabelText(p.handles.fields.monzo)).toHaveAttribute('aria-invalid', 'true');
+    await addHandle(user, 'monzo', 'https://evil.example/x');
+    const sheet = screen.getByRole('dialog', { name: p.handles.fields.monzo });
+    expect(within(sheet).getByText(p.handles.errors.invalid)).toBeInTheDocument();
+    expect(within(sheet).getByLabelText(p.handles.fields.monzo)).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await user.clear(within(sheet).getByLabelText(p.handles.fields.monzo));
+    await user.click(within(sheet).getByRole('button', { name: p.handles.save }));
+    expect(within(sheet).getByText(p.handles.errors.empty)).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: en.common.close }));
+
+    await addHandle(user, 'iban', 'GB29NWBK60161331926818');
+    expect(await screen.findByText(p.handles.errors.iban)).toBeInTheDocument();
     expect(await outboxEvents()).toHaveLength(0);
   });
 
-  it('removes a handle when its field is emptied', async () => {
+  it('removes a handle from its sheet', async () => {
     await seedBalancesGroup(flat());
     const user = userEvent.setup();
     renderAt('/more/members');
     await user.click(await screen.findByRole('button', { name: en.members.manage('Ana') }));
-    const field = await screen.findByLabelText(p.handles.fields.venmo);
-    expect(field).toHaveValue('anna-lee');
-    await user.clear(field);
-    await user.click(screen.getByRole('button', { name: p.handles.save }));
+    const sheet = await openHandle(user, 'venmo');
+    expect(within(sheet).getByLabelText(p.handles.fields.venmo)).toHaveValue('anna-lee');
+    await user.click(within(sheet).getByRole('button', { name: en.common.remove }));
     // Ben edits Ana: the confirm step comes first and nothing is queued yet.
     expect(await screen.findByText(p.handles.otherQuestion('Ana'))).toBeInTheDocument();
     expect(await outboxEvents()).toHaveLength(0);
@@ -115,27 +145,29 @@ describe('payment details form (F11-A1)', () => {
 });
 
 describe('editing the details of another member (T2)', () => {
-  async function openAna() {
-    await seedBalancesGroup(flat());
-    renderAt('/more/members');
-    await userEvent.click(await screen.findByRole('button', { name: en.members.manage('Ana') }));
-  }
-
   it('warns, asks to confirm, and saves only after the confirm', async () => {
     const user = userEvent.setup();
-    await openAna();
-    // The warning is for a change in progress: it is not shown before a field changes.
-    await screen.findByLabelText(p.handles.fields.paypal);
-    expect(screen.queryByText(p.handles.otherWarning('Ana'))).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText(p.handles.fields.paypal), 'x');
-    expect(screen.getByText(p.handles.otherWarning('Ana'))).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: p.handles.save }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(p.handles.otherQuestion('Ana'));
-    expect(screen.queryByRole('button', { name: p.handles.save })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: en.common.cancel }));
+    await seedBalancesGroup(flat());
+    renderAt('/more/members');
+    await user.click(await screen.findByRole('button', { name: en.members.manage('Ana') }));
+    const sheet = await openHandle(user, 'paypal');
+    expect(within(sheet).getByText(p.handles.otherWarning('Ana'))).toBeInTheDocument();
+    await user.type(within(sheet).getByLabelText(p.handles.fields.paypal), 'x');
+    await user.click(within(sheet).getByRole('button', { name: p.handles.save }));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+      p.handles.otherQuestion('Ana'),
+    );
+    expect(within(sheet).queryByRole('button', { name: p.handles.save })).toBeNull();
+    // Typing again goes back a step; closing the sheet saves nothing.
+    await user.type(within(sheet).getByLabelText(p.handles.fields.paypal), 'y');
+    expect(within(sheet).queryByRole('alert')).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: en.common.close }));
     expect(await outboxEvents()).toHaveLength(0);
-    await user.click(screen.getByRole('button', { name: p.handles.save }));
-    await user.click(await screen.findByRole('button', { name: p.handles.otherConfirm }));
+
+    const again = await openHandle(user, 'paypal');
+    await user.type(within(again).getByLabelText(p.handles.fields.paypal), 'x');
+    await user.click(within(again).getByRole('button', { name: p.handles.save }));
+    await user.click(await within(again).findByRole('button', { name: p.handles.otherConfirm }));
     await screen.findByText(p.handles.saved);
     expect(await outboxEvents()).toHaveLength(1);
   });
@@ -145,9 +177,8 @@ describe('editing the details of another member (T2)', () => {
     await seedBalancesGroup(flat(null));
     renderAt('/more/members');
     await user.click(await screen.findByRole('button', { name: en.members.manage('Ben') }));
-    await user.type(await screen.findByLabelText(p.handles.fields.paypal), 'BenB');
+    await addHandle(user, 'paypal', 'BenB');
     expect(screen.queryByText(p.handles.otherWarning('Ben'))).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: p.handles.save }));
     expect(await screen.findByText(p.handles.saved)).toBeInTheDocument();
   });
 });

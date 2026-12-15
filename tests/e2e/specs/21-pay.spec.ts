@@ -1,5 +1,6 @@
 import {
   addExpense,
+  addPaymentDetail,
   expectBalances,
   openMember,
   openTab,
@@ -19,11 +20,9 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Members' }).click();
   await a.page.getByRole('button', { name: 'Manage Ana' }).click();
-  await a.page.getByLabel('PayPal.me name').fill('@AnnaLee');
-  await a.page.getByLabel('Monzo.me name').fill('anna-lee');
-  await a.page.getByLabel('IBAN', { exact: true }).fill('gb29 nwbk 6016 1331 9268 19');
-  await a.page.getByRole('button', { name: 'Save payment details' }).click();
-  await expect(a.page.getByText('Payment details saved.')).toBeVisible();
+  await addPaymentDetail(a.page, 'PayPal.me name', '@AnnaLee');
+  await addPaymentDetail(a.page, 'Monzo.me name', 'anna-lee');
+  await addPaymentDetail(a.page, 'IBAN', 'gb29 nwbk 6016 1331 9268 19');
 
   await openTab(a.page, 'Expenses');
   await addExpense(a.page, { title: 'Groceries', amount: '48.00', paidBy: 'Ana' });
@@ -83,11 +82,13 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
   await openTab(b.page, 'More');
   await b.page.getByRole('link', { name: 'Members' }).click();
   await b.page.getByRole('button', { name: 'Manage Ana' }).click();
-  await b.page.getByLabel('Monzo.me name').fill('ben-was-here');
-  await expect(b.page.getByText('You are changing the payment details of Ana.')).toBeVisible();
-  await b.page.getByRole('button', { name: 'Save payment details' }).click();
-  await expect(b.page.getByText('Save these changes to the payment details of Ana?')).toBeVisible();
-  await b.page.getByRole('button', { name: 'Yes, change them' }).click();
+  await b.page.getByRole('button', { name: /^Monzo\.me name/ }).click();
+  const sheet = b.page.getByRole('dialog', { name: 'Monzo.me name' });
+  await sheet.getByLabel('Monzo.me name').fill('ben-was-here');
+  await expect(sheet.getByText('You are changing the payment details of Ana.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save payment detail' }).click();
+  await expect(sheet.getByText('Save these changes to the payment details of Ana?')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Yes, change them' }).click();
   await expect(b.page.getByText('Payment details saved.')).toBeVisible();
   await expect(pill(b.page)).toHaveText('Synced');
 

@@ -1788,12 +1788,50 @@
       }
     },
     {
-      "id": "members-alone",
+      "id": "member-detail",
       "route": "/more/members",
-      "state": "the only member of the group",
+      "state": "a member opened (Ben)",
       "boards": {
-        "light": "MembersAlone",
-        "dark": "MembersAloneDark"
+        "light": "MemberDetail",
+        "dark": "MemberDetailDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Details"
+        },
+        {
+          "role": "textbox",
+          "name": "Name"
+        },
+        {
+          "text": "Active periods"
+        },
+        {
+          "role": "button",
+          "name": "Last day"
+        },
+        {
+          "role": "heading",
+          "name": "Payment details"
+        },
+        {
+          "role": "button",
+          "name": "Add a payment detail"
+        },
+        {
+          "role": "button",
+          "name": "Archive member"
+        }
+      ]
+    },
+    {
+      "id": "member-account",
+      "route": "/more/members",
+      "state": "a member opened, server with accounts (the e2e server has accounts off, so not checked here; unit tests cover it)",
+      "boards": {
+        "light": "MemberAccount",
+        "dark": "MemberAccountDark"
       }
     },
     {

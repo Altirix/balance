@@ -7,6 +7,7 @@ import {
   createGroup,
   addReceiptExtra,
   leaveSheet,
+  addPaymentDetail,
   openMember,
   openTab,
   pickCategory,
@@ -323,10 +324,8 @@ test('README screenshots', async ({ browser }) => {
   await openTab(ines.page, 'More');
   await ines.page.getByRole('link', { name: 'Members' }).click();
   await ines.page.getByRole('button', { name: 'Manage Ines' }).click();
-  await ines.page.getByLabel('PayPal.me name').fill('InesCosta');
-  await ines.page.getByLabel('IBAN', { exact: true }).fill('PT50 0002 0123 1234 5678 9015 4');
-  await ines.page.getByRole('button', { name: 'Save payment details' }).click();
-  await expect(ines.page.getByText('Payment details saved.')).toBeVisible();
+  await addPaymentDetail(ines.page, 'PayPal.me name', 'InesCosta');
+  await addPaymentDetail(ines.page, 'IBAN', 'PT50 0002 0123 1234 5678 9015 4');
 
   await openTab(page, 'Expenses');
   await page.getByRole('link', { name: /^Dinner at Taberna do Mar, / }).click();

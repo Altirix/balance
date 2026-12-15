@@ -600,6 +600,21 @@ export async function pickFormDate(page: Page, day: string, label = 'Date'): Pro
   await pickInSheet(page, label, day);
 }
 
+/**
+ * Adds a payment detail on an opened member (board MemberDetail): the add row, the kind on the
+ * sheet, the value, Save. The member is this device's own, so no confirm step.
+ */
+export async function addPaymentDetail(page: Page, kind: string, value: string): Promise<void> {
+  await page.getByRole('button', { name: 'Add a payment detail' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add a payment detail' });
+  await sheet.getByRole('button', { name: kind }).click();
+  // The sheet takes the kind's name once it is picked.
+  const detail = page.getByRole('dialog', { name: kind });
+  await detail.getByLabel(kind, { exact: true }).fill(value);
+  await detail.getByRole('button', { name: 'Save payment detail' }).click();
+  await expect(page.getByText('Payment details saved.')).toBeVisible();
+}
+
 /** Picks a day on the open date sheet titled `title` (Resume from opens one directly). */
 export async function pickInSheet(page: Page, title: string, day: string): Promise<void> {
   const sheet = page.getByRole('dialog', { name: title });

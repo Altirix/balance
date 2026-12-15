@@ -60,7 +60,7 @@
   color: var(--color-text-muted);
 }
 
-/* Member detail: each section is a card with room around its fields. */
+/* A card with room around its fields (Lock your member, the claim banner). */
 .member-card {
   display: grid;
   gap: var(--space-3);
@@ -75,18 +75,22 @@
   font-size: var(--text-md);
 }
 
-.member-card .card__rows {
-  margin: 0;
+/* Member detail (board MemberDetail): the Details card's read-only values are muted. */
+.member-detail__value {
+  color: var(--color-text-muted);
 }
 
-/* The periods sit inside the card's padding, so no value touches a border. */
-.member-card .member-periods .card__row {
-  min-height: 0;
-  padding: var(--space-1) 0;
+/* Several active periods: one per line, at the row's end. */
+.member-periods {
+  display: grid;
+  justify-items: end;
+  padding-block: var(--space-2);
 }
 
-.member-card .button-row .button {
-  flex: 1 1 10rem;
+/* Save name: shows under the name once it changed. */
+.details-card__foot {
+  display: grid;
+  padding-block: var(--space-3);
 }
 
 .preset-notes {
@@ -107,5 +111,21 @@
 }
 
 .save-preset .button-row .button {
+  flex: 1 1 0;
+}
+
+/* The name reads as a muted value until it is being typed (board MemberDetail). */
+.members .details-card__input:not(:focus) {
+  color: var(--color-text-muted);
+}
+
+/* "Not set ▾" and the last day read like the other values, not like the expense form's date. */
+.members .details-card__date {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* A payment detail's sheet: Remove and Save share the row. */
+.handle-sheet .button-row .button {
   flex: 1 1 0;
 }

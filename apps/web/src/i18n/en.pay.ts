@@ -12,7 +12,9 @@ const providers = {
 /** The section of the member screen where a member saves payment details. */
 const handles = {
   heading: 'Payment details',
-  hint: 'Other members use these to pay this member. Everyone in the group can see them. Leave a field empty to remove it.',
+  hint: 'Monzo, Revolut, PayPal, Venmo, IBAN or other bank details. Everyone in the group can see them.',
+  add: 'Add a payment detail',
+  pickHint: 'Other members use it to pay this member.',
   fields: {
     monzo: 'Monzo.me name',
     revolut: 'Revolut.me tag',
@@ -30,7 +32,7 @@ const handles = {
     bank: 'Example: Sort code 12-34-56, account 12345678',
   },
   errors: {
-    empty: 'Enter a value or leave the field empty.',
+    empty: 'Enter a value.',
     too_long: (max: number) => `Use at most ${max} characters.`,
     invalid: 'This is not a valid value. Enter the name only, not a link.',
     iban: 'This IBAN is not valid. Check the digits.',
@@ -40,7 +42,7 @@ const handles = {
   otherHint: 'Money is sent to these details. Only change them if this member asked you to.',
   otherQuestion: (name: string) => `Save these changes to the payment details of ${name}?`,
   otherConfirm: 'Yes, change them',
-  save: 'Save payment details',
+  save: 'Save payment detail',
   saved: 'Payment details saved.',
   noneLocked: 'No payment details yet.',
   saveFailed: 'The details were not saved. Try again.',
