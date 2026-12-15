@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import type { ScanDraft } from '@balance/schema';
@@ -11,11 +11,12 @@ import { runScan } from '../src/features/scan/run';
 import { en } from '../src/i18n/en';
 import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
+import { closeItem, itemRowNames, openItem, sc } from './scanned-support';
 
 /*
- * The duplicate check of the review: a stretch of lines read twice from two photos of the same
- * part of a long receipt is marked, with the printed facts now and without it, and one tap
- * removes it. The photo here comes from the gallery (the server path): the check looks only at
+ * Lines read twice (board ScanItemsFlags): a stretch of lines read twice from two photos of the
+ * same part of a long receipt is flagged "Read twice?" on its lines, and the total card says
+ * what the lines add up to against the printed total. The photo here comes from the gallery (the server path): the check looks only at
  * the lines.
  */
 
@@ -28,9 +29,6 @@ vi.mock('../src/features/scan/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/run')>()),
   runScan: vi.fn(),
 }));
-
-const r = en.scan.review;
-const d = r.duplicates;
 
 beforeEach(async () => {
   await seedWithDan();
@@ -75,7 +73,7 @@ async function openReview(draft: ScanDraft) {
     await screen.findByTestId('scan-file-input'),
     new File(['x'], 'r.jpg', { type: 'image/jpeg' }),
   );
-  await screen.findByRole('heading', { level: 1, name: r.heading });
+  await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
 }
 
 const A: [string, number] = ['Milk 2L', 150];
@@ -84,39 +82,54 @@ const C: [string, number] = ['Eggs 12', 300];
 const D: [string, number] = ['Apples', 250];
 const E: [string, number] = ['Cheese', 450];
 
-describe('duplicate check of the review', () => {
-  it('marks a stretch read twice, shows the facts before and after, and removes it on a tap', async () => {
-    // Printed: A B C D E = 12.70. Read: A B C D B C E.
+describe('lines read twice', () => {
+  it('flags a stretch read twice, and one fewer of each puts the total right', async () => {
     await openReview(draftOf([A, B, C, D, B, C, E], 1270));
-    const card = await screen.findByTestId('scan-duplicate');
-    expect(card).toHaveTextContent(d.message(5, 6, 2, 3));
-    expect(within(card).getByTestId('duplicate-now')).toHaveTextContent(d.totalDiffers('£ 4.20'));
-    expect(within(card).getByTestId('duplicate-after')).toHaveTextContent(d.totalAgrees);
-    expect(card).toHaveTextContent(d.backed);
-    expect(card).toHaveAttribute('data-backed', 'yes');
-    // The two copies carry the mark; the lines they repeat do not.
-    const marked = document.querySelectorAll('.scan-line[data-duplicate="copy"]');
-    expect(marked).toHaveLength(2);
-    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(7);
-
-    await userEvent.click(within(card).getByRole('button', { name: d.remove }));
-    await waitFor(() => expect(screen.queryByTestId('scan-duplicates')).toBeNull());
-    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(5);
-    expect(screen.getByText(d.removed(2))).toBeInTheDocument();
+    expect(itemRowNames()).toEqual([
+      'Milk 2L 1.50',
+      `Bread ×2${sc.flags.twice} 2.40`,
+      `Eggs 12 ×2${sc.flags.twice} 6.00`,
+      'Apples 2.50',
+      'Cheese 4.50',
+    ]);
+    // The lines come to £ 4.20 more than the printed total: the red total card says so.
+    expect(totalCard()).toHaveTextContent('£ 4.20');
+    const user = userEvent.setup();
+    for (const name of ['Bread', 'Eggs 12']) {
+      const sheet = await openItem(name, user);
+      await user.click(sheet.getByRole('button', { name: en.sheets.item.less }));
+      await closeItem(user);
+    }
+    expect(itemRowNames()).toEqual([
+      'Milk 2L 1.50',
+      `Bread${sc.flags.twice} 1.20`,
+      `Eggs 12${sc.flags.twice} 3.00`,
+      'Apples 2.50',
+      'Cheese 4.50',
+    ]);
+    expect(document.querySelector('.scanned__total')).toBeNull();
   }, 20_000);
 
-  it('keeps the lines and says so when the printed numbers agree with them as they are', async () => {
-    // Printed: A B C B C D = 12.40: the same two items were bought twice.
+  it('flags the copies even when the printed total agrees with the lines as they are', async () => {
     await openReview(draftOf([A, B, C, B, C, D], 1240));
-    const card = await screen.findByTestId('scan-duplicate');
-    expect(card).toHaveTextContent(d.kept);
-    expect(card).toHaveAttribute('data-backed', 'no');
-    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(6);
+    expect(itemRowNames()).toEqual([
+      'Milk 2L 1.50',
+      `Bread ×2${sc.flags.twice} 2.40`,
+      `Eggs 12 ×2${sc.flags.twice} 6.00`,
+      'Apples 2.50',
+    ]);
+    expect(document.querySelector('.scanned__total')).toBeNull();
   }, 20_000);
 
-  it('does not mark one item bought twice', async () => {
+  it('does not flag one item bought twice', async () => {
     await openReview(draftOf([A, B, B, C], 690));
-    await screen.findAllByLabelText(en.common.itemName);
-    expect(screen.queryByTestId('scan-duplicates')).toBeNull();
+    expect(itemRowNames()).toEqual(['Milk 2L 1.50', 'Bread ×2 2.40', 'Eggs 12 3.00']);
   }, 20_000);
 });
+
+/** The red card of a printed total that the lines do not reach (board ScanItemsFlags). */
+function totalCard(): HTMLElement {
+  const card = document.querySelector<HTMLElement>('.scanned__total');
+  if (card === null) throw new Error('no total card');
+  return card;
+}

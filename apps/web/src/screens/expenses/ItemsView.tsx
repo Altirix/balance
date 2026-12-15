@@ -1,5 +1,5 @@
 import { AddRow } from '../../components/Card';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
@@ -41,6 +41,8 @@ interface ItemsViewProps {
   currency: string;
   onChange: (items: ItemsDraft) => void;
   onDone: () => void;
+  /** The cut-out of the receipt where a line was read (a scan's form), for its item sheet. */
+  peekOf?: (line: ItemLineDraft) => ReactNode;
 }
 
 /**
@@ -108,15 +110,8 @@ export default function ItemsView(props: ItemsViewProps) {
           tones={props.tones}
           onEdit={(id) => setOpen({ line: id, isNew: false })}
           onToggle={(id) => {
-            const tidied = tidy(items);
             setOpenState(null);
-            const order = members.map((m) => m.id);
-            props.onChange({
-              ...tidied,
-              lines: tidied.lines.map((l) =>
-                l.id === id ? { ...l, ...toggleAssignee(l, chosenId, order) } : l,
-              ),
-            });
+            props.onChange(toggled(tidy(items), id, chosenId, members));
           }}
         />
         <ExtraRows
@@ -160,6 +155,7 @@ export default function ItemsView(props: ItemsViewProps) {
           nameError={sheetNameError(openLine, evaluation)}
           currency={currency}
           taxGroups={items.taxGroups ?? []}
+          peek={props.peekOf?.(openLine)}
           onPatch={(patch) => patchLine(openLine.id, patch)}
           onDelete={() => {
             setOpenState(null);
@@ -464,4 +460,20 @@ function lineErrors(line: ItemLineDraft, errs: LineErrors | undefined, currency:
   const priceError =
     Boolean(errs?.price) && !parsed.ok ? priceMessage(parsed.error, parsed.digits, currency) : null;
   return { nameError, priceError };
+}
+
+/** The items with this one given to the chosen person, or taken back from them. */
+function toggled(
+  items: ItemsDraft,
+  id: string,
+  chosenId: string,
+  members: readonly MemberOption[],
+): ItemsDraft {
+  const order = members.map((m) => m.id);
+  return {
+    ...items,
+    lines: items.lines.map((l) =>
+      l.id === id ? { ...l, ...toggleAssignee(l, chosenId, order) } : l,
+    ),
+  };
 }

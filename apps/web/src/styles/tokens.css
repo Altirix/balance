@@ -66,6 +66,25 @@
   /* The − or + and £ of a balance hero, lighter than its digits (sheet 02c); 3:1 on the page. */
   --color-amount-owes-sign: #c87869;
   --color-amount-owed-sign: #619a78;
+  /* Scan flags (board ScanItemsFlags): dot, pill background and text, one colour per reason. */
+  --color-flag-total: #b3402c;
+  --color-flag-total-bg: #f4e4e1;
+  --color-flag-total-text: #b3402c;
+  --color-flag-unsure: #c98a00;
+  --color-flag-unsure-bg: #f7efdb;
+  --color-flag-unsure-text: #8c6000;
+  --color-flag-twice: #2f6fd0;
+  --color-flag-twice-bg: #e2ebf8;
+  --color-flag-twice-text: #2b64bc;
+  --color-flag-differ: #d0611c;
+  --color-flag-differ-bg: #f8e9df;
+  --color-flag-differ-text: #aa4f18;
+  --color-flag-llm: #8a4fd8;
+  --color-flag-llm-bg: #efe6fa;
+  --color-flag-llm-text: #834bcd;
+  --color-flag-ocr: #13877a;
+  --color-flag-ocr-bg: #deeeec;
+  --color-flag-ocr-text: #107468;
   /* Warning: a warm amber. Info: the accent family. */
   --color-warning: #8a5a00;
   --color-warning-bg: #fbf3e2;
@@ -305,6 +324,24 @@
   --color-success-bg: #1c2a22;
   --color-amount-owes-sign: #985a4e;
   --color-amount-owed-sign: #4b7f63;
+  --color-flag-total: #f08a73;
+  --color-flag-total-bg: #3f2e2f;
+  --color-flag-total-text: #f08a73;
+  --color-flag-unsure: #e3b25f;
+  --color-flag-unsure-bg: #3d342c;
+  --color-flag-unsure-text: #e3b25f;
+  --color-flag-twice: #78a5eb;
+  --color-flag-twice-bg: #2c3242;
+  --color-flag-twice-text: #78a5eb;
+  --color-flag-differ: #ec9660;
+  --color-flag-differ-bg: #3e302c;
+  --color-flag-differ-text: #ec9660;
+  --color-flag-llm: #b48cf0;
+  --color-flag-llm-bg: #352e43;
+  --color-flag-llm-text: #b48cf0;
+  --color-flag-ocr: #5abeaf;
+  --color-flag-ocr-bg: #273639;
+  --color-flag-ocr-text: #5abeaf;
   --color-warning: #e3b25f;
   --color-warning-bg: #2c2417;
   --color-warning-border: #5a4724;

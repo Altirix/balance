@@ -8,7 +8,16 @@ import {
   startFlat,
   syncByReload,
   openAddExpense,
+  typeItemInSheet,
 } from '../support/app.ts';
+import {
+  expectScanned,
+  saveScanned,
+  scannedFooter,
+  scannedLines,
+  scannedRows,
+  useTheseItems,
+} from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /** One real receipt image of the fixtures. The fake model ignores the pixels. */
@@ -18,7 +27,7 @@ const IMAGE = fileURLToPath(
 
 /**
  * What the fake model answers: three lines that add up to 44.50, and a printed total of 46.00.
- * The 1.50 gap is the total mismatch that the member fixes on the review screen.
+ * The 1.50 gap is the total mismatch that the member fixes on the Scanned receipt.
  */
 const MODEL_ANSWER = JSON.stringify({
   currency: 'GBP',
@@ -93,26 +102,31 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
   await a.page.getByRole('button', { name: 'On-device OCR' }).click();
   await a.page.getByTestId('scan-file-input').setInputFiles(IMAGE);
 
-  // Review: the scanned values are editable fields and the total check shows the gap.
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
-  await expect(a.page.getByLabel('Item name', { exact: true })).toHaveCount(3);
-  await expect(a.page.getByLabel('Item name', { exact: true }).first()).toHaveValue('Margherita');
-  await expect(a.page.getByLabel('Price', { exact: true }).nth(1)).toHaveValue('14.50');
-  const check = a.page.locator('#scan-total-check');
-  await expect(check).toContainText('The receipt total is £ 1.50 more than the lines.');
+  // The Scanned receipt: the items read, and the red total card names the gap.
+  await expectScanned(a.page);
+  const lines = await scannedLines(a.page);
+  expect(lines.map((l) => l.name)).toEqual(['Margherita', 'Carbonara', 'Red wine']);
+  expect(lines[1]?.price).toBe('14.50');
+  const check = a.page.locator('.scanned__total');
+  await expect(check).toContainText('The receipt total is £\u202f1.50 more than the lines.');
 
-  // Saving is blocked until the mismatch is fixed.
+  await a.page.getByRole('button', { name: /^Add an adjustment line/ }).click();
+  await expect(scannedRows(a.page)).toHaveCount(4);
+  expect((await scannedLines(a.page)).at(-1)).toEqual({
+    name: 'Adjustment',
+    quantity: '',
+    price: '1.50',
+  });
+  await expect(check).toHaveCount(0);
+  await expect(scannedFooter(a.page)).toHaveText('Items £\u202f46.00 · receipt total £\u202f46.00');
+
+  // Saved open: nobody has the items yet. The list says so, and the row opens Assign items.
+  await useTheseItems(a.page);
   await a.page.getByLabel('Description').fill('Pizza night');
-  await a.page.getByRole('button', { name: 'Save and choose who had what' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
-
-  await a.page.getByRole('button', { name: 'Add an adjustment line' }).click();
-  await expect(a.page.getByLabel('Item name', { exact: true })).toHaveCount(4);
-  await expect(a.page.getByLabel('Item name', { exact: true }).last()).toHaveValue('Adjustment');
-  await expect(a.page.getByLabel('Price', { exact: true }).last()).toHaveValue('1.50');
-  await expect(check).toContainText('The total £ 46.00 matches the lines.');
-
-  await a.page.getByRole('button', { name: 'Save and choose who had what' }).click();
+  await a.page.getByRole('button', { name: 'Save expense' }).click();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
+  await expect(a.page.getByText(/4 items to assign/)).toBeVisible();
+  await a.page.getByRole('link', { name: /^Pizza night, / }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
   expect(new URL(a.page.url()).pathname).toMatch(/^\/group\/expenses\/[^/]+\/assign$/);
   await expect(pill(a.page)).toHaveText('Synced');
@@ -224,16 +238,12 @@ test('a quota refusal and a busy refusal say what to do and let the member enter
   await a.page.getByTestId('scan-file-input').setInputFiles(IMAGE);
   await expect(busy).toBeVisible();
 
-  // The way forward: the same review screen, empty. A receipt typed by hand saves and opens assign.
+  // The way forward: the Scanned receipt, empty, with its one item open to type in.
   await a.page.getByRole('button', { name: 'Enter the items by hand' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
-  await expect(a.page.getByLabel('Item name', { exact: true })).toHaveCount(1);
-  await expect(a.page.getByLabel('Item name', { exact: true })).toHaveValue('');
-  await a.page.getByLabel('Item name', { exact: true }).fill('Coffee');
-  await a.page.getByLabel('Price', { exact: true }).fill('3.20');
-  await a.page.getByLabel('Description').fill('Coffee run');
-  await a.page.getByRole('button', { name: 'Save and choose who had what' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
+  await expectScanned(a.page);
+  await typeItemInSheet(a.page, { name: 'Coffee', price: '3.20' });
+  await expect(scannedRows(a.page)).toHaveCount(1);
+  await saveScanned(a.page, 'Coffee run');
 });
 
 test('a failed scan on the server ends with a message and the by hand way', async ({

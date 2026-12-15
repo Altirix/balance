@@ -1744,6 +1744,70 @@
       }
     },
     {
+      "id": "scan-scanned",
+      "route": "/group/scan",
+      "state": "Scanned receipt typed by hand: Latte, Croissant ×3, Club Sandwich and a tax of 2.07",
+      "boards": {
+        "light": "ScanItemsList",
+        "dark": "ScanItemsListDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "Scanned receipt" },
+        { "role": "button", "name": "/^Add item/" },
+        { "role": "button", "name": "/^Add tax, tip or charge/" },
+        { "role": "button", "name": "Use these items" },
+        { "text": "/^Items £\\s22\\.77/" },
+        {
+          "role": "button",
+          "name": "/^See the photo/",
+          "drift": "Typed by hand: the Receipt card has no photo, compare or keep rows."
+        },
+        { "text": "Delivery fee", "drift": "Named fees come with the charge sheets (S3)." }
+      ]
+    },
+    {
+      "id": "scan-scanned-clear",
+      "route": "/group/scan",
+      "state": "Clear all asks first",
+      "boards": {
+        "light": "ScanItemsClear",
+        "dark": "ScanItemsClearDark"
+      },
+      "elements": [
+        { "role": "alertdialog", "name": "Clear the scanned receipt?" },
+        { "role": "button", "name": "Yes, clear all" },
+        { "role": "button", "name": "Close, keep the items" }
+      ]
+    },
+    {
+      "id": "scan-form",
+      "route": "/group/scan",
+      "state": "Use these items: Add expense on Items, as the last step of the scan",
+      "boards": {
+        "light": "ScanItemsForm",
+        "dark": "ScanItemsFormDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "New expense" },
+        { "role": "tab", "name": "Items" },
+        { "role": "button", "name": "Open items" },
+        { "role": "button", "name": "Save expense" }
+      ]
+    },
+    {
+      "id": "scan-form-kept",
+      "route": "/group/scan",
+      "state": "The form step after a reload: its edits are kept",
+      "boards": {
+        "light": "ScanItemsKept",
+        "dark": "ScanItemsKeptDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "New expense" },
+        { "role": "button", "name": "Open items" }
+      ]
+    },
+    {
       "id": "pay",
       "route": "/group/pay",
       "boards": {

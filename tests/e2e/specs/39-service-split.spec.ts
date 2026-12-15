@@ -33,7 +33,7 @@ async function addTakeaway(
 ): Promise<void> {
   // Items come from a receipt, here typed by hand.
   await enterReceiptByHand(page, title, 'Ana', LINES);
-  await openSplitOf(page, title);
+  await openSplitOf(page);
   for (const line of LINES) {
     await chooseItemsFor(page, line.member);
     await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(line.name)}, `) }).click();
@@ -62,8 +62,8 @@ async function addTakeaway(
   }
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('44.00');
   await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
-  // Saving an edit goes back to the expense.
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  // A new expense saves back to the list.
+  await expect(page.getByRole('link', { name: new RegExp(`^${title}, `) })).toBeVisible();
 }
 
 test('a service charge split equally or by one person syncs to the other phone', async ({

@@ -33,15 +33,15 @@ const COUNTED_TEXT = 'All items are assigned. This receipt counts.';
 /** Creates the dinner by hand, then puts every line on Ana in Assign items over the form. */
 async function createDinner(page: Page): Promise<void> {
   await enterReceiptByHand(page, 'Dinner', 'Ana', LINES);
-  await openSplitOf(page, 'Dinner');
+  await openSplitOf(page);
   await chooseItemsFor(page, 'Ana');
   for (const { name } of LINES) await receiptLine(page, name).click();
   await addReceiptExtra(page, 'Tip', '2.00');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('31.00');
   await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
-  // Saving an edit goes back to the expense.
-  await expect(page.getByRole('heading', { level: 1, name: 'Dinner' })).toBeVisible();
+  // A new expense saves back to the list.
+  await expect(page.getByRole('link', { name: /^Dinner, / })).toBeVisible();
   await openTab(page, 'Expenses');
   await expect(expenseRow(page, 'Dinner')).toBeVisible();
 }

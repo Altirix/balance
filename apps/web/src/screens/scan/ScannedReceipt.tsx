@@ -1,0 +1,243 @@
+import { Fragment, useRef, useState, type ReactNode } from 'react';
+import type { LineFlag } from '../../features/scan/flags';
+import { FlagPills } from './FlagPills';
+import { MAX_RECEIPT_ITEMS } from '@balance/schema';
+import { AddRow, Card } from '../../components/Card';
+import { PageHeader } from '../../components/PageHeader';
+import { amountToInputText, formatAmount } from '../../features/expenses/format';
+import { parseAmountText } from '../../features/expenses/money-input';
+import {
+  newItemLine,
+  type ItemLineDraft,
+  type ItemsDraft,
+} from '../../features/expenses/split-draft';
+import type { MemberOption } from '../../features/expenses/members';
+import { t } from '../../i18n';
+import { ItemSheet } from '../expenses/ItemSheet';
+import { AddExtra, ExtraRows, type ExtraKey } from '../expenses/ItemsExtras';
+import '../../styles/scanned.css';
+
+interface ScannedReceiptProps {
+  items: ItemsDraft;
+  currency: string;
+  /** What the items and charges add up to, or null while a line does not read. */
+  receiptTotal: number | null;
+  /** The printed total of the receipt, or null when none was read. */
+  printedTotal: number | null;
+  members: readonly MemberOption[];
+  meId: string;
+  tones: ReadonlyMap<string, number>;
+  /** The Receipt card: how it was read, the photos, the compare, the keep switch. */
+  receipt: ReactNode;
+  /** What to check before using the items: notes of the readers, the total check. */
+  checks?: ReactNode;
+  /** Where a line was read on the photos (a peek), or null. */
+  peekOf: (line: ItemLineDraft) => ReactNode;
+  /** Why each line needs a look, as pills under its name. */
+  flagsOf: (line: ItemLineDraft) => readonly LineFlag[];
+  /** The lines only one reader found, shown after the line `afterId` (null: at the top). */
+  ghostsAfter: (afterId: string | null) => ReactNode;
+  /** What each reader found on a line, in its sheet; null when they agree. */
+  readsOf: (line: ItemLineDraft) => ReactNode;
+  /** The item open in its sheet, or null; the photo viewer opens one too. */
+  openId: string | null;
+  onOpen: (id: string | null) => void;
+  onBack: () => void;
+  onChange: (items: ItemsDraft) => void;
+  onClear: () => void;
+  onUse: () => void;
+}
+
+/** "Items £x · receipt total £y" over "Use these items". */
+function UseFooter(props: {
+  items: number;
+  printed: number | null;
+  currency: string;
+  onUse: () => void;
+}) {
+  const s = t.scan.scanned;
+  return (
+    <div className="form-actions">
+      <p role="status" className="form-actions__summary">
+        {s.footer} <strong>{formatAmount(props.items, props.currency)}</strong>
+        {props.printed === null ? null : (
+          <>
+            {' · '}
+            {s.footerTotal} <strong>{formatAmount(props.printed, props.currency)}</strong>
+          </>
+        )}
+      </p>
+      <button type="button" className="button button--block" onClick={props.onUse}>
+        {s.use}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * What the scan found (board ScanItemsList): the Receipt card, the Items card with a row for
+ * each item, the Charges card, and "Use these items" into the form's Items. A tap on an item
+ * opens it in the item sheet. Who had what is chosen later, in the form.
+ */
+export function ScannedReceipt(props: ScannedReceiptProps) {
+  const { items, currency } = props;
+  const s = t.scan.scanned;
+  const { openId, onOpen: setOpenId } = props;
+  const [extra, setExtra] = useState<ExtraKey | null>(null);
+  const rowRef = useRef<HTMLElement | null>(null);
+  const open = items.lines.find((l) => l.id === openId) ?? null;
+  const atLimit = items.lines.length >= MAX_RECEIPT_ITEMS;
+
+  const setLines = (lines: ItemLineDraft[]) => props.onChange({ ...items, lines });
+  // Boards ScanItemsList/Clear: the card's figure is the whole, charges included, as in the footer.
+  const sum =
+    props.receiptTotal ?? items.lines.reduce((total, l) => total + (priceOf(l, currency) ?? 0), 0);
+
+  return (
+    <section aria-labelledby="scan-title" className="scanned">
+      <PageHeader
+        title={s.title}
+        titleId="scan-title"
+        titleFocusable
+        backLabel={t.common.back}
+        onBack={props.onBack}
+        action={<span className="items-view__count">{s.count(items.lines.length)}</span>}
+      />
+      {props.receipt}
+      <Card
+        id="scanned-items"
+        title={s.items}
+        action={<span className="scanned__sum">{formatAmount(sum, currency)}</span>}
+      >
+        <ul aria-labelledby="scanned-items" className="split-card__rows">
+          {props.ghostsAfter(null)}
+          <ItemRows
+            lines={items.lines}
+            currency={currency}
+            flagsOf={props.flagsOf}
+            ghostsAfter={props.ghostsAfter}
+            onOpen={(line, row) => {
+              rowRef.current = row;
+              setOpenId(line);
+            }}
+          />
+          <li>
+            <AddRow
+              label={t.sheets.items.add}
+              disabled={atLimit}
+              onClick={() => {
+                const line = newItemLine();
+                setLines([...items.lines, line]);
+                rowRef.current = null;
+                setOpenId(line.id);
+              }}
+            />
+          </li>
+        </ul>
+      </Card>
+      <Card id="scanned-charges" title={s.charges}>
+        <ul aria-labelledby="scanned-charges" className="split-card__rows">
+          <ExtraRows
+            items={items}
+            currency={currency}
+            members={props.members}
+            meId={props.meId}
+            tones={props.tones}
+            open={extra}
+            onOpen={(key, from) => {
+              if (from !== undefined) props.onChange(from);
+              setExtra(key);
+            }}
+            onChange={props.onChange}
+          />
+          <li>
+            <AddExtra
+              items={items}
+              currency={currency}
+              onPick={(kind) => setExtra(kind === 'tax' ? 'tax:all' : kind)}
+              onMenu={() => setExtra(null)}
+            />
+          </li>
+        </ul>
+      </Card>
+      <button type="button" className="card-button card-button--danger" onClick={props.onClear}>
+        {s.clearAll}
+      </button>
+      {props.checks}
+      <UseFooter
+        items={props.receiptTotal ?? sum}
+        printed={props.printedTotal}
+        currency={currency}
+        onUse={props.onUse}
+      />
+      {open === null ? null : (
+        <ItemSheet
+          line={open}
+          currency={currency}
+          taxGroups={items.taxGroups ?? []}
+          peek={props.peekOf(open)}
+          reads={props.readsOf(open)}
+          returnRef={rowRef}
+          onPatch={(patch) =>
+            setLines(items.lines.map((l) => (l.id === open.id ? { ...l, ...patch } : l)))
+          }
+          onDelete={() => {
+            setOpenId(null);
+            setLines(items.lines.filter((l) => l.id !== open.id));
+          }}
+          onClose={() => {
+            setOpenId(null);
+            // A new item closed with nothing typed goes again.
+            if (open.name.trim() === '' && open.price.trim() === '') {
+              setLines(items.lines.filter((l) => l.id !== open.id));
+            }
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function priceOf(line: ItemLineDraft, currency: string): number | null {
+  const parsed = parseAmountText(line.price, currency, { allowNegative: true });
+  return parsed.ok ? parsed.amount : null;
+}
+
+function priceText(line: ItemLineDraft, currency: string): string {
+  const price = priceOf(line, currency);
+  if (price === null) return line.price;
+  return `${price < 0 ? '−' : ''}${amountToInputText(Math.abs(price), currency)}`;
+}
+
+/** A row per item: its name, "×3" when there are several, and its price. A tap opens it. */
+function ItemRows(props: {
+  lines: readonly ItemLineDraft[];
+  currency: string;
+  flagsOf: (line: ItemLineDraft) => readonly LineFlag[];
+  ghostsAfter: (afterId: string | null) => ReactNode;
+  onOpen: (id: string, row: HTMLElement) => void;
+}) {
+  return props.lines.map((line) => (
+    <Fragment key={line.id}>
+      <li>
+        <button
+          type="button"
+          className="split-line scanned__row"
+          onClick={(e) => props.onOpen(line.id, e.currentTarget)}
+        >
+          <span className="scanned__what">
+            <span className="split-line__name">
+              {line.name}
+              {(line.quantity ?? 1) > 1 ? (
+                <span className="scanned__qty"> ×{line.quantity}</span>
+              ) : null}
+            </span>
+            <FlagPills flags={props.flagsOf(line)} currency={props.currency} />
+          </span>
+          <span className="scanned__price">{priceText(line, props.currency)}</span>
+        </button>
+      </li>
+      {props.ghostsAfter(line.id)}
+    </Fragment>
+  ));
+}

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ScanDraft } from '@balance/schema';
 import { createMemoryRouter } from '../src/app/router';
@@ -14,9 +14,19 @@ import { runScan, type ScanLimits, type ScanOutcome } from '../src/features/scan
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { fakePrepared } from './attachments-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { gbpDraft } from './scan-support';
+import {
+  backToScanned,
+  closeItem,
+  footerText,
+  itemRowNames,
+  openItem,
+  renameFirst,
+  sc,
+  useItems,
+} from './scanned-support';
 
 /*
  * Compare of the two readings (device and server) with fake readers: the entry in both
@@ -45,7 +55,6 @@ vi.mock('../src/features/scan/run', async (importOriginal) => ({
 }));
 
 const s = en.scan;
-const r = s.review;
 const c = s.compare;
 const status = vi.mocked(getScanStatus);
 const scan = vi.mocked(runScan);
@@ -111,7 +120,7 @@ const serverDone = (draft: ScanDraft = SERVER): ScanOutcome => ({
 });
 
 async function review() {
-  await screen.findByRole('heading', { level: 1, name: r.heading });
+  await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
 }
 
 /** The review of a device reading, with the server scan on. */
@@ -135,8 +144,9 @@ async function openServerReview() {
   await review();
 }
 
-const toServer = () => screen.findByRole('button', { name: c.entry.toServer });
-const toDevice = () => screen.findByRole('button', { name: c.entry.toDevice });
+const rowName = (label: string) => new RegExp(`^${label}`);
+const toServer = () => screen.findByRole('button', { name: rowName(sc.compareServer) });
+const toDevice = () => screen.findByRole('button', { name: rowName(sc.compareDevice) });
 
 /** Opens the compare view of the device review, sending the photos after the words. */
 async function openCompareView() {
@@ -147,24 +157,19 @@ async function openCompareView() {
   await screen.findByTestId('compare-view');
 }
 
-const lineNames = () => screen.getAllByLabelText(en.common.itemName, { selector: 'input' });
-const linePrices = () =>
-  screen
-    .getAllByLabelText(en.common.price, { selector: 'input' })
-    .map((e) => (e as HTMLInputElement).value);
 const radio = (name: string) => screen.getByRole('radio', { name });
 
 describe('the entry on the review', () => {
   it('offers the server reading to a device draft, and the device reading to a server draft', async () => {
     await openDeviceReview();
     expect(await toServer()).toBeVisible();
-    expect(screen.queryByRole('button', { name: c.entry.toDevice })).toBeNull();
+    expect(screen.queryByRole('button', { name: rowName(sc.compareDevice) })).toBeNull();
   });
 
   it('is not offered to a device draft when no server scan is on', async () => {
     status.mockResolvedValue({ enabled: false });
     await openDeviceReview();
-    expect(screen.queryByRole('button', { name: c.entry.toServer })).toBeNull();
+    expect(screen.queryByRole('button', { name: rowName(sc.compareServer) })).toBeNull();
   });
 
   it('offers the device reading to a server draft and reads on the device with no consent step', async () => {
@@ -252,7 +257,7 @@ describe('a failure or a cancel of the second reading', () => {
     await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
     await review();
     expect(await screen.findByText(new RegExp(s.failure.unknown.title))).toBeVisible();
-    expect(lineNames()).toHaveLength(2);
+    expect(itemRowNames()).toHaveLength(2);
     expect(screen.queryByTestId('compare-view')).toBeNull();
   });
 
@@ -263,7 +268,7 @@ describe('a failure or a cancel of the second reading', () => {
     await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
     await review();
-    expect(lineNames()).toHaveLength(2);
+    expect(itemRowNames()).toHaveLength(2);
   });
 
   it('counts a refusal of the server like any scan (the quota)', async () => {
@@ -295,7 +300,7 @@ describe('photos that are gone after a reload', () => {
     saveReviewDraft(world.groupId, state);
     renderScan();
     await review();
-    await userEvent.click(await toServer());
+    await userEvent.click(await screen.findByRole('button', { name: c.entry.toServer }));
     expect(await screen.findByTestId('compare-gone')).toHaveTextContent(c.entry.gone);
     expect(scan).not.toHaveBeenCalled();
     device.mockResolvedValueOnce(deviceDone());
@@ -374,50 +379,43 @@ describe('the compare view', () => {
     expect(screen.getByTestId('compare-footer')).toHaveTextContent(/lines add up to .*8\.40\./);
   });
 
-  it('writes the choices into the review and keeps the description, date, category, and payer', async () => {
+  it('keeps what was typed in the form when the result is used', async () => {
     await openDeviceReview();
+    await useItems();
     await userEvent.type(screen.getByLabelText(en.common.description), 'Tea shop');
+    await backToScanned();
     scan.mockResolvedValueOnce(serverDone());
     await userEvent.click(await toServer());
     await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
     await screen.findByTestId('compare-view');
     await userEvent.click(radio(c.view.choiceName('Cake', c.view.useServer)));
-    await userEvent.click(radio(c.view.choiceName('Scone', c.view.keepLine(c.serverLower))));
     await userEvent.click(screen.getByRole('button', { name: c.view.use }));
     await review();
-    expect(lineNames().map((e) => (e as HTMLInputElement).value)).toEqual(['Tea', 'Cake', 'Scone']);
-    expect(linePrices()).toEqual(['5.00', '2.50', '1.50']);
+    expect(itemRowNames().map((n) => n.slice(-4))).toEqual(['5.00', '2.50']);
+    await useItems();
     expect(screen.getByLabelText(en.common.description)).toHaveValue('Tea shop');
   });
 
-  it('leaves the lines untouched on Back, and the marks still show on the review', async () => {
+  it('leaves the lines untouched on Back', async () => {
     await openCompareView();
     await userEvent.click(screen.getByRole('button', { name: c.view.useAllServer }));
     await userEvent.click(screen.getByRole('button', { name: en.common.back }));
     await review();
-    expect(linePrices()).toEqual(['5.00', '2.00']);
-    // The lines got their rows when the second reading came in, not only on "Use this result".
-    expect(screen.getByTestId('compare-count')).toHaveAttribute('data-count', '2');
-    expect(document.querySelectorAll('.scan-line[data-mark="open"]').length).toBeGreaterThan(0);
+    expect(itemRowNames().map((n) => n.slice(-4))).toEqual(['5.00', '2.00']);
   });
 
-  it('asks before it replaces lines the member edited by hand', async () => {
+  it('keeps the lines the member edited by hand when the result is used, with no question', async () => {
     await openDeviceReview();
-    await userEvent.clear(lineNames()[0] as HTMLElement);
-    await userEvent.type(lineNames()[0] as HTMLElement, 'My tea');
+    await renameFirst('My tea');
     scan.mockResolvedValueOnce(serverDone());
     await userEvent.click(await toServer());
     await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
     await screen.findByTestId('compare-view');
+    await userEvent.click(radio(c.view.choiceName('Cake', c.view.useServer)));
     await userEvent.click(screen.getByRole('button', { name: c.view.use }));
-    const confirm = await screen.findByTestId('compare-confirm');
-    expect(confirm).toHaveTextContent('your edits to the lines are lost');
-    await userEvent.click(within(confirm).getByRole('button', { name: en.common.keepMyEdits }));
-    expect(screen.queryByTestId('compare-confirm')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: c.view.use }));
-    await userEvent.click(screen.getByRole('button', { name: c.view.editsConfirm }));
     await review();
-    expect((lineNames()[0] as HTMLInputElement).value).toBe('Tea');
+    expect(itemRowNames()[0]).toMatch(/^My tea /);
+    expect(itemRowNames()[1]).toMatch(/ 2\.50$/);
   });
 
   it('does not ask when the member did not edit', async () => {
@@ -427,167 +425,73 @@ describe('the compare view', () => {
   });
 });
 
-describe('the marks on the review', () => {
-  /** The review after "Use this result" with the starting choices (nothing decided yet). */
-  async function marked() {
+describe('the flags after a compare (board ScanItemsFlags)', () => {
+  /** The Scanned receipt after "Use this result" with the starting choices. */
+  async function flagged() {
     await openCompareView();
     await userEvent.click(screen.getByRole('button', { name: c.view.use }));
     await review();
   }
-  const count = () => screen.getByTestId('compare-count');
 
-  it('shows the count, marks the lines that differ, and no mark on the lines that agree', async () => {
-    await marked();
-    expect(count()).toHaveTextContent(c.review.summary(2, false));
-    expect(count()).toHaveAttribute('data-count', '2');
-    const marks = screen.getAllByRole('button', {
-      name: /^Readers differ: |^Only the external LLM found this line: /,
-    });
-    expect(marks).toHaveLength(2);
-    expect(
-      screen.getByRole('button', { name: c.review.markName(en.common.readersDiffer, 'Cake') }),
-    ).toBeVisible();
-    // A line only the server found is not in the review: it shows as a mark of its own.
-    expect(screen.getByTestId('compare-ghost')).toHaveTextContent('Scone');
-    expect(screen.queryByRole('button', { name: new RegExp(`: Tea$`) })).toBeNull();
+  it('flags the lines the readers read differently, and shows a line only one found', async () => {
+    await flagged();
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', `Cake${sc.flags.differ} 2.00`]);
+    // A line only the server found is not added: it shows dashed, with Add.
+    expect(ghostRows()).toEqual([`Scone£ 1.50${sc.add}${sc.flags.onlyServer}`]);
   });
 
-  it('jumps to the next difference, opens it, and the count goes down as each is settled', async () => {
-    await marked();
-    await userEvent.click(screen.getByRole('button', { name: c.review.next }));
-    const cake = screen.getByRole('button', {
-      name: c.review.markName(en.common.readersDiffer, 'Cake'),
-    });
-    expect(cake).toHaveFocus();
-    expect(cake).toHaveAttribute('aria-expanded', 'true');
-    const panel = document.getElementById(
-      cake.getAttribute('aria-controls') as string,
-    ) as HTMLElement;
-    expect(within(panel).getByText(c.review.deviceReading)).toBeVisible();
-    // One tap takes the server reading in place.
-    await userEvent.click(within(panel).getByRole('button', { name: c.review.useServer }));
-    expect(linePrices()).toEqual(['5.00', '2.50']);
-    expect(count()).toHaveAttribute('data-count', '1');
-    expect(screen.getByTestId('scan-totals-bar')).toHaveAttribute('data-state', 'bad');
-    // And back, with one tap.
-    await userEvent.click(within(panel).getByRole('button', { name: c.review.useDevice }));
-    expect(linePrices()).toEqual(['5.00', '2.00']);
-    expect(screen.getByTestId('scan-totals-bar')).toHaveAttribute('data-state', 'ok');
-    // The next one is the line only the server found.
-    await userEvent.click(screen.getByRole('button', { name: c.review.next }));
-    const scone = screen.getByRole('button', { name: /Scone/ });
-    expect(scone).toHaveFocus();
-    await userEvent.click(screen.getByRole('button', { name: en.common.keep }));
-    expect(linePrices()).toEqual(['5.00', '2.00', '1.50']);
-    expect(count()).toHaveAttribute('data-count', '0');
-    expect(count()).toHaveTextContent(c.review.allChecked);
-    expect(screen.getByRole('button', { name: c.review.next })).toBeDisabled();
+  it('shows what each reader found in the item sheet, and one tap uses a reading', async () => {
+    await flagged();
+    const user = userEvent.setup();
+    const sheet = await openItem('Cake', user);
+    const reads = within(sheet.getByRole('region', { name: sc.reads }));
+    expect(reads.getAllByRole('listitem').map((li) => spaced(li.textContent))).toEqual([
+      `${sc.readerDevice}${sc.readValue('£ 2.00')}${sc.useIt}`,
+      `${sc.readerServer}${sc.readValue('£ 2.50')}${sc.useIt}`,
+    ]);
+    await user.click(reads.getByRole('button', { name: sc.useRead(sc.readerServer) }));
+    await closeItem(user);
+    expect(itemRowNames()[1]).toMatch(/ 2\.50$/);
   });
 
-  it('settles a mark with "Looks right", and Remove takes a line out', async () => {
-    await marked();
-    await userEvent.click(
-      screen.getByRole('button', { name: c.review.markName(en.common.readersDiffer, 'Cake') }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: c.review.looksRight }));
-    expect(count()).toHaveAttribute('data-count', '1');
-    expect(linePrices()).toEqual(['5.00', '2.00']);
-    await userEvent.click(
-      screen.getByRole('button', { name: new RegExp(`^${c.review.onlyServer}: `) }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: en.common.remove }));
-    expect(count()).toHaveAttribute('data-count', '0');
-    expect(linePrices()).toEqual(['5.00', '2.00']);
+  it('adds a line only one reader found with Add', async () => {
+    await flagged();
+    await userEvent.click(screen.getByRole('button', { name: sc.addFound('Scone') }));
+    expect(itemRowNames()).toHaveLength(3);
+    expect(itemRowNames()[2]).toMatch(/^Scone.* 1\.50$/);
+    expect(ghostRows()).toEqual([]);
   });
 
-  it('settles a mark when the member edits the line by hand', async () => {
-    await marked();
-    expect(count()).toHaveAttribute('data-count', '2');
-    await userEvent.type(
-      screen.getAllByLabelText(en.common.price, { selector: 'input' })[1] as HTMLElement,
-      '0',
-    );
-    expect(count()).toHaveAttribute('data-count', '1');
-  });
-
-  it('marks the review after Back too, and the jump and choices work there', async () => {
+  it('flags the screen after Back from the compare view too', async () => {
     await openCompareView();
     await userEvent.click(screen.getByRole('button', { name: en.common.back }));
     await review();
-    expect(count()).toHaveAttribute('data-count', '2');
-    await userEvent.click(screen.getByRole('button', { name: c.review.next }));
-    await userEvent.click(screen.getByRole('button', { name: c.review.useServer }));
-    expect(linePrices()).toEqual(['5.00', '2.50']);
-    expect(count()).toHaveAttribute('data-count', '1');
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', `Cake${sc.flags.differ} 2.00`]);
+    expect(ghostRows()).toHaveLength(1);
   });
 
-  it('asks before a reader side overwrites a line the member changed by hand', async () => {
-    await marked();
-    const price = screen.getAllByLabelText(en.common.price, {
-      selector: 'input',
-    })[1] as HTMLElement;
-    await userEvent.clear(price);
-    await userEvent.type(price, '2.20');
-    await userEvent.click(
-      screen.getByRole('button', { name: c.review.markName(c.review.checked, 'Cake') }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: c.review.useServer }));
-    // Nothing changed yet: the review asks first.
-    const ask = screen.getByTestId('compare-confirm');
-    expect(ask).toHaveTextContent(c.review.confirmEdited);
-    expect(linePrices()).toEqual(['5.00', '2.20']);
-    await userEvent.click(within(ask).getByRole('button', { name: c.review.confirmKeep }));
-    expect(screen.queryByTestId('compare-confirm')).toBeNull();
-    expect(linePrices()).toEqual(['5.00', '2.20']);
-    // Asked again, the member says yes: the server reading replaces the hand edit.
-    await userEvent.click(screen.getByRole('button', { name: c.review.useServer }));
-    await userEvent.click(
-      within(screen.getByTestId('compare-confirm')).getByRole('button', {
-        name: c.review.confirmReplace,
-      }),
-    );
-    expect(linePrices()).toEqual(['5.00', '2.50']);
-    // A line that was not edited by hand switches with no question.
-    await userEvent.click(screen.getByRole('button', { name: c.review.useDevice }));
-    expect(screen.queryByTestId('compare-confirm')).toBeNull();
-    expect(linePrices()).toEqual(['5.00', '2.00']);
-  });
-
-  it('shows the same choices in the full view, and a choice made there shows on the review', async () => {
-    await marked();
-    await userEvent.click(
-      screen.getByRole('button', { name: c.review.markName(en.common.readersDiffer, 'Cake') }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: c.review.useServer }));
-    await userEvent.click(screen.getByRole('button', { name: c.review.all }));
-    await screen.findByTestId('compare-view');
-    expect(radio(c.view.choiceName('Cake', c.view.useServer))).toBeChecked();
+  it('takes the choices of the full view onto the screen', async () => {
+    await openCompareView();
+    await userEvent.click(radio(c.view.choiceName('Cake', c.view.useServer)));
     await userEvent.click(radio(c.view.choiceName('Scone', c.view.keepLine(c.serverLower))));
     await userEvent.click(screen.getByRole('button', { name: c.view.use }));
     await review();
-    expect(linePrices()).toEqual(['5.00', '2.50', '1.50']);
-    expect(screen.getByTestId('compare-count')).toHaveAttribute('data-count', '0');
-  });
-
-  it('asks once before saving with lines that still differ', async () => {
-    await marked();
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText(en.common.description), 'Tea shop');
-    await user.click(screen.getByRole('button', { name: r.save }));
-    const ask = await screen.findByTestId('compare-save-ask');
-    expect(await outboxEvents()).toHaveLength(0);
-    expect(ask).toHaveTextContent(c.review.saveAsk(2));
-    await user.click(within(ask).getByRole('button', { name: c.review.keepChecking }));
-    expect(screen.queryByTestId('compare-save-ask')).toBeNull();
-    await user.click(screen.getByRole('button', { name: r.save }));
-    await user.click(
-      within(await screen.findByTestId('compare-save-ask')).getByRole('button', {
-        name: c.review.saveAnyway,
-      }),
-    );
-    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    expect(itemRowNames()).toEqual([
+      'Tea ×2 5.00',
+      expect.stringMatching(/^Cake.* 2\.50$/),
+      expect.stringMatching(/^Scone.* 1\.50$/),
+    ]);
+    expect(ghostRows()).toEqual([]);
   });
 });
+
+/** Text with the narrow gap after the currency symbol read as a plain space. */
+const spaced = (text: string | null) => (text ?? '').replace(/\u202f/g, ' ');
+
+/** The dashed lines only one reader found, as their text reads. */
+function ghostRows(): string[] {
+  return [...document.querySelectorAll('.ghost-line')].map((g) => spaced(g.textContent));
+}
 
 describe('the totals and the tax table', () => {
   const SERVER_TOTALS: ScanDraft = {
@@ -606,16 +510,18 @@ describe('the totals and the tax table', () => {
     expect(screen.getByTestId('compare-totals')).toHaveTextContent(c.view.totalsDiffer);
     await userEvent.click(screen.getByRole('button', { name: c.view.use }));
     await review();
-    expect(screen.getByTestId('compare-count')).toHaveTextContent(c.review.summary(0, true));
     await userEvent.click(
       screen.getByRole('button', {
         name: c.review.markName(c.review.totalsMark, en.common.totalsAndTaxTable),
       }),
     );
     await userEvent.click(screen.getByRole('button', { name: c.review.totalsServer }));
-    expect(screen.getByLabelText(en.common.tip)).toHaveValue('1.00');
-    expect(screen.getByLabelText(r.total)).toHaveValue('9.40');
-    expect(screen.getByTestId('compare-count')).toHaveAttribute('data-count', '0');
+    // The tip and the printed total of the external LLM: the tip is a charge now, and both add up.
+    expect(
+      within(screen.getByRole('region', { name: sc.charges })).getByText('1.00'),
+    ).toBeVisible();
+    expect(footerText()).toBe('Items £ 9.40 · receipt total £ 9.40');
+    expect(document.querySelector('.compare-mark')).toHaveAttribute('data-state', 'resolved');
   });
 });
 
@@ -702,7 +608,7 @@ describe('both readers on: read both ways and compare', () => {
     await userEvent.upload(screen.getByTestId('scan-file-input'), photo());
     await userEvent.click(await screen.findByRole('button', { name: en.common.notNow }));
     await review();
-    expect(linePrices()).toEqual(['5.00', '2.00']);
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
     expect(scan).not.toHaveBeenCalled();
   });
 });

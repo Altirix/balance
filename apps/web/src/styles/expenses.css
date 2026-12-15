@@ -114,10 +114,6 @@ select.input {
   right: 0;
 }
 
-.switch__hint {
-  margin-left: 56px;
-}
-
 /* Chips: member pickers and filters. A choice of two or three ways is SegmentedControl. */
 .chip {
   position: relative;

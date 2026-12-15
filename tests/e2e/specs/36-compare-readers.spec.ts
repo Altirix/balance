@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
 import { startFlat, openScan, escapeRegExp } from '../support/app.ts';
+import {
+  expectScanned,
+  openScannedItem,
+  scannedFooter,
+  scannedLines,
+  scannedRows,
+} from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
@@ -7,8 +14,8 @@ import { expect, test } from '../support/fixtures.ts';
  * test draws itself. The reader on the server is the fake runtime of the harness, set to a draft
  * that differs in one price (the croissant) and has one extra line (a bagel). The test checks
  * the words before the photos go to the server, the differences in the compare view, a pick of
- * sides, the marks on the review, a switch of one line in place, the jump to the next mark, the
- * count that goes to zero, and the total that the review ends with.
+ * sides, the flags on the Scanned receipt, a reading taken for one line in its item sheet, the
+ * line only one reader found left out, and the total that the screen ends with.
  *
  * What this proves: the wiring of both readers into one compare, with the real device engine and
  * the real server route. It does not prove how well a real model reads.
@@ -116,21 +123,17 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   await page
     .getByTestId('scan-file-input')
     .setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: png });
-  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
-    timeout: 240_000,
-  });
-  await expect(page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
+  await expectScanned(page, 240_000);
+  await expect(scannedFooter(page)).toContainText(`receipt total £\u202f${TOTAL}`);
   expect(await scanCalls()).toHaveLength(0);
-  const names = await page
-    .getByLabel('Item name', { exact: true })
-    .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+  const names = (await scannedLines(page)).map((l) => l.name);
   expect(names).toHaveLength(ITEMS.length);
   for (const name of names) expect(name.trim()).not.toBe('');
   const second = escapeRegExp(names[1] ?? '');
   await setScan({ on: true, answer: serverAnswer(names), provider: 'anthropic', maxPhotos: 2 });
 
   // 2. The photos go to the server only after the words and a tap.
-  await page.getByRole('button', { name: 'Compare with the external LLM' }).click();
+  await page.getByRole('button', { name: /^Compare with the LLM/ }).click();
   const consent = page.getByTestId('compare-consent');
   await expect(consent).toBeVisible();
   await expect(consent.getByTestId('compare-privacy')).toContainText("Anthropic's Claude API");
@@ -167,35 +170,29 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   await expect(view.getByTestId('compare-footer')).toContainText('The difference is');
   await view.getByRole('button', { name: 'Use this result' }).click();
 
-  // 5. The review keeps the result and marks what is still open.
-  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
-  const count = page.getByTestId('compare-count');
-  await expect(count).toHaveAttribute('data-count', '1');
-  await expect(count).toContainText('differ on 1 line');
-  await expect(page.getByTestId('compare-ghost')).toContainText('Bagel');
-  await expect(page.getByTestId('scan-totals-bar')).toHaveAttribute('data-state', 'bad');
+  // 5. The Scanned receipt keeps the result and flags what is still open (board ScanItemsFlags).
+  await expectScanned(page);
+  const croissant = scannedRows(page).nth(1);
+  await expect(croissant).toContainText('OCR and LLM differ');
+  const bagel = page.locator('.ghost-line').filter({ hasText: 'Bagel' });
+  await expect(bagel).toContainText('Only the LLM found this');
+  await expect(page.getByRole('button', { name: 'Add an adjustment line' })).toBeVisible();
 
-  // 6. Switch the croissant back in place with one tap.
-  await page
-    .getByRole('button', { name: new RegExp(`^Readers differ: ${second}|^Checked: ${second}`) })
-    .click();
-  await page.getByRole('button', { name: 'Use the on-device OCR reading' }).click();
-  await expect(page.getByLabel('Price', { exact: true }).nth(1)).toHaveValue('2.75');
-  await expect(page.getByTestId('scan-totals-bar')).toHaveAttribute('data-state', 'ok');
+  // 6. Take the on-device OCR reading for the croissant, in its item sheet.
+  const sheet = await openScannedItem(page, names[1] ?? '');
+  const reads = sheet.getByRole('region', { name: 'What each reader found' });
+  await reads.getByRole('button', { name: 'Use what On-device OCR read' }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(croissant).toContainText('2.75');
 
-  // 7. Jump to the next mark (the bagel), and remove it.
-  await page.getByRole('button', { name: 'Check the next difference' }).click();
-  await expect(page.getByRole('button', { name: /Bagel/ })).toBeFocused();
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(count).toHaveAttribute('data-count', '0');
-  await expect(count).toContainText('checked every difference');
-  await expect(page.getByRole('button', { name: 'Check the next difference' })).toBeDisabled();
+  // 7. The bagel stays out: it is not added unless Add is tapped.
+  await expect(bagel).toBeVisible();
 
-  // 8. The review ends with the right total.
-  await expect(page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
-  await expect(page.locator('#scan-total-check')).toContainText('matches the lines');
-  const prices = await page
-    .getByLabel('Price', { exact: true })
-    .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+  // 8. The screen ends with the right total.
+  await expect(scannedFooter(page)).toHaveText(
+    `Items £\u202f${TOTAL} · receipt total £\u202f${TOTAL}`,
+  );
+  await expect(page.getByRole('button', { name: 'Add an adjustment line' })).toHaveCount(0);
+  const prices = (await scannedLines(page)).map((l) => l.price);
   expect(prices).toEqual(ITEMS.map(([, price]) => price));
 });

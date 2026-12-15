@@ -8,6 +8,14 @@ import {
   syncByReload,
   openScan,
 } from '../support/app.ts';
+import {
+  expectScanned,
+  receiptCard,
+  saveScanned,
+  scannedFooter,
+  scannedLines,
+  scannedRows,
+} from '../support/scanned.ts';
 import { PHONE, expect, test } from '../support/fixtures.ts';
 
 /*
@@ -132,27 +140,19 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   const p1 = await drawPhoto(a.page, PHOTO_1);
   const p2 = await drawPhoto(a.page, PHOTO_2);
   await a.page.getByTestId('scan-file-input').setInputFiles([file(1, p1), file(2, p2)]);
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
-    timeout: 400_000,
-  });
+  await expectScanned(a.page, 400_000);
   await expect(a.page.getByTestId('scan-merge-summary')).toHaveText(
     `2 photos, ${ITEMS.length} items`,
   );
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
-
-  // Every read line has a handle at the row start, and the narrow layout still fits.
-  const handles = a.page.getByRole('button', { name: 'Show where this line was read' });
-  await expect(handles).toHaveCount(ITEMS.length);
-  const size = await handles.first().boundingBox();
-  expect(size?.width ?? 0).toBeGreaterThanOrEqual(44);
-  expect(size?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await expect(scannedFooter(a.page)).toContainText(`receipt total £\u202f${TOTAL}`);
   expect(await a.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     PHONE.width,
   );
 
-  // The peek of the first line: a drawn crop, with the box where ARTICHOKES is on photo 1.
-  await handles.first().click();
-  const canvas = a.page.getByTestId('line-peek-canvas');
+  // The item sheet of the first line shows its cut-out: the box where ARTICHOKES is on photo 1.
+  await scannedRows(a.page).first().click();
+  const sheet = a.page.getByRole('dialog', { name: 'Item' });
+  const canvas = sheet.getByTestId('line-peek-canvas');
   await expect(canvas).toHaveAttribute('data-state', 'ready');
   await expect(canvas).toHaveAttribute('data-picture', '0');
   const ink = await inkOf(canvas);
@@ -172,15 +172,18 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await a.page.keyboard.press('Escape');
   await expect(canvas).toBeHidden();
 
-  // The viewer: the joined strips with the read lines outlined. A tap on a line goes to it.
-  await a.page.getByTestId('scan-viewer-open').click();
+  // The viewer: the joined strips with the read lines outlined. A tap on a line opens its item.
+  await a.page.getByRole('button', { name: /^Photos/ }).click();
   const viewer = a.page.getByTestId('receipt-viewer');
   await viewer.getByRole('button', { name: 'Joined', exact: true }).click();
   await expect(viewer).toHaveAttribute('data-mode', 'joined');
   await expect(viewer.getByTestId('receipt-viewer-line')).toHaveCount(ITEMS.length);
   await viewer.getByTestId('receipt-viewer-line').nth(4).click();
   await expect(viewer).toBeHidden();
-  await expect(a.page.getByLabel('Item name', { exact: true }).nth(4)).toBeFocused();
+  await expect(sheet.getByLabel('Item name')).toHaveValue(
+    (await scannedLines(a.page))[4]?.name ?? '',
+  );
+  await sheet.getByRole('button', { name: 'Done' }).click();
 
   // The defaults: keep the processed picture cut at the totals, not the originals.
   await expect(
@@ -190,15 +193,10 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await expect(
     a.page.getByRole('switch', { name: 'Keep the original photos too' }),
   ).not.toBeChecked();
-  await expect(a.page.getByTestId('scan-keep')).toContainText(
+  await expect(receiptCard(a.page)).toContainText(
     'uploaded and stored on the server with the expense',
   );
-  await a.page.getByLabel('Description').fill('Warehouse');
-  await a.page.getByRole('button', { name: 'Save and choose who had what' }).click();
-  await expect(a.page).toHaveURL(/\/assign$/);
-  await expect(a.page.getByRole('button', { name: 'Show where this line was read' })).toHaveCount(
-    ITEMS.length,
-  );
+  await saveScanned(a.page, 'Warehouse');
 
   // The server holds two processed strips, in order, and each line's position.
   await expect
@@ -231,9 +229,8 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
   await expenseRow(b.page, 'Warehouse').click();
-  // An open receipt opens on its assign screen: each placed row has a handle there.
-  await expect(b.page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
-  const first = b.page.getByRole('listitem').filter({ hasText: /artichokes/i });
+  // The expense: each placed row has a handle that peeks at the stored picture.
+  const first = b.page.getByTestId('receipt-item-peek-row').filter({ hasText: /artichokes/i });
   await first.getByRole('button', { name: 'Show where this line was read' }).click();
   const stored = b.page.getByTestId('line-peek-canvas');
   await expect(stored).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
@@ -243,8 +240,7 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   expect(storedInk.light).toBeGreaterThan(50);
   await b.page.keyboard.press('Escape');
   await expect(stored).toBeHidden();
-  // The expense itself: the rows peek too, and the joined pictures open from there.
-  await b.page.getByRole('link', { name: 'Back to expense' }).click();
+  // Every row peeks, and the joined pictures open from there.
   await expect(b.page.getByTestId('receipt-item-peek-row')).toHaveCount(ITEMS.length);
   await expect(b.page.getByTestId('receipt-pictures-open')).toBeVisible();
 });

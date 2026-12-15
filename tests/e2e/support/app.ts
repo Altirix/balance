@@ -302,8 +302,9 @@ export interface HandLine {
 }
 
 /**
- * Saves an itemised receipt the way a person types one in (D50): Add expense, Scan receipt, Enter
- * the items by hand. Ends on the Assign items screen, with no line assigned yet.
+ * Types an itemised receipt in the way a person does (D50): Add expense, Scan receipt, Enter the
+ * items by hand, each item in its sheet on Scanned receipt, then Use these items. Ends on Add
+ * expense with the description and payer set and the split on Items, not saved yet.
  */
 export async function enterReceiptByHand(
   page: Page,
@@ -315,35 +316,30 @@ export async function enterReceiptByHand(
   await clickAddExpense(page);
   await page.getByRole('link', { name: 'Scan receipt' }).click();
   await page.getByRole('button', { name: 'Enter the items by hand' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Scanned receipt' })).toBeVisible();
   for (const [i, line] of lines.entries()) {
-    if (i > 0) await page.getByRole('button', { name: 'Add line' }).click();
-    await page.getByLabel('Item name', { exact: true }).last().fill(line.name);
-    await page.getByLabel('Price', { exact: true }).last().fill(line.price);
+    if (i > 0) await page.getByRole('button', { name: 'Add item' }).click();
+    await typeItemInSheet(page, line);
   }
+  await page.getByRole('button', { name: 'Use these items' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
   await page.getByLabel('Description').fill(title);
   await page.getByLabel('Paid by', { exact: true }).selectOption({ label: paidBy });
-  await page.getByRole('button', { name: 'Save and choose who had what' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
+}
+
+/** The open item sheet (board ScanItemsSheet): its name and total, then closed. */
+export async function typeItemInSheet(page: Page, line: HandLine): Promise<void> {
+  const sheet = page.getByRole('dialog', { name: 'Item' });
+  await sheet.getByLabel('Item name').fill(line.name);
+  await sheet.getByRole('textbox', { name: 'Total' }).fill(line.price);
+  await sheet.getByRole('button', { name: 'Done' }).click();
 }
 
 /**
- * From Assign items (after `enterReceiptByHand`), opens the expense editor and, from the Items tab
- * of its split card, Assign items over the form (board ScanManual).
+ * After `enterReceiptByHand`: Assign items over the form, from the Items tab of its split card
+ * (board ScanManual).
  */
-export async function openSplitOf(page: Page, title: string): Promise<void> {
-  await page.getByRole('link', { name: 'Back to expense' }).click();
-  const edit = page.getByRole('link', { name: 'Edit expense' });
-  // Back can land elsewhere while the new expense is still loading; then go by the list.
-  const shown = await edit.waitFor({ timeout: 5000 }).then(
-    () => true,
-    () => false,
-  );
-  if (!shown) {
-    await openTab(page, 'Expenses');
-    await expenseRow(page, title).click();
-  }
-  await edit.click();
+export async function openSplitOf(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Open items' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
 }

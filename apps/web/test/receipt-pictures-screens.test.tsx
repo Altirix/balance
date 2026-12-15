@@ -11,17 +11,25 @@ import { uploadAttachment } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
 import { prepareImage } from '../src/features/attachments/image';
 import { cutStrip } from '../src/features/scan/keep-pictures-canvas';
-import { reviewFromScan } from '../src/features/scan/review';
 import type { KeepSummary } from '../src/features/scan/save';
 import { runOnePhoto, type StitchOutcome, runStitch } from '../src/features/scan/stitch/run';
 import type { PreparedPhoto } from '../src/features/scan/stitch/read-page';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { LinePeek, PEEK_HOLD_MS, type PeekTarget } from '../src/screens/receipt-pictures/LinePeek';
-import { KeepChoices } from '../src/screens/scan/ReviewSections';
+import { KeepNotices } from '../src/screens/scan/ScanNotices';
 import { fakePrepared } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
+import { backToScanned, useItems } from './scanned-support';
+import {
+  closeItem,
+  itemSheet,
+  openItem,
+  saveScanned,
+  saveScannedAsItems,
+  sc,
+} from './scanned-support';
 import { gbpDraft } from './scan-support';
 
 /*
@@ -130,11 +138,9 @@ const photo = (name: string) => new File([name], name, { type: 'image/jpeg' });
 async function openReview() {
   const router = renderAt('/group/scan');
   await userEvent.upload(await screen.findByTestId('scan-file-input'), photo('a.jpg'));
-  await screen.findByRole('heading', { name: r.heading });
+  await screen.findByRole('heading', { name: en.scan.scanned.title });
   return router;
 }
-
-const handles = () => screen.queryAllByRole('button', { name: p.peek.handle });
 
 describe('the peek handle of a line', () => {
   const target: PeekTarget = {
@@ -215,30 +221,35 @@ describe('the peek handle of a line', () => {
   });
 });
 
-describe('the review with the pictures of a device reading', () => {
-  it('shows a handle only on lines with a position, at the row start, never on the inputs', async () => {
+/** The cut-out at the top of the open item sheet, or null. */
+const sheetPeek = () => itemSheet().queryByRole('figure', { name: en.sheets.item.peek });
+
+describe('the Scanned receipt with the pictures of a device reading', () => {
+  it('shows the cut-out of a line in its item sheet, only for a line with a position', async () => {
     placedRead([TEA, null]);
     await openReview();
-    expect(handles()).toHaveLength(1);
-    const row = handles()[0]?.closest('li') as HTMLElement;
-    expect(within(row).getByLabelText(en.common.itemName, { selector: 'input' })).toHaveValue(
-      'Tea',
+    const user = userEvent.setup();
+    await openItem('Tea', user);
+    expect(within(sheetPeek() as HTMLElement).getByTestId('line-peek-canvas')).toHaveAttribute(
+      'data-picture',
+      '0',
     );
-    expect(row.querySelector('.scan-line__main')?.firstElementChild).toHaveClass('line-peek');
-    await userEvent.click(handles()[0] as HTMLElement);
-    expect(screen.getByTestId('line-peek-canvas')).toHaveAttribute('data-picture', '0');
+    await closeItem(user);
+    await openItem('Cake', user);
+    expect(sheetPeek()).toBeNull();
   });
 
-  it('shows no handle for a reading with no positions', async () => {
+  it('shows no cut-out for a reading with no positions', async () => {
     placedRead([null, null]);
     await openReview();
-    expect(handles()).toHaveLength(0);
+    await openItem('Tea');
+    expect(sheetPeek()).toBeNull();
   });
 
   it('opens the viewer, switches views, and a tap on a line goes to it in the list', async () => {
     placedRead([TEA, CAKE]);
     await openReview();
-    await userEvent.click(screen.getByRole('button', { name: p.viewer.open }));
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${sc.photo}`) }));
     const viewer = screen.getByRole('dialog', { name: p.viewer.title });
     expect(within(viewer).getByRole('button', { name: p.viewer.processed })).toHaveAttribute(
       'aria-pressed',
@@ -254,15 +265,15 @@ describe('the review with the pictures of a device reading', () => {
     await userEvent.click(
       within(viewer).getByRole('button', { name: p.viewer.lineButton('Cake') }),
     );
-    expect(screen.queryByRole('dialog')).toBeNull();
-    const names = screen.getAllByLabelText(en.common.itemName, { selector: 'input' });
-    await waitFor(() => expect(names[1]).toHaveFocus());
+    // The line opens in its item sheet.
+    expect(screen.queryByRole('dialog', { name: p.viewer.title })).toBeNull();
+    expect(itemSheet().getByRole('textbox', { name: en.sheets.item.name })).toHaveValue('Cake');
   });
 
   it('closes the viewer with Escape and moves between photos with the keys', async () => {
     placedRead([TEA, CAKE]);
     await openReview();
-    await userEvent.click(screen.getByRole('button', { name: p.viewer.open }));
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${sc.photo}`) }));
     const viewer = screen.getByRole('dialog', { name: p.viewer.title });
     expect(within(viewer).getByText(p.viewer.counter(1, 1))).toBeVisible();
     await userEvent.click(within(viewer).getByRole('button', { name: p.viewer.original }));
@@ -276,7 +287,7 @@ describe('the review with the pictures of a device reading', () => {
     await openReview();
     const keep = screen.getByRole('switch', { name: r.keepPhoto });
     expect(keep).toBeChecked();
-    expect(screen.getByTestId('scan-keep')).toHaveTextContent(p.keep.pictureHint);
+    expect(screen.getByText(p.keep.pictureHint)).toBeVisible();
     expect(screen.getByRole('switch', { name: p.keep.whole })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: p.keep.originals })).not.toBeChecked();
     // One choice: no second "keep" switch of its own.
@@ -290,12 +301,20 @@ describe('the review with the pictures of a device reading', () => {
     expect(screen.getByRole('switch', { name: p.keep.originals })).not.toBeChecked();
   });
 
-  it('saves the processed picture cut to the totals, and the assign screen and the expense peek at it', async () => {
+  it('saves the processed picture cut to the totals, and Assign items and the expense peek at it', async () => {
     placedRead([TEA, CAKE]);
     const router = await openReview();
-    await userEvent.type(screen.getByLabelText(en.common.description), 'Shop');
-    await userEvent.click(screen.getByRole('button', { name: r.save }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
+    const user = userEvent.setup();
+    // Assign items of the form: the item sheet shows where the line was read.
+    await useItems(user);
+    await user.click(await screen.findByRole('button', { name: new RegExp(en.sheets.items.open) }));
+    await user.click(await screen.findByRole('button', { name: en.sheets.items.editName('Tea') }));
+    expect(sheetPeek()).not.toBeNull();
+    await closeItem(user);
+    await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
+    await backToScanned(user);
+    await saveScannedAsItems('Shop', user);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     expect(cut).toHaveBeenCalledTimes(1);
     const range = cut.mock.calls[0]?.[1];
     expect(range?.y1).toBeLessThan(0.62);
@@ -305,10 +324,6 @@ describe('the review with the pictures of a device reading', () => {
     const id = payload.split.inputs.receipt_pictures?.[0]?.attachment_id;
     expect(id).toBeDefined();
     expect((await getDb().attachments.get(id as string))?.owner_id).toBe(event?.entity_id);
-    // The assign screen: a handle on each placed row (a long press there opens the weights).
-    await waitFor(() => expect(handles()).toHaveLength(2));
-    await userEvent.click(handles()[0] as HTMLElement);
-    expect(screen.getByTestId('line-peek-canvas')).toHaveAttribute('data-picture', '0');
     // The saved expense: holding the row itself peeks, and the handle stays for the keyboard.
     await act(() => router.navigate(`/expenses/${event?.entity_id}`));
     const rows = await screen.findAllByTestId('receipt-item-peek-row');
@@ -347,23 +362,20 @@ describe('the review with the pictures of a device reading', () => {
       photo('c.jpg'),
       photo('d.jpg'),
     ]);
-    await screen.findByRole('heading', { name: r.heading });
+    await screen.findByRole('heading', { name: en.scan.scanned.title });
     // No totals: the whole receipt is kept, and the screen says so.
     expect(screen.getByText(p.keep.wholeNoTotals)).toBeVisible();
     expect(screen.queryByTestId('scan-keep-too-many')).toBeNull();
     await userEvent.click(screen.getByRole('switch', { name: p.keep.originals }));
     expect(screen.getByTestId('scan-keep-too-many')).toHaveTextContent(p.keep.tooMany(8, 5));
-    await userEvent.type(screen.getByLabelText(en.common.description), 'Shop');
-    await userEvent.click(screen.getByRole('button', { name: r.save }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
+    await saveScanned('Shop');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     expect(await getDb().attachments.count()).toBe(0);
     expect(cut).not.toHaveBeenCalled();
   });
 });
 
-describe('what the review says it keeps', () => {
-  const state = () =>
-    reviewFromScan(gbpDraft(), [], { date: '2026-01-01', payerId: 'm1', currency: 'GBP' });
+describe('what the Scanned receipt says it keeps', () => {
   const summary = (over: Partial<KeepSummary>): KeepSummary => ({
     strips: 1,
     needed: 1,
@@ -374,13 +386,11 @@ describe('what the review says it keeps', () => {
     cropped: true,
     ...over,
   });
-  const show = (keep: KeepSummary) =>
-    render(<KeepChoices state={state()} hasStrips keep={keep} originals={0} onChange={() => {}} />);
+  const show = (keep: KeepSummary) => render(<KeepNotices keep={keep} />);
 
   it('says how many of how many pictures are kept when the receipt is too long', () => {
     show(summary({ strips: 5, needed: 7, allStrips: 9, keptStrips: 7 }));
     expect(screen.getByTestId('scan-keep-partial')).toHaveTextContent(p.keep.partial(5, 7));
-    expect(screen.getByRole('status')).toHaveTextContent(/no peek/);
     expect(screen.getByTestId('scan-keep-joined')).toHaveTextContent(p.keep.joined);
   });
 

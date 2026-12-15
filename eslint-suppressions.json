@@ -164,16 +164,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/scan/ReviewSections.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/scan/ReviewView.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/scan/ScanReceipt.tsx": {
     "max-lines-per-function": {
       "count": 1
