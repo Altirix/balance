@@ -1817,6 +1817,83 @@
       ]
     },
     {
+      "id": "scan-assign",
+      "route": "/group/scan",
+      "state": "Assign items from the scan form: Latte to you, Croissant ×3 to you and Ben",
+      "boards": {
+        "light": "ScanItemsAssign",
+        "dark": "ScanItemsAssignDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "Assign items" },
+        { "role": "button", "name": "/^Croissant, .*Ana, Ben/" },
+        { "role": "button", "name": "Done" }
+      ]
+    },
+    {
+      "id": "scan-who",
+      "route": "/group/scan",
+      "state": "Croissant's item sheet scrolled to Who had it: Ana and Ben, − n + each",
+      "boards": {
+        "light": "ScanItemsWho",
+        "dark": "ScanItemsWhoDark"
+      },
+      "elements": [
+        { "role": "region", "name": "Who had it" },
+        { "role": "button", "name": "One more for Ben" },
+        { "role": "button", "name": "Add a person" }
+      ]
+    },
+    {
+      "id": "scan-who-add",
+      "route": "/group/scan",
+      "state": "Club Sandwich, nobody yet: Add a person tapped, a chip per person",
+      "boards": {
+        "light": "ScanItemsWhoAdd",
+        "dark": "ScanItemsWhoAddDark"
+      },
+      "elements": [
+        { "role": "group", "name": "Add a person" },
+        { "role": "button", "name": "Add Ben to this item" }
+      ]
+    },
+    {
+      "id": "scan-who-preset",
+      "route": "/group/scan",
+      "state": "Club Sandwich shared by a preset: everyone has − n +, the preset named on the label",
+      "boards": {
+        "light": "ScanItemsPreset",
+        "dark": "ScanItemsPresetDark"
+      },
+      "elements": [
+        { "role": "button", "name": "/^Preset: /" },
+        { "role": "button", "name": "One more for Ana" }
+      ]
+    },
+    {
+      "id": "scan-who-big",
+      "route": "/group/scan",
+      "state": "A bigger group: Add a person shows three chips and All N members…",
+      "boards": {
+        "light": "ScanItemsBigAdd",
+        "dark": "ScanItemsBigAddDark"
+      },
+      "elements": [{ "role": "button", "name": "/^All \\d+ members/" }]
+    },
+    {
+      "id": "scan-who-big-sheet",
+      "route": "/group/scan",
+      "state": "All N members… opened: everyone who did not have the item, worded for the item",
+      "boards": {
+        "light": "ScanItemsBigSheet",
+        "dark": "ScanItemsBigSheetDark"
+      },
+      "elements": [
+        { "role": "dialog", "name": "Who had it" },
+        { "role": "checkbox", "name": "/^Everyone not on this item/" }
+      ]
+    },
+    {
       "id": "pay",
       "route": "/group/pay",
       "boards": {

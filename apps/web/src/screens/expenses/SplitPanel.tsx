@@ -196,7 +196,7 @@ function tabIdOf(
  * The Preset ▾ menu, anchored under the pill over the split rows, which stay in place. Escape or a
  * tap outside closes it and gives focus back to the pill.
  */
-function PresetDropdown(props: {
+export function PresetDropdown(props: {
   pillRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   children: ReactNode;

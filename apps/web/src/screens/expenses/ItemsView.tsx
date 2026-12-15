@@ -1,5 +1,6 @@
-import { AddRow } from '../../components/Card';
+import { AddRow, Card } from '../../components/Card';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
+import type { PresetRecord } from '@balance/core';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
@@ -13,6 +14,8 @@ import {
   feeAmounts,
   taxLines,
 } from '../../features/expenses/item-extras';
+import { itemNumbers } from '../../features/expenses/item-numbers';
+import { toggleAssignee } from '../../features/expenses/item-people';
 import { itemsGap, type ItemsGap } from '../../features/expenses/items-card';
 import type { MemberOption } from '../../features/expenses/members';
 import { parseAmountText, type AmountError } from '../../features/expenses/money-input';
@@ -34,6 +37,7 @@ import {
 } from './ItemsExtras';
 import type { StoredSource } from '../receipt-pictures/StoredPictures';
 import { ItemSheet } from './ItemSheet';
+import { WhoHadIt } from './WhoHadIt';
 import { amountMessage, itemNameMessage } from './messages';
 import '../../styles/items-view.css';
 
@@ -56,6 +60,8 @@ interface ItemsViewProps {
   peekOf?: (line: ItemLineDraft) => ReactNode;
   /** Where kept receipt pictures load from, for the places of a saved expense's lines. */
   stored?: Omit<StoredSource, 'pictures'>;
+  /** The group's presets, to share one item as a preset splits. */
+  presets: readonly PresetRecord[];
 }
 
 /**
@@ -75,8 +81,7 @@ export default function ItemsView(props: ItemsViewProps) {
     currency,
     props.onChange,
   );
-  const chosen = members.find((m) => m.id === chosenId);
-  const isMe = chosenId === props.meId;
+  const chosen = chosenId === props.meId ? undefined : members.find((m) => m.id === chosenId);
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? '?';
   const setLines = (lines: ItemLineDraft[]) => props.onChange({ ...items, lines });
   const patchLine = (id: string, patch: Partial<ItemLineDraft>) =>
@@ -89,7 +94,7 @@ export default function ItemsView(props: ItemsViewProps) {
 
   const { mine, receiptSum } = useSums(items, evaluation, chosenId, currency);
   const gap = itemsGap(total, receiptSum);
-  const whose = isMe || chosen === undefined ? c.yours : c.theirs(chosen.name);
+  const whose = chosen === undefined ? c.yours : c.theirs(chosen.name);
 
   return (
     <section aria-labelledby="screen-title" className="items-view">
@@ -106,42 +111,37 @@ export default function ItemsView(props: ItemsViewProps) {
         chosenId={chosenId}
         onChoose={setChosenId}
       />
-      <WhoseHead
-        whose={whose}
-        sum={receiptSum}
-        over={gap.kind === 'over'}
-        total={total}
-        currency={currency}
+      <Card
+        id="items-view-whose"
+        title={whose}
+        action={<ItemsSum sum={receiptSum} gap={gap} total={total} currency={currency} />}
+      >
+        <ul aria-labelledby="items-view-whose" className="split-card__rows">
+          <ItemRows
+            items={items}
+            evaluation={evaluation}
+            chosenId={chosenId}
+            currency={currency}
+            nameOf={nameOf}
+            tones={props.tones}
+            onEdit={(id) => setOpen({ line: id, isNew: false })}
+            onToggle={(id) => {
+              setOpenState(null);
+              props.onChange(toggled(tidy(items), id, chosenId, members));
+            }}
+          />
+          <li>
+            <AddRow label={c.add} disabled={atLimit} onClick={add} />
+          </li>
+        </ul>
+      </Card>
+      <ChargesCard
+        {...props}
+        open={extra}
+        onOpen={(key, from) => setOpen(key === null ? null : { extra: key }, from)}
+        onPick={pick}
+        onMenu={() => setOpen(null)}
       />
-      <ul aria-labelledby="items-view-whose" className="items-view__lines">
-        <ItemRows
-          items={items}
-          evaluation={evaluation}
-          chosenId={chosenId}
-          currency={currency}
-          nameOf={nameOf}
-          tones={props.tones}
-          onEdit={(id) => setOpen({ line: id, isNew: false })}
-          onToggle={(id) => {
-            setOpenState(null);
-            props.onChange(toggled(tidy(items), id, chosenId, members));
-          }}
-        />
-        <ExtraRows
-          items={items}
-          currency={currency}
-          members={members}
-          meId={props.meId}
-          tones={props.tones}
-          open={extra}
-          onOpen={(key, from) => setOpen(key === null ? null : { extra: key }, from)}
-          onChange={props.onChange}
-        />
-      </ul>
-      <div className="items-view__adds">
-        <AddRow label={c.add} disabled={atLimit} onClick={add} />
-        <AddExtra items={items} currency={currency} onPick={pick} onMenu={() => setOpen(null)} />
-      </div>
       {atLimit ? (
         <p className="field__hint" role="status">
           {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
@@ -170,6 +170,17 @@ export default function ItemsView(props: ItemsViewProps) {
           taxGroups={items.taxGroups ?? []}
           peek={props.peekOf?.(openLine)}
           places={props.peekOf === undefined ? storedPlaces(props, openLine) : undefined}
+          who={
+            <WhoHadIt
+              id="item-who-title"
+              line={openLine}
+              quantity={itemNumbers(openLine, currency).quantity}
+              members={members}
+              tones={props.tones}
+              presets={props.presets}
+              onPatch={(patch) => patchLine(openLine.id, patch)}
+            />
+          }
           onPatch={(patch) => patchLine(openLine.id, patch)}
           onDelete={() => {
             setOpenState(null);
@@ -179,6 +190,41 @@ export default function ItemsView(props: ItemsViewProps) {
         />
       )}
     </section>
+  );
+}
+
+/** The Charges card: tax, tip, fees and discount, and "Add tax, tip or charge" (ScanItemsAssign). */
+function ChargesCard(
+  props: ItemsViewProps & {
+    open: ExtraKey | null;
+    onOpen: (key: ExtraKey | null, from?: ItemsDraft) => void;
+    onPick: (kind: ExtraKind) => void;
+    onMenu: () => void;
+  },
+) {
+  return (
+    <Card id="items-view-charges" title={t.sheets.items.charges}>
+      <ul aria-labelledby="items-view-charges" className="split-card__rows">
+        <ExtraRows
+          items={props.items}
+          currency={props.currency}
+          members={props.members}
+          meId={props.meId}
+          tones={props.tones}
+          open={props.open}
+          onOpen={props.onOpen}
+          onChange={props.onChange}
+        />
+        <li>
+          <AddExtra
+            items={props.items}
+            currency={props.currency}
+            onPick={props.onPick}
+            onMenu={props.onMenu}
+          />
+        </li>
+      </ul>
+    </Card>
   );
 }
 
@@ -307,33 +353,21 @@ function withoutEmptyExtras(
   return fees.length === (next.fees ?? []).length ? next : { ...next, fees };
 }
 
-/** "Your items" and "Items €19.30 of €38.00"; the items total is red when over (board ScanManualEdit). */
-function WhoseHead(props: {
-  whose: string;
-  sum: number;
-  over: boolean;
-  total: number | null;
-  currency: string;
-}) {
+/** The figure on the items' label: what the items add up to, and "of £30.00" to a typed amount. */
+function ItemsSum(props: { sum: number; gap: ItemsGap; total: number | null; currency: string }) {
   const c = t.sheets.items;
   return (
-    <div className="items-view__head">
-      <h2 id="items-view-whose" className="items-view__whose">
-        {props.whose}
-      </h2>
-      <p className="items-view__sum">
-        {c.itemsOf}{' '}
-        <strong className={props.over ? 'items-view__over' : undefined}>
-          {formatAmount(props.sum, props.currency)}
-        </strong>
-        {props.total === null ? null : (
-          <>
-            {' '}
-            {c.of} {formatAmount(Math.abs(props.total), props.currency)}
-          </>
-        )}
-      </p>
-    </div>
+    <p className="items-view__sum">
+      <span className={props.gap.kind === 'over' ? 'items-view__over' : undefined}>
+        {formatAmount(props.sum, props.currency)}
+      </span>
+      {props.total === null ? null : (
+        <>
+          {' '}
+          {c.of} {formatAmount(Math.abs(props.total), props.currency)}
+        </>
+      )}
+    </p>
   );
 }
 
@@ -380,26 +414,6 @@ function GapText({ gap, currency }: { gap: ItemsGap; currency: string }) {
       <span className="items-view__gap">{formatAmount(gap.gap, currency)}</span>
     </>
   );
-}
-
-/**
- * Give a line to a member or take it back. Weights of a saved receipt stay with their members; a
- * member who leaves the line loses theirs. Assignees stay in group order.
- */
-function toggleAssignee(
-  line: ItemLineDraft,
-  memberId: string,
-  order: readonly string[],
-): Partial<ItemLineDraft> {
-  const has = line.assignees.includes(memberId);
-  const weights = { ...line.weights };
-  if (has) delete weights[memberId];
-  return {
-    assignees: has
-      ? line.assignees.filter((a) => a !== memberId)
-      : order.filter((id) => id === memberId || line.assignees.includes(id)),
-    weights,
-  };
 }
 
 type LineErrors = SplitEvaluation['itemErrors']['lines'][string];
@@ -453,6 +467,9 @@ function ItemLine(props: {
           onClick={props.onEdit}
         >
           {line.name}
+          {(line.quantity ?? 1) > 1 ? (
+            <span className="items-view__qty"> ×{line.quantity}</span>
+          ) : null}
         </button>
         <span className="items-view__avatars" aria-hidden="true">
           {line.assignees.map((id) => (

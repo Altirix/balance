@@ -39,6 +39,8 @@ interface ItemSheetProps {
   reads?: ReactNode;
   /** Rows at the end of the Details card: "Combine with…" on a scanned receipt. */
   combine?: ReactNode;
+  /** The "Who had it" card under the details, in Assign items (board ScanItemsWho). */
+  who?: ReactNode;
   returnRef?: RefObject<HTMLElement | null>;
   onPatch: (patch: Partial<ItemLineDraft>) => void;
   onDelete: () => void;
@@ -157,6 +159,7 @@ export function ItemSheet(props: ItemSheetProps) {
           {props.combine}
         </Rows>
       </Card>
+      {props.who}
       <button type="button" className="card-button card-button--danger" onClick={props.onDelete}>
         <TrashIcon className="icon" />
         {s.delete}
@@ -210,29 +213,52 @@ function QuantityRow({ quantity, onChange }: { quantity: number; onChange: (q: n
   const s = t.sheets.item;
   return (
     <Row label={s.quantity}>
-      <span className="item-sheet__stepper">
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={s.less}
-          disabled={quantity <= 1}
-          onClick={() => onChange(quantity - 1)}
-        >
-          −
-        </button>
-        <output className="item-sheet__count" aria-label={s.quantity}>
-          {quantity}
-        </output>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={s.more}
-          disabled={quantity >= MAX_QUANTITY}
-          onClick={() => onChange(quantity + 1)}
-        >
-          <PlusIcon className="icon" />
-        </button>
-      </span>
+      <CountStepper
+        count={quantity}
+        label={s.quantity}
+        lessLabel={s.less}
+        moreLabel={s.more}
+        min={1}
+        onChange={onChange}
+      />
     </Row>
+  );
+}
+
+/** − n + of the item sheet: the quantity, and how many of it a person had (Who had it). */
+export function CountStepper(props: {
+  count: number;
+  label: string;
+  lessLabel: string;
+  moreLabel: string;
+  /** The lowest count − goes to: 1 for a quantity, 0 (off the item) for a person. */
+  min: number;
+  onChange: (count: number) => void;
+}) {
+  const { count } = props;
+  return (
+    <span className="item-sheet__stepper">
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={props.lessLabel}
+        disabled={count <= props.min}
+        onClick={() => props.onChange(count - 1)}
+      >
+        −
+      </button>
+      <output className="item-sheet__count" aria-label={props.label}>
+        {count}
+      </output>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={props.moreLabel}
+        disabled={count >= MAX_QUANTITY}
+        onClick={() => props.onChange(count + 1)}
+      >
+        <PlusIcon className="icon" />
+      </button>
+    </span>
   );
 }
