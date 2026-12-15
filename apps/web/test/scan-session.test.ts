@@ -1,7 +1,7 @@
 import { emptyState } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { saveReviewDraft } from '../src/features/scan/draft-slot';
-import { loadReviewDraft } from '../src/features/scan/draft-store';
+import { loadReviewDraft, loadScanForm } from '../src/features/scan/draft-store';
 import { emptyReview } from '../src/features/scan/review';
 import { runScan, type ScanLimits } from '../src/features/scan/run';
 import { ScanSession, type ScanEnv } from '../src/features/scan/session';
@@ -104,5 +104,20 @@ describe('scan session', () => {
     session.byHand();
     session.consent(false);
     expect(session.get().phase.kind).toBe('review');
+  });
+
+  it('holds the expense draft of the reading, keeps its edits and rebuilds it on a new reading', () => {
+    const session = new ScanSession(envOf());
+    expect(session.get().form).toBeNull();
+    session.byHand();
+    expect(session.get().form?.draft.split.method).toBe('item');
+    session.editDraft((d) => ({ ...d, title: 'Market' }));
+    expect(loadScanForm(GROUP)?.draft.title).toBe('Market');
+    expect(new ScanSession(envOf()).get().form?.draft.title).toBe('Market');
+    session.edit((r) => ({ ...r, title: 'Lunch' }));
+    expect(session.get().form?.draft.title).toBe('Lunch');
+    session.startOver();
+    expect(session.get().form).toBeNull();
+    expect(loadScanForm(GROUP)).toBeNull();
   });
 });

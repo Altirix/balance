@@ -1,4 +1,5 @@
 import { SCAN_DRAFT_STORAGE_PREFIX, SCAN_DRAFT_VERSION } from './constants';
+import type { ScanHandOff } from './hand-off';
 import type { ReviewState } from './review';
 
 /*
@@ -18,10 +19,17 @@ function storage(): Storage | null {
   }
 }
 
-/** Keeps the review of a group. Storage that is full or blocked is ignored. */
-export function saveReviewDraft(groupId: string, state: ReviewState): void {
+/**
+ * Keeps the review of a group, and the expense form's draft made from it when there is one.
+ * Storage that is full or blocked is ignored.
+ */
+export function saveReviewDraft(
+  groupId: string,
+  state: ReviewState,
+  form: ScanHandOff | null = null,
+): void {
   try {
-    storage()?.setItem(keyOf(groupId), JSON.stringify({ v: SCAN_DRAFT_VERSION, state }));
+    storage()?.setItem(keyOf(groupId), JSON.stringify({ v: SCAN_DRAFT_VERSION, state, form }));
   } catch {
     // The review still works in memory.
   }
