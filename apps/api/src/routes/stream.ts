@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import { groupAuth, type GroupAuthEnv } from '../auth/group-auth';
 import type { RateBudget } from '../config';
 import type { Database } from '../db/client';
 import {
@@ -57,7 +57,6 @@ export function streamRoutes(
 
   routes.get(STREAM_PATH, (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const ipKey = clientIpKey(c, options.trustedProxyHops);
     const budget = opens.take(ipKey);
     if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);

@@ -7,35 +7,21 @@ import {
   PullQuery,
   PushRequest,
 } from '@balance/schema';
-import {
-  groupAuth,
-  groupDeleted,
-  pinRequired,
-  unauthorized,
-  type GroupAuthEnv,
-} from '../auth/group-auth';
-import { AccountRequiredError } from '../db/member-access';
-import { accountRequired } from '../auth/account-auth';
+import { groupAuth, groupDeleted, type GroupAuthEnv } from '../auth/group-auth';
 import type { Database } from '../db/client';
 import {
   ABORTED_REASON,
   appendEvents,
   commitEventUnits,
-  CommitWorkRefusedError,
   GroupNotFoundError,
-  ReceiptWorkRefusedError,
   readEvents,
   toStoredEventJson,
 } from '../db/event-store';
-import {
-  CredentialsChangedError,
-  GrantRevokedError,
-  GroupDeletedError,
-} from '../db/group-security';
+import {} from '../db/group-security';
 import { DEMO_REFUSED_REASON, demoRefusesEvent } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import { parseJsonBody, toIssues } from '../http/request';
-import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
+import { type InstanceGuard } from '../security/instance';
 import { tooManyRequests, type RateLimits } from '../security/rate-limit';
 import { QuotaExceededError, quotaResponse, type GroupQuota } from '../security/quota';
 import type { RateQuoteDirectory } from '../sync/rate-check';
@@ -176,25 +162,6 @@ async function readPushEvents(
   return checked.events;
 }
 
-/** The answer for an error of `appendEvents` that has one, else null. */
-function appendErrorResponse(c: Context, err: unknown): Response | null {
-  if (err instanceof CommitWorkRefusedError) return tooManyRequests(c, err.retryAfterSeconds);
-  if (err instanceof ReceiptWorkRefusedError) return tooManyRequests(c, err.retryAfterSeconds);
-  if (err instanceof QuotaExceededError) return quotaResponse(c, err);
-  if (err instanceof InstanceFullError) return instanceFullResponse(c);
-  // The group was deleted after auth (D27, O3): only a purge removes a group row.
-  if (err instanceof GroupDeletedError || err instanceof GroupNotFoundError) {
-    return groupDeleted(c);
-  }
-  // The link was rotated after auth: the token no longer opens the group.
-  if (err instanceof CredentialsChangedError) return unauthorized(c);
-  // A PIN change after auth revoked the grant of the request.
-  if (err instanceof GrantRevokedError) return pinRequired(c);
-  // The push writes as a member linked to an account, without its session (D52).
-  if (err instanceof AccountRequiredError) return accountRequired(c);
-  return null;
-}
-
 /** Units of the commits that were repeats of stored ones: they did no work. */
 function repeatedCommitUnits(
   results: readonly { status: string }[],
@@ -234,7 +201,6 @@ export function eventRoutes(
 
   routes.post(EVENTS_PATH, limits.push, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const events = await readPushEvents(c, group);
     if (events instanceof Response) return events;
     // Import commits apply every staged event of their batch (M4 review, T1). Their work is charged
@@ -250,26 +216,19 @@ export function eventRoutes(
       if (!paid.allowed) return tooManyRequests(c, paid.retryAfterSeconds);
     }
     const { tokenHash, grantHash, accountSessionHash } = c.get('credentials');
-    let outcome;
-    try {
-      // The credentials are checked again under the group row lock: the body may arrive after a
-      // rotation or a PIN change that cut them off (PIN review, R2).
-      outcome = await appendEvents(db, group.id, events, {
-        loader,
-        quota: group.demo ? (options.demoQuota ?? quota) : quota,
-        instance: options.instance,
-        refusedCommits: options.refusedCommits,
-        rateQuotes: options.rateQuotes,
-        maxRateLookups: options.maxRateLookups,
-        caller: { kind: 'client', credentials: { tokenHash, grantHash }, accountSessionHash },
-        commitWork: (units) => limits.takeCommitWork(c, group.id, units),
-        receiptWork: (units) => limits.takeReceiptWork(c, group.id, units),
-      });
-    } catch (err) {
-      const answer = appendErrorResponse(c, err);
-      if (answer !== null) return answer;
-      throw err;
-    }
+    // The credentials are checked again under the group row lock: the body may arrive after a
+    // rotation or a PIN change that cut them off (PIN review, R2).
+    const outcome = await appendEvents(db, group.id, events, {
+      loader,
+      quota: group.demo ? (options.demoQuota ?? quota) : quota,
+      instance: options.instance,
+      refusedCommits: options.refusedCommits,
+      rateQuotes: options.rateQuotes,
+      maxRateLookups: options.maxRateLookups,
+      caller: { kind: 'client', credentials: { tokenHash, grantHash }, accountSessionHash },
+      commitWork: (units) => limits.takeCommitWork(c, group.id, units),
+      receiptWork: (units) => limits.takeReceiptWork(c, group.id, units),
+    });
     // A repeat of a stored commit did no work: give its units back.
     const repeated = repeatedCommitUnits(outcome.results, events);
     if (repeated > 0) limits.refundCommitWork(c, group.id, repeated);
@@ -283,7 +242,6 @@ export function eventRoutes(
 
   routes.get(EVENTS_PATH, limits.pull, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const query = PullQuery.safeParse(c.req.query());
     if (!query.success) {
       const body = errorBody('invalid_request', 'Query is invalid.', toIssues(query.error));

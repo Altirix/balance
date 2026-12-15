@@ -1,15 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod/mini';
-import { GroupToken, MEMBER_LINKED_CODE } from '@balance/schema';
+import { GroupToken } from '@balance/schema';
 import { readSessionHash, sessionInvalid } from '../auth/account-auth';
-import {
-  groupDeleted,
-  groupAuth,
-  pinRequired,
-  unauthorized,
-  type GroupAuthEnv,
-} from '../auth/group-auth';
+import { groupAuth, type GroupAuthEnv } from '../auth/group-auth';
 import { findSession } from '../db/accounts';
 import type { Database, Transaction } from '../db/client';
 import {
@@ -33,15 +27,9 @@ import {
   takeClaim,
   putClaim,
   voteReset,
-  type AccessReason,
   type SecurityLogKind,
 } from '../db/member-access';
-import {
-  assertCredentials,
-  CredentialsChangedError,
-  GrantRevokedError,
-  GroupDeletedError,
-} from '../db/group-security';
+import { assertCredentials, GroupDeletedError } from '../db/group-security';
 import { notifyGroupChanged } from '../db/head-notify';
 import { groups } from '../db/schema/index';
 import { refuseInDemo } from '../demo/refuse';
@@ -70,21 +58,6 @@ export async function linkFields(
     admins: linked ? await adminsOf(db, groupId) : [],
   };
 }
-
-/** Status, code and text of each refused action. */
-const REFUSALS: Record<AccessReason, [403 | 404 | 409, string, string]> = {
-  unknown: [404, 'not_found', 'No such linked member.'],
-  member_linked: [409, MEMBER_LINKED_CODE, 'This member, or your account, is linked already.'],
-  not_linked: [404, 'not_found', 'This member is not linked to an account.'],
-  exists: [409, 'reset_exists', 'A reset of this member is in progress.'],
-  none: [404, 'not_found', 'No reset of this member is in progress.'],
-  not_voter: [403, 'not_voter', 'Only another linked member, signed in, can vote.'],
-  not_owner: [403, 'not_owner', 'Only the owner of this member can do this.'],
-  voted: [409, 'voted', 'You voted already.'],
-  not_admin: [403, 'not_admin', 'Only an admin of the group can do this.'],
-  claim_needed: [403, 'claim_needed', 'This group needs a claim link from an admin.'],
-  last_admin: [409, 'last_admin', 'Make another member an admin first.'],
-};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -200,7 +173,6 @@ export function memberLinkRoutes(
     routes.post(route, auth, refuseInDemo(), limits.push, async (c) => {
       const group = c.get('group');
       const memberId = c.req.param('memberId') ?? '';
-      if (c.req.param('id') !== group.id) return unauthorized(c);
       if (!UUID.test(memberId)) return c.json(errorBody('not_found', 'No such member.'), 404);
       const sessionHash = readSessionHash(c);
       const accountId = sessionHash === null ? null : await findSession(db, sessionHash);
@@ -209,48 +181,36 @@ export function memberLinkRoutes(
       const { tokenHash, grantHash, accountSessionHash } = c.get('credentials');
       const now = options.now?.() ?? new Date();
       const date = utcDate(now);
-      try {
-        await db.transaction(async (tx) => {
-          const [row] = await tx
-            .select({
-              tokenHash: groups.tokenHash,
-              pinHash: groups.pinHash,
-              deletedAt: groups.deletedAt,
-              headSeq: groups.headSeq,
-            })
-            .from(groups)
-            .where(eq(groups.id, group.id))
-            .for('update');
-          if (row === undefined) throw new GroupDeletedError();
-          // The PIN or link may have changed since the auth check (PIN review, R2).
-          await assertCredentials(tx, group.id, row, { tokenHash, grantHash });
-          const { state } = await loader.load(tx, group.id, row.headSeq);
-          const members = new Set(Object.keys(state.members));
-          const acting = actingMember(await linksOfGroup(tx, group.id), accountId);
-          const input = { tx, groupId: group.id, memberId, members, accountId, acting };
-          const actor = await action.run({ ...input, now, date, body });
-          await logSecurity(tx, { groupId: group.id, memberId, date, kind: action.log }, actor);
-          await settleAdmins(tx, group.id, date);
-          // Open streams ask their devices to look again.
-          await notifyGroupChanged(tx, group.id);
-        });
-      } catch (err) {
-        if (err instanceof AccessRefusal) {
-          const [status, code, text] = REFUSALS[err.reason];
-          return c.json(errorBody(code, text), status);
-        }
-        if (err instanceof CredentialsChangedError) return unauthorized(c);
-        if (err instanceof GroupDeletedError) return groupDeleted(c);
-        if (err instanceof GrantRevokedError) return pinRequired(c);
-        throw err;
-      }
+      await db.transaction(async (tx) => {
+        const [row] = await tx
+          .select({
+            tokenHash: groups.tokenHash,
+            pinHash: groups.pinHash,
+            deletedAt: groups.deletedAt,
+            headSeq: groups.headSeq,
+          })
+          .from(groups)
+          .where(eq(groups.id, group.id))
+          .for('update');
+        if (row === undefined) throw new GroupDeletedError();
+        // The PIN or link may have changed since the auth check (PIN review, R2).
+        await assertCredentials(tx, group.id, row, { tokenHash, grantHash });
+        const { state } = await loader.load(tx, group.id, row.headSeq);
+        const members = new Set(Object.keys(state.members));
+        const acting = actingMember(await linksOfGroup(tx, group.id), accountId);
+        const input = { tx, groupId: group.id, memberId, members, accountId, acting };
+        const actor = await action.run({ ...input, now, date, body });
+        await logSecurity(tx, { groupId: group.id, memberId, date, kind: action.log }, actor);
+        await settleAdmins(tx, group.id, date);
+        // Open streams ask their devices to look again.
+        await notifyGroupChanged(tx, group.id);
+      });
       return c.json(await linkFields(db, group.id, accountSessionHash));
     });
   }
 
   routes.get('/groups/:id/security-log', auth, limits.pull, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     return c.json({ entries: await readSecurityLog(db, group.id) });
   });
 

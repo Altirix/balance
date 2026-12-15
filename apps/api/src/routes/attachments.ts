@@ -22,13 +22,7 @@ import {
   type ImageFile,
   type ImageFormat,
 } from '@balance/schema';
-import {
-  groupAuth,
-  groupDeleted,
-  pinRequired,
-  unauthorized,
-  type GroupAuthEnv,
-} from '../auth/group-auth';
+import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
 import {
   AttachmentConflictError,
   attachmentRowExists,
@@ -39,18 +33,14 @@ import {
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
 import { GroupNotFoundError } from '../db/event-store';
-import {
-  CredentialsChangedError,
-  GrantRevokedError,
-  GroupDeletedError,
-} from '../db/group-security';
+import {} from '../db/group-security';
 import { announcedLength, readCapped } from '../http/capped-body';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
-import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
+import { type InstanceGuard } from '../security/instance';
 import { clientIpKey, tooManyRequests, type RateLimits } from '../security/rate-limit';
 import { createUploadSlots } from '../security/upload-slots';
-import { QuotaExceededError, quotaResponse, type GroupQuota } from '../security/quota';
+import { type GroupQuota } from '../security/quota';
 import { objectKey } from '../storage/keys';
 import { StorageError, type ObjectStorage } from '../storage/types';
 
@@ -154,7 +144,6 @@ export function attachmentRoutes(
   // The public demo group takes no files (D36): refused before the budget and the body.
   routes.put(ATTACHMENT_PATH, refuseInDemo(), limits.upload, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const attachmentId = c.req.param('attachmentId');
     if (!UuidV7.safeParse(attachmentId).success) {
       return reject(c, 'invalid_request', 'Attachment ID is not a UUID.', 400);
@@ -200,17 +189,11 @@ export function attachmentRoutes(
 
   /** The answer for an error of storing an upload that has one, else null. */
   function storeErrorResponse(c: Context<GroupAuthEnv>, err: unknown): Response | null {
-    if (err instanceof QuotaExceededError) return quotaResponse(c, err);
-    if (err instanceof InstanceFullError) return instanceFullResponse(c);
     if (err instanceof AttachmentConflictError) {
       return reject(c, ATTACHMENT_CONFLICT_CODE, 'This attachment ID holds a different file.', 409);
     }
-    // A group delete committed while the body arrived (D27, O3).
-    if (err instanceof GroupDeletedError) return groupDeleted(c);
-    if (err instanceof GroupNotFoundError || err instanceof CredentialsChangedError) {
-      return unauthorized(c);
-    }
-    if (err instanceof GrantRevokedError) return pinRequired(c);
+    // Unlike other routes, a group that is gone here reads as a bad token.
+    if (err instanceof GroupNotFoundError) return unauthorized(c);
     if (err instanceof StorageError) {
       return reject(
         c,
@@ -315,7 +298,6 @@ export function attachmentRoutes(
 
   routes.get(ATTACHMENT_PATH, limits.download, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const attachmentId = c.req.param('attachmentId');
     if (!UuidV7.safeParse(attachmentId).success) {
       return reject(c, 'not_found', 'Attachment not found.', 404);

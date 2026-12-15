@@ -5,25 +5,14 @@ import {
   type DeleteGroupResponse,
   type KeepGroupResponse,
 } from '@balance/schema';
-import {
-  groupAuth,
-  groupDeleted,
-  pinRequired,
-  unauthorized,
-  type GroupAuthEnv,
-} from '../auth/group-auth';
+import { groupAuth, type GroupAuthEnv } from '../auth/group-auth';
 import type { Database } from '../db/client';
-import { GroupNotFoundError } from '../db/event-store';
 import {
   ConfirmationMismatchError,
   deleteGroupByMember,
   finishGroupPurge,
 } from '../db/group-delete';
-import {
-  CredentialsChangedError,
-  GrantRevokedError,
-  GroupDeletedError,
-} from '../db/group-security';
+import {} from '../db/group-security';
 import { keepGroup, type RetentionSettings } from '../db/retention';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
@@ -49,14 +38,6 @@ export interface GroupDeleteRoutesOptions {
   scan?: Pick<ScanService, 'dropGroup'>;
 }
 
-/** Maps a store error to its response, or rethrows. */
-function errorResponse(c: Parameters<typeof unauthorized>[0], err: unknown): Response {
-  if (err instanceof GroupDeletedError || err instanceof GroupNotFoundError) return groupDeleted(c);
-  if (err instanceof CredentialsChangedError) return unauthorized(c);
-  if (err instanceof GrantRevokedError) return pinRequired(c);
-  throw err;
-}
-
 /**
  * Group delete (D27) and "Keep group" (O3) under the API prefix. Both need the token and, when
  * the group has a PIN, the grant, checked again under the group row lock.
@@ -80,7 +61,6 @@ export function groupDeleteRoutes(
   // Only a reset replaces the public demo group (D36).
   routes.post(DELETE_PATH, auth, refuseInDemo(), limits.groupDelete, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await parseJsonBody(c, DeleteGroupRequest);
     if (!body.ok) return body.response;
     const { tokenHash, grantHash } = c.get('credentials');
@@ -95,7 +75,7 @@ export function groupDeleteRoutes(
       if (err instanceof ConfirmationMismatchError) {
         return c.json(errorBody(CONFIRMATION_MISMATCH_CODE, 'The group name does not match.'), 422);
       }
-      return errorResponse(c, err);
+      throw err;
     }
     // No scan job of a deleted group goes on to the GPU or waits in memory (M5 review, U12).
     options.scan?.dropGroup(group.id);
@@ -112,14 +92,8 @@ export function groupDeleteRoutes(
 
   routes.post(KEEP_PATH, auth, limits.push, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const { tokenHash, grantHash } = c.get('credentials');
-    let planned: string | null;
-    try {
-      planned = await keepGroup(db, group.id, { tokenHash, grantHash }, options.retention);
-    } catch (err) {
-      return errorResponse(c, err);
-    }
+    const planned = await keepGroup(db, group.id, { tokenHash, grantHash }, options.retention);
     const response: KeepGroupResponse = { deletion_planned_on: planned };
     return c.json(response);
   });

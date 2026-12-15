@@ -27,6 +27,7 @@ import type { ObjectStorage } from './storage/types';
 import { RateQuoteDirectory } from './sync/rate-check';
 import { RefusedCommits } from './sync/refused-commits';
 import { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
+import { refusalResponse } from './routes/refusals';
 import { createStreamHub, streamSettings, type StreamHub } from './sync/stream-hub';
 
 /** Dependencies of the app. Tests inject a PGlite database; `main.ts` injects node-postgres. */
@@ -230,6 +231,8 @@ export function createApp(deps: AppDeps): Hono {
   app.notFound((c) => c.json(errorBody('not_found', 'Route not found.'), 404));
 
   app.onError((err, c) => {
+    const refused = refusalResponse(c, err);
+    if (refused !== null) return refused;
     if (err instanceof HTTPException) {
       return c.json(errorBody('http_error', err.message || 'Request failed.'), err.status);
     }
