@@ -17,12 +17,8 @@ import type { ExpenseRow } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
 import { groupByDay } from '../src/features/activity/time';
 import { formatWholePercent } from '../src/features/summary/view';
-import {
-  PAGE_SIZE,
-  filterRows,
-  dayLabel,
-  groupExpenseDays,
-} from '../src/screens/expenses/list-model';
+import { PAGE_SIZE, groupDays } from '../src/screens/expenses/ExpensesList';
+import { formatDayHeading as dayLabel } from '../src/group/format';
 import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';
 import { seedWithDan } from './expenses-support';
@@ -71,7 +67,7 @@ describe('expense list model', () => {
       row({ id: 'e', date: '2026-12-04', baseAmount: -90 }),
       row({ id: 'f', date: '2026-11-30', baseAmount: 1 }),
     ];
-    const days = groupExpenseDays(all.slice(0, 4), all);
+    const days = groupDays(all.slice(0, 4), all);
     expect(days.map((d) => [d.date, d.total, d.gapBefore])).toEqual([
       ['2026-12-08', 14420, false],
       ['2026-12-07', 3250, false],
@@ -80,7 +76,7 @@ describe('expense list model', () => {
     ]);
     expect(days[0]?.rows.map((r) => r.id)).toEqual(['a', 'b']);
     // No month heads: the step from 4 Dec to 30 Nov is a gap like any other.
-    expect(groupExpenseDays(all, all)[3]).toMatchObject({ date: '2026-11-30', gapBefore: true });
+    expect(groupDays(all, all)[3]).toMatchObject({ date: '2026-11-30', gapBefore: true });
     expect(dayLabel('2026-12-08', '2026-12-13')).toBe('Tue 8 Dec');
     // A day of another year says its year.
     expect(dayLabel('2025-06-05', '2026-12-13')).toBe('Thu 5 Jun 2025');
@@ -104,7 +100,7 @@ describe('expense list model', () => {
     const docs = queryDocs(state, rows);
     const ctx = queryContextOf(state, 'ana', '2025-12-01');
     const f = (query: string) =>
-      filterRows(rows, queryMatcher(docs, parseSearch(query, ctx))).map((r) => r.id);
+      rows.filter(queryMatcher(docs, parseSearch(query, ctx))).map((r) => r.id);
     expect(f(' piz')).toEqual(['1']);
     expect(f('chloe')).toEqual(['3']);
     expect(f('paid:ben')).toEqual(['1']);

@@ -1,55 +1,73 @@
+import type { ReactNode } from 'react';
 import { Link, useParams } from '../../app/router';
-import { isOpenReceipt, refundOriginal, refundStatus } from '@balance/core';
+import {
+  isOpenReceipt,
+  refundOriginal,
+  refundStatus,
+  type ExpenseRecord,
+  type ProjectionState,
+} from '@balance/core';
+import { AmountHero, Money } from '../../components/AmountHero';
+import { SectionLabel } from '../../components/Card';
+import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
-import { PencilIcon } from '../../components/icons';
-import { t } from '../../i18n';
-import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
+import { ProvisionalMark } from '../../components/ProvisionalMark';
+import { PencilIcon, UndoIcon } from '../../components/icons';
+import { useRateDirection } from '../../features/currency/rate-direction';
+import { ratePair, sourceText } from '../../features/currency/rate-text';
 import { formatWithBase } from '../../features/currency/format';
-import { inactiveOnDate, memberName } from '../../features/expenses/members';
-import { joinNames } from '../../group/format';
+import { formatAmount } from '../../features/expenses/format';
+import { inactiveOnDate, initialOf, memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { NotFound } from './NotFound';
-import { RESTORE_LIST } from './list-model';
+import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
+import { billOfExpense } from '../../features/recurring';
+import { dateInZone } from '../../group/events';
+import { formatShortDate, joinNames } from '../../group/format';
+import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
-import {
-  AmountLine,
-  DetailActions,
-  DetailFields,
-  MoneyRows,
-  RefundList,
-} from './ExpenseDetailParts';
-import { Notice } from '../../components/Notice';
+import { DeleteAction } from './DeleteAction';
+import { RESTORE_LIST } from './ExpensesList';
+import { NotFound } from './NotFound';
+import { Avatar } from './fields';
+import { RatePair } from './RatePair';
 
 /**
- * Expense detail (board ExpenseDetail): header "Expense" with the edit pencil, the title and the
- * big amount, a card of fields, the shares, the linked refunds (D39), and Refund and Delete at
- * the foot. A delete takes the live refunds with it, in the same step.
+ * Expense detail (board ExpenseDetail): the edit pencil, the title and the big amount, a card of
+ * fields, the payers and shares, the linked refunds (D39), the receipt, the photos, and Refund and
+ * Delete at the foot. A delete takes the live refunds with it, in the same step.
  */
 export function ExpenseDetail() {
   const { expenseId = '' } = useParams();
   // One screen state per expense: an open delete step must not carry over to another expense.
-  return <ExpenseDetailScreen key={expenseId} expenseId={expenseId} />;
+  return <DetailScreen key={expenseId} expenseId={expenseId} />;
 }
 
-function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
+function DetailScreen({ expenseId }: { expenseId: string }) {
   const ctx = useExpenseScreenContext();
   if (ctx === null) return null;
-  const record = ctx.state.expenses[expenseId];
+  const { state, memberId, groupId } = ctx;
+  const record = state.expenses[expenseId];
   if (record === undefined || record.deleted) return <NotFound />;
 
   const d = t.expenses.detail;
   const { data } = record;
-  const { state } = ctx;
   const today = dateInZone(ctx.timeZone);
-  const baseCurrency = state.group?.data.base_currency ?? data.currency;
+  const base = state.group?.data.base_currency ?? data.currency;
+  const foreign = data.currency !== base;
   // Original amount, then the group currency amount in brackets where it differs.
-  const both = (n: number, baseN: number) => formatWithBase(n, data.currency, baseN, baseCurrency);
-  const itemInputs = data.split.method === 'item' ? data.split.inputs : null;
-  // Linked refunds (D39): the state of an original, or the original of a refund.
+  const both = (n: number, baseN: number) => formatWithBase(n, data.currency, baseN, base);
   const refunds = refundStatus(state, record.id);
+  const refunded = refunds !== null && refunds.kind !== 'none' ? refunds : null;
   const original = refundOriginal(state, record);
+  const open = isOpenReceipt(data.split);
+  const payerNames = payerNamesOf(state, data.payers);
+  const money = (lines: readonly MoneyLine[]) =>
+    lines.map((line) => {
+      const name = memberName(state, line.member_id);
+      const who = line.member_id === memberId ? d.you(name) : name;
+      return { id: line.member_id, name, who, amount: both(line.amount, line.base_amount) };
+    });
 
   return (
     <section aria-labelledby="screen-title" className="expense-detail">
@@ -71,85 +89,238 @@ function ExpenseDetailScreen({ expenseId }: { expenseId: string }) {
           ) : null
         }
       />
-      <AmountLine record={record} refunds={refunds} baseCurrency={baseCurrency} both={both} />
-      <InactiveNotice state={state} date={data.expense_date} today={today} lines={data} />
+      <Hero record={record} refunded={refunded} both={both} foreign={foreign} />
+      <InactiveNotice state={state} record={record} today={today} />
 
-      <DetailFields
+      <Fields
         state={state}
         record={record}
         original={original}
-        baseCurrency={baseCurrency}
+        base={base}
+        payerNames={payerNames}
         today={today}
       />
 
-      {data.payers.length > 1 ? (
-        <MoneyRows
-          title={d.payers}
-          lines={data.payers}
-          state={state}
-          both={both}
-          memberId={ctx.memberId}
-        />
-      ) : null}
-
-      {itemInputs !== null && isOpenReceipt(data.split) ? null : (
-        <MoneyRows
-          title={t.common.shares}
-          lines={data.shares}
-          state={state}
-          both={both}
-          memberId={ctx.memberId}
-        />
+      {data.payers.length > 1 ? <Rows title={d.payers} rows={money(data.payers)} /> : null}
+      {data.split.method === 'item' && open ? null : (
+        <Rows title={t.common.shares} rows={money(data.shares)} />
       )}
-
-      <RefundList refunds={refunds} today={today} />
-
-      {itemInputs !== null ? (
-        <ReceiptSummary state={state} record={record} groupId={ctx.groupId} />
+      {refunds === null || refunds.refunds.length === 0 ? null : (
+        <section className="card-section">
+          <SectionLabel>{t.refunds.listTitle}</SectionLabel>
+          <ul className="card__rows card detail-shares">
+            {refunds.refunds.map((refund) => (
+              <li key={refund.id} className="card__row">
+                <Link to={`/expenses/${refund.id}`}>
+                  {t.refunds.row(
+                    formatShortDate(refund.data.expense_date, today),
+                    formatAmount(-refund.data.amount, refund.data.currency),
+                    refund.data.note,
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {data.split.method === 'item' ? (
+        <ReceiptSummary state={state} record={record} groupId={groupId} />
       ) : null}
-
       <PhotoSection
-        groupId={ctx.groupId}
-        memberId={ctx.memberId}
+        groupId={groupId}
+        memberId={memberId}
         state={state}
         ownerType="expense"
         ownerId={record.id}
       />
 
-      <DetailActions
-        groupId={ctx.groupId}
-        memberId={ctx.memberId}
-        record={record}
-        refunds={refunds}
-        original={original}
-        state={state}
-        today={today}
-      />
+      {/* Refund and Delete in the foot; Delete opens the sheet of Edit expense (EditExpenseDelete). */}
+      <div className="form-actions detail-actions" role="group" aria-label={d.actions}>
+        {original === undefined ? null : (
+          <p className="form-actions__summary">{t.refunds.noEdit}</p>
+        )}
+        <div className="detail-actions__row">
+          {refunds !== null && refunds.remaining > 0 && !open ? (
+            <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
+              <UndoIcon className="icon" />
+              {t.common.refund}
+            </Link>
+          ) : null}
+          <DeleteAction
+            groupId={groupId}
+            memberId={memberId}
+            state={state}
+            record={record}
+            today={today}
+            look="button"
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+type Refunded = Exclude<NonNullable<ReturnType<typeof refundStatus>>, { kind: 'none' }>;
+
+/** The title as the hero's label (the screen's heading), the amount and its marks. */
+function Hero(props: {
+  record: ExpenseRecord;
+  refunded: Refunded | null;
+  both: (n: number, baseN: number) => string;
+  foreign: boolean;
+}) {
+  const { record, refunded, both, foreign } = props;
+  const { data } = record;
+  return (
+    <>
+      <AmountHero label={data.title} labelKind={{ title: 'screen-title' }}>
+        <Money text={both(data.amount, data.base_amount)} />
+        {foreign && data.rate_source === 'provisional' ? <ProvisionalMark /> : null}
+        {data.amount < 0 ? <span className="badge">{t.common.refund}</span> : null}
+        {refunded ? (
+          <span className="badge">
+            {refunded.kind === 'full' ? t.common.refunded : t.refunds.tagPartial}
+          </span>
+        ) : null}
+        {record.lastSeq === null ? (
+          <span className="badge">{t.expenses.common.pendingBadge}</span>
+        ) : null}
+      </AmountHero>
+      {refunded ? (
+        <p className="detail-refund-state">
+          {refunded.kind === 'full'
+            ? t.common.refunded
+            : t.refunds.partly(
+                formatAmount(refunded.refunded, data.currency),
+                formatAmount(refunded.amount, data.currency),
+              )}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** The fields: refund of, paid by, date, rate, category, bill and split. */
+function Fields(props: {
+  state: ProjectionState;
+  record: ExpenseRecord;
+  original: ReturnType<typeof refundOriginal>;
+  base: string;
+  payerNames: readonly string[];
+  today: string;
+}) {
+  const { state, record, original, base, payerNames, today } = props;
+  const { data } = record;
+  const foreign = data.currency !== base;
+  const direction = useRateDirection();
+  return (
+    <dl className="detail-list">
+      {original === undefined ? null : (
+        <Field label={t.common.refundOf}>
+          {original.deleted ? (
+            t.refunds.originalDeleted(original.data.title)
+          ) : (
+            <Link to={`/expenses/${original.id}`}>{t.refunds.refundOf(original.data.title)}</Link>
+          )}
+        </Field>
+      )}
+      <Field label={t.common.paidBy}>
+        {data.payers.length > 1 ? t.expenses.list.severalPaid(payerNames) : payerNames[0]}
+      </Field>
+      <Field label={t.common.date}>{formatShortDate(data.expense_date, today)}</Field>
+      {foreign ? (
+        <>
+          <Field label={t.common.exchangeRate}>
+            <RatePair
+              text={ratePair(
+                { status: 'ready', rate: data.rate, source: data.rate_source, rateDate: null },
+                data.currency,
+                base,
+                direction,
+              )}
+            />
+          </Field>
+          <Field label={t.common.rateSource}>{sourceText(data.rate_source)}</Field>
+          <Field label={t.currency.rate.detailDate}>
+            {data.rate_date === undefined
+              ? t.currency.rate.dateNone
+              : formatShortDate(data.rate_date, today)}
+          </Field>
+        </>
+      ) : null}
+      <Field label={t.common.category}>{categoryDisplay(state, data.category_id).label}</Field>
+      <BillField bill={billOfExpense(state, record)} />
+      <Field label={t.common.split}>
+        {t.expenses.detail.splitLine(t.expenses.methods[data.split.method], data.shares.length)}
+      </Field>
+    </dl>
+  );
+}
+
+type MoneyLine = { member_id: string; amount: number; base_amount: number };
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** The recurring bill the expense came from, or that it was deleted. */
+function BillField({ bill }: { bill: ReturnType<typeof billOfExpense> }) {
+  if (bill === null) return null;
+  return (
+    <Field label={t.recurring.detailLabel}>
+      <span className="badge">{t.recurring.mark}</span>{' '}
+      {bill.title === null ? (
+        t.recurring.markDeleted
+      ) : (
+        <Link to={`/more/recurring/${bill.id}`}>{t.recurring.detailLink(bill.title)}</Link>
+      )}
+    </Field>
+  );
+}
+
+/** A titled card of members with an amount each: the payers or the shares. */
+function Rows(props: {
+  title: string;
+  rows: readonly { id: string; name: string; who: string; amount: string }[];
+}) {
+  return (
+    <section className="card-section">
+      <SectionLabel>{props.title}</SectionLabel>
+      <ul className="card__rows card detail-shares">
+        {props.rows.map((row) => (
+          <li key={row.id} className="card__row">
+            <span className="card__who">
+              <Avatar letter={initialOf(row.name)} />
+              {row.who}
+            </span>
+            <span className="detail-shares__amount">{row.amount}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
 /**
- * Soft warning: a member of the expense is not active on its date (D15). This happens when
- * a member's leave date and this expense came from two devices. It is allowed (F06).
+ * A member of the expense is not active on its date (D15): a leave date and this expense came
+ * from two devices. It is allowed (F06), so this is a soft note.
  */
-function InactiveNotice(props: {
-  state: Parameters<typeof inactiveOnDate>[0];
-  date: string;
-  today: string;
-  lines: { payers: readonly { member_id: string }[]; shares: readonly { member_id: string }[] };
-}) {
-  const ids = [...props.lines.payers, ...props.lines.shares].map((l) => l.member_id);
-  const names = inactiveOnDate(props.state, props.date, ids).map((id) =>
-    memberName(props.state, id),
-  );
+function InactiveNotice(props: { state: ProjectionState; record: ExpenseRecord; today: string }) {
+  const { payers, shares, expense_date: date } = props.record.data;
+  const ids = [...payers, ...shares].map((l) => l.member_id);
+  const names = inactiveOnDate(props.state, date, ids).map((id) => memberName(props.state, id));
   if (names.length === 0) return null;
   return (
     <Notice role="status">
       {t.expenses.inactiveOnExpense(
         joinNames(names),
         names.length,
-        formatShortDate(props.date, props.today),
+        formatShortDate(date, props.today),
       )}
     </Notice>
   );

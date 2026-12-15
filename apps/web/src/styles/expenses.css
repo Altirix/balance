@@ -26,17 +26,6 @@
   pointer-events: none;
 }
 
-.amount-row {
-  display: grid;
-  grid-template-columns: 1fr 6.5rem;
-  gap: var(--space-3);
-  align-items: start;
-}
-
-.amount-row__hint {
-  margin-top: calc(var(--space-2) * -1);
-}
-
 select.input {
   appearance: auto;
 }
@@ -171,13 +160,6 @@ select.input {
   background: var(--color-surface);
 }
 
-.card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 .card__title {
   margin: 0;
   font-size: var(--text-md);
@@ -227,54 +209,6 @@ select.input {
   font-weight: 400;
 }
 
-/* Tabs */
-
-/* Split rows */
-.split-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-1);
-}
-
-.split-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.5rem 4.75rem;
-  align-items: start;
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--color-border);
-  font-variant-numeric: tabular-nums;
-}
-
-.split-row__who {
-  grid-column: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--size-touch);
-  min-width: 0;
-  cursor: pointer;
-}
-
-.split-row__check {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  margin: 0 var(--space-1) 0 0;
-}
-
-.split-row__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.split-row__input {
-  grid-column: 2;
-}
-
 /* Totals bar: a notice (info, success or error) with a mark at the start. */
 .totals-bar {
   display: flex;
@@ -289,10 +223,6 @@ select.input {
   width: 1.5em;
   color: var(--notice-color, currentColor);
   text-align: center;
-}
-
-.button-row--end {
-  justify-content: flex-end;
 }
 
 .owes {
@@ -1029,50 +959,6 @@ html:has(.app-shell--sheet .form-actions) {
 .detail-refund-state {
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
-}
-
-/* The one payer's avatar sits inside the select, before the name. */
-.payer-row .payer-row__avatar {
-  position: absolute;
-  top: 50%;
-  left: 12px;
-  width: 24px;
-  height: 24px;
-  font-size: var(--text-2xs);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.payer-row__avatar + .input {
-  padding-left: 46px;
-}
-
-/* The date as "6 Dec" in mono; the real date input lies over it, transparent. */
-.date-field {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
-  min-height: var(--size-field);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-field);
-  background: var(--color-surface);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-}
-
-.date-field[data-invalid='true'] {
-  border-color: var(--color-error);
-}
-
-.date-field:focus-visible {
-  border-color: var(--color-primary);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--color-accent-tint);
 }
 
 /* Delete on Edit expense: a framed round button with a red trash (board EditExpense). */
