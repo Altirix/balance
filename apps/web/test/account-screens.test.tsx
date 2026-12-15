@@ -69,7 +69,7 @@ describe('account screen (D52)', () => {
     expect(code).toBeInTheDocument();
     expect(signedIn.get()).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: a.recovery.saved }));
-    expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
   });
 
   it('signs in with a passkey and says so when the prompt is closed', async () => {
@@ -78,7 +78,7 @@ describe('account screen (D52)', () => {
     await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.signIn.submit) }));
     expect(await screen.findByRole('alert')).toHaveTextContent(a.errors.cancelled);
     await userEvent.click(screen.getByRole('button', { name: new RegExp(a.signIn.submit) }));
-    expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
   });
 
   it('refuses a wrong recovery code, then signs in with the right one', async () => {
@@ -94,7 +94,7 @@ describe('account screen (D52)', () => {
     await userEvent.clear(field);
     await userEvent.type(field, '01234-56789-abcde-fghjk-mnpqr');
     await userEvent.click(screen.getByRole('button', { name: a.recover.submit }));
-    expect(await screen.findByRole('heading', { name: a.recovery.heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: en.common.recoveryCode })).toBeInTheDocument();
     expect(server.recovery).not.toBe('0123456789ABCDEFGHJKMNPQR');
   });
 
@@ -103,7 +103,7 @@ describe('account screen (D52)', () => {
     pendingPair.set(SESSION);
     renderAt('/account');
     await userEvent.click(await screen.findByRole('button', { name: a.pair.submit }));
-    expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
     await waitFor(() => expect(pendingPair.get()).toBeNull());
   });
 
@@ -120,7 +120,7 @@ describe('account screen (D52)', () => {
     expect(server.pairCode).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: en.common.back }));
 
-    await userEvent.click(screen.getByRole('button', { name: a.recovery.renew }));
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(a.recovery.renew) }));
     expect(await screen.findByText(formatRecoveryCode(server.recovery ?? ''))).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: a.recovery.saved }));
 
@@ -135,7 +135,7 @@ describe('account screen (D52)', () => {
     server.approveOnOffer = true;
     renderAt('/account');
     await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.device.show) }));
-    expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
     expect(server.deviceCode).toBeNull();
   });
 
@@ -147,7 +147,7 @@ describe('account screen (D52)', () => {
     expect(screen.getByText(a.device.waiting)).toBeInTheDocument();
     expect(server.deviceCode?.approved).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: a.device.scanInstead }));
-    expect(await screen.findByLabelText(a.scan.paste)).toBeInTheDocument();
+    expect(await screen.findByLabelText(a.scan.link)).toBeInTheDocument();
   });
 
   it('signs in on a new device by pasting a pairing link', async () => {
@@ -157,14 +157,14 @@ describe('account screen (D52)', () => {
       await screen.findByRole('button', { name: new RegExp(en.common.scanACode) }),
     );
     expect(await screen.findByText(a.scan.noCamera)).toBeInTheDocument();
-    const field = screen.getByLabelText(a.scan.paste);
+    const field = screen.getByLabelText(a.scan.link);
     await userEvent.type(field, 'not a link');
     await userEvent.click(screen.getByRole('button', { name: en.common.useThisLink }));
     expect(await screen.findByText(a.scan.wrongLink)).toBeInTheDocument();
     await userEvent.clear(field);
     await userEvent.type(field, codeLink('pair', SESSION, 'https://balance.test'));
     await userEvent.click(screen.getByRole('button', { name: en.common.useThisLink }));
-    expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
   });
 
   it('approves a new device from its pasted link, after the match code', async () => {
@@ -175,7 +175,7 @@ describe('account screen (D52)', () => {
       await screen.findByRole('button', { name: new RegExp(en.common.scanACode) }),
     );
     await userEvent.type(
-      await screen.findByLabelText(a.scan.paste),
+      await screen.findByLabelText(a.scan.link),
       codeLink('approve', SESSION, 'https://balance.test'),
     );
     await userEvent.click(screen.getByRole('button', { name: en.common.useThisLink }));
@@ -192,14 +192,14 @@ describe('account screen (D52)', () => {
     expect(await screen.findByRole('heading', { name: a.approve.heading })).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(a.approve.gone);
     await userEvent.click(screen.getByRole('button', { name: a.approve.no }));
-    expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
     expect(pendingApprove.get()).toBeNull();
   });
 
   it('deletes the account after a confirm', async () => {
     await signInHere();
     renderAt('/account');
-    await userEvent.click(await screen.findByRole('button', { name: en.common.deleteAccount }));
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(en.common.deleteAccount) }));
     await userEvent.click(screen.getByRole('button', { name: a.remove.yes }));
     expect(
       await screen.findByRole('button', { name: new RegExp(a.signIn.submit) }),
@@ -231,7 +231,7 @@ describe('account screen (D52)', () => {
 describe('member account card (D52)', () => {
   it('asks a signed-out member to sign in, and shows the More link', async () => {
     const card = await openMember('Ben');
-    expect(within(card).getByText(a.member.freeSelf)).toBeInTheDocument();
+    expect(within(card).getByText(a.member.status.freeSelf[1])).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: a.member.linkSignIn })).toBeInTheDocument();
   });
 
@@ -239,14 +239,14 @@ describe('member account card (D52)', () => {
     await signInHere();
     const card = await openMember('Ben');
     await userEvent.click(await within(card).findByRole('button', { name: a.member.link }));
-    expect(await within(card).findByText(a.member.mine)).toBeInTheDocument();
+    expect(await within(card).findByText(a.member.status.mine[1])).toBeInTheDocument();
     expect(within(card).getByText(a.member.admin)).toBeInTheDocument();
     await userEvent.click(within(card).getByRole('button', { name: a.member.leaveAdmin }));
     expect(await within(card).findByRole('alert')).toHaveTextContent(a.member.lastAdmin);
     await userEvent.click(within(card).getByRole('button', { name: a.member.unlink }));
     const confirm = within(card).getAllByRole('button', { name: a.member.unlink });
     await userEvent.click(confirm[confirm.length - 1] as HTMLElement);
-    expect(await within(card).findByText(a.member.freeSelf)).toBeInTheDocument();
+    expect(await within(card).findByText(a.member.status.freeSelf[1])).toBeInTheDocument();
   });
 
   it('lets an admin make a claim link and an admin', async () => {
@@ -268,7 +268,7 @@ describe('member account card (D52)', () => {
     server.links.set(seeded.ids.Ana as string, { owner: 'other', linked_on: '2026-12-01' });
     server.admins.push(seeded.ids.Ben as string);
     const card = await openMember('Ana');
-    expect(await within(card).findByText(a.member.other)).toBeInTheDocument();
+    expect(await within(card).findByText(a.member.status.other[1])).toBeInTheDocument();
     expect(screen.getByText(en.pay.handles.noneLocked)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: en.members.detail.saveName })).toBeNull();
 

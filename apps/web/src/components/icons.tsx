@@ -430,3 +430,32 @@ export function SwapIcon({ className }: IconProps) {
     </Icon>
   );
 }
+
+/** A phone: show or scan a code on another device. */
+export function PhoneIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="5" y="2" width="14" height="20" rx="2" />
+      <path d="M12 18h.01" />
+    </Icon>
+  );
+}
+
+/** A padlock: a member locked to an account, or not yet. */
+export function LockIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="3" y="11" width="18" height="11" rx="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </Icon>
+  );
+}
+
+/** A door with an arrow out: sign out. */
+export function SignOutIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m16 17 5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    </Icon>
+  );
+}

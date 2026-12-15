@@ -1,9 +1,17 @@
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 import type { MemberRecord } from '@balance/core';
 import type { MemberLinksResponse, MemberResetInfo } from '@balance/schema';
 import { ApiError } from '../../api/client';
-import { Link } from '../../app/router';
+import { ActionRow, Card, NavRow, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
+import {
+  CheckIcon,
+  CloseIcon,
+  KeyIcon,
+  LinkIcon,
+  LockIcon,
+  UndoIcon,
+} from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
 import type { GroupRow } from '../../db/schema';
 import {
@@ -24,20 +32,22 @@ interface AccountSectionProps {
   self: boolean;
 }
 
+type IconType = ComponentType<{ className?: string }>;
+
 const a = t.account;
 const m = a.member;
 const r = a.reset;
 
-/** Button label, look, and confirm text of each action. Reset actions sit in the Reset part. */
-const ACTIONS: Record<MemberAction, { label: string; primary?: true; confirm?: string }> = {
-  link: { label: m.link, primary: true },
-  'claim-link': { label: m.claimLink },
-  admin: { label: m.makeAdmin },
-  'admin/leave': { label: m.leaveAdmin },
-  unlink: { label: m.unlink, confirm: m.unlinkConfirm },
-  reset: { label: r.start, confirm: r.startConfirm },
-  'reset/vote': { label: r.vote },
-  'reset/cancel': { label: r.cancel, primary: true },
+/** Row label, icon and confirm text of each action. Reset actions sit in the Reset part. */
+const ACTIONS: Record<MemberAction, { label: string; Icon: IconType; confirm?: string }> = {
+  link: { label: m.link, Icon: LockIcon },
+  'claim-link': { label: m.claimLink, Icon: LinkIcon },
+  admin: { label: m.makeAdmin, Icon: KeyIcon },
+  'admin/leave': { label: m.leaveAdmin, Icon: KeyIcon },
+  unlink: { label: m.unlink, Icon: LockIcon, confirm: m.unlinkConfirm },
+  reset: { label: r.start, Icon: UndoIcon, confirm: r.startConfirm },
+  'reset/vote': { label: r.vote, Icon: CheckIcon },
+  'reset/cancel': { label: r.cancel, Icon: CloseIcon },
 };
 
 const RESET_ACTIONS: readonly MemberAction[] = ['reset', 'reset/vote', 'reset/cancel'];
@@ -101,83 +111,92 @@ export function AccountSection({ group, member, links, self }: AccountSectionPro
     }
   }
 
-  const buttons = (actions: MemberAction[]) => (
-    <div className="button-row">
-      {actions.map((action) => (
-        <button
-          key={action}
-          type="button"
-          className={ACTIONS[action].primary ? 'button' : 'button button--secondary'}
+  const rows = (actions: MemberAction[]) =>
+    actions.map((action) => (
+      <li key={action} className="split-line">
+        <ActionRow
+          Icon={ACTIONS[action].Icon}
+          label={ACTIONS[action].label}
           disabled={busy}
           onClick={() =>
             ACTIONS[action].confirm === undefined ? void run(action) : setConfirming(action)
           }
-        >
-          {ACTIONS[action].label}
-        </button>
-      ))}
-    </div>
-  );
+        />
+      </li>
+    ));
   const reset = view.link?.reset ?? null;
   const resetActions = view.actions.filter((x) => RESET_ACTIONS.includes(x));
+  const [statusLabel, statusSub] = m.status[view.status];
 
   return (
-    <section className="member-card" aria-labelledby="account-title">
-      <h2 id="account-title">
-        {m.heading}
-        {view.isAdmin ? <span className="member-badge">{m.admin}</span> : null}
-      </h2>
-      <p className="field__hint">{m[view.status]}</p>
-      {view.needClaim ? <p className="field__hint">{m.needClaim}</p> : null}
-      {error === null ? null : (
-        <p role="alert" className="notice notice--error">
-          {error}
-        </p>
-      )}
-      {claimLink === null ? null : (
-        <LinkPill
-          link={claimLink}
-          label={m.claimLink}
-          copyLabel={m.claimCopy}
-          copied={t.common.linkCopied}
-          copyFailed={a.copyFailed}
-          hint={m.claimHint}
-        />
-      )}
-      {view.signIn ? (
-        <div className="button-row">
-          <Link className="button" to="/account">
-            {m.linkSignIn}
-          </Link>
-        </div>
-      ) : null}
-      {buttons(view.actions.filter((x) => !RESET_ACTIONS.includes(x)))}
-      {reset === null && resetActions.length === 0 ? null : (
-        <div className="stack" role={view.mine && reset !== null ? 'alert' : undefined}>
-          <h3>{r.heading}</h3>
-          {reset === null ? <p className="field__hint">{r.intro}</p> : null}
-          {view.mine && reset !== null ? (
-            <p className="notice notice--warning">{r.mineWarning}</p>
+    <>
+      <Card
+        id="account-title"
+        title={
+          <>
+            {m.heading}
+            {view.isAdmin ? <span className="member-badge">{m.admin}</span> : null}
+          </>
+        }
+      >
+        <Rows>
+          <li className="split-line account-status">
+            <LockIcon className="icon more__row-icon" />
+            <span className="split-line__who">
+              <span className="split-line__name">{statusLabel}</span>
+              <span className="split-line__sub">{statusSub}</span>
+            </span>
+          </li>
+          {view.signIn ? (
+            <li className="split-line">
+              <NavRow to="/account" Icon={KeyIcon} label={m.linkSignIn} />
+            </li>
           ) : null}
-          {reset === null
-            ? null
-            : resetLines(reset, links.acting_member_id).map((line) => <p key={line}>{line}</p>)}
-          {buttons(resetActions)}
-        </div>
-      )}
-      {confirming === null ? null : (
-        <ConfirmSheet
-          title={ACTIONS[confirming].label}
-          closeLabel={t.common.keepIt}
-          name={member.data.name}
-          yes={ACTIONS[confirming].label}
-          failed={a.errors.failed}
-          onYes={() => run(confirming).then(() => setConfirming(null))}
-          onClose={() => setConfirming(null)}
-        >
-          <p>{ACTIONS[confirming].confirm}</p>
-        </ConfirmSheet>
-      )}
-    </section>
+          {rows(view.actions.filter((x) => !RESET_ACTIONS.includes(x)))}
+        </Rows>
+        {error === null ? null : (
+          <p role="alert" className="notice notice--error">
+            {error}
+          </p>
+        )}
+        {claimLink === null ? null : (
+          <LinkPill
+            link={claimLink}
+            label={m.claimLink}
+            copyLabel={m.claimCopy}
+            copied={t.common.linkCopied}
+            copyFailed={a.copyFailed}
+            hint={m.claimHint}
+          />
+        )}
+        {reset === null && resetActions.length === 0 ? null : (
+          <div className="stack" role={view.mine && reset !== null ? 'alert' : undefined}>
+            <h3>{r.heading}</h3>
+            {reset === null ? <p className="field__hint">{r.intro}</p> : null}
+            {view.mine && reset !== null ? (
+              <p className="notice notice--warning">{r.mineWarning}</p>
+            ) : null}
+            {reset === null
+              ? null
+              : resetLines(reset, links.acting_member_id).map((line) => <p key={line}>{line}</p>)}
+            <Rows>{rows(resetActions)}</Rows>
+          </div>
+        )}
+        {confirming === null ? null : (
+          <ConfirmSheet
+            title={ACTIONS[confirming].label}
+            closeLabel={t.common.keepIt}
+            name={member.data.name}
+            yes={ACTIONS[confirming].label}
+            failed={a.errors.failed}
+            onYes={() => run(confirming).then(() => setConfirming(null))}
+            onClose={() => setConfirming(null)}
+          >
+            <p>{ACTIONS[confirming].confirm}</p>
+          </ConfirmSheet>
+        )}
+      </Card>
+      {view.needClaim ? <p className="field__hint">{m.needClaim}</p> : null}
+    </>
   );
 }

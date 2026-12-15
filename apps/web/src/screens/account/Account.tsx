@@ -91,6 +91,7 @@ export function Account() {
         return (
           <ShowCode
             make={isSignedIn ? offerPairCode : offerDeviceCode}
+            title={isSignedIn ? d.titleSignedIn : d.titleSignedOut}
             hint={isSignedIn ? d.showPairHint : d.showDeviceHint}
             after={isSignedIn ? d.afterHint : undefined}
             switchLabel={isSignedIn ? d.scanOtherInstead : d.scanInstead}

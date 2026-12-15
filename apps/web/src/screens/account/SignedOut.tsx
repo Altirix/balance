@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { MAX_PASSKEY_LABEL_LENGTH } from '@balance/schema';
+import { ActionRow, Card, Row, RowGroup, Rows } from '../../components/Card';
+import { KeyIcon, PhoneIcon, UndoIcon } from '../../components/icons';
 import { claimPair, createAccount, recover, signIn } from '../../features/account/account';
 import { clearPair, pendingPair } from '../../features/account/pending';
 import { t } from '../../i18n';
-import { AccountRows, useStep, type AccountView } from './parts';
+import { useStep, type AccountView } from './parts';
 
 interface SignedOutProps {
   /** A new recovery code was made: show it once. */
@@ -36,9 +38,8 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
     <>
       {alert}
       {pair === null ? null : (
-        <section className="member-card" aria-labelledby="pair-title">
-          <h2 id="pair-title">{a.pair.heading}</h2>
-          <p className="field__hint">{a.pair.hint}</p>
+        <Card id="pair-title" title={a.pair.heading}>
+          <p className="split-card__note">{a.pair.hint}</p>
           <div className="button-row">
             <button
               type="button"
@@ -56,62 +57,73 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
               {a.pair.dismiss}
             </button>
           </div>
-        </section>
+        </Card>
       )}
 
-      <form className="member-card" onSubmit={create} noValidate aria-labelledby="create-title">
-        <h2 id="create-title">{a.create.heading}</h2>
+      <form className="stack" onSubmit={create} noValidate>
+        <Card id="create-title" title={a.create.heading}>
+          <Rows>
+            <Row
+              className="details-card__row"
+              label={<label htmlFor="passkey-label">{a.create.label}</label>}
+              sub={a.create.labelHint}
+            >
+              <input
+                id="passkey-label"
+                className="details-card__input"
+                value={label}
+                maxLength={MAX_PASSKEY_LABEL_LENGTH}
+                autoComplete="off"
+                onChange={(e) => setLabel(e.target.value)}
+              />
+            </Row>
+          </Rows>
+        </Card>
         <p className="field__hint">{a.intro}</p>
-        <div className="field">
-          <label className="field__label" htmlFor="passkey-label">
-            {a.create.label}
-          </label>
-          <input
-            id="passkey-label"
-            className="input"
-            value={label}
-            maxLength={MAX_PASSKEY_LABEL_LENGTH}
-            autoComplete="off"
-            onChange={(e) => setLabel(e.target.value)}
-            aria-describedby="passkey-label-hint"
-          />
-          <p id="passkey-label-hint" className="field__hint">
-            {a.create.labelHint}
-          </p>
-        </div>
         <button type="submit" className="button" disabled={busy}>
           {a.create.submit}
         </button>
       </form>
 
-      <section aria-labelledby="sign-in-title" className="stack">
-        <h2 id="sign-in-title" className="section-label">
-          {a.signIn.heading}
-        </h2>
-        <AccountRows
-          rows={[
-            { label: a.signIn.submit, hint: a.signIn.hint, onClick: () => void run(signIn) },
-            {
-              label: t.common.scanACode,
-              hint: a.device.scanHintSignedOut,
-              onClick: () => onView({ kind: 'scan' }),
-            },
-            {
-              label: a.device.show,
-              hint: a.device.showHintSignedOut,
-              onClick: () => onView({ kind: 'show' }),
-            },
-            {
-              label: t.common.useYourRecoveryCode,
-              hint: a.recover.openHint,
-              onClick: () => onView({ kind: 'recover' }),
-            },
-          ].map((row, i) => ({ ...row, disabled: i === 0 && busy }))}
-        />
-      </section>
+      <RowGroup id="sign-in-title" heading={a.signIn.heading}>
+        {SIGN_IN_ROWS.map((row) => (
+          <li key={row.view}>
+            <ActionRow
+              Icon={row.Icon}
+              label={row.label}
+              sub={row.sub}
+              disabled={row.view === 'home' && busy}
+              onClick={() => (row.view === 'home' ? void run(signIn) : onView({ kind: row.view }))}
+            />
+          </li>
+        ))}
+      </RowGroup>
     </>
   );
 }
+
+/** The ways in with an account made elsewhere; `home` signs in with a passkey right here. */
+const SIGN_IN_ROWS = [
+  { view: 'home', Icon: KeyIcon, label: t.account.signIn.submit, sub: t.account.signIn.hint },
+  {
+    view: 'scan',
+    Icon: PhoneIcon,
+    label: t.common.scanACode,
+    sub: t.account.device.scanHintSignedOut,
+  },
+  {
+    view: 'show',
+    Icon: PhoneIcon,
+    label: t.account.device.show,
+    sub: t.account.device.showHintSignedOut,
+  },
+  {
+    view: 'recover',
+    Icon: UndoIcon,
+    label: t.common.useYourRecoveryCode,
+    sub: t.account.recover.openHint,
+  },
+] as const;
 
 /** The recovery code form. */
 export function RecoverForm({ onCode }: { onCode: (code: string) => void }) {
@@ -123,27 +135,30 @@ export function RecoverForm({ onCode }: { onCode: (code: string) => void }) {
     void run(async () => onCode(await recover(code)));
   };
   return (
-    <form className="member-card" onSubmit={submit} noValidate aria-labelledby="recover-title">
-      <h2 id="recover-title">{t.common.useYourRecoveryCode}</h2>
+    <form className="stack" onSubmit={submit} noValidate>
       {alert}
-      <div className="field">
-        <label className="field__label" htmlFor="recovery-field">
-          {t.common.recoveryCode}
-        </label>
-        <input
-          id="recovery-field"
-          className="input"
-          value={code}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          onChange={(e) => setCode(e.target.value)}
-          aria-describedby="recovery-hint"
-        />
-        <p id="recovery-hint" className="field__hint">
-          {a.recover.hint}
-        </p>
-      </div>
+      <Card id="recover-title" title={t.common.useYourRecoveryCode}>
+        <Rows>
+          <Row
+            className="details-card__row"
+            label={<label htmlFor="recovery-field">{t.common.recoveryCode}</label>}
+          >
+            <input
+              id="recovery-field"
+              className="details-card__input"
+              value={code}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              onChange={(e) => setCode(e.target.value)}
+              aria-describedby="recovery-hint"
+            />
+          </Row>
+        </Rows>
+      </Card>
+      <p id="recovery-hint" className="field__hint">
+        {a.recover.hint}
+      </p>
       <button type="submit" className="button" disabled={busy}>
         {a.recover.submit}
       </button>

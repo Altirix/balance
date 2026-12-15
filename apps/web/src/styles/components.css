@@ -524,6 +524,16 @@ a.app-brand:hover {
   cursor: pointer;
 }
 
+.more__row--button:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.more__row--danger,
+.more__row--danger .more__row-icon {
+  color: var(--color-error);
+}
+
 .more__row:hover {
   background: var(--color-accent-tint);
   color: var(--color-text);

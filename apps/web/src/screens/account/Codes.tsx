@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { encode } from 'uqr';
-import { Field } from '../../components/Field';
-import { LinkPill } from '../../components/LinkPill';
+import { ActionRow, Card, Row, Rows } from '../../components/Card';
+import { CopyIcon, RepeatIcon } from '../../components/icons';
 import {
   accountProblem,
   approveDeviceCode,
@@ -10,11 +10,12 @@ import {
   type OfferedCode,
 } from '../../features/account/account';
 import { t } from '../../i18n';
-import { Problem, problemText } from './parts';
+import { Problem, problemText, useCopy } from './parts';
 
 interface ShowCodeProps {
   /** Offers a new code: a pairing code (signed in) or a device code (signed out). */
   make: () => Promise<OfferedCode>;
+  title: string;
   hint: string;
   /** Under the card, and the button that switches to scanning. */
   after?: string;
@@ -27,7 +28,7 @@ interface ShowCodeProps {
  * also shows its match code and waits until a signed-in device approves it; then this device is
  * signed in and the account screen turns to the signed-in view.
  */
-export function ShowCode({ make, hint, after, switchLabel, onSwitch }: ShowCodeProps) {
+export function ShowCode({ make, title, hint, after, switchLabel, onSwitch }: ShowCodeProps) {
   const d = t.account.device;
   const [offered, setOffered] = useState<OfferedCode | null>(null);
   const [round, setRound] = useState(0);
@@ -55,49 +56,55 @@ export function ShowCode({ make, hint, after, switchLabel, onSwitch }: ShowCodeP
   }, [make, round]);
 
   const left = useSecondsLeft(offered?.until ?? null);
+  const { state, copy } = useCopy();
   return (
     <>
       <Problem text={problem} />
       {offered === null ? null : (
-        <section className="member-card account-code" aria-label={d.qrLabel}>
-          <p className="field__hint">{hint}</p>
+        <Card id="code-title" title={title} className="account-code">
           {left > 0 ? <QrCode value={offered.link} label={d.qrLabel} /> : null}
           {offered.match === undefined ? null : (
-            <>
-              <p className="account-match">
-                <span className="field__hint">{d.matchCode}</span>{' '}
-                <strong className="account-match__code" translate="no">
-                  {offered.match}
-                </strong>
-              </p>
-              <p className="field__hint">{d.waiting}</p>
-            </>
+            <p className="account-match">
+              <span className="sr-only">{d.matchCode} </span>
+              <strong className="account-match__code" translate="no">
+                {offered.match}
+              </strong>
+            </p>
           )}
           <p role="status" className="field__hint account-code__left">
             {left > 0
               ? d.left(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`)
               : d.expired}
           </p>
-          {left > 0 ? (
-            <LinkPill
-              link={offered.link}
-              label={t.common.addADevice}
-              copyLabel={d.copy}
-              copied={t.common.linkCopied}
-              copyFailed={t.account.copyFailed}
-            />
-          ) : null}
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={busy}
-            onClick={() => setRound((r) => r + 1)}
-          >
-            {d.newCode}
-          </button>
-        </section>
+          <Rows>
+            {offered.match === undefined ? null : (
+              <li className="split-line account-waiting">{d.waiting}</li>
+            )}
+            {left > 0 ? (
+              <li className="split-line">
+                <ActionRow
+                  Icon={CopyIcon}
+                  label={state === 'copied' ? t.common.linkCopied : d.copy}
+                  sub={state === 'failed' ? offered.link : undefined}
+                  End={null}
+                  onClick={() => copy(offered.link)}
+                />
+              </li>
+            ) : null}
+            <li className="split-line">
+              <ActionRow
+                Icon={RepeatIcon}
+                label={d.newCode}
+                End={null}
+                disabled={busy}
+                onClick={() => setRound((r) => r + 1)}
+              />
+            </li>
+          </Rows>
+        </Card>
       )}
-      {after === undefined ? null : <p className="field__hint">{after}</p>}
+      {state === 'failed' ? <Problem text={t.account.copyFailed} /> : null}
+      <p className="field__hint">{after === undefined ? hint : `${hint} ${after}`}</p>
       <button type="button" className="button button--secondary" onClick={onSwitch}>
         {switchLabel}
       </button>
@@ -166,20 +173,28 @@ export function ScanCode({ onLink, onShowInstead }: ScanCodeProps) {
       <p className="field__hint">{s.hint}</p>
       <CameraScanner onFound={found} />
       <form className="stack" onSubmit={submit} noValidate>
-        <Field id="scan-link" label={s.paste} error={wrong ? s.wrongLink : null}>
-          {(aria) => (
-            <input
-              id="scan-link"
-              className="input"
-              value={text}
-              placeholder={s.pastePlaceholder}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => setText(e.target.value)}
-              {...aria}
-            />
-          )}
-        </Field>
+        <Card id="scan-title" title={s.paste}>
+          <Rows>
+            <Row className="details-card__row" label={<label htmlFor="scan-link">{s.link}</label>}>
+              <input
+                id="scan-link"
+                className="details-card__input"
+                value={text}
+                placeholder={s.pastePlaceholder}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => setText(e.target.value)}
+                aria-invalid={wrong}
+                aria-describedby={wrong ? 'scan-wrong' : undefined}
+              />
+            </Row>
+          </Rows>
+        </Card>
+        {wrong ? (
+          <p id="scan-wrong" role="alert" className="field__error">
+            {s.wrongLink}
+          </p>
+        ) : null}
         <button type="submit" className="button">
           {t.common.useThisLink}
         </button>
@@ -298,21 +313,19 @@ export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
 
   return (
     <>
-      <h2>{a.heading}</h2>
-      <p className="field__hint">{a.hint}</p>
-      <dl className="member-card card__rows">
-        <div className="card__row account-approve__row">
-          <dt>{t.account.device.matchCode}</dt>
-          <dd className="account-match__code" translate="no">
-            {match}
-          </dd>
-        </div>
-        <div className="card__row account-approve__row">
-          <dt>{a.device}</dt>
-          <dd>{label}</dd>
-        </div>
-      </dl>
-      <p className="field__hint">{a.check}</p>
+      <Card id="approve-title" title={a.heading}>
+        <Rows>
+          <Row label={a.code}>
+            <span className="account-match__code" translate="no">
+              {match}
+            </span>
+          </Row>
+          <Row label={a.device}>{label}</Row>
+        </Rows>
+      </Card>
+      <p className="field__hint">
+        {a.check} {a.hint}
+      </p>
       <Problem text={error} />
       <div className="stack">
         <button

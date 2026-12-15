@@ -212,26 +212,33 @@ export function NavRow({ to, ...text }: NavRowProps) {
 }
 
 interface ActionRowProps extends Omit<NavRowProps, 'to'> {
-  /** The mark on the right: › by default, a download arrow for a file. */
-  End?: ComponentType<{ className?: string }>;
+  /** The mark on the right: › by default, a download arrow for a file, none for a step done here. */
+  End?: ComponentType<{ className?: string }> | null;
+  /** Red: a step that removes something, such as Delete account. */
+  danger?: boolean;
+  disabled?: boolean;
   /** The button's name when the label alone does not say what it does; the sub line describes it. */
   name?: string;
   onClick: () => void;
 }
 
 /** A More-style row that does something on this screen, such as a download or opening a sheet. */
-export function ActionRow({ End = ChevronRightIcon, name, onClick, ...text }: ActionRowProps) {
+export function ActionRow(props: ActionRowProps) {
+  const { End = ChevronRightIcon, name, danger, disabled, onClick, ...text } = props;
   const subId = useId();
   return (
     <button
       type="button"
-      className="more__row more__row--button"
+      className={
+        danger ? 'more__row more__row--button more__row--danger' : 'more__row more__row--button'
+      }
+      disabled={disabled}
       aria-label={name}
       aria-describedby={name === undefined || text.sub === undefined ? undefined : subId}
       onClick={onClick}
     >
       <RowText {...text} subId={subId} />
-      <End className="icon more__row-chevron" />
+      {End === null ? null : <End className="icon more__row-chevron" />}
     </button>
   );
 }

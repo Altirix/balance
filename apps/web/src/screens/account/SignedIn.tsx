@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { AccountResponse } from '@balance/schema';
+import { ActionRow, AddRow, Card, Row, RowGroup, Rows } from '../../components/Card';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
+import { CloseIcon, KeyIcon, PhoneIcon, SignOutIcon, TrashIcon } from '../../components/icons';
 import {
   addPasskey,
   deleteAccount,
@@ -9,7 +12,7 @@ import {
   signOut,
 } from '../../features/account/account';
 import { t } from '../../i18n';
-import { AccountRows, useStep, type AccountView } from './parts';
+import { useStep, type AccountView } from './parts';
 
 interface SignedInProps {
   /** A new recovery code was made: show it once. */
@@ -17,13 +20,43 @@ interface SignedInProps {
   onView: (view: AccountView) => void;
 }
 
-/** The account screen of a signed-in device: passkeys, devices, recovery code, sign out, delete. */
+type Step = 'show' | 'scan' | 'renew' | 'signOut' | 'delete';
+
+const a = t.account;
+
+/** The rows under the passkeys: what each says, and the step it runs. */
+const ROW_GROUPS = [
+  {
+    id: 'device-title',
+    heading: t.common.addADevice,
+    rows: [
+      { step: 'show', Icon: PhoneIcon, label: a.device.show, sub: a.device.showHintSignedIn },
+      { step: 'scan', Icon: PhoneIcon, label: t.common.scanACode, sub: a.device.scanHintSignedIn },
+    ],
+  },
+  {
+    id: 'this-account-title',
+    heading: a.thisAccount,
+    rows: [
+      { step: 'renew', Icon: KeyIcon, label: a.recovery.renew, sub: a.recovery.renewHint },
+      { step: 'signOut', Icon: SignOutIcon, label: a.signOut },
+      { step: 'delete', Icon: TrashIcon, label: t.common.deleteAccount, sub: a.remove.sub },
+    ],
+  },
+] as const satisfies readonly { rows: readonly { step: Step }[] }[];
+
+/** The account screen of a signed-in device (sheet 12): passkeys, devices, this account. */
 export function SignedIn({ onCode, onView }: SignedInProps) {
-  const a = t.account;
-  const d = a.device;
   const [account, setAccount] = useState<AccountResponse | null>(null);
   const [asking, setAsking] = useState(false);
   const { busy, run, alert } = useStep();
+  const steps: Record<Step, () => void> = {
+    show: () => onView({ kind: 'show' }),
+    scan: () => onView({ kind: 'scan' }),
+    renew: () => void run(async () => onCode(await renewRecovery())),
+    signOut: () => void run(signOut),
+    delete: () => setAsking(true),
+  };
 
   useEffect(() => {
     void run(async () => setAccount(await readAccount()));
@@ -34,106 +67,63 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
     <>
       {alert}
       {account === null ? null : (
-        <section className="member-card" aria-labelledby="passkeys-title">
-          <h2 id="passkeys-title">{a.passkeys.heading}</h2>
-          <ul className="card__rows">
+        <Card id="passkeys-title" title={a.passkeys.heading} count={account.passkeys.length}>
+          <Rows>
             {account.passkeys.map((key) => (
-              <li key={key.id} className="card__row account-passkey">
-                <span className="account-passkey__text">
-                  <strong>{key.label}</strong>
-                  <span className="field__hint">
-                    {a.passkeys.added(key.created_on)} · {a.passkeys.lastUsed(key.last_used_on)}
-                  </span>
-                </span>
+              <Row
+                key={key.id}
+                label={key.label}
+                sub={`${a.passkeys.added(key.created_on)} · ${a.passkeys.lastUsed(key.last_used_on)}`}
+              >
                 {account.passkeys.length <= 1 ? null : (
                   <button
                     type="button"
-                    className="button button--secondary"
+                    className="split-line__remove"
                     disabled={busy}
                     aria-label={a.passkeys.removeLabel(key.label)}
                     onClick={() => void run(async () => setAccount(await removePasskey(key.id)))}
                   >
-                    {t.common.remove}
+                    <CloseIcon className="icon" />
                   </button>
                 )}
-              </li>
+              </Row>
             ))}
-          </ul>
-          <button
-            type="button"
-            className="button button--secondary"
+          </Rows>
+          <AddRow
+            label={a.passkeys.add}
             disabled={busy}
             onClick={() => void run(async () => setAccount(await addPasskey(t.common.thisDevice)))}
-          >
-            {a.passkeys.add}
-          </button>
-        </section>
+          />
+        </Card>
       )}
-      <section aria-labelledby="device-title" className="stack">
-        <h2 id="device-title" className="section-label">
-          {t.common.addADevice}
-        </h2>
-        <AccountRows
-          rows={[
-            { label: d.show, hint: d.showHintSignedIn, onClick: () => onView({ kind: 'show' }) },
-            {
-              label: t.common.scanACode,
-              hint: d.scanHintSignedIn,
-              onClick: () => onView({ kind: 'scan' }),
-            },
-          ].map((row) => ({ ...row, disabled: busy }))}
-        />
-      </section>
-      <section className="member-card" aria-labelledby="renew-title">
-        <h2 id="renew-title">{t.common.recoveryCode}</h2>
-        <p className="field__hint">{a.recovery.renewHint}</p>
-        <button
-          type="button"
-          className="button button--secondary"
-          disabled={busy}
-          onClick={() => void run(async () => onCode(await renewRecovery()))}
-        >
-          {a.recovery.renew}
-        </button>
-      </section>
-      <button
-        type="button"
-        className="button button--secondary"
-        disabled={busy}
-        onClick={() => void run(signOut)}
-      >
-        {a.signOut}
-      </button>
-      <section className="member-card" aria-labelledby="delete-account-title">
-        <h2 id="delete-account-title">{t.common.deleteAccount}</h2>
-        <p className="field__hint">{a.remove.hint}</p>
-        {asking ? (
-          <div role="alert" className="stack">
-            <p>{a.remove.confirm}</p>
-            <div className="button-row">
-              <button
-                type="button"
-                className="button button--secondary"
-                onClick={() => setAsking(false)}
-              >
-                {t.common.keepIt}
-              </button>
-              <button
-                type="button"
-                className="button button--danger"
+      {ROW_GROUPS.map((group) => (
+        <RowGroup key={group.id} id={group.id} heading={group.heading}>
+          {group.rows.map(({ step, ...row }) => (
+            <li key={step}>
+              <ActionRow
+                {...row}
+                danger={step === 'delete'}
                 disabled={busy}
-                onClick={() => void run(deleteAccount)}
-              >
-                {a.remove.yes}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className="button button--danger" onClick={() => setAsking(true)}>
-            {t.common.deleteAccount}
-          </button>
-        )}
-      </section>
+                onClick={() => steps[step]()}
+              />
+            </li>
+          ))}
+        </RowGroup>
+      ))}
+      {asking ? (
+        <ConfirmSheet
+          title={t.common.deleteAccount}
+          closeLabel={t.common.keepIt}
+          name={t.common.yourAccount}
+          yes={a.remove.yes}
+          failed={a.errors.failed}
+          onYes={deleteAccount}
+          onClose={() => setAsking(false)}
+        >
+          <p>{a.remove.confirm}</p>
+          <p>{a.remove.hint}</p>
+        </ConfirmSheet>
+      ) : null}
     </>
   );
 }
