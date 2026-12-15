@@ -57,7 +57,7 @@ export function WhoHadIt(props: WhoHadItProps) {
         hasPresets ? (
           <button
             type="button"
-            className="split-card__preset"
+            className="split-card__preset split-card__preset--plain"
             aria-label={t.presets.picker.trigger(live?.data.name ?? t.presets.picker.none)}
             aria-expanded={menu}
             ref={pillRef}
@@ -84,7 +84,7 @@ export function WhoHadIt(props: WhoHadItProps) {
           {on.map((m) => (
             <Row
               key={m.id}
-              className="who-row"
+              className="item-who"
               label={
                 <>
                   <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
