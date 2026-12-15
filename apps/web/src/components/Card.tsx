@@ -95,6 +95,18 @@ export function AddRow({ label, Icon = PlusIcon, disabled, onClick }: AddRowProp
   );
 }
 
+/** A list of More-style rows under a mono eyebrow (board More). */
+export function RowGroup(props: { id: string; heading: string; children: ReactNode }) {
+  return (
+    <section className="more__section" aria-labelledby={props.id}>
+      <h2 id={props.id} className="more__heading">
+        {props.heading}
+      </h2>
+      <ul className="more__list">{props.children}</ul>
+    </section>
+  );
+}
+
 interface NavRowProps {
   to: string;
   label: ReactNode;

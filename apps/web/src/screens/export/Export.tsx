@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useLiveQuery } from '../../db/live';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import {
@@ -14,7 +14,16 @@ import {
 } from '../../features/export';
 import { todayOf } from '../../group/events';
 import { RANGE_KEYS, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
-import { ActionRow, Card, NavRow, OpenRow, Row, Rows, SelectRow } from '../../components/Card';
+import {
+  ActionRow,
+  Card,
+  NavRow,
+  OpenRow,
+  Row,
+  RowGroup,
+  Rows,
+  SelectRow,
+} from '../../components/Card';
 import { DownloadIcon, FileIcon, RestoreIcon, TableIcon, UploadIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
@@ -24,18 +33,6 @@ import { t } from '../../i18n';
 import '../../styles/export.css';
 
 const s = t.exportData.screen;
-
-/** A list of More-style rows under a mono eyebrow (board More). */
-function RowGroup({ id, heading, children }: { id: string; heading: string; children: ReactNode }) {
-  return (
-    <section className="more__section" aria-labelledby={id}>
-      <h2 id={id} className="more__heading">
-        {heading}
-      </h2>
-      <ul className="more__list">{children}</ul>
-    </section>
-  );
-}
 
 /**
  * Export screen (F13, card-reuse sheet 04): CSV downloads as rows, the summary for print as a
