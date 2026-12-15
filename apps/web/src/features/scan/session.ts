@@ -266,9 +266,12 @@ export class ScanSession {
   private set = (patch: Partial<SessionState>) => {
     const was = this.state;
     this.state = { ...this.state, ...patch };
-    // A new review makes the form's draft again, unless the patch brings its own.
+    // A new review makes the form's draft again, unless the patch brings its own. The keep
+    // switches live on the form, so they stay as the member set them.
     if (this.state.review !== was.review && patch.form === undefined) {
-      this.state.form = this.state.review === null ? null : this.formOf(this.state.review);
+      const form = this.state.review === null ? null : this.formOf(this.state.review);
+      this.state.form =
+        form === null || was.form === null ? form : { ...form, keep: was.form.keep };
     }
     // A draft that waits in the tab session is kept up to date while the member edits it.
     const { review, form, phase } = this.state;

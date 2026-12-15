@@ -217,6 +217,15 @@ const StoredForm = z.object({
   currency: z.string(),
   printedTotal: z.nullable(z.int()),
   lineKeys: texts,
+  // As in the review: after a reload no original photo is left to keep.
+  keep: z.object({
+    keepPicture: notFalse,
+    keepWhole: isTrue,
+    keepOriginals: z.pipe(
+      z.optional(z.unknown()),
+      z.transform(() => false),
+    ),
+  }),
 });
 
 const StoredDraft = z.object({

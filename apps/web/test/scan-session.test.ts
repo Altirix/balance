@@ -114,8 +114,13 @@ describe('scan session', () => {
     session.editDraft((d) => ({ ...d, title: 'Market' }));
     expect(loadScanForm(GROUP)?.draft.title).toBe('Market');
     expect(new ScanSession(envOf()).get().form?.draft.title).toBe('Market');
+    const keep = { keepPicture: false, keepWhole: true, keepOriginals: false };
+    session.editForm((form) => ({ ...form, keep }));
     session.edit((r) => ({ ...r, title: 'Lunch' }));
     expect(session.get().form?.draft.title).toBe('Lunch');
+    // The keep switches live on the form: a new reading leaves them as set, and so does a reload.
+    expect(session.get().form?.keep).toEqual(keep);
+    expect(loadScanForm(GROUP)?.keep).toEqual(keep);
     session.startOver();
     expect(session.get().form).toBeNull();
     expect(loadScanForm(GROUP)).toBeNull();

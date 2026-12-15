@@ -11,9 +11,13 @@ import {
 } from '../src/features/scan/keep-pictures';
 import { joinedPlaces } from '../src/features/scan/stitch/draft';
 import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
+import { buildExpensePayload } from '../src/features/expenses/expense-draft';
+import { scanDraftOf, type ScanHandOff } from '../src/features/scan/hand-off';
 import {
+  keepScanPictures,
   keepSummary,
   saveReceipt,
+  scanKeepSummary,
   type SavePictureDeps,
   type SavePictures,
 } from '../src/features/scan/save';
@@ -638,5 +642,62 @@ describe('peek and viewer geometry', () => {
     expect(panView(zoomed, content, -10_000, 0).x).toBe(0);
     expect(clampView({ x: 0, y: 0, w: 1, h: 1 }, content).w).toBe(1000 / 8);
     expect(zoomView(fit, content, 0.1)).toEqual(fit);
+  });
+});
+
+describe('the expense form keeping the photos of a scan', () => {
+  const ids = () => [g.ana, g.ben, g.chloe, g.dan];
+  /** The form's payload once Ana took every line. */
+  const payloadOf = (form: ScanHandOff) => {
+    const { split } = form.draft;
+    const lines = split.items.lines.map((l) => ({ ...l, assignees: [g.ana] }));
+    const draft = { ...form.draft, split: { ...split, items: { ...split.items, lines } } };
+    return buildExpensePayload(draft, { currency: 'GBP', groupMemberIds: ids() });
+  };
+
+  it('names the kept picture on the payload, each line in its place, and stores it after the save', async () => {
+    const review = placedReview();
+    const form = scanDraftOf(review, { groupMemberIds: ids() });
+    const built = payloadOf(form);
+    const photos = { save: pictures(), originals: [new Blob(['original'])] };
+    expect(scanKeepSummary(form, review, photos)).toMatchObject({ strips: 1, originals: 0 });
+    const prepare = vi.fn(() => fakePrepared('strip', 900, 650));
+    const cut = vi.fn<NonNullable<SavePictureDeps['cut']>>((image) => Promise.resolve(image));
+    const kept = await keepScanPictures(built, form, review, photos, { cut, prepare });
+    const { split } = kept.payload;
+    if (split.method !== 'item') throw new Error('not a receipt');
+    expect(split.inputs.items.map((i) => i.position?.picture)).toEqual([0, 0]);
+    expect(kept.payload.amount).toBe(built.amount);
+    const [picture] = split.inputs.receipt_pictures ?? [];
+    await kept.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e1' }, getDb());
+    const rows = await getDb().attachments.toArray();
+    expect(rows.map((r) => [r.id, r.owner_id])).toEqual([[picture?.attachment_id, 'e1']]);
+  });
+
+  it('follows the switches on the form, and keeps nothing past the limit', async () => {
+    const review = placedReview();
+    const base = scanDraftOf(review, { groupMemberIds: ids() });
+    const built = payloadOf(base);
+    const photos = { save: pictures(), originals: [new Blob(['a'])] };
+    const off = { ...base, keep: { keepPicture: false, keepWhole: false, keepOriginals: true } };
+    expect(scanKeepSummary(off, review, photos)).toMatchObject({ strips: 0, originals: 1 });
+    const kept = await keepScanPictures(built, off, review, photos, {
+      prepare: () => fakePrepared('x'),
+    });
+    expect(kept.payload).toEqual(built);
+    await kept.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e2' }, getDb());
+    expect(await getDb().attachments.count()).toBe(1);
+
+    const many = {
+      save: pictures(),
+      originals: Array.from({ length: MAX_RECEIPT_PICTURES }, () => new Blob(['o'])),
+    };
+    const full = { ...base, keep: { ...base.keep, keepOriginals: true } };
+    const none = await keepScanPictures(built, full, review, many, {
+      prepare: () => fakePrepared('x'),
+    });
+    expect(none.payload).toEqual(built);
+    await none.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e3' }, getDb());
+    expect(await getDb().attachments.count()).toBe(1);
   });
 });
