@@ -51,6 +51,13 @@ export interface ItemLineDraft {
    * while the line exists, through edits of its name or price; a new line has none.
    */
   position?: ReceiptLinePosition;
+  /**
+   * The lines of a reading combined into this one, one per place on the receipt (scan/combine).
+   * Draft only: a save writes the combined line with the first place.
+   */
+  parts?: ItemLineDraft[];
+  /** A line split off a combined one: never combined again on its own. Draft only. */
+  apart?: boolean;
 }
 
 export interface ItemsDraft {

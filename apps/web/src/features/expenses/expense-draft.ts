@@ -288,7 +288,7 @@ function itemsFromRows(rows: readonly Item[], currency: string): ItemsDraft {
       .map((r) => ({
         id: r.id,
         name: r.label,
-        price: amountToInputText(r.amount, currency),
+        price: `${r.amount < 0 ? '-' : ''}${amountToInputText(r.amount, currency)}`,
         assignees: [],
       })),
     discount: text('discount'),

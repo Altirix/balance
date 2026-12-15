@@ -9,6 +9,7 @@ import {
   type ItemLineDraft,
   type SplitDraft,
 } from '../expenses/split-draft';
+import { combineSameItems } from './combine';
 import { evaluateReview, type ReviewContext, type ReviewLine, type ReviewState } from './review';
 
 /** A reading, handed to the expense form: the draft opens on Items with no one on the lines. */
@@ -19,8 +20,9 @@ export interface ScanHandOff {
   /** Total printed on the receipt in minor units, or null when none was read. */
   printedTotal: number | null;
   /**
-   * The review line each draft line came from, by `ItemLineDraft.id`, so the reader's flags of a
-   * line follow it into the form. A line made from no single review line has no entry.
+   * The review line each draft line came from, by `ItemLineDraft.id` (of the part, for a combined
+   * line), so the reader's flags of a line follow it into the form. A line made from no single
+   * review line has no entry.
    */
   lineKeys: Record<string, string>;
 }
@@ -29,7 +31,8 @@ export interface ScanHandOff {
  * The expense form's draft of a reading (Scan into Items): the title, date, category and payer of
  * the review, and its lines on the Items split with no one on them. When every field of the review
  * reads, core makes the lines exactly as a save would (coupons, quantities, tax codes, service);
- * otherwise each line keeps its text, so the person fixes it in the form.
+ * otherwise each line keeps its text, so the person fixes it in the form. The same item read on
+ * several places becomes one line (scan/combine); each place keeps its review line in `lineKeys`.
  */
 export function scanDraftOf(state: ReviewState, ctx: ReviewContext): ScanHandOff {
   const evaluation = evaluateReview(state, ctx);
@@ -43,6 +46,7 @@ export function scanDraftOf(state: ReviewState, ctx: ReviewContext): ScanHandOff
         Object.fromEntries(receipt.lines.map((l) => [l.item_id, l.name])),
       )
     : { ...base.split, method: 'item', included: [], items: textItems(state) };
+  const items = combineSameItems(split.items, state.currency);
   return {
     draft: {
       ...base,
@@ -51,7 +55,7 @@ export function scanDraftOf(state: ReviewState, ctx: ReviewContext): ScanHandOff
       categoryId: state.categoryId,
       categoryTouched: state.categoryTouched,
       payers: state.payers,
-      split,
+      split: { ...split, items },
     },
     currency: state.currency,
     printedTotal: fromCore ? receipt.statedTotal : null,

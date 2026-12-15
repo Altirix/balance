@@ -164,7 +164,7 @@ const StoredReview = z.pipe(
 /** Typed text by member ID. */
 const texts = z.record(z.string(), z.string());
 
-const StoredItemLine = z.object({
+const StoredFormLine = z.object({
   id: z.string(),
   name: z.string(),
   price: z.string(),
@@ -174,7 +174,9 @@ const StoredItemLine = z.object({
   taxCode: z.optional(z.string()),
   coupon: z.optional(whole),
   position: z.optional(ReceiptLinePosition),
+  apart: z.optional(z.boolean()),
 });
+const StoredItemLine = z.extend(StoredFormLine, { parts: z.optional(z.array(StoredFormLine)) });
 
 const StoredSplit = z.object({
   method: SplitMethod,
