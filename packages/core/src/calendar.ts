@@ -1,5 +1,28 @@
+import { CodedError } from './money/errors';
 import { isKnownTimeZone, MAX_YEAR, MIN_YEAR } from '@balance/schema';
-import { RecurrenceError } from './errors';
+
+/**
+ * Error codes for recurrence functions (04 Algorithms section 8).
+ * The spec gives no codes for section 8, so this unit names them.
+ * `NO_ACTIVE_MEMBERS` matches the section 6.2 fallback case without any active member.
+ */
+export type RecurrenceErrorCode =
+  | 'DATE_INVALID'
+  | 'RULE_INVALID'
+  | 'TIME_ZONE_UNKNOWN'
+  | 'LIMIT_INVALID'
+  | 'NOT_AN_OCCURRENCE'
+  | 'PRESET_MISSING'
+  | 'ROSTER_INVALID'
+  | 'NO_ACTIVE_MEMBERS'
+  | 'SPLIT_UNSUPPORTED'
+  | 'CURRENCY_CONVERSION_UNSUPPORTED'
+  | 'EXPENSE_INVALID';
+
+/** Error thrown by recurrence functions. Read `code` for a stable machine-readable reason. */
+export class RecurrenceError extends CodedError<RecurrenceErrorCode> {
+  override name = 'RecurrenceError';
+}
 
 /**
  * Calendar date maths on `YYYY-MM-DD` dates (G6). No time of day and no time zone takes part,
@@ -15,7 +38,7 @@ export interface CalendarDate {
   readonly day: number;
 }
 
-const MS_PER_DAY = 86_400_000;
+export const MS_PER_DAY = 86_400_000;
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 

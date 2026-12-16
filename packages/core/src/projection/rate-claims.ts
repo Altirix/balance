@@ -1,7 +1,7 @@
 import type { ClientEvent } from '@balance/schema';
-import { FxError } from '../fx/errors';
-import { lockRate, rateIsFinal, type RateTable } from '../fx/lock';
-import { ratesEqual } from '../fx/rate';
+import { FxError } from '../fx';
+import { lockRate, rateIsFinal, type RateTable } from '../fx';
+import { ratesEqual } from '../fx';
 import { MoneyError } from '../money/errors';
 import { confirmationApplies } from './apply/rate';
 import { CONFIRMED_RATE_SOURCE } from './constants';

@@ -84,23 +84,15 @@ export function RateSection(props: RateSectionProps) {
   );
 }
 
-/** The converted total, or null while there is none. */
-function convertedOf(props: RateSectionProps): string | null {
-  const { rate, total } = props;
-  if (rate.status !== 'ready' || total === null) return null;
-  const converted = baseTotalOf(total, rate.rate, props.currency, props.baseCurrency);
-  return converted.ok ? formatAmount(converted.amount, props.baseCurrency) : null;
-}
-
 /** "In euros  €37.78": the visible row, and the sentence a screen reader hears. */
 function ConvertedRow(props: RateSectionProps & { approx: boolean }) {
   const r = t.currency.rate;
   const { rate, total } = props;
-  const amount = convertedOf(props);
-  const failed =
+  const converted =
     rate.status === 'ready' && total !== null
       ? baseTotalOf(total, rate.rate, props.currency, props.baseCurrency)
       : null;
+  const amount = converted?.ok === true ? formatAmount(converted.amount, props.baseCurrency) : null;
   return (
     <div aria-live="polite">
       <p className="rate-box__row" aria-hidden="true">
@@ -111,8 +103,8 @@ function ConvertedRow(props: RateSectionProps & { approx: boolean }) {
       </p>
       {amount === null ? null : <p className="sr-only">{r.converted(amount)}</p>}
       {rate.status === 'loading' ? <p className="field__hint">{r.loading}</p> : null}
-      {failed?.ok === false ? (
-        <p className="field__error">{rateErrorMessage(failed.code)}</p>
+      {converted?.ok === false ? (
+        <p className="field__error">{rateErrorMessage(converted.code)}</p>
       ) : null}
     </div>
   );

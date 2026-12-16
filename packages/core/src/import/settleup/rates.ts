@@ -1,5 +1,5 @@
-import { convertMinor } from '../../fx/convert';
-import { formatRate, invertRate, parseRate, roundRate } from '../../fx/rate';
+import { convertMinor } from '../../fx';
+import { formatRate, invertRate, parseRate, roundRate } from '../../fx';
 import { currencyExponent } from '../../money/currency';
 import { parseDecimalMinor } from '../decimal';
 import type { SettleUpFile, SettleUpRow } from './parse';

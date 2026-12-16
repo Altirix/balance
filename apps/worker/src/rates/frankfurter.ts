@@ -80,6 +80,13 @@ export interface FrankfurterOptions {
 
 type Obj = Record<string, unknown>;
 
+/** A failed fetch or body read as a provider error: TIMEOUT when the abort signal fired. */
+function transportError(err: unknown): RateProviderError {
+  const timedOut =
+    err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+  return new RateProviderError(timedOut ? 'TIMEOUT' : 'NETWORK');
+}
+
 function isObject(v: unknown): v is Obj {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -197,9 +204,7 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
-      const timedOut =
-        err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-      throw new RateProviderError(timedOut ? 'TIMEOUT' : 'NETWORK');
+      throw transportError(err);
     }
     if (!res.ok) {
       await res.body?.cancel().catch(() => undefined);
@@ -209,10 +214,7 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
     try {
       text = await readBounded(res, maxBytes);
     } catch (err) {
-      if (err instanceof RateProviderError) throw err;
-      const timedOut =
-        err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-      throw new RateProviderError(timedOut ? 'TIMEOUT' : 'NETWORK');
+      throw err instanceof RateProviderError ? err : transportError(err);
     }
     try {
       return parseJsonKeepingNumbers(text);

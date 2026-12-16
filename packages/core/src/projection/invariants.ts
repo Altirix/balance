@@ -8,10 +8,10 @@ import {
   type SettlementCreatedPayload,
   type Split,
 } from '@balance/schema';
-import { convertMinor } from '../fx/convert';
-import { FxError } from '../fx/errors';
-import { allocateBaseLines } from '../fx/lines';
-import { formatRate, parseRate, type DecimalRate } from '../fx/rate';
+import { convertMinor } from '../fx';
+import { FxError } from '../fx';
+import { allocateBaseLines } from '../fx';
+import { formatRate, parseRate, type DecimalRate } from '../fx';
 import { isCurrencyCode } from '../money/currency';
 import { computeShares, itemShareOutcome, type ItemShareOutcome } from '../split/compute';
 import { SplitError, type SplitErrorCode } from '../split/errors';

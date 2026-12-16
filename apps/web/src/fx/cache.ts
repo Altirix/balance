@@ -1,7 +1,7 @@
 import type { RateTable } from '@balance/core';
 import type { RatesRange } from '../api/rates';
 import type { BalanceDb, FxRateRow } from '../db/schema';
-import { RATE_CACHE_KEEP_DAYS, RATE_REQUEST_MAX_DAYS } from './constants';
+import { MAX_RATES_RANGE_DAYS } from '@balance/schema';
 
 const DAY_MS = 86_400_000;
 
@@ -34,7 +34,7 @@ export interface DateRange {
 
 /**
  * Merges date ranges into as few requests as possible: overlapping or touching ranges join, and
- * no request spans more than `RATE_REQUEST_MAX_DAYS` days. Sorted by start date.
+ * no request spans more than `MAX_RATES_RANGE_DAYS` days (the server limit). Sorted by start date.
  */
 export function mergeRanges(ranges: readonly DateRange[]): DateRange[] {
   const sorted = ranges
@@ -44,13 +44,13 @@ export function mergeRanges(ranges: readonly DateRange[]): DateRange[] {
   const out: { from: number; to: number }[] = [];
   for (const r of sorted) {
     const last = out[out.length - 1];
-    if (last !== undefined && r.from <= last.to + 1 && r.to - last.from < RATE_REQUEST_MAX_DAYS) {
+    if (last !== undefined && r.from <= last.to + 1 && r.to - last.from < MAX_RATES_RANGE_DAYS) {
       last.to = Math.max(last.to, r.to);
       continue;
     }
     // Split one long range into allowed pieces.
-    for (let start = r.from; start <= r.to; start += RATE_REQUEST_MAX_DAYS) {
-      out.push({ from: start, to: Math.min(r.to, start + RATE_REQUEST_MAX_DAYS - 1) });
+    for (let start = r.from; start <= r.to; start += MAX_RATES_RANGE_DAYS) {
+      out.push({ from: start, to: Math.min(r.to, start + MAX_RATES_RANGE_DAYS - 1) });
     }
   }
   return out.map((r) => ({ from: fromDayIndex(r.from), to: fromDayIndex(r.to) }));
@@ -75,9 +75,12 @@ export async function storeRates(db: BalanceDb, range: RatesRange): Promise<void
   });
 }
 
-/** Deletes cached rates older than `RATE_CACHE_KEEP_DAYS` before `today`. */
+/**
+ * Deletes cached rates older than `MAX_RATES_RANGE_DAYS` before `today`: the kept window fits one
+ * rates request.
+ */
 export async function pruneRates(db: BalanceDb, today: string): Promise<void> {
-  await db.fx_rates.where('date').below(addDays(today, -RATE_CACHE_KEEP_DAYS)).delete();
+  await db.fx_rates.where('date').below(addDays(today, -MAX_RATES_RANGE_DAYS)).delete();
 }
 
 /**

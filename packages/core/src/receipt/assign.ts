@@ -7,7 +7,7 @@ import {
   type MemberId,
   type Split,
 } from '@balance/schema';
-import { allocateBaseLines } from '../fx/lines';
+import { allocateBaseLines } from '../fx';
 import { itemShareOutcome, type ItemShareOutcome } from '../split/compute';
 import { itemSplitMemberIds, type ItemSplitInputs } from '../split/item';
 import { ReceiptError } from './errors';

@@ -1,12 +1,9 @@
 import { PresetSplit, RecurringCreatedPayload } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  buildOccurrenceExpense,
-  RecurrenceError,
-  type OccurrenceExpenseInput,
-} from '../../src/recurrence/index';
-import { applyPreset } from '../../src/preset/index';
+import { RecurrenceError } from '../../src/calendar';
+import { buildOccurrenceExpense, type OccurrenceExpenseInput } from '../../src/recurring-expense';
+import { applyPreset } from '../../src/preset';
 import { allocate } from '../../src/money/index';
 import { validateExpenseInvariants } from '../../src/projection/invariants';
 import { fcParams } from '../support/fc-config';

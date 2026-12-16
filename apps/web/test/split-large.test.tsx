@@ -14,7 +14,7 @@ import {
 import { PaidByField } from '../src/screens/expenses/PaidByField';
 import { filterMembers } from '../src/screens/expenses/MemberTools';
 import PresetMenu from '../src/screens/presets/PresetMenu';
-import { naturalCompare, sortPresets } from '../src/screens/presets/sort';
+import { naturalCompare, sortPresets } from '../src/features/presets';
 
 const e = en.expenses;
 

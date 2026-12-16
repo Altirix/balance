@@ -12,8 +12,8 @@ import {
   type RateSource,
   type ServiceSplit,
 } from '@balance/schema';
-import { convertExpenseLines } from '../fx/lines';
-import { FxError } from '../fx/errors';
+import { convertExpenseLines } from '../fx';
+import { FxError } from '../fx';
 import { isCurrencyCode } from '../money/currency';
 import { MONEY_MAX_ABS } from '../money/limits';
 import { validateExpenseInvariants } from '../projection/invariants';

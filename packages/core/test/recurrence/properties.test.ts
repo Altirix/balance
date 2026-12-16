@@ -8,8 +8,8 @@ import {
   occurrenceDate,
   occurrenceIndex,
   type RecurrenceRule,
-} from '../../src/recurrence/index';
-import { localDate } from '../../src/recurrence/calendar';
+} from '../../src/recurrence';
+import { localDate } from '../../src/calendar';
 import { fcParams } from '../support/fc-config';
 import { runs } from './helpers';
 

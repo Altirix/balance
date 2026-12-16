@@ -13,7 +13,7 @@ import {
 } from '@balance/schema';
 import { compareMemberIds } from '../money/allocate';
 import { isCurrencyCode } from '../money/currency';
-import { convertMinor } from '../fx/convert';
+import { convertMinor } from '../fx';
 import { computeShares } from '../split/compute';
 import type { PlanIssues } from './events';
 import { issue, type BlockerCode, type ImportIssue } from './issues';

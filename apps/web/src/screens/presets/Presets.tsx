@@ -5,9 +5,8 @@ import { useExpenseScreenContext } from '../../features/expenses/state';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { ChildLink } from '../../components/ChildLink';
-import { livePresets, presetRows } from '../../features/presets';
+import { livePresets, presetRows, sortPresets } from '../../features/presets';
 import { t } from '../../i18n';
-import { sortPresets } from './sort';
 import '../../styles/compact-list.css';
 
 /** Preset list (F07): saved percent and weight splits. A row opens the editor, where Delete is. */

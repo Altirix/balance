@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { t } from '../../i18n';
-import type { PresetLine } from '../../features/presets';
+import { type PresetLine, sortPresets } from '../../features/presets';
 import { SavePresetBox } from './SavePresetBox';
-import { sortPresets } from './sort';
 import '../../styles/preset-menu.css';
 
 interface PresetMenuProps {

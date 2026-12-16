@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { BillActions } from './BillActions';
+import { type FormEvent, type ReactNode, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from '../../app/router';
-import type { PresetRecord, RecurringRecord } from '@balance/core';
+import type { PresetRecord, ProjectionState, RecurringRecord } from '@balance/core';
 import {
+  type Frequency,
+  MAX_RECURRING_CATCH_UP,
   MAX_TITLE_LENGTH,
   MAX_YEAR,
   MIN_YEAR,
-  type Frequency,
   type SplitMethod,
 } from '@balance/schema';
 import { CategoryChips, CHIP_COUNT } from '../../components/CategoryChips';
@@ -16,35 +18,36 @@ import { PageHeader } from '../../components/PageHeader';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import {
   defaultParticipantIds,
-  selectableMembers,
+  initialOf,
+  memberName,
   type MemberOption,
+  selectableMembers,
 } from '../../features/expenses/members';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { livePresets } from '../../features/presets';
+import { type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/state';
+import { livePresets, presetRows } from '../../features/presets';
 import {
-  RecurringInvalidError,
   createRecurring,
   draftFromRecurring,
   evaluateRecurring,
   lastPostedRun,
   newRecurringDraft,
   pastRuns,
-  previewDates,
-  updateRecurring,
   type PastRuns,
+  previewDates,
   type RecurringDraft,
   type RecurringEvaluation,
+  RecurringInvalidError,
+  updateRecurring,
 } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
-import { MoneyField, Notice, Switch } from '../expenses/fields';
+import { Avatar, MoneyField, Notice, Switch } from '../expenses/fields';
 import { SplitPanel } from '../expenses/SplitPanel';
 import { FIELD_IDS } from '../expenses/expense-form-model';
 import { memberTones } from '../../group/local';
-import { BillActions } from './BillActions';
-import { recurrenceIssueMessage } from './messages';
 import { Field } from '../../components/Field';
-import { PresetCard, recurringErrors, RunPreview } from './RecurringParts';
+import { formatShortDate } from '../../group/format';
+import { shownAmountMessage, splitProblem, titleMessage } from '../expenses/messages';
 
 const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 const NO_ABSENT: ReadonlyMap<string, string | null> = new Map();
@@ -406,7 +409,7 @@ async function storeBill(
 
 function failureMessage(error: unknown): string {
   return error instanceof RecurringInvalidError
-    ? recurrenceIssueMessage(error.code)
+    ? t.recurring.issues[error.code]
     : t.common.changeNotSaved;
 }
 
@@ -498,5 +501,160 @@ function PresetField({
         </select>
       )}
     </Field>
+  );
+}
+
+/*
+ * Parts of the recurring bill form (`RecurringEditor`) that only show the draft.
+ */
+
+const f = t.recurring.form;
+
+interface RecurringErrors {
+  amount: string | null;
+  title: string | null;
+  anchor: string | null;
+  day: string | null;
+  end: string | null;
+  payer: string | null;
+  split: string | null;
+  rule: string | null;
+}
+
+/** The messages of the form. Some show only once the person tried to save. */
+function recurringErrors(
+  draft: RecurringDraft,
+  evaluation: RecurringEvaluation,
+  attempted: boolean,
+): RecurringErrors {
+  return {
+    amount: shownAmountMessage(evaluation.amountError, draft.amount, attempted, draft.currency),
+    title: attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null,
+    anchor: evaluation.anchorError ? f.errors.date : null,
+    day: evaluation.dayError !== null ? f.errors.day : null,
+    end: endErrorOf(evaluation.endError),
+    payer: attempted && evaluation.payerError ? f.errors.payer : null,
+    split: splitErrorOf(draft, evaluation, attempted),
+    rule: evaluation.ruleError !== null ? t.recurring.issues[evaluation.ruleError] : null,
+  };
+}
+
+function endErrorOf(error: RecurringEvaluation['endError']): string | null {
+  if (error === 'before') return f.errors.endBefore;
+  return error === 'invalid' ? f.errors.endInvalid : null;
+}
+
+function splitErrorOf(
+  draft: RecurringDraft,
+  evaluation: RecurringEvaluation,
+  attempted: boolean,
+): string | null {
+  if (draft.presetId !== null) return evaluation.presetError ? f.errors.preset : null;
+  if (evaluation.total === null) return attempted ? f.errors.needAmount : null;
+  return splitProblem(evaluation.split, draft.currency);
+}
+
+/** The chosen preset's shares, in place of the split card while a preset is chosen. */
+function PresetCard({
+  state,
+  preset,
+  error,
+}: {
+  state: ProjectionState;
+  preset: PresetRecord | undefined;
+  error: string | null;
+}) {
+  return (
+    <section className="card" aria-labelledby="recurring-split-title">
+      <div className="card__head">
+        <h2 id="recurring-split-title" className="card__title">
+          {f.splitSummary(preset?.data.name ?? '')}
+        </h2>
+      </div>
+      {preset !== undefined ? <PresetShares state={state} preset={preset} /> : null}
+      {error ? (
+        <p id="recurring-split-error" className="field__error">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function MemberRow({
+  state,
+  memberId,
+  value,
+}: {
+  state: ProjectionState;
+  memberId: string;
+  value: ReactNode;
+}) {
+  return (
+    <li className="card__row">
+      <span className="card__who">
+        <Avatar letter={initialOf(memberName(state, memberId))} />
+        {memberName(state, memberId)}
+      </span>
+      <span>{value}</span>
+    </li>
+  );
+}
+
+function PresetShares({ state, preset }: { state: ProjectionState; preset: PresetRecord }) {
+  const percent = preset.data.split.method === 'percent';
+  return (
+    <>
+      <p className="field__hint">{f.presetNote(preset.data.name)}</p>
+      <ul className="card__rows" aria-label={f.sharesLabel}>
+        {presetRows(preset).map((row) => (
+          <MemberRow
+            key={row.memberId}
+            state={state}
+            memberId={row.memberId}
+            value={percent ? `${row.value}%` : row.value}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+interface RunPreviewProps {
+  past: PastRuns | null;
+  /** The next dates, or null while the bill cannot be saved. */
+  dates: readonly string[] | null;
+  today: string;
+}
+
+/** Runs that post at once, and the next dates of the bill. */
+function RunPreview({ past, dates, today }: RunPreviewProps) {
+  return (
+    <>
+      {past !== null && past.count > 0 ? (
+        <Notice role="status" id="recurring-past">
+          {f.past(past.count)}
+          {past.capped ? ` ${f.pastCapped(MAX_RECURRING_CATCH_UP)}` : ''}
+        </Notice>
+      ) : null}
+      {dates !== null ? (
+        <section className="card" aria-labelledby="recurring-preview-title">
+          <h2 id="recurring-preview-title" className="card__title">
+            {f.previewHeading}
+          </h2>
+          {dates.length === 0 ? (
+            <p className="field__hint">{f.previewNone}</p>
+          ) : (
+            <ul className="card__rows" aria-label={f.previewLabel}>
+              {dates.map((d) => (
+                <li key={d} className="card__row">
+                  {formatShortDate(d, today)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+    </>
   );
 }

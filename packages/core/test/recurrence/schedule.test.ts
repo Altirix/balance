@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
+import { RecurrenceError } from '../../src/calendar';
 import {
   isOccurrence,
   nextOccurrence,
@@ -7,9 +8,8 @@ import {
   occurrenceDate,
   occurrenceIndex,
   occurrencePeriod,
-  RecurrenceError,
   type RecurrenceRule,
-} from '../../src/recurrence/index';
+} from '../../src/recurrence';
 import { rule, runs } from './helpers';
 
 function expectCode(fn: () => unknown, code: string): void {

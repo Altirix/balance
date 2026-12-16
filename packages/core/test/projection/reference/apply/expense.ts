@@ -1,5 +1,5 @@
 import type { ExpenseCreatedPayload, ExpenseRateConfirmedPayload } from '@balance/schema';
-import { allocateBaseLines } from '../../../../src/fx/lines';
+import { allocateBaseLines } from '../../../../src/fx';
 import { computeShares } from '../../../../src/split/compute';
 import { SplitError } from '../../../../src/split/errors';
 import { CONFIRMED_RATE_SOURCE } from '../constants';
