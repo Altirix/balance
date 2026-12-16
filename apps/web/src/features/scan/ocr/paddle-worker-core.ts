@@ -6,21 +6,23 @@ import {
   type OcrModelSession,
   type OcrPicture,
 } from '@balance/core';
-import { OCR_MEMORY_ERROR } from './constants';
+import { sha256Hex } from './assets';
 import type {
   PaddleErrorCode,
   PaddleFromWorker,
   PaddleSetup,
   PaddleToWorker,
-} from './paddle-protocol';
+} from './paddle-engine';
 
 /*
- * The inside of the PaddleOCR worker (D33), apart from the worker globals so a test can drive
- * it. One runtime and one pair of model sessions are made at the first picture and kept for the
+ * The inside of the PaddleOCR worker, apart from the worker globals so a test can drive it. One runtime and one pair of model sessions are made at the first picture and kept for the
  * next ones; the page ends the worker when it is idle, which lets all of it go. Each picture's
  * pixels, input tensors and output tensors are let go when its reading ends. Nothing here sends
  * a request but the reads of the reader files from the app's own origin (Cache Storage first).
  */
+
+/** Text of an engine error that means the device ran out of memory. */
+const MEMORY_ERROR = /memory|oom|out of bounds|allocat|rangeerror/i;
 
 /** The part of ONNX Runtime Web that the worker uses. */
 interface OrtTensorLike {
@@ -50,7 +52,7 @@ export interface OrtSessionLike extends OcrModelSession {
 }
 
 /** Seams of the worker. The defaults are the worker globals. */
-export interface PaddleWorkerDeps {
+interface PaddleWorkerDeps {
   /** Loads ONNX Runtime from its same origin URL. */
   importRuntime?: (url: string) => Promise<OrtLike>;
   /** Bytes of a reader file: Cache Storage, else the same origin network. */
@@ -86,11 +88,6 @@ async function readFileDefault(url: string, cacheName: string): Promise<ArrayBuf
   return response.arrayBuffer();
 }
 
-async function digestDefault(bytes: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 async function decodeDefault(image: Blob): Promise<OcrPicture> {
   const bitmap = await createImageBitmap(image);
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -111,7 +108,7 @@ async function decodeDefault(image: Blob): Promise<OcrPicture> {
 /** Error code of a thrown value: memory by its text, load for the files, else failed. */
 export function paddleErrorCode(error: unknown, starting: boolean): PaddleErrorCode {
   const text = error instanceof Error ? `${error.name} ${error.message}` : String(error);
-  if (OCR_MEMORY_ERROR.test(text)) return 'memory';
+  if (MEMORY_ERROR.test(text)) return 'memory';
   if (error instanceof PaddleLoadError || starting) return 'load';
   return 'failed';
 }
@@ -131,7 +128,7 @@ export function createPaddleWorker(
     deps.importRuntime ?? ((url: string) => import(/* @vite-ignore */ url) as Promise<OrtLike>);
   const readFile = deps.readFile ?? readFileDefault;
   const decode = deps.decode ?? decodeDefault;
-  const digest = deps.digest ?? digestDefault;
+  const digest = deps.digest ?? sha256Hex;
   let started: Promise<Started> | null = null;
 
   const pinned = async (setup: PaddleSetup, key: keyof PaddleSetup['urls']) => {
@@ -175,6 +172,13 @@ export function createPaddleWorker(
     async handle(message) {
       if (message.type !== 'read') return;
       const { id } = message;
+      const fail = (error: unknown, starting: boolean) =>
+        post({
+          type: 'error',
+          id,
+          code: paddleErrorCode(error, starting),
+          message: error instanceof Error ? error.message : String(error),
+        });
       let state: Started;
       try {
         if (started === null) {
@@ -185,17 +189,11 @@ export function createPaddleWorker(
       } catch (error) {
         // The next picture tries again from the start.
         started = null;
-        post({
-          type: 'error',
-          id,
-          code: paddleErrorCode(error, true),
-          message: error instanceof Error ? error.message : String(error),
-        });
+        fail(error, true);
         return;
       }
       const made: OrtTensorLike[] = [];
       try {
-        let picture: OcrPicture | null = await decode(message.image);
         const boxes = await readOcrBoxes(
           {
             detector: state.detector,
@@ -206,19 +204,13 @@ export function createPaddleWorker(
               return tensor;
             },
           },
-          picture,
+          await decode(message.image),
           { detLimit: message.detLimit },
           { onProgress: (share) => post({ type: 'progress', id, share }) },
         );
-        picture = null;
         post({ type: 'done', id, lines: [...toOcrPage(boxes).lines] });
       } catch (error) {
-        post({
-          type: 'error',
-          id,
-          code: paddleErrorCode(error, false),
-          message: error instanceof Error ? error.message : String(error),
-        });
+        fail(error, false);
       } finally {
         for (const tensor of made) tensor.dispose();
       }

@@ -5,23 +5,19 @@ import {
   type PdfPagePicture,
   type PdfTextItem,
 } from '@balance/core';
-import type { PdfDocument, PdfPageData, PdfRenderView } from './read';
+import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import type { PdfDocument, PdfPageData } from './read';
 import type { RgbaPicture } from './tall';
 
 /*
- * The PDF library (pdf.js) behind `PdfDocument` (02 Architecture 13.6). Only the parts the scan
- * uses: the text layer, the operator list to find pictures, the decoded pixels of a picture, and
- * rendering one strip to a canvas. Shared by the app (`lib.ts`, the browser build) and the eval
- * package (the Node build), so both read a PDF the same way. Types are the few fields used, so
- * this file does not load the library.
+ * pdf.js behind `PdfDocument`: the text layer, the operator list to find pictures, the decoded
+ * pixels of a picture, and rendering one strip. Shared by the app (`lib.ts`) and the eval package
+ * (the Node build), so both read a PDF the same way. Type imports only: this file does not load
+ * the library.
  */
 
-/** The fields of a pdf.js page viewport that the scan uses. */
-export interface PdfjsViewport {
-  readonly transform: number[];
-  readonly width: number;
-  readonly height: number;
-}
+export type PdfjsDocument = PDFDocumentProxy;
+export type PdfjsOps = typeof OPS;
 
 /** A decoded picture as pdf.js gives it. */
 interface PdfjsImage {
@@ -30,42 +26,6 @@ interface PdfjsImage {
   readonly kind?: number;
   readonly data?: ArrayLike<number>;
 }
-
-/** The parts of a pdf.js page that the scan uses. */
-export interface PdfjsPage {
-  readonly view: number[];
-  readonly rotate: number;
-  getViewport(params: { scale: number; rotation?: number }): PdfjsViewport;
-  getTextContent(): Promise<{ items: readonly unknown[] }>;
-  getOperatorList(): Promise<{ fnArray: readonly number[]; argsArray: readonly unknown[] }>;
-  readonly objs: { get(id: string, callback: (data: unknown) => void): unknown };
-  readonly commonObjs: { get(id: string, callback: (data: unknown) => void): unknown };
-  cleanup(): boolean | void;
-}
-
-/** The parts of a pdf.js document that the scan uses. */
-export interface PdfjsDocument {
-  readonly numPages: number;
-  getPage(n: number): Promise<PdfjsPage>;
-  destroy(): Promise<void>;
-}
-
-/** Operator codes of pdf.js (`OPS`) that the picture search follows. */
-export interface PdfjsOps {
-  readonly save: number;
-  readonly restore: number;
-  readonly transform: number;
-  readonly paintImageXObject: number;
-  readonly paintInlineImageXObject: number;
-}
-
-/** Renders one strip of a page to a PNG, and lets the canvas go. */
-export type PdfjsRender = (
-  page: PdfjsPage,
-  view: PdfjsViewport,
-  top: number,
-  height: number,
-) => Promise<Blob>;
 
 /** A picture the operator list paints: its id (or inline data) and where it lands. */
 interface Painted {
@@ -88,12 +48,15 @@ function multiply(m: readonly number[], n: readonly number[]): number[] {
 
 /**
  * The pictures an operator list paints, with their drawn rectangle in page points: the current
- * matrix is followed through save, restore and transform. Pure.
+ * matrix is followed through save, restore and transform.
  */
 export function paintedPictures(
   fnArray: readonly number[],
   argsArray: readonly unknown[],
-  ops: PdfjsOps,
+  ops: Pick<
+    PdfjsOps,
+    'save' | 'restore' | 'transform' | 'paintImageXObject' | 'paintInlineImageXObject'
+  >,
 ): Painted[] {
   let ctm = [1, 0, 0, 1, 0, 0];
   const stack: number[][] = [];
@@ -125,11 +88,11 @@ export function paintedPictures(
   return out;
 }
 
-function objectOf(page: PdfjsPage, id: string): Promise<PdfjsImage | null> {
+function objectOf(page: PDFPageProxy, id: string): Promise<PdfjsImage | null> {
   const store = id.startsWith('g_') ? page.commonObjs : page.objs;
   return new Promise((resolve) => {
     try {
-      store.get(id, (data) => resolve((data ?? null) as PdfjsImage | null));
+      store.get(id, (data: unknown) => resolve((data ?? null) as PdfjsImage | null));
     } catch {
       resolve(null);
     }
@@ -159,9 +122,13 @@ function textItems(items: readonly unknown[]): PdfTextItem[] {
   return out;
 }
 
-/** A `PdfDocument` over an open pdf.js document. */
-export function pdfjsDocument(doc: PdfjsDocument, ops: PdfjsOps, render: PdfjsRender): PdfDocument {
-  const pages = new Map<number, { page: PdfjsPage; painted: Painted[] }>();
+/** A `PdfDocument` over an open pdf.js document. `render` draws one strip to a PNG. */
+export function pdfjsDocument(
+  doc: PdfjsDocument,
+  ops: PdfjsOps,
+  render: (page: PDFPageProxy, view: PageViewport, top: number, height: number) => Promise<Blob>,
+): PdfDocument {
+  const pages = new Map<number, { page: PDFPageProxy; painted: Painted[] }>();
   const load = async (index: number) => {
     const known = pages.get(index);
     if (known !== undefined) return known;
@@ -200,12 +167,12 @@ export function pdfjsDocument(doc: PdfjsDocument, ops: PdfjsOps, render: PdfjsRe
         },
       };
     },
-    async render(index: number, view: PdfRenderView): Promise<Blob> {
+    async render(index, view) {
       const { page } = await load(index);
       const viewport = page.getViewport({ scale: view.scale, rotation: view.rotation });
       return render(page, viewport, view.top, view.height);
     },
-    async picture(index: number): Promise<RgbaPicture | null> {
+    async picture(index): Promise<RgbaPicture | null> {
       const { page, painted } = await load(index);
       let best: Painted | null = null;
       for (const p of painted) {
@@ -218,10 +185,11 @@ export function pdfjsDocument(doc: PdfjsDocument, ops: PdfjsOps, render: PdfjsRe
       const rgba = pdfImageRgba(image.kind, image.width, image.height, image.data);
       return rgba === null ? null : { rgba, width: image.width, height: image.height };
     },
-    async close(): Promise<void> {
+    async close() {
       for (const { page } of pages.values()) page.cleanup();
       pages.clear();
-      await doc.destroy();
+      // `PDFDocumentProxy` has no `destroy` in pdf.js 6: the loading task ends the document.
+      await doc.loadingTask.destroy();
     },
   };
 }

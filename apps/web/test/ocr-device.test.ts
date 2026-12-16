@@ -2,22 +2,27 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PADDLE_READING, type OcrPage } from '@balance/core';
 import type { PreparedImage } from '../src/features/attachments/image';
-import { SCAN_DEVICE_READER } from '../src/features/scan/constants';
 import { fileSetBytes, type ReaderFileSet } from '../src/features/scan/ocr/assets';
-import { createDeviceReader } from '../src/features/scan/ocr/device';
-import type { DeviceFacts, OcrEngine, OcrReader } from '../src/features/scan/ocr/engine';
+import {
+  createDeviceReader,
+  type DeviceFacts,
+  type OcrEngine,
+  type ReaderModule,
+} from '../src/features/scan/ocr/device';
 import {
   PADDLE_CACHE_NAME,
   PADDLE_DET_LIMIT,
   PADDLE_DET_LIMIT_LOW_MEMORY,
 } from '../src/features/scan/ocr/paddle-constants';
-import { paddleFileSet } from '../src/features/scan/ocr/paddle-engine';
-import { paddleDetLimit } from '../src/features/scan/ocr/paddle-reader';
-import { OCR_READERS } from '../src/features/scan/ocr/readers';
+import {
+  paddleDetLimit,
+  paddleFileSet,
+  paddleReader,
+} from '../src/features/scan/ocr/paddle-engine';
 import { runOnDevice } from '../src/features/scan/ocr/run';
 
 const ORIGIN = 'https://balance.example';
-const STRONG: DeviceFacts = { simd: true, hardwareConcurrency: 8, deviceMemory: 8 };
+const STRONG: DeviceFacts = { simd: true, deviceMemory: 8 };
 
 /** Cache Storage with the given caches already full. */
 function cachesWith(full: string[]): CacheStorage {
@@ -32,26 +37,26 @@ function cachesWith(full: string[]): CacheStorage {
   } as unknown as CacheStorage;
 }
 
-describe('the registry of device readers', () => {
-  it('has PaddleOCR as its only reader, and the device uses it by default', () => {
-    expect(Object.keys(OCR_READERS)).toEqual(['paddle']);
-    expect(SCAN_DEVICE_READER).toBe('paddle');
-  });
-
-  it('loads PaddleOCR through the registry like any other reader', async () => {
+describe('the device reader', () => {
+  it('loads PaddleOCR at first use', async () => {
     const reader = createDeviceReader({ origin: ORIGIN, facts: () => STRONG });
     expect(reader.bytes()).toBe(0);
-    const { reader: module, engine } = await reader.load();
-    expect(module.id).toBe('paddle');
+    const engine = await reader.engine();
     expect(engine?.id).toBe('paddle');
     expect(engine?.reading).toEqual(PADDLE_READING);
     expect(reader.bytes()).toBe(fileSetBytes(paddleFileSet(ORIGIN)));
     expect(paddleFileSet(ORIGIN).cacheName).toBe(PADDLE_CACHE_NAME);
   });
 
-  it('refuses a reader id that is not in the registry', async () => {
-    const reader = createDeviceReader({ id: 'missing', origin: ORIGIN });
-    await expect(reader.load()).rejects.toThrow(/missing/);
+  it('tries the load again after a failed import', async () => {
+    const load = vi
+      .fn<() => Promise<ReaderModule>>()
+      .mockRejectedValueOnce(new Error('chunk'))
+      .mockResolvedValue(paddleReader);
+    const reader = createDeviceReader({ load, origin: ORIGIN, facts: () => STRONG });
+    await expect(reader.engine()).rejects.toThrow('chunk');
+    expect((await reader.engine())?.id).toBe('paddle');
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -59,9 +64,6 @@ describe('the PaddleOCR plan of a device', () => {
   it('reads at 1600 px, or at 1280 px with 4 GB of memory or less, and never smaller', () => {
     expect(paddleDetLimit(STRONG)).toBe(PADDLE_DET_LIMIT);
     expect(paddleDetLimit({ simd: true })).toBe(PADDLE_DET_LIMIT);
-    expect(paddleDetLimit({ simd: true, hardwareConcurrency: 2, deviceMemory: 8 })).toBe(
-      PADDLE_DET_LIMIT,
-    );
     for (const memory of [4, 2, 1, 0.5]) {
       expect(paddleDetLimit({ simd: true, deviceMemory: memory })).toBe(1_280);
     }
@@ -127,7 +129,7 @@ const scanInput = () => ({
 });
 
 /** A reader module as someone else would write it: its files, its engine, its page. */
-function fakeReaderModule(page: OcrPage, runs: boolean): OcrReader & { recognize: unknown } {
+function fakeReaderModule(page: OcrPage, runs: boolean): ReaderModule & { recognize: unknown } {
   const recognize = vi.fn(() => Promise.resolve(page));
   const engine: OcrEngine = {
     id: 'fake',
@@ -137,10 +139,10 @@ function fakeReaderModule(page: OcrPage, runs: boolean): OcrReader & { recognize
     terminate: () => Promise.resolve(),
   };
   const files = (): ReaderFileSet => ({ cacheName: 'balance-ocr-fake-1', files: [] });
-  return { id: 'fake', files, createEngine: () => (runs ? engine : null), recognize };
+  return { files, createEngine: () => (runs ? engine : null), recognize };
 }
 
-describe('a reader added through the registry', () => {
+describe('another reader module', () => {
   const PAGE: OcrPage = {
     lines: [
       { text: 'Latte 3.50', confidence: 96 },
@@ -151,10 +153,8 @@ describe('a reader added through the registry', () => {
 
   it('reads a scan, with no change to any other code', async () => {
     const module = fakeReaderModule(PAGE, true);
-    const readers = { ...OCR_READERS, fake: () => Promise.resolve(module) };
     const reader = createDeviceReader({
-      readers,
-      id: 'fake',
+      load: () => Promise.resolve(module),
       origin: ORIGIN,
       facts: () => STRONG,
       caches: cachesWith(['balance-ocr-fake-1']),
@@ -167,18 +167,15 @@ describe('a reader added through the registry', () => {
     expect(out.draft.total_minor).toBe(625);
   });
 
-  it('that cannot run on this device gives the message, and no other reader is tried', async () => {
+  it('that cannot run on this device gives the message', async () => {
     const module = fakeReaderModule(PAGE, false);
-    const paddle = vi.fn(OCR_READERS.paddle);
     const reader = createDeviceReader({
-      readers: { paddle, fake: () => Promise.resolve(module) },
-      id: 'fake',
+      load: () => Promise.resolve(module),
       origin: ORIGIN,
       facts: () => STRONG,
     });
     const out = await runOnDevice(scanInput(), { ...pageDeps, reader });
     expect(out).toEqual({ kind: 'failed', failure: { kind: 'reader_unavailable' } });
     expect(module.recognize).not.toHaveBeenCalled();
-    expect(paddle).not.toHaveBeenCalled();
   });
 });

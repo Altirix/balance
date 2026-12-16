@@ -1,4 +1,5 @@
-import { SCAN_DEVICE_READER } from '../constants';
+import type { OcrPage, ReceiptReadingOptions } from '@balance/core';
+import { useEffect, useState } from 'react';
 import {
   downloadFileSet,
   fileSetBytes,
@@ -6,73 +7,80 @@ import {
   supportsSimd,
   type DownloadOptions,
   type ReaderDeps,
+  type ReaderFileSet,
 } from './assets';
-import type { DeviceFacts, OcrEngine, OcrReader } from './engine';
-import { OCR_READERS, type OcrReaderLoader } from './readers';
 
 /*
- * The reader of this device (D33, 02 Architecture 13.1). The single place that picks the reader:
- * `SCAN_DEVICE_READER` from the registry in readers.ts, loaded at first use. When the reader cannot
- * run on this device (`createEngine` gives null) the scan says so, and the member enters the items
- * by hand or uses the server reader. There is no second reader. The screens and the scan runs use
- * this module, not a reader module.
+ * The reader of this device: PaddleOCR, loaded at first use so a page that never scans costs no
+ * bundle bytes. Everything after the reading uses only the `OcrPage` it gives. The picture never
+ * leaves the device.
  */
 
-/** Seams of the device reader. Production defaults use this browser. */
-export interface DeviceReaderDeps extends ReaderDeps {
-  /** The registry. Default `OCR_READERS`. */
-  readers?: Readonly<Record<string, OcrReaderLoader>>;
-  /** The reader to use. Default `SCAN_DEVICE_READER`. */
-  id?: string;
+export { OcrError } from '../failure';
+
+export interface RecognizeOptions {
+  signal: AbortSignal;
+  /** The reader is starting (its files load). */
+  onLoading?: () => void;
+  /** The reader reads the picture. `share` is 0 to 1. */
+  onReading?: (share: number) => void;
+}
+
+/** A started reader: it reads prepared pictures into pages of lines. */
+export interface OcrEngine {
+  /** Name of the reader, kept with each reading, such as `paddle`. */
+  readonly id: string;
+  /** How a photo is prepared for this reader (`prepareReceiptReadings` of core). */
+  readonly reading: ReceiptReadingOptions;
+  /**
+   * Reads one prepared picture (a PNG) into lines, each with its box and a confidence from 0 to
+   * 100. Throws `OcrError`. An abort of `signal` throws `aborted` at once.
+   */
+  recognize(image: Blob, options: RecognizeOptions): Promise<OcrPage>;
+  /** Ends the reader now and gives its memory back. Safe to call at any time. */
+  terminate(): Promise<void>;
+  /** True while the reader holds a worker. */
+  readonly alive: boolean;
+}
+
+/** What a reader may know of the device. A missing fact counts for nothing. */
+export interface DeviceFacts {
+  /** `navigator.deviceMemory`, in gigabytes. */
+  deviceMemory?: number | undefined;
+  /** True when the device runs WebAssembly SIMD. */
+  simd: boolean;
+}
+
+/** The reader module: its files, and its engine for a device (null when it cannot run there). */
+export interface ReaderModule {
+  files(origin: string): ReaderFileSet;
+  createEngine(facts: DeviceFacts): OcrEngine | null;
+}
+
+interface DeviceReaderDeps extends ReaderDeps {
+  /** Loads the reader module. Default: the PaddleOCR module. */
+  load?: () => Promise<ReaderModule>;
   facts?: () => DeviceFacts;
 }
 
-/** The reader of this device, once loaded. `engine` is null when it cannot run here. */
-interface LoadedReader {
-  readonly reader: OcrReader;
-  readonly engine: OcrEngine | null;
-}
-
-export interface DeviceReader {
-  /** Loads the reader module and makes its engine for this device. Once per page. */
-  load(): Promise<LoadedReader>;
-  /** The engine of this device, or null when the reader cannot run here. */
-  engine(): Promise<OcrEngine | null>;
-  /** True when the reader runs here and its files are on the device. */
-  isCached(): Promise<boolean>;
-  /** Gets the files of the reader. Throws `ReaderDownloadError`. */
-  download(options: DownloadOptions): Promise<void>;
-  /** Bytes of the first download. 0 until `load` (or `isCached`) has answered. */
-  bytes(): number;
-  /** Ends the engine, if any, so its memory goes back. */
-  terminate(): Promise<void>;
-}
-
-/** The facts of this browser (a missing one counts for nothing). */
 function deviceFacts(): DeviceFacts {
   const nav = navigator as Navigator & { deviceMemory?: number };
-  return {
-    simd: supportsSimd(),
-    ...(nav.hardwareConcurrency === undefined
-      ? {}
-      : { hardwareConcurrency: nav.hardwareConcurrency }),
-    ...(nav.deviceMemory === undefined ? {} : { deviceMemory: nav.deviceMemory }),
-  };
+  return { simd: supportsSimd(), deviceMemory: nav.deviceMemory };
 }
 
-export function createDeviceReader(deps: DeviceReaderDeps = {}): DeviceReader {
-  const readers = deps.readers ?? OCR_READERS;
-  const id = deps.id ?? SCAN_DEVICE_READER;
-  const origin = () => deps.origin ?? location.origin;
-  let loading: Promise<LoadedReader> | null = null;
-  let loaded: LoadedReader | null = null;
+export type DeviceReader = ReturnType<typeof createDeviceReader>;
 
-  const load = (): Promise<LoadedReader> => {
+export function createDeviceReader(deps: DeviceReaderDeps = {}) {
+  const loadModule = deps.load ?? (() => import('./paddle-engine').then((m) => m.paddleReader));
+  const origin = () => deps.origin ?? location.origin;
+  type Loaded = { module: ReaderModule; engine: OcrEngine | null };
+  let loading: Promise<Loaded> | null = null;
+  let loaded: Loaded | null = null;
+
+  const load = () => {
     loading ??= (async () => {
-      const loader = readers[id];
-      if (loader === undefined) throw new Error(`No device reader named ${id}`);
-      const reader = await loader();
-      loaded = { reader, engine: reader.createEngine((deps.facts ?? deviceFacts)()) };
+      const module = await loadModule();
+      loaded = { module, engine: module.createEngine((deps.facts ?? deviceFacts)()) };
       return loaded;
     })();
     // A failed import may work on the next try (a network blip while the chunk loads).
@@ -83,22 +91,59 @@ export function createDeviceReader(deps: DeviceReaderDeps = {}): DeviceReader {
   };
 
   return {
-    load,
-    engine: async () => (await load()).engine,
-    async isCached() {
-      const { reader, engine } = await load();
-      return engine !== null && isFileSetCached(reader.files(origin()), deps);
+    /** The engine of this device, or null when the reader cannot run here. */
+    engine: async (): Promise<OcrEngine | null> => (await load()).engine,
+    /** True when the reader runs here and its files are on the device. */
+    async isCached(): Promise<boolean> {
+      const { module, engine } = await load();
+      return engine !== null && isFileSetCached(module.files(origin()), deps);
     },
-    async download(options) {
-      const { reader } = await load();
-      await downloadFileSet(reader.files(origin()), options, deps);
+    /** Gets the files of the reader. Throws `ReaderDownloadError`. */
+    async download(options: DownloadOptions): Promise<void> {
+      const { module } = await load();
+      await downloadFileSet(module.files(origin()), options, deps);
     },
-    bytes: () => (loaded === null ? 0 : fileSetBytes(loaded.reader.files(origin()))),
-    async terminate() {
+    /** Bytes of the first download. 0 until the reader has loaded. */
+    bytes: (): number => (loaded === null ? 0 : fileSetBytes(loaded.module.files(origin()))),
+    /** Ends the engine, if any, so its memory goes back. */
+    async terminate(): Promise<void> {
       await loaded?.engine?.terminate();
     },
   };
 }
 
-/** The reader of the page. One engine, one worker at a time. */
+/** One engine, one worker at a time. */
 export const deviceReader: DeviceReader = createDeviceReader();
+
+/**
+ * Is the reader on this device? `checking` until the cache has answered. `unsupported` when the
+ * reader cannot run on this device.
+ */
+export type ReaderState = 'checking' | 'ready' | 'missing' | 'unsupported';
+
+/** The first download of the reader in whole megabytes, for "about N MB". Known once loaded. */
+export function readerDownloadMb(): number {
+  return Math.round(deviceReader.bytes() / 1_000_000);
+}
+
+/** Loads the reader and reads Cache Storage once when the screen opens. */
+export function useReaderState(): ReaderState {
+  const [state, setState] = useState<ReaderState>('checking');
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      let next: ReaderState;
+      try {
+        if ((await deviceReader.engine()) === null) next = 'unsupported';
+        else next = (await deviceReader.isCached()) ? 'ready' : 'missing';
+      } catch {
+        next = 'missing';
+      }
+      if (live) setState(next);
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+  return state;
+}

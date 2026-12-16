@@ -1,12 +1,11 @@
 import type { RgbaFrame } from '@balance/core';
 
 /*
- * The camera behind a small interface (02 Architecture 13.3), so the screen does not care where
+ * The camera behind a small interface, so the screen does not care where
  * the pictures come from. The browser camera is in browser.ts. The tests give a fake one that
  * hands out drawn pictures. Nothing here sends a picture anywhere or stores one.
  */
 
-/** Why the camera could not start. */
 export type CameraErrorCode =
   /** The browser has no camera access here (no `getUserMedia`, or not a secure page). */
   | 'missing'
@@ -75,7 +74,6 @@ export interface CameraSession {
   stop(): void;
 }
 
-/** Where cameras come from. */
 export interface CameraSource {
   /** False when this browser cannot use the camera from a page at all. */
   available(): boolean;

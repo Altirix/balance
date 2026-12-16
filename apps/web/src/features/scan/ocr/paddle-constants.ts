@@ -1,12 +1,24 @@
-import type { OcrAssetFile } from './constants';
-
 /*
- * Constants of the PaddleOCR reader of the device (D33, 02 Architecture 13): ONNX Runtime Web
- * (WebAssembly, MIT) and the PP-OCRv4 mobile text detector and English line recogniser
- * (Apache-2.0). The files come from the app's own origin, in a folder named by version. Nothing
- * is fetched from another host: ONNX Runtime gets its WebAssembly bytes from the worker, not by
- * a fetch of its own.
+ * Constants of the PaddleOCR reader of the device: ONNX Runtime Web (WebAssembly, MIT) and the
+ * PP-OCRv4 mobile text detector and English line recogniser (Apache-2.0). The files come from the
+ * app's own origin, in a folder named by version. Nothing is fetched from another host: ONNX
+ * Runtime gets its WebAssembly bytes from the worker, not by a fetch of its own. Imported by Node
+ * build files: no DOM.
  */
+
+/**
+ * One reader file: its name in the folder, its size in bytes, and its SHA-256 (lower case hex).
+ * A test checks the size and the build checks the hash. The download checks the hash before a
+ * file goes into Cache Storage, so a bad answer at the origin never stays in the cache.
+ */
+export interface OcrAssetFile {
+  readonly file: string;
+  readonly bytes: number;
+  readonly sha256: string;
+}
+
+/** Prefix of every reader cache: one with it that is not in use goes after a download. */
+export const OCR_CACHE_PREFIX = 'balance-ocr-';
 
 /**
  * Version of the ONNX Runtime Web package. The build stops when the installed package has
@@ -20,10 +32,8 @@ export const PADDLE_RUNTIME_VERSION = '1.31.1';
  */
 export const PADDLE_MODEL_REVISION = 'ppocrv4-en-1';
 
-/** Folder name under `/ocr/`. */
 export const PADDLE_VERSION = `${PADDLE_MODEL_REVISION}-ort${PADDLE_RUNTIME_VERSION}`;
 
-/** Folder of the files in the build and on the server. */
 export const PADDLE_BASE_PATH = `/ocr/${PADDLE_VERSION}`;
 
 /**
@@ -69,8 +79,7 @@ export const PADDLE_CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.onnx': 'application/octet-stream',
 };
 
-/** Cache Storage name of this version, with the prefix of every reader cache. */
-export const PADDLE_CACHE_NAME = `balance-ocr-${PADDLE_VERSION}`;
+export const PADDLE_CACHE_NAME = `${OCR_CACHE_PREFIX}${PADDLE_VERSION}`;
 
 /*
  * The detector sides this reader may use. Measured on the bake-off receipt

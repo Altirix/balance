@@ -1,6 +1,7 @@
 import {
   ReceiptError,
   buildReceiptExpense,
+  type ReceiptScanInput,
   type PagePoint,
   type StripPlacement,
 } from '@balance/core';
@@ -22,7 +23,7 @@ import type { ReadyRate } from '../expenses/rate-draft';
 import { clearReviewDraft } from './draft-store';
 import { cutStrip, joinStrips } from './keep-pictures-canvas';
 import { keptCount, planKeptPictures, storedPosition, type KeepPlan } from './keep-pictures';
-import { evaluateReview, reviewDraft, type ReviewState } from './review';
+import { evaluateReview, reviewDraft, type ReviewEvaluation, type ReviewState } from './review';
 
 /** Why a receipt was not saved. `invalid`: the review is not ready. `receipt`: core refused it. */
 export class ScanSaveError extends Error {
@@ -62,7 +63,7 @@ interface SaveStrip {
   height: number;
 }
 
-/** The processed strips of the device reading and where they sit (02 Architecture 13.5). */
+/** The processed strips of the device reading and where they sit. */
 export interface SavePictures {
   /** By photo index of the list: the processed strip, or null. */
   strips: readonly (SaveStrip | null)[];
@@ -88,6 +89,12 @@ export interface KeepSummary {
   cropped: boolean;
 }
 
+/** A kept processed picture, prepared, with the attachment ID the expense names. */
+interface KeptStrip {
+  id: string;
+  image: PreparedImage;
+}
+
 /** Seams of the picture work, for tests. */
 export interface SavePictureDeps {
   cut?: typeof cutStrip;
@@ -99,12 +106,11 @@ export interface SavePictureDeps {
 function keepPlanOf(state: ReviewState, pictures: SavePictures | null): KeepPlan | null {
   if (!state.keepPicture || pictures === null) return null;
   const aspects = new Map<number, number>();
-  pictures.strips.forEach((strip, page) => {
-    if (strip !== null && strip.width > 0) aspects.set(page, strip.height / strip.width);
-  });
   const widths = new Map<number, number>();
   pictures.strips.forEach((strip, page) => {
-    if (strip !== null && strip.width > 0) widths.set(page, strip.width);
+    if (strip === null || strip.width <= 0) return;
+    aspects.set(page, strip.height / strip.width);
+    widths.set(page, strip.width);
   });
   const placements = pictures.placements.filter((p) => aspects.has(p.page));
   if (placements.length === 0) return null;
@@ -146,7 +152,7 @@ function withPictures(
   payload: ExpenseCreatedPayload,
   state: ReviewState,
   plan: KeepPlan,
-  ids: readonly string[],
+  strips: readonly KeptStrip[],
 ): ExpenseCreatedPayload {
   const split = payload.split;
   if (split.method !== 'item') return payload;
@@ -159,12 +165,12 @@ function withPictures(
   const candidate = {
     ...payload,
     split: {
-      method: 'item' as const,
+      ...split,
       inputs: {
         ...split.inputs,
         items,
-        receipt_pictures: ids.map((attachment_id, k) => ({
-          attachment_id,
+        receipt_pictures: strips.map(({ id }, k) => ({
+          attachment_id: id,
           top: plan.tops[k] ?? 0,
         })),
       },
@@ -174,7 +180,7 @@ function withPictures(
   return parsed.success ? parsed.data : payload;
 }
 
-/** The kept processed pictures, cut and prepared. Null when one cannot be made. */
+/** The kept processed pictures, cut and prepared, one for each of the plan. Null when one cannot be made. */
 async function preparedStrips(
   plan: KeepPlan,
   pictures: SavePictures,
@@ -207,34 +213,26 @@ async function preparedStrips(
   return out;
 }
 
-type ReadyEvaluation = ReturnType<typeof evaluateReview> & {
-  input: NonNullable<ReturnType<typeof evaluateReview>['input']>;
-};
-
-/** The payer, or each payer with their amount. */
-function payersOf(evaluation: ReadyEvaluation, payerId: string) {
-  if (evaluation.payers === null) return MemberId.parse(payerId);
-  return (evaluation.payers.lines ?? []).map((p) => ({
-    member_id: MemberId.parse(p.member_id),
-    amount: p.amount,
-  }));
-}
-
 /** Core's `expense.created` payload of the receipt. Throws `ScanSaveError` on a receipt error. */
 function expensePayloadOf(
   input: SaveReceiptInput,
-  evaluation: ReadyEvaluation,
-  foreign: boolean,
+  scan: ReceiptScanInput,
+  payers: ReviewEvaluation['payers'],
+  rate: ReadyRate | null,
 ): ExpenseCreatedPayload {
   const { state } = input;
-  const rate = foreign ? input.rate : null;
   try {
-    const draft = reviewDraft(evaluation.input, state);
-    return buildReceiptExpense(draft, {
+    return buildReceiptExpense(reviewDraft(scan, state), {
       title: state.title.trim(),
       expenseDate: state.date,
       categoryId: CategoryId.parse(state.categoryId),
-      payers: payersOf(evaluation, state.payerId),
+      payers:
+        payers === null
+          ? MemberId.parse(state.payerId)
+          : (payers.lines ?? []).map((p) => ({
+              member_id: MemberId.parse(p.member_id),
+              amount: p.amount,
+            })),
       baseCurrency: input.baseCurrency,
       ...(rate === null
         ? {}
@@ -261,8 +259,7 @@ function expensePayloadOf(
  */
 async function addKeptPhotos(
   owner: Parameters<typeof addPhoto>[0],
-  strips: readonly PreparedImage[],
-  stripIds: readonly string[],
+  strips: readonly KeptStrip[],
   originals: readonly Blob[],
   db: BalanceDb,
   deps: SavePictureDeps,
@@ -276,13 +273,8 @@ async function addKeptPhotos(
       // A picture left out shows no peek on its lines; the member can add a photo later.
     }
   };
-  for (const [k, prepared] of strips.entries()) {
-    await tryAdd(prepared.blob, {
-      draft: false,
-      db,
-      id: stripIds[k] as string,
-      prepare: () => Promise.resolve(prepared),
-    });
+  for (const { id, image } of strips) {
+    await tryAdd(image.blob, { draft: false, db, id, prepare: () => Promise.resolve(image) });
   }
   for (const original of originals) {
     await tryAdd(original, {
@@ -295,12 +287,12 @@ async function addKeptPhotos(
 }
 
 /**
- * Saves the reviewed receipt (05 User flows g). Core builds the draft (`receiptDraftFromScan`)
+ * Saves the reviewed receipt. Core builds the draft (`receiptDraftFromScan`)
  * and the `expense.created` payload (`buildReceiptExpense`). The event goes to the outbox through
  * the same path as the expense form (`addExpense`). A line with no member gives an open receipt
  * (I21), so the expense is stored and the members tap their items on the assign screen.
  *
- * Pictures (02 Architecture 9.6): with "Keep the photos with the expense" on, the processed strips of the
+ * Pictures: with "Keep the photos with the expense" on, the processed strips of the
  * device reading are cut to the items and totals (unless the member keeps the whole receipt),
  * prepared by the attachment pipeline, named on the expense with each line's position, and queued
  * after the expense. With "Keep the original photos" on, the originals join them. When the photos
@@ -321,8 +313,12 @@ export async function saveReceipt(
   if (foreign && input.rate === null) throw new ScanSaveError('rate', 'No rate for this receipt');
 
   const expenseId = newId();
-  let payload = expensePayloadOf(input, evaluation as ReadyEvaluation, foreign);
-  let stripIds: string[] = [];
+  let payload = expensePayloadOf(
+    input,
+    evaluation.input,
+    evaluation.payers,
+    foreign ? input.rate : null,
+  );
 
   // The pictures to keep: the processed strips (cut to the items and totals unless the member
   // keeps the whole receipt), and the originals when asked. Past the limit of one expense none is
@@ -333,14 +329,13 @@ export async function saveReceipt(
   const pictures = input.pictures ?? null;
   const plan = keepPlanOf(state, pictures);
   const fits = keptCount(plan?.pictures.length ?? 0, originals.length).fits;
-  let strips: PreparedImage[] = [];
+  let strips: KeptStrip[] = [];
   if (fits && plan !== null && pictures !== null) {
-    strips = (await preparedStrips(plan, pictures, deps)) ?? [];
-    if (strips.length === plan.pictures.length) {
-      const ids = strips.map(() => newId());
-      payload = withPictures(payload, state, plan, ids);
-      stripIds = ids;
-    } else strips = [];
+    const prepared = await preparedStrips(plan, pictures, deps);
+    if (prepared !== null) {
+      strips = prepared.map((image) => ({ id: newId(), image }));
+      payload = withPictures(payload, state, plan, strips);
+    }
   }
 
   const who = { groupId: input.groupId, memberId: input.memberId };
@@ -354,7 +349,7 @@ export async function saveReceipt(
 
   if (!fits) return expenseId;
   const owner = { ...who, ownerType: 'expense' as const, ownerId: expenseId };
-  const added = await addKeptPhotos(owner, strips, stripIds, originals, db, deps);
+  const added = await addKeptPhotos(owner, strips, originals, db, deps);
   if (added > 0) kickUploads(input.groupId);
   return expenseId;
 }

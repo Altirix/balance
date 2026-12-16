@@ -9,7 +9,7 @@ import {
 import type { ScanPlaces } from '../places';
 
 /*
- * The parts of one PDF or one long screenshot (02 Architecture 13.6) follow one another with no
+ * The parts of one PDF or one long screenshot follow one another with no
  * overlap, so their lines are one page: each part's boxes are scaled to the width of the first
  * part and moved below the part before, and the receipt is read once from the joined page. A
  * tax table or a discount that a part break splits keeps its context, which reading each part on

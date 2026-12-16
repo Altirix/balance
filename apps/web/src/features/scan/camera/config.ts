@@ -1,16 +1,8 @@
 /*
- * Settings of the guided receipt camera in the app (02 Architecture 13.3): the camera stream and
- * the pictures it makes. The thresholds of the guidance itself are in core
- * (`packages/core/src/receipt/capture/config.ts`). None of these was tried on a real phone.
+ * Settings of the guided receipt camera in the app: the camera stream and the pictures it makes.
+ * The thresholds of the guidance itself are in core (`packages/core/src/receipt/capture/config.ts`).
+ * None of these was tried on a real phone.
  */
-
-export {
-  ANALYSIS_INTERVAL_MS,
-  ANALYSIS_WIDTH,
-  DETAIL_SIDE,
-  GUIDANCE_STABLE_LOOKS,
-  PREVIEW_DEFAULT_ADVANCE,
-} from '@balance/core';
 
 /** The camera is asked for this size (4K). A browser gives the nearest it can. */
 export const CAMERA_IDEAL_WIDTH = 3_840;

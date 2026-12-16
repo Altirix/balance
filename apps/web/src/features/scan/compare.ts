@@ -18,7 +18,6 @@ import type { ScanPlaces } from './places';
 import {
   reviewFromScan,
   scanLineFields,
-  type ReviewDefaults,
   type ReviewLine,
   type ReviewMerge,
   type ReviewState,
@@ -41,7 +40,7 @@ export interface Reading {
   info?: DeviceReviewInfo;
   merge?: ReviewMerge | null;
   serverPhotos?: number;
-  /** Where the device reading found each item (13.5). Absent for a server reading. */
+  /** Where the device reading found each item. Absent for a server reading. */
   places?: ScanPlaces;
   /** Which photos this reading is of, so a reading of other photos is never compared. */
   key: string;
@@ -70,9 +69,9 @@ export function withReading(
   path: 'device' | 'server',
   reading: Reading,
 ): Readings {
-  const other = path === 'device' ? 'server' : 'device';
-  const kept = readings[other]?.key === reading.key ? readings[other] : null;
-  return { [path]: reading, [other]: kept } as unknown as Readings;
+  const other = path === 'device' ? readings.server : readings.device;
+  const kept = other?.key === reading.key ? other : null;
+  return path === 'device' ? { device: reading, server: kept } : { device: kept, server: reading };
 }
 
 /** The compare in progress. */
@@ -103,7 +102,6 @@ export function startSession(readings: Readings, current: CompareSide): CompareS
   };
 }
 
-/** True when the member has dealt with this mark. */
 function isResolved(session: CompareSession, id: string): boolean {
   return id in session.choices.rows || session.settled.includes(id);
 }
@@ -172,10 +170,16 @@ export function attachRows(state: ReviewState, session: CompareSession): ReviewS
  */
 export function lineEdited(session: CompareSession, state: ReviewState, rowId: string): boolean {
   const line = state.lines.find((l) => l.rowId === rowId);
-  const row = session.result.rows.find((r) => r.id === rowId);
-  if (line === undefined || row === undefined) return false;
-  const item = chosenItem(row, choiceOf(session.choices, rowId));
-  return item !== null && !sameFields(scanLineFields(item, state.currency), line);
+  return line !== undefined && differsFromRow(session, line, state.currency);
+}
+
+/** True when the line's fields differ from the reading its row shows now. */
+function differsFromRow(session: CompareSession, line: ReviewLine, currency: string): boolean {
+  const row = session.result.rows.find((r) => r.id === line.rowId);
+  const item = row === undefined ? null : chosenItem(row, choiceOf(session.choices, row.id));
+  if (item === null) return false;
+  const fields = scanLineFields(item, currency);
+  return (Object.keys(fields) as (keyof typeof fields)[]).some((k) => fields[k] !== line[k]);
 }
 
 /** The totals block and the tax table of `fresh` (a review of one draft) put into `state`. */
@@ -195,7 +199,7 @@ function withTotalsOf(state: ReviewState, fresh: ReviewState): ReviewState {
   };
 }
 
-const sideDraft = (session: CompareSession, side: CompareSide): Reading =>
+const sideReading = (session: CompareSession, side: CompareSide): Reading =>
   side === 'a' ? session.device : session.server;
 
 /**
@@ -222,19 +226,14 @@ export function reviewFromSession(
     origins.push({ row, side, index: (side === 'a' ? row.aIndex : row.bIndex) ?? 0 });
   }
   const warnings: ScanWarning[] = origins.flatMap((o, k) =>
-    sideDraft(session, o.side)
+    sideReading(session, o.side)
       .warnings.filter((w) => w.index === o.index)
       .map((w) => ({ ...w, index: k })),
   );
   warnings.push(
-    ...sideDraft(session, choices.totals).warnings.filter((w) => w.index === undefined),
+    ...sideReading(session, choices.totals).warnings.filter((w) => w.index === undefined),
   );
-  const defaults: ReviewDefaults = {
-    date: base.date,
-    payerId: base.payerId,
-    currency: base.currency,
-  };
-  const fresh = reviewFromScan(merged, warnings, defaults);
+  const fresh = reviewFromScan(merged, warnings, base);
   let n = 0;
   const lines = fresh.lines.map((line): ReviewLine => {
     if (line.kind === 'discount') return { ...line, rowId: TOTALS_ID };
@@ -300,13 +299,8 @@ export function applyRow(state: ReviewState, session: CompareSession, rowId: str
 
 /** Puts the totals block and the tax table of the chosen side into the review. */
 export function applyTotals(state: ReviewState, session: CompareSession): ReviewState {
-  const reading = sideDraft(session, session.choices.totals);
-  const defaults: ReviewDefaults = {
-    date: state.date,
-    payerId: state.payerId,
-    currency: state.currency,
-  };
-  const fresh = reviewFromScan(reading.draft, reading.warnings, defaults);
+  const reading = sideReading(session, session.choices.totals);
+  const fresh = reviewFromScan(reading.draft, reading.warnings, state);
   const discount = fresh.lines.find((l) => l.kind === 'discount');
   const lines = state.lines.filter((l) => l.rowId !== TOTALS_ID);
   let nextKey = state.nextKey;
@@ -322,7 +316,6 @@ export function applyTotals(state: ReviewState, session: CompareSession): Review
   };
 }
 
-/** Sets the choice of one row. */
 export function chooseRow(
   session: CompareSession,
   rowId: string,
@@ -350,16 +343,6 @@ function totalsPrint(state: ReviewState): string {
   return JSON.stringify({ tax, taxIncluded, service, tip, total, groups });
 }
 
-function sameFields(a: ReturnType<typeof scanLineFields>, line: ReviewLine): boolean {
-  return (
-    a.name === line.name &&
-    a.quantity === line.quantity &&
-    a.price === line.price &&
-    a.coupon === line.coupon &&
-    a.taxCode === line.taxCode
-  );
-}
-
 /**
  * What a hand edit of the review does to the marks. A line the member changed or removed is
  * settled (the member decided); a change of the totals or the tax table settles the totals mark.
@@ -380,11 +363,7 @@ export function syncAfterEdit(
     if (line.rowId === undefined || line.rowId === TOTALS_ID || isResolved(next, line.rowId)) {
       continue;
     }
-    const row = next.result.rows.find((r) => r.id === line.rowId);
-    const item = row === undefined ? null : chosenItem(row, choiceOf(next.choices, row.id));
-    if (item !== null && !sameFields(scanLineFields(item, after.currency), line)) {
-      next = settle(next, line.rowId);
-    }
+    if (differsFromRow(next, line, after.currency)) next = settle(next, line.rowId);
   }
   if (totalsPrint(before) !== totalsPrint(after)) next = settle(next, TOTALS_ID);
   return next;

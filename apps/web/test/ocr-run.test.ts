@@ -1,7 +1,7 @@
 import { PADDLE_READING } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { OcrEngine } from '../src/features/scan/ocr/engine';
-import { OcrError } from '../src/features/scan/ocr/engine';
+import type { OcrEngine } from '../src/features/scan/ocr/device';
+import { OcrError } from '../src/features/scan/ocr/device';
 import { runOnDevice, type DeviceStage } from '../src/features/scan/ocr/run';
 import { ImageError, type PreparedImage } from '../src/features/attachments/image';
 

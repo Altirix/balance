@@ -6,23 +6,17 @@ import {
 } from '@balance/core';
 import { ScanWarningCode, type ScanDraft, type ScanWarning } from '@balance/schema';
 import { onePhotoPlaces, type ScanPlaces } from '../places';
-import {
-  OCR_CHECK_LINE_CHARS,
-  OCR_CHECK_LINES_MAX,
-  OCR_CHECK_SHARE_PERCENT,
-  OCR_FEW_ITEMS,
-  OCR_LOW_MEAN_CONFIDENCE,
-} from './constants';
+import { REVIEW_NOTES, type ReviewNote } from '../review';
 
-/*
- * The draft of one page of text read by the plain parser, with the review info of an on-device
- * reading (02 Architecture 13.1). No DOM and no reader here, so the PDF reader and the eval
- * package use it too.
- */
+// The app offers the server reader when the mean confidence (0 to 100) is under this, when there
+// are fewer items than this, or when at least this share of the items (percent) is to check.
+const LOW_MEAN_CONFIDENCE = 70;
+const FEW_ITEMS = 2;
+const CHECK_SHARE_PERCENT = 50;
 
-/** Warnings that only the text parser gives (the five new codes). */
-type DeviceNote =
-  'low_confidence' | 'line_unparsed' | 'amount_corrected' | 'subtotal_mismatch' | 'input_truncated';
+/** The review lists at most this many lines to check, each cut at this many characters. */
+const CHECK_LINES_MAX = 8;
+const CHECK_LINE_CHARS = 60;
 
 /** What the review shows beside the draft of an on-device scan. */
 export interface DeviceReviewInfo {
@@ -31,7 +25,7 @@ export interface DeviceReviewInfo {
   /** Text of the lines to check (cut short). */
   checkLines: string[];
   /** Parser warnings that have no place in the server warning list. */
-  notes: DeviceNote[];
+  notes: ReviewNote[];
   /** True when the app should offer the server (low confidence or few items). */
   suggestServer: boolean;
   /**
@@ -41,17 +35,9 @@ export interface DeviceReviewInfo {
   readerNotes?: string[];
 }
 
-const NOTES: readonly DeviceNote[] = [
-  'low_confidence',
-  'line_unparsed',
-  'amount_corrected',
-  'subtotal_mismatch',
-  'input_truncated',
-];
-
 function cut(text: string): string {
   const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > OCR_CHECK_LINE_CHARS ? `${flat.slice(0, OCR_CHECK_LINE_CHARS)}...` : flat;
+  return flat.length > CHECK_LINE_CHARS ? `${flat.slice(0, CHECK_LINE_CHARS)}...` : flat;
 }
 
 /** What the review needs from one reading of text. */
@@ -59,17 +45,17 @@ export interface DeviceDraft {
   draft: ScanDraft;
   warnings: ScanWarning[];
   info: DeviceReviewInfo;
-  /** Where each item was read (02 Architecture 13.5). Empty when the page has no size. */
+  /** Where each item was read. Empty when the page has no size. */
   places?: ScanPlaces;
 }
 
 /** Warnings of the server list and the parser notes, split. */
 function splitWarnings(source: readonly ReceiptTextWarning[]): {
   warnings: ScanWarning[];
-  notes: Set<DeviceNote>;
+  notes: Set<ReviewNote>;
 } {
   const warnings: ScanWarning[] = [];
-  const notes = new Set<DeviceNote>();
+  const notes = new Set<ReviewNote>();
   for (const w of source) {
     if (ScanWarningCode.safeParse(w.code).success) {
       warnings.push({
@@ -78,8 +64,8 @@ function splitWarnings(source: readonly ReceiptTextWarning[]): {
         ...(w.difference_minor === undefined ? {} : { difference_minor: w.difference_minor }),
         ...(w.field === undefined ? {} : { field: w.field }),
       });
-    } else if ((NOTES as readonly string[]).includes(w.code)) {
-      notes.add(w.code as DeviceNote);
+    } else if ((REVIEW_NOTES as readonly string[]).includes(w.code)) {
+      notes.add(w.code as ReviewNote);
     }
   }
   return { warnings, notes };
@@ -98,19 +84,19 @@ export function draftFromPage(
   const result = parseReceiptText(page, { currency, locale: 'en' });
   if (result.draft.items.length === 0) return null;
   const { warnings, notes } = splitWarnings(result.warnings);
-  // The parser does not judge line sizes: the same outlier rule as the server scan (M5 review, U11).
+  // The parser does not judge line sizes: the same outlier rule as the server scan.
   for (const index of outlierItemIndexes(result.draft.items.map((item) => item.line_minor))) {
     warnings.push({ code: 'item_amount_outlier', index });
   }
-  const checkLines = result.confidence.check_lines.slice(0, OCR_CHECK_LINES_MAX).flatMap((i) => {
+  const checkLines = result.confidence.check_lines.slice(0, CHECK_LINES_MAX).flatMap((i) => {
     const text = cut(page.lines[i]?.text ?? '');
     return text === '' ? [] : [text];
   });
   const items = result.draft.items.length;
   const mean = result.confidence.mean;
-  const lowShare = (result.confidence.check_items.length * 100) / items >= OCR_CHECK_SHARE_PERCENT;
+  const lowShare = (result.confidence.check_items.length * 100) / items >= CHECK_SHARE_PERCENT;
   const suggestServer =
-    items < OCR_FEW_ITEMS || (mean !== null && mean < OCR_LOW_MEAN_CONFIDENCE) || lowShare;
+    items < FEW_ITEMS || (mean !== null && mean < LOW_MEAN_CONFIDENCE) || lowShare;
   return {
     draft: result.draft,
     warnings,

@@ -1,20 +1,16 @@
-import { previewLayout, type RowProfile } from '@balance/core';
-import { PREVIEW_DEFAULT_ADVANCE, PREVIEW_JPEG_QUALITY, PREVIEW_WIDTH } from './config';
+import { PREVIEW_DEFAULT_ADVANCE, previewLayout, type RowProfile } from '@balance/core';
+import { PREVIEW_JPEG_QUALITY, PREVIEW_WIDTH } from './config';
 import { canvasBlob, releaseCanvas } from '../canvas';
 
 /*
- * The photos of the receipt camera in memory, and the joined preview for the member
- * (02 Architecture 13.3). The preview places the small picture of each photo under the one before
- * by the travel that the camera measured. No blending. It is only for the eye: the reader reads
- * each full size photo on its own.
+ * The photos of the receipt camera in memory, and the joined preview for the member. The preview
+ * places the small picture of each photo under the one before by the travel that the camera
+ * measured. No blending. It is only for the eye: the reader reads each full size photo on its own.
  */
 
-/** One photo of the receipt camera. */
 export interface CameraPiece {
   readonly id: string;
-  /** The full size still for the reader. */
   readonly still: Blob;
-  /** The small picture of the same view, or null. */
   readonly preview: Blob | null;
   /** Travel from the photo before as a share of the picture height, or null when unknown. */
   readonly advance: number | null;

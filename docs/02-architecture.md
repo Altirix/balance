@@ -1272,16 +1272,15 @@ The device reads the photo itself. No request carries the photo. English only. O
 
 #### The reader interface
 
-A reader is one module behind two interfaces in `features/scan/ocr/engine.ts`:
+A reader is one module behind two interfaces in `features/scan/ocr/device.ts`:
 
 | Part | Detail |
 |---|---|
-| `OcrReader` | The module: `id`, `files(origin)` (its file set: cache name, and each file with its URL, size and SHA-256) and `createEngine(facts)`. `createEngine` gets the facts of the device (`DeviceFacts`: SIMD, cores, memory) and returns an engine, or null when the reader cannot run on this device. |
+| `ReaderModule` | The module: `files(origin)` (its file set: cache name, and each file with its URL, size and SHA-256) and `createEngine(facts)`. `createEngine` gets the facts of the device (`DeviceFacts`: SIMD, cores, memory) and returns an engine, or null when the reader cannot run on this device. |
 | `OcrEngine` | A started reader: `id`, `reading` (the preparation of core it wants, `ReceiptReadingOptions`), `recognize(image, options)` that returns an `OcrPage`, `terminate()` and `alive`. It throws `OcrError` with a code: `load` and `memory` (cannot run here), `timeout`, `aborted`, `failed`. |
-| Registry | `OCR_READERS` in `features/scan/ocr/readers.ts`: each id maps to a lazy `import()` of its module, so a reader that is not used costs no bundle bytes. |
-| Choice | `SCAN_DEVICE_READER` in `features/scan/constants.ts` (`paddle`). `createDeviceReader` in `device.ts` is the one place that loads it. The screens and the scan runs use `deviceReader` from there, never a reader module. |
+| Loading | `createDeviceReader` in `device.ts` is the one place that loads the reader, PaddleOCR (`paddleReader`), with a lazy `import()` so a page that never scans costs no bundle bytes. The screens and the scan runs use `deviceReader` from there, never a reader module. |
 
-Everything after recognition depends only on `OcrPage`, so the parsers of core are the same for any reader. PaddleOCR goes through exactly this path (`paddle-reader.ts`). Adding a reader: [Developer guide](developer-guide.md), "Adding a receipt reader".
+Everything after recognition depends only on `OcrPage`, so the parsers of core are the same for any reader. PaddleOCR goes through exactly this path (`paddle-engine.ts`). Adding a reader: [Developer guide](developer-guide.md), "Adding a receipt reader".
 
 The OCR page goes to the parsers of core. Coded receipts use `readReceiptLayout`, `mergeReceiptPages` and `layoutScanDraft`. The rest use `parseReceiptText` ([04 Algorithms](04-algorithms.md) section 3.10).
 
@@ -1289,7 +1288,7 @@ The pure parts of the PaddleOCR reader are in core, in `packages/core/src/receip
 
 #### The plan of a device, and the preparation
 
-`paddleDetLimit` in `paddle-reader.ts` sets the plan once per page. It is pure and tested. The allowed settings and their measured numbers are in `paddle-constants.ts`.
+`paddleDetLimit` in `paddle-engine.ts` sets the plan once per page. It is pure and tested. The allowed settings and their measured numbers are in `paddle-constants.ts`.
 
 | Device | Plan |
 |---|---|
@@ -1335,7 +1334,7 @@ The models come from the npm package `paddle-ocr-onnx-models` 0.2.0 (`ch_PP-OCRv
 | Worker | A module worker of the app origin (`paddle.worker.ts`, 10 KB). One runtime and one pair of model sessions are made at the first photo and kept for the next ones. Each photo's pixels and tensors are released when its reading ends. It ends after 30 s idle, on cancel, on a 2 minute timeout per photo, and when the screen closes. |
 | CSP | Nothing new. `'wasm-unsafe-eval'` lets it compile WebAssembly; `worker-src 'self'` covers the worker. |
 | Threads | One thread. WebAssembly threads need cross-origin isolation (`Cross-Origin-Embedder-Policy` next to the existing `Cross-Origin-Opener-Policy`). It is not turned on (see the note below). With isolation the worker would use up to 4 threads (`paddleThreads`). |
-| Code | `features/scan/ocr/`: `engine.ts` (the interfaces), `readers.ts` (the registry), `device.ts` (the reader of the page), `assets.ts` (download and cache), `constants.ts`, `run.ts`, and the PaddleOCR module: `paddle-reader.ts`, `paddle-constants.ts`, `paddle-engine.ts`, `paddle-protocol.ts`, `paddle-worker-core.ts`, `paddle.worker.ts`. |
+| Code | `features/scan/ocr/`: `device.ts` (the interfaces, the reader of the page and its state), `assets.ts` (download and cache), `run.ts`, and the PaddleOCR module: `paddle-constants.ts`, `paddle-engine.ts` (worker messages, files, engine), `paddle-worker-core.ts`, `paddle.worker.ts`. |
 
 #### Limits
 

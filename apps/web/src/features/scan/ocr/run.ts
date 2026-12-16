@@ -1,15 +1,12 @@
 import type { ReceiptLayoutPage } from '@balance/core';
-import type { ScanDraft, ScanWarning } from '@balance/schema';
 import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
-import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
+import { OCR_MAX_SIDE, SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
 import { failureFromImageError, type ScanFailure } from '../failure';
 import { draftFromLayout } from '../layout-draft';
-import { readPhoto, type PageDeps, type PreparedPhoto } from '../stitch/read-page';
+import { readPhoto, type ReadPhotoInput } from '../stitch/read-page';
 import type { PhotoRead } from '../stitch/photos';
 import { readerReady, type StitchDeps } from '../stitch/run';
-import { OCR_MAX_SIDE } from './constants';
-import type { ScanPlaces } from '../places';
-import { draftFromPage, type DeviceDraft, type DeviceReviewInfo } from './page-draft';
+import { draftFromPage, type DeviceDraft } from './page-draft';
 
 export { type DeviceReviewInfo } from './page-draft';
 
@@ -17,66 +14,12 @@ export { type DeviceReviewInfo } from './page-draft';
 export type DeviceStage = 'preparing' | 'download' | 'loading' | 'reading';
 
 export type DeviceOutcome =
-  | {
-      kind: 'done';
-      draft: ScanDraft;
-      warnings: ScanWarning[];
-      info: DeviceReviewInfo;
-      /** Where each item was read (13.5). Absent: no positions. */
-      places?: ScanPlaces;
-    }
+  | ({ kind: 'done' } & DeviceDraft)
   | { kind: 'failed'; failure: ScanFailure }
   | { kind: 'cancelled' };
 
-export interface DeviceScanInput {
-  file: Blob;
-  /** Currency of the group: it sets the decimal places. */
-  currency: string;
-  signal: AbortSignal;
-  onStage: (stage: DeviceStage, share: number | null) => void;
-  /**
-   * Asks for the picture the reader read, for a viewer (see `PreparedPhoto`). Only made when
-   * given; in memory only.
-   */
-  onPrepared?: (prepared: PreparedPhoto) => void;
-}
-
-export interface DeviceScanDeps
-  extends
-    Pick<PageDeps, 'decode' | 'encode' | 'yieldToUi' | 'engine' | 'reader'>,
-    Pick<StitchDeps, 'isCached' | 'download' | 'online'> {
-  prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
-}
-
-/**
- * One photo through the page reader of the stitch (straight paper, then the preparation of the
- * reader). The photo is already upright and small.
- */
-async function readPrepared(
-  input: DeviceScanInput,
-  prepared: PreparedImage,
-  deps: DeviceScanDeps,
-): Promise<Awaited<ReturnType<typeof readPhoto>>> {
-  return readPhoto(
-    {
-      file: prepared.blob,
-      currency: input.currency,
-      index: 0,
-      signal: input.signal,
-      onStage: input.onStage,
-      ...(input.onPrepared === undefined ? {} : { onPrepared: input.onPrepared }),
-    },
-    {
-      ...(deps.decode === undefined ? {} : { decode: deps.decode }),
-      ...(deps.encode === undefined ? {} : { encode: deps.encode }),
-      ...(deps.yieldToUi === undefined ? {} : { yieldToUi: deps.yieldToUi }),
-      ...(deps.engine === undefined ? {} : { engine: deps.engine }),
-      ...(deps.reader === undefined ? {} : { reader: deps.reader }),
-      // The photo is already upright and small: it is not prepared twice.
-      prepare: () => Promise.resolve(prepared),
-    },
-  );
-}
+/** One photo; `onPrepared` asks for the picture the reader read, for a viewer. */
+type DeviceScanInput = Omit<ReadPhotoInput, 'index' | 'flat'>;
 
 /** The draft of a read page with coded rows, from its layout. Null when it gives no item. */
 function codedDraft(layout: ReceiptLayoutPage, currency: string): DeviceDraft | null {
@@ -101,7 +44,7 @@ const failedWith = (failure: ScanFailure): DeviceOutcome => ({ kind: 'failed', f
 /** Prepares the photo: the prepared image, or the outcome that ends the scan. */
 async function prepareStep(
   input: DeviceScanInput,
-  deps: DeviceScanDeps,
+  deps: StitchDeps,
 ): Promise<PreparedImage | DeviceOutcome> {
   input.onStage('preparing', null);
   try {
@@ -128,7 +71,7 @@ function draftOutcome(out: Extract<PhotoRead, { kind: 'ok' }>, currency: string)
 }
 
 /**
- * One scan on the device (D33): the existing image pipeline, then the reader of the device on the
+ * One scan on the device: the existing image pipeline, then the reader of the device on the
  * straightened photo, then the layout of a coded receipt or the plain parser of core. The image
  * goes nowhere: this function makes no request but the first download of the reader files from
  * the app's own origin. When the reader cannot run on this device the outcome says so
@@ -136,7 +79,7 @@ function draftOutcome(out: Extract<PhotoRead, { kind: 'ok' }>, currency: string)
  */
 export async function runOnDevice(
   input: DeviceScanInput,
-  deps: DeviceScanDeps = {},
+  deps: StitchDeps = {},
 ): Promise<DeviceOutcome> {
   const { signal } = input;
   try {
@@ -147,7 +90,11 @@ export async function runOnDevice(
     const ready = await readerReady(signal, deps, (share) => input.onStage('download', share));
     if (ready !== null) return ready === 'cancelled' ? { kind: 'cancelled' } : failedWith(ready);
 
-    const out = await readPrepared(input, prepared, deps);
+    // The photo is already upright and small: it is not prepared twice.
+    const out = await readPhoto(
+      { ...input, file: prepared.blob, index: 0 },
+      { ...deps, prepare: () => Promise.resolve(prepared) },
+    );
     if (out.kind === 'cancelled') return { kind: 'cancelled' };
     if (out.kind === 'bad') return failedWith(out.failure);
     return draftOutcome(out, input.currency);

@@ -30,12 +30,8 @@ export const SCAN_MAX_PHOTOS = 12;
  */
 export const SCAN_STITCH_MIN_CODED_ROWS = 3;
 
-/**
- * The reader of this device (D33, 02 Architecture 13.1): an id of `OCR_READERS` in
- * `ocr/readers.ts`. PaddleOCR (PP-OCRv4 in ONNX Runtime Web). There is no fallback reader: a
- * device that cannot run it gets the message that the receipt cannot be read on this device.
- */
-export const SCAN_DEVICE_READER = 'paddle';
+/** Photos are made smaller than this on their longest side before the device reader reads them. */
+export const OCR_MAX_SIDE = 2_048;
 
 /** Longest side of the small picture of a photo in the list. */
 export const SCAN_THUMB_SIDE = 160;
@@ -48,11 +44,3 @@ export const SCAN_DRAFT_VERSION = 1;
 
 /** Longest text of a quantity field. */
 export const SCAN_QUANTITY_TEXT_LENGTH = 4;
-
-/** Seconds in a minute and in an hour, for the retry text. */
-export const SECONDS_PER_MINUTE = 60;
-export const SECONDS_PER_HOUR = 3_600;
-
-/** Under this many seconds the retry text counts seconds. Under the next limit it counts minutes. */
-export const RETRY_SECONDS_LIMIT = 90;
-export const RETRY_MINUTES_LIMIT = 90 * SECONDS_PER_MINUTE;

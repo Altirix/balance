@@ -1,3 +1,4 @@
+import { previewPayment } from '../src/features/settlements/preview';
 import { describe, expect, it } from 'vitest';
 import {
   cleanAmountText,
@@ -54,5 +55,24 @@ describe('amount input', () => {
     expect(formatSigned(4500, 'GBP')).toBe('+£45.00');
     expect(formatSigned(0, 'GBP')).toBe('£0.00');
     expect(formatAmount(1500, 'JPY')).toBe('¥1,500');
+  });
+});
+
+describe('previewPayment', () => {
+  const balances = new Map([
+    ['ana', -500],
+    ['ben', 500],
+  ]);
+
+  it('gives the balances after the payment', () => {
+    const preview = previewPayment(balances, { from: 'ana', to: 'ben', amount: 500 });
+    expect(preview?.fromAfter).toBe(0);
+    expect(preview?.toAfter).toBe(0);
+    expect(preview?.remaining).toEqual([]);
+  });
+
+  it('gives no preview, rather than throwing, for a member with no balance yet', () => {
+    expect(previewPayment(balances, { from: 'cleo', to: 'ben', amount: 500 })).toBeNull();
+    expect(previewPayment(balances, { from: 'ana', to: 'cleo', amount: 500 })).toBeNull();
   });
 });

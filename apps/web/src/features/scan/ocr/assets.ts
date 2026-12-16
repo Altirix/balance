@@ -1,11 +1,9 @@
-import { OCR_CACHE_PREFIX, type OcrAssetFile } from './constants';
+import { OCR_CACHE_PREFIX, type OcrAssetFile } from './paddle-constants';
 
 /*
- * The files of a device reader (D33): whether this device has them, and the first download with
- * progress. Each reader has its own set of files and its own cache (`OcrReader.files`). They are
- * fetched from the app's own origin, checked against their pinned SHA-256, put in Cache Storage,
- * and served from there later (also by the service worker, which has a `CacheFirst` route for the
- * folder of each reader).
+ * The files of a device reader: whether this device has them, and the first download with
+ * progress. They are fetched from the app's own origin, checked against their pinned SHA-256, put
+ * in Cache Storage, and served from there later (also by the service worker's `CacheFirst` route).
  */
 
 /** One reader's files: their URLs and pins, and the cache they go in. */
@@ -14,7 +12,6 @@ export interface ReaderFileSet {
   readonly files: readonly { readonly url: string; readonly pin: OcrAssetFile }[];
 }
 
-/** Bytes of a file set (the first download). */
 export function fileSetBytes(set: ReaderFileSet): number {
   return set.files.reduce((n, f) => n + f.pin.bytes, 0);
 }
@@ -25,7 +22,6 @@ const SIMD_PROBE = new Uint8Array([
   253, 98, 11,
 ]);
 
-/** True when this device runs WebAssembly SIMD. */
 export function supportsSimd(): boolean {
   try {
     return typeof WebAssembly === 'object' && WebAssembly.validate(SIMD_PROBE);
@@ -48,10 +44,9 @@ function cachesOf(deps: ReaderDeps): CacheStorage | undefined {
 
 /** True when every file of the set is in its cache. False when not, or with no cache. */
 export async function isFileSetCached(set: ReaderFileSet, deps: ReaderDeps = {}): Promise<boolean> {
-  const storage = cachesOf(deps);
-  if (storage === undefined) return false;
+  const cache = await openCache(set.cacheName, deps);
+  if (cache === undefined) return false;
   try {
-    const cache = await storage.open(set.cacheName);
     const found = await Promise.all(set.files.map((f) => cache.match(f.url)));
     return found.every((r) => r !== undefined);
   } catch {
@@ -72,7 +67,6 @@ export async function pruneReaderCaches(keep: string, deps: ReaderDeps = {}): Pr
   }
 }
 
-/** Why a download failed. */
 export class ReaderDownloadError extends Error {
   constructor(
     readonly reason: 'network' | 'status' | 'aborted' | 'integrity',
@@ -84,8 +78,8 @@ export class ReaderDownloadError extends Error {
 }
 
 /** SHA-256 of the bytes as lower case hex. */
-async function sha256Hex(blob: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
@@ -115,7 +109,6 @@ async function readBody(
   return new Blob(chunks);
 }
 
-/** Options of a download. */
 export interface DownloadOptions {
   signal?: AbortSignal;
   onProgress?: (share: number) => void;
@@ -157,15 +150,6 @@ async function fetchFile(
   }
 }
 
-/** Keeps a checked file. No room or no permission: the browser's HTTP cache still has it. */
-async function keepInCache(cache: Cache, url: string, blob: Blob, type: string): Promise<void> {
-  try {
-    await cache.put(url, new Response(blob, { status: 200, headers: { 'Content-Type': type } }));
-  } catch {
-    // The files still work from the HTTP cache of the browser.
-  }
-}
-
 /**
  * Gets the files of a set that are not in its cache yet, and calls `onProgress` with a share
  * from 0 to 1. A file that is cached counts as done. Throws `ReaderDownloadError`. The files are
@@ -193,10 +177,12 @@ export async function downloadFileSet(
       report();
     });
     // A file with another hash is never kept: it would stay in the cache for the life of the version.
-    if ((await sha256Hex(blob)) !== expected.sha256) {
+    if ((await sha256Hex(await blob.arrayBuffer())) !== expected.sha256) {
       throw new ReaderDownloadError('integrity');
     }
-    if (cache !== undefined) await keepInCache(cache, url, blob, type);
+    // No room or no permission: the files still work from the browser's HTTP cache.
+    const kept = new Response(blob, { status: 200, headers: { 'Content-Type': type } });
+    await cache?.put(url, kept).catch(() => undefined);
   }
   await pruneReaderCaches(set.cacheName, deps);
 }

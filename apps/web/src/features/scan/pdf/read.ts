@@ -24,36 +24,23 @@ import {
   PDF_MAX_STRIP_PIXELS,
   PDF_MAX_STRIPS,
   PDF_MIN_SCALE,
-  PDF_PICTURE_STRIP_ASPECT,
   PDF_RENDER_WIDTH,
-  PDF_TEXT_STRIP_ASPECT,
+  PDF_STRIP_ASPECT,
 } from './constants';
 import { stripFiles, tallPictureStrips, type RgbaPicture, type TallDeps } from './tall';
 
 /*
- * A receipt PDF to the parts the stitch reads (02 Architecture 13.6, 04 Algorithms 3.13). Each
- * page is told apart by `pdfPageKind`:
- *
- * - a text page is rendered for the viewer, and its lines come from its own text layer
- *   (`ocrPageFromTextItems`): read at once, confidence 100, no OCR;
- * - a picture page (a scan) is rendered and left unread: the stitch reads it like a photo;
- * - an empty page is skipped.
- *
- * A tall page is rendered in strips, cut between lines (text) or at the strip limit (picture),
- * so no canvas is larger than `PDF_MAX_STRIP_PIXELS`. A PDF that slides one tall picture across
- * its pages (`paginatedImage`) gives that picture whole, cut at blank rows (`tallPictureStrips`).
- * The parts follow one another with no overlap, and the stitch joins them that way.
- *
- * DOM-free: the PDF library and the canvas come in through `PdfDeps` (`lib.ts` in the app, the
- * Node build of the library in the eval package). The PDF goes nowhere.
+ * A receipt PDF to the parts the stitch reads. Text pages are read from their own text layer
+ * (confidence 100, no OCR); scanned pages are rendered and read like photos. No canvas is larger
+ * than `PDF_MAX_STRIP_PIXELS`. A PDF that slides one tall picture across its pages
+ * (`paginatedImage`) gives that picture whole, cut at blank rows. The parts follow one another
+ * with no overlap. DOM-free: the library and the canvas come in through `PdfDeps` (`lib.ts` in
+ * the app, the Node build in the eval package).
  */
 
-/** Why the PDF library could not give a document. */
-export type PdfOpenError = 'locked' | 'damaged';
-
-/** Thrown by `PdfDeps.open`. */
+/** Thrown by `PdfDeps.open` when the library cannot give a document. */
 export class PdfReadError extends Error {
-  constructor(readonly code: PdfOpenError) {
+  constructor(readonly code: 'locked' | 'damaged') {
     super(code);
     this.name = 'PdfReadError';
   }
@@ -73,26 +60,20 @@ export interface PdfPageData {
   ) => { transform: PdfMatrix; width: number; height: number };
 }
 
-/** What to render of a page: the view, and the rows `top` to `top + height` of it. */
-export interface PdfRenderView {
-  scale: number;
-  rotation: number;
-  top: number;
-  height: number;
-}
-
 /** An open PDF. `close` lets the document and its worker memory go. */
 export interface PdfDocument {
   readonly pageCount: number;
   page(index: number): Promise<PdfPageData>;
-  /** A PNG of one strip of the page. The canvas is let go before it returns. */
-  render(index: number, view: PdfRenderView): Promise<Blob>;
+  /** A PNG of rows `top` to `top + height` of the page's view. The canvas is let go before it returns. */
+  render(
+    index: number,
+    view: { scale: number; rotation: number; top: number; height: number },
+  ): Promise<Blob>;
   /** Pixels of the page's largest picture, or null when the library gives none. */
   picture(index: number): Promise<RgbaPicture | null>;
   close(): Promise<void>;
 }
 
-/** Seams of the PDF read. */
 export interface PdfDeps {
   open: (bytes: Uint8Array) => Promise<PdfDocument>;
   /** PNG of RGBA pixels: the strips of a slid picture. */
@@ -110,12 +91,12 @@ export interface PdfPiece {
   prepared: PreparedPhoto | null;
 }
 
-export type PdfOutcome =
+type PdfOutcome =
   | { kind: 'ok'; pieces: PdfPiece[]; review: ReviewPieces }
   | { kind: 'failed'; failure: ScanFailure }
   | { kind: 'cancelled' };
 
-export interface ReadPdfInput {
+interface ReadPdfInput {
   file: Blob;
   currency: string;
   signal: AbortSignal;
@@ -156,65 +137,38 @@ export function stripPage(page: OcrPage, strip: TallStrip): OcrPage {
     : { lines, width: page.width, height: strip.y1 - strip.y0 };
 }
 
-const fail = (kind: ScanFailure['kind']): PdfOutcome =>
-  ({ kind: 'failed', failure: { kind } }) as PdfOutcome;
+const fail = (failure: ScanFailure): PdfOutcome => ({ kind: 'failed', failure });
 
 const CANCELLED: PdfOutcome = { kind: 'cancelled' };
 
 /** Opens a receipt PDF and makes its parts. Never throws. */
 export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOutcome> {
   const { file, signal } = input;
-  if (file.size > PDF_MAX_BYTES) return fail('pdf_too_large');
+  if (file.size > PDF_MAX_BYTES) return fail({ kind: 'pdf_too_large' });
   let doc: PdfDocument | null = null;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (signal.aborted) return CANCELLED;
-    const opened = await openDoc(bytes, deps, signal);
-    if ('kind' in opened) return opened;
-    doc = opened;
-    const pages = await loadPages(doc, signal);
-    if (!Array.isArray(pages)) return pages;
+    doc = await deps.open(bytes);
+    if (doc.pageCount > PDF_MAX_PAGES) return fail({ kind: 'pdf_too_many_pages' });
+    if (doc.pageCount < 1) return fail({ kind: 'pdf_empty' });
+    const pages: PdfPageData[] = [];
+    for (let i = 0; i < doc.pageCount; i += 1) {
+      pages.push(await doc.page(i));
+      if (signal.aborted) return CANCELLED;
+    }
     const image = paginatedImage(pages.map((p) => p.facts))
       ? await imagePieces(doc, pages.length, deps, signal)
       : null;
     // No picture from the library: the pages are rendered and read one by one.
     return image ?? (await pagePieces(doc, pages, input));
-  } catch {
-    return signal.aborted ? CANCELLED : fail('pdf_damaged');
+  } catch (error) {
+    if (signal.aborted) return CANCELLED;
+    const locked = error instanceof PdfReadError && error.code === 'locked';
+    return fail({ kind: locked ? 'pdf_locked' : 'pdf_damaged' });
   } finally {
     await doc?.close().catch(() => undefined);
   }
-}
-
-/** Opens the document, or says why it cannot be read. */
-async function openDoc(
-  bytes: Uint8Array,
-  deps: PdfDeps,
-  signal: AbortSignal,
-): Promise<PdfDocument | PdfOutcome> {
-  try {
-    return await deps.open(bytes);
-  } catch (error) {
-    if (signal.aborted) return CANCELLED;
-    return fail(
-      error instanceof PdfReadError && error.code === 'locked' ? 'pdf_locked' : 'pdf_damaged',
-    );
-  }
-}
-
-/** Every page, after the page count is checked. */
-async function loadPages(
-  doc: PdfDocument,
-  signal: AbortSignal,
-): Promise<PdfPageData[] | PdfOutcome> {
-  if (doc.pageCount > PDF_MAX_PAGES) return fail('pdf_too_many_pages');
-  if (doc.pageCount < 1) return fail('pdf_empty');
-  const pages: PdfPageData[] = [];
-  for (let i = 0; i < doc.pageCount; i += 1) {
-    pages.push(await doc.page(i));
-    if (signal.aborted) return CANCELLED;
-  }
-  return pages;
 }
 
 /** One tall picture split over pages: its strips, or null when the library gives no picture. */
@@ -239,114 +193,99 @@ async function imagePieces(
   };
 }
 
-/** The pieces of each page: text pages read from the text layer, scanned pages left to read. */
+/**
+ * How a page is cut for rendering. A text page is turned so its main text runs left to right (a
+ * sideways slip reads upright) and cut between lines, each strip with its own lines. A scanned
+ * page is cut at the strip limit, its strips left for the reader (`ocr` null).
+ */
+function cutPage(
+  page: PdfPageData,
+  text: boolean,
+  scale: number,
+): { rotation: number; width: number; strips: { strip: TallStrip; ocr: OcrPage | null }[] } {
+  const upright = page.viewport(scale, page.rotate);
+  const rotation = text
+    ? (page.rotate + textRotation(page.items, upright.transform)) % 360
+    : page.rotate;
+  const view = page.viewport(scale, rotation);
+  const width = Math.round(view.width);
+  const height = Math.round(view.height);
+  const most = stripHeight(width, PDF_STRIP_ASPECT);
+  if (!text) {
+    const strips = gapStrips(height, most, () => false);
+    return { rotation, width, strips: strips.map((strip) => ({ strip, ocr: null })) };
+  }
+  const whole = ocrPageFromTextItems(page.items, { viewport: view.transform, width, height });
+  const boxes = whole.lines.flatMap((l) =>
+    l.bbox === null || l.bbox === undefined ? [] : [l.bbox],
+  );
+  const strips = boxStrips(height, boxes, most);
+  return {
+    rotation,
+    width,
+    strips: strips.flatMap((strip) => {
+      const ocr = stripPage(whole, strip);
+      return ocr.lines.length === 0 ? [] : [{ strip, ocr }];
+    }),
+  };
+}
+
+/** A rendered strip of a text page, read at once from its own lines. */
+function textRead(
+  ocr: OcrPage,
+  image: Blob,
+  at: number,
+  size: { width: number; height: number },
+  currency: string,
+): Pick<PdfPiece, 'read' | 'prepared'> {
+  return {
+    read: { kind: 'ok', ocr, layout: readReceiptLayout(ocr, { currency, locale: 'en' }, at) },
+    prepared: {
+      index: at,
+      image,
+      ...size,
+      steps: ['pdf_rendered'],
+      outline: null,
+      photoWidth: size.width,
+      photoHeight: size.height,
+      engine: 'pdf-text',
+    },
+  };
+}
+
+/**
+ * The parts of each page, rendered strip by strip: a text page read from its text layer, a
+ * scanned page left for the reader, an empty page skipped.
+ */
 async function pagePieces(
   doc: PdfDocument,
   pages: readonly PdfPageData[],
-  input: ReadPdfInput,
+  { currency, signal }: ReadPdfInput,
 ): Promise<PdfOutcome> {
   const pieces: PdfPiece[] = [];
   const pictured: number[] = [];
   for (const [index, page] of pages.entries()) {
     const kind = pdfPageKind(page.facts);
     if (kind === 'empty') continue;
-    const scale = renderScale(page.viewport(1, page.rotate).width);
     if (kind === 'picture') pictured.push(index + 1);
-    const made =
-      kind === 'text'
-        ? await textPieces(doc, index, page, scale, pieces.length, input.currency)
-        : await picturePieces(doc, index, page, scale, pieces.length);
-    if (input.signal.aborted) return CANCELLED;
-    pieces.push(...made);
+    const scale = renderScale(page.viewport(1, page.rotate).width);
+    const { rotation, width, strips } = cutPage(page, kind === 'text', scale);
+    for (const [k, { strip, ocr }] of strips.entries()) {
+      if (pieces.length >= PDF_MAX_STRIPS) break;
+      const height = strip.y1 - strip.y0;
+      const image = await doc.render(index, { scale, rotation, top: strip.y0, height });
+      const file = new File([image], `pdf-page-${index + 1}-${k + 1}.png`, { type: 'image/png' });
+      const at = pieces.length;
+      if (ocr === null) pieces.push({ file, read: null, prepared: null });
+      else pieces.push({ file, ...textRead(ocr, image, at, { width, height }, currency) });
+    }
+    if (signal.aborted) return CANCELLED;
     if (pieces.length >= PDF_MAX_STRIPS) break;
   }
-  if (pieces.length === 0) return fail('pdf_empty');
+  if (pieces.length === 0) return fail({ kind: 'pdf_empty' });
   return {
     kind: 'ok',
-    pieces: pieces.slice(0, PDF_MAX_STRIPS),
+    pieces,
     review: { kind: 'pdf', pages: pages.length, pictured, image: false },
   };
-}
-
-/** The strips of a text page: rendered for the viewer, read from the text layer. */
-async function textPieces(
-  doc: PdfDocument,
-  index: number,
-  page: PdfPageData,
-  scale: number,
-  first: number,
-  currency: string,
-): Promise<PdfPiece[]> {
-  // Turned so the main text runs left to right: a sideways slip reads upright.
-  const upright = page.viewport(scale, page.rotate);
-  const rotation = (page.rotate + textRotation(page.items, upright.transform)) % 360;
-  const view = page.viewport(scale, rotation);
-  const width = Math.round(view.width);
-  const height = Math.round(view.height);
-  const whole = ocrPageFromTextItems(page.items, { viewport: view.transform, width, height });
-  const boxes = whole.lines.flatMap((l) =>
-    l.bbox === null || l.bbox === undefined ? [] : [l.bbox],
-  );
-  const strips = boxStrips(height, boxes, stripHeight(width, PDF_TEXT_STRIP_ASPECT));
-  const pieces: PdfPiece[] = [];
-  for (const strip of strips) {
-    const part = stripPage(whole, strip);
-    if (part.lines.length === 0) continue;
-    const at = first + pieces.length;
-    const image = await doc.render(index, {
-      scale,
-      rotation,
-      top: strip.y0,
-      height: strip.y1 - strip.y0,
-    });
-    const layout = readReceiptLayout(part, { currency, locale: 'en' }, at);
-    const size = { width, height: strip.y1 - strip.y0 };
-    pieces.push({
-      file: new File([image], `pdf-page-${index + 1}-${pieces.length + 1}.png`, {
-        type: 'image/png',
-      }),
-      read: { kind: 'ok', ocr: part, layout },
-      prepared: {
-        index: at,
-        image,
-        ...size,
-        steps: ['pdf_rendered'],
-        outline: null,
-        photoWidth: size.width,
-        photoHeight: size.height,
-        engine: 'pdf-text',
-      },
-    });
-  }
-  return pieces;
-}
-
-/** The strips of a scanned page: rendered, left for the reader. */
-async function picturePieces(
-  doc: PdfDocument,
-  index: number,
-  page: PdfPageData,
-  scale: number,
-  first: number,
-): Promise<PdfPiece[]> {
-  const view = page.viewport(scale, page.rotate);
-  const width = Math.round(view.width);
-  const height = Math.round(view.height);
-  const strips = gapStrips(height, stripHeight(width, PDF_PICTURE_STRIP_ASPECT), () => false);
-  const pieces: PdfPiece[] = [];
-  for (const [k, strip] of strips.entries()) {
-    if (first + pieces.length >= PDF_MAX_STRIPS) break;
-    const image = await doc.render(index, {
-      scale,
-      rotation: page.rotate,
-      top: strip.y0,
-      height: strip.y1 - strip.y0,
-    });
-    pieces.push({
-      file: new File([image], `pdf-page-${index + 1}-${k + 1}.png`, { type: 'image/png' }),
-      read: null,
-      prepared: null,
-    });
-  }
-  return pieces;
 }

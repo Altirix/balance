@@ -22,7 +22,7 @@ export function followedText(
   return amountFieldText(suggested.amount, view.currency);
 }
 
-export type PaymentPreview = ReturnType<typeof previewPayment>;
+export type PaymentPreview = NonNullable<ReturnType<typeof previewPayment>>;
 
 /** The balances after the payment, or null while there is no amount in the group currency. */
 export function previewOf(

@@ -2,16 +2,13 @@ import { blankStrips, digitalGrey, looksDigital, type TallStrip } from '@balance
 import { TALL_MAX_STRIPS, TALL_PICTURE_ASPECT, TALL_STRIP_ASPECT } from './constants';
 
 /*
- * Tall digital pictures (02 Architecture 13.6): a long screenshot of a shop app's receipt, or the
- * one tall picture inside a slid PDF. The reader reads small print badly when a picture is made
- * small enough to fit its limit, so the picture is cut into strips at blank rows (no printed row
- * is cut) and the strips are read in order like the pages of a PDF, with no overlap search.
- * Camera photos are never cut here: they fail the digital test and keep the photo path.
- *
- * DOM-free: the caller decodes and encodes.
+ * Tall digital pictures: a long screenshot of a shop app's receipt, or the one tall picture inside
+ * a slid PDF. The reader reads small print badly when a picture is made small enough to fit its
+ * limit, so the picture is cut into strips at blank rows (no printed row is cut) and the strips
+ * are read in order like the pages of a PDF. Camera photos fail the digital test and are never
+ * cut here. DOM-free: the caller decodes and encodes.
  */
 
-/** RGBA pixels of a decoded picture. */
 export interface RgbaPicture {
   readonly rgba: ArrayLike<number>;
   readonly width: number;
@@ -51,7 +48,7 @@ export function cropOnWhite(picture: RgbaPicture, strip: TallStrip): Uint8Clampe
   return out;
 }
 
-/** Seams: the canvas of the page in the app, a browser page in the eval package. */
+/** The canvas of the page in the app, a browser page in the eval package. */
 export interface TallDeps {
   decode: (file: Blob) => Promise<RgbaPicture & { release?: () => void }>;
   encode: (rgba: Uint8ClampedArray, width: number, height: number) => Promise<Blob>;

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { SCAN_MAX_PHOTOS } from '../src/features/scan/constants';
-import { OcrError } from '../src/features/scan/ocr/engine';
+import { OcrError } from '../src/features/scan/ocr/device';
 import {
   addPhotos,
   emptyPhotoList,

@@ -20,8 +20,13 @@ export interface PaymentPreview {
   remaining: Transfer[];
 }
 
-/** "After this payment": apply one payment to the balances with core. Does not change the input. */
-export function previewPayment(balances: Balances, payment: Transfer): PaymentPreview {
+/**
+ * "After this payment": apply one payment to the balances with core. Does not change the input.
+ * Null while a member of the payment has no balance yet (a member who just joined, before the
+ * balances catch up), where core would refuse the transfer.
+ */
+export function previewPayment(balances: Balances, payment: Transfer): PaymentPreview | null {
+  if (!balances.has(payment.from) || !balances.has(payment.to)) return null;
   const after = applyTransfers(balances, [payment]);
   return {
     fromAfter: after.get(payment.from) ?? 0,
