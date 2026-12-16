@@ -16,6 +16,18 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-md);
   line-height: 1.5;
+  /* Only the shipped faces: no faux bold or faux italic. Maple Mono has an italic face; Inter
+     does not. */
+  font-synthesis: none;
+}
+
+/* Emphasis is the accent word in the accent colour, italic in Maple Mono text (D48). Inter has no
+   italic face, so with font-synthesis off its emphasis stays upright. */
+em,
+i,
+cite {
+  font-style: italic;
+  color: var(--color-accent-text);
 }
 
 /* A modal dialog is open: the page behind it stays still. */
@@ -23,16 +35,20 @@ html.modal-open {
   overflow: hidden;
 }
 
+/* Titles are Maple Mono. */
 h1,
 h2,
 h3 {
-  line-height: 1.25;
   margin: 0 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1.25;
 }
 
 /* One scale: h1 xl, h2 lg, h3 md. Screens do not set their own heading sizes. */
 h1 {
   font-size: var(--text-xl);
+  font-weight: 400;
 }
 
 h2 {
@@ -48,12 +64,24 @@ p {
 }
 
 a {
-  color: var(--color-primary);
+  color: var(--color-accent-text);
 }
 
+a:hover {
+  color: var(--color-accent-strong);
+}
+
+/* One focus ring for every interactive element: 2px accent, 2px away. */
 :focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+/* Amounts and numbers: Maple Mono with figures of one width. */
+.amount,
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Programmatic focus targets (the main landmark after a route change) show no ring. */

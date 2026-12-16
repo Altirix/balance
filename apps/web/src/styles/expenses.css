@@ -105,7 +105,7 @@ select.input {
 }
 
 .switch__input:focus-visible + .switch__label .switch__track {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -126,14 +126,20 @@ select.input {
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
+.chip:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-sunken);
+}
+
+/* A chosen filter chip is the dark pill. */
 .chip[aria-pressed='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 700;
+  border-color: var(--color-pill-dark-bg);
+  background: var(--color-pill-dark-bg);
+  color: var(--color-pill-dark-text);
 }
 
 .avatar {
@@ -152,7 +158,7 @@ select.input {
 
 .chip[aria-pressed='true'] .avatar {
   background: var(--color-on-primary);
-  color: var(--color-primary);
+  color: var(--color-accent-text);
 }
 
 /* Cards */
@@ -221,13 +227,15 @@ select.input {
 }
 
 /* Tabs */
+/* A pill track; the tabs are inner pills on the same centre. */
 .tabs {
   display: flex;
-  gap: var(--space-1);
+  gap: 2px;
   margin: var(--space-3) 0;
-  padding: var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--color-note-bg);
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
 }
 
 .tabs__tab {
@@ -236,17 +244,23 @@ select.input {
   min-height: var(--size-touch);
   padding: 0 var(--space-1);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text);
   font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
   cursor: pointer;
+}
+
+.tabs__tab:hover {
+  background: var(--color-accent-tint);
 }
 
 .tabs__tab[aria-selected='true'] {
   background: var(--color-primary);
   color: var(--color-on-primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .tabs__panel {
@@ -479,12 +493,16 @@ select.input {
 }
 
 /* List */
+/* Rows with rules between them, no box. A hovered row is an accent-tint shape. */
 .expense-list {
   list-style: none;
   margin: 0;
   padding: 0 0 var(--space-4);
   display: grid;
-  gap: var(--space-2);
+}
+
+.expense-list > li + li {
+  border-top: 1px solid var(--color-border);
 }
 
 .button--block + .expense-list {
@@ -497,13 +515,17 @@ select.input {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1) var(--space-3);
-  min-height: var(--size-touch);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  min-height: 62px;
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-row);
   color: var(--color-text);
   text-decoration: none;
+}
+
+a.expense-row:hover {
+  background: var(--color-accent-tint);
+  color: var(--color-text);
 }
 
 .expense-row__main,
@@ -511,6 +533,11 @@ select.input {
   display: grid;
   gap: 2px;
   min-width: 0;
+}
+
+/* The chevron (D47) sits close to the money, at the end of the row. */
+.expense-row__chevron {
+  margin-left: calc(var(--space-3) * -1 + var(--space-1));
 }
 
 /* The text takes the room it has. When the money no longer fits beside it (large text), the
@@ -536,7 +563,7 @@ select.input {
 
 .expense-row__title {
   min-width: 0;
-  font-weight: 700;
+  font-weight: 500;
   overflow-wrap: break-word;
 }
 
@@ -550,6 +577,11 @@ select.input {
 .expense-row__share {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+.expense-row__share {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }
 
 .expense-row__amount {
@@ -577,9 +609,9 @@ select.input {
   align-items: center;
   gap: var(--space-2);
   margin: var(--space-3) 0 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-note-bg);
   font-size: var(--text-sm);
 }
@@ -587,7 +619,8 @@ select.input {
 .expense-list__count {
   margin: var(--space-3) 0 0;
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
 }
 
 /* The status line stays in the page while it is empty, so screen readers hear each change. */
@@ -654,7 +687,7 @@ select.input {
 
 .expense-month__head {
   position: sticky;
-  top: calc(var(--size-header) + env(safe-area-inset-top));
+  top: calc(var(--size-header-space) + env(safe-area-inset-top));
   z-index: 2;
   display: flex;
   justify-content: space-between;
@@ -899,7 +932,7 @@ select.input {
 .cat-trigger:focus-visible,
 .cat-option:focus-visible,
 .cat-panel__close:focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -908,10 +941,10 @@ select.input {
    on-screen keyboard keeps the room. */
 .form-actions {
   position: sticky;
-  bottom: calc(var(--size-nav) + env(safe-area-inset-bottom));
+  bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
   z-index: 5;
-  margin: 0 calc(var(--space-4) * -1);
-  padding: var(--space-2) var(--space-4);
+  margin: 0 calc(var(--space-5) * -1);
+  padding: var(--space-2) var(--space-5);
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
 }
@@ -928,7 +961,27 @@ form:has(:is(input, select, textarea):focus) .form-actions {
 
 /* Focus and scrolling into view keep clear of the save bar and the navigation under it. */
 html:has(.form-actions) {
-  scroll-padding-bottom: calc(var(--size-nav) + 5rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(var(--size-nav-space) + 5rem + env(safe-area-inset-bottom));
+}
+
+/* In a full-screen sheet the footer is pinned to the bottom edge: no tab bar under it. */
+.app-shell--sheet .form-actions {
+  bottom: 0;
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: var(--color-surface);
+}
+
+html:has(.app-shell--sheet .form-actions) {
+  scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
+/* One line above the main action: the total and the split, or what the action records. */
+.form-actions__summary {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
 }
 
 /* Edit expense and Delete expense: their own area at the end of the detail, set apart by a rule. */

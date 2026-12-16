@@ -21,7 +21,7 @@ That is all you need. The rest of this guide explains each step and the other fe
 |---|---|
 | [1. Get into a group](#1-get-into-a-group) | Open a link, create a group, or try the demo |
 | [2. Add an expense](#2-add-an-expense) | Amount, description, who paid, date, category |
-| [3. Choose how to split](#3-choose-how-to-split) | Equal, Exact, Percent, Weight, Item, presets |
+| [3. Choose how to split](#3-choose-how-to-split) | Equal, Shares, Exact, items, presets |
 | [4. Several payers and refunds](#4-several-payers-and-refunds) | When more than one person paid, or money came back |
 | [5. Scan a receipt](#5-scan-a-receipt) | Photos, a PDF or the camera, check the lines, compare two readers |
 | [6. Say who had what](#6-say-who-had-what) | Assign receipt items to people |
@@ -64,7 +64,7 @@ The start page shows the Balance logo. If the server lets anyone make groups, it
 4. Check the **Time zone**. The default is the zone of your phone.
 5. Enter **Your name**. Add **Other members** now, or later.
 6. Tap **"Create group"**.
-7. Tap **"Copy link"** or **"Share link"**, and send the link to the others. Then tap **"Continue to group"**.
+7. Tap the link to copy it, or tap **"Share link"**. Send the link to the others. Then tap **"Continue to group"**.
 
 Some servers let only the person who runs the server create groups. Then the start page says: "New groups are created by the person who runs this server. Ask them for a link." Ask that person for a link, then join as above.
 
@@ -113,7 +113,7 @@ On a long list you can also filter by category or by payer. **"Mine"** shows onl
 ## 3. Choose how to split
 
 <p align="center">
-  <img src="../img/screens/03-split-editor.png" width="240" alt="The split editor with percents">
+  <img src="../img/screens/03-split-editor.png" width="240" alt="The split editor with shares">
 </p>
 
 In the expense form, tap **"Edit"** next to **Split**. Pick a method at the top, then tap **"Apply split"**.
@@ -121,10 +121,10 @@ In the expense form, tap **"Edit"** next to **Split**. Pick a method at the top,
 | Method | Use it when | What you enter |
 |---|---|---|
 | **Equal** | Everyone pays the same | Tick who shares. Tap "Everyone" or "No one" to start. |
+| **Shares** | Some pay more, such as 60/40 or a couple as 2 | A number for each person. A share of 2 pays twice as much as 1. For 60/40, enter 60 and 40. |
 | **Exact** | You know each amount | An amount for each person. They must add up to the total. |
-| **Percent** | Shares are fixed parts, such as 60/40 | A percent for each person. They must add up to 100. |
-| **Weight** | Some people count more, such as a couple as 2 | A number for each person. A weight of 2 pays twice as much as 1. |
-| **Item** | Each person had different things | The items and prices, then who had each item. See [Say who had what](#6-say-who-had-what). |
+
+Each person had different things? Scan the receipt, or tap **"Scan receipt"** and then **"Enter the items by hand"**. Then say who had each item. See [Say who had what](#6-say-who-had-what). A saved receipt opens on its own **Item** tab.
 
 The line at the bottom shows if the split adds up. It says, for example, "£46.00 of £48.00 split. £2.00 to go."
 
@@ -134,7 +134,7 @@ Cents that do not divide evenly go to some members, so the shares always add up 
 
 A preset saves a split that you use often, such as "Rent 60/40".
 
-1. In the split editor, choose **Percent** or **Weight** and fill it in.
+1. In the split editor, choose **Shares** and fill it in.
 2. Tap **"Save as preset"**, give it a name, and tap **"Save preset"**.
 
 Next time, pick it under **Preset** in the expense form. To change or delete presets, open **More**, then **Presets**.
@@ -255,7 +255,7 @@ The demo group keeps no photos, and says so in place of the switch.
   <img src="../img/screens/07-receipt-assign.png" width="240" alt="Assigning receipt items to members">
 </p>
 
-After a scan, or with the **Item** split, you say who had each item.
+After a scan, or after you enter the items by hand, you say who had each item.
 
 1. On the "Assign items" screen, pick a name at the top. "I am choosing my items" is you.
 2. Tap each item that person had. Tap again to remove them.
@@ -265,7 +265,7 @@ After a scan, or with the **Item** split, you say who had each item.
 
 Everyone can choose their own items on their own phone at the same time. Tax and tip are shared in proportion to the items.
 
-The service charge is shared in proportion too, unless you choose otherwise. On the scan review or the **Item** split, under the service charge, pick one of three choices:
+The service charge is shared in proportion too, unless you choose otherwise. Under the service charge, on the scan review or the **Item** tab, pick one of three choices:
 
 - **In proportion**: each person pays a part that matches what they had.
 - **Equally**: everyone with an item pays the same part.
@@ -299,7 +299,7 @@ The balances and the suggested transfers update at once. A part payment leaves a
 
 A member can save payment details: Monzo, Revolut, PayPal, Venmo, an IBAN, or other bank details.
 
-1. On a suggested transfer, tap the Pay button. It shows the name, for example **"Pay Ana"**.
+1. On **Balances**, tap the person you pay, for example Ana. Tap **"Pay Ana"**, which shows the amount.
 2. Tap **"Pay with"** a provider, for example **"Pay with PayPal"**. Your payment app opens with the amount filled in. For an IBAN, tap **"Copy IBAN"**.
 3. Pay in your payment app, then come back.
 4. Tap **"Mark as paid"**, then **"Yes, mark as paid"**.
@@ -396,11 +396,11 @@ If two people changed the same expense offline, the app shows both versions. Tap
 
 Balance keeps a full copy of the group on your phone. You can add and change expenses with no signal.
 
-"Syncing" means your phone and the server swap the latest changes. The label at the top shows the state:
+"Syncing" means your phone and the server swap the latest changes. When all is in step, the top shows no label. Otherwise a label shows the state:
 
 | Label | Meaning |
 |---|---|
-| **Synced** | Your phone and the server have the same changes. |
+| No label | Your phone and the server have the same changes. |
 | **Syncing** | Changes are being sent or received. |
 | **Offline** | No connection. Keep working. Changes save on this phone. |
 | **3 waiting** | Three changes wait to be sent. They go when you are online. |

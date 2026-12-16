@@ -8,20 +8,26 @@
 .activity-chip {
   flex: 1 1 auto;
   min-height: var(--size-touch);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
+.activity-chip:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-sunken);
+}
+
+/* A chosen filter chip is the dark pill. */
 .activity-chip[aria-pressed='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 700;
+  border-color: var(--color-pill-dark-bg);
+  background: var(--color-pill-dark-bg);
+  color: var(--color-pill-dark-text);
 }
 
 .activity-list {
@@ -38,7 +44,7 @@
 
 .activity-day__head {
   position: sticky;
-  top: calc(var(--size-header) + env(safe-area-inset-top));
+  top: calc(var(--size-header-space) + env(safe-area-inset-top));
   z-index: 2;
   margin: 0;
   padding: var(--space-2) 0;
@@ -208,7 +214,7 @@ button.activity-entry__toggle {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-primary);
+  color: var(--color-accent-text);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 700;

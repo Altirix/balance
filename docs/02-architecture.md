@@ -183,7 +183,7 @@ Pure functions only. The client and the server share them.
 | `roster` | Member active periods | `leavePeriods`, `rejoinPeriods`, `activeMemberIds`, `defaultParticipants`, `periodChangeImpact` |
 | `recurrence` | Recurring schedule and catch-up | `nextOccurrence`, `dueOccurrences`, `buildOccurrenceExpense`, `occurrenceEventId` |
 | `preset` | Split presets | `validatePreset`, `applyPreset` |
-| `summary` | Spend by member, category (with the breakdown by sub-category), month | `summarize` |
+| `summary` | Spend by member, category (with the breakdown by sub-category), month, day | `summarize` |
 | `budget` | Monthly budget IDs and spend against a budget (F15-A4) | `budgetEntityId`, `budgetIdFor`, `budgetReport`, `budgetProgress` |
 | `suggest` | Category from an expense description: group history, then a word list (D41) | `categoryHistory`, `suggestCategory`, `descriptionKey`, `keywordSuggestion` |
 | `fx` | Rates and conversion | `lockRate`, `chooseRate`, `convertMinor`, `convertExpenseLines`, `crossRate` |
@@ -626,7 +626,7 @@ The band (`rates/band.ts`) checks every quote before it is stored, for each curr
 | `fx` | Local rate cache over the `fx_rates` store |
 | `db`, `state` | Dexie schema and device id. Small external stores. |
 | `i18n` | `en.ts` plus one `en.<area>.ts` per area. English only. |
-| `styles` | `tokens.css`, `base.css`, `components.css`, one CSS file per area |
+| `styles` | `fonts.css`, `tokens.css`, `base.css`, `components.css`, `forms.css`, `theme.css`, one CSS file per area |
 
 ### 7.2 Client data flow
 
@@ -688,7 +688,7 @@ There are no projection stores. Version 5 dropped the six stores that version 1 
 |---|---|
 | Router | `react-router-dom`. Table in `app/routes.tsx`: entry routes, group routes, not found. |
 | Guard | `RequireMember` reads the session. No group goes to `/`. No member goes to `/who`. A deleted group goes to `/deleted`. |
-| Service worker | `vite-plugin-pwa`. Precache of `js`, `css`, `html`, `svg`, `png`, and the manifest. |
+| Service worker | `vite-plugin-pwa`. Precache of `js`, `css`, `html`, `svg`, `png`, `woff2`, and the manifest. |
 | Update | `registerType: prompt`. `skipWaiting` and `clientsClaim` are off. The member taps update. |
 | No API cache | `/v1/` is denied in the navigate fallback. The service worker never answers `/v1` and never sees the token. Fetches use `cache: 'no-store'`. |
 | Only runtime cache | The device reader files: same origin, paths under `/ocr/ppocrv4-en-1-ort1.31.1/` and `/ocr/7.0.0/`, `CacheFirst`, one cache for each (section 13.1) |
@@ -698,7 +698,8 @@ There are no projection stores. Version 5 dropped the six stores that version 1 
 | Offline chunks | Every chunk is precached. A chunk that fails shows a retry (`LazyBoundary`). |
 | New screens | Use `lazyScreen` unless first-load. Import by file, not through `screens/index.tsx`. |
 | Strings | All text from `i18n`. New strings go in a new `en.<area>.ts`. |
-| Styles | Plain CSS with tokens. No inline `style` attributes. The CSP is strict. |
+| Styles | Plain CSS with tokens (D42). No inline `style` attributes. The CSP is strict. `test/tokens-contrast.test.ts` checks the contrast of the colour pairs in both themes. |
+| Fonts | Maple Mono v7.9 (upright 400, 500, 700; italic 400, 500) and Inter 4.1.1 (upright) as woff2 subsets in `src/assets/fonts`, with their licences and `subset.sh`, which makes them again. `maple-features.txt` lists the features frozen into Maple Mono (D48). The CSS family name is `Maple Mono`. |
 | Requests | No third-party request. `tools/ci` audits the built app. |
 
 ### 7.6 Secrets on the device

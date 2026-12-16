@@ -10,7 +10,7 @@ This document follows [00-decisions.md](00-decisions.md). Feature IDs, decision 
 |---|---|---|---|
 | Housemates | 4 people in a flat. Rent and bills repeat each month. People move in and out. | Bills post by themselves. Fair shares when the roster changes. Clear monthly view. | F05, F06, F07, F02, F15 |
 | Travel group | 6 friends on a trip. Many currencies. Weak signal. | Fast entry offline. Foreign currency. Split a restaurant receipt by item. | F10, F04, F03 (item), F14, F09 |
-| Couple | 2 people. Shared costs with uneven shares. | Zero setup. Percent or weight splits. Partial payments. Privacy. | F03, F07, F12, F16, F13 |
+| Couple | 2 people. Shared costs with uneven shares. | Zero setup. Uneven shares, such as 60/40. Partial payments. Privacy. | F03, F07, F12, F16, F13 |
 
 ## 2. Screen map
 
@@ -44,6 +44,8 @@ flowchart TD
 ```
 
 The bottom navigation has five tabs: Balances, Expenses, Activity, Summaries, More. A device that already has a selected member skips "Who are you".
+
+Add expense, Edit expense and Settle up open as full-screen sheets (D44). They have no bottom navigation. The main action sits in a footer at the bottom edge, with one line above it. Add and Edit say the total and the split, for example "€38.00 · split 4 ways · €9.50 each". Settle up says "Records the payment for everyone in the group." The app bar's Back closes the sheet.
 
 ## 3. Flows
 
@@ -93,11 +95,11 @@ When the operator offers the public demo group (`DEMO_GROUP=on`, D36), `GET /v1/
 | 1 | Sync pill | Shows connection state (section 5). |
 | 2 | Your balance | Shows what you owe or are owed. |
 | 3 | Share link | Opens the share sheet with the group link. |
-| 4 | Balance rows | Show each member balance with a bar. |
+| 4 | Balance rows | Show each member balance with a bar. The whole row opens the member screen. |
 | 5 | Suggested transfers | Show the fewest payments (F02). Tap to open Settle up. |
 | 6 | Settle up | Opens the Settle up screen. |
 | 7 | Add expense button | Opens the Add expense form. |
-| 8 | Bottom navigation | Same five tabs on every screen. |
+| 8 | Bottom navigation | Same five tabs on every screen except the sheets. |
 
 ### b. Join by link, select member or add yourself (F01, D02)
 
@@ -138,29 +140,28 @@ flowchart TD
   E -->|"Edit"| F["Split editor"]
   F --> G{"Method tab"}
   G --> G1["Equal"]
-  G --> G2["Exact"]
-  G --> G3["Percent"]
-  G --> G4["Weight"]
-  G --> G5["Item"]
+  G --> G2["Shares"]
+  G --> G3["Exact"]
+  G --> G5["Item, only for a saved receipt"]
   G1 --> H{"Total matches?"}
   G2 --> H
   G3 --> H
-  G4 --> H
   G5 --> I["Item assignment"]
   I --> H
   H -->|"Yes"| J["Apply split, Save expense"]
   H -->|"No"| F
 ```
 
-Each method has one input and one check. Rounding uses the largest remainder method (D10).
+The editor offers three methods: Equal, Shares, and Exact (D50). Each has one input and one check. Rounding uses the largest remainder method (D10).
 
 | Method | Member input | Check |
 |---|---|---|
 | Equal | Tick or untick members | At least one member ticked |
+| Shares | A number for each member (for example 2 nights, 3 nights, or 60 and 40) | At least one share above 0 |
 | Exact | Amount for each member | Amounts sum to the total |
-| Percent | Percent for each member | Percents sum to 100 |
-| Weight | Weight for each member (for example 2 nights, 3 nights) | At least one weight above 0 |
 | Item | Tap members on each item | Every item has a member |
+
+Shares is the weight method. A saved percent split, from an import or an older version, opens on Shares. Its percents become the numbers ("50", "33.33"). It saves as percent again, with the same shares, unless a number or a member changes. Item splits come from a receipt: Scan receipt, or "Enter the items by hand" on the scan screen. A saved item split opens on an Item tab that shows only for it. Presets save Shares only. Recurring bills offer Equal, Shares, and Exact.
 
 ![Add expense wireframe](img/wf-add-expense.svg)
 
@@ -195,10 +196,10 @@ Refund (D39, 04 Algorithms 2.7). Money came back for a saved expense: a return, 
 | # | Element | Purpose |
 |---|---|---|
 | 1 | Total and payer | Context for the split. |
-| 2 | Method tabs | Equal, Exact, Percent, Weight, Item. |
-| 3 | Percent field | Input for the active method. |
+| 2 | Method tabs | Equal, Shares, Exact (D50). A saved receipt adds Item. The wireframe still shows the older five tabs. |
+| 3 | Share field | Input for the active method. |
 | 4 | Computed share | Shows the share in GBP. |
-| 5 | Total check | One line, "£48.00 of £48.00 split", or "£46.00 of £48.00 split. £2.00 to go." ("too much" when over; the same with percents). Blocks Apply until the total is right. |
+| 5 | Total check | One line, "£48.00 of £48.00 split", or "£46.00 of £48.00 split. £2.00 to go." ("too much" when over). Blocks Apply until the total is right. |
 | 6 | Save as preset | Stores this split as a preset. |
 | 7 | Active members note | Only members active on the date show (D15). |
 | 8 | Apply split | Returns to the expense form. |
@@ -260,14 +261,17 @@ sequenceDiagram
 
 Ben can change the amount at any time before he taps Yes. A partial settlement keeps the rest as a smaller transfer.
 
-The app has two screens for this flow. The table shows which does what.
+The app has three screens for this flow. The table shows which does what.
 
 | Screen | Route | When | What it does |
 |---|---|---|---|
 | Settle up | `/group/settle` | "Settle up" button, or tap a transfer card | Amount, currency, rate, and "Mark as paid". No payment app. |
-| Pay | `/group/pay` | "Pay" button on a transfer card | Payment app links with the amount, copy buttons, then "Mark as paid?". |
+| Pay | `/group/pay` | "Pay" button on the member screen | Payment app links with the amount, copy buttons, then "Mark as paid?". |
+| Member | `/group/member/:memberId` | A link to the member | The member's balance in the group, "Pay Ana £25.00" when you pay them, the transfers that involve them, and the expenses you share (D46). |
 
-The "Pay" button shows when this member is the payer and the payee has saved payment details. Members save them under More, Members, the member, Payment details. On the Pay screen the amount to send is editable, and the links follow it. The prompt "Mark as paid?" opens when the member returns after tapping a link. It also opens when the member taps "Mark as paid". Its amount is editable. A partial payment keeps the rest as a smaller transfer. Foreign currency and the over-payment check use the same rules as Settle up.
+Each row and card is one tap target with a chevron, with no separate Pay or Edit buttons (D47). The "Pay" button is on the payee's member screen. It shows when this member pays them in a suggested transfer and they have saved payment details. Members save them under More, Members, the member, Payment details. On the Pay screen the amount to send is editable, and the links follow it. The prompt "Mark as paid?" opens when the member returns after tapping a link. It also opens when the member taps "Mark as paid". Its amount is editable. A partial payment keeps the rest as a smaller transfer. Foreign currency and the over-payment check use the same rules as Settle up.
+
+The member screen lists each expense that moved money between you and the member. Its amount is what the expense moved: your share of what they paid, less their share of what you paid. A note says that transfers are worked out for the whole group, so they can differ.
 
 Payment details move real money, and any member can edit them. Two rules protect the payer (security review T2).
 
@@ -608,6 +612,8 @@ flowchart LR
   A["Summaries tab"] --> B["Pick month"]
   B --> C["Donut by category"]
   B --> D["Bars by month"]
+  B --> H["Heat grid by day"]
+  H -->|"Tap a day"| R["Readout line for the day"]
   C -->|"Tap slice"| E["Expense list for category"]
 ```
 
@@ -621,6 +627,7 @@ Charts compute on the device (D23).
 | 2 | Donut chart | Spending share by category. |
 | 3 | Legend | Category, colour, amount. Also readable as text. |
 | 4 | Monthly bars | Last four months. Current month is dark. |
+| 4a | Heat grid by day | A calendar, Monday first, above the donut (D45). Darker cells mean more spending. Each day is a button named "Mon 8 June, €148.00, 4 expenses". A line under the grid reads the chosen day, first the busiest. A legend runs from less to more and names the peak. Arrow keys move between days. A long range shows its last 14 weeks. |
 | 5 | Filters | Limit by member or category. |
 
 ### n. The group was deleted while this device has unsent changes (D27, security review T7)
@@ -654,22 +661,22 @@ All wireframes use sample data. Amounts add up on each screen.
 
 | State | Pill text | Look | Member action |
 |---|---|---|---|
-| Synced | Synced | Grey dot | None |
-| Offline | Offline | Hollow dot | Keep working. All changes save on the device. |
+| Synced | No pill. Screen readers hear "Synced". | Nothing shows (D49) | None |
+| Offline | Offline | Hollow ring on grey | Keep working. All changes save on the device. |
 | Pending | "n waiting" | Dot with count | None. Sync starts when the signal returns. |
-| Syncing | Syncing | Moving dot | None |
+| Syncing | Syncing | Moving ring on the accent tint | None |
 | Conflict | "Changed by Ben" | Dark pill | Tap to read the notice. |
 | Provisional rate | Provisional | Clock icon beside the amount | Wait for sync or enter a rate. |
 | Rate confirmed | "A final exchange rate replaced a provisional rate. Balances changed." For more entries: "Final exchange rates replaced n provisional rates. Balances changed." | Notice with OK | Tap OK. |
-| Sync error | "Cannot sync. Retry" | Dark pill | Tap to retry. Data stays safe. |
+| Sync error | "Cannot sync. Retry" | Red pill | Tap to retry. Data stays safe. |
 
-Every state has a text label. Colour is never the only signal.
+The pill shows only when the group is not synced (D49). When it shows, it always has a text label. Colour is never the only signal.
 
 ### Landing and entry screens
 
 | Part | Rule |
 |---|---|
-| App bar | The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
+| App bar | A floating pill. The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
 | Landing | The mark on its tile, then one heading: "Split bills with friends". Then one line on what the app does, "Scan a receipt, split the bill, and settle the tab.", and five checked points: No account, No email, No ads, No tracking, Works offline. |
 | Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. With the demo on, "Try the demo" follows (D36). "Have a group link?" closes the page. |
 | Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
@@ -714,7 +721,7 @@ Every state has a text label. Colour is never the only signal.
 | Screen reader | Every button and icon has a label. Example: "Rollback Ana added Groceries". |
 | Charts | Each chart has a text table with the same numbers. |
 | Colour | State never depends on colour alone. |
-| Focus | Visible focus ring. Logical tab order. |
+| Focus | A 2 px accent ring, 2 px away from every control. Logical tab order. |
 | Text size | Layout works at 200% text size. |
 | Motion | Respect the reduced motion setting. |
 | Live regions | Announce sync state changes and conflict notices. |

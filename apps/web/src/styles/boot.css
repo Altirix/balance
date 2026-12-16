@@ -2,8 +2,8 @@
    React replaces them. Plain values with token fallbacks, because the token file may load later. */
 .boot {
   min-height: 100dvh;
-  background: var(--color-bg, #f6f7f9);
-  color: var(--color-text, #1b1f24);
+  background: var(--color-bg, #fafaf8);
+  color: var(--color-text, #26252b);
   font-family:
     system-ui,
     -apple-system,
@@ -14,33 +14,36 @@
     sans-serif;
 }
 
+/* The same floating pill as the app header. */
 .boot__bar {
-  min-height: 56px;
-  padding-top: env(safe-area-inset-top);
-  background: var(--color-header-bg, #1f3a5f);
-  color: var(--color-on-header, #ffffff);
+  padding: calc(env(safe-area-inset-top) + 12px) 12px 0;
 }
 
 .boot__bar-inner {
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 640px;
+  max-width: 616px;
   min-height: 56px;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 18px;
+  border: 1px solid var(--color-border, #ebe9e4);
+  border-radius: 28px;
+  background: var(--color-header-bg, #ffffff);
+  color: var(--color-on-header, #26252b);
 }
 
 .boot__mark {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
+  color: var(--color-primary, #7a68a6);
 }
 
 .boot__name {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 500;
 }
 
 .boot__body {
@@ -48,13 +51,13 @@
   gap: 12px;
   max-width: 640px;
   margin: 0 auto;
-  padding: 24px 16px;
+  padding: 24px;
 }
 
 .boot__row {
   height: 1.25rem;
-  border-radius: 6px;
-  background: var(--color-skeleton, #e3e7ec);
+  border-radius: 10px;
+  background: var(--color-skeleton, #f0eee9);
   animation: boot-pulse 1.4s ease-in-out infinite;
 }
 
@@ -65,7 +68,7 @@
 
 .boot__row--card {
   height: 4.5rem;
-  border-radius: 10px;
+  border-radius: 20px;
 }
 
 @keyframes boot-pulse {
@@ -76,17 +79,22 @@
 
 @media (prefers-color-scheme: dark) {
   .boot {
-    background: var(--color-bg, #111418);
-    color: var(--color-text, #eef1f5);
+    background: var(--color-bg, #141317);
+    color: var(--color-text, #ecebef);
   }
 
-  .boot__bar {
-    background: var(--color-header-bg, #1a1f25);
-    color: var(--color-on-header, #eef1f5);
+  .boot__bar-inner {
+    border-color: var(--color-border, #2e2c35);
+    background: var(--color-header-bg, #1d1c22);
+    color: var(--color-on-header, #ecebef);
+  }
+
+  .boot__mark {
+    color: var(--color-primary, #b3a5d9);
   }
 
   .boot__row {
-    background: var(--color-skeleton, #262d35);
+    background: var(--color-skeleton, #27252d);
   }
 }
 

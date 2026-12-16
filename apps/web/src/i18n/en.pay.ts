@@ -99,5 +99,4 @@ export const pay = {
   providers,
   handles,
   screen,
-  transferPay: (name: string) => `Pay ${name}`,
 } as const;

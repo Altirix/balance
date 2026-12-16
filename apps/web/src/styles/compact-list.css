@@ -38,8 +38,8 @@ button.bill-link {
 }
 
 .bill-link:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: -3px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
 }
 
 .bill-link__title {

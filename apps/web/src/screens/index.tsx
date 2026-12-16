@@ -13,7 +13,7 @@ export { Landing } from './landing';
 export { CreateGroup } from './create-group';
 export { WhoAreYou } from './who-are-you';
 
-export { GroupHome, SettleUp } from './balances';
+export { GroupHome, MemberBalance, SettleUp } from './balances';
 export { AddExpense, EditExpense, ExpenseDetail, Expenses } from './expenses';
 
 export { More } from './More';

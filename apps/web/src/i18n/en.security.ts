@@ -60,7 +60,7 @@ export const security = {
     working: 'Making a new link',
     done: 'New link ready. The old link no longer works. Share this link with members only.',
     newLinkLabel: 'New group link',
-    copy: 'Copy link',
+    copy: 'Copy new group link',
     copied: 'Link copied.',
     copyFailed: 'Could not copy. Select the link and copy it by hand.',
     errorUnreachable: 'No signal, or the server is busy. Try again.',

@@ -214,13 +214,13 @@
    focus (the keyboard needs the room) and on a short screen. */
 .scan-totals-bar {
   position: sticky;
-  bottom: calc(var(--size-nav) + env(safe-area-inset-bottom));
+  bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
   z-index: 5;
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  margin: 0 calc(var(--space-4) * -1);
-  padding: var(--space-2) var(--space-4);
+  margin: 0 calc(var(--space-5) * -1);
+  padding: var(--space-2) var(--space-5);
   border-top: 2px solid var(--color-border);
   background: var(--color-bg);
   font-weight: 700;
@@ -254,8 +254,8 @@ form:has(:is(input, select, textarea):focus) .scan-totals-bar {
 }
 
 html:has(.scan-totals-bar) {
-  scroll-padding-top: calc(var(--size-header) + var(--space-3) + env(safe-area-inset-top));
-  scroll-padding-bottom: calc(var(--size-nav) + 5rem + env(safe-area-inset-bottom));
+  scroll-padding-top: calc(var(--size-header-space) + var(--space-3) + env(safe-area-inset-top));
+  scroll-padding-bottom: calc(var(--size-nav-space) + 5rem + env(safe-area-inset-bottom));
 }
 
 .scan-fix-link {

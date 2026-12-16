@@ -21,6 +21,20 @@ export async function openTab(
   await expect(page.getByRole('heading', { level: 1, name: tab })).toBeVisible();
 }
 
+/**
+ * Leaves a full-screen sheet (Add expense, Edit expense, Settle up, D44) with its Back control.
+ * Sheets have no tab bar, so a test leaves one before it opens a tab.
+ */
+export async function leaveSheet(page: Page): Promise<void> {
+  const main = page.getByRole('main');
+  await main
+    .getByRole('link', { name: /^Back/ })
+    .or(main.getByRole('button', { name: /^Back/ }))
+    .first()
+    .click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+}
+
 /** Opens the sheet of the Category field and returns it. */
 export async function openCategorySheet(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: /^Category: .*, change$/ }).click();
@@ -48,6 +62,15 @@ export async function pickSubcategory(page: Page, parent: string, sub: string): 
   await expect(
     page.getByRole('button', { name: `Category: ${parent} › ${sub}, change` }),
   ).toBeVisible();
+}
+
+/**
+ * The link shown in a link pill (the pill is a button that copies it): "Copy group link" after
+ * create or restore, "Copy new group link" after a new link.
+ */
+export async function shownLink(page: Page, copyName = 'Copy group link'): Promise<string> {
+  const text = await page.getByRole('button', { name: copyName, exact: true }).textContent();
+  return (text ?? '').trim();
 }
 
 /** The group link parts: the app URL, the token, and the group ID. */
@@ -85,10 +108,10 @@ export async function createGroup(
   await page.getByRole('button', { name: 'Create group' }).click();
   await expect(page.getByRole('heading', { name: 'Group created' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Copy link' }).click();
+  await page.getByRole('button', { name: 'Copy group link' }).click();
   await expect(page.getByText('Link copied.')).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  const shown = await page.getByLabel('Group link').inputValue();
+  const shown = await shownLink(page);
   expect(copied).toBe(shown);
   const link = parseLink(shown);
   watch.secrets.add(link.token);
@@ -148,8 +171,8 @@ export interface ExpenseInput {
   amount: string;
   /** Member name in the "Paid by" list. Leave out to keep the default (this device's member). */
   paidBy?: string;
-  /** Percent split by member name. Leave out for the default equal split. */
-  percent?: Record<string, string>;
+  /** Shares split by member name (D50). Leave out for the default equal split. */
+  shares?: Record<string, string>;
 }
 
 /** Taps the add button of the current screen (empty states say "Add the first expense"). */
@@ -168,17 +191,66 @@ export async function addExpense(page: Page, input: ExpenseInput): Promise<void>
   await page.getByLabel('Description').fill(input.title);
   if (input.paidBy !== undefined)
     await page.getByLabel('Paid by').selectOption({ label: input.paidBy });
-  if (input.percent !== undefined) {
+  if (input.shares !== undefined) {
     await page.getByRole('button', { name: 'Edit split' }).click();
-    await page.getByRole('tab', { name: 'Percent' }).click();
-    for (const [member, value] of Object.entries(input.percent)) {
-      await page.getByLabel(`${member}: percent`).fill(value);
+    await page.getByRole('tab', { name: 'Shares' }).click();
+    for (const [member, value] of Object.entries(input.shares)) {
+      await page.getByLabel(`${member}: shares`).fill(value);
     }
     await page.getByRole('button', { name: 'Apply split' }).click();
   }
   await page.getByRole('button', { name: 'Save expense' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(expenseRow(page, input.title)).toBeVisible();
+}
+
+/** One receipt line typed by hand: a name and a price such as "12.00". */
+export interface HandLine {
+  name: string;
+  price: string;
+}
+
+/**
+ * Saves an itemised receipt the way a person types one in (D50): Add expense, Scan receipt, Enter
+ * the items by hand. Ends on the Assign items screen, with no line assigned yet.
+ */
+export async function enterReceiptByHand(
+  page: Page,
+  title: string,
+  paidBy: string,
+  lines: readonly HandLine[],
+): Promise<void> {
+  await openTab(page, 'Expenses');
+  await clickAddExpense(page);
+  await page.getByRole('link', { name: 'Scan receipt' }).click();
+  await page.getByRole('button', { name: 'Enter the items by hand' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
+  for (const [i, line] of lines.entries()) {
+    if (i > 0) await page.getByRole('button', { name: 'Add line' }).click();
+    await page.getByLabel('Item name', { exact: true }).last().fill(line.name);
+    await page.getByLabel('Price', { exact: true }).last().fill(line.price);
+  }
+  await page.getByLabel('Description').fill(title);
+  await page.getByLabel('Paid by').selectOption({ label: paidBy });
+  await page.getByRole('button', { name: 'Save and choose who had what' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
+}
+
+/** From Assign items (after `enterReceiptByHand`), opens the expense editor and its split editor. */
+export async function openSplitOf(page: Page, title: string): Promise<void> {
+  await page.getByRole('link', { name: 'Back to expense' }).click();
+  const edit = page.getByRole('link', { name: 'Edit expense' });
+  // Back can land elsewhere while the new expense is still loading; then go by the list.
+  const shown = await edit.waitFor({ timeout: 5000 }).then(
+    () => true,
+    () => false,
+  );
+  if (!shown) {
+    await openTab(page, 'Expenses');
+    await expenseRow(page, title).click();
+  }
+  await edit.click();
+  await page.getByRole('button', { name: 'Edit split' }).click();
 }
 
 /** The link of one expense in the Expenses list (name: "Title, amount, date"). */
@@ -209,6 +281,15 @@ export async function readBalances(page: Page): Promise<Record<string, number>> 
     result[name] = toMinor(text);
   }
   return result;
+}
+
+/** Opens the member screen (D46) from the member's balance row on the Balances tab. */
+export async function openMember(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('region', { name: /^Balances in / })
+    .getByRole('link', { name: new RegExp(`\\b${name}\\b`) })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
 /** Waits until the Balances tab shows exactly these balances (minor units). */

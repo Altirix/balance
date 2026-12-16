@@ -65,6 +65,10 @@ describe('summarize with a real log', () => {
       { month: '2026-01', total: 9000 },
       { month: '2026-02', total: 2000 },
     ]);
+    expect(s.byDay).toEqual([
+      { date: '2026-01-10', total: 9000, count: 1 },
+      { date: '2026-02-03', total: 2000, count: 1 },
+    ]);
     const pets = s.byCategory.find((c) => c.categoryId === custom);
     expect(pets).toMatchObject({ name: 'Pets', icon: '🐶', total: 2000, count: 1 });
     // 9000 of 11000 is 81.8181..%, 2000 of 11000 is 18.1818..%.
@@ -118,6 +122,7 @@ describe('summarize with a real log', () => {
     const s = summarize(log.state, { from: '2026-02-01', to: '2026-02-28' });
     expect(s.total).toBe(200);
     expect(s.byMonth).toEqual([{ month: '2026-02', total: 200 }]);
+    expect(s.byDay.map((d) => d.date)).toEqual(['2026-02-01', '2026-02-28']);
   });
 
   it('fills empty months, or leaves them out on request', () => {
@@ -138,6 +143,7 @@ describe('summarize with a real log', () => {
     const s = summarize(log.state, { from: '2026-05-01', to: '2026-05-31' });
     expect(s).toMatchObject({ total: 0, count: 0, byCategory: [] });
     expect(s.byMonth).toEqual([{ month: '2026-05', total: 0 }]);
+    expect(s.byDay).toEqual([]);
     expect(s.byMember.map((m) => [m.share, m.paid])).toEqual([
       [0, 0],
       [0, 0],
@@ -162,6 +168,8 @@ describe('refunds', () => {
     expect(s.byCategory[0]?.total).toBe(0);
     expect(s.byCategory[0]?.percent).toBe(0);
     expect(s.byMember.map((m) => m.share)).toEqual([0, 0]);
+    // The refund shares the day of the expense: the day nets to 0 with two expenses.
+    expect(s.byDay).toEqual([{ date: '2026-01-10', total: 0, count: 2 }]);
   });
 
   it('gives a negative category no share of the percentages', () => {
@@ -255,6 +263,9 @@ describe('summarize properties', () => {
         expect(s.total).toBe(sum(live.map((e) => e.amount)));
         expect(sum(s.byCategory.map((c) => c.total))).toBe(s.total);
         expect(sum(s.byMonth.map((m) => m.total))).toBe(s.total);
+        expect(sum(s.byDay.map((d) => d.total))).toBe(s.total);
+        expect(sum(s.byDay.map((d) => d.count))).toBe(s.count);
+        expect(s.byDay.map((d) => d.date)).toEqual([...new Set(s.byDay.map((d) => d.date))].sort());
         expect(sum(s.byMember.map((m) => m.share))).toBe(s.total);
         expect(sum(s.byMember.map((m) => m.paid))).toBe(s.total);
         expect(sum(s.byCategory.map((c) => c.count))).toBe(live.length);

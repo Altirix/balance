@@ -1,13 +1,14 @@
 import {
   addExpense,
   expenseRow,
+  goOffline,
   openTab,
   parseLink,
   pill,
   serverLog,
+  shownLink,
   startFlat,
   syncByReload,
-  goOffline,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -36,7 +37,7 @@ test('a phone offline through a link rotation keeps its pending expenses and sen
   await a.page.getByRole('button', { name: 'Get a new link' }).click();
   await a.page.getByRole('button', { name: 'Yes, get a new link' }).click();
   await expect(a.page.getByText(/^New link ready\./)).toBeVisible();
-  const fresh = parseLink(await a.page.getByLabel('New group link').inputValue());
+  const fresh = parseLink(await shownLink(a.page, 'Copy new group link'));
   watch.secrets.add(fresh.token);
   expect(fresh.token).not.toBe(link.token);
 

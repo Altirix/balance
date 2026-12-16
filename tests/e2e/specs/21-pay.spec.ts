@@ -1,6 +1,7 @@
 import {
   addExpense,
   expectBalances,
+  openMember,
   openTab,
   pill,
   startFlat,
@@ -28,11 +29,12 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
   await addExpense(a.page, { title: 'Groceries', amount: '48.00', paidBy: 'Ana' });
   await expect(pill(a.page)).toHaveText('Synced');
 
-  // Ben sees the Pay button and opens the pay screen.
+  // Ben opens Ana from her balance row, sees Pay, and opens the pay screen.
   await syncByReload(b.page);
   await openTab(b.page, 'Balances');
   await expectBalances(b.page, { Ana: 3200, Ben: -1600, Chloe: -1600 });
-  await b.page.getByRole('link', { name: 'Pay Ana' }).click();
+  await openMember(b.page, 'Ana');
+  await b.page.getByRole('link', { name: /^Pay Ana / }).click();
   await expect(b.page.getByRole('heading', { level: 1, name: 'Pay' })).toBeVisible();
   await expect(b.page.getByLabel('Amount to send')).toHaveValue('16.00');
 
@@ -91,7 +93,8 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
 
   // The pay screen now says that Ben changed them.
   await openTab(b.page, 'Balances');
-  await b.page.getByRole('link', { name: 'Pay Ana' }).click();
+  await openMember(b.page, 'Ana');
+  await b.page.getByRole('link', { name: /^Pay Ana / }).click();
   await expect(
     b.page.getByRole('alert').filter({ hasText: 'Payment details changed by Ben on' }),
   ).toBeVisible();

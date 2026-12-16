@@ -361,7 +361,8 @@ describe('Settings', () => {
     await user.click(screen.getByRole('button', { name: sec.link.confirm }));
     expect(await screen.findByText(sec.link.done)).toBeVisible();
     const row = await db.groups.get(w.groupId);
-    expect(screen.getByLabelText(sec.link.newLinkLabel)).toHaveValue(
+    // The link pill (D43) is a button that shows the link and copies it on tap.
+    expect(screen.getByRole('button', { name: sec.link.copy })).toHaveTextContent(
       buildGroupLink(w.groupId, String(row?.token)),
     );
     expect(row?.token).not.toBe(SYNC_TOKEN);

@@ -48,9 +48,10 @@ const MIN_DATE = `${MIN_YEAR}-01-01`;
 const MAX_DATE = `${MAX_YEAR}-12-31`;
 const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
 /** A bill has no Item split: a receipt does not repeat. */
-const ALL_METHODS: readonly SplitMethod[] = ['equal', 'exact', 'percent', 'weight'];
+/** Equal, Shares, Exact, as in the expense editor (D50). */
+const ALL_METHODS: readonly SplitMethod[] = ['equal', 'weight', 'exact'];
 /** Exact amounts cannot follow the days of a member, so pro-rata leaves Exact out. */
-const PRO_RATA_METHODS: readonly SplitMethod[] = ['equal', 'percent', 'weight'];
+const PRO_RATA_METHODS: readonly SplitMethod[] = ['equal', 'weight'];
 
 const IDS = {
   title: 'recurring-title',

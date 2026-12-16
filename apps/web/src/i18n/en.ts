@@ -15,10 +15,12 @@ import { presets } from './en.presets';
 import { rates } from './en.rates';
 import { receipt } from './en.receipt';
 import { pictures } from './en.receipt-pictures';
+import { member } from './en.member';
 import { recurring } from './en.recurring';
 import { refunds } from './en.refunds';
 import { scan } from './en.scan';
 import { security } from './en.security';
+import { sheets } from './en.sheets';
 import { summary } from './en.summary';
 import { syncNotices } from './en.sync';
 
@@ -44,13 +46,19 @@ export const en = {
   rates,
   receipt,
   recurring,
+  member,
   refunds,
   scan,
   security,
+  sheets,
   splitwise,
   summary,
   syncNotices,
-  app: { name: 'Balance', skipToContent: 'Skip to content' },
+  app: {
+    name: 'Balance',
+    skipToContent: 'Skip to content',
+    linkTapToCopy: 'Tap the link to copy it.',
+  },
   nav: {
     label: 'Main',
     balances: 'Balances',
@@ -138,7 +146,7 @@ export const en = {
       shareIntro: 'Share this link with your group. Anyone with the link can open the group.',
       shareWarning: 'Keep the link private. It is the key to your group.',
       shareLinkLabel: 'Group link',
-      shareCopy: 'Copy link',
+      shareCopy: 'Copy group link',
       shareCopied: 'Link copied.',
       shareCopyFailed: 'Could not copy. Select the link and copy it by hand.',
       shareNative: 'Share link',

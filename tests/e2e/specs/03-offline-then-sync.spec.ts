@@ -31,7 +31,7 @@ test('an expense added offline survives a reload and syncs when the signal retur
     title: 'Taxi',
     amount: '30.00',
     paidBy: 'Ben',
-    percent: { Ben: '50', Ana: '25', Chloe: '25' },
+    shares: { Ben: '50', Ana: '25', Chloe: '25' },
   });
   await expect(pill(b.page)).toContainText('Offline');
   await expect(pill(b.page)).toContainText('1 waiting');

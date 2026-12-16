@@ -188,25 +188,30 @@ describe('payment details notice on the Pay screen (T2)', () => {
   });
 });
 
-describe('Pay button on a suggested transfer', () => {
-  it('shows for the payer when the payee has details', async () => {
-    await seedBalancesGroup(flat());
+describe('Pay on the member screen (D47)', () => {
+  it('is not on Balances, and shows on the payee screen for the payer', async () => {
+    const seeded = await seedBalancesGroup(flat());
     renderAt('/group');
-    const button = await screen.findByRole('link', { name: p.transferPay('Ana') });
+    const balances = await screen.findByRole('region', { name: en.balances.balancesIn('GBP') });
+    const row = within(balances).getByRole('link', { name: /Ana/ });
+    expect(row).toHaveAttribute('href', `/group/member/${seeded.ids.Ana}`);
+    expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
+    await userEvent.click(row);
+    const button = await screen.findByRole('link', { name: /^Pay Ana / });
     expect(button).toHaveAttribute('href', expect.stringMatching(/^\/group\/pay\?from=.+&to=.+/));
   });
 
   it('is hidden when the payee has no details', async () => {
-    await seedBalancesGroup(flat(null));
-    renderAt('/group');
-    await screen.findByRole('heading', { name: en.balances.transfersTitle(2) });
-    expect(screen.queryByRole('link', { name: p.transferPay('Ana') })).not.toBeInTheDocument();
+    const seeded = await seedBalancesGroup(flat(null));
+    renderAt(`/group/member/${seeded.ids.Ana}`);
+    await screen.findByRole('heading', { level: 1, name: 'Ana' });
+    expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
   });
 
   it('is hidden for a member who is not the payer', async () => {
-    await seedBalancesGroup({ ...flat(), me: 'Ana' });
-    renderAt('/group');
-    await screen.findByRole('heading', { name: en.balances.transfersTitle(2) });
+    const seeded = await seedBalancesGroup({ ...flat(), me: 'Ana' });
+    renderAt(`/group/member/${seeded.ids.Ben}`);
+    await screen.findByRole('heading', { level: 1, name: 'Ben' });
     expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
   });
 });

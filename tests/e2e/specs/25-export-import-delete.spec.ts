@@ -12,6 +12,7 @@ import {
   pill,
   readBalances,
   saveExpense,
+  shownLink,
   startFlat,
   syncByReload,
 } from '../support/app.ts';
@@ -126,7 +127,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   await expect(c.page.getByRole('heading', { name: 'What the file holds' })).toBeVisible();
   await c.page.getByRole('button', { name: 'Make a new group' }).click();
   await expect(c.page.getByRole('heading', { name: 'Group created' })).toBeVisible();
-  const restoredLink = await c.page.getByLabel('Group link').inputValue();
+  const restoredLink = await shownLink(c.page);
   watch.secrets.add(
     new URLSearchParams(new URL(restoredLink).hash.slice(1)).get('t') ?? restoredLink,
   );

@@ -1,0 +1,13 @@
+# Maple Mono features that subset.sh freezes into the font files (pyftfeatfreeze), so they are on
+# in every browser without font-feature-settings. One tag per line; text after # is a comment.
+# The Altirix site freezes the same list (its config/fonts.json), so both look alike.
+cv01 # plain @, &, $, % and Q in place of the stylised default forms
+cv34 # italic k without the loop in the middle
+cv35 # italic l without the looped tail, which the owner did not like
+cv36 # italic x without the curled top and bottom tails
+cv38 # italic g in the double-storey style
+cv61 # comma and semicolon with a straight tail
+ss06 # italic letters stay separate instead of joining like handwriting. The joins come from
+     # ligatures, which the subsets drop anyway; kept so the list matches the site
+# Not frozen: ss09, ss10 and ss11 are ligature sets (contextual lookups). pyftfeatfreeze cannot
+# freeze them, and the subsets drop ligatures on purpose.

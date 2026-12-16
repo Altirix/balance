@@ -3,6 +3,7 @@ export { categoryParentId, resolveCategory, type CategoryInfo } from './category
 export { summarize, type SummarySource } from './summarize';
 export type {
   CategorySpend,
+  DaySpend,
   SubcategorySpend,
   MemberSpend,
   MonthSpend,

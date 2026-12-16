@@ -411,6 +411,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
 
         {/* Payment links (PayPal, Monzo, ...) live on the Pay screen. This button records the payment. */}
         <div className="form-actions">
+          <p className="form-actions__summary">{t.sheets.settle.summary}</p>
           <button type="submit" className="button button--block" disabled={busy}>
             {s.markPaid}
           </button>

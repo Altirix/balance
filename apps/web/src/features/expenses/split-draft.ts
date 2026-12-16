@@ -78,6 +78,34 @@ export interface SplitDraft {
   percent: Record<string, string>;
   weight: Record<string, string>;
   items: ItemsDraft;
+  /**
+   * Set when a saved percent split opened as Shares (D50): the shares it opened with. While the
+   * shares are still exactly these, the split saves as the same percent split.
+   */
+  fromPercent?: Record<string, string>;
+}
+
+/**
+ * The methods the editors offer, in tab order (D50): Equal, Shares (stored as `weight`), Exact.
+ * Percent and item stay in the data model. A saved item split adds its own tab.
+ */
+export const EDITOR_METHODS: readonly SplitMethod[] = ['equal', 'weight', 'exact'];
+
+/** A scaled number as short text: "40.00" becomes "40", "33.30" becomes "33.3". */
+function shortScaled(value: number, decimals: number): string {
+  const text = formatScaled(value, decimals);
+  return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
+}
+
+/** True while a percent split opened as Shares has not been changed (D50). */
+function keepsPercent(draft: SplitDraft): boolean {
+  const from = draft.fromPercent;
+  if (from === undefined) return false;
+  const ids = Object.keys(from);
+  if (ids.length !== draft.included.length) return false;
+  return draft.included.every(
+    (id) => from[id] !== undefined && (draft.weight[id] ?? '').trim() === from[id],
+  );
 }
 
 export function emptyItems(): ItemsDraft {
@@ -186,6 +214,16 @@ function signed(value: number, refund: boolean, currency: string): number {
 }
 
 function evaluateMembersSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluation {
+  // An unchanged percent split shown as Shares saves as the percent split it was (D50). The
+  // ratios are the same, so the shares are the same to the cent.
+  if (draft.method === 'weight' && keepsPercent(draft)) {
+    const kept = evaluateMembersSplit({ ...draft, method: 'percent', fromPercent: undefined }, ctx);
+    return {
+      ...kept,
+      method: 'weight',
+      balance: kept.error === null ? { kind: 'balanced', unit: 'none', gap: 0 } : kept.balance,
+    };
+  }
   const { method, included } = draft;
   const fieldErrors: Record<string, FieldKind> = {};
   let balance: SplitBalance = PENDING;
@@ -465,15 +503,22 @@ export function draftFromSplit(
           ]),
         ),
       };
-    case 'percent':
+    case 'percent': {
+      // Opens as Shares with the same ratios (D50); saves as percent until it changes.
+      const shares = Object.fromEntries(
+        split.inputs.participants.map((p) => [p.member_id, shortScaled(p.basis_points, 2)]),
+      );
       return {
         ...base,
-        method: 'percent',
+        method: 'weight',
         included: split.inputs.participants.map((p) => p.member_id),
         percent: Object.fromEntries(
           split.inputs.participants.map((p) => [p.member_id, formatScaled(p.basis_points, 2)]),
         ),
+        weight: shares,
+        fromPercent: { ...shares },
       };
+    }
     case 'weight':
       return {
         ...base,

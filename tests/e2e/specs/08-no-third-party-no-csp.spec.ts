@@ -1,6 +1,6 @@
 import { SECURITY_HEADERS_FILE } from '../harness/paths.ts';
 import { readCaddyHeaders } from '../harness/security-headers.ts';
-import { addExpense, openTab, pill, startFlat, syncByReload } from '../support/app.ts';
+import { addExpense, leaveSheet, openTab, pill, startFlat, syncByReload } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 import { courierPdf, pdfPart } from '../support/receipt-pdf.ts';
 
@@ -35,6 +35,7 @@ test('a full session makes no third-party request, no CSP violation, and no toke
   }
   await a.page.getByRole('link', { name: 'Settle up' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Settle up' })).toBeVisible();
+  await leaveSheet(a.page);
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
   await expect(a.page.getByText('You are Ana in Flat 12.')).toBeVisible();

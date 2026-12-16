@@ -165,6 +165,27 @@ Rules for all tables:
 
 Status on 2026-12-05: M5 is closed. All units are done and verified. M5-13 found 1 High and 1 Medium finding, and the fix round closed them. M5-16 (on-device reader, D33) was added later and is done. The scan overlay and the model choice (O10) were never run on a GPU.
 
+### 3.7 Redesign (navfolio direction, D42)
+
+The owner approved a visual redesign from a design canvas mockup. Phase 1 changes the theme only. Phase 2 changes behaviour, one unit and one commit each, after phase 1 is green.
+
+| Unit  | Work unit                                                                                      | Package or app      | Depends on   | Model | Size |
+| ----- | ---------------------------------------------------------------------------------------------- | ------------------- | ------------ | ----- | ---- |
+| UI-01 | Colour tokens, light and dark, and a contrast test of the token pairs                          | apps/web            | none         | Opus  | S    |
+| UI-02 | Self-hosted Maple Mono and Inter (woff2 subsets, licences, precache), font stacks for RTL      | apps/web            | none         | Opus  | S    |
+| UI-03 | Shell and shared components: header pill, floating tab bar, pills, radius rule, focus, lists   | apps/web            | UI-01, UI-02 | Opus  | M    |
+| UI-04 | Checks, screenshots (`pnpm screenshots`), compare with the mockup at 390 and 1280, both themes | apps/web, tests/e2e | UI-03        | Opus  | S    |
+| UI-05 | Add expense and Settle up as full-screen sheets: no tab bar, action pinned in a footer         | apps/web            | UI-04        | Opus  | M    |
+| UI-06 | Sync pill only when not synced                                                                 | apps/web            | UI-04        | Opus  | S    |
+| UI-07 | Balances on a phone: no stats row; Settle up hidden when nothing is owed                       | apps/web            | UI-04        | Opus  | S    |
+| UI-08 | Whole rows are the tap target, with a chevron; no separate Pay or Edit buttons                 | apps/web            | UI-07        | Opus  | M    |
+| UI-09 | Split: an inline amount field per share; an Equal, Shares, Exact switch                        | apps/web            | UI-05        | Opus  | L    |
+| UI-10 | Invite link pill copies on tap, with a copy icon and a "Link copied" status                    | apps/web            | UI-04        | Opus  | S    |
+| UI-11 | Member screen: balance with that person, transfer card, shared expenses, group note            | apps/web            | UI-08        | Opus  | M    |
+| UI-12 | Summary heatmap: days as buttons with labels, a readout line, a less-to-more legend            | apps/web            | UI-04        | Opus  | M    |
+
+Status on 2026-12-13: UI-01 to UI-06 and UI-08 to UI-12 are done on the branch `claude/navfolio-redesign`, not merged. UI-06 follows the owner's later choice (D49): no pill when synced. UI-07 needed no change: Balances has no stats row, and Settle up already hides when nothing is owed. UI-09 follows D50: the editors offer Equal, Shares, and Exact, and the data model keeps five methods. The fonts are Maple Mono v7.9 with frozen features and an italic for emphasis (D48).
+
 ## 4. Parallel work and critical path in M0 and M1
 
 Dashed boxes show units that run in parallel. The red path is the critical path.

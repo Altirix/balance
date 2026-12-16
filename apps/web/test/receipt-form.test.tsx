@@ -1,10 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from 'react-router-dom';
 import { newId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
 import { buildExpensePayload, draftFromExpense } from '../src/features/expenses/expense-draft';
 import { parseAmountText } from '../src/features/expenses/money-input';
@@ -15,6 +12,7 @@ import {
   newSplitDraft,
 } from '../src/features/expenses/split-draft';
 import { en } from '../src/i18n/en';
+import { openEmptyItemEditor } from './item-editor-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
@@ -150,12 +148,8 @@ describe('item split draft', () => {
 
 describe('item editor with a discount line', () => {
   it('takes a price with a minus sign and saves the discount line', async () => {
-    const g = await seedWithDan();
-    const router = createMemoryRouter(routes, { initialEntries: ['/group/add'] });
-    render(<App router={router} />);
-    await userEvent.type(await screen.findByLabelText(e.form.description), 'Pizza Place');
-    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
-    await userEvent.click(screen.getByRole('tab', { name: e.methods.item }));
+    // Item is offered only for a saved receipt (D50): edit one, with its line removed.
+    const g = await openEmptyItemEditor();
     for (const [name, price] of [
       ['Margherita', '12.00'],
       ['Voucher', '-2.00'],
@@ -173,9 +167,9 @@ describe('item editor with a discount line', () => {
     await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
     expect(await screen.findByLabelText(e.form.amount)).toHaveValue('10.00');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
-    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
-    const [event] = await outboxEvents();
-    if (event?.type !== 'expense.created') throw new Error('wrong type');
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
+    const event = (await outboxEvents())[1];
+    if (event?.type !== 'expense.updated') throw new Error('wrong type');
     expect(event.payload.amount).toBe(1000);
     expect(event.payload.shares).toEqual([{ member_id: g.ana, amount: 1000, base_amount: 1000 }]);
     expect(event.payload.items.filter((i) => i.kind === 'item').map((i) => i.amount)).toEqual([
@@ -184,11 +178,7 @@ describe('item editor with a discount line', () => {
   });
 
   it('a letter in the price still shows the price message', async () => {
-    await seedWithDan();
-    const router = createMemoryRouter(routes, { initialEntries: ['/group/add'] });
-    render(<App router={router} />);
-    await userEvent.click(await screen.findByRole('button', { name: e.form.splitEditLabel }));
-    await userEvent.click(screen.getByRole('tab', { name: e.methods.item }));
+    await openEmptyItemEditor();
     await userEvent.click(screen.getByRole('button', { name: e.items.add }));
     await userEvent.type(screen.getByLabelText(e.items.name), 'Soup');
     await userEvent.type(screen.getByLabelText(e.items.price), '0');

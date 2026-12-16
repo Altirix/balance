@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   becomeOfflineReady,
   expenseRow,
+  leaveSheet,
   openCategorySheet,
   openTab,
   pickCategory,
@@ -133,6 +134,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await expect(sheet.getByRole('option', { name: 'Pets' })).toHaveCount(0);
   await a.page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
+  await leaveSheet(a.page);
 
   // The activity log names every change.
   await openTab(a.page, 'Activity');

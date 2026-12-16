@@ -1,0 +1,49 @@
+import { render, screen } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import { App } from '../src/app/App';
+import { routes } from '../src/app/routes';
+import { isSheetPath } from '../src/components/AppShell';
+import { en } from '../src/i18n/en';
+import { resetAll, seedGroup } from './helpers';
+
+afterEach(resetAll);
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(<App router={router} />);
+  return router;
+}
+
+describe('full-screen sheets', () => {
+  it('are Add expense, Edit expense and Settle up, and no other group screen', () => {
+    expect(isSheetPath('/group/add')).toBe(true);
+    expect(isSheetPath('/expenses/e-1/edit')).toBe(true);
+    expect(isSheetPath('/group/settle')).toBe(true);
+    for (const path of ['/group', '/expenses', '/expenses/e-1', '/group/pay', '/summaries']) {
+      expect(isSheetPath(path)).toBe(false);
+    }
+  });
+
+  it('Add expense has no tab bar and a summary line above Save', async () => {
+    await seedGroup();
+    renderAt('/group/add');
+    const save = await screen.findByRole('button', { name: en.expenses.form.save });
+    expect(screen.queryByRole('navigation', { name: en.nav.label })).not.toBeInTheDocument();
+    expect(save.closest('.form-actions')).toHaveTextContent(en.sheets.expense.noAmount);
+  });
+
+  it('the group home keeps the tab bar', async () => {
+    await seedGroup();
+    renderAt('/group');
+    expect(await screen.findByRole('navigation', { name: en.nav.label })).toBeVisible();
+  });
+});
+
+describe('sheet summary strings', () => {
+  it('say each share only when the split is even', () => {
+    expect(en.sheets.expense.even('€38.00', 4, '€9.50')).toBe('€38.00 · split 4 ways · €9.50 each');
+    expect(en.sheets.expense.uneven('€38.00', 3)).toBe('€38.00 · split 3 ways');
+    expect(en.sheets.expense.uneven('€5.00', 1)).toBe('€5.00 · split 1 way');
+  });
+});

@@ -53,20 +53,21 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
     a.page.getByRole('list', { name: 'Members of this group' }).getByText(/^Active\. Last day /),
   ).toBeVisible();
 
-  // A preset with all three members: Ana 50, Ben 30, Chloe 20.
+  // A preset with all three members: Ana 50, Ben 30, Chloe 20 shares.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Presets' }).click();
   await expect(a.page.getByText('No presets. Save a split to make one.')).toBeVisible();
   await a.page.getByRole('link', { name: 'New preset' }).click();
   await a.page.getByLabel('Name', { exact: true }).fill('Flat 50/30/20');
   await a.page.getByLabel('Include Chloe').check();
-  await a.page.getByLabel('Ana: percent').fill('50');
-  await a.page.getByLabel('Ben: percent').fill('30');
-  await a.page.getByLabel('Chloe: percent').fill('20');
+  await a.page.getByLabel('Ana: shares').fill('50');
+  await a.page.getByLabel('Ben: shares').fill('30');
+  await a.page.getByLabel('Chloe: shares').fill('20');
   await a.page.getByRole('button', { name: 'Save preset' }).click();
   await expect(a.page.getByText('The preset Flat 50/30/20 was saved.')).toBeVisible();
 
-  // New expense dated tomorrow: Chloe is not a default participant. The preset drops her and rescales.
+  // New expense dated tomorrow: Chloe is not a default participant. The preset drops her, and
+  // Ana and Ben keep their shares, 50 to 30 (D50).
   await openTab(a.page, 'Expenses');
   await a.page
     .getByRole('link', { name: /^Add expense$/ })
@@ -85,7 +86,6 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
     .click();
   const notes = a.page.getByRole('status', { name: 'Preset notes' });
   await expect(notes).toContainText('Chloe is not active on');
-  await expect(notes).toContainText('The percents were scaled so that they add up to 100%.');
   await expect(split).toContainText('£25.00');
   await expect(split).toContainText('£15.00');
   await a.page.getByRole('button', { name: 'Save expense' }).click();

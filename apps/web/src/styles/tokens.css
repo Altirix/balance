@@ -1,43 +1,99 @@
-/* Design tokens only. No selectors other than :root and media queries. */
+/* Design tokens only. No selectors other than :root and media queries.
+   Every text colour passes WCAG AA (4.5:1) on the backgrounds it is used on, in both themes.
+   test/tokens-contrast.test.ts checks the pairs; add a pair there when a new one is used. */
 :root {
   color-scheme: light dark;
 
+  /* Inter for reading (body, buttons, tab labels); Maple Mono for amounts, numbers, labels,
+     titles and navigation. Both are self-hosted (styles/fonts.css) and cover Latin only, so
+     other scripts (Arabic, Hebrew, Greek, Cyrillic, CJK) fall back to the system fonts. */
   --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
+    sans-serif;
+  --font-mono:
+    'Maple Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Noto Sans Mono',
+    monospace;
 
-  --color-bg: #f6f7f9;
+  /* Surfaces */
+  --color-bg: #fafaf8;
   --color-surface: #ffffff;
-  --color-border: #d3d8df;
-  --color-text: #1b1f24;
-  --color-text-muted: #4d5663;
-  --color-primary: #1f3a5f;
+  /* Icon buttons, inputs at rest, quiet fills. */
+  --color-sunken: #f5f4f1;
+  /* Borders and the rules between rows. */
+  --color-border: #ebe9e4;
+  /* Field borders and the border of a hovered secondary button. */
+  --color-border-strong: #e3e1db;
+
+  /* Text */
+  --color-text: #26252b;
+  --color-text-muted: #66646e;
+
+  /* Accent: the primary fill and the focus ring. Text in the accent colour uses accent-text. */
+  --color-primary: #7a68a6;
+  --color-primary-hover: #6b5a9e;
+  --color-primary-pressed: #5d4c91;
   --color-on-primary: #ffffff;
-  --color-header-bg: #1f3a5f;
-  --color-on-header: #ffffff;
-  --color-focus: #0b63ce;
-  --color-pill-bg: #e6e9ee;
-  --color-pill-text: #1b1f24;
-  --color-pill-dark-bg: #2b3138;
-  --color-pill-dark-text: #ffffff;
-  --color-dot: #6b7480;
-  --color-error: #a61b1b;
+  --color-accent-text: #6b5a9e;
+  /* Text on the accent tint (the active tab), a step darker than accent-text. */
+  --color-accent-strong: #5d4c91;
+  /* Highlight cards. */
+  --color-accent-soft: #f5f3f9;
+  --color-accent-soft-border: #e7e2f1;
+  /* The active tab, a hovered row. */
+  --color-accent-tint: #f0edf6;
+  --color-focus: #7a68a6;
+
+  /* The header is a surface pill; these names stay for the parts that read them. */
+  --color-header-bg: #ffffff;
+  --color-on-header: #26252b;
+
+  /* Chips */
+  --color-pill-bg: #f5f4f1;
+  --color-pill-text: #26252b;
+  --color-pill-dark-bg: #26252b;
+  --color-pill-dark-text: #fafaf8;
+  /* Non-text marks (bars, dashed frames): 3:1 or more against the surface. */
+  --color-dot: #8c8a94;
+
+  /* Status. Owes and errors share one colour; is owed and success share another. */
+  --color-error: #b3402c;
   --color-on-error: #ffffff;
-  --color-error-bg: #fbe5e5;
-  --color-success: #1b6b3a;
-  --color-success-bg: #e1f3e7;
-  --color-warning: #7a4f00;
-  --color-warning-bg: #fff0cf;
-  --color-info: #1f3a5f;
-  --color-info-bg: #e3ecf8;
-  --color-disabled-bg: #e6e9ee;
-  --color-disabled-text: #5d6672;
-  --color-skeleton: #e3e7ec;
-  --color-note-bg: #e6e9ee;
-  /* Brand tile of the app icon and the landing hero, and the backdrop of the entry screens. */
-  --color-brand: #1f3a5f;
+  --color-error-bg: #fbeeeb;
+  --color-success: #2e7a4d;
+  --color-success-bg: #eaf4ee;
+  /* Warning: a warm amber. Info: the accent family. */
+  --color-warning: #8a5a00;
+  --color-warning-bg: #fbf3e2;
+  --color-info: #6b5a9e;
+  --color-info-bg: #f5f3f9;
+
+  --color-disabled-bg: #f5f4f1;
+  --color-disabled-text: #66646e;
+  --color-skeleton: #f0eee9;
+  --color-note-bg: #f5f4f1;
+
+  /* Brand tile of the landing hero, and the backdrop of the entry screens. */
+  --color-brand: #7a68a6;
   --color-on-brand: #ffffff;
-  --color-backdrop-glow: #dde7f5;
-  --color-backdrop-dot: rgb(31 58 95 / 0.11);
+  --color-backdrop-glow: #f0edf6;
+  --color-backdrop-dot: rgb(122 104 166 / 0.12);
+
+  /* The floating tab bar: a translucent surface over the page. */
+  --color-nav-bg: rgb(255 255 255 / 0.88);
+  --shadow-nav: 0 1px 2px rgb(20 18 30 / 0.06), 0 10px 28px rgb(20 18 30 / 0.08);
+
+  /* Summary heatmap, from no spending (0) to the most (4). */
+  --color-heat-0: #f0eee9;
+  --color-heat-1: #ddd5ee;
+  --color-heat-2: #b9aadb;
+  --color-heat-3: #8f7cc0;
+  --color-heat-4: #5d4c91;
+  /* Day numbers on the heat cells: each passes 4.5:1 on its own cell. */
+  --color-heat-ink-0: #66646e;
+  --color-heat-ink-1: #5d4c91;
+  --color-heat-ink-2: #3f3266;
+  --color-heat-ink-3: #1d1830;
+  --color-heat-ink-4: #ffffff;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -47,13 +103,31 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  /* One radius rule. A pill is height / 2 (999px gives that at any height). A card is 20 on a
+     phone and 24 on a wide screen. A shape inside another is concentric:
+     inner radius = outer radius - border - padding. */
   --radius-pill: 999px;
+  --radius-card: 20px;
+  /* A field is 48 high, so 24 makes it a pill; a text area keeps the same corners. */
+  --radius-field: 24px;
+  /* A row of a list (its hover and focus shape). */
+  --radius-row: 12px;
+  /* A field or a small block inside a card. */
+  --radius-sm: 10px;
+  --radius-md: var(--radius-card);
 
   --size-touch: 44px;
+  --size-field: 48px;
+  --size-button: 52px;
   --size-header: 56px;
   --size-nav: 64px;
+  /* Space between the screen edges and the floating header, and the floating tab bar. */
+  --size-header-gap: 12px;
+  --size-nav-gap: 16px;
+  /* The room the floating header and tab bar take at the top and bottom of the screen, for
+     sticky bars and scroll padding. */
+  --size-header-space: calc(var(--size-header) + var(--size-header-gap));
+  --size-nav-space: calc(var(--size-nav) + var(--size-nav-gap) + var(--space-2));
   --size-content-max: 640px;
   --size-mark: 24px;
   --size-mark-hero: 88px;
@@ -67,39 +141,66 @@
   --text-2xl: 2.125rem;
 }
 
+@media (min-width: 48rem) {
+  :root {
+    --radius-card: 24px;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #111418;
-    --color-surface: #1a1f25;
-    --color-border: #343b45;
-    --color-text: #eef1f5;
-    --color-text-muted: #aab3bf;
-    --color-primary: #8fb4e8;
-    --color-on-primary: #0d1420;
-    --color-header-bg: #1a1f25;
-    --color-on-header: #eef1f5;
-    --color-focus: #7db2ff;
-    --color-pill-bg: #2b3138;
-    --color-pill-text: #eef1f5;
-    --color-pill-dark-bg: #eef1f5;
-    --color-pill-dark-text: #111418;
-    --color-dot: #aab3bf;
-    --color-error: #ff9d9d;
-    --color-on-error: #1c0c0c;
-    --color-error-bg: #3b1c1e;
-    --color-success: #7fe0a3;
-    --color-success-bg: #15301f;
-    --color-warning: #f6c660;
-    --color-warning-bg: #38290a;
-    --color-info: #8fb4e8;
-    --color-info-bg: #1b2a40;
-    --color-disabled-bg: #2b3138;
-    --color-disabled-text: #98a2af;
-    --color-skeleton: #262d35;
-    --color-note-bg: #232a33;
-    --color-brand: #24446e;
-    --color-on-brand: #eef1f5;
-    --color-backdrop-glow: #17243a;
-    --color-backdrop-dot: rgb(143 180 232 / 0.09);
+    --color-bg: #141317;
+    --color-surface: #1d1c22;
+    --color-sunken: #25232a;
+    --color-border: #2e2c35;
+    --color-border-strong: #36343d;
+    --color-text: #ecebef;
+    --color-text-muted: #a9a6b3;
+    --color-primary: #b3a5d9;
+    --color-primary-hover: #c2b6e6;
+    --color-primary-pressed: #d3c9f1;
+    --color-on-primary: #17151c;
+    --color-accent-text: #c2b6e6;
+    --color-accent-strong: #d3c9f1;
+    --color-accent-soft: #221f2b;
+    --color-accent-soft-border: #332d42;
+    --color-accent-tint: #2d2838;
+    --color-focus: #b3a5d9;
+    --color-header-bg: #1d1c22;
+    --color-on-header: #ecebef;
+    --color-pill-bg: #25232a;
+    --color-pill-text: #ecebef;
+    --color-pill-dark-bg: #ecebef;
+    --color-pill-dark-text: #141317;
+    --color-dot: #8a8793;
+    --color-error: #f08a73;
+    --color-on-error: #17151c;
+    --color-error-bg: #2e1c19;
+    --color-success: #6fc795;
+    --color-success-bg: #1c2a22;
+    --color-warning: #e3b25f;
+    --color-warning-bg: #2c2417;
+    --color-info: #c2b6e6;
+    --color-info-bg: #221f2b;
+    --color-disabled-bg: #25232a;
+    --color-disabled-text: #a9a6b3;
+    --color-skeleton: #27252d;
+    --color-note-bg: #25232a;
+    --color-brand: #b3a5d9;
+    --color-on-brand: #17151c;
+    --color-backdrop-glow: #221f2b;
+    --color-backdrop-dot: rgb(179 165 217 / 0.08);
+    --color-nav-bg: rgb(29 28 34 / 0.86);
+    --shadow-nav: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 28px rgb(0 0 0 / 0.35);
+    --color-heat-0: #27252d;
+    --color-heat-1: #342d46;
+    --color-heat-2: #4f4470;
+    --color-heat-3: #7565a6;
+    --color-heat-4: #d3c9f1;
+    --color-heat-ink-0: #a9a6b3;
+    --color-heat-ink-1: #c2b6e6;
+    --color-heat-ink-2: #ece9f2;
+    --color-heat-ink-3: #ffffff;
+    --color-heat-ink-4: #141317;
   }
 }

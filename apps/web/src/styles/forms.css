@@ -10,7 +10,8 @@
 }
 
 .field__label {
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .field__hint {
@@ -21,26 +22,35 @@
 
 .input {
   width: 100%;
-  min-height: var(--size-touch);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  min-height: var(--size-field);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-field);
   background: var(--color-surface);
   color: var(--color-text);
   /* 16px stops iOS from zooming into the field. */
   font: inherit;
 }
 
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* Focus: the accent border and a soft tint ring, plus the shared outline for the keyboard. */
+.input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-accent-tint);
+}
+
 .input[aria-invalid='true'] {
   border-color: var(--color-error);
-  border-width: 2px;
 }
 
 .field__error {
   margin: 0;
   color: var(--color-error);
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .fieldset {
@@ -54,7 +64,8 @@
 
 .fieldset__legend {
   padding: 0;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .button--block {
@@ -69,9 +80,9 @@
 
 .notice {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
@@ -149,8 +160,8 @@
 
 .privacy-note {
   margin-top: var(--space-5);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
   background: var(--color-note-bg);
   color: var(--color-text);
 }
@@ -164,13 +175,60 @@
   color: var(--color-text-muted);
 }
 
+/* Eyebrow: Maple Mono 12, caps, wide tracking. */
 .eyebrow {
   margin: 0 0 var(--space-1);
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .link-box {
   word-break: break-all;
   user-select: all;
+}
+
+/* A link that copies itself: a 48px pill with the link in Maple Mono and a copy icon at the end.
+   The icon sits in a 36px round area: 24 - 1 - 5 = 18, its own radius, so the curves share a
+   centre. */
+.link-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-field);
+  padding: 5px 5px 5px var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-field);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.link-pill:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-sunken);
+}
+
+.link-pill__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-pill__icon {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  padding: 10px;
+  border-radius: var(--radius-pill);
+  color: var(--color-accent-text);
 }

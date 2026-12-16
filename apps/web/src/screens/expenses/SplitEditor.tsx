@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { SPLIT_METHODS, type PresetSplit, type SplitMethod } from '@balance/schema';
+import type { PresetSplit, SplitMethod } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
 import {
+  EDITOR_METHODS,
   evaluateSplit,
   itemNameProblem,
   selectMethod,
@@ -29,7 +30,10 @@ interface SplitEditorProps {
   members: MemberOption[];
   dateLabel: string;
   payerName: string;
-  /** Methods to offer, in tab order. Default: all of them. A recurring bill has no Item. */
+  /**
+   * Methods to offer, in tab order. Default: Equal, Shares, Exact (D50). A saved item split
+   * (from a receipt) adds its Item tab after them.
+   */
   methods?: readonly SplitMethod[];
   /** Replaces the heading above the member rows. Default: members active on `dateLabel`. */
   membersHeading?: string;
@@ -58,7 +62,12 @@ export function SplitEditor(props: SplitEditorProps) {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const memberOrder = useMemo(() => members.map((m) => m.id), [members]);
   const isItem = draft.method === 'item';
-  const methods = props.methods ?? SPLIT_METHODS;
+  const methods = useMemo(() => {
+    const offered = props.methods ?? EDITOR_METHODS;
+    return props.initial.method === 'item' && !offered.includes('item')
+      ? [...offered, 'item' as const]
+      : offered;
+  }, [props.methods, props.initial.method]);
   const tools = needsMemberTools(members.length);
   const shown = useMemo(
     () => (tools ? filterMembers(members, query) : members),

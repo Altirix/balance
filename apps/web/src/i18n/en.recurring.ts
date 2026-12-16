@@ -127,7 +127,7 @@ export const recurring = {
     ROSTER_INVALID: 'The members of the group are not valid for this bill.',
     NO_ACTIVE_MEMBERS: 'No member is active on a run date. Check the member dates.',
     SPLIT_UNSUPPORTED:
-      'This split cannot repeat. Use equal, percent, or weight. Pro-rata does not work with exact amounts.',
+      'This split cannot repeat. Use Equal or Shares. Pro-rata does not work with exact amounts.',
     CURRENCY_CONVERSION_UNSUPPORTED: 'No rate is ready for the currency of this bill.',
     EXPENSE_INVALID: 'The bill does not make a valid expense. Check the amount and the split.',
   },

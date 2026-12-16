@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { PeriodControl } from '../../components/PeriodControl';
 import { BudgetSection } from './BudgetSection';
 import { CategoryChart } from './CategoryChart';
+import { DayHeat } from './DayHeat';
 import { MemberTable } from './MemberTable';
 import { MonthChart } from './MonthChart';
 import '../../styles/summary.css';
@@ -113,6 +114,10 @@ export function Summary() {
               <p className="summary__meta">{t.currency.summaryNote(result.currency)}</p>
             ) : null}
           </div>
+          <section aria-labelledby="summary-day" className="summary__section">
+            <h2 id="summary-day">{s.byDay}</h2>
+            <DayHeat byDay={result.byDay} range={range} currency={result.currency} />
+          </section>
           <section aria-labelledby="summary-category" className="summary__section">
             <h2 id="summary-category">{s.byCategory}</h2>
             <CategoryChart

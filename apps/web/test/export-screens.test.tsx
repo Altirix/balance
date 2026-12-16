@@ -304,8 +304,8 @@ describe('restore screen', () => {
     const [remote] = [...server.groups.values()];
     expect(remote?.groupId).not.toBe(log.groupId);
     expect(remote?.log.length).toBe(log.events.length - 3);
-    const link = (screen.getByLabelText(en.screens.createGroup.shareLinkLabel) as HTMLInputElement)
-      .value;
+    const link =
+      screen.getByRole('button', { name: en.screens.createGroup.shareCopy }).textContent ?? '';
     expect(link).toContain(remote?.groupId);
     const row = await getDb().groups.get(remote?.groupId as string);
     expect(row?.name).toBe('Rich flat');

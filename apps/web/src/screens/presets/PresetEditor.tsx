@@ -22,7 +22,6 @@ import { defaultParticipantIds } from '../../features/expenses/members';
 import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
-import { SegmentedControl } from '../../components/SegmentedControl';
 import { Avatar, MoneyField } from '../expenses/fields';
 import { MemberTools, filterMembers, needsMemberTools } from '../expenses/MemberTools';
 import { splitProblem, splitProgress } from '../expenses/messages';
@@ -31,7 +30,6 @@ import { presetIssueMessage } from './messages';
 import { PresetActions } from './PresetActions';
 
 type PresetMethod = 'percent' | 'weight';
-const METHODS: readonly PresetMethod[] = ['percent', 'weight'];
 
 /** Routes "/more/presets/new" and "/more/presets/:presetId". */
 export function PresetEditor() {
@@ -71,10 +69,11 @@ interface EditorFormProps {
 function initialSplit(ctx: ExpenseScreenContext, preset: EditorFormProps['preset']): SplitDraft {
   if (preset) return draftFromSplit(preset.data.split, ctx.currency, {});
   const ids = defaultParticipantIds(ctx.state, dateInZone(ctx.timeZone));
-  return selectMethod(newSplitDraft(ids), 'percent', { total: null, currency: ctx.currency });
+  // New presets are Shares, one each (D50). A saved percent preset opens as Shares too.
+  return selectMethod(newSplitDraft(ids), 'weight', { total: null, currency: ctx.currency });
 }
 
-/** Create or edit one preset: name, method (percent or weight), and a value for each member. */
+/** Create or edit one preset: name and a number of shares for each member (D50). */
 function EditorForm({ ctx, preset }: EditorFormProps) {
   const f = t.presets.form;
   const navigate = useNavigate();
@@ -189,19 +188,6 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
             </p>
           ) : null}
         </div>
-
-        <SegmentedControl<PresetMethod>
-          name="preset-method"
-          legend={f.method}
-          options={METHODS.map((m) => ({
-            value: m,
-            label: m === 'percent' ? t.presets.methodPercent : t.presets.methodWeight,
-          }))}
-          value={method}
-          onChange={(m) =>
-            setSplit(selectMethod({ ...split, method: m }, m, { total: null, currency }))
-          }
-        />
 
         <h2>{f.membersHeading}</h2>
         {needsMemberTools(members.length) ? (

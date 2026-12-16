@@ -124,7 +124,7 @@ describe('create group', () => {
     expect(router.state.location.pathname).toBe('/new');
 
     // The share link has the token and group ID in the fragment.
-    const link = (screen.getByLabelText(s.shareLinkLabel) as HTMLInputElement).value;
+    const link = screen.getByRole('button', { name: s.shareCopy }).textContent ?? '';
     const parsed = new URL(link);
     expect(parsed.pathname).toBe('/g');
     expect(parsed.search).toBe('');
@@ -144,7 +144,7 @@ describe('create group', () => {
     await user.click(screen.getByRole('button', { name: s.submit }));
     await screen.findByRole('heading', { name: s.shareTitle });
 
-    const link = (screen.getByLabelText(s.shareLinkLabel) as HTMLInputElement).value;
+    const link = screen.getByRole('button', { name: s.shareCopy }).textContent ?? '';
     await user.click(screen.getByRole('button', { name: s.shareCopy }));
     expect(writeText).toHaveBeenCalledWith(link);
     expect(await screen.findByText(s.shareCopied)).toBeVisible();
