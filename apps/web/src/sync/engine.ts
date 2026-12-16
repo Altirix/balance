@@ -32,7 +32,15 @@ import {
 
 /** Why the last run failed. Null after a good run. */
 type SyncProblem =
-  'network' | 'server' | 'response' | 'gap' | 'mismatch' | 'quota' | 'instance_full';
+  | 'network'
+  | 'server'
+  | 'response'
+  | 'gap'
+  | 'mismatch'
+  | 'quota'
+  | 'instance_full'
+  /** The member of this device is linked to an account, and this device is not signed in (D52). */
+  | 'account';
 
 /** Public state of one engine, for the UI. */
 export interface EngineStatus {
@@ -159,6 +167,7 @@ function apiProblem(err: ApiError): ErrorKind {
   if (err.kind === 'response') return 'response';
   if (err.isGroupDeleted) return 'deleted';
   if (err.isPinRequired) return 'pin';
+  if (err.isAccountRequired) return 'account';
   if (err.status === 401 || err.status === 403) return 'link';
   return 'server';
 }
@@ -187,6 +196,7 @@ const LOUD: ReadonlySet<SyncProblem> = new Set<SyncProblem>([
   'mismatch',
   'quota',
   'instance_full',
+  'account',
 ]);
 
 /**

@@ -2,14 +2,15 @@ import { z } from 'zod';
 import { ClientEnvelope, checkEnvelope } from './envelope';
 import { groupEventBodies } from './events/group';
 import { memberEventBodies } from './events/member';
-import { DeviceId, GroupId, SYSTEM_DEVICE_ID } from './ids';
+import { DeviceId, GroupId, MemberId, SYSTEM_DEVICE_ID } from './ids';
 import {
   MAX_GROUP_NAME_LENGTH,
   MAX_INITIAL_MEMBERS,
+  MAX_MEMBERS_PER_GROUP,
   MAX_PIN_LENGTH,
   MIN_PIN_LENGTH,
 } from './limits';
-import { CurrencyCode, TimeZone } from './primitives';
+import { CurrencyCode, IsoDate, TimeZone } from './primitives';
 import { DeletionPlannedOn } from './group-delete';
 import { DemoInfo } from './demo';
 import { PushResult } from './sync';
@@ -115,6 +116,39 @@ export const CreateGroupResponse = z.strictObject({
 /** Create group response type. */
 export type CreateGroupResponse = z.infer<typeof CreateGroupResponse>;
 
+/** Hours a member reset waits after the votes it needs (D52). The owner can cancel meanwhile. */
+export const MEMBER_RESET_VOTE_WAIT_HOURS = 48;
+
+/** Days a member reset waits when the group has fewer than two other linked members (D52). */
+export const MEMBER_RESET_TIMED_WAIT_DAYS = 7;
+
+/**
+ * A member reset in progress (D52). `vote`: `needed` votes of other linked members, then
+ * `MEMBER_RESET_VOTE_WAIT_HOURS`. `timed`: `MEMBER_RESET_TIMED_WAIT_DAYS`, no votes. `due_at`
+ * is null until the votes are in. When it is due, the member is unlinked and its payment details
+ * are cleared.
+ */
+export const MemberResetInfo = z.strictObject({
+  kind: z.enum(['vote', 'timed']),
+  started_on: IsoDate,
+  needed: z.int().min(0).max(MAX_MEMBERS_PER_GROUP),
+  voters: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
+  due_at: z.iso.datetime().nullable(),
+});
+/** Member reset info type. */
+export type MemberResetInfo = z.infer<typeof MemberResetInfo>;
+
+/** One linked member, as every link holder sees it. No account ID. */
+export const MemberLinkInfo = z.strictObject({
+  member_id: MemberId,
+  /** UTC date the member was linked to an account. */
+  linked_on: IsoDate,
+  /** The reset in progress, or null. Optional, so an older server still parses. */
+  reset: MemberResetInfo.nullable().optional(),
+});
+/** Member link info type. */
+export type MemberLinkInfo = z.infer<typeof MemberLinkInfo>;
+
 /** Response body of `GET /v1/groups/{id}`: group metadata. */
 export const GroupResponse = z.strictObject({
   id: GroupId,
@@ -134,6 +168,15 @@ export const GroupResponse = z.strictObject({
    * older server still parses.
    */
   demo: DemoInfo.nullable().optional(),
+  /** Members linked to an account (D52). Optional, so an older server still parses. */
+  member_links: z.array(MemberLinkInfo).max(MAX_MEMBERS_PER_GROUP, { abort: true }).optional(),
+  /**
+   * The member that the account of the request is linked to (D52), else null. Optional, so an
+   * older server still parses.
+   */
+  acting_member_id: MemberId.nullable().optional(),
+  /** Admins of the group: linked members who hand out claim links (D52). Optional. */
+  admins: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }).optional(),
 });
 /** Group metadata response type. */
 export type GroupResponse = z.infer<typeof GroupResponse>;
@@ -254,6 +297,11 @@ export const InstanceResponse = z.strictObject({
    * older server still parses; absent means no demo.
    */
   demo: z.boolean().optional(),
+  /**
+   * True when the server offers passkey accounts (D52, `PASSKEY_ORIGIN`). Optional, so an older
+   * server still parses; absent means no accounts.
+   */
+  accounts: z.boolean().optional(),
 });
 /** Instance response type. */
 export type InstanceResponse = z.infer<typeof InstanceResponse>;

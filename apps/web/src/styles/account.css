@@ -1,0 +1,154 @@
+/* Account screen, member links and claim links (D52). */
+
+.qr-code {
+  display: block;
+  width: min(100%, 16rem);
+  height: auto;
+  margin-inline: auto;
+  border-radius: var(--radius-sm);
+}
+
+.recovery-code {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  letter-spacing: 0.05em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.account-passkey {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.account-passkey__text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.member-badge {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+/* Action rows: a label, a hint under it and a chevron, with rules between them. */
+.account-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.account-rows li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.account-row:hover:not(:disabled) {
+  background: var(--color-accent-tint);
+}
+
+.account-row:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.account-row__text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.account-row__label {
+  font-weight: 500;
+}
+
+.account-row__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.account-row__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
+}
+
+.account-code {
+  display: grid;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.account-code__left {
+  font-family: var(--font-mono);
+}
+
+.account-match {
+  margin: 0;
+}
+
+/* The match code: big and spaced, so two screens are easy to compare. */
+.account-match__code {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  letter-spacing: 0.2em;
+}
+
+.account-camera {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+}
+
+.account-camera__video {
+  width: min(100%, 20rem);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+}
+
+.account-camera__status {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.account-approve__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.account-approve__row dd {
+  margin: 0;
+}

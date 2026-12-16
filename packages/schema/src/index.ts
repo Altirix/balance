@@ -9,6 +9,7 @@ export * from './envelope';
 export * from './sync';
 export * from './demo';
 export * from './groups';
+export * from './account';
 export * from './group-delete';
 export * from './categories';
 export * from './currencies';

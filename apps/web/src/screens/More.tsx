@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { useAccountsAvailable } from '../features/instance';
 import { useGroupSession } from '../group/session';
 import { t } from '../i18n';
 import { PageHeader } from '../components/PageHeader';
@@ -7,6 +8,7 @@ import {
   BookmarkIcon,
   ChevronRightIcon,
   DownloadIcon,
+  KeyIcon,
   RepeatIcon,
   ShieldIcon,
   TagIcon,
@@ -48,17 +50,24 @@ const SECTIONS: { id: string; heading: string; rows: Row[] }[] = [
   },
 ];
 
+/** The account row (D52), shown only when the server offers accounts. */
+const ACCOUNT_ROW: Row = { to: '/account', label: t.account.moreLink, Icon: KeyIcon };
+
 /** The More tab: the group name, then grouped rows. The whole row is the link. */
 export function More() {
   const session = useGroupSession();
   const groupName =
     session.status === 'ready' || session.status === 'no-member' ? session.group.name : null;
+  const accounts = useAccountsAvailable();
+  const sections = accounts
+    ? SECTIONS.map((s) => (s.id === 'settings' ? { ...s, rows: [ACCOUNT_ROW, ...s.rows] } : s))
+    : SECTIONS;
 
   return (
     <section aria-labelledby="screen-title">
       <PageHeader title={m.title} />
       {groupName === null ? null : <p className="more__group-name">{groupName}</p>}
-      {SECTIONS.map((section) => (
+      {sections.map((section) => (
         <section key={section.id} className="more__section" aria-labelledby={`more-${section.id}`}>
           <h2 id={`more-${section.id}`} className="more__heading">
             {section.heading}

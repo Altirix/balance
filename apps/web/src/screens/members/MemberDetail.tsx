@@ -1,6 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import type { MemberRecord } from '@balance/core';
-import { IsoDate, MAX_YEAR, MIN_YEAR, normalizeLabel } from '@balance/schema';
+import {
+  IsoDate,
+  MAX_YEAR,
+  MIN_YEAR,
+  normalizeLabel,
+  type MemberLinksResponse,
+} from '@balance/schema';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import {
   hasLastDay,
@@ -18,6 +24,10 @@ import { formatShortDate } from '../../group/format';
 import { HintedField } from '../../components/HintedField';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
+import type { GroupRow } from '../../db/schema';
+import { lockedForMe } from '../../features/account/links';
+import { useAccountsAvailable } from '../../features/instance';
+import { AccountSection } from './AccountSection';
 import { PaymentHandles } from './PaymentHandles';
 import { checkMemberName, rosterMessage, statusText } from './messages';
 
@@ -27,6 +37,10 @@ const MAX_DATE = `${MAX_YEAR}-12-31`;
 interface MemberDetailProps {
   ctx: ExpenseScreenContext;
   member: MemberRecord;
+  /** The stored group, for account actions (D52). */
+  group: GroupRow;
+  /** Linked members of the group (D52). */
+  links: MemberLinksResponse;
   onBack: () => void;
   onReview: (change: PeriodChange) => void;
   onArchive: () => void;
@@ -37,6 +51,8 @@ interface MemberDetailProps {
 export function MemberDetail({
   ctx,
   member,
+  group,
+  links,
   onBack,
   onReview,
   onArchive,
@@ -47,16 +63,33 @@ export function MemberDetail({
   // Rename and restore share one busy state: one write at a time.
   const [busy, setBusy] = useState(false);
   const archived = member.archived;
+  const accounts = useAccountsAvailable();
+  // Linked to another person's account: only that person can change the name and details (D52).
+  const locked = lockedForMe(links, member.id);
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
       <PageHeader title={member.data.name} onBack={onBack} backLabel={d.back} />
       <p className="member-row__status">{statusText(memberStatus(member, today), today)}</p>
 
-      <RenameForm ctx={ctx} member={member} busy={busy} onBusy={setBusy} />
+      <RenameForm ctx={ctx} member={member} busy={busy} onBusy={setBusy} locked={locked} />
+
+      {accounts && !archived ? (
+        <AccountSection
+          group={group}
+          member={member}
+          links={links}
+          self={member.id === ctx.memberId}
+        />
+      ) : null}
 
       {archived ? null : (
-        <PaymentHandles groupId={ctx.groupId} authorId={ctx.memberId} member={member} />
+        <PaymentHandles
+          groupId={ctx.groupId}
+          authorId={ctx.memberId}
+          member={member}
+          locked={locked}
+        />
       )}
 
       <section aria-labelledby="periods-title" className="member-card">
@@ -101,7 +134,7 @@ interface WriteProps {
   onBusy: (busy: boolean) => void;
 }
 
-function RenameForm({ ctx, member, busy, onBusy }: WriteProps) {
+function RenameForm({ ctx, member, busy, onBusy, locked }: WriteProps & { locked: boolean }) {
   const d = t.members.detail;
   const [name, setName] = useState(member.data.name);
   const [failed, setFailed] = useState<string | null>(null);
@@ -152,6 +185,7 @@ function RenameForm({ ctx, member, busy, onBusy }: WriteProps) {
       aria-labelledby="rename-title"
     >
       <h2 id="rename-title">{d.renameHeading}</h2>
+      {locked ? <p className="field__hint">{t.account.member.other}</p> : null}
       <div className="field">
         <label className="field__label" htmlFor="rename-field">
           {d.nameLabel}
@@ -161,6 +195,7 @@ function RenameForm({ ctx, member, busy, onBusy }: WriteProps) {
           className="input"
           value={name}
           autoComplete="off"
+          readOnly={locked}
           onChange={(e) => setName(e.target.value)}
           aria-invalid={nameError ? true : undefined}
           aria-describedby={describedBy || undefined}
@@ -186,9 +221,11 @@ function RenameForm({ ctx, member, busy, onBusy }: WriteProps) {
           {done}
         </p>
       ) : null}
-      <button type="submit" className="button" disabled={busy}>
-        {d.saveName}
-      </button>
+      {locked ? null : (
+        <button type="submit" className="button" disabled={busy}>
+          {d.saveName}
+        </button>
+      )}
     </form>
   );
 }

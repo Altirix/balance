@@ -2,13 +2,13 @@
 
 > The full privacy reference, for users, operators, and developers. For a short answer in plain words, read "Good to know" in the [user guide](guide/README.md#good-to-know).
 
-This file says what Balance stores, who can read it, and what leaves the server. It rests on decisions D01, D03, D12, D19, D20, D22, D24, D33, O3, O4, and O8 of [00 Decisions](00-decisions.md).
+This file says what Balance stores, who can read it, and what leaves the server. It rests on decisions D01, D03, D12, D19, D20, D22, D24, D33, D52, O3, O4, and O8 of [00 Decisions](00-decisions.md).
 
 ## 1. The guarantee
 
 | Promise | How we enforce it |
 |---|---|
-| No accounts | No user table in the schema. Access uses a 128-bit group link. The server stores only its hash (D01). |
+| No account needed | Access uses a 128-bit group link. The server stores only its hash (D01). An account is optional (D52). It has no email, no password, and no name. It holds passkey public keys and hashes only. |
 | No email | No email field in any Zod schema. A schema test fails if a field name contains "email". |
 | No tracking | No analytics package. The Content-Security-Policy starts from `default-src 'none'` and allows only the app's own origin, so the browser blocks third-party origins. |
 | No third-party scripts | CI loads the built app in a browser. The check fails on any request to another origin. |
@@ -28,6 +28,8 @@ This file says what Balance stores, who can read it, and what leaves the server.
 | Group name, member names | Server database and device | Show the group | Until group delete, or inactive limit (O3) | Link holders, server operator |
 | Last member activity, retention warning time, delete mark | Server database, group row | Inactive group retention (O3), and 410 while a delete finishes | Same as group | Server operator. The app shows only the planned deletion date. |
 | Operator tool (`balance-admin`) | Nothing of its own. It reads the tables above. It keeps no log and no copy. | Let the operator list groups, check sizes, delete a group, and make a group | Not stored | Server operator |
+| Account: passkey public keys, credential IDs, labels, recovery code hash, session hashes, dates (D52) | Server database | Optional sign-in that locks a member | Until the person deletes the account. Sessions and passkeys can be removed one by one. | Server operator. Passkey labels show only to the account. |
+| Member links, admins, claim code hashes, resets, security log (D52) | Server database | Lock a member, hand out claims, reset a lost account | Same as group. A link also goes when the account is deleted. | Link holders see which members are linked, the admins, resets, and the log. Never the account ID. Server operator. |
 | Tombstone: SHA-256 of the group ID and of the last token | Server database | Answer 410 to late requests. Stop the same group ID from coming back. | Kept for good. No name, no date, no content. | Server operator (hashes only) |
 | Events (expenses, shares, settlements, rollbacks) | Server database and device | Balances, log, sync | Same as group | Link holders, server operator |
 | Group link token | Full token in the link on devices. Server stores the hash only. | Access key | Until link rotation or group delete | Link holders |
@@ -123,7 +125,7 @@ The server operator can already read the database. `balance-admin` adds convenie
 | Email address | Never |
 | Phone number | Never |
 | Real name (member names are free text the group chooses) | Never required |
-| Account password | Not applicable. No accounts. |
+| Account password | Never. An account signs in with passkeys only (D52). |
 | Location, including photo EXIF data | Removed on the device before upload (D19) |
 | Contacts list | Never |
 | Advertising ID | Never |
@@ -160,7 +162,7 @@ flowchart TD
 
 ## 6. Draft user-facing privacy statement
 
-> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. By default the photo is read on your device and sent nowhere. If this server offers "External LLM", the photo goes to our server, which sends it to the Claude API of Anthropic to be read. A receipt can show personal data, such as the last digits of a card. Our server does not keep the photo after the scan, unless you choose to keep the photos with the expense. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
+> You need no account to use Balance. We do not ask for your email. An account is optional. It only locks your name and payment details, and it uses a passkey, not a password. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. By default the photo is read on your device and sent nowhere. If this server offers "External LLM", the photo goes to our server, which sends it to the Claude API of Anthropic to be read. A receipt can show personal data, such as the last digits of a card. Our server does not keep the photo after the scan, unless you choose to keep the photos with the expense. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
 
 ## 7. Honest limits
 
@@ -168,6 +170,9 @@ flowchart TD
 |---|---|---|
 | No end-to-end encryption in v1 (O4) | The server operator can read group data. Recurring bills and scan need server access. | Each group can be exported and deleted by its members. |
 | Server operator access | A self-hoster or host admin with database access can read events. | Anyone can run their own server. |
+| Accounts link groups (D52) | One account can be linked to a member in many groups. The server operator can see which groups one account is in. Link holders cannot. | Accounts are optional. A person can use a separate account for each group, or none. |
+| Passkeys are tied to one web address (D52) | A passkey works only on the address it was made on. If the operator moves Balance to a new address, each person must recover with the recovery code. | The operator sets `PASSKEY_ORIGIN` once. The recovery code works on any address of the same server. |
+| A lock is not end to end (D52) | The server operator can still change any member in the database. | The security log shows every account action. Anyone can run their own server. |
 | IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | The shipped Caddyfile keeps no access log. |
 | Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation exist. |
 | A link holder can set a PIN | A holder of a leaked link with no PIN set can set a PIN and lock out members who have no grant. | Same trust as today: a holder can already change all data. The operator can clear `pin_hash`. |

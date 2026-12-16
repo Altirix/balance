@@ -41,6 +41,11 @@ export const syncNotices = {
     `${title} was not saved. The server cannot store a value in it. Check the text and try again.`,
   rejectedRate: (title: string) =>
     `${title} was not saved. The rate for this date is not ready on the server. Try again later, or enter your own rate.`,
+  rejectedLocked: (title: string) =>
+    `${title} was not saved. This member is linked to an account, so only that person can change it.`,
+  accountRequired:
+    'Your member is linked to an account. Sign in on this device to send your changes.',
+  accountRequiredAction: 'Sign in',
   discard: 'Discard',
   discardLabel: (title: string) => `Discard the change to ${title}`,
   quotaFull: 'This group is full. New changes stay on this device and are not sent.',

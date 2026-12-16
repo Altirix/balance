@@ -1,0 +1,56 @@
+import {
+  ACCOUNT_REQUIRED_CODE,
+  ACCOUNT_SESSION_HEADER,
+  SESSION_INVALID_CODE,
+} from '@balance/schema';
+import type { Context } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import { findSession } from '../db/accounts';
+import type { Database } from '../db/client';
+import { errorBody } from '../http/errors';
+import { tooManyRequests, type RateLimits } from '../security/rate-limit';
+import { hashGroupToken, isGroupTokenFormat } from './token';
+
+/** Hono environment of routes behind `accountAuth`. Hashes only: never the session itself. */
+export interface AccountAuthEnv {
+  Variables: { accountId: string; sessionHash: Uint8Array };
+}
+
+/** The 403 of a push that writes as a linked member without its account (D52). */
+export function accountRequired(c: Context): Response {
+  return c.json(
+    errorBody(ACCOUNT_REQUIRED_CODE, 'Sign in to the account of this member on this device.'),
+    403,
+  );
+}
+
+/** The 401 of an account route whose session is missing or ended. */
+export function sessionInvalid(c: Context): Response {
+  return c.json(errorBody(SESSION_INVALID_CODE, 'Sign in again on this device.'), 401);
+}
+
+/** SHA-256 of the account session header, or null when it is missing or malformed. */
+export function readSessionHash(c: Context): Uint8Array | null {
+  const raw = c.req.header(ACCOUNT_SESSION_HEADER)?.trim();
+  return raw !== undefined && isGroupTokenFormat(raw) ? hashGroupToken(raw) : null;
+}
+
+/**
+ * Middleware of the account routes of a signed-in device (D52). Reads `X-Account-Session`, finds
+ * its account by the SHA-256 hash, and sets `accountId`. A request whose session opens no account
+ * is charged to the failed-auth budget of its IP, like a wrong group token (F3).
+ */
+export function accountAuth(db: Database, limits: Pick<RateLimits, 'chargeAuthFailure'>) {
+  return createMiddleware<AccountAuthEnv>(async (c, next) => {
+    const hash = readSessionHash(c);
+    const accountId = hash === null ? null : await findSession(db, hash);
+    if (hash === null || accountId === null) {
+      const budget = limits.chargeAuthFailure(c);
+      if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
+      return sessionInvalid(c);
+    }
+    c.set('accountId', accountId);
+    c.set('sessionHash', hash);
+    await next();
+  });
+}

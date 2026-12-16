@@ -14,6 +14,8 @@ import {
   unauthorized,
   type GroupAuthEnv,
 } from '../auth/group-auth';
+import { AccountRequiredError } from '../accounts/member-lock';
+import { accountRequired } from '../auth/account-auth';
 import type { Database } from '../db/client';
 import {
   ABORTED_REASON,
@@ -210,7 +212,7 @@ export function eventRoutes(
       const paid = limits.takeCommitWork(c, group.id, commitUnits);
       if (!paid.allowed) return tooManyRequests(c, paid.retryAfterSeconds);
     }
-    const { tokenHash, grantHash } = c.get('credentials');
+    const { tokenHash, grantHash, accountSessionHash } = c.get('credentials');
     let outcome;
     try {
       // The credentials are checked again under the group row lock: the body may arrive after a
@@ -222,7 +224,7 @@ export function eventRoutes(
         refusedCommits: options.refusedCommits,
         rateQuotes: options.rateQuotes,
         maxRateLookups: options.maxRateLookups,
-        caller: { kind: 'client', credentials: { tokenHash, grantHash } },
+        caller: { kind: 'client', credentials: { tokenHash, grantHash }, accountSessionHash },
         commitWork: (units) => limits.takeCommitWork(c, group.id, units),
         receiptWork: (units) => limits.takeReceiptWork(c, group.id, units),
       });
@@ -239,6 +241,8 @@ export function eventRoutes(
       if (err instanceof CredentialsChangedError) return unauthorized(c);
       // A PIN change after auth revoked the grant of the request.
       if (err instanceof GrantRevokedError) return pinRequired(c);
+      // The push writes as a member linked to an account, without its session (D52).
+      if (err instanceof AccountRequiredError) return accountRequired(c);
       throw err;
     }
     // A repeat of a stored commit did no work: give its units back.

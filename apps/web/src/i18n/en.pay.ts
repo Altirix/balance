@@ -43,6 +43,7 @@ const handles = {
   otherCancel: 'Cancel',
   save: 'Save payment details',
   saved: 'Payment details saved.',
+  noneLocked: 'No payment details yet.',
   saveFailed: 'The details were not saved. Try again.',
   none: 'No payment details yet.',
 } as const;
@@ -64,6 +65,8 @@ const screen = {
   handlesChanged: (author: string, date: string, payee: string) =>
     `Payment details changed by ${author} on ${date}. Check them with ${payee} before you pay.`,
   handlesChangedUnknown: 'a member',
+  handlesLastChanged: (author: string, date: string) =>
+    `Payment details last changed by ${author} on ${date}.`,
   open: (provider: string) => `Pay with ${provider}`,
   openHint: (provider: string) => `Opens ${provider} in a new tab.`,
   copy: 'Copy',

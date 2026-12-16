@@ -131,6 +131,45 @@ export interface ApiConfig {
    * the scan routes answer 404. Holds the key of the provider: never log it.
    */
   scan: ScanConfig | null;
+  /**
+   * Passkey accounts (D52), from `PASSKEY_ORIGIN`. Null when it is not set: the account routes
+   * answer 404 and `GET /v1/instance` says `accounts: false`.
+   */
+  passkey: PasskeyConfig | null;
+}
+
+/** Where passkeys belong (D52). A passkey only works on the site it was made for. */
+export interface PasskeyConfig {
+  /** Origin the browser reports: scheme and host, no path. */
+  origin: string;
+  /** Relying party ID: the host name of the origin. */
+  rpId: string;
+}
+
+/**
+ * Reads `PASSKEY_ORIGIN` (D52): the public origin of the site, scheme and host with no path. An
+ * `https` origin, or `http` for a loopback host in local work. Unset: accounts are off.
+ */
+function parsePasskeyConfig(
+  get: (key: string) => string | undefined,
+  issues: string[],
+): PasskeyConfig | null {
+  const raw = get('PASSKEY_ORIGIN');
+  if (raw === undefined) return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    issues.push('PASSKEY_ORIGIN must be an origin: a scheme and a host, with no path');
+    return null;
+  }
+  const secure =
+    url.protocol === 'https:' || (url.protocol === 'http:' && isLoopbackHost(url.hostname));
+  if (!secure || url.origin !== raw.replace(/\/$/, '') || url.hostname === '') {
+    issues.push('PASSKEY_ORIGIN must be an https origin with no path (http only for localhost)');
+    return null;
+  }
+  return { origin: url.origin, rpId: url.hostname };
 }
 
 export class ConfigError extends Error {
@@ -336,6 +375,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
 
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
   const scan = parseScanConfig(get, issues);
+  const passkey = parsePasskeyConfig(get, issues);
 
   // Request timeouts (PIN review, R2). Headers may not take longer than the whole request.
   const timeout = (key: string): number | undefined => {
@@ -387,6 +427,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     requestTimeoutMs: requestTimeoutSeconds * 1000,
     headersTimeoutMs: headersTimeoutSeconds * 1000,
     scan,
+    passkey,
   };
 }
 
@@ -424,6 +465,17 @@ const DEFAULT_PIN_HASH_SLOTS = { running: 2, queued: 16 } as const;
  * client reads it about once a session, and the answer is cacheable, so the budget is small.
  */
 const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
+/**
+ * Default of `rate.accountPerIp`: account requests with no session yet (passkey options, create,
+ * sign in, recovery, add a device), for each client IP (D52). Strict: none of them is part of
+ * daily use.
+ */
+const DEFAULT_ACCOUNT_PER_IP = { max: 30, windowSeconds: 900 } as const;
+/**
+ * Default of `rate.devicePollPerIp`: a new device that shows a code asks every few seconds whether
+ * a signed-in device approved it (D52). A code lives 5 minutes, so one code needs about 100.
+ */
+const DEFAULT_DEVICE_POLL_PER_IP = { max: 240, windowSeconds: 600 } as const;
 /** Default of `quota.maxPinGrantsPerGroup`: devices that hold a PIN grant in one group. */
 const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
 /** Default of `quota.maxInstanceGroups`. */
@@ -697,6 +749,8 @@ const LimitsSchema = z.strictObject({
     uploadPerGroup: Budget.default({ ...DEFAULT_UPLOAD_PER_GROUP }),
     uploadPerIp: Budget.default({ ...DEFAULT_UPLOAD_PER_IP }),
     ratesPerIp: Budget.default({ ...DEFAULT_RATES_PER_IP }),
+    accountPerIp: Budget.default({ ...DEFAULT_ACCOUNT_PER_IP }),
+    devicePollPerIp: Budget.default({ ...DEFAULT_DEVICE_POLL_PER_IP }),
     groupDeletePerGroup: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_GROUP }),
     groupDeletePerIp: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_IP }),
     batchCommitEventsPerGroup: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP }),
@@ -768,6 +822,8 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     uploadPerGroup: { ...DEFAULT_UPLOAD_PER_GROUP },
     uploadPerIp: { ...DEFAULT_UPLOAD_PER_IP },
     ratesPerIp: { ...DEFAULT_RATES_PER_IP },
+    accountPerIp: { ...DEFAULT_ACCOUNT_PER_IP },
+    devicePollPerIp: { ...DEFAULT_DEVICE_POLL_PER_IP },
     groupDeletePerGroup: { ...DEFAULT_GROUP_DELETE_PER_GROUP },
     groupDeletePerIp: { ...DEFAULT_GROUP_DELETE_PER_IP },
     batchCommitEventsPerGroup: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP },

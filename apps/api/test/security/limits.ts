@@ -19,6 +19,8 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     uploadPerGroup: { max: 1_000_000, windowSeconds: 1 },
     uploadPerIp: { max: 1_000_000, windowSeconds: 1 },
     ratesPerIp: { max: 1_000_000, windowSeconds: 1 },
+    accountPerIp: { max: 1_000_000, windowSeconds: 1 },
+    devicePollPerIp: { max: 1_000_000, windowSeconds: 1 },
     groupDeletePerGroup: { max: 1_000_000, windowSeconds: 1 },
     groupDeletePerIp: { max: 1_000_000, windowSeconds: 1 },
     batchCommitEventsPerGroup: { max: 1_000_000, windowSeconds: 1 },

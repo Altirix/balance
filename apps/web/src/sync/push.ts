@@ -53,6 +53,9 @@ export const EVENT_TOO_LARGE_CODE = 'EVENT_TOO_LARGE';
 /** Reject code for a single event with a value the server cannot store (422 `data_rejected`). */
 export const DATA_REJECTED_REJECT_CODE = 'DATA_REJECTED';
 
+/** A change to a member linked to an account, from anyone but that account (D52). */
+export const MEMBER_LOCKED_CODE = 'MEMBER_LOCKED';
+
 /** Fixed reason kept with an event that is too large. Shown only as a hint; no event data. */
 const EVENT_TOO_LARGE_REASON = 'The event is too large for the server';
 

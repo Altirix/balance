@@ -175,10 +175,11 @@ describe('payment details notice on the Pay screen (T2)', () => {
     expect(alert).toHaveTextContent('Check them with Ana before you pay.');
   });
 
-  it('shows no notice for an old change by the payee', async () => {
+  it('shows no notice for an old change by the payee, but says when it changed', async () => {
     renderAt(await payPath());
     await screen.findByRole('link', { name: s.open(p.providers.monzo) });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText(/Payment details last changed by Ana on/)).toBeInTheDocument();
   });
 
   it('shows no notice when the payee has no details', async () => {

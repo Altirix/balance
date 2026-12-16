@@ -32,7 +32,7 @@ That is all you need. The rest of this guide explains each step and the other fe
 | [11. Currencies](#11-currencies) | Costs in another currency |
 | [12. Activity and undo](#12-activity-and-undo) | Who changed what, and how to undo it |
 | [13. Offline and syncing](#13-offline-and-syncing) | Using the app with no signal |
-| [14. Keep the group safe](#14-keep-the-group-safe) | PIN, new link |
+| [14. Keep the group safe](#14-keep-the-group-safe) | PIN, new link, lock your details with an account |
 | [15. Move your data](#15-move-your-data) | CSV, PDF, full copy, import from Splitwise or Settle Up |
 | [16. Leave or delete a group](#16-leave-or-delete-a-group) | Remove it from your phone, or for everyone |
 | [17. Install on your phone](#17-install-on-your-phone) | Open Balance like an app |
@@ -309,7 +309,7 @@ Balance never touches the money. It only opens your payment app.
 
 To save your own payment details, open **More**, then **Members**, then your name. Fill in **Payment details** and tap **"Save payment details"**. Everyone in the group can see them.
 
-If someone changed the payment details of a person, the Pay screen warns you. Check the details with that person before you pay.
+If someone changed the payment details of a person, the Pay screen warns you. Check the details with that person before you pay. The Pay screen also says who last changed the details, and when. To stop others from changing your details, lock them with an account ([section 14](#14-keep-the-group-safe)).
 
 ### Change a payment
 
@@ -421,6 +421,22 @@ Tap **"Set PIN"** and enter 6 to 12 digits. The PIN does not encrypt your data. 
 **New link.** Did the link reach someone who should not have it? Tap **"Get a new link"**, then **"Yes, get a new link"**.
 The old link stops working at once, on every phone. Send the new link to the members. They open it, or paste it under **"Paste the new link"**.
 
+### Lock your details with an account
+
+Anyone with the link can change a member, unless that member is linked to an account. An account is optional. It has no email and no password. You sign in with a passkey on your phone or computer. This works only when the server offers accounts.
+
+| To | Do this |
+|---|---|
+| Make an account | Open **More**, then **"Your account"**. Tap **"Create account with a passkey"**. Save the recovery code, then tap **"I saved it"**. |
+| Lock your member | Open **More**, then **Members**, then your name. Under **Account**, tap **"Link to my account"**. |
+| Join a group that has an admin | Open the claim link that an admin sent you. Sign in, then tap **"Claim this member"**. |
+| Sign in on another device | Either device can show the code. On the signed-in device, open **"Your account"** and tap **"Show a code"**. Scan it with the new device. Or tap **"Show a code"** on the new device. Then scan it with the signed-in device under **"Scan a code"**. Check that the match code is the same on both, and tap **"Sign it in"**. Then add a passkey on the new device. |
+| Use your recovery code | Open **"Your account"** and use **"Use your recovery code"**. You get a new code. |
+
+The first member who links a group becomes its admin. An admin opens a free member and taps **"Make a claim link"**. The link works once, for 7 days. An admin cannot change or claim a member that is linked already.
+
+Did someone lose their account? Open that member and tap **"Start a reset"**. Other linked members vote with **"Vote to reset"**. When more than half of them vote, the owner has 48 hours to cancel. With fewer than 2 other linked members, the reset ends after 7 days. A reset clears the payment details of the member. **"Show account activity"** under Members lists every link, claim link, admin change, and reset.
+
 ## 15. Move your data
 
 <p align="center">
@@ -472,7 +488,7 @@ The browser menu names can differ a little between versions.
 
 | Question | Answer |
 |---|---|
-| Do I need an account? | No. There is no account, no email, and no password. The link is the key. |
+| Do I need an account? | No. The link is the key. An account is optional. It only locks your name and payment details. It has no email and no password. |
 | Who can see the group? | Everyone with the link (and the PIN, when there is one). The person who runs the server can read it too. |
 | Is it encrypted? | The connection is. The group data is not end-to-end encrypted, because the server keeps it for syncing. |
 | Are there ads or trackers? | No. The app loads no third-party script and sends no analytics. |

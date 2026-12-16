@@ -2,12 +2,14 @@ import { DATA_REJECTED_CODE } from '@balance/schema';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
-import { DEFAULT_LIMITS, type ApiConfig, type LimitsConfig } from './config';
+import { DEFAULT_LIMITS, type ApiConfig, type LimitsConfig, type PasskeyConfig } from './config';
 import type { Database } from './db/client';
 import { isInputDataError } from './db/storable';
 import { errorBody } from './http/errors';
 import { attachmentRoutes, ATTACHMENT_PATH } from './routes/attachments';
+import { accountRoutes } from './routes/accounts';
 import { eventRoutes } from './routes/events';
+import { memberLinkRoutes } from './routes/member-links';
 import { groupDeleteRoutes } from './routes/group-delete';
 import { groupSecurityRoutes } from './routes/group-security';
 import { groupRoutes } from './routes/groups';
@@ -18,7 +20,7 @@ import { demoQuota } from './demo/reset';
 import { scanRoutes, SCAN_PATH } from './routes/scan';
 import { cors } from './security/cors';
 import { createInstanceGuard } from './security/instance';
-import { createRateLimits } from './security/rate-limit';
+import { createRateLimits, type RateLimits } from './security/rate-limit';
 import { BATCH_TOO_LARGE_CODE } from './security/quota';
 import type { ScanService } from './scan/service';
 import type { ObjectStorage } from './storage/types';
@@ -63,6 +65,11 @@ export interface AppDeps {
    */
   scan?: ScanService;
   /**
+   * Passkey accounts (D52), from `PASSKEY_ORIGIN`. Left out: off. The account routes answer 404
+   * and `GET /v1/instance` says `accounts: false`. Member links are kept and still enforced.
+   */
+  passkey?: PasskeyConfig | null;
+  /**
    * The public demo group (D36). Left out or off: no demo route, no start page entry. `main.ts`
    * sets it from `DEMO_GROUP`. The refusals of a demo group follow the group row, not this switch.
    */
@@ -71,6 +78,28 @@ export interface AppDeps {
 
 /** Path prefix of every API route. */
 const API_PREFIX = '/v1';
+
+/** A clock of dates from a clock in milliseconds, for the routes that take one. */
+function dateClock(now?: () => number): (() => Date) | undefined {
+  return now && (() => new Date(now()));
+}
+
+/**
+ * Accounts (D52) and member links. The account routes need a passkey origin; the link routes and
+ * the locks of linked members stay when accounts are turned off.
+ */
+function accountAndLinkRoutes(
+  db: Database,
+  loader: GroupStateLoader,
+  rate: RateLimits,
+  passkey: PasskeyConfig | null | undefined,
+  now: (() => Date) | undefined,
+): Hono {
+  const routes = new Hono();
+  if (passkey != null) routes.route('/', accountRoutes(db, rate, { passkey, now }));
+  routes.route('/', memberLinkRoutes(db, loader, rate, { now }));
+  return routes;
+}
 
 /** Builds the Hono app with security headers, body limit, routes, and JSON errors. */
 export function createApp(deps: AppDeps): Hono {
@@ -85,6 +114,7 @@ export function createApp(deps: AppDeps): Hono {
     createStreamHub({ db, settings: streamSettings(limits.stream), now: deps.now });
   const maxClockAheadMs = limits.sync.maxClientClockAheadSeconds * 1000;
   const app = new Hono();
+  const nowDate = dateClock(deps.now);
 
   // Same-origin by default. Self-hosters that split origins list them in config.
   app.use('*', cors(config.corsAllowedOrigins ?? []));
@@ -128,6 +158,7 @@ export function createApp(deps: AppDeps): Hono {
       instance,
       retention: limits.retention,
       groupCreation: config.groupCreation ?? 'open',
+      accounts: deps.passkey != null,
       ...(deps.demo === undefined
         ? {}
         : { demo: { ...deps.demo, resetHours: limits.demo.resetHours } }),
@@ -156,6 +187,7 @@ export function createApp(deps: AppDeps): Hono {
       now: deps.now,
     }),
   );
+  v1.route('/', accountAndLinkRoutes(db, loader, rate, deps.passkey, nowDate));
   // Group PIN (D03) and link rotation (D26).
   v1.route('/', groupSecurityRoutes(db, limits.quota, rate, { scan: deps.scan }));
   // Group delete (D27) and "Keep group" of the inactive group rule (O3).

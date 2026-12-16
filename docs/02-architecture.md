@@ -357,15 +357,15 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 
 ### 5.6 Routes
 
-All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`. "Grant" means `X-Pin-Grant`, needed only when the group has a PIN.
+All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`. "Grant" means `X-Pin-Grant`, needed only when the group has a PIN. "Session" means `X-Account-Session`, the account session of the device (D52). A signed-in device sends it on every call.
 
 | Method | Path | Purpose | Auth and budget |
 |---|---|---|---|
 | GET | `/healthz` | Liveness and version | None |
 | POST | `/groups` | Create a group. Body holds `group.created`. The server stores the token hash. With `GROUP_CREATION=operator` it answers 403 `group_creation_closed` before it reads the token or spends a budget. | New token, `groupCreate` per IP, `groupCreateGlobal` |
-| GET | `/instance` | Public settings: `group_creation`, `open` or `operator` (D34), and `demo`, true when the demo group is on (D36). The app reads them on the landing screen. | None, no budget |
+| GET | `/instance` | Public settings: `group_creation`, `open` or `operator` (D34), `demo`, true when the demo group is on (D36), and `accounts`, true when accounts are on (D52). The app reads them on the landing screen. | None, no budget |
 | GET | `/demo` | The ID and token of the current public demo group, with `resets_at` and `reset_hours` (D36). Makes the first demo group. Absent (404) with `DEMO_GROUP=off`. | None, `ratesPerIp` |
-| GET | `/groups/{id}` | Name, base currency, time zone, head seq, PIN set, `deletion_planned_on`, and `demo` (`resets_at`, `reset_hours`) for the demo group, else null | Token, grant |
+| GET | `/groups/{id}` | Name, base currency, time zone, head seq, PIN set, `deletion_planned_on`, and `demo` (`resets_at`, `reset_hours`) for the demo group, else null. Also `member_links`, `admins`, and `acting_member_id`, the member of the account that sent the request (D52). | Token, grant |
 | POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event id. A result for each event. | Token, grant, push budget |
 | GET | `/groups/{id}/events?after=&limit=` | Pull up to 500 events after the cursor. Returns `next`, `has_more`. | Token, grant, pull budget |
 | GET | `/groups/{id}/stream` | Live head notices (section 8.6) | Token, grant, stream caps, open budget |
@@ -381,6 +381,15 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 | GET | `/scan/status` | `enabled`, and when on the provider, `max_photos`, and the public image limits | None, `ratesPerIp` |
 | POST | `/groups/{id}/scan` | One receipt photo as the raw body, or several as `multipart/form-data` parts named `photo`. 202 with `job_id`. Absent (404) when the scan is off. | Token, grant, scan budgets (section 13) |
 | GET | `/groups/{id}/scan/{jobId}` | Job status. A finished job answers once, then 404. | Token, grant, pull budget |
+| POST | `/accounts/options/create`, `/accounts/options/sign-in` | Passkey options with a one-use challenge, 5 minutes (D52). Absent (404) when `PASSKEY_ORIGIN` is unset. | None, `accountPerIp` |
+| POST | `/accounts`, `/accounts/sign-in` | Make an account with its first passkey, or sign in. Body: the passkey answer and a new session made on the device. | None, `accountPerIp` |
+| POST | `/accounts/recover`, `/accounts/pair` | Sign in with the recovery code (it is replaced), or with a pairing code from a signed-in device | None, `accountPerIp` |
+| POST | `/accounts/device-code` | A new device offers a device code and the hash of a secret it keeps, with a label such as "Firefox on Linux". One use, 5 minutes. 409 when the code is in use. | None, `accountPerIp` |
+| POST | `/accounts/device-code/claim` | The new device asks with its code and secret. 202 `waiting` until a signed-in device approves, then the account and its new session. A wrong secret costs an auth failure. | None, `devicePollPerIp` |
+| POST | `/accounts/me/device-code/peek`, `/accounts/me/device-code/approve` | A signed-in device reads the label of a scanned code, then approves it. 403 when the code is unknown, used, or out of date. | Session |
+| GET, POST | `/accounts/me`, `/accounts/me/...` | The account, passkeys, a new recovery code, a pairing code, sign out, delete | Session. A wrong session costs an auth failure. |
+| POST | `/groups/{id}/members/{memberId}/{action}` | `link`, `unlink`, `claim-link`, `admin`, `admin/leave`, `reset`, `reset/vote`, `reset/cancel` (D52). Answers the links of the group. | Token, grant, session for most, push budget |
+| GET | `/groups/{id}/security-log` | The newest 100 entries of the account activity of the group (D52) | Token, grant, pull budget |
 
 The device id travels in the event envelope (`device_id`) and in the unlock, PIN, and link bodies. CORS allows an `X-Device-Id` header, but the client does not send it.
 
@@ -1069,6 +1078,11 @@ The token sits in the URL fragment: `https://host/g#t=<token>&g=<groupId>`.
 | Group token | Device, 128 bits | `groups.token` | SHA-256 in `groups.token_hash` | `Authorization: Bearer` |
 | Group PIN | Member, 6 to 12 digits | Never stored | scrypt with salt in `groups.pin_hash`, off the main thread | JSON body of PIN calls only |
 | PIN grant | Device, 128 bits | `groups.grant` | SHA-256 in `pin_grants`. The device id is information only. | `X-Pin-Grant` |
+| Account session (D52) | Device, 128 bits | `meta.account_session` | SHA-256 in `account_sessions` | `X-Account-Session` |
+| Recovery code (D52) | Device, 125 bits | Shown once, never stored | SHA-256 in `accounts.recovery_hash` | JSON body of create and recover |
+| Pairing code, claim code (D52) | Device, 128 bits | In a link fragment until used | SHA-256, 5 minutes or 7 days, one use | JSON body |
+| Device code (D52) | New device, 128 bits | Shown as a QR code and a link fragment | SHA-256 in `account_device_codes`, 5 minutes, one use | JSON body |
+| Device secret (D52) | New device, 128 bits | Memory of the new device only | SHA-256 in `account_device_codes` | JSON body of claim only |
 
 | Event | Effect |
 |---|---|
@@ -1108,7 +1122,7 @@ A rotation retry with the new token as Bearer is a no-op success.
 | Every API answer | `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` unless the route sets one |
 | Attachment download | Section 9 |
 | Static app (Caddy) | `config/security-headers.caddy`: CSP, Referrer-Policy, HSTS, nosniff |
-| CORS | Same origin only. Allowed headers: `Authorization`, `Content-Type`, `X-Device-Id`, `X-Pin-Grant`. |
+| CORS | Same origin only. Allowed headers: `Authorization`, `Content-Type`, `X-Device-Id`, `X-Pin-Grant`, `X-Account-Session`. |
 
 The CSP is set once in `config/security-headers.caddy`. The e2e harness reads the same file.
 

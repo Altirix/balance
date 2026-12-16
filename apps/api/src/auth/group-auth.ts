@@ -1,5 +1,10 @@
 import { and, eq } from 'drizzle-orm';
-import { GROUP_DELETED_CODE, PIN_GRANT_HEADER, PIN_REQUIRED_CODE } from '@balance/schema';
+import {
+  ACCOUNT_SESSION_HEADER,
+  GROUP_DELETED_CODE,
+  PIN_GRANT_HEADER,
+  PIN_REQUIRED_CODE,
+} from '@balance/schema';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { AUTH_CHALLENGE_HEADER, AUTH_HEADER, AUTH_SCHEME } from '../constants';
@@ -34,6 +39,12 @@ interface GroupCredentials {
   pinHash: string | null;
   /** SHA-256 of the valid PIN grant of the request, or null (no PIN, or not checked). */
   grantHash: Uint8Array | null;
+  /**
+   * SHA-256 of the account session in `X-Account-Session` (D52), or null when the header is
+   * missing or malformed. Not checked here: the routes that need an account look it up, and a push
+   * checks it again under the group row lock.
+   */
+  accountSessionHash: Uint8Array | null;
 }
 
 /** Hono environment of routes behind `groupAuth`: `c.get('group')` is the authenticated group. */
@@ -154,7 +165,10 @@ export function groupAuth(
       pinSet: row.pinHash !== null,
       demo: row.demo,
     });
-    c.set('credentials', { tokenHash: hash, pinHash: row.pinHash, grantHash });
+    const session = c.req.header(ACCOUNT_SESSION_HEADER)?.trim();
+    const accountSessionHash =
+      session !== undefined && isGroupTokenFormat(session) ? hashGroupToken(session) : null;
+    c.set('credentials', { tokenHash: hash, pinHash: row.pinHash, grantHash, accountSessionHash });
     await next();
   });
 }

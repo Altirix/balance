@@ -25,6 +25,9 @@ import { lazyScreen } from './lazy';
  * every chunk is in the service worker precache, so a screen never opened online still
  * opens offline. Home, balances, and the expense screens stay in the first load.
  */
+const Account = lazyScreen(() =>
+  import('../screens/account').then((m) => ({ default: m.Account })),
+);
 const Activity = lazyScreen(() =>
   import('../screens/activity/Activity').then((m) => ({ default: m.Activity })),
 );
@@ -103,6 +106,8 @@ export const routes: RouteObject[] = [
       { path: '/deleted', element: <GroupDeleted /> },
       // Restore a group from a JSON export. It makes a new group, so it needs no group (F13).
       { path: '/import', element: <JsonImport /> },
+      // One account per person (D52). Needs no group: a pairing link opens it on a new device.
+      { path: '/account', element: <Account /> },
     ],
   },
   {

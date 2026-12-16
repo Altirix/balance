@@ -334,6 +334,10 @@ export interface RateLimits {
   download: MiddlewareHandler<GroupAuthEnv>;
   /** Budget of the public rate table (`GET /v1/rates`), for each client IP. No group, no auth. */
   rates: MiddlewareHandler;
+  /** Account requests with no session yet (D52): `accountPerIp`. */
+  account: MiddlewareHandler;
+  /** A new device that asks whether its code was approved (D52): `devicePollPerIp`. */
+  devicePoll: MiddlewareHandler;
   /**
    * Group delete budgets: buckets of their own (`groupDeletePerIp`,
    * `groupDeletePerGroup`), never the push buckets. Mount after `groupAuth`.
@@ -365,6 +369,8 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const checkGroup = make(limits.pinCheckPerGroup, true);
   const checkIp = make(limits.pinCheckPerIp, true);
   const ratesIp = make(limits.ratesPerIp);
+  const accountIp = make(limits.accountPerIp);
+  const devicePollIp = make(limits.devicePollPerIp);
   const uploadGroup = make(limits.uploadPerGroup);
   const uploadIp = make(limits.uploadPerIp);
   const deleteGroup = make(limits.groupDeletePerGroup);
@@ -374,6 +380,13 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const receiptGroup = make(limits.receiptWorkPerGroup);
   const receiptIp = make(limits.receiptWorkPerIp);
   const pinGate = createWorkGate(limits.pinHashSlots);
+
+  const perIp = (byIp: RateLimiter) =>
+    createMiddleware(async (c, next) => {
+      const r = byIp.take(clientIpKey(c, trustedProxyHops));
+      if (!r.allowed) return tooManyRequests(c, r.retryAfterSeconds);
+      await next();
+    });
 
   const both = (byGroup: RateLimiter, byIp: RateLimiter, groupKeyPrefix = '') =>
     createMiddleware<GroupAuthEnv>(async (c, next) => {
@@ -483,10 +496,8 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
     upload: both(uploadGroup, uploadIp),
     download: both(pullGroup, pullIp, DOWNLOAD_KEY_PREFIX),
     groupDelete: both(deleteGroup, deleteIp),
-    rates: createMiddleware(async (c, next) => {
-      const r = ratesIp.take(clientIpKey(c, trustedProxyHops));
-      if (!r.allowed) return tooManyRequests(c, r.retryAfterSeconds);
-      await next();
-    }),
+    rates: perIp(ratesIp),
+    account: perIp(accountIp),
+    devicePoll: perIp(devicePollIp),
   };
 }

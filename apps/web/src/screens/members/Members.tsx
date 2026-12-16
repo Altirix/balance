@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { activeRoster, archivedRoster, type PeriodChange } from '../../features/roster';
+import { useMemberLinks } from '../../features/account/links';
 import { useGroupSession } from '../../group/session';
 import { MemberDetail } from './MemberDetail';
 import { MemberList } from './MemberList';
@@ -21,6 +22,7 @@ export function Members() {
   const session = useGroupSession();
   const [view, setView] = useState<View>({ kind: 'list' });
   const [notice, setNotice] = useState<string | null>(null);
+  const links = useMemberLinks(session.status === 'ready' ? session.group : null);
 
   if (ctx === null || session.status !== 'ready') {
     return (
@@ -74,6 +76,8 @@ export function Members() {
       <MemberDetail
         ctx={ctx}
         member={member}
+        group={session.group}
+        links={links}
         onBack={() => setView({ kind: 'list' })}
         onReview={(change) => setView({ kind: 'confirm', id: member.id, change })}
         onArchive={() => setView({ kind: 'archive', id: member.id })}
@@ -89,6 +93,7 @@ export function Members() {
     <MemberList
       ctx={ctx}
       group={session.group}
+      links={links}
       members={activeRoster(ctx.state)}
       archived={archivedRoster(ctx.state)}
       notice={notice}

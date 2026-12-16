@@ -218,3 +218,13 @@ export function ShieldIcon({ className }: IconProps) {
     </Icon>
   );
 }
+
+/** Account (D52): a key. */
+export function KeyIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2" />
+    </Icon>
+  );
+}

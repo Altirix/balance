@@ -1,6 +1,6 @@
 # Balance
 
-Split bills with a link. No accounts. No ads. Works offline.
+Split bills with a link. No sign up. No ads. Works offline.
 
 <p align="center">
   <img src="docs/img/screens/01-group-home.png" width="190" alt="Group balances and the fewest transfers">
@@ -53,7 +53,7 @@ The [documentation index](docs/README.md) lists every document in these three pa
 
 | | |
 |---|---|
-| **No accounts** | The group link is the key. Open it, pick your name, and you are in. No email, no password, no sign up. |
+| **No sign up** | The group link is the key. Open it, pick your name, and you are in. No email, no password, no sign up. An optional passkey account locks your payment details. |
 | **Works offline** | Add expenses on a train or on a plane. They sit safely on your phone and sync when the signal returns. |
 | **No ads, no trackers** | The app loads no third-party script and sends no analytics. A build check fails if one slips in. |
 | **Exact money maths** | Every amount is a whole number of cents. Shares always add up to the total, down to the last cent. |
@@ -119,7 +119,8 @@ The [documentation index](docs/README.md) lists every document in these three pa
 
 ### Privacy
 
-- **Group link, no accounts.** A random 128-bit token in the link is the only key. The server stores only its hash, and the token never appears in a request address. Add a PIN to guard against a leaked link. Make a new link at any time to cut off the old one.
+- **Group link, no sign up.** A random 128-bit token in the link is the only key. The server stores only its hash, and the token never appears in a request address. Add a PIN to guard against a leaked link. Make a new link at any time to cut off the old one.
+- **Optional passkey account.** It locks your name and payment details, so only you can change them. No email and no password.
 - **No email, no analytics, no ads.** Daily use has no paywall. Delete a group whenever you like, and everything goes.
 
 ### Good to know

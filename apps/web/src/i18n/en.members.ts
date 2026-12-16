@@ -6,6 +6,7 @@ export const members = {
   loading: 'Loading members.',
   listLabel: 'Members of this group',
   youBadge: 'you',
+  linkedBadge: 'locked',
   alone: 'You are the only member.',
   shareLink: 'Share link',
   shareCopied: 'Link copied.',

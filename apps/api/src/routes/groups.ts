@@ -14,6 +14,7 @@ import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
 import { hashGroupToken, readBearerToken } from '../auth/token';
 import { AUTH_HEADER } from '../constants';
 import type { Database } from '../db/client';
+import { linkFields } from './member-links';
 import {
   createGroupWithEvents,
   EventsRejectedError,
@@ -52,7 +53,10 @@ type CreateGroupResponseJson = Omit<CreateGroupResponse, 'group_id' | 'results'>
 };
 
 /** Wire shape of `GroupResponse` without the ID brand. */
-type GroupResponseJson = Omit<GroupResponse, 'id'> & { id: string };
+type GroupResponseJson = Omit<
+  GroupResponse,
+  'id' | 'member_links' | 'acting_member_id' | 'admins'
+> & { id: string } & Awaited<ReturnType<typeof linkFields>>;
 
 /**
  * Error code (409) of a create that cannot be stored because the group ID or the token is
@@ -84,6 +88,8 @@ export interface GroupRoutesOptions {
   groupCreation?: GroupCreationMode;
   /** The public demo group (D36). Left out: no demo. */
   demo?: DemoSwitch & { resetHours: number };
+  /** True when passkey accounts are on (D52, `PASSKEY_ORIGIN`). Left out: off. */
+  accounts?: boolean;
 }
 
 /** Fixed text of the 403 of a closed create. */
@@ -108,11 +114,11 @@ export function groupRoutes(
 
   // Public settings that the app reads at start. No auth, no database, nothing sensitive.
   routes.get('/instance', (c) => {
-    const body: InstanceResponse = {
+    return c.json({
       group_creation: options.groupCreation ?? 'open',
       demo: options.demo?.enabled() ?? false,
-    };
-    return c.json(body);
+      accounts: options.accounts ?? false,
+    } satisfies InstanceResponse);
   });
 
   routes.post('/groups', async (c) => {
@@ -230,6 +236,7 @@ export function groupRoutes(
       deletion_planned_on:
         retention === undefined ? null : await deletionPlannedOn(db, group.id, retention),
       demo: group.demo ? await groupDemoInfo(group.id) : null,
+      ...(await linkFields(db, group.id, c.get('credentials').accountSessionHash)),
     };
     return c.json(body);
   });
