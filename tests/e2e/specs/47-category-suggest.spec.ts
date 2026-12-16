@@ -12,7 +12,7 @@ import { expect, test } from '../support/fixtures.ts';
 
 /** The "Suggested" mark in the Category row of the Details card. */
 function mark(page: Page) {
-  return page.locator('[data-field="expense-category"]').getByText('Suggested', { exact: true });
+  return page.locator('#expense-category').getByText('Suggested', { exact: true });
 }
 
 /*

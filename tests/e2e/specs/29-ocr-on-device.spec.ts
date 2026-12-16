@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { startFlat, openScan } from '../support/app.ts';
+import { expectScanned, receiptCard, scannedFooter, scannedLines } from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*

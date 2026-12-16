@@ -8,6 +8,7 @@ import {
   startFlat,
   syncByReload,
   openAddExpense,
+  typeItemInSheet,
 } from '../support/app.ts';
 import {
   expectScanned,

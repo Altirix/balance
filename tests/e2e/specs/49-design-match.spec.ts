@@ -16,6 +16,7 @@ import {
   openTab,
   startFlat,
   pickCurrency,
+  categorySheetOpener,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
@@ -102,7 +103,10 @@ async function newExpense(page: Page, amount?: string, description?: string): Pr
   if (description !== undefined) await page.getByLabel('Description').fill(description);
 }
 
-/** Types one item on the Items tab; an empty price leaves the price field alone. */
+/**
+ * Types one item on the Items tab in its sheet (board ScanItemsSheet). An empty price leaves the
+ * sheet open with only the name typed.
+ */
 async function typeItem(page: Page, name: string, price: string): Promise<void> {
   await page.getByRole('button', { name: 'Add item' }).click();
   const sheet = page.getByRole('dialog', { name: 'Item' });
@@ -271,6 +275,19 @@ const REACH: Record<string, Reach> = {
     }
     await typeItem(page, 'Sardinhas', '');
   },
+  'scan-scanned': scannedByHand,
+  'scan-scanned-clear': async (page) => {
+    await reopenScan(page);
+    await page.getByRole('button', { name: 'Clear all' }).click();
+  },
+  'scan-form': scannedForm,
+  'scan-form-kept': async (page) => {
+    await reopenScan(page);
+    const use = page.getByRole('button', { name: 'Use these items' });
+    if (await use.isVisible()) await use.click();
+    await page.reload();
+    await expect(page.getByLabel('Description')).toHaveValue('Corner Cafe');
+  },
   'add-expense-items-edit': async (page) => {
     await threeItems(page);
     await page.getByRole('button', { name: 'Change Vinho verde' }).click();
@@ -306,7 +323,7 @@ const REACH: Record<string, Reach> = {
   },
   'add-expense-category': async (page) => {
     await newExpense(page);
-    await page.getByRole('button', { name: 'More categories' }).click();
+    await categorySheetOpener(page).click();
   },
   'settle-up': async (page) => {
     await openSettleUp(page);
@@ -867,6 +884,7 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
       await checkScreen(page, screen);
       await sideBySide(browser, page, screen);
       if ((await openSheets(page)) > 0) await page.keyboard.press('Escape');
+      if (undo !== undefined) await undo();
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
     });
   }
@@ -884,5 +902,16 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
         await sideBySide(browser, device.page, screen);
       });
     }
+  }
+
+  const accountDevice: Device = await newDevice('E');
+  for (const [id, reach] of Object.entries(ACCOUNT_FLOW)) {
+    const screen = checked.find((s) => s.id === id);
+    if (screen === undefined) continue;
+    await test.step(id, async () => {
+      await reach(accountDevice.page);
+      await checkScreen(accountDevice.page, screen);
+      await sideBySide(browser, accountDevice.page, screen);
+    });
   }
 });

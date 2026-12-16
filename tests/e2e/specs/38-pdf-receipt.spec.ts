@@ -8,6 +8,14 @@ import {
   syncByReload,
   openScan,
 } from '../support/app.ts';
+import {
+  clearAll,
+  expectScanned,
+  saveScanned,
+  scannedFooter,
+  scannedLines,
+  scannedRows,
+} from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 import {
   TILL_ROW,
