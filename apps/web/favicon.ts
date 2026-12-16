@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 
 /*
@@ -31,8 +33,11 @@ export function inlineIcon(html: string, svg: string): string {
 
 export function inlineFavicon(): Plugin {
   const svgPath = new URL('./public/icon.svg', import.meta.url);
+  const appPage = fileURLToPath(new URL('./index.html', import.meta.url));
   return {
     name: 'balance-inline-favicon',
-    transformIndexHtml: (html) => inlineIcon(html, readFileSync(svgPath, 'utf8')),
+    // Only the app's own page: other pages served by Vite (the parts gallery) have no tab icon.
+    transformIndexHtml: (html, ctx) =>
+      resolve(ctx.filename) === appPage ? inlineIcon(html, readFileSync(svgPath, 'utf8')) : html,
   };
 }

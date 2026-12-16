@@ -48,7 +48,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 40 files: screens/account (4), screens/activity, screens/balances (4), screens/categories, screens/create-group, screens/expenses (8), screens/export, screens/import (4), screens/members (3), screens/presets (3), screens/recurring (4), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 41 files: screens/account (4), screens/activity, screens/balances (5), screens/categories, screens/create-group, screens/expenses (8), screens/export, screens/import (4), screens/members (3), screens/presets (3), screens/recurring (4), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -82,6 +82,8 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 **Variants** (part of the design):
 
 - `styles/components.css` `.split-card`: An empty line as the first child keeps the card padding.
+- `styles/scan-desk.css` `.card-section`: Desktop scan: card label lines share one height so the three columns' cards start level.
+- `styles/scan-desk.css` `.section-label`: Same: every label line as tall as one with an action.
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
@@ -386,6 +388,7 @@ No component yet: screens write the classes above by hand.
 
 - `styles/forms.css` `.button`: button-row and the actions of a notice lay buttons out.
 - `styles/photos-sheet.css` `.card-button`: Photo viewer actions in one row.
+- `styles/scan-desk.css` `.button`: Desktop scan footer: Use these items takes half the bar.
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
@@ -477,7 +480,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. An error turns only the input red, never the label: an empty field shows its ask in red where the value goes; a typed value that is wrong turns red and FieldProblems lists what is wrong in one red centred line under the card ("Tip: enter an amount like 12.50."), while the footer says "Fix the fields marked in red." The pill Field (label above a box) is being retired: screens move onto FieldRow.
 
-Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.field`, `.input`, `.fieldset`.
+Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.field`, `.input`, `.fieldset`, `.field-ask`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/fields.light.webp" width="300" alt="Text field, light"></td><td><img src="parts/fields.dark.webp" width="300" alt="Text field, dark"></td></tr></table>
@@ -516,7 +519,8 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 | `label` | `string` |  |
 | `hint?` | `string \| null` |  |
 | `error?` | `string \| null` |  |
-| `children` | `(aria: { 'aria-invalid': true \| undefined; 'aria-describedby': string \| undefined; }) => ReactNode` | The control, given its `aria-invalid` and `aria-describedby`. |
+| `ask?` | `{ value: string; text: string }` | The control's text and what it asks when empty with an error, shown in place (field-ask). |
+| `children` | `(aria: { 'aria-invalid': true \| undefined; 'aria-describedby': string \| undefined; placeholder?: string; }) => ReactNode` | The control, given its `aria-invalid` and `aria-describedby`, and the ask as its placeholder. |
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
@@ -749,6 +753,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 - `styles/desktop.css` `.app-header`: The desktop top bar: wider, with the header tabs.
 - `styles/landing.css` `.app-header`: Landing on a wide screen: the header spans the hero.
 - `styles/balances.css` `.home-hero`: The group title block of Balances, not an amount.
+- `styles/scan-desk.css` `.app-header`: Desktop scan: the header pill narrows to the scan's centre column.
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
@@ -798,6 +803,7 @@ No component yet: screens write the classes above by hand.
 **Variants** (part of the design):
 
 - `styles/desk-panel.css` `.form-actions`: In a desktop panel the footer sits at the panel bottom.
+- `styles/scan-desk.css` `.form-actions`: Desktop scan: the footer is pinned at the window's foot, as wide as the header pill.
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
