@@ -203,6 +203,8 @@ export interface ReviewState {
   title: string;
   date: string;
   categoryId: string;
+  /** False while the category follows the description (D41); true once chosen by hand. */
+  categoryTouched: boolean;
   payerId: string;
   payers: PayersDraft;
 }
@@ -254,6 +256,7 @@ function baseState(defaults: ReviewDefaults): ReviewState {
     title: '',
     date: defaults.date,
     categoryId: categoryById('other').entityId,
+    categoryTouched: false,
     payerId: defaults.payerId,
     payers: newPayersDraft(),
   };

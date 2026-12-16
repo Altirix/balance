@@ -220,6 +220,8 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
       title: s.title,
       date: s.date,
       categoryId: s.categoryId,
+      // A draft kept before the suggestion (D41) keeps its category as if chosen by hand.
+      categoryTouched: s.categoryTouched !== false,
       payerId: s.payerId,
       payers: {
         several: payers.several,
