@@ -4,10 +4,18 @@ import { t } from '../src/i18n';
 
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-/** Picks a day on the expense form: Date opens its sheet, the month moves there, Use. */
-export async function pickFormDate(day: string): Promise<void> {
-  fireEvent.click(screen.getByLabelText(t.common.date));
-  const sheet = await screen.findByRole('dialog', { name: t.common.date });
+/**
+ * Picks a day on a form: the row (Date by default, or First date, Ends) opens its sheet, the month
+ * moves there, Use.
+ */
+export async function pickFormDate(day: string, label: string = t.common.date): Promise<void> {
+  fireEvent.click(screen.getByLabelText(label));
+  await pickInSheet(label, day);
+}
+
+/** Picks a day on the open date sheet titled `title`. */
+export async function pickInSheet(title: string, day: string): Promise<void> {
+  const sheet = await screen.findByRole('dialog', { name: title });
   const want = MONTH.format(new Date(`${day.slice(0, 7)}-01T00:00:00Z`));
   for (let i = 0; i < 240; i++) {
     const shown = within(sheet).getByRole('heading', { level: 3 }).textContent ?? '';

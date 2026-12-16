@@ -52,10 +52,10 @@ test('live update: an expense, a worker post, and a new link reach the other pho
   const today = londonToday();
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Recurring bills' }).click();
-  await a.page.getByRole('link', { name: 'New recurring bill' }).click();
+  await a.page.getByRole('button', { name: 'New recurring bill' }).click();
   await a.page.getByLabel('Amount', { exact: true }).fill('90.00');
   await a.page.getByLabel('Description').fill('Rent');
-  await a.page.getByLabel('First date').fill(today);
+  // The first date starts at today.
   await a.page.getByRole('button', { name: 'Save recurring bill' }).click();
   await expect(a.page.getByText('The recurring bill Rent was saved.')).toBeVisible();
   await expect

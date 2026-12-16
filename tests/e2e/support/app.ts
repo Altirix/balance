@@ -591,15 +591,23 @@ const SHEET_DAY = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 });
 
-/** Picks a past day (YYYY-MM-DD) on the expense form's Date sheet (board AddExpenseDate). */
-export async function pickFormDate(page: Page, day: string): Promise<void> {
-  await page.getByLabel('Date', { exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Date' });
+/**
+ * Picks a day (YYYY-MM-DD) on a form's date sheet (board AddExpenseDate): the row named `label`
+ * (Date, First date, Ends) opens it.
+ */
+export async function pickFormDate(page: Page, day: string, label = 'Date'): Promise<void> {
+  await page.getByLabel(label, { exact: true }).click();
+  await pickInSheet(page, label, day);
+}
+
+/** Picks a day on the open date sheet titled `title` (Resume from opens one directly). */
+export async function pickInSheet(page: Page, title: string, day: string): Promise<void> {
+  const sheet = page.getByRole('dialog', { name: title });
   const at = new Date(`${day}T00:00:00Z`);
   const want = SHEET_MONTH.format(at);
-  const title = sheet.getByRole('heading', { level: 3 });
-  for (let i = 0; i < 36 && (await title.textContent()) !== want; i++) {
-    const shown = Date.parse(`1 ${await title.textContent()}`);
+  const month = sheet.getByRole('heading', { level: 3 });
+  for (let i = 0; i < 36 && (await month.textContent()) !== want; i++) {
+    const shown = Date.parse(`1 ${await month.textContent()}`);
     const nav = shown < Date.parse(`1 ${want}`) ? 'Next month' : 'Previous month';
     await sheet.getByRole('button', { name: nav }).click();
   }

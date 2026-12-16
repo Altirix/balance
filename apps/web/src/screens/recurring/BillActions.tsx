@@ -1,18 +1,18 @@
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { useNavigate } from '../../app/router';
-import { IsoDate, MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import type { RecurringRecord } from '@balance/core';
+import { AddRow, Card } from '../../components/Card';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
+import { PauseIcon, RepeatIcon, TrashIcon } from '../../components/icons';
+import { formatAmount } from '../../features/currency/format';
 import { deleteRecurring, pauseRecurring, resumeRecurring } from '../../features/recurring';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { Field } from '../../components/Field';
+import { Notice } from '../expenses/fields';
 
-const MIN_DATE = `${MIN_YEAR}-01-01`;
-const MAX_DATE = `${MAX_YEAR}-12-31`;
-
-type Panel = 'resume' | 'delete' | null;
+const FormDateSheet = lazy(() => import('../expenses/FormDateSheet'));
 
 interface BillActionsProps {
   ctx: ExpenseScreenContext;
@@ -20,149 +20,101 @@ interface BillActionsProps {
 }
 
 /**
- * Pause or resume, and delete, of one saved bill. They live in the editor so that the list rows
- * stay short. Each one is an event like before. After it the list opens with the result.
+ * Pause or resume, and delete, of one saved bill, as rows of a card. Resume opens the date sheet
+ * for the day runs start again; Delete opens the confirm sheet. After each, the list opens with
+ * the result.
  */
 export function BillActions({ ctx, bill }: BillActionsProps) {
   const r = t.recurring;
   const navigate = useNavigate();
-  const [panel, setPanel] = useState<Panel>(null);
-  const [resumeDate, setResumeDate] = useState('');
-  const [dateError, setDateError] = useState(false);
+  const [sheet, setSheet] = useState<'resume' | 'delete' | null>(null);
   const [failed, setFailed] = useState(false);
+  const deleteRef = useRef<HTMLButtonElement>(null);
   const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   const today = dateInZone(ctx.timeZone);
   const title = bill.data.title;
+
+  const done = (notice: string) =>
+    void navigate('/more/recurring', { replace: true, state: { notice } });
 
   async function run(action: () => Promise<void>, notice: string) {
     setFailed(false);
     try {
       await action();
-      void navigate('/more/recurring', { replace: true, state: { notice } });
+      done(notice);
     } catch {
       setFailed(true);
     }
   }
 
-  function openPanel(kind: 'resume' | 'delete') {
-    setFailed(false);
-    setDateError(false);
-    setResumeDate(today);
-    setPanel(kind);
-  }
-
-  function submitResume(event: FormEvent) {
-    event.preventDefault();
-    if (!IsoDate.safeParse(resumeDate).success) {
-      setDateError(true);
-      return;
-    }
-    setDateError(false);
-    void run(
-      () => resumeRecurring(who, bill, resumeDate),
-      r.resumed(title, formatShortDate(resumeDate, today)),
-    );
-  }
-
   return (
-    <section className="bill-actions" aria-labelledby="bill-actions-title">
-      <h2 id="bill-actions-title">{r.manage}</h2>
+    <Card id="bill-actions-title" title={r.manage}>
       {failed ? (
-        <p role="alert" className="notice notice--error">
+        <Notice tone="error" role="alert">
           {t.common.changeNotSaved}
-        </p>
+        </Notice>
       ) : null}
-
-      {panel === 'delete' ? (
-        <div className="stack" role="group" aria-label={r.confirmDelete(title)}>
-          <p>{r.confirmDelete(title)}</p>
-          <div className="button-row">
-            <button
-              type="button"
-              className="button button--danger"
-              onClick={() => void run(() => deleteRecurring(who, bill), r.deleted(title))}
-            >
-              {r.confirmYes}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setPanel(null)}
-            >
-              {t.common.keepIt}
-            </button>
-          </div>
-        </div>
-      ) : panel === 'resume' ? (
-        <form
-          className="stack"
-          aria-label={r.resume.title(title)}
-          onSubmit={submitResume}
-          noValidate
-        >
-          <Field
-            id={`resume-${bill.id}`}
-            label={r.resume.date}
-            hint={r.resume.hint}
-            error={dateError ? r.resume.errorDate : null}
-          >
-            {(aria) => (
-              <input
-                id={`resume-${bill.id}`}
-                className="input"
-                type="date"
-                min={MIN_DATE}
-                max={MAX_DATE}
-                value={resumeDate}
-                onChange={(e) => setResumeDate(e.target.value)}
-                {...aria}
-              />
-            )}
-          </Field>
-          <div className="button-row">
-            <button type="submit" className="button">
-              {r.resume.confirm}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setPanel(null)}
-            >
-              {t.common.cancel}
-            </button>
-          </div>
-        </form>
+      {bill.paused ? (
+        <AddRow
+          label={r.row.resumeShort}
+          name={r.row.resume(title)}
+          Icon={RepeatIcon}
+          onClick={() => setSheet('resume')}
+        />
       ) : (
-        <div className="button-row">
-          {bill.paused ? (
-            <button
-              type="button"
-              className="button button--secondary"
-              aria-label={r.row.resume(title)}
-              onClick={() => openPanel('resume')}
-            >
-              {r.row.resumeShort}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="button button--secondary"
-              aria-label={r.row.pause(title)}
-              onClick={() => void run(() => pauseRecurring(who, bill), r.paused(title))}
-            >
-              {r.row.pauseShort}
-            </button>
-          )}
-          <button
-            type="button"
-            className="button button--danger"
-            aria-label={r.row.remove(title)}
-            onClick={() => openPanel('delete')}
-          >
-            {t.common.delete}
-          </button>
-        </div>
+        <AddRow
+          label={r.row.pauseShort}
+          name={r.row.pause(title)}
+          Icon={PauseIcon}
+          onClick={() => void run(() => pauseRecurring(who, bill), r.paused(title))}
+        />
       )}
-    </section>
+      <AddRow
+        ref={deleteRef}
+        label={t.common.delete}
+        name={r.row.remove(title)}
+        Icon={TrashIcon}
+        danger
+        onClick={() => setSheet('delete')}
+      />
+      {sheet === 'resume' ? (
+        <Suspense fallback={null}>
+          <FormDateSheet
+            value={today}
+            today={today}
+            state={ctx.state}
+            title={r.resume.date}
+            note={r.resume.hint}
+            later
+            onUse={(day) =>
+              void run(
+                () => resumeRecurring(who, bill, day),
+                r.resumed(title, formatShortDate(day, today)),
+              )
+            }
+            onClose={() => setSheet(null)}
+          />
+        </Suspense>
+      ) : null}
+      {sheet === 'delete' ? (
+        <ConfirmSheet
+          title={r.confirmTitle}
+          name={title}
+          meta={formatAmount(bill.data.amount, bill.data.currency)}
+          failed={t.common.changeNotSaved}
+          yesIcon={<TrashIcon className="icon" />}
+          yes={r.confirmYes}
+          closeLabel={t.common.keepIt}
+          returnRef={deleteRef}
+          onYes={async () => {
+            await deleteRecurring(who, bill);
+            done(r.deleted(title));
+          }}
+          onClose={() => setSheet(null)}
+        >
+          <p>{r.confirmBody}</p>
+        </ConfirmSheet>
+      ) : null}
+    </Card>
   );
 }

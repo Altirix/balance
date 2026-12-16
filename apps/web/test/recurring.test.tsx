@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { routes } from '../src/app/routes';
 import { pauseRecurring, resumeRecurring } from '../src/features/recurring';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
+import { pickFormDate, pickInSheet } from './date-sheet-support';
 import { outboxEvents } from './expenses-support';
 import { openEntry } from './activity-support';
 import { resetAll, expectHeading } from './helpers';
@@ -31,8 +32,7 @@ function renderAt(path: string) {
   return router;
 }
 
-const setDate = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const setDate = (label: string, value: string) => pickFormDate(value, label);
 
 async function fillBasics(title = 'Rent', amount = '900.00') {
   await userEvent.type(await screen.findByLabelText(en.common.description), title);
@@ -41,29 +41,27 @@ async function fillBasics(title = 'Rent', amount = '900.00') {
 
 /** Opens a bill from the list: its editor holds Pause, Resume, and Delete. */
 async function openBill(title: string) {
-  await userEvent.click(within(await row(title)).getByRole('link'));
+  await userEvent.click(await row(title));
 }
 
 async function row(title: string) {
   const list = await screen.findByRole('list', { name: r.listLabel });
   const found = within(list)
-    .getAllByRole('listitem')
+    .getAllByRole('link')
     .find((li) => li.textContent?.includes(title));
   if (found === undefined) throw new Error(`no row ${title}`);
   return found;
 }
 
 describe('recurring bill list', () => {
-  it('is linked from More and shows the empty state', async () => {
+  it('is linked from More and offers New recurring bill as a row', async () => {
     await seedFlat();
-    renderAt('/more');
+    const router = renderAt('/more');
     await userEvent.click(await screen.findByRole('link', { name: r.title }));
     await expectHeading({ level: 1, name: r.title });
-    expect(await screen.findByText(r.empty)).toBeVisible();
-    expect(screen.getByRole('link', { name: en.common.newRecurringBill })).toHaveAttribute(
-      'href',
-      '/more/recurring/new',
-    );
+    expect(await screen.findByText(r.hint)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: en.common.newRecurringBill }));
+    expect(router.state.location.pathname).toBe('/more/recurring/new');
   });
 
   it('shows title, amount, next run and status in one short row', async () => {
@@ -76,10 +74,7 @@ describe('recurring bill list', () => {
     expect(li).toHaveTextContent('Next run: 1 Jan 2027');
     // A row is a link to the editor, with no buttons of its own.
     expect(within(li).queryAllByRole('button')).toHaveLength(0);
-    expect(within(li).getByRole('link')).toHaveAttribute(
-      'href',
-      expect.stringMatching(/^\/more\/recurring\/./),
-    );
+    expect(li).toHaveAttribute('href', expect.stringMatching(/^\/more\/recurring\/./));
   });
 
   it('computes the next run from the posted expenses, offline', async () => {
@@ -136,9 +131,8 @@ describe('recurring bill list', () => {
     renderAt('/more/recurring');
     await openBill('Rent');
     await userEvent.click(await screen.findByRole('button', { name: r.row.resume('Rent') }));
-    expect(screen.getByText(r.resume.hint)).toBeVisible();
-    setDate(r.resume.date, '2027-01-01');
-    await userEvent.click(screen.getByRole('button', { name: r.resume.confirm }));
+    expect(await screen.findByText(r.resume.hint)).toBeVisible();
+    await pickInSheet(r.resume.date, '2027-01-01');
     expect(await screen.findByText(r.resumed('Rent', '1 Jan 2027'))).toBeVisible();
     const events = await outboxEvents();
     expect(events.at(-1)).toMatchObject({
@@ -150,34 +144,21 @@ describe('recurring bill list', () => {
     expect(li).toHaveTextContent('Skips runs before 1 Jan 2027');
   });
 
-  it('refuses a resume date that is empty', async () => {
-    const g = await seedFlat();
-    const id = await saveBill(g);
-    const bill = (await loadState(g.groupId)).recurring[id];
-    if (bill === undefined) throw new Error('no bill');
-    await pauseRecurring(g.who, bill);
-    renderAt('/more/recurring');
-    await openBill('Rent');
-    await userEvent.click(await screen.findByRole('button', { name: r.row.resume('Rent') }));
-    setDate(r.resume.date, '');
-    await userEvent.click(screen.getByRole('button', { name: r.resume.confirm }));
-    expect(await screen.findByText(r.resume.errorDate)).toBeVisible();
-    expect(await outboxEvents()).toHaveLength(2);
-  });
-
   it('deletes a bill after a confirm step', async () => {
     const g = await seedFlat();
     await saveBill(g);
     renderAt('/more/recurring');
     await openBill('Rent');
     await userEvent.click(await screen.findByRole('button', { name: r.row.remove('Rent') }));
-    expect(screen.getByText(r.confirmDelete('Rent'))).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: en.common.keepIt }));
+    const sheet = screen.getByRole('alertdialog', { name: r.confirmTitle });
+    expect(sheet).toHaveTextContent(r.confirmBody);
+    expect(sheet).toHaveTextContent('£900.00');
+    await userEvent.click(within(sheet).getByRole('button', { name: en.common.keepIt }));
     expect(await outboxEvents()).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: r.row.remove('Rent') }));
     await userEvent.click(screen.getByRole('button', { name: r.confirmYes }));
     expect(await screen.findByText(r.deleted('Rent'))).toBeVisible();
-    expect(screen.getByText(r.empty)).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Rent/ })).toBeNull();
     expect((await outboxEvents()).at(-1)?.type).toBe('recurring.deleted');
   });
 });
@@ -199,7 +180,7 @@ describe('recurring bill form', () => {
     await seedFlat();
     renderAt('/more/recurring/new');
     await fillBasics();
-    setDate(f.anchor, '2026-09-15');
+    await setDate(f.anchor, '2026-09-15');
     expect(await screen.findByText(f.past(3))).toBeVisible();
     // Next dates start today, not in the past.
     const preview = screen.getByRole('list', { name: f.previewLabel });
@@ -239,8 +220,14 @@ describe('recurring bill form', () => {
     ).toBeEnabled();
     expect(screen.queryByText(f.foreignHint)).toBeNull();
     await fillBasics();
-    const tabs = await screen.findAllByRole('tab');
-    expect(tabs.map((x) => x.textContent)).toEqual(['Equal', 'Shares', 'Exact']);
+    const methods = await screen.findByRole('tablist', { name: en.common.splitMethod });
+    expect(
+      within(methods)
+        .getAllByRole('tab')
+        .map((x) => x.textContent),
+    ).toEqual(['Equal', 'Shares', 'Exact']);
+    // One payer: a bill stores one, so there is no Add a payer.
+    expect(screen.queryByText(en.common.addAPayer)).toBeNull();
   });
 
   it('saves a Shares split and drops Exact when pro-rata is on', async () => {
@@ -248,10 +235,12 @@ describe('recurring bill form', () => {
     renderAt('/more/recurring/new');
     await fillBasics();
     await userEvent.click(screen.getByRole('switch', { name: f.proRata }));
-    expect((await screen.findAllByRole('tab')).map((x) => x.textContent)).toEqual([
-      'Equal',
-      'Shares',
-    ]);
+    const methods = await screen.findByRole('tablist', { name: en.common.splitMethod });
+    expect(
+      within(methods)
+        .getAllByRole('tab')
+        .map((x) => x.textContent),
+    ).toEqual(['Equal', 'Shares']);
     await userEvent.click(screen.getByRole('tab', { name: 'Shares' }));
     const ana = screen.getByLabelText(en.expenses.split.weightLabel('Ana'));
     await userEvent.clear(ana);
@@ -277,13 +266,38 @@ describe('recurring bill form', () => {
     expect(await outboxEvents()).toHaveLength(0);
 
     await fillBasics();
-    setDate(f.endDate, '2020-01-01');
+    await setDate(f.endDate, '2020-01-01');
     expect(await screen.findByText(f.errors.endBefore)).toBeVisible();
-    await userEvent.type(screen.getByLabelText(f.dayOfMonth), '40');
-    expect(screen.getByText(f.errors.day)).toBeVisible();
     expect(screen.getByLabelText(f.endDate)).toHaveAttribute('aria-invalid', 'true');
     await userEvent.click(screen.getByRole('button', { name: f.save }));
+    expect(screen.getByLabelText(f.endDate)).toHaveFocus();
     expect(await outboxEvents()).toHaveLength(0);
+  });
+
+  it('saves a day of month and an end date, and Never clears the end', async () => {
+    await seedFlat();
+    renderAt('/more/recurring/new');
+    await fillBasics();
+    await userEvent.selectOptions(screen.getByLabelText(f.dayOfMonth), '31');
+    await setDate(f.endDate, '2027-06-30');
+    expect(screen.getByLabelText(f.endDate)).toHaveTextContent('30 Jun 2027');
+    await userEvent.click(screen.getByLabelText(f.endDate));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: f.endDate })).getByRole('button', {
+        name: f.never,
+      }),
+    );
+    expect(screen.getByLabelText(f.endDate)).toHaveTextContent(f.never);
+    await setDate(f.endDate, '2027-06-30');
+    await userEvent.click(screen.getByRole('tab', { name: f.frequencies.weekly }));
+    expect(screen.queryByLabelText(f.dayOfMonth)).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: f.frequencies.monthly }));
+    await userEvent.click(screen.getByRole('button', { name: f.save }));
+    expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
+    const [event] = await outboxEvents();
+    expect(event).toMatchObject({
+      payload: { frequency: 'monthly', day_of_month: 31, end_date: '2027-06-30' },
+    });
   });
 
   it('explains an exact split with pro-rata', async () => {
@@ -315,13 +329,48 @@ describe('recurring bill form', () => {
     });
     renderAt('/more/recurring/new');
     await fillBasics();
-    await userEvent.selectOptions(screen.getByLabelText(f.presetLabel), 'Rent 50/30/20');
+    await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
+    await userEvent.click(
+      within(await screen.findByRole('group', { name: en.common.presets })).getByRole('button', {
+        name: 'Rent 50/30/20',
+      }),
+    );
     expect(screen.getByText(f.presetNote('Rent 50/30/20'))).toBeVisible();
+    // The preset's shares show in the split card.
+    expect(screen.getByLabelText(en.expenses.split.weightLabel('Ana'))).toHaveValue('50');
     await userEvent.click(screen.getByRole('button', { name: f.save }));
     expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
     const events = await outboxEvents();
     const created = events.find((e) => e.type === 'recurring.created');
     expect(created?.payload).toMatchObject({ split: null, preset_id: expect.any(String) });
+  });
+
+  it('makes the split its own when a preset split is changed', async () => {
+    const g = await seedFlat();
+    const { createPreset } = await import('../src/features/presets');
+    const presetId = await createPreset(g.who, {
+      name: 'Halves',
+      split: {
+        method: 'weight',
+        inputs: {
+          participants: [
+            { member_id: g.ids.Ana as never, thousandths: 1000 },
+            { member_id: g.ids.Ben as never, thousandths: 1000 },
+          ],
+        },
+      },
+    });
+    const id = await saveBill(g, { preset_id: presetId as never, split: null });
+    renderAt(`/more/recurring/${id}`);
+    expect(await screen.findByText(f.presetNote('Halves'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: en.sheets.split.more('Ana') }));
+    expect(screen.queryByText(f.presetNote('Halves'))).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: f.save }));
+    expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
+    expect((await outboxEvents()).at(-1)?.payload).toMatchObject({
+      preset_id: null,
+      split: { method: 'weight' },
+    });
   });
 
   it('edits a bill and sends recurring.updated', async () => {
@@ -333,7 +382,7 @@ describe('recurring bill form', () => {
     expect(screen.getByLabelText(en.common.amount)).toHaveValue('900.00');
     await userEvent.clear(title);
     await userEvent.type(title, 'Rent and bills');
-    await userEvent.click(screen.getByRole('radio', { name: f.frequencies.yearly }));
+    await userEvent.click(screen.getByRole('tab', { name: f.frequencies.yearly }));
     await userEvent.click(screen.getByRole('button', { name: f.save }));
     expect(await screen.findByText(r.saved('Rent and bills'))).toBeVisible();
     const events = await outboxEvents();

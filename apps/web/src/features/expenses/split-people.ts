@@ -32,6 +32,20 @@ export function byOftenSplit(
     .map((x) => x.id);
 }
 
+/** The members not in the split yet, most often split with first: the "Add a member" chips. */
+export function addableMembers<T extends { id: string }>(
+  members: readonly T[],
+  included: readonly string[],
+  counts: ReadonlyMap<string, number>,
+): T[] {
+  const out = members.filter((m) => !included.includes(m.id));
+  const order = byOftenSplit(
+    out.map((m) => m.id),
+    counts,
+  );
+  return order.flatMap((id) => out.filter((m) => m.id === id));
+}
+
 /** Why a member is not in the group on `date`: the day they left before it, or null. */
 export function leftBefore(
   state: Pick<ProjectionState, 'members'>,

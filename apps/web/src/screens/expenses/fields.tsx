@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { Row } from '../../components/Card';
 import { cleanAmountText } from '../../features/expenses/money-input';
 import '../../styles/money-hero.css';
 
@@ -168,6 +169,36 @@ export function Switch({ label, checked, onChange, hint, hintWhen }: SwitchProps
         </p>
       ) : null}
     </div>
+  );
+}
+
+interface SwitchRowProps {
+  id: string;
+  label: string;
+  /** The short muted line under the label. */
+  sub: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+/** A card row with a switch on the right (Pro-rata in the Repeats card). */
+export function SwitchRow({ id, label, sub, checked, onChange }: SwitchRowProps) {
+  return (
+    <Row label={<label htmlFor={id}>{label}</label>} sub={sub}>
+      <span className="switch switch--row">
+        <input
+          id={id}
+          className="switch__input"
+          type="checkbox"
+          role="switch"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <label className="switch__label" htmlFor={id}>
+          <span className="switch__track" aria-hidden="true" />
+        </label>
+      </span>
+    </Row>
   );
 }
 

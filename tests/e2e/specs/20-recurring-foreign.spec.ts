@@ -2,6 +2,7 @@ import {
   expectBalances,
   londonToday,
   openTab,
+  pickFormDate,
   readBalances,
   serverLog,
   startFlat,
@@ -30,7 +31,7 @@ test('a EUR recurring bill in a GBP group posts at the rate of its run date, and
   // Phone A sets up a monthly EUR bill. The form has a currency picker and no rate section.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Recurring bills' }).click();
-  await a.page.getByRole('link', { name: 'New recurring bill' }).click();
+  await a.page.getByRole('button', { name: 'New recurring bill' }).click();
   await a.page.getByRole('button', { name: /^Currency: / }).click();
   await a.page.getByRole('combobox', { name: 'Search currencies' }).fill('EUR');
   await a.page.getByRole('option', { name: /EUR,/ }).click();
@@ -42,7 +43,7 @@ test('a EUR recurring bill in a GBP group posts at the rate of its run date, and
   await expect(a.page.getByRole('button', { name: 'Enter my own rate' })).toHaveCount(0);
   await a.page.getByLabel('Amount', { exact: true }).fill('40.00');
   await a.page.getByLabel('Description').fill('Gym');
-  await a.page.getByLabel('First date').fill(today);
+  await pickFormDate(a.page, today, 'First date');
   await a.page.getByRole('button', { name: 'Save recurring bill' }).click();
   await expect(a.page.getByText('The recurring bill Gym was saved.')).toBeVisible();
   await expect(a.page.getByText('€40.00')).toBeVisible();

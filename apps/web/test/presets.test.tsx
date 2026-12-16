@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MAX_PRESET_NAME_LENGTH } from '@balance/schema';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { createPreset, deletePreset } from '../src/features/presets';
@@ -70,11 +71,12 @@ async function chloeLeaves(g: Awaited<ReturnType<typeof seedFlat>>) {
 const setDate = pickFormDate;
 
 describe('preset screens', () => {
-  it('shows the empty state with a link to the expense form', async () => {
+  it('shows the Presets card with New preset as a row and the hint', async () => {
     await seedFlat();
-    renderAt('/more/presets');
-    expect(await screen.findByText(p.empty)).toBeVisible();
-    expect(screen.getByRole('link', { name: p.emptyAction })).toHaveAttribute('href', '/group/add');
+    const router = renderAt('/more/presets');
+    expect(await screen.findByText(p.hint)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: en.common.newPreset }));
+    expect(router.state.location.pathname).toBe('/more/presets/new');
   });
 
   it('is linked from More', async () => {
@@ -95,7 +97,7 @@ describe('preset screens', () => {
 
     renderAt('/more/presets');
     const list = await screen.findByRole('list', { name: p.listLabel });
-    const rows = within(list).getAllByRole('listitem');
+    const rows = within(list).getAllByRole('link');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent('Rent');
     expect(rows[0]).toHaveTextContent('Ana 50%, Ben 30%, Chloe 20%');
@@ -107,7 +109,7 @@ describe('preset screens', () => {
     await userEvent.type(await screen.findByLabelText(en.common.name), 'Nights');
     // Presets hold shares only: no choice of method.
     expect(screen.queryByRole('radio', { name: p.methodPercent })).not.toBeInTheDocument();
-    const ana = screen.getByLabelText(p.form.weightLabel('Ana'));
+    const ana = screen.getByLabelText(e.split.weightLabel('Ana'));
     expect(ana).toHaveValue('1');
     await userEvent.clear(ana);
     await userEvent.type(ana, '3');
@@ -120,21 +122,46 @@ describe('preset screens', () => {
     });
   });
 
+  it('saves Equal as one share each, for the members in the split', async () => {
+    await seedFlat();
+    renderAt('/more/presets/new');
+    await userEvent.type(await screen.findByLabelText(en.common.name), 'Even');
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.equal }));
+    await userEvent.click(screen.getByRole('button', { name: en.sheets.split.remove('Chloe') }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.savePreset }));
+    expect(await screen.findByText(p.saved('Even'))).toBeVisible();
+    const [event] = await outboxEvents();
+    const participants = (event?.payload as { split: { inputs: { participants: unknown[] } } })
+      .split.inputs.participants;
+    expect(participants).toHaveLength(2);
+    expect(participants[0]).toMatchObject({ thousandths: 1000 });
+  });
+
+  it('asks for a name before it saves', async () => {
+    await seedFlat();
+    renderAt('/more/presets/new');
+    await userEvent.click(await screen.findByRole('button', { name: en.common.savePreset }));
+    expect(screen.getByText(p.form.errorName(MAX_PRESET_NAME_LENGTH))).toBeVisible();
+    expect(screen.getByText(p.form.fixErrors)).toBeVisible();
+    expect(screen.getByLabelText(en.common.name)).toHaveFocus();
+    expect(await outboxEvents()).toHaveLength(0);
+  });
+
   it('opens a percent preset as Shares and keeps it percent until the shares change', async () => {
     const g = await seedFlat();
     await savePercentPreset(g, 'Rent');
     renderAt('/more/presets');
     await userEvent.click(await screen.findByRole('link', { name: p.edit('Rent') }));
-    const ana = await screen.findByLabelText(p.form.weightLabel('Ana'));
+    const ana = await screen.findByLabelText(e.split.weightLabel('Ana'));
     expect(ana).toHaveValue('50');
-    expect(screen.getByLabelText(p.form.weightLabel('Ben'))).toHaveValue('30');
+    expect(screen.getByLabelText(e.split.weightLabel('Ben'))).toHaveValue('30');
     await userEvent.click(screen.getByRole('button', { name: en.common.savePreset }));
     expect(await screen.findByText(p.saved('Rent'))).toBeVisible();
     let events = await outboxEvents();
     expect(events[1]).toMatchObject({ payload: { split: { method: 'percent' } } });
 
     await userEvent.click(await screen.findByRole('link', { name: p.edit('Rent') }));
-    const again = await screen.findByLabelText(p.form.weightLabel('Ana'));
+    const again = await screen.findByLabelText(e.split.weightLabel('Ana'));
     await userEvent.clear(again);
     await userEvent.type(again, '60');
     await userEvent.click(screen.getByRole('button', { name: en.common.savePreset }));
@@ -170,9 +197,13 @@ describe('preset screens', () => {
 
     await userEvent.click(screen.getByRole('link', { name: p.edit('Rent now') }));
     await userEvent.click(await screen.findByRole('button', { name: p.remove('Rent now') }));
-    expect(screen.getByText(p.confirmDelete('Rent now'))).toBeVisible();
+    const sheet = screen.getByRole('alertdialog', { name: p.confirmTitle });
+    expect(sheet).toHaveTextContent(p.confirmBody);
+    await userEvent.click(within(sheet).getByRole('button', { name: en.common.keepIt }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: p.remove('Rent now') }));
     await userEvent.click(screen.getByRole('button', { name: p.confirmYes }));
-    expect(await screen.findByText(p.empty)).toBeVisible();
+    expect(await screen.findByText(p.deleted('Rent now'))).toBeVisible();
     expect((await outboxEvents())[2]).toMatchObject({ type: 'preset.deleted' });
   });
 });

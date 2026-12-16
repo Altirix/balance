@@ -44,6 +44,8 @@ interface PayersCardProps {
   tones: ReadonlyMap<string, number>;
   /** The card title. Default: "Paid by"; a refund says who gets the money back. */
   label?: string;
+  /** One payer only, picked in the row (a recurring bill stores one payer): no "Add a payer". */
+  single?: boolean;
 }
 
 /**
@@ -94,7 +96,7 @@ export function PayersCard(props: PayersCardProps) {
         <PaidProblem {...props} evaluation={evaluation} ids={ids} nameOf={nameOf} />
       ) : null}
       <AddPayers
-        candidates={candidates}
+        candidates={props.single === true ? [] : candidates}
         everyone={members.length}
         tones={props.tones}
         onAdd={add}
