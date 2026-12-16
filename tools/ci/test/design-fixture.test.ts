@@ -37,10 +37,14 @@ describe('design fixture receipts', () => {
       const rows = joinedRows(receipt.photos);
       const total = rows.filter(([label]) => label === 'TOTAL');
       expect(total, 'one TOTAL line').toHaveLength(1);
-      const sum = rows
-        .filter(([label]) => label !== 'TOTAL')
-        .reduce((all, [, price]) => all + (pence(price) ?? 0), 0);
+      // A Subtotal line restates the items: it is checked, not added.
+      const lines = rows.filter(([label]) => label !== 'TOTAL' && label !== 'Subtotal');
+      const sum = lines.reduce((all, [, price]) => all + (pence(price) ?? 0), 0);
       expect(sum).toBe(pence(total[0]?.[1] ?? ''));
+      const subtotal = rows.find(([label]) => label === 'Subtotal')?.[1];
+      const items = lines.filter(([label]) => label !== 'Tax');
+      const itemSum = items.reduce((all, [, price]) => all + (pence(price) ?? 0), 0);
+      expect(subtotal === undefined ? itemSum : pence(subtotal)).toBe(itemSum);
     });
   }
 });

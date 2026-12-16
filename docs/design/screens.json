@@ -2217,7 +2217,15 @@
       "boards": {
         "light": "DeletedItem",
         "dark": "DeletedItemDark"
-      }
+      },
+      "elements": [
+        { "text": "This item was deleted. You see its last content. You cannot change it here." },
+        {
+          "role": "button",
+          "name": "/Restore/",
+          "drift": "The app's deleted view is plain text so far: no Restore button, no cards, \"Today 18:30\"."
+        }
+      ]
     },
     {
       "id": "members",

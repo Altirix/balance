@@ -680,8 +680,8 @@ const REACH: Record<string, Reach> = {
     await openExpense(page, title);
     await page.getByRole('button', { name: 'Delete expense' }).click();
     await page.getByRole('button', { name: 'Yes, delete it' }).click();
-    // The delete steps back from the expense by itself: a goto before it lands is aborted.
-    await expect(page.getByRole('button', { name: 'Delete expense' })).toHaveCount(0);
+    // The app leaves the deleted expense by itself: going to a tab before then is aborted.
+    await page.waitForURL((url) => !/^\/expenses\/[^/]+$/.test(url.pathname));
     await tab(page, 'Activity');
     // Every row of the expense links to its deleted page once it is gone.
     await page
