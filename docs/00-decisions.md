@@ -1,0 +1,146 @@
+# 00 Decisions
+
+This file is the source of truth. All other documents obey it.
+
+## 1. Document rules
+
+| Rule | Value |
+|---|---|
+| Language | Simplified English, loosely ASD-STE100 |
+| Sentence length | 20 words maximum |
+| Voice | Active. One instruction for each sentence. |
+| Terms | Use only the glossary terms. One word, one meaning. |
+| Visual share | About 80% diagrams, tables, images. About 20% prose. |
+| Diagrams | Mermaid in Markdown. SVG files in `docs/img/`. |
+| Punctuation | No em dashes. |
+
+## 2. Glossary
+
+| Term | Meaning |
+|---|---|
+| Group | A set of members who share expenses. |
+| Group link | The secret URL that gives access to one group. |
+| Member | A named person in a group. Not an account. |
+| Device | One browser installation. It has a random device ID. |
+| Expense | A cost that one or more members paid. |
+| Payer | A member who paid for an expense. |
+| Participant | A member who has a share of an expense. |
+| Share | The part of an expense that one member owes. |
+| Split method | The rule that makes shares: equal, exact, percent, weight, item. |
+| Preset | A saved split for a group. |
+| Recurring bill | A schedule that posts expenses automatically. |
+| Balance | What a member is owed (+) or owes (-) in the base currency. |
+| Transfer | A suggested payment from the simplification. |
+| Settlement | A recorded payment between two members. Can be partial. |
+| Base currency | The one currency in which a group shows balances. |
+| Rate | The exchange rate from an expense currency to the base currency. |
+| Active period | The dates between a member's join date and leave date, inclusive. |
+| Event | An immutable record of one change. |
+| Rollback | A new event that restores an earlier state. |
+
+## 3. Feature IDs
+
+| ID | Feature | Phase |
+|---|---|---|
+| F01 | Group link, no accounts | M1 |
+| F02 | Debt simplification | M1 |
+| F03 | Flexible splits (equal, exact, percent, weight, item) | M1 |
+| F04 | Multi-currency with automatic rates | M3 |
+| F05 | Recurring bills | M2 |
+| F06 | Dynamic roster (join and leave dates) | M2 |
+| F07 | Presets (default splits) | M2 |
+| F08 | Activity log and rollback | M1 log, M2 rollback |
+| F09 | Receipt and photo attachments | M3 |
+| F10 | Offline and PWA | M1 shell, M3 full sync |
+| F11 | Payment deep links | M4 |
+| F12 | Partial settlements | M1 |
+| F13 | Export (CSV, PDF, JSON) and Splitwise import | M4 |
+| F14 | AI receipt scan | M5 |
+| F15 | Category and spending summaries | M2 |
+| F16 | Privacy and ad-free guarantee | M1, then always |
+
+## 4. Phases
+
+| Phase | Name | Result |
+|---|---|---|
+| M0 | Foundation | Repository, core package, event log, CI |
+| M1 | Core | Share a link, add expenses, see transfers, settle |
+| M2 | Household | Roster, presets, recurring bills, rollback, summaries |
+| M3 | Travel | Currencies, full offline sync, attachments |
+| M4 | Switch and settle | Payment links, export, Splitwise import |
+| M5 | Smart | AI receipt scan with tap-to-claim |
+
+## 5. Architecture decisions
+
+| # | Topic | Decision | Reason |
+|---|---|---|---|
+| D01 | Access | The group link holds a 128-bit random token. The server stores only its hash. The token sits in the URL fragment. | No accounts. The link is the key. A fragment stays out of server logs. |
+| D02 | Identity | On first open, the user selects a member ("Who are you?"). The device keeps the selection. | Zero friction. The log records member and device. |
+| D03 | Optional guard | A group can set a PIN. A read-only link is a later option. | Protection if a link leaks. |
+| D04 | State model | Event log. Each change is an immutable event. Current state is a projection. | One model gives audit log, rollback, and offline sync. |
+| D05 | Rollback | A rollback is a new event. No event is deleted. | History stays complete. |
+| D06 | Sync | The client makes events with UUIDv7 IDs. Push is idempotent. The server assigns a sequence number. | Safe retry after lost signal. |
+| D07 | Conflicts | Last writer wins for each entity. The server sequence number sets the order. The log keeps both versions. The UI shows a conflict notice. | Simple. No silent data loss. |
+| D08 | Live update | Server-Sent Events for each group. | Simple. Works through proxies. |
+| D09 | Money | Integer minor units and an ISO 4217 code. No floating point. | Exact sums. |
+| D10 | Rounding | Largest remainder method. Shares always sum to the expense total. Ties go to the lowest member ID. | No lost pennies. |
+| D11 | Currency | Each expense keeps original amount, currency, rate, and base amount. The rate locks on the expense date. A user can override it. | History does not change when rates change. |
+| D12 | Rates | Provider adapter. Default: Frankfurter (ECB daily). Second provider for other currencies. Manual rate always possible. On a day with no published rate, use the last earlier rate. | Free. No key. No tracking. |
+| D13 | Offline rates | Offline, the client uses the last cached rate and marks it provisional. Sync replaces it. Sync never replaces a manual rate. | Travel use. |
+| D14 | Roster | A member has active periods (join date, leave date). A member is never deleted. | History stays correct. |
+| D15 | Default participants | For an expense on date D, the default participants are the members active on D. | Join and leave dates work automatically. |
+| D16 | Simplification | Net balances first. Exact minimum transfers with subset dynamic programming up to 20 members. Greedy above that. | The exact problem is NP-hard. Groups are small. |
+| D17 | Where logic runs | Split, balance, and simplification logic is one pure TypeScript package. Client and server share it. | Works offline. One implementation. |
+| D18 | Recurring bills | A server worker posts expenses as events from author "system". Frequencies: weekly, monthly, yearly. Day 31 clamps to month end. The worker catches up missed runs. Each run date derives from the start date. A bill posts one time for each period. | Bills post without a device online. |
+| D19 | Attachments | The client resizes images to 1600 px WebP and removes EXIF data. Object storage keeps the files. | Small uploads. No location leak. |
+| D20 | Receipt scan | The server sends the image to a local vision model on the operator's GPU. The image never leaves the operator's hardware. The model returns items, tax, tip, total. The user reviews before save. | Privacy. No cost for each scan. No external provider. |
+| D21 | Item assignment | The user selects items from the receipt and assigns each item to one or more members. Any member can assign items for any member. Tax, tip, and discounts are distributed in proportion to assigned items. Each item needs a member before save. | Standard fair rule. One person can split a full receipt. |
+| D22 | Payment links | A member can store payment handles. The app builds a link with the amount. After the tap, the app asks "Mark as paid?". | One tap. Settlement amount stays editable. |
+| D23 | Summaries | Fixed category list plus custom categories. Charts compute on the client. | Works offline. No server analytics. |
+| D24 | Privacy | No accounts, no email, no analytics, no third-party scripts, no ads. | F16. |
+| D25 | Abuse control | Rate limits and a storage quota for each group. | No accounts to ban. |
+| D26 | Link rotation | A member can rotate the group link. The old token stops at once. | Recovery after a link leak. |
+| D28 | Time zone | Each group has one time zone. All dates use it. | Join dates and bill dates need one calendar. |
+| D29 | Author | An event author is a member or "system". | Recurring bills have no member author. |
+| D30 | Import rollback | A rollback of an import archives the imported members. It does not delete them. | D14 stays true. |
+| D27 | Group delete | A member can delete the group and all its data. The app asks for confirmation. | The user controls the data. |
+
+## 6. Recommended stack
+
+| Layer | Choice |
+|---|---|
+| Repository | pnpm workspace monorepo, TypeScript |
+| `packages/core` | Pure domain logic: splits, balances, simplification, rates, roster |
+| `packages/schema` | Zod schemas for events and API |
+| `apps/web` | React, Vite, vite-plugin-pwa (Workbox), Dexie (IndexedDB) |
+| `apps/api` | Hono on Node.js, Drizzle ORM |
+| `apps/worker` | Recurring bill scheduler, rate fetcher |
+| Scan runtime | Local vision model server on a GPU (Ollama). Optional service. |
+| Database | PostgreSQL |
+| Files | S3-compatible object storage (MinIO for self-host) |
+| Deploy | Docker Compose. Each config in its own file. |
+| Test | Vitest, fast-check (property tests for money), Playwright |
+
+## 7. Closed and open decisions
+
+| # | Question | Status | Decision |
+|---|---|---|---|
+| O1 | Licence | Closed | PolyForm Noncommercial 1.0.0, self-hostable |
+| O2 | Funding without ads or paywalls | Closed | Donations. The local scan has no cost for each scan. A quota protects GPU time. |
+| O3 | Inactive group retention | Closed | Delete after 24 months with a warning banner |
+| O4 | End-to-end encryption | Closed | Not in v1. It blocks server recurring bills and scan. |
+| O5 | Second rate provider | Open | Select in M3 |
+| O6 | Frontend framework | Closed | React |
+| O7 | Base currency change after group creation | Closed | Not in v1 |
+| O8 | Receipt images go to an external vision model provider | Closed | No. The scan uses a local GPU (D20). |
+| O10 | Local vision model and runtime | Open | Ollama with an OpenAI-compatible API. Model set in `config/scan.env`. Select the model in M5 by a test on real receipts. |
+| O9 | Log snapshots for fast first load of large groups | Closed | Add when a group passes 5,000 events |
+
+## 8. Agent model rule for work units
+
+| Model | Use for | Examples |
+|---|---|---|
+| Fable | Orchestration, decisions, final review | Plans, merges, conflict resolution between units |
+| Opus | Work where an error costs money or data | `packages/core` algorithms, sync and conflict logic, security review, data migrations |
+| Sonnet | Standard feature work | UI screens, API endpoints, importers, exporters, tests |
+| Haiku | Mechanical work | Scaffolding, config files, fixtures, category lists, diagram lint, text checks |
