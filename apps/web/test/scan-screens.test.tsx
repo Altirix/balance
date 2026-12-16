@@ -545,8 +545,13 @@ describe('the review screen', () => {
     await user.type(screen.getByLabelText(r.description), 'Deliveroo');
     expect(screen.getByRole('button', { name: 'Category: Eating out, change' })).toBeVisible();
     expect(screen.getByText(pk.suggested)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Category: Eating out, change' }),
+    ).toHaveAccessibleDescription(pk.suggested);
     await user.click(screen.getByRole('button', { name: 'Category: Eating out, change' }));
-    await user.click(screen.getByRole('radio', { name: 'Food' }));
+    await user.click(screen.getByRole('option', { name: 'Food' }));
+    expect(screen.queryByRole('dialog', { name: r.category })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Category: Food, change' })).toBeVisible();
     expect(screen.queryByText(pk.suggested)).toBeNull();
     await user.clear(screen.getByLabelText(r.description));
     await user.type(screen.getByLabelText(r.description), 'Petrol');

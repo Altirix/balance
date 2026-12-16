@@ -87,7 +87,7 @@ To add an expense:
 1. Tap **"Add expense"** on the Balances tab or the Expenses tab.
 2. Enter the **Amount**. Use a dot or a comma for decimals.
 3. Enter a **Description**, for example "Groceries".
-4. Check **Paid by**, **Date**, and **Category**. The app picks a category from the description and marks it **Suggested**. Tap another one to change it.
+4. Check **Paid by**, **Date**, and **Category**. The app picks a category from the description and marks it **Suggested**. To change it, tap **Category** and pick another one from the list.
 5. Tap **"Save expense"**.
 
 By default, everyone who is a member on that date shares the cost equally. To change that, see [Choose how to split](#3-choose-how-to-split).
