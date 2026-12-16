@@ -683,7 +683,10 @@ const REACH: Record<string, Reach> = {
     await expect(page.getByRole('button', { name: 'Delete expense' })).toHaveCount(0);
     await tab(page, 'Activity');
     // Every row of the expense links to its deleted page once it is gone.
-    await page.getByRole('link', { name: `View deleted ${title}` }).first().click();
+    await page
+      .getByRole('link', { name: `View deleted ${title}` })
+      .first()
+      .click();
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
   'landing-returning-closed': async (page) => {
