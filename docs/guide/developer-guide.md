@@ -466,6 +466,8 @@ The release notes are `docs/releases/<version>.md`, then the list of pull reques
 
 After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
 
+After the release, the `screenshots` job takes the README and user guide screenshots again from `main`. When a picture changed, it opens a pull request named "Screenshots after the vX release". This needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
+
 When a check fails, no release is made. Fix it on `main`, then push a new tag with the next patch version. Do not move a pushed tag.
 
 To run every check with no release, open Actions, then Release, then Run workflow, on any branch. The reports and the built files are artifacts of the run.
