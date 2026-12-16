@@ -5,11 +5,12 @@ import { ocrAssets } from './ocr-assets.ts';
 import { pdfAssets } from './pdf-assets.ts';
 import { pwaOptions } from './pwa.config.ts';
 
-// `@balance/core` is a pure library (no registration at import time) but does not declare
-// `sideEffects: false`, so unused modules such as the import and receipt readers would stay in
-// the bundle. Say so here; this is the config, not the packages.
+// `@balance/core` and `@balance/receipt-reader` are pure libraries (no registration at import
+// time) but do not declare `sideEffects: false`, so unused modules such as the import and receipt
+// readers would stay in the bundle. Say so here; this is the config, not the packages.
 const treeshake = {
-  moduleSideEffects: (id: string) => !/[\\/]packages[\\/]core[\\/]src[\\/]/.test(id),
+  moduleSideEffects: (id: string) =>
+    !/[\\/]packages[\\/](core|receipt-reader)[\\/]src[\\/]/.test(id),
 };
 
 export default defineConfig({

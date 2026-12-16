@@ -1,4 +1,4 @@
-import { blankStrips, digitalGrey, looksDigital, type TallStrip } from '@balance/core';
+import { blankStrips, digitalGrey, looksDigital, type TallStrip } from '@balance/receipt-reader';
 import { TALL_MAX_STRIPS, TALL_PICTURE_ASPECT, TALL_STRIP_ASPECT } from './constants';
 
 /*

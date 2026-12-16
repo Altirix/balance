@@ -12,7 +12,7 @@ import {
   type PdfPageFacts,
   type PdfTextItem,
   type TallStrip,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import type { ScanFailure } from '../failure';
 import type { ReviewPieces } from '../review';
 import type { PreparedPhoto } from '../stitch/read-page';

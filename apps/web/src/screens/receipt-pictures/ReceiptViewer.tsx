@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useModal } from '../../components/useModal';
-import type { StripPlacement } from '@balance/core';
+import type { StripPlacement } from '@balance/receipt-reader';
 import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
 import {

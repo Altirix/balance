@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
-import { viewportMatrix, type PdfPagePicture, type PdfTextItem } from '@balance/core';
+import { viewportMatrix, type PdfPagePicture, type PdfTextItem } from '@balance/receipt-reader';
 import { describe, expect, it } from 'vitest';
 import { pdfFileLeftOut, pdfSourceFiles } from '../pdf-assets';
 import { pwaOptions } from '../pwa.config';

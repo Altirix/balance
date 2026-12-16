@@ -1,4 +1,4 @@
-import { PADDLE_READING } from '@balance/core';
+import { PADDLE_READING } from '@balance/receipt-reader';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OcrEngine } from '../src/features/scan/ocr/device';
 import { OcrError } from '../src/features/scan/ocr/device';

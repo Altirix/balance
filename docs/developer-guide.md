@@ -64,9 +64,10 @@ The repository is a pnpm workspace.
 |---|---|
 | `packages/schema` | Zod schemas of events and requests, limits, IDs |
 | `packages/core` | Pure money and event logic: splits, balances, simplification, currency, recurring rules, import |
+| `packages/receipt-reader` | Pure receipt reading: camera guidance, OCR post-processing, layout reader, compare of two readings. Builds on core; core never imports it |
 | `apps/api` | HTTP API, event store, operator tool (`src/admin/cli.ts`) |
 | `apps/worker` | Tick loop: recurring bills, exchange rates, file clean up, retention |
-| `apps/web` | The web app (PWA): screens, local store, sync engine, receipt reader |
+| `apps/web` | The web app (PWA): screens, local store, sync engine, OCR worker |
 | `tests/e2e` | Playwright tests that drive two browser phones |
 | `tests/eval` | Scan model evaluation for operators. Not part of the test run. |
 | `tests/fixtures` | Sample Splitwise and Settle Up files, sample receipts |

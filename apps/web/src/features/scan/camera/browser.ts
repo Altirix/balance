@@ -1,4 +1,4 @@
-import type { RgbaFrame } from '@balance/core';
+import type { RgbaFrame } from '@balance/receipt-reader';
 import {
   CAMERA_IDEAL_HEIGHT,
   CAMERA_IDEAL_WIDTH,

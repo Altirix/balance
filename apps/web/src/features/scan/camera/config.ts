@@ -1,6 +1,6 @@
 /*
  * Settings of the guided receipt camera in the app: the camera stream and the pictures it makes.
- * The thresholds of the guidance itself are in core (`packages/core/src/receipt/capture/config.ts`).
+ * The thresholds of the guidance itself are in the receipt reader (`packages/receipt-reader/src/capture/config.ts`).
  * None of these was tried on a real phone.
  */
 

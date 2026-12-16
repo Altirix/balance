@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ItemPosition } from '@balance/core';
+import type { ItemPosition } from '@balance/receipt-reader';
 import { ExpenseCreatedPayload, MAX_RECEIPT_PICTURES } from '@balance/schema';
 import { getDb } from '../src/db/schema';
 import { attachRows, lineEdited, startSession, type Reading } from '../src/features/scan/compare';

@@ -8,7 +8,7 @@ import {
   type PagePoint,
   type StripCut,
   type StripPlacement,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import {
   MAX_RECEIPT_PICTURE_TOP,
   MAX_RECEIPT_PICTURES,

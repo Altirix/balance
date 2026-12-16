@@ -27,7 +27,7 @@ import {
   type SweepPace,
   type SweepState,
   type TravelMatch,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CAPTURE_VIBRATE_MS,

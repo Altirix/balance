@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { CompareSide } from '@balance/core';
+import type { CompareSide } from '@balance/receipt-reader';
 import { t } from '../../i18n';
 import type { ReviewMarks } from '../../features/scan/compare';
 import { TotalsTable } from './CompareParts';

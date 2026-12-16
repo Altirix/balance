@@ -1,8 +1,8 @@
+import { outlierItemIndexes } from '@balance/core';
 import {
   EMPTY_TOTALS,
   layoutScanDraft,
   mergeReceiptPages,
-  outlierItemIndexes,
   readReceiptLayout,
   stackReceiptPages,
   stackStrips,
@@ -15,7 +15,7 @@ import {
   type PagePoint,
   type ReceiptLayoutPage,
   type StripPlacement,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
 import type { ScanFailure } from '../failure';
 import { ocrOfPhotos, type ScanOcr } from '../ocr-lines';

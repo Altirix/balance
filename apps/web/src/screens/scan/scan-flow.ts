@@ -11,7 +11,7 @@ import { readingsOf } from '../../features/scan/results';
 import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
 import { sentImages, type ScanLimits } from '../../features/scan/run';
 import type { ReviewState } from '../../features/scan/review';
-import type { ItemPosition, StripPlacement } from '@balance/core';
+import type { ItemPosition, StripPlacement } from '@balance/receipt-reader';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
 import type { PeekTarget } from '../receipt-pictures/LinePeek';
 import type { SavePictures } from '../../features/scan/save';

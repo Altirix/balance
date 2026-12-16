@@ -11,7 +11,7 @@ import {
   type MergeChoices,
   type ItemPosition,
   type RowChoice,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
 import type { ScanOcr } from './ocr-lines';
 import type { DeviceReviewInfo, ScanPlaces } from './stitch/draft';

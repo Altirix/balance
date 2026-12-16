@@ -3,7 +3,7 @@
  * item data and the totals block, see packages/core/test/receipt/fixtures). Pure: the script in
  * receipt-photos.ts does the OCR.
  */
-import type { LayoutCheck, LayoutLine, LayoutTotals } from '@balance/core';
+import type { LayoutCheck, LayoutLine, LayoutTotals } from '@balance/receipt-reader';
 
 /** Similarity of a read line and a truth line needed for a match. */
 export const TRUTH_MATCH_MIN = 2.5;

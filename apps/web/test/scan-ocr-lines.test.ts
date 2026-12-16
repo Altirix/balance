@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OcrPage } from '@balance/core';
+import type { OcrPage } from '@balance/receipt-reader';
 import { SCAN_OCR_MAX_LINES } from '@balance/schema';
 import { ocrOfPhotos, placesOfLines } from '../src/features/scan/ocr-lines';
 

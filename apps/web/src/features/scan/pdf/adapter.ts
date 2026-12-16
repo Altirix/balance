@@ -4,7 +4,7 @@ import {
   type PdfMatrix,
   type PdfPagePicture,
   type PdfTextItem,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import type { PdfDocument, PdfPageData } from './read';
 import type { RgbaPicture } from './tall';

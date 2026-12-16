@@ -1,4 +1,4 @@
-import type { CompareField, CompareTotalsField } from '@balance/core';
+import type { CompareField, CompareTotalsField } from '@balance/receipt-reader';
 import type { ScanDraft, ScanDraftItem } from '@balance/schema';
 import { formatAmount } from '../../features/expenses/format';
 import { t } from '../../i18n';

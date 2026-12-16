@@ -35,6 +35,24 @@ export default {
       },
     },
     {
+      name: 'core-never-imports-receipt-reader',
+      comment:
+        'The ledger never reads pixels or OCR text: the receipt reader builds on core, not the ' +
+        'other way round. (core-imports-only-schema covers it too; this names the boundary.)',
+      severity: 'error',
+      from: { path: pkg('packages/core') },
+      to: { path: pkg('packages/receipt-reader') },
+    },
+    {
+      name: 'receipt-reader-imports-only-core-and-schema',
+      severity: 'error',
+      from: { path: pkg('packages/receipt-reader') },
+      to: {
+        path: '^(apps|packages|tools)/',
+        pathNot: `${pkg('packages/receipt-reader')}|${pkg('packages/core')}|${pkg('packages/schema')}`,
+      },
+    },
+    {
       name: 'api-imports-only-core-and-schema',
       severity: 'error',
       from: { path: pkg('apps/api') },

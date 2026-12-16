@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@balance/api": "workspace:*",
-    "@balance/core": "workspace:*",
+    "@balance/receipt-reader": "workspace:*",
     "@balance/schema": "workspace:*",
     "zod": "^4.6.7"
   },

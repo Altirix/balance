@@ -3,7 +3,7 @@
  * A script for a developer, not part of the normal test run.
  *
  *   pnpm --filter @balance/eval single-photos -- --dir local-receipts/single \
- *     --truth ../../packages/core/test/receipt/fixtures/single-photos.truth.json [--dump out-folder]
+ *     --truth ../../packages/receipt-reader/test/fixtures/single-photos.truth.json [--dump out-folder]
  *
  * Each photo is decoded in headless Chromium, prepared as the app does (`PADDLE_READING`), read
  * by the PaddleOCR models of the app, then drafted by the reader. Each draft is compared with the
@@ -25,7 +25,7 @@ import {
   prepareReceiptReadings,
   toOcrPage,
   type GreyImage,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import {
   buildDraft,
   createAnthropicRuntime,

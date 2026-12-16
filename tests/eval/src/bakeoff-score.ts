@@ -6,7 +6,7 @@
  * from parser fit. `moneyFixes` counts the edits a member would make to the merged lines to get
  * the money right.
  */
-import type { LayoutLine, OcrPage } from '@balance/core';
+import type { LayoutLine, OcrPage } from '@balance/receipt-reader';
 import { nameKey, type TruthLine } from './receipt-truth';
 
 export interface RawQuality {

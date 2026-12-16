@@ -1,4 +1,4 @@
-import { key, nameRatio } from './text/similarity';
+import { key, nameRatio } from './names';
 
 /*
  * Lines that look like a second copy of an earlier stretch of the same receipt (04 Algorithms

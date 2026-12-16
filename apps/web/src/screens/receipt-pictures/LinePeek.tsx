@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
-import type { NormBox } from '@balance/core';
+import type { NormBox } from '@balance/receipt-reader';
 import { t } from '../../i18n';
 import { holdPicture, pictureBitmap, tokenOf } from '../../features/receipt-pictures/bitmap';
 import { releaseCanvas } from '../../features/scan/canvas';

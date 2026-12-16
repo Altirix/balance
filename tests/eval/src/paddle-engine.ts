@@ -2,7 +2,7 @@
  * A PaddleOCR style reader for the OCR bake-off: a DB text detector and a CTC recogniser, both
  * ONNX files from npm packages, run with ONNX Runtime (onnxruntime-node, native, or
  * onnxruntime-web, the WebAssembly build the app runs). The reading itself is the shared code
- * of core (`readOcrBoxes`, packages/core/src/receipt/ocr), the same as in the app's worker; this
+ * of the receipt reader (`readOcrBoxes`, packages/receipt-reader/src/ocr), the same as in the app's worker; this
  * file only loads the runtime and the model files.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ import {
   type OcrModelSession,
   type OcrPicture,
   type ReadBox,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 
 /** A model pair of the bake-off. */
 export interface ModelSpec {

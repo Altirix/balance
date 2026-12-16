@@ -7,7 +7,7 @@ import {
   type DraftChecks,
   type MergeChoices,
   type RowChoice,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import { PageHeader } from '../../components/PageHeader';
 import { chooseAll, mergedDraft, type CompareSession } from '../../features/scan/compare';
 import { formatAmount } from '../../features/expenses/format';

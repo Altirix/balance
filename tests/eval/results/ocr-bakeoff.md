@@ -3,7 +3,7 @@
 Date: 2026-12-05. One receipt: 7 photos of one long UK warehouse receipt, scored against
 `packages/core/test/receipt/fixtures/uk-warehouse.truth.json` (56 lines: 45 items and 11
 coupons). Script: `pnpm --filter @balance/eval ocr-bakeoff`. The pipeline is now in core
-(`packages/core/src/receipt/ocr/`, tests in `packages/core/test/receipt/ocr-reader.test.ts`),
+(`packages/receipt-reader/src/ocr/`, tests in `packages/receipt-reader/test/ocr-reader.test.ts`),
 shared by the app and this harness. Date of the sections "Shipped" and later: 2026-12-06.
 
 How to run, from 2026-12-07: `pnpm --filter @balance/eval ocr-bakeoff -- --runs "v4-en:soft;v4-en:straight1"`. Tesseract was removed from the harness on 2026-12-07 (D35); its rows below are history and cannot be run again.

@@ -90,13 +90,14 @@ The repository is a pnpm workspace: `packages/*`, `apps/*`, `tools/*`, `tests/*`
 |---|---|---|---|---|
 | `packages/schema` | `@balance/schema` | Zod schemas, limits, ids, fixed lists | `.` | `zod`, `uuidv7` |
 | `packages/core` | `@balance/core` | Pure money and event logic | `.` | `schema` |
+| `packages/receipt-reader` | `@balance/receipt-reader` | Pure receipt reading: camera guidance, OCR post-processing, layout reader, compare of two readings | `.` | `core`, `schema` |
 | `apps/api` | `@balance/api` | HTTP API and event store | `.` (tests, eval), `./store` | `core`, `schema` |
 | `apps/worker` | `@balance/worker` | Tick loop and jobs | `.` | `api/store`, `core`, `schema` |
-| `apps/web` | `@balance/web` | PWA, built by Vite | none | `core`, `schema` |
+| `apps/web` | `@balance/web` | PWA, built by Vite | none | `core`, `receipt-reader`, `schema` |
 | `tools/docs` | `@balance/tools-docs` | Docs linter `lint:docs`: Mermaid, em dashes, sentence length, release wording | none | none |
 | `tools/ci` | `@balance/tools-ci` | Request audit `audit:requests`, privacy guards, layering, deploy config tests | none | none |
 | `tests/e2e` | `@balance/e2e` | Playwright harness and specs | none | `api`, `core`, `schema`, PGlite (dev) |
-| `tests/eval` | `@balance/eval` | Scan model evaluation script for the operator (O10). Not part of the test run. | none | `api`, `schema` |
+| `tests/eval` | `@balance/eval` | Scan model evaluation script for the operator (O10). Not part of the test run. | none | `api`, `receipt-reader`, `schema` |
 | `tests/fixtures` | none | Sample files: `splitwise`, `settleup`, `receipts` | none | none |
 
 | Folder (not a package) | Content |
@@ -110,29 +111,35 @@ The repository is a pnpm workspace: `packages/*`, `apps/*`, `tools/*`, `tests/*`
 flowchart TB
   schema["packages/schema"]
   core["packages/core"]
+  reader["packages/receipt-reader"]
   api["apps/api"]
   worker["apps/worker"]
   web["apps/web"]
   e2e["tests/e2e"]
   evalpkg["tests/eval"]
   core --> schema
+  reader --> core
+  reader --> schema
   api --> core
   api --> schema
   web --> core
+  web --> reader
   web --> schema
   worker -->|"only @balance/api/store"| api
   worker --> core
   worker --> schema
   e2e -.->|"dev"| api
   evalpkg --> api
+  evalpkg --> reader
   evalpkg --> schema
 ```
 
 | Layering rule | Detail |
 |---|---|
 | `schema` imports no workspace package | It imports `zod` and `uuidv7` only. |
-| `core` imports `schema` only | No other workspace import. |
-| `core` is pure | No I/O, no clock, no random. Inputs give outputs. No `node:` import, no `Date.now`, no `Math.random`. |
+| `core` imports `schema` only | No other workspace import, so never the receipt reader. |
+| `receipt-reader` imports `core` and `schema` only | The ledger never reads pixels or OCR text. |
+| `core` and `receipt-reader` are pure | No I/O, no clock, no random. Inputs give outputs. No `node:` import, no `Date.now`, no `Math.random`. |
 | Apps do not import apps | One exception: `worker` imports `@balance/api/store`. That entry holds the database and append path, no HTTP code. |
 | `web` imports no app | It never imports `api` or `worker`. |
 | Tests may import more | Worker tests import `@balance/api`. The e2e harness imports two worker files by path: `apps/worker/src/index.ts` and `apps/worker/src/rates/index.ts`. |
@@ -140,9 +147,10 @@ flowchart TB
 | Enforcement | How |
 |---|---|
 | `package.json` dependencies | pnpm resolves only declared packages. An undeclared import fails. |
-| `eslint.config.js` | For each `src` folder: `no-restricted-imports` (workspace packages), `no-restricted-globals` and `no-restricted-syntax` (purity of `core`), and a local rule against relative imports across package roots. The two e2e harness paths are allowed by name. |
+| `eslint.config.js` | For each `src` folder: `no-restricted-imports` (workspace packages), `no-restricted-globals` and `no-restricted-syntax` (purity of `core` and `receipt-reader`), and a local rule against relative imports across package roots. The two e2e harness paths are allowed by name. |
 | `tools/ci/test/layering.test.ts` | Reads each `package.json` and asserts the allowed workspace graph. |
-| `tools/ci/test/lint-purity.test.ts` | Lints probe snippets as `core` files with the real config. Proves that the purity rules fire. |
+| `tools/ci/test/lint-purity.test.ts` | Lints probe snippets as `core` and `receipt-reader` files with the real config. Proves that the purity rules fire. |
+| `.dependency-cruiser.mjs` | Checks the resolved module graph: `core-never-imports-receipt-reader`, `receipt-reader-imports-only-core-and-schema`, and the other package rules. |
 | `tsconfig` | Each package extends `tsconfig.base.json`. No project references. |
 
 ## 3. packages/schema
@@ -175,7 +183,7 @@ Pure functions only. The client and the server share them.
 |---|---|---|
 | `money` | Integer minor units, currencies | `money`, `add`, `subtract`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
 | `split` | Shares for five methods | `computeShares`, `SPLIT_HANDLERS`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
-| `receipt` | Scan draft to item split expense, tap-to-assign, receipt text parser, tax codes and tax groups | `receiptDraftFromScan`, `parseReceiptText`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `itemsAssignedBodies`, `applyItemAssignments`, `scanTaxWarnings`, `inferTaxMode`, `inferTaxCodes`, `attachCoupon` |
+| `receipt` | Scan draft to item split expense, tap-to-assign, tax codes and tax groups, name likeness. Reading receipts is in `packages/receipt-reader`, which core never imports. | `receiptDraftFromScan`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `itemsAssignedBodies`, `applyItemAssignments`, `scanTaxWarnings`, `inferTaxMode`, `inferTaxCodes`, `attachCoupon` |
 | `refund` | Linked refunds of an expense (D39, I29): the link rules the fold checks, the refund state, and the refund plan | `planRefund`, `refundStatus`, `refundOriginal`, `liveRefunds`, `refundLinkViolations` |
 | `projection` | Fold of events into state, rollback plan, rate claims | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |
 | `balance` | Net balance per member | `computeBalances`, `applyTransfers`, `checkOverpayment` |
@@ -1284,7 +1292,7 @@ Everything after recognition depends only on `OcrPage`, so the parsers of core a
 
 The OCR page goes to the one receipt reader of core: `readReceiptLayout`, then `mergeReceiptPages` for photos or `stackReceiptPages` for pages, then `layoutScanDraft`. `parseReceiptText` runs the same steps for one page ([04 Algorithms](04-algorithms.md) section 3.10).
 
-The pure parts of the PaddleOCR reader are in core, in `packages/core/src/receipt/ocr/`. They are the detector post-processing, the strip cut, the CTC decoding and the row join. Spaces are put back from the gaps between characters. `readOcrBoxes` runs the two models through a small runtime interface. The app's worker and the eval harness use the same code.
+The pure parts of the PaddleOCR reader are in the receipt reader package, in `packages/receipt-reader/src/ocr/`. They are the detector post-processing, the strip cut, the CTC decoding and the row join. Spaces are put back from the gaps between characters. `readOcrBoxes` runs the two models through a small runtime interface. The app's worker and the eval harness use the same code.
 
 #### The plan of a device, and the preparation
 
@@ -1561,7 +1569,7 @@ flowchart TD
 
 | Part | Detail |
 |---|---|
-| Core | `packages/core/src/receipt/compare/`. Pure, integer money. `compareScanDrafts(a, b)` aligns the lines in receipt order and returns rows: `equal`, `different` (with the fields: name, price, quantity, tax code, coupon), `only_a`, `only_b`. Each row has a stable id such as `a3b4`, `a5`, `b7`. |
+| Receipt reader | `packages/receipt-reader/src/compare/`. Pure, integer money. `compareScanDrafts(a, b)` aligns the lines in receipt order and returns rows: `equal`, `different` (with the fields: name, price, quantity, tax code, coupon), `only_a`, `only_b`. Each row has a stable id such as `a3b4`, `a5`, `b7`. |
 | Alignment | A weighted longest common subsequence in `align.ts`. A pair scores from the price in minor units, the tax code, the coupon flag, and a name similarity that tolerates OCR noise. The name alone never makes a pair. Identical repeated lines pair in order. Order is never shuffled. |
 | Checks | `checkScanDraft` uses `receiptDraftFromScan`, `checkReceiptTotal`, and `scanTaxWarnings`: the lines against the printed total, each code against its tax group, and the item and coupon counts. The result says which draft balances (`a`, `b`, `both`, `neither`). |
 | Merge | `mergeScanDrafts(a, b, choices)` builds one draft from a choice for each row (a side, or `drop`) and one choice for the totals block and the tax table. It is checked with the `ScanDraft` schema and `receiptDraftFromScan` again. `takeAll('a' or 'b')` and `defaultChoices` make the usual choices. |
@@ -1734,7 +1742,7 @@ The first deploy checklist is in [deploy/README.md](../deploy/README.md).
 | UPI handle | Needs an event schema change |
 | Recurrence interval and count | In `core` only. Not in the event schema. |
 | Import batches in activity log and JSON export | Both still show raw batch events |
-| Receipt languages other than English | One table file per language in `packages/core/src/receipt/text` |
+| Receipt languages other than English | One table file per language in `packages/receipt-reader/src/text` |
 
 ## 17. Feature to component map
 

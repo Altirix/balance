@@ -5,7 +5,7 @@ import {
   toOcrPage,
   type OcrModelSession,
   type OcrPicture,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import { sha256Hex } from './assets';
 import type {
   PaddleErrorCode,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { shortNumber } from '@balance/core';
+import { shortNumber } from '@balance/receipt-reader';
 import { useObjectUrl } from '../../components/useObjectUrl';
 import type { CameraPiece } from '../../features/scan/camera/preview';
 import type {

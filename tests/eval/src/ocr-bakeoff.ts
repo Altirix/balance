@@ -49,7 +49,7 @@ import {
   type ReadBox,
   type ReceiptLayoutPage,
   type ReceiptReadingOptions,
-} from '@balance/core';
+} from '@balance/receipt-reader';
 import {
   MODELS,
   createReader,

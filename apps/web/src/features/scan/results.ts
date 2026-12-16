@@ -1,4 +1,4 @@
-import type { CompareSide } from '@balance/core';
+import type { CompareSide } from '@balance/receipt-reader';
 import { loadLastCurrency } from '../currency/last';
 import { selectableMembers } from '../expenses/members';
 import type { ExpenseScreenContext } from '../expenses/state';

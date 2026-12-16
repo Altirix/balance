@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import type { StripPlacement } from '@balance/core';
+import type { StripPlacement } from '@balance/receipt-reader';
 import {
   JOINED_WIDTH,
   joinedLayout,
