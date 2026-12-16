@@ -1,4 +1,4 @@
-// Mutation testing of the money logic in packages/core (docs/developer-guide.md, section 10.4).
+// Mutation testing of the money logic in packages/core (docs/guide/developer-guide.md, section 10.4).
 // Slow: the release workflow runs it in shards, one STRYKER_SHARD a job. Locally:
 //   STRYKER_SHARD=split-balance pnpm mutation
 // A pull request mutates only the lines it changes: STRYKER_MUTATE holds `file:from-to` ranges,
@@ -9,7 +9,10 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { URL } from 'node:url';
 
-/** Shard name to the source folders of packages/core that it mutates (stryker.shards.json). */
+/**
+ * Shard name to the modules of packages/core that it mutates (stryker.shards.json): a folder of
+ * `packages/core/src` or a single file there, named without `.ts`.
+ */
 const SHARDS = Object.fromEntries(
   Object.entries(
     JSON.parse(readFileSync(new URL('./stryker.shards.json', import.meta.url), 'utf8')),
@@ -21,8 +24,8 @@ const changed = (process.env.STRYKER_MUTATE ?? '').split('\n').filter((l) => l.t
 const shard = changed.length > 0 ? 'changed' : (process.env.STRYKER_SHARD ?? 'split-balance');
 /** Test runners at once. Unset or empty: Stryker's default, one per CPU core less one. */
 const concurrency = Number(process.env.STRYKER_CONCURRENCY) || undefined;
-const folders = SHARDS[shard];
-if (changed.length === 0 && folders === undefined) {
+const modules = SHARDS[shard];
+if (changed.length === 0 && modules === undefined) {
   throw new Error(`STRYKER_SHARD ${shard} is not one of: ${Object.keys(SHARDS).join(', ')}`);
 }
 
@@ -36,8 +39,10 @@ export default {
     changed.length > 0
       ? changed
       : [
-          // A brace list needs two names or more: `{projection}` would match that text, not the folder.
-          `packages/core/src/${folders.length > 1 ? `{${folders.join(',')}}` : folders[0]}/**/*.ts`,
+          ...modules.flatMap((name) => [
+            `packages/core/src/${name}.ts`,
+            `packages/core/src/${name}/**/*.ts`,
+          ]),
           '!**/index.ts',
           '!**/types.ts',
         ],

@@ -22,7 +22,7 @@ import {
 
 /*
  * The hosted Claude API as a scan provider (`SCAN_PROVIDER=anthropic`, D20). The photos leave the
- * operator's server and go to Anthropic (docs/06-privacy.md). The first entry of providers.ts.
+ * operator's server and go to Anthropic (claude/06-privacy.md). The first entry of providers.ts.
  */
 
 /** Default model. Operators change it with `SCAN_ANTHROPIC_MODEL`. */

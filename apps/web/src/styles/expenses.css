@@ -343,26 +343,8 @@ a.expense-row:hover {
   font-size: var(--text-2xs);
 }
 
-/* The waiting banner's arrow. */
-.expense-list__waiting .expense-row__mark {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--color-text-muted);
-}
-
-/* The expenses list: month groups with a sticky head, the waiting banner, search and filters. */
-.expense-list__waiting {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: var(--space-3) 0 0;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-note-bg);
-  font-size: var(--text-sm);
-}
+/* The expenses list: month groups with a sticky head, search and filters. Changes waiting to
+   send show only in the header's sync pill and as a mark on their rows (one notice, not two). */
 
 .expense-list__count {
   margin: var(--space-4) 0 0;
@@ -380,10 +362,6 @@ a.expense-row:hover {
 /* 16px under the header pill, as on the board: the page already starts 24px down. */
 .expense-search {
   margin-top: calc(var(--space-4) - var(--space-6));
-}
-
-.expense-list__waiting + .expense-search {
-  margin-top: var(--space-3);
 }
 
 .expense-search__field {
@@ -900,17 +878,14 @@ html:has(.app-shell--sheet .form-actions) {
   text-align: center;
 }
 
-/* A failed save or fields to fix, in place of the summary line: a red box above the action
-   (boards EditExpenseFixErrors, EditExpenseFailed, SettleUpFailed). */
+/* A failed save or fields to fix, in place of the summary line: the same centred line, in red
+   (boards EditExpenseFixErrors, EditExpenseFailed, SettleUpFailed; Shared parts, 16 Dec). */
 .form-actions__problem {
   margin: 0 0 var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-error-border);
-  border-radius: var(--radius-row);
-  background: var(--color-error-bg);
   color: var(--color-error);
-  font-size: var(--text-label);
-  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
 }
 
 /* A note at the top of a form, such as what refunds gave back (board EditExpenseRefunded). */

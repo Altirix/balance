@@ -84,7 +84,15 @@ describe('add expense form', () => {
     const field = screen.getByLabelText(en.common.description);
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field.getAttribute('aria-describedby')).toContain('expense-title-error');
-    expect(screen.getByText(e.form.errors.title)).toBeVisible();
+    // It asks in place: the placeholder is the ask, and the error stays for screen readers only.
+    expect(field).toHaveAttribute('placeholder', en.common.ask.description);
+    expect(field).toHaveClass('field-ask');
+    expect(screen.getByText(en.common.description)).not.toHaveClass('field-ask');
+    expect(screen.getByText(e.form.errors.title)).toHaveClass('sr-only');
+
+    // Once it has text, the placeholder is hidden, so an error shows as a line again.
+    await userEvent.type(field, 'x');
+    expect(field).not.toHaveClass('field-ask');
   });
 
   it('money input rejects bad input: letters, a minus sign, too many decimals', async () => {
@@ -479,9 +487,8 @@ describe('expenses list', () => {
     const row = await screen.findByRole('link', { name: /^Groceries, £\u202f48.00/ });
     expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
     expect(row).toHaveTextContent(`${e.list.severalPaid(['Ben'])} · ${e.list.rowShare('£ 16.00')}`);
-    // A waiting row has a mark and a name; one banner says it in words.
+    // A waiting row has a mark and a name; the count is the sync pill's alone.
     expect(row).toHaveAccessibleName(new RegExp(e.common.pendingBadge));
-    expect(screen.getByText(e.list.waiting(1))).toBeVisible();
     expect(screen.getByRole('link', { name: new RegExp(en.common.addExpense) })).toBeVisible();
   });
 });

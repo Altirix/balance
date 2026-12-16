@@ -1,6 +1,6 @@
 name: CodeQL
 
-# Security scanning of the TypeScript and JavaScript code (docs/developer-guide.md, 10.5).
+# Security scanning of the TypeScript and JavaScript code (docs/guide/developer-guide.md, 10.5).
 # Findings show under Security > Code scanning and on the pull request. GitHub-hosted runners
 # only: this is pull request work, and the repository is public.
 

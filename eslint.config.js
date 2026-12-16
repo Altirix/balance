@@ -8,7 +8,7 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import vitest from '@vitest/eslint-plugin';
 import reactHooks from 'eslint-plugin-react-hooks';
 
-// Layering rules (docs/02-architecture.md section 2).
+// Layering rules (claude/02-architecture.md section 2).
 // The allowed workspace dependency graph is also checked by tools/ci/test/layering.test.ts.
 //
 //   schema  imports no workspace package
@@ -290,7 +290,7 @@ export default tseslint.config(
     },
   },
 
-  // Code quality signals (docs/developer-guide.md, section 10). Hits that existed when a rule came
+  // Code quality signals (docs/guide/developer-guide.md, section 10). Hits that existed when a rule came
   // in are listed in eslint-suppressions.json: new code must pass. Fixing an old hit shrinks the
   // list (`pnpm lint:prune`). Never add to the list by hand.
   {

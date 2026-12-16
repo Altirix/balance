@@ -226,7 +226,6 @@ function CategoryDetail({
           {t.categories.addSub}
         </Link>
       </div>
-      <p className="cat-page__hint">{p.subsHint(name)}</p>
 
       {sheet ? (
         <BudgetSheet

@@ -4,8 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "playwright test",
-    "screenshots": "playwright test -c screenshots/playwright.config.ts"
+    "test": "playwright test"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

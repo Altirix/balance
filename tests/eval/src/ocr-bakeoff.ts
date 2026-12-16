@@ -2,7 +2,7 @@
  * OCR bake-off (D33): on-device readers on the same receipt photos, with the same layout parser,
  * page merge, draft, and scoring as receipt-photos.ts. A script for a developer, not part of the
  * normal test run; nothing here ships. Measure a new device reader here before it goes in
- * (docs/developer-guide.md, "Adding a receipt reader").
+ * (docs/guide/developer-guide.md, "Adding a receipt reader").
  *
  *   pnpm --filter @balance/eval ocr-bakeoff -- \
  *     [--dir tests/eval/local-receipts/costco-uk] \

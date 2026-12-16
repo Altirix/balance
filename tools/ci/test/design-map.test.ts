@@ -27,7 +27,7 @@ describe('design map', () => {
   it('fails a route with neither a board nor a gap, and asks for the board first', () => {
     const map: DesignMap = { screens: [screen('/a')], gaps: [] };
     expect(designMapProblems(map, ['/a', '/b'], () => true)).toEqual([
-      '/b has no design board. Add the board to the design canvas first, then pair it in design/screens.json',
+      '/b has no design board. Add the board to the design canvas first, then pair it in docs/design/screens.json',
     ]);
   });
 
@@ -42,11 +42,11 @@ describe('design map', () => {
     expect(designMapProblems(map, ['/a'], () => false)).toEqual([
       '/a has a board and is still listed as a gap',
       '/gone: a gap must say which board it needs',
-      '/gone is in design/screens.json but not in the app',
-      '/a: no image design/boards/Board.png',
+      '/gone is in docs/design/screens.json but not in the app',
+      '/a: no picture of board Board in docs/design/boards',
       '/a: an element needs a role or a text, not both ({"role":"link","text":"x"})',
       'screen id /a is used twice',
-      '/a: no image design/boards/Board.png',
+      '/a: no picture of board Board in docs/design/boards',
     ]);
   });
 

@@ -16,8 +16,6 @@ export const categories = {
   pages: {
     yourCategories: 'Your categories',
     builtIn: 'Built in',
-    builtInHint:
-      'Built-in categories can’t be renamed, but you can give them a budget and sub-categories.',
     noOwn: 'No categories of your own yet.',
     join: (a: string, b: string) => `${a} · ${b}`,
     aMonth: (amount: string) => `${amount} a month`,
@@ -38,16 +36,12 @@ export const categories = {
     over: (amount: string) => `${amount} over`,
     subsHeading: 'Sub-categories',
     subBuiltIn: 'built in',
-    subsHint: (parent: string) =>
-      `Sub-categories use ${parent}’s colour and count towards its budget.`,
     notFound: 'This category is not in the group.',
     /** Detail head of your own category: "yours · €86.50 this month". */
     yoursLine: (spent: string) => `yours · ${spent} this month`,
     editLabel: (name: string) => `Edit ${name}`,
     /** Deleted section (gap 103, board CategoriesDeleted). */
     deletedHeading: (n: number) => `Deleted · ${n}`,
-    deletedHint:
-      'Deleting a category keeps it on past expenses. It goes here, and you can restore it.',
     deleted: 'deleted',
     deletedOn: (day: string) => `deleted ${day}`,
     onExpenses: (n: number) => (n === 1 ? 'on 1 expense' : `on ${n} expenses`),

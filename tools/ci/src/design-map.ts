@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { REPO_ROOT } from './config.js';
 
 /**
- * The design map (design/screens.json) pairs every route of the web app with its board on the
+ * The design map (docs/design/screens.json) pairs every route of the web app with its board on the
  * design canvas, or lists it as a gap: a screen that has no board yet. CI fails when a route is
  * in neither list, so a new screen cannot be built without a decision on its design.
  */
@@ -28,11 +28,18 @@ export interface DesignScreen {
   route: string;
   /** The state of the route that the board shows, when it is not the usual one. */
   state?: string;
-  /** Board names on the canvas. `light` also names the image in design/boards/. */
+  /** Board names on the canvas. Each names a picture in docs/design/boards (see `boardFile`). */
   boards: { light: string; dark?: string; desktop?: string };
   /** Taken in a desktop window (1280 × 1080, the desktop boards' size) instead of a phone. */
   wide?: boolean;
   note?: string;
+  /** Why spec 49 does not take this screen yet. Every other screen must be reached. */
+  uncaptured?: string;
+  /**
+   * CSS selectors of parts that change on every run (a one-time code, its QR picture). Spec 49
+   * paints them over in its picture, so the drift score stays the same from run to run.
+   */
+  mask?: string[];
   elements?: DesignElement[];
 }
 
@@ -47,9 +54,87 @@ export interface DesignMap {
   gaps: DesignGap[];
 }
 
-const DESIGN_DIR = resolve(REPO_ROOT, 'design');
+const DESIGN_DIR = resolve(REPO_ROOT, 'docs/design');
 const DESIGN_MAP_PATH = join(DESIGN_DIR, 'screens.json');
-export const BOARDS_DIR = join(DESIGN_DIR, 'boards');
+/** Board pictures: docs/design/boards/<theme>/<mobile|desktop>/<Board>.png. */
+export const BOARDS_DIR = resolve(REPO_ROOT, 'docs/design/boards');
+
+/** The folders that board and app pictures are sorted into, by theme then by window. */
+export const PICTURE_FOLDERS = [
+  'light/mobile',
+  'light/desktop',
+  'dark/mobile',
+  'dark/desktop',
+] as const;
+
+/** The folder of a picture: its theme, then mobile, or desktop for a wide screen. */
+export function pictureFolder(theme: 'light' | 'dark', wide: boolean | undefined): string {
+  return `${theme}/${wide === true ? 'desktop' : 'mobile'}`;
+}
+
+/**
+ * The picture of board `name` in `root`: in one of its sorted folders, or loose in `root` itself
+ * (extra board folders outside the repo are flat). Undefined when there is none.
+ */
+export function boardFile(name: string, root = BOARDS_DIR): string | undefined {
+  return [...PICTURE_FOLDERS.map((f) => join(root, f)), root]
+    .map((dir) => join(dir, `${name}.png`))
+    .find((path) => existsSync(path));
+}
+
+/** A window size, in CSS pixels. */
+export interface Viewport {
+  width: number;
+  height: number;
+}
+
+/**
+ * The shared data of docs/design/fixture.json: spec 49 seeds the app with it and the canvas boards are
+ * drawn with it, so a board and its app picture show the same group, people, amounts and dates.
+ */
+export interface DesignFixture {
+  /** The time every device's clock is frozen at (ISO, UTC). */
+  clock: string;
+  timezone: string;
+  /** Window sizes of the phone and desktop boards; app pictures are taken at the same size. */
+  viewports: { phone: Viewport; desktop: Viewport };
+  group: { name: string; currency: string; you: string; others: string[]; secondPhone: string };
+  expenses: { title: string; amount: string; paidBy: string }[];
+  /** Members added later, for the states that need a bigger group or one who moved in earlier. */
+  laterMembers: { name: string; movedInDaysAgo?: number }[];
+  /** Payment details a member saves on their own phone (the Pay screen shows them), by name. */
+  paymentDetails: Record<string, { kind: string; value: string }[]>;
+  /** The file the "Import from another app" boards read (path from the repository root), and the rates typed for it. */
+  importFile: { path: string; rates: Record<string, string> };
+  /** An expense added while the phone is offline, so the header shows it waiting to sync. */
+  offlineExpense: { title: string; amount: string; paidBy: string };
+  /** A name not in the group, typed on "Who are you?" to add yourself. */
+  newcomer: string;
+  /**
+   * Receipts drawn as photos (rows of left and right text) and read by the real on-device reader:
+   * `desk` for the desktop scan boards, `phone` (two overlapping photos) for the phone list.
+   */
+  receipts: Record<'desk' | 'phone', { photos: [string, string][][] }>;
+  /** A group of one, for the empty and alone boards, on a phone of its own. */
+  aloneGroup: { name: string; you: string };
+}
+
+const FIXTURE_PATH = join(DESIGN_DIR, 'fixture.json');
+
+export function loadDesignFixture(path = FIXTURE_PATH): DesignFixture {
+  return JSON.parse(readFileSync(path, 'utf8')) as DesignFixture;
+}
+
+/** A path the fixture names (from the repository root), made absolute. */
+export function fixtureFile(path: string): string {
+  return resolve(REPO_ROOT, path);
+}
+
+/** `YYYY-MM-DD` of `n` days before the fixture's clock, in its time zone. */
+export function fixtureDaysAgo(fixture: DesignFixture, n: number): string {
+  const day = new Date(Date.parse(fixture.clock) - n * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: fixture.timezone }).format(day);
+}
 
 export function loadDesignMap(path = DESIGN_MAP_PATH): DesignMap {
   return JSON.parse(readFileSync(path, 'utf8')) as DesignMap;
@@ -119,12 +204,12 @@ function routeProblems(map: DesignMap, mapped: Set<string>, routes: string[]): s
     .filter((route) => !listed.has(route))
     .map(
       (route) =>
-        `${route} has no design board. Add the board to the design canvas first, then pair it in design/screens.json`,
+        `${route} has no design board. Add the board to the design canvas first, then pair it in docs/design/screens.json`,
     );
   const known = new Set(routes);
   const stale = [...listed]
     .filter((route) => !known.has(route))
-    .map((route) => `${route} is in design/screens.json but not in the app`);
+    .map((route) => `${route} is in docs/design/screens.json but not in the app`);
   return [...missing, ...stale];
 }
 
@@ -135,7 +220,9 @@ function screenProblems(map: DesignMap, boardExists: (name: string) => boolean):
     if (ids.has(screen.id)) problems.push(`screen id ${screen.id} is used twice`);
     ids.add(screen.id);
     if (!boardExists(screen.boards.light)) {
-      problems.push(`${screen.id}: no image design/boards/${screen.boards.light}.png`);
+      problems.push(
+        `${screen.id}: no picture of board ${screen.boards.light} in docs/design/boards`,
+      );
     }
     problems.push(...elementProblems(screen));
   }
@@ -146,7 +233,7 @@ function screenProblems(map: DesignMap, boardExists: (name: string) => boolean):
 export function designMapProblems(
   map: DesignMap,
   routes: string[],
-  boardExists = (name: string) => existsSync(join(BOARDS_DIR, `${name}.png`)),
+  boardExists = (name: string) => boardFile(name) !== undefined,
 ): string[] {
   const mapped = new Set(map.screens.map((s) => s.route));
   return [

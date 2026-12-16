@@ -538,3 +538,13 @@ li:not(:first-child) > .add-row {
   width: 20px;
   height: 20px;
 }
+
+/* Rows that are links or buttons: the one focus ring, rounded like every other control, a little
+   outside the row's text so it reads as the whole row (Shared parts, 16 Dec). */
+.open-row:focus-visible,
+.link-row:focus-visible,
+.add-row:focus-visible,
+.more__row:focus-visible {
+  border-radius: var(--radius-cell);
+  outline-offset: 4px;
+}

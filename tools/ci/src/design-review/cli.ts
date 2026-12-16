@@ -3,6 +3,9 @@ import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { composeSheets, type Sheet } from './compose.js';
 import { fromRoot, loadReviewConfig } from './config.js';
+import { designDocs } from './docs.js';
+import { designDrift, designDriftFromLog } from './drift.js';
+import { designParts } from './parts.js';
 import { designReview, type Notes } from './run.js';
 
 const USAGE = `usage:
@@ -11,7 +14,17 @@ const USAGE = `usage:
       Before (base) | After (this checkout) | Board sheets for the design screens.
   pnpm design:review compose <sheet.json> [...]
       Any sheet: rows of labelled pictures, outlines by pixel comparison or by hand.
-Settings: design/review.config.json. More: design/README.md.`;
+  pnpm design:docs [--shots <dir>] [--page-only]
+      The Board vs app page (docs/design/README.md), with new app pictures, those in <dir>,
+      or (--page-only) the committed ones.
+  pnpm design:drift --shots <dir> | --log <file> [--accept]
+      Drift scores of every app picture against its board (spec 49 writes <dir>/scores.json;
+      a CI e2e job log carries them too), worst first; --accept writes failing ones into
+      docs/design/drift.json for review. CI is the gate: accept from its log.
+  pnpm design:parts [--page-only]
+      The shared parts page (docs/design/components.md): pictures and spacing of every part from
+      the parts gallery (apps/web/parts.html), or (--page-only) the committed ones.
+Settings: docs/design/review.config.json. More: docs/design/design-map.md.`;
 
 const OPTIONS = {
   screens: { type: 'string' },
@@ -19,6 +32,10 @@ const OPTIONS = {
   base: { type: 'string' },
   notes: { type: 'string' },
   out: { type: 'string' },
+  shots: { type: 'string' },
+  log: { type: 'string' },
+  'page-only': { type: 'boolean', default: false },
+  accept: { type: 'boolean', default: false },
   'no-before': { type: 'boolean', default: false },
   'reuse-after': { type: 'boolean', default: false },
   help: { type: 'boolean', default: false },
@@ -50,6 +67,16 @@ const list = (value: string | undefined) =>
     .map((v) => v.trim())
     .filter((v) => v !== '');
 
+/** `pnpm design:drift`. */
+function drift(shots: string | undefined, log: string | undefined, accept: boolean): void {
+  if (shots === undefined && log === undefined) throw new Error(USAGE);
+  const lines =
+    log === undefined
+      ? designDrift(typed(shots ?? ''), accept)
+      : designDriftFromLog(typed(log), accept);
+  for (const line of lines) console.log(line);
+}
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     options: OPTIONS,
@@ -66,6 +93,24 @@ async function main(): Promise<void> {
     if (sheets.length === 0) throw new Error(USAGE);
     await composeSheets(sheets, config);
     for (const sheet of sheets) console.log(sheet.out);
+    return;
+  }
+  if (positionals[0] === 'docs' && positionals.length === 1) {
+    await designDocs(
+      {
+        shots: values.shots === undefined ? undefined : typed(values.shots),
+        pageOnly: values['page-only'],
+      },
+      config,
+    );
+    return;
+  }
+  if (positionals[0] === 'drift' && positionals.length === 1) {
+    drift(values.shots, values.log, values.accept);
+    return;
+  }
+  if (positionals[0] === 'parts' && positionals.length === 1) {
+    console.log(await designParts({ pageOnly: values['page-only'] }, config));
     return;
   }
   if (positionals.length > 0) throw new Error(USAGE);

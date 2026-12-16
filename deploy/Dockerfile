@@ -29,6 +29,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/worker/package.json apps/worker/
 COPY packages/core/package.json packages/core/
+COPY packages/receipt-reader/package.json packages/receipt-reader/
 COPY packages/schema/package.json packages/schema/
 COPY tests/e2e/package.json tests/e2e/
 COPY tests/eval/package.json tests/eval/
@@ -53,10 +54,11 @@ FROM deps-web AS build-web
 COPY tsconfig.base.json ./
 COPY packages/schema packages/schema
 COPY packages/core packages/core
+COPY packages/receipt-reader packages/receipt-reader
 COPY apps/web apps/web
 RUN pnpm --filter @balance/web build
 
-# ---- api: no build step, the API runs TypeScript through tsx (see docs/02-architecture.md) ----
+# ---- api: no build step, the API runs TypeScript through tsx (see claude/02-architecture.md) ----
 FROM ${NODE_IMAGE} AS api
 ENV NODE_ENV=production
 COPY --from=deps-api /app /app

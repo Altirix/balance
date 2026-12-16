@@ -40,6 +40,14 @@ describe('Assign items: changing items and the extras', () => {
     expect(screen.getByText(it_.count(1))).toBeVisible();
   });
 
+  it('labels the card with what all the items add up to, and the chosen part over Done', async () => {
+    await twoItems();
+    // "Your items £40.00" on the card next to "Ana’s items £30.00" over Done read as a mismatch.
+    const label = screen.getByRole('heading', { name: it_.itemsOf, level: 2 });
+    expect(label.parentElement).toHaveTextContent(/£\s40\.00/);
+    expect(screen.getByRole('status', { name: it_.summary })).toHaveTextContent(/items £\s30\.00$/);
+  });
+
   it('puts a tax rate on some items, and a tax and tip on top go over the amount', async () => {
     const user = await twoItems();
     await addExtra('tax', '', user);

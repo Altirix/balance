@@ -61,7 +61,7 @@ function rowLabel(row: ExpenseRow, today: string): string {
 }
 
 /** Lucide arrow-up: the change waits to be sent (gap 62). */
-export function WaitMark() {
+function WaitMark() {
   return (
     <svg
       className="icon expense-row__mark"

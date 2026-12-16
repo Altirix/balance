@@ -126,11 +126,6 @@ export const expenses = {
     resultLine: (n: number, total: string) =>
       `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}`,
     showMore: (shown: number, total: number) => `Show more expenses (${shown} of ${total})`,
-    /** The one banner above the list while changes wait in the outbox. */
-    waiting: (n: number) =>
-      n === 1
-        ? '1 change waiting, it sends when you are online'
-        : `${n} changes waiting, they send when you are online`,
   },
   form: {
     titleAdd: 'New expense',

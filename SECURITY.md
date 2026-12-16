@@ -8,15 +8,11 @@ Say what you found, how to reproduce it, and what an attacker could do with it. 
 
 ## Scope
 
-| In scope                                                            | Out of scope                                                                                                |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| The code in this repository: web app, API, worker, deploy files     | A server run by someone else. Report it to its operator.                                                    |
-| Leaks of group data, tokens, PINs, or photos                        | Things a holder of the group link can do by design ([Privacy](docs/06-privacy.md), section 5)               |
-| Ways around the rate limits, quotas, or the content security policy | The operator reading group data. It is not end-to-end encrypted ([Privacy](docs/06-privacy.md), section 7). |
-
-## Past reviews
-
-[docs/reviews](docs/reviews/README.md) lists the findings of earlier reviews and their state.
+| In scope                                                            | Out of scope                                                     |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| The code in this repository: web app, API, worker, deploy files     | A server run by someone else. Report it to its operator.         |
+| Leaks of group data, tokens, PINs, or photos                        | Things a holder of the group link can do by design               |
+| Ways around the rate limits, quotas, or the content security policy | The operator reading group data. It is not end-to-end encrypted. |
 
 ## Supported versions
 

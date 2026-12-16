@@ -96,6 +96,8 @@ a.shared-row:hover {
 /* Balances (board Main): the blocks keep the board's own gaps (20 or 24), not one grid gap. */
 .balances {
   display: grid;
+  /* One column no wider than the screen: the invite link of a new group is one long line. */
+  grid-template-columns: minmax(0, 1fr);
 }
 .balances > * + * {
   margin-top: var(--space-5);
@@ -109,11 +111,6 @@ a.shared-row:hover {
   color: var(--color-text-muted);
   font-size: var(--text-label);
   font-weight: 400;
-}
-.balances__latest {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
 }
 .card {
   padding: var(--space-4);

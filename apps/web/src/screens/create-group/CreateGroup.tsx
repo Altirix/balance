@@ -212,6 +212,7 @@ export function CreateGroup() {
               value={name}
               maxLength={MAX_GROUP_NAME_LENGTH}
               placeholder={s.groupNameHint}
+              ask={t.common.ask.groupName}
               error={errors.name ?? null}
               onChange={setName}
             />
@@ -243,6 +244,7 @@ export function CreateGroup() {
               value={yourName}
               maxLength={MAX_MEMBER_NAME_LENGTH}
               placeholder={s.yourNameHint}
+              ask={t.common.ask.yourName}
               error={errors.yourName ?? null}
               onChange={setYourName}
             />

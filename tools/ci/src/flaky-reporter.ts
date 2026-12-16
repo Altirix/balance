@@ -2,7 +2,7 @@
  * A Vitest reporter that lists the tests that failed and then passed on a retry. CI runs the
  * unit tests with `--retry 2`, so a flaky test no longer fails the run, and this report keeps it
  * visible: a table in the GitHub step summary and `test-results/flaky.json` for the artifact.
- * A flaky test is a bug, in the test or in the code (docs/developer-guide.md, section 10.5).
+ * A flaky test is a bug, in the test or in the code (docs/guide/developer-guide.md, section 10.5).
  */
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

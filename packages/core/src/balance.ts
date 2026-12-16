@@ -3,7 +3,7 @@ import { CodedError } from './money/errors';
 import type { ProjectionState } from './projection/state';
 
 /*
- * Balances (docs/04-algorithms.md section 5) and the suggested transfers that settle them
+ * Balances (claude/04-algorithms.md section 5) and the suggested transfers that settle them
  * (section 7). A balance is in base-currency minor units: + is owed, - owes. Maps that this file
  * returns iterate in member ID order (G5).
  */

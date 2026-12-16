@@ -1,4 +1,4 @@
-// Module graph rules (docs/developer-guide.md, section 10.3). Run: pnpm depcruise
+// Module graph rules (docs/guide/developer-guide.md, section 10.3). Run: pnpm depcruise
 //
 // ESLint checks import specifiers as written (eslint.config.js). This checks the resolved graph:
 // what each file really loads, after re-exports and package entry points.

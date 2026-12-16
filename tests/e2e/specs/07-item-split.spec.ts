@@ -19,7 +19,7 @@ interface Line {
   members: string[];
 }
 
-/** The wireframe receipt (docs/img wf-split-editor). Tip 3.30 is split by item share. */
+/** A sample receipt. Tip 3.30 is split by item share. */
 const RECEIPT: Line[] = [
   { name: 'Margherita', price: '11.00', members: ['Ana'] },
   { name: 'Pepperoni', price: '12.50', members: ['Ben'] },

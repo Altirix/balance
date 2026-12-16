@@ -41,8 +41,6 @@ const home = {
   transferText: (from: string, to: string) => `${from} pays ${to}`,
   greedyNote: (limit: number) =>
     `This group has more than ${limit} members with a balance. The transfers are good but not always the fewest.`,
-  latest: (title: string, amount: string, payer: string) => `Latest: ${title} ${amount} (${payer})`,
-  latestPayer: (payer: string, more: number) => `${payer} +${more}`,
   showAll: (n: number) => `Show all ${n}`,
   showFewer: 'Show fewer',
   allPayments: (n: number) => `All payments (${n})`,

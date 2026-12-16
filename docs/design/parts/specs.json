@@ -1,0 +1,182 @@
+{
+  "card": {
+    "Card": {
+      "padding": "8px 16px",
+      "border-radius": "20px",
+      "border-width": "1px"
+    },
+    "Label": {
+      "font-size": "12px",
+      "letter-spacing": "0.96px",
+      "margin-bottom": "0px"
+    },
+    "Empty line": {
+      "font-size": "14px",
+      "padding": "12px 0px"
+    }
+  },
+  "rows": {
+    "Row": {
+      "min-height": "46px",
+      "padding": "0px",
+      "gap": "12px"
+    },
+    "Row label": {
+      "font-size": "15px",
+      "line-height": "22.5px"
+    },
+    "Second line": {
+      "font-size": "12px",
+      "color": "rgb(102, 100, 110)"
+    },
+    "AddRow": {
+      "min-height": "0px",
+      "gap": "12px",
+      "padding": "0px"
+    },
+    "AddRow tile": {
+      "width": "28px",
+      "height": "28px",
+      "border-radius": "50%"
+    }
+  },
+  "nav-rows": {
+    "Icon row": {
+      "min-height": "54px",
+      "padding": "0px 8px",
+      "gap": "12px"
+    },
+    "Icon": {
+      "width": "19px",
+      "height": "19px",
+      "color": "rgb(107, 90, 158)"
+    }
+  },
+  "tabs": {
+    "Track": {
+      "padding": "4px",
+      "border-radius": "999px",
+      "background-color": "rgb(245, 244, 241)"
+    },
+    "Option": {
+      "min-height": "auto",
+      "font-size": "12px",
+      "border-radius": "16px"
+    }
+  },
+  "buttons": {
+    "Button": {
+      "min-height": "52px",
+      "padding": "8px 22px",
+      "border-radius": "999px",
+      "font-size": "15px"
+    },
+    "Icon button": {
+      "width": "44px",
+      "height": "44px"
+    },
+    "Focus ring": {
+      "outline-width": "3px",
+      "outline-offset": "0px",
+      "outline-color": "rgb(255, 255, 255)"
+    }
+  },
+  "chips": {
+    "Chip": {
+      "min-height": "auto",
+      "padding": "0px 16px 0px 12px",
+      "font-size": "13px"
+    },
+    "Member chip": {
+      "min-height": "44px",
+      "padding": "0px 16px 0px 7px",
+      "font-size": "14px"
+    },
+    "Search chip": {
+      "min-height": "auto",
+      "padding": "0px 4px 0px 0px",
+      "font-size": "13px"
+    }
+  },
+  "avatars": {
+    "Avatar": {
+      "width": "40px",
+      "height": "40px",
+      "font-size": "15px"
+    },
+    "Category tile (row)": {
+      "width": "36px",
+      "height": "36px"
+    }
+  },
+  "fields": {
+    "Row": {
+      "min-height": "46px",
+      "padding": "0px"
+    },
+    "Problems line": {
+      "font-size": "12px",
+      "color": "rgb(179, 64, 44)"
+    }
+  },
+  "amounts": {
+    "Hero amount": {
+      "font-size": "40px",
+      "line-height": "48px"
+    }
+  },
+  "pills": {
+    "Pill": {
+      "min-height": "48px",
+      "padding": "5px 5px 5px 16px",
+      "border-radius": "24px"
+    }
+  },
+  "notices": {
+    "Notice": {
+      "padding": "16px",
+      "border-radius": "20px",
+      "font-size": "15px"
+    }
+  },
+  "empty": {
+    "Tile": {
+      "width": "64px",
+      "height": "64px",
+      "border-radius": "20px"
+    }
+  },
+  "header": {
+    "Bar": {
+      "min-height": "0px",
+      "gap": "12px",
+      "padding": "0px"
+    }
+  },
+  "day-list": {
+    "Day head": {
+      "font-size": "12px",
+      "letter-spacing": "0.24px",
+      "color": "rgb(107, 90, 158)"
+    }
+  },
+  "footer": {
+    "Footer": {
+      "padding": "8px 24px",
+      "gap": "normal"
+    },
+    "Summary": {
+      "font-size": "12px",
+      "color": "rgb(102, 100, 110)"
+    }
+  },
+  "sheet": {
+    "Sheet": {
+      "padding": "10px 20px 24px",
+      "border-top-left-radius": "28px"
+    },
+    "Title": {
+      "font-size": "18px"
+    }
+  }
+}

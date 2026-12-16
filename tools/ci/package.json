@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./design-map": "./src/design-map.ts",
+    "./design-drift": "./src/design-drift.ts",
     "./chromium": "./src/chromium.ts",
     "./static-server": "./src/static-server.ts"
   },
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@jridgewell/sourcemap-codec": "1.6.0",
     "playwright": "1.65.2",
-    "tsx": "^4.0.0"
+    "tsx": "^4.0.0",
+    "typescript": "^6.0.3"
   }
 }

@@ -1,6 +1,6 @@
 /**
  * Error codes for money operations.
- * The first five come from docs/04-algorithms.md section 1.3 and 1.4.
+ * The first five come from claude/04-algorithms.md section 1.3 and 1.4.
  */
 export type MoneyErrorCode =
   | 'MONEY_NOT_INTEGER'

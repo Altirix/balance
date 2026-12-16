@@ -13,7 +13,7 @@ interface SavePresetBoxProps {
   onDone?: (savedName: string | null) => void;
 }
 
-/** "Save as preset" in the split editor (wireframe wf-split-editor, element 6). */
+/** "Save as preset" in the split editor. */
 export function SavePresetBox({ canSave, onSave, onDone }: SavePresetBoxProps) {
   const s = t.presets.saveAs;
   const [open, setOpen] = useState(onDone !== undefined);

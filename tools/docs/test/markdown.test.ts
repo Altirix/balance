@@ -81,12 +81,12 @@ describe('extractProseParagraphs', () => {
 
   it('skips link-only and bare-URL lines but keeps lines with other words', () => {
     const md = [
-      '[Docs](docs/01-features.md)',
+      '[Docs](claude/01-features.md)',
       'https://example.com/path',
-      '- [Architecture](docs/02-architecture.md)',
-      'See [Architecture](docs/02-architecture.md) for details.',
+      '- [Architecture](claude/02-architecture.md)',
+      'See [Architecture](claude/02-architecture.md) for details.',
     ].join('\n');
-    expect(texts(md)).toEqual([['See [Architecture](docs/02-architecture.md) for details.']]);
+    expect(texts(md)).toEqual([['See [Architecture](claude/02-architecture.md) for details.']]);
   });
 
   it('starts a new paragraph for each list item and strips the marker', () => {

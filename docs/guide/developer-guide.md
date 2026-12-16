@@ -1,0 +1,490 @@
+# Developer guide
+
+This part of the documentation says how Balance is built. Start here, then read the reference documents.
+
+To use the app, read the [user guide](README.md). To run a server, read the [operator guide](../../deploy/README.md).
+
+| Section | Topic |
+|---|---|
+| 1 | The system on one screen |
+| 2 | Repository layout |
+| 3 | Run it locally |
+| 4 | Run the tests |
+| 5 | Where to start reading |
+| 6 | The reference documents |
+| 7 | Tech stack |
+| 8 | Adding a receipt reader |
+| 9 | Changing the database schema |
+| 10 | Code quality checks |
+| 11 | Making a release |
+
+## 1. The system on one screen
+
+Every change is an event, and events are never edited or deleted. A new expense, an edit, a payment, a member leaving, and an undo are all events. Each event gets its own ID on the phone. Balances come from replaying the log, with the same code on the phone and on the server.
+
+```mermaid
+flowchart LR
+    subgraph phone["Phone (browser)"]
+        ui["Web app<br/>React"]
+        log[("Event log<br/>IndexedDB")]
+    end
+    ui -->|"new event"| log
+    log -->|"replay: balances, activity, undo"| ui
+    log <-->|"push and pull over HTTPS"| caddy["Caddy"]
+    caddy --> api["API<br/>Hono on Node"]
+    api --> pg[("Event log<br/>PostgreSQL")]
+    api --> files[("Photos<br/>S3 or folder")]
+    worker["Worker<br/>recurring bills, rates, clean up"] --> pg
+    api -->|"live update: new head"| caddy
+```
+
+That one log gives three features:
+
+| Feature | How the log gives it |
+|---|---|
+| Activity log with undo | The log is the history. Undo adds a new event that restores the earlier state. |
+| Offline sync | A phone keeps its events and sends them later. Sending the same event twice makes one copy. |
+| Correct history | Roster changes are dated events. A flatmate who leaves in May does not change the bills of March. |
+
+| Rule | Detail |
+|---|---|
+| No accounts | A group link holds a secret token. The server stores only its hash. |
+| One append path | Pushes from phones and posts by the worker go through the same transaction. |
+| No calls between processes | The API and the worker share the database. They never call each other. |
+| Pure core | `packages/core` has no I/O, no clock, and no random. Phone and server fold events with it. |
+| Own origin only | The browser talks to its own server. The content security policy enforces it. |
+
+
+## 2. Repository layout
+
+The repository is a pnpm workspace.
+
+| Folder | What it holds |
+|---|---|
+| `packages/schema` | Zod schemas of events and requests, limits, IDs |
+| `packages/core` | Pure money and event logic: splits, balances, simplification, currency, recurring rules, import |
+| `packages/receipt-reader` | Pure receipt reading: camera guidance, OCR post-processing, layout reader, compare of two readings. Builds on core; core never imports it |
+| `apps/api` | HTTP API, event store, operator tool (`src/admin/cli.ts`) |
+| `apps/worker` | Tick loop: recurring bills, exchange rates, file clean up, retention |
+| `apps/web` | The web app (PWA): screens, local store, sync engine, OCR worker |
+| `tests/e2e` | Playwright tests that drive two browser phones |
+| `tests/eval` | Scan model evaluation for operators. Not part of the test run. |
+| `tests/fixtures` | Sample Splitwise and Settle Up files, sample receipts |
+| `tools/ci` | Privacy guards, request audit, layering and deploy checks |
+| `tools/docs` | The docs linter |
+| `config` | Example settings, `limits.json`, Caddy files |
+| `design` | The design map: each route paired with its board (`screens.json`), the board pictures, and the review sheet settings. See [docs/design/design-map.md](../design/design-map.md). |
+| `deploy` | Compose files, Dockerfile, operator guide |
+| `docs` | This documentation |
+
+`tools/ci/test/layering.test.ts` holds the import rules between packages.
+
+## 3. Run it locally
+
+You need Node 22 or newer and pnpm 10. Install the dependencies:
+
+```bash
+pnpm install
+```
+
+The development API needs a PostgreSQL database (version 17 is used in the stack). It reads its settings from the environment, not from a file. The web dev server sends `/v1` requests to port 3000.
+
+Start the API in one terminal. Use your own database address:
+
+```bash
+API_ENV=development API_PORT=3000 \
+DATABASE_URL=postgres://balance:balance@localhost:5432/balance \
+OBJECT_STORAGE_DRIVER=memory LIMITS_FILE=../../config/limits.json \
+pnpm --filter @balance/api dev
+```
+
+Start the web app in a second terminal, then open the address it prints:
+
+```bash
+pnpm --filter @balance/web dev
+```
+
+`API_ENV=development` accepts the example passwords and the in-memory file store. Never use it on a server. `config/api.env.example` lists every setting.
+
+The README and the user guide show the app pictures in `docs/design/app`. To retake them, run `pnpm design:docs` (e2e spec 49 on the shared fixture `docs/design/fixture.json`).
+
+## 4. Run the tests
+
+Run the unit tests. They include the privacy guards and the layering checks:
+
+```bash
+pnpm test
+```
+
+Run one package:
+
+```bash
+pnpm vitest run --project @balance/core
+```
+
+Run the end-to-end tests. They build the web app, start the API on an in-memory database, and drive two browser phones:
+
+```bash
+pnpm --filter @balance/e2e exec playwright test --trace off
+```
+
+Check the styles and both themes without a browser (about 3 seconds): tokens set in light and dark, text contrast of every rule that sets a text colour and a background, `var()` names, colours outside the tokens, and class names with no style. Exceptions live in `apps/web/style-check.config.json`:
+
+```bash
+pnpm style:check
+```
+
+Make design review sheets (Before on `main` | After on this checkout | Board, light and dark, changed areas outlined). See [docs/design/design-map.md](../design/design-map.md):
+
+```bash
+pnpm design:review --screens balances,expenses
+```
+
+Check the docs:
+
+```bash
+pnpm --filter @balance/tools-docs lint:docs
+```
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md) lists every check that CI runs.
+
+## 5. Where to start reading
+
+| To understand | Read | Then the code |
+|---|---|---|
+| What each feature does | [User guide](README.md) | `apps/web/src/screens` |
+| How the parts fit | Section 1 above | `apps/api/src/main.ts`, `apps/worker/src/main.ts`, `apps/web/src/sync` |
+| The events | The schemas, with their tests | `packages/schema/src/events` |
+| The money maths | The core package, with its unit and property tests | `packages/core/src/split`, `packages/core/src/balance` |
+| What the screens show | [Design map](../design/design-map.md) and [board vs app](../design/README.md) | `apps/web/src/i18n` holds every text |
+| What is stored 
+## 6. The reference documents
+
+| Document | Question it answers |
+|---|---|
+| [Contributing](../../CONTRIBUTING.md) | What does a change need before review? |
+
+## 7. Tech stack
+
+| Part | Built with |
+|---|---|
+| Language and repository | TypeScript in a pnpm workspace |
+| Web app | React and Vite, installable (PWA). IndexedDB is the store on the device (`src/db`, a small table layer and live queries). |
+| Receipt reader on the device | PaddleOCR on ONNX Runtime Web (WebAssembly). One reader, behind an interface (D35). |
+| API | Hono on Node |
+| Data | PostgreSQL with Drizzle for events. S3-compatible storage for photos. |
+| Worker | Recurring bills, exchange rates, clean up |
+| Web server | Caddy |
+| Tests | Vitest, fast-check, and Playwright |
+
+## 8. Adding a receipt reader
+
+Balance ships one reader on each side (D35): PaddleOCR on the device, and the Claude API on the server. Each side has one interface. A new device reader is one module that `device.ts` loads. Nothing after the reader changes: the parsers, the review, money, events, and sync stay as they are.
+
+A new reader must read better than nothing. A poor reading looks done and hides errors. Measure it first, and say the numbers in the pull request.
+
+### 8.1 A device engine
+
+```mermaid
+flowchart LR
+    mod["reader module<br/>files + createEngine"] --> dev["device.ts<br/>createDeviceReader"]
+    dev -->|"createEngine(facts)"| eng["your OcrEngine"]
+    eng -->|"OcrPage"| core["parsers of core"]
+```
+
+| Step | What to do |
+|---|---|
+| 1. Module | Add `apps/web/src/features/scan/ocr/<id>-engine.ts`. Export a `ReaderModule` (`device.ts`): `files(origin)` and `createEngine(facts)`. Copy the shape of `paddleReader` in `paddle-engine.ts`. |
+| 2. Engine | `createEngine` returns an `OcrEngine`, or null when the reader cannot run on this device (for example no WebAssembly SIMD, from `DeviceFacts`). Null shows "We could not read the receipt on this device", and nothing is downloaded. The engine has `id`, `reading` (the `ReceiptReadingOptions` of core it wants; `PADDLE_READING` is a start), `recognize(image, options)`, `terminate()` and `alive`. `recognize` gets the prepared picture as a PNG and returns an `OcrPage`: lines of text, each with a confidence from 0 to 100 and, when it has one, a box in the picture's pixels. It throws `OcrError`: `load` or `memory` when the reader cannot run here, `timeout`, `aborted` at once on an abort, `failed` for the rest. Run the work in a module worker of the app origin, and end it on `terminate`. |
+| 3. Load | Point the default `load` of `createDeviceReader` in `device.ts` at the new module, with a dynamic `import()` so it stays out of the main bundle. Switch only when the new reader is better on the bake-off. |
+| 4. Measure first | See step 10: the switch waits for the numbers. |
+| 5. Files | `files(origin)` returns a `ReaderFileSet` (`assets.ts`): a cache name that starts with `balance-ocr-` and holds the version, and each file with its URL under `/ocr/<folder>/`, its size, and its SHA-256. The download checks each hash before `cache.put`, and removes the caches of other readers. |
+| 6. Build | Add the reader to `READER_SOURCES` in `apps/web/ocr-assets.ts`, so the build copies its files and stops on a wrong version or hash. Models made for the reader go in `apps/web/ocr-models/`. |
+| 7. Licences | Add a section to `apps/web/ocr-models/NOTICE.md` with each package, model, and licence, and copy the licence text next to it when it is new. |
+| 8. Service worker | Add a `CacheFirst` route for the new folder in `apps/web/pwa.config.ts`, same origin and `pathname.startsWith`, as the PaddleOCR route. Keep `ocr/**` out of the precache. |
+| 9. Privacy guard | `pnpm --filter @balance/web build`, then the privacy guard in `tools/ci` reads `apps/web/dist`. A URL in the new files fails it. If the library holds a dead default (a CDN path it never uses), name that prefix by file in `builtOutputScan.allowedPrefixes` of `tools/ci/privacy-guards.config.json`, with the reason. Never allow a host for all files. The CSP stays as it is: `'wasm-unsafe-eval'` and `worker-src 'self'`. |
+| 10. Measure | Add the engine to `tests/eval/src/ocr-bakeoff.ts` and run `pnpm --filter @balance/eval ocr-bakeoff` on the local receipt photos. Compare lines found and money fixes with `v4-en:soft`. Add the result to `tests/eval/results/ocr-bakeoff.md`. |
+| 11. Tests | A unit test like `apps/web/test/ocr-device.test.ts` ("another reader module"): pass the module as `load` to `createDeviceReader`, scan through `runOnePhoto`, and check the draft. Check that `createEngine` gives null where the reader cannot run. |
+
+### 8.2 A server provider
+
+```mermaid
+flowchart LR
+    env["SCAN_PROVIDER"] --> reg["providers.ts<br/>registry"]
+    reg -->|"configure, limitIssues"| cfg["scan/config.ts"]
+    reg -->|"open(config)"| rd["ScanReader"]
+    rd -->|"read(images, options, signal)"| svc["scan/service.ts"]
+```
+
+| Step | What to do |
+|---|---|
+| 1. Module | Add `apps/api/src/scan/<id>.ts` that exports a `ScanProvider` (`scan/provider.ts`). Copy the shape of `anthropic.ts`. |
+| 2. Interface | `id` is the value of `SCAN_PROVIDER`. `envKeys` lists its own keys; a key of a provider that was not chosen stops the start. `configure(get, shared, issues)` reads and checks the keys and returns a `ScanConfig` with its own fields, or null with the problems in `issues`. No problem text may hold a key or any part of one. `limitIssues(limits)` adds its own checks of the `scan` limits. `open(config)` returns a `ScanReader`. |
+| 3. Reading | `ScanReader.read(images, { baseCurrency }, signal)` gets the photos of one receipt in order, top first, and returns `{ draft, warnings }`. The service checks it with `ScanJobResponse`. Throw `ScanRuntimeError` with a reason code (`runtime_unavailable` gives the group its scan back) and a fixed detail word, never provider text. Rethrow an abort of `signal`. A provider whose model writes the JSON of `scanModelJsonSchema` wraps its call in `readerFromAnswers`, which parses and builds the draft as the Claude API provider does, with `SCAN_SYSTEM_PROMPT`. |
+| 4. Safety | Use a fixed address, or one only the operator sets. Refuse redirects. Read the answer up to a cap (`readText`). Send the photos and the fixed instructions only, nothing of the request. Never log a photo, an answer, or a key. |
+| 5. Registry | Add the module to `PROVIDERS` in `scan/providers.ts`. `SCAN_PROVIDERS` and the error text of `SCAN_PROVIDER` follow from it. |
+| 6. Settings | Add its keys, commented, to `config/api.env.example`, and a settings table to `deploy/README.md`. The photo budgets `apiImagesPerIp` and `apiImagesPerGroup` apply to every provider. |
+| 7. Tests | A test with a fake server, as `apps/api/test/scan/anthropic.test.ts` does with a fake `fetch`: the request, each failure, and that no key or provider text reaches a log or an answer. A config test, and the registry test of `apps/api/test/scan/provider-registry.test.ts`: register the provider in a registry passed to `parseScanConfig`, then scan through the real routes. |
+| 8. Privacy | Say in the operator guide where the photos go and what the provider keeps. If the photos leave the server, the app must say so before the member sends: the web app names `anthropic` in `ScanReceipt.tsx`, `CaptureView.tsx`, and `ProgressView.tsx`; add the new id there with its own words in `i18n/en.scan.ts`. Any other id gets the generic words, which say only that the server reads the photo. |
+
+## 9. Changing the database schema
+
+The schema lives in `apps/api/src/db/schema`. The migrations live in `apps/api/drizzle`. A server upgrades from any earlier release by running every migration in order. So each one must work on a database with real rows.
+
+```mermaid
+flowchart LR
+    edit["Edit the schema"] --> gen["pnpm --filter @balance/api db:generate"]
+    gen --> review["Read the SQL. Add a comment at the top."]
+    review --> test["pnpm test"]
+    test --> ci["CI: drift check, Postgres 17 and 19, major upgrade"]
+```
+
+### 9.1 How migrations run
+
+| Fact | Detail |
+|---|---|
+| Runner | `apps/api/src/db/migrations/runner.ts`. It keeps the table `drizzle.__drizzle_migrations` of drizzle-orm. |
+| Lock | Each run takes the advisory lock `MIGRATION_LOCK_KEY`. The API, the worker, and the `migrate` job can start at once. One migrates; the others wait. |
+| One transaction | All pending migrations apply in one transaction. A failure leaves the database as it was. |
+| Prefix check | The applied rows must match the first files: same hash, same `when`, same order. |
+| Newer database | More applied rows than files means a newer release migrated it. The start stops. Old code never writes to a newer schema. |
+| Edited file | A changed hash stops the start. The message names the migration. |
+| Folder check | `readMigrationFolder` stops on a gap in the numbers, a `when` that does not grow, or a `.sql` file outside the journal. |
+| Status | `pnpm --filter @balance/api db:migrate --status` lists the pending migrations and changes nothing. Exit code 3 means some are pending. |
+
+### 9.2 Rules for a new migration
+
+| Rule | Why |
+|---|---|
+| Never edit or delete a migration that is on `main`. Add a new one. | Servers have applied it. A changed file stops every start. |
+| Generate with `db:generate`, then read the SQL. | drizzle-kit can drop and add a column where you meant a rename. That loses the data. |
+| After a merge, regenerate a migration that is not on `main` yet. | Two branches can make the same number. The folder check refuses it. |
+| Write each step so it works on a table with rows. A new `NOT NULL` column needs a default, or a fill step before the constraint. | Servers have data. A step that only works on an empty table fails there. |
+| Change in two releases: add the new shape, then drop the old one in a later release. | The worker and the API can run different releases for a short time during an update. |
+| No `CREATE INDEX CONCURRENTLY` and no other step that cannot run in a transaction. | All pending migrations run in one transaction. |
+| A new check on a big table: add it `NOT VALID`, then `VALIDATE CONSTRAINT` in the next statement. | The check then scans the table without blocking writes for the whole scan. |
+| Never update or delete rows of `events`. A trigger refuses it. | The log is immutable (D04, D05). A new event shape gets a new `schema_version`; old events must still fold. |
+| Use `text` with a check, not `char(n)` or `varchar(n)`. Use `timestamptz`, never `timestamp`. Use `bigint` for counters. | Changing a type later rewrites the table. These types never need a change. |
+| Name every constraint and index. | A later migration must drop it by name. |
+
+### 9.3 Tests that guard upgrades
+
+| Test | What it proves |
+|---|---|
+| `apps/api/test/db/migrations.test.ts` | Folder rules, the prefix check, rollback. Every earlier migration count upgrades to the same schema as a fresh database. Rows of the first live release survive. A database made by the drizzle-orm migrator is accepted. |
+| `apps/api/test/db/migrations-postgres.test.ts` | The same upgrade check on a real server, and six processes that start at once. Runs when `BALANCE_TEST_POSTGRES_URL` is set. CI runs it on Postgres 17 and 19. |
+| CI step "Migrations match the schema" | `drizzle-kit generate` finds no change. A schema edit with no migration fails. |
+| `tools/ci/pg-major-upgrade.sh` | A database migrated on 17, dumped and restored on 19, has the same schema and rows, and no pending migration. |
+
+To run the real server tests on your machine, start a Postgres and pass its URL:
+
+```bash
+docker run -d --name balance-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17-alpine
+BALANCE_TEST_POSTGRES_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm vitest run --project @balance/api apps/api/test/db/migrations
+```
+
+## 10. Code quality checks
+
+Each pull request runs these checks in CI. Each one has a command, so you can run it before you push.
+
+| Check | Command | Fails when |
+|---|---|---|
+| Coverage | `pnpm test:coverage` | Coverage falls under the floor in `vitest.config.ts`. |
+| Complexity and test lint | `pnpm lint` | New code breaks a rule of section 10.2. |
+| Dead code | `pnpm knip` | A file or a dependency is not used. Unused exports are warnings. |
+| Changed-line coverage | `pnpm --filter @balance/tools-ci diff-coverage coverage/lcov.info origin/main` | Under 80% of the code lines the pull request changes are covered (`tools/ci/diff-coverage.config.json`). |
+| Duplication | `pnpm duplication` | More than 1% of the source lines are copies (`.jscpd.json`). |
+| Module graph | `pnpm depcruise` | Two modules load each other, a package imports a layer it may not, or a `@balance/` import does not resolve (`.dependency-cruiser.mjs`). |
+| Mutation testing of changed lines | section 10.4 | A changed line of the money logic has a mutant that no test notices: score under 75%. |
+| Security scan | CodeQL (section 10.6) | CodeQL finds a security problem. |
+| Bundle size | `pnpm --filter @balance/web size`, then `pnpm --filter @balance/tools-ci precache-size --dir apps/web/dist` | A script or style file is over its budget (`apps/web/.size-limit.json`), or the files the service worker downloads on install are over their raw limit (`tools/ci/precache-size.config.json`). Build first. |
+| Accessibility | e2e spec `48-accessibility.spec.ts` | axe finds a WCAG 2.2 AA problem on a main screen, in light or dark. |
+
+The release workflow runs two slower checks: mutation testing of the whole money logic (section 10.4) and Lighthouse (section 11).
+
+### 10.1 Coverage
+
+CI runs the unit tests with coverage and adds a table by package to the run summary. The `coverage` artifact holds `lcov.info` for editors.
+
+The thresholds are a floor just under today's coverage. When coverage goes up, raise the floor in the same change.
+
+On a pull request, CI also checks the lines it adds or changes. At least 80% of those that are code must run in a test. The summary lists the uncovered ones by file. Lines that are not code, such as types and comments, do not count.
+
+### 10.2 Lint rules for complexity and tests
+
+| Rule | Where | Limit |
+|---|---|---|
+| `sonarjs/cognitive-complexity` | `src` | 20 a function |
+| `max-lines-per-function` | `src` | 120 lines, with no blank and comment lines |
+| `max-depth` | `src` | 4 nested blocks |
+| `eqeqeq` | `src` | `===` and `!==`, except `== null` |
+| `@typescript-eslint/no-floating-promises`, `no-misused-promises`, `await-thenable` | `src` | Every promise is awaited, handled, or marked with `void`. |
+| `@typescript-eslint/switch-exhaustiveness-check` | `src` | A `switch` on a union names every member, or has a `default`. |
+| `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps` | `apps/web/src` | Only hooks may be named `use…`. An effect that leaves out a dependency on purpose says why in its disable comment. |
+| `vitest/expect-expect` | `test` | Each test asserts. Helpers named `expect*`, `assert*`, `push*`, `check` and `importAndCheck` count. |
+| `vitest/no-conditional-expect` | `test` | No assertion behind an `if` or in a `catch`. Use `expect(...).rejects` or `toThrow`. |
+| `vitest/no-disabled-tests`, `vitest/no-focused-tests` | `test` | No `skip` or `only`. |
+
+The complexity limit is 20, not 15. Below 20, splitting a function mostly spread readable code over single-use helpers. Split a part out when it has a name of its own, is shared, or is worth testing alone. Do not split only to lower the score.
+
+Code that broke a rule when it came in is listed in `eslint-suppressions.json`. New code must pass. When you fix an old hit, run `pnpm lint:prune` to shrink the list. Never add to the list by hand.
+
+### 10.3 Dead code, duplication and bundle size
+
+`knip.json` names the entry files that knip cannot find by itself, such as scripts that tests and tools start. It also names dependencies that are read by path.
+
+The bundle budgets are brotli sizes, a little over today's sizes. The precache limit is a raw size, a little over today's, and the check also prints the gap to `targetKb`. Raise a budget only with a reason in the pull request.
+
+Where each budget should get to:
+
+| Budget | Limit | Target |
+|---|---|---|
+| Start page script | 199.6 kB | 150 kB |
+| Start page styles | 13.9 kB | 10 kB |
+| Receipt scan script | 80.3 kB | 60 kB |
+| All app scripts, without the PDF and OCR libraries | 492.2 kB | 350 kB |
+| Precache (raw) | 2,179 kB | 1,500 kB |
+
+Lower a limit when a change brings its size down, so the gain stays.
+
+When the size check fails, CI rebuilds with sourcemaps and prints the ten sources that fill most of the start chunk. To see the same list locally:
+
+```sh
+pnpm --filter @balance/web exec vite build --sourcemap --outDir /tmp/web-map --emptyOutDir
+pnpm --filter @balance/tools-ci chunk-sources --dir /tmp/web-map/assets --top 20
+```
+
+Start-up code must not import a module that pulls in a screen-only library. For example, `features/account/session.ts` holds the account session so that `main.tsx` does not load the passkey library.
+
+ESLint checks each import as it is written (section 2). dependency-cruiser checks what each file really loads, after package entry points and re-exports. Type-only imports do not count as a cycle, because they vanish at build. TypeScript 7.0 has no API that dependency-cruiser can use, so it parses with swc.
+
+### 10.4 Mutation testing
+
+Stryker changes the money logic of `packages/core` one small edit at a time. Then it runs the core tests. A change that no test notices is a "survived" mutant: a test is missing or too weak.
+
+Each shard names modules of `packages/core/src`. A module is a folder, or a single file named without `.ts`. A test fails when a module in `stryker.shards.json` no longer exists, so a moved file cannot drop out unseen.
+
+| Shard | Modules of `packages/core/src` |
+|---|---|
+| `split-balance` | split, balance, money, refund |
+| `fx-payment-budget` | fx, payment, budget, preset, roster, summary |
+| `recurrence-suggest` | recurrence, suggest |
+| `projection` | projection |
+
+Run one shard on your machine. It takes from 20 minutes to 2 hours on 4 cores:
+
+```bash
+STRYKER_SHARD=split-balance pnpm mutation
+```
+
+The report is `reports/mutation/<shard>.html`. A shard fails under a score of 75%. Error message texts are not changed, because no test reads them word for word.
+
+Some mutants change nothing a caller can see, for example a fast path that gives the same answer as the slow one. Do not write a test for those. Mark the line and give the reason, so the next person does not chase it:
+
+```ts
+// Stryker disable next-line ConditionalExpression: the slow path gives the same result
+```
+
+Each pull request runs Stryker on the lines it changes in the shard modules, in the `mutation-changed` job. `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. The report is the `mutation-changed` artifact. Run the same on your machine:
+
+```bash
+STRYKER_MUTATE="$(pnpm --silent --filter @balance/tools-ci changed-mutants origin/main)" pnpm mutation
+```
+
+The shard folders live in `stryker.shards.json`.
+
+To check a few files quickly, run Stryker on those files only, with a throwaway incremental file:
+
+```bash
+STRYKER_SHARD=split-balance pnpm mutation --mutate packages/core/src/money/money.ts --incrementalFile /tmp/stryker.json
+```
+
+### 10.5 Flaky tests
+
+CI runs the unit tests in two halves on two runners (`unit` job, `--shard`, Vitest blob reports), and the `coverage` job merges them (`vitest run --merge-reports --coverage`): one test report and the coverage floor over both. It runs them with `--retry 2`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.
+
+A flaky test is a bug in the test or in the code. Fix it. Do not add retries to it.
+
+### 10.6 Security scan
+
+CodeQL scans the TypeScript and JavaScript code on each pull request, on `main`, and once a week (`.github/workflows/codeql.yml`). It runs the default and extended security queries on source and tooling, not on tests (`.github/codeql/codeql-config.yml`). Findings show under Security, Code scanning, and on the pull request.
+
+A finding is fixed, or dismissed in GitHub with the reason. Do not turn a query off to get a clean run.
+
+### 10.7 Badges
+
+The badges at the top of `README.md` show the latest results on `main`. CI and CodeQL use GitHub's own workflow badges. The others are shields.io endpoint badges, with no outside coverage service.
+
+The Badges workflow (`.github/workflows/badges.yml`) writes them. It runs after each CI run on `main` that passes, and after each Release run.
+
+| Badge | Source | Updated by |
+|---|---|---|
+| Coverage | Line coverage in `coverage-summary.json` | CI on `main` |
+| Mutation score | All four shard reports of section 10.4 | Release |
+| Lighthouse performance, accessibility | Lowest median score of the pages in `lighthouserc.json` | Release |
+
+`tools/ci/src/badges.ts` turns the reports into one JSON file a badge. `tools/ci/publish-badges.sh` commits the files to the `badges` branch. Labels and colour steps are in `tools/ci/badges.config.json`. A report that is missing leaves its badge as it was.
+
+To try the tool locally:
+
+```bash
+pnpm test:coverage
+pnpm --filter @balance/tools-ci badges "$PWD/badges" --coverage "$PWD/coverage/coverage-summary.json"
+```
+
+The `badges` branch holds only these files. Do not merge it into `main`.
+
+## 11. Making a release
+
+A release is a version tag. Write the notes in `docs/releases/<version>.md` first, for example `docs/releases/0.2.md` for the tag `v0.2`, and merge them. Then tag the commit on `main` and push the tag:
+
+```bash
+git switch main && git pull
+git tag -a v0.2 -m "Balance v0.2"
+git push origin v0.2
+```
+
+The tag starts the Release workflow. Its name is `v` and then a version such as `0.2`, `0.2.1`, or `0.2.0-rc.1` for a pre-release.
+
+| Job | What it does |
+|---|---|
+| `version` | Reads the version from the tag and checks its format. |
+| `ci` | Runs every job of the CI workflow. |
+| `mutation` | Runs the four mutation shards of section 10.4 at the same time. |
+| `lighthouse` | Builds the web app and packs it. Runs Lighthouse three times on the start page and on Create group. Budgets are in `lighthouserc.json`. |
+| `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile` and saves each one as a file. Nothing is pushed to a registry. |
+| `release` | Publishes the GitHub release of the tag, once every check passed. |
+
+The release notes are `docs/releases/<version>.md`, then the list of pull requests merged since the last release. The release holds these files:
+
+| File | What it is |
+|---|---|
+| `balance-api-<version>.docker.tar.gz`, `balance-worker-...`, `balance-web-...` | The three images. `docker load` reads them, see [deploy/README.md](../../deploy/README.md#use-the-release-images). |
+| `balance-web-static-<version>.tar.gz` | The built web app, for any static server. |
+| `mutation-reports-<version>.zip`, `lighthouse-reports-<version>.zip` | The reports of the slow checks. |
+| `SHA256SUMS-<version>.txt` | The checksum of each file. |
+
+After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
+
+After the release, the `screenshots` job takes the app pictures in `docs/design/app` again from `main` with `pnpm design:docs`. When a picture changed, it opens a pull request named "App pictures after the vX release". This needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
+
+When a check fails, no release is made. Fix it on `main`, then push a new tag with the next patch version. Do not move a pushed tag.
+
+To run every check with no release, open Actions, then Release, then Run workflow, on any branch. The reports and the built files are artifacts of the run.
+
+### 11.1 A faster machine for mutation testing
+
+The mutation jobs can run on your own machine. Every other job stays on GitHub's runners. Only people with write access can start the Release workflow, so pull request code never runs there.
+
+| Step | What to do |
+|---|---|
+| 1 | In the repository settings, open Actions, then Runners, then New self-hosted runner. Follow its steps on a Linux machine with Node 22 and Git. |
+| 2 | Give the runner the extra label `balance-release`. |
+| 3 | For more shards at the same time, add more runners with the same label. One runner runs one shard at a time. |
+| 4 | Add the repository variable `RELEASE_RUNNER_LABELS` with the value `["self-hosted", "balance-release"]`. |
+| 5 | With several runners on one machine, add the variable `RELEASE_STRYKER_CONCURRENCY`: the cores divided by the runners. |
+
+Delete `RELEASE_RUNNER_LABELS` to go back to GitHub's runners. A release then waits for no machine of yours.
+
+After you publish, bump the pinned commit in [Altirix/nix-packages](https://github.com/Altirix/nix-packages), as its `balance/README.md` says.
+

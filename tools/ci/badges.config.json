@@ -1,5 +1,5 @@
 {
-  "_doc": "Badges of README.md: shields.io endpoint files that .github/workflows/badges.yml publishes on the badges branch (docs/developer-guide.md, 10.7). Read by tools/ci/src/badges.ts. Keys that start with an underscore are comments.",
+  "_doc": "Badges of README.md: shields.io endpoint files that .github/workflows/badges.yml publishes on the badges branch (docs/guide/developer-guide.md, 10.7). Read by tools/ci/src/badges.ts. Keys that start with an underscore are comments.",
   "branch": "badges",
   "_branchDoc": "The branch that holds the badge files. README.md links to raw.githubusercontent.com/<repo>/<branch>/<file>.",
   "badges": {

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -101,5 +102,48 @@ describe('Caddy body limits of the scan upload', () => {
     expect(caddy).toContain(
       '@otherBody {\n\t\t\tnot {\n\t\t\t\tmethod POST\n\t\t\t\tpath_regexp ^/v1/groups/[^/]+/scan$',
     );
+  });
+});
+
+/** The `FROM ... AS name` stage of the Dockerfile, up to the next stage. */
+function stage(dockerfile: string, name: string): string {
+  const start = dockerfile.search(new RegExp(`^FROM .* AS ${name}$`, 'm'));
+  expect(start, name).toBeGreaterThan(-1);
+  const next = dockerfile.slice(start + 1).search(/^FROM /m);
+  return next === -1 ? dockerfile.slice(start) : dockerfile.slice(start, start + 1 + next);
+}
+
+/** Workspace folders (`packages/core`) that a workspace package needs, itself included, transitively. */
+async function workspaceDeps(folder: string, seen = new Set<string>()): Promise<Set<string>> {
+  if (seen.has(folder)) return seen;
+  seen.add(folder);
+  const pkg = JSON.parse(await text(`${folder}/package.json`)) as {
+    dependencies?: Record<string, string>;
+  };
+  for (const [name, range] of Object.entries(pkg.dependencies ?? {})) {
+    if (!range.startsWith('workspace:')) continue;
+    const short = name.replace('@balance/', '');
+    const app = `apps/${short}`;
+    await workspaceDeps(existsSync(resolve(REPO_ROOT, app)) ? app : `packages/${short}`, seen);
+  }
+  return seen;
+}
+
+// The web image once failed to build because a new workspace package was not copied in.
+describe('deploy/Dockerfile copies each workspace package an image needs', () => {
+  it.each([
+    ['build-web', ['apps/web']],
+    ['api', ['apps/api']],
+    ['worker', ['apps/worker', 'apps/api']],
+  ])('stage %s', async (name, apps) => {
+    const dockerfile = await text('deploy/Dockerfile');
+    const body = stage(dockerfile, name);
+    const needed = new Set<string>();
+    for (const app of apps) for (const f of await workspaceDeps(app)) needed.add(f);
+    const missing = [...needed].filter((f) => !new RegExp(`^COPY ${f} `, 'm').test(body));
+    expect(missing).toEqual([]);
+    const manifests = stage(dockerfile, 'manifests');
+    const noManifest = [...needed].filter((f) => !manifests.includes(`COPY ${f}/package.json `));
+    expect(noManifest).toEqual([]);
   });
 });

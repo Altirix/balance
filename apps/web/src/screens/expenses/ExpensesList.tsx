@@ -24,7 +24,7 @@ import {
   type QueryDoc,
 } from '../../features/expenses/query';
 import { SearchPanel } from './SearchPanel';
-import { ExpenseListRow, WaitMark } from './ExpenseListRow';
+import { ExpenseListRow } from './ExpenseListRow';
 
 /** Rows drawn first, and added by each "Show more". */
 export const PAGE_SIZE = 50;
@@ -76,7 +76,6 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const rowsFor = useRowsFor(ctx.state, rows, queryCtx);
   const filtered = useMemo(() => rowsFor(query), [rowsFor, query]);
   const days = useMemo(() => groupDays(filtered.slice(0, limit), filtered), [filtered, limit]);
-  const waiting = rows.filter((r) => r.pending).length;
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
 
@@ -124,12 +123,6 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
           </ChildLink>
         }
       />
-      {waiting > 0 ? (
-        <p className="expense-list__waiting" role="status">
-          <WaitMark />
-          {s.waiting(waiting)}
-        </p>
-      ) : null}
       <SearchPanel
         state={ctx.state}
         ctx={queryCtx}

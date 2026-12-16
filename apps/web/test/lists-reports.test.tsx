@@ -232,11 +232,11 @@ describe('expenses list screen', () => {
     expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
   });
 
-  it('shows one waiting banner and a mark on each waiting row instead of a text line', async () => {
+  it('marks each waiting row and leaves the count to the sync pill, with no banner', async () => {
     await seedMany(2);
     renderAt('/expenses');
-    expect(await screen.findByText(l.waiting(2))).toBeVisible();
-    const rows = screen.getAllByRole('link', { name: /^Item/ });
+    const rows = await screen.findAllByRole('link', { name: /^Item/ });
+    expect(screen.queryByText(/changes? waiting/)).toBeNull();
     for (const r of rows) {
       expect(r).toHaveAccessibleName(new RegExp(en.expenses.common.pendingBadge));
       expect(r.querySelector('.expense-row__mark')).not.toBeNull();

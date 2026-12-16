@@ -1,7 +1,7 @@
 /*
  * Writes the README badges: one shields.io endpoint JSON file a badge, named <badge>.json, from
  * the reports of a CI or release run. .github/workflows/badges.yml publishes them on the badges
- * branch (docs/developer-guide.md, 10.7). Labels and colours are in badges.config.json.
+ * branch (docs/guide/developer-guide.md, 10.7). Labels and colours are in badges.config.json.
  * Usage: tsx src/badges.ts <out dir> [--coverage <coverage-summary.json>]
  *          [--mutation <dir of shard reports>] [--lighthouse <manifest.json>]
  * An input that is missing is skipped with a warning, so the other badges still update.

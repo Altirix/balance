@@ -3,7 +3,8 @@
   "globs": [
     "README.md",
     "docs/*.md",
-    "docs/guide/*.md"
+    "docs/guide/*.md",
+    "docs/design/*.md"
   ],
   "parallelism": 4,
   "puppeteerExecutablePath": "/opt/pw-browsers/chromium",
@@ -46,31 +47,31 @@
     "required": [
       {
         "id": "statement-no-ads",
-        "file": "docs/06-privacy.md",
+        "file": "claude/06-privacy.md",
         "pattern": "no ads, no analytics, and no third-party scripts",
         "reason": "The privacy statement must say that there are no ads, no analytics, and no third-party scripts."
       },
       {
         "id": "statement-no-e2e",
-        "file": "docs/06-privacy.md",
+        "file": "claude/06-privacy.md",
         "pattern": "do not encrypt group data end to end",
         "reason": "The privacy statement must say that group data is not encrypted end to end."
       },
       {
         "id": "statement-operator-reads",
-        "file": "docs/06-privacy.md",
+        "file": "claude/06-privacy.md",
         "pattern": "server operator can read it",
         "reason": "The privacy statement must say that the server operator can read the data."
       },
       {
         "id": "statement-export-delete",
-        "file": "docs/06-privacy.md",
+        "file": "claude/06-privacy.md",
         "pattern": "export your data at any time.{0,40}delete your group at any time",
         "reason": "The privacy statement must keep the export and delete promises."
       },
       {
         "id": "statement-no-email",
-        "file": "docs/06-privacy.md",
+        "file": "claude/06-privacy.md",
         "pattern": "We do not ask for your email",
         "reason": "The privacy statement must say that no email is asked for."
       }

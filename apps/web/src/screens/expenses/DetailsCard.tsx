@@ -10,6 +10,7 @@ import { LazyCategorySheet } from '../../components/lazy-category-sheet';
 import { ChevronRightIcon } from '../../components/icons';
 import { Card, Rows } from '../../components/Card';
 import { categoryVisual } from '../../features/categories/visual';
+import { classes, fieldAsk } from '../../components/field-ask';
 import { FIELD_IDS } from './expense-form-model';
 import '../../styles/details-card.css';
 
@@ -55,6 +56,7 @@ export function DetailsCard(props: DetailsCardProps) {
           value={props.title}
           maxLength={MAX_TITLE_LENGTH}
           placeholder={props.titleHint ?? t.expenses.form.descriptionHint}
+          ask={t.common.ask.description}
           error={errors.title}
           onChange={props.onTitle}
         />
@@ -82,6 +84,8 @@ interface TextRowProps {
   maxLength?: number;
   placeholder: string;
   error: string | null;
+  /** What an empty field asks when it has an error ("Enter a description"), shown in place. */
+  ask?: string;
   /** `decimal` for a money row (an item's Each, Total and Discount). */
   inputMode?: 'decimal';
   onChange: (value: string) => void;
@@ -91,6 +95,7 @@ interface TextRowProps {
 /** A Details row typed in place (Description, a preset's Name), and its error line. */
 export function TextRow(props: TextRowProps) {
   const { id, error } = props;
+  const ask = fieldAsk(props.value, error, props.ask);
   return (
     <>
       <li className="split-line details-card__row">
@@ -99,11 +104,11 @@ export function TextRow(props: TextRowProps) {
         </label>
         <input
           id={id}
-          className="details-card__input"
+          className={classes('details-card__input', ask.input)}
           value={props.value}
           maxLength={props.maxLength}
           autoComplete="off"
-          placeholder={props.placeholder}
+          placeholder={ask.placeholder ?? props.placeholder}
           inputMode={props.inputMode}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
@@ -111,15 +116,23 @@ export function TextRow(props: TextRowProps) {
           onBlur={props.onBlur}
         />
       </li>
-      <RowError id={id} error={error} />
+      <RowError id={id} error={error} className={ask.error} />
     </>
   );
 }
 
-function RowError({ id, error }: { id: string; error: string | null }) {
+function RowError({
+  id,
+  error,
+  className = 'field__error',
+}: {
+  id: string;
+  error: string | null;
+  className?: string;
+}) {
   if (!error) return null;
   return (
-    <li id={`${id}-error`} className="field__error details-card__error">
+    <li id={`${id}-error`} className={classes(className, 'details-card__error')}>
       {error}
     </li>
   );
