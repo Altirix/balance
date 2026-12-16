@@ -170,18 +170,18 @@ describe('photos in the add expense form', () => {
 });
 
 describe('photos on the expense detail', () => {
-  it('adds a photo with the "Add a photo" row of the Photos card, under the thumbnails', async () => {
+  it('adds a photo with a greyed "+" tile, last in the thumbnail row, and the actions on the expense come after', async () => {
     const expenseId = await pendingExpense(g);
     upload.mockResolvedValue(undefined);
     renderAt(`/expenses/${expenseId}`);
 
-    // No photo yet: the card holds the add row alone, and there is no other add button.
+    // No photo yet: the row holds the tile alone, and there is no "Add photo" button elsewhere.
     const section = (await screen.findByRole('heading', { name: a.section.title })).closest(
       'section',
     ) as HTMLElement;
     const tile = within(section).getByRole('button', { name: a.section.add });
-    expect(tile).toHaveClass('add-row');
-    expect(within(section).queryByRole('list')).toBeNull();
+    expect(tile).toHaveClass('photos__thumb', 'photos__add');
+    expect(tile).toHaveTextContent('+');
     expect(within(section).getAllByRole('button', { name: a.section.add })).toHaveLength(1);
     const click = vi.spyOn(screen.getByTestId('photo-file-input'), 'click');
     await userEvent.click(tile);

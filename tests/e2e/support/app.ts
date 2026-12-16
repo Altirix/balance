@@ -125,7 +125,7 @@ export async function createGroup(
   await page.getByRole('link', { name: 'Create group' }).click();
   await page.getByLabel('Group name').fill(input.group);
   if (input.currency !== undefined) {
-    await page.getByLabel('Base currency').selectOption(input.currency);
+    await page.getByLabel('Currency', { exact: true }).selectOption(input.currency);
   }
   await page.getByLabel('Your name').fill(input.you);
   // "Add a member" adds the first row; Enter in the last one adds the next (docs/05 flow a).
@@ -237,7 +237,7 @@ export async function openScan(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
 }
 
-/** A tap target: one receipt line. Its name is "Pizza, £12.00, Ana and Ben". */
+/** A tap target: one receipt line. Its name is "Pizza, £ 12.00, Ana and Ben". */
 export function receiptLine(page: Page, name: string): Locator {
   return page.getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, `) });
 }

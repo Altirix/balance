@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { Request } from '@playwright/test';
 import { startFlat, openScan } from '../support/app.ts';
+import { expectScanned, receiptCard, renameFirstItem, scannedRows } from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*

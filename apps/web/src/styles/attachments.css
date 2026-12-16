@@ -1,18 +1,6 @@
-/* The Photos card of an expense or payment. No inline styles: sizes come from these rules. */
+/* Photos of an expense. No inline styles: sizes come from these rules. */
 .photos {
-  margin-block: var(--space-5) var(--space-4);
-}
-
-/* The same small caps label as SHARES (board ExpenseDetail), wherever the photos show. Two
-   classes, so screen-wide heading rules such as `.settle h2` do not change it. */
-.photos .photos__title {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin-block: var(--space-4);
 }
 
 .photos__list {
