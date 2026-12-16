@@ -24,6 +24,7 @@ import {
   type GroupView,
   type PaymentForm,
 } from '../balances/shared';
+import { FieldError } from '../../components/Notice';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
 
@@ -227,11 +228,9 @@ function PromptNotes({ form }: { form: PaymentForm }) {
   const ok = form.amount.minor !== null;
   return (
     <>
-      {form.attempted && form.rateBlocked && ok ? (
-        <p role="alert" className="field__error">
-          {t.currency.settle.needsRate}
-        </p>
-      ) : null}
+      <FieldError>
+        {form.attempted && form.rateBlocked && ok && t.currency.settle.needsRate}
+      </FieldError>
       {form.preview && ok ? (
         <p aria-live="polite">{t.balances.settle.remaining(form.preview.remaining.length)}</p>
       ) : null}
@@ -240,11 +239,7 @@ function PromptNotes({ form }: { form: PaymentForm }) {
           {t.pay.screen.overTitle}
         </p>
       ) : null}
-      {form.failed ? (
-        <p role="alert" className="field__error">
-          {t.balances.settle.saveFailed}
-        </p>
-      ) : null}
+      <FieldError>{form.failed && t.balances.settle.saveFailed}</FieldError>
     </>
   );
 }

@@ -10,7 +10,7 @@ import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { Notice } from '../expenses/fields';
+import { Notice } from '../../components/Notice';
 
 const FormDateSheet = lazy(() => import('../expenses/FormDateSheet'));
 
@@ -49,11 +49,9 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
 
   return (
     <Card id="bill-actions-title" title={r.manage}>
-      {failed ? (
-        <Notice tone="error" role="alert">
-          {t.common.changeNotSaved}
-        </Notice>
-      ) : null}
+      <Notice tone="error" role="alert">
+        {failed && t.common.changeNotSaved}
+      </Notice>
       {bill.paused ? (
         <AddRow
           label={r.row.resumeShort}

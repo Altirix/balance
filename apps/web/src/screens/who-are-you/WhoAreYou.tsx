@@ -17,6 +17,7 @@ import { filterByName, FILTER_FROM } from '../../features/roster';
 import { lockedForMe, useMemberLinks } from '../../features/account/links';
 import { ClaimBanner } from '../account/ClaimBanner';
 import { signedIn } from '../../features/account/session';
+import { FieldError } from '../../components/Notice';
 import './who-are-you.css';
 
 /** Route state that Settings sets so a device with a chosen member can pick again. */
@@ -173,11 +174,7 @@ function MemberPicker({ group, changing, current }: PickerProps) {
               onOpen={(name) => setAdding(name)}
             />
           )}
-          {error ? (
-            <p role="alert" className="field__error">
-              {error}
-            </p>
-          ) : null}
+          <FieldError>{error}</FieldError>
         </>
       ) : null}
 

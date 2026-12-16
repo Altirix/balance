@@ -5,6 +5,7 @@ import { formatWhen } from '../../features/activity/time';
 import { memberName } from '../../features/expenses/members';
 import { closeOpenBatch, loadForeignOpenBatches, type OpenBatch } from '../../features/import';
 import { t } from '../../i18n';
+import { FieldError } from '../../components/Notice';
 
 const s = t.splitwise.openBatch;
 
@@ -103,11 +104,7 @@ export function OpenBatchNotice({ groupId, memberId, state, deviceId, timeZone }
                 </button>
               </div>
             )}
-            {failed && asking === batch.batchId ? (
-              <p role="alert" className="field__error">
-                {s.failed}
-              </p>
-            ) : null}
+            <FieldError>{failed && asking === batch.batchId && s.failed}</FieldError>
           </section>
         );
       })}

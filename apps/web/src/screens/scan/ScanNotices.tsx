@@ -8,8 +8,8 @@ import {
   type WarningPlace,
 } from '../../features/scan/review';
 import type { KeepSummary } from '../../features/scan/save';
-import { Notice } from '../expenses/fields';
 import { warningText } from './review-text';
+import { Notice } from '../../components/Notice';
 
 /* The notes and warnings under the Scanned receipt cards. They only show the state. */
 

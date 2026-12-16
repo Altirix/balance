@@ -30,6 +30,7 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
 import { countWaiting } from '../../group/local';
 import { t } from '../../i18n';
+import { FieldError } from '../../components/Notice';
 import '../../styles/export.css';
 
 const s = t.exportData.screen;
@@ -159,11 +160,7 @@ export function Export() {
           <OpenRow label={s.pdfOpen} sub={s.pdfOpenSub} to={printTo} disabled={backwards} />
         </Rows>
       </Card>
-      {backwards ? (
-        <p role="alert" className="field__error">
-          {t.summary.customBackwards}
-        </p>
-      ) : null}
+      <FieldError>{backwards && t.summary.customBackwards}</FieldError>
 
       <RowGroup id="export-json-title" heading={s.jsonTitle}>
         <li>

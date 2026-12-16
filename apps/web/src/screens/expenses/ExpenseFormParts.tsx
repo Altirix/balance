@@ -4,6 +4,7 @@ import { formatShortDate } from '../../group/format';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseErrors } from './expense-form-model';
 import type { SplitFooter } from './split-card-model';
+import { FieldError } from '../../components/Notice';
 
 /*
  * Parts of the expense form (`ExpenseForm`) that only show the draft and pass edits up.
@@ -41,11 +42,7 @@ export function SaveFooter({
   const problem = failed ? f.saveFailed : attempted && !valid ? f.fixErrors : null;
   return (
     <>
-      {attempted && rateBlocked && valid ? (
-        <p role="alert" className="field__error">
-          {t.currency.rate.saveBlocked}
-        </p>
-      ) : null}
+      <FieldError>{attempted && rateBlocked && valid && t.currency.rate.saveBlocked}</FieldError>
       {payersReason ? (
         <p id="save-blocked" className="field__error">
           {f.payers.saveBlocked(payersReason)}

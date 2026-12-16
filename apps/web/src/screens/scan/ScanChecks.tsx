@@ -1,5 +1,4 @@
 import type { ScanWarning } from '@balance/schema';
-import { Notice } from '../expenses/fields';
 import { t } from '../../i18n';
 import { appliedOf } from '../../features/scan/results';
 import type { ReviewState } from '../../features/scan/review';
@@ -10,6 +9,7 @@ import { warningText } from './review-text';
 import type { ScanFlowState } from './scan-flow';
 import { marksOf, photosOffered } from './scan-flow';
 import { CompareEntry } from './CompareEntry';
+import { Notice } from '../../components/Notice';
 
 /** Every place of a receipt warning: the form's fields are not on this screen. */
 const PLACES = ['general', 'currency', 'tax', 'service', 'tip', 'discount', 'total'] as const;

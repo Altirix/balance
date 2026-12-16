@@ -25,8 +25,8 @@ import {
 import { kickUploads } from '../../features/attachments/queue';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { t } from '../../i18n';
-import { Notice } from '../expenses/fields';
 import { canFetch, photoItems, usePhotoFile, type Item } from './usePhotoFile';
+import { Notice } from '../../components/Notice';
 import '../../styles/attachments.css';
 
 const a = t.attachments;
@@ -347,11 +347,9 @@ function RemoveConfirm(props: {
     >
       <h2 id="photo-confirm-title">{a.confirm.title}</h2>
       <p id="photo-confirm-body">{props.settlement ? a.confirm.bodySettlement : a.confirm.body}</p>
-      {props.failed ? (
-        <Notice tone="error" role="alert">
-          {a.confirm.failed}
-        </Notice>
-      ) : null}
+      <Notice tone="error" role="alert">
+        {props.failed && a.confirm.failed}
+      </Notice>
       <div className="button-row">
         <button
           type="button"

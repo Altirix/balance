@@ -4,6 +4,7 @@ import { ActionRow, Card, Rows } from '../../components/Card';
 import { AlertCircleIcon, CopyIcon, DownloadIcon } from '../../components/icons';
 import { accountProblem, type AccountProblem } from '../../features/account/account';
 import { t } from '../../i18n';
+import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 
 /** The views of the account screen (D52). */
@@ -33,15 +34,6 @@ export function problemText(problem: AccountProblem): string {
   return texts[problem];
 }
 
-/** An error notice, or nothing. */
-export function Problem({ text }: { text: string | null }) {
-  return text === null ? null : (
-    <p role="alert" className="notice notice--error">
-      {text}
-    </p>
-  );
-}
-
 /**
  * Runs one account step at a time: `busy` while it runs, and the problem of the last failed step.
  * `codeText` replaces the text of a wrong or used code, which each place words its own way.
@@ -66,7 +58,16 @@ export function useStep(codeText?: string | null) {
       : problem === 'code' && codeText != null
         ? codeText
         : problemText(problem);
-  return { busy, problem, run, alert: <Problem text={text} /> };
+  return {
+    busy,
+    problem,
+    run,
+    alert: (
+      <Notice tone="error" role="alert">
+        {text}
+      </Notice>
+    ),
+  };
 }
 
 /** Copies a text: `copied` once it worked, `failed` when the browser refused. */

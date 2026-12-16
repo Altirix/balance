@@ -12,12 +12,13 @@ import { parseAmountText } from '../../features/expenses/money-input';
 import { evaluatePayers, type PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { navigateUp } from '../../features/navigation/up';
-import { MoneyField, Notice } from './fields';
+import { MoneyField } from './fields';
 import { NotFound } from './NotFound';
 import { PayersCard } from './PayersCard';
 import { memberTones } from '../../group/local';
 import { currencySymbol } from '../../features/currency/format';
 import { DateRow, TextRow } from './DetailsCard';
+import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 
 const NO_ABSENT: ReadonlyMap<string, string | null> = new Map();
@@ -221,11 +222,9 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
           </>
         )}
 
-        {failed ? (
-          <Notice tone="error" role="alert">
-            {s.failed}
-          </Notice>
-        ) : null}
+        <Notice tone="error" role="alert">
+          {failed && s.failed}
+        </Notice>
         <div className="form-actions">
           <button type="submit" className="button button--block" disabled={busy}>
             {busy ? t.common.saving : s.save}

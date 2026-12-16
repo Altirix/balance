@@ -7,6 +7,7 @@ import { amountToInputText, currencySymbol, formatAmount } from '../../features/
 import { readAmount } from '../../features/settlements/model';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
+import { Notice } from '../../components/Notice';
 import '../../styles/filter-sheet.css';
 
 /** What the sheet changes: a stored budget, or the one a new category will get. */
@@ -181,11 +182,9 @@ export function BudgetSheet(props: BudgetSheetProps) {
           }
           onChange={setText}
         />
-        {failed ? (
-          <p role="alert" className="notice notice--error">
-            {t.common.changeNotSaved}
-          </p>
-        ) : null}
+        <Notice tone="error" role="alert">
+          {failed && t.common.changeNotSaved}
+        </Notice>
         <div className="budget-sheet__actions">
           {remove === null ? null : (
             <button

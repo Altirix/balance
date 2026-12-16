@@ -5,7 +5,7 @@ import { joinPreview, piecesToFiles, type CameraPiece } from '../../features/sca
 import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
 import { ReceiptViewer } from '../receipt-pictures/ReceiptViewer';
 import { t } from '../../i18n';
-import { Notice } from '../expenses/fields';
+import { Notice } from '../../components/Notice';
 
 interface CameraReviewProps {
   pieces: readonly CameraPiece[];

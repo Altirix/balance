@@ -1,3 +1,4 @@
+import { Notice } from '../../components/Notice';
 import '../../styles/roster.css';
 import { useState } from 'react';
 import { Link } from '../../app/router';
@@ -52,16 +53,12 @@ export function ClaimBanner({ group, names, onClaimed }: ClaimBannerProps) {
     <section className="member-card" aria-labelledby="claim-title">
       <h2 id="claim-title">{name === undefined ? c.unknown : c.heading(name)}</h2>
       <p className="field__hint">{c.hint}</p>
-      {refused ? (
-        <p role="alert" className="notice notice--error">
-          {c.refused}
-        </p>
-      ) : null}
-      {failed ? (
-        <p role="alert" className="notice notice--error">
-          {t.account.errors.failed}
-        </p>
-      ) : null}
+      <Notice tone="error" role="alert">
+        {refused && c.refused}
+      </Notice>
+      <Notice tone="error" role="alert">
+        {failed && t.account.errors.failed}
+      </Notice>
       <div className="button-row">
         {isSignedIn ? (
           <button type="button" className="button" disabled={busy} onClick={() => void submit()}>

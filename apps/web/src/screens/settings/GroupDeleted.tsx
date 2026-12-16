@@ -12,6 +12,7 @@ import {
 import { dateInZone, deviceTimeZone } from '../../group/events';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
+import { FieldError } from '../../components/Notice';
 
 const s = t.groupDelete.deleted;
 
@@ -83,11 +84,7 @@ function Held({ group }: { group: GroupRow }) {
           {s.heldUnsent(unsent)} {s.heldAdvice}
         </p>
       )}
-      {state === 'failed' ? (
-        <p role="alert" className="field__error">
-          {s.exportFailed}
-        </p>
-      ) : null}
+      <FieldError>{state === 'failed' && s.exportFailed}</FieldError>
       {state === 'exported' ? (
         <p role="status" className="field__hint">
           {s.exported}

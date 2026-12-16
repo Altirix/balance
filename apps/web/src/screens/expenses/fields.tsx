@@ -168,21 +168,3 @@ export function Avatar({ letter }: { letter: string }) {
     </span>
   );
 }
-
-export function Notice({
-  children,
-  tone = 'info',
-  role,
-  id,
-}: {
-  children: ReactNode;
-  tone?: 'info' | 'error';
-  role?: 'alert' | 'status';
-  id?: string;
-}) {
-  return (
-    <p id={id} role={role} className={`notice${tone === 'error' ? ' notice--error' : ''}`}>
-      {children}
-    </p>
-  );
-}

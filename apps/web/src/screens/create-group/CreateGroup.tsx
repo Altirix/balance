@@ -23,6 +23,7 @@ import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { TextRow } from '../expenses/DetailsCard';
+import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 import '../../styles/create-group.css';
 import { currencyOptions, defaultCurrency, timeZoneOptions } from './currencies';
@@ -298,11 +299,9 @@ export function CreateGroup() {
         </Card>
         <p className="field__hint">{s.otherMembersHint}</p>
 
-        {errors.form ? (
-          <p role="alert" className="notice notice--error">
-            {errors.form}
-          </p>
-        ) : null}
+        <Notice tone="error" role="alert">
+          {errors.form}
+        </Notice>
         <button type="submit" className="button button--block" disabled={busy}>
           {busy ? s.submitting : t.common.createGroup}
         </button>

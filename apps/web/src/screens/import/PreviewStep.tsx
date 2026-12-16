@@ -11,6 +11,7 @@ import { formatSigned } from '../../features/currency/format';
 import { Card, Row, Rows } from '../../components/Card';
 import { StepTitle } from './StepHeading';
 import { t } from '../../i18n';
+import { FieldError } from '../../components/Notice';
 
 /** Most warnings, blockers, and left out rows that the preview lists. The rest is counted. */
 const PREVIEW_LIST_LIMIT = 100;
@@ -80,11 +81,7 @@ export function PreviewStep({
         </p>
       ) : (
         <>
-          {tooLarge ? (
-            <p role="alert" className="field__error">
-              {s.tooLarge}
-            </p>
-          ) : null}
+          <FieldError>{tooLarge && s.tooLarge}</FieldError>
           <PlanView plan={plan} baseCurrency={baseCurrency} source={input?.source ?? 'splitwise'} />
         </>
       )}

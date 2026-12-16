@@ -37,7 +37,7 @@ import {
 } from '../../features/expenses/members';
 import { payerIdsOf, type PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { MoneyField, Notice } from './fields';
+import { MoneyField } from './fields';
 import { RateCard } from './RateCard';
 import {
   FIELD_IDS,
@@ -82,6 +82,7 @@ import { releaseDrafts } from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { SCAN_ROUTE } from '../../features/scan/constants';
+import { Notice } from '../../components/Notice';
 
 /** How many recent categories the category sheet offers first. */
 const RECENT_CATEGORIES = 3;

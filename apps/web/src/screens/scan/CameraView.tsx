@@ -11,7 +11,6 @@ import {
   type ScanTarget,
 } from '../../features/scan/camera/useCameraScanner';
 import { t } from '../../i18n';
-import { Notice } from '../expenses/fields';
 import { CameraReview } from './CameraReview';
 import {
   CameraControls,
@@ -32,6 +31,7 @@ import {
   replacePiece,
 } from './camera-text';
 import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
+import { Notice } from '../../components/Notice';
 
 interface CameraViewProps {
   /** Most photos (`SCAN_MAX_PHOTOS`). */
