@@ -1677,7 +1677,7 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 | Service | Image | Role |
 |---|---|---|
 | `preflight` | `postgres` | Stops the stack when an env file holds a placeholder password |
-| `postgres` | `postgres:17-alpine` by digest | Database. Volume `pgdata`. |
+| `postgres` | `postgres:19-alpine` by digest | Database. Volume `postgres`, mounted at `/var/lib/postgresql`. |
 | `minio` | MinIO release tag, no digest | Object storage. Volume `miniodata`. |
 | `migrate` | `api` | One-shot. Reads `config/migrate.env`. |
 | `minio-init` | MinIO | One-shot. Makes the bucket, a policy for it, and the user of `api` and `worker`. |

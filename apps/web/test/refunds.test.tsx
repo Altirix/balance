@@ -214,6 +214,23 @@ describe('delete with refunds', () => {
     expect(await screen.findByRole('link', { name: r.action })).toBeVisible();
     expect(screen.queryByText(r.full, { selector: '.detail-refund-state' })).toBeNull();
   });
+  it('closes the delete step when the screen moves to another expense', async () => {
+    const g = await seedWithDan();
+    const dinner = await seedDinner(g);
+    const refund = await refundExpense(who(g), dinner.entity_id, {
+      amount: 6000,
+      date: '2025-11-03',
+      note: null,
+    });
+    renderAt(`/expenses/${refund.entity_id}`);
+    await userEvent.click(await screen.findByRole('button', { name: e.detail.delete }));
+    expect(screen.getByRole('alertdialog', { name: e.detail.confirmTitle })).toBeVisible();
+    // The link back to the original stays on screen while the delete step is open.
+    await userEvent.click(screen.getByRole('link', { name: r.refundOf('Dinner') }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dinner' })).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('button', { name: e.detail.delete })).toBeVisible();
+  });
 });
 
 describe('edit form, CSV, and restore of linked refunds', () => {
