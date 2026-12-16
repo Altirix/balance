@@ -13,7 +13,7 @@ function retryAfter(response: Response): number | null {
 }
 
 /**
- * `GET /v1/groups/{id}/stream` (D08, M3-06). Opens the live update stream of a group and returns
+ * `GET /v1/groups/{id}/stream` (D08). Opens the live update stream of a group and returns
  * its messages. It uses `fetch` with a stream reader, not `EventSource`, because the token and
  * the PIN grant go in headers and never in the URL. The stream holds head seqs only: the caller
  * pulls the events.

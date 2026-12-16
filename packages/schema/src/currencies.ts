@@ -1,5 +1,5 @@
 /**
- * Active ISO 4217 currencies that people travel with (M3-11). The list gives each currency a
+ * Active ISO 4217 currencies that people travel with. The list gives each currency a
  * display name, a symbol for pickers, and its minor-unit count. It is seed data only. Validation
  * of a code against the exponent table stays in packages/core.
  *

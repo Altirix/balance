@@ -3,7 +3,7 @@ import type { Transaction } from './client';
 import { groups } from './schema/index';
 
 /**
- * Postgres channel of the "new head" notices (D08, M3-06). The payload is `<group id>:<seq>` and
+ * Postgres channel of the "new head" notices (D08). The payload is `<group id>:<seq>` and
  * nothing else: no event data, no names, no secrets. Every API process listens on this channel
  * with one shared connection and tells its open streams.
  */

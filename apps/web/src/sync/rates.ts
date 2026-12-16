@@ -186,7 +186,7 @@ async function queueConfirmations(
 }
 
 /**
- * One run of the rate hook (M3-04): refresh the cache when due, queue the confirmations of
+ * One run of the rate hook: refresh the cache when due, queue the confirmations of
  * provisional rates, and note confirmed rates that changed balances for the notice. Never
  * throws: rates are a background task and must not fail the sync run.
  */

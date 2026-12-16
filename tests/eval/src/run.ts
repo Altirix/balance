@@ -1,5 +1,5 @@
 /**
- * Evaluation of receipt scan models (M5-10, decision O10). A script for the operator, not part of
+ * Evaluation of receipt scan models (decision O10). A script for the operator, not part of
  * the normal test run. It sends every receipt image of a folder to the scan runtime in your
  * environment, once for each model, and prints a table of how many items, taxes, tips, and
  * totals each model got right.

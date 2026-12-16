@@ -1,6 +1,13 @@
 import { EVENT_TYPES } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { validateStateInvariants } from '../../src/index';
+import {
+  budgetIdFor,
+  computeBalances,
+  defaultParticipants,
+  isMemberActiveOn,
+  validateStateInvariants,
+  type MemberRecord,
+} from '../../src/index';
 import {
   body,
   expensePayload,
@@ -76,6 +83,29 @@ describe('one test for each event type', () => {
     const { log, ben } = richGroup();
     log.add(ben, body('member.archived', { reason: 'manual' }));
     expect(log.state.members[ben]).toMatchObject({ archived: true, archiveReason: 'manual' });
+  });
+
+  eventTest('member.restored', () => {
+    const { log, ben } = richGroup();
+    log.add(ben, body('member.archived', { reason: 'manual' }));
+    log.add(ben, body('member.restored'));
+    expect(log.state.members[ben]).toMatchObject({ archived: false, archiveReason: null });
+    expect(log.state.members[ben]?.version).toBe(3);
+    expect(log.state.members[ben]?.data.periods).toHaveLength(1);
+  });
+
+  it('an archived member is not active and a restored one is, with balances kept', () => {
+    const { log, ben } = richGroup();
+    const day = log.state.members[ben]?.data.periods[0]?.join_date ?? '2026-01-01';
+    const before = computeBalances(log.state);
+    log.add(ben, body('member.archived', { reason: 'import_rollback' }));
+    expect(isMemberActiveOn(log.state.members[ben] as MemberRecord, day)).toBe(false);
+    expect(defaultParticipants(log.state, day).memberIds).not.toContain(ben);
+    expect(computeBalances(log.state)).toEqual(before);
+    log.add(ben, body('member.restored'));
+    expect(isMemberActiveOn(log.state.members[ben] as MemberRecord, day)).toBe(true);
+    expect(defaultParticipants(log.state, day).memberIds).toContain(ben);
+    expect(computeBalances(log.state)).toEqual(before);
   });
 
   eventTest('expense.created', () => {
@@ -332,6 +362,23 @@ describe('one test for each event type', () => {
     const { log } = richGroup();
     log.add(IDS.attachment, body('attachment.removed'));
     expect(log.state.attachments[IDS.attachment]?.removed).toBe(true);
+  });
+
+  eventTest('budget.set', () => {
+    const { log } = richGroup();
+    const id = budgetIdFor(log.state, null);
+    log.add(id, body('budget.set', { category_id: null, amount: 80_000 }));
+    expect(log.state.budgets[id]).toMatchObject({ version: 1, cleared: false });
+    log.add(id, body('budget.set', { category_id: null, amount: 90_000 }));
+    expect(log.state.budgets[id]).toMatchObject({ version: 2, data: { amount: 90_000 } });
+  });
+
+  eventTest('budget.cleared', () => {
+    const { log } = richGroup();
+    const id = budgetIdFor(log.state, IDS.category);
+    log.add(id, body('budget.set', { category_id: IDS.category, amount: 5_000 }));
+    log.add(id, body('budget.cleared'));
+    expect(log.state.budgets[id]).toMatchObject({ version: 2, cleared: true });
   });
 
   eventTest('import.committed', () => {

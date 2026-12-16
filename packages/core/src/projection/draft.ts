@@ -4,6 +4,7 @@ import { COLLECTION_KEY } from './records';
 import type {
   AppliedEvent,
   BatchRecord,
+  BudgetRecord,
   CategoryRecord,
   ConflictNotice,
   EntityRecord,
@@ -89,6 +90,7 @@ export class Draft implements ProjectionState {
       categories: base.categories,
       attachments: base.attachments,
       batches: base.batches,
+      budgets: base.budgets,
     } as Record<CollectionKey, Writable<EntityRecord>>;
     this._history = base.history as Writable<Revision[]>;
     this._staged = base.stagedBatches as Writable<AppliedEvent[]>;
@@ -140,6 +142,10 @@ export class Draft implements ProjectionState {
   /** Live batch map. */
   get batches(): RecordMap<BatchRecord> {
     return this.maps.batches as RecordMap<BatchRecord>;
+  }
+  /** Live budget map. */
+  get budgets(): RecordMap<BudgetRecord> {
+    return this.maps.budgets as RecordMap<BudgetRecord>;
   }
   /** Live history map. */
   get history(): Readonly<Record<string, readonly Revision[]>> {
@@ -311,6 +317,7 @@ export class Draft implements ProjectionState {
       categories: this.maps.categories as RecordMap<CategoryRecord>,
       attachments: this.maps.attachments as RecordMap<AttachmentRecord>,
       batches: this.maps.batches as RecordMap<BatchRecord>,
+      budgets: this.maps.budgets as RecordMap<BudgetRecord>,
       history: this._history,
       stagedBatches: this._staged,
       conflicts: this._conflicts,

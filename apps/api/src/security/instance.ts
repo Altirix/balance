@@ -76,7 +76,7 @@ export interface InstanceGuard {
   /**
    * Inside the upload reservation: throws `InstanceFullError('attachment_bytes')` when `newBytes`
    * of file would pass `quota.maxInstanceAttachmentBytes`. Event bytes are not part of this cap
-   * (security review M3-14, S2), so a full file store refuses uploads only, never a push.
+   * (M3 security review, S2), so a full file store refuses uploads only, never a push.
    */
   assertCanStoreAttachment(tx: Transaction, newBytes: number): Promise<void>;
   /**

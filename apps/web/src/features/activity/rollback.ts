@@ -72,7 +72,7 @@ function recordData(record: EntityRecord): Data {
 }
 
 function statusText(field: string, value: unknown): string {
-  if (field === 'deleted' || field === 'removed') {
+  if (field === 'deleted' || field === 'removed' || field === 'cleared') {
     return value === true ? u.statusDeleted : u.statusActive;
   }
   if (field === 'archived') return value === true ? u.statusArchived : u.statusActive;
@@ -80,7 +80,13 @@ function statusText(field: string, value: unknown): string {
   return String(value ?? t.activity.facts.none);
 }
 
-const STATUS_FIELDS: ReadonlySet<string> = new Set(['deleted', 'removed', 'archived', 'paused']);
+const STATUS_FIELDS: ReadonlySet<string> = new Set([
+  'deleted',
+  'removed',
+  'archived',
+  'paused',
+  'cleared',
+]);
 
 /** Money of a shares or payers list: "Ana £10.00, Ben £10.00". */
 function lineList(
@@ -105,8 +111,10 @@ function fieldText(
 ): string {
   const data = recordData(record);
   const otherData = recordData(other);
-  const currency = typeof data.currency === 'string' ? data.currency : 'GBP';
-  const baseCurrency = ctx.state.group?.data.base_currency ?? currency;
+  // A budget has no currency field: its amount is in the group currency.
+  const groupCurrency = ctx.state.group?.data.base_currency;
+  const currency = typeof data.currency === 'string' ? data.currency : (groupCurrency ?? 'GBP');
+  const baseCurrency = groupCurrency ?? currency;
   const none = t.activity.facts.none;
   switch (field) {
     case 'amount':

@@ -11,7 +11,7 @@ export function newGroupToken(): string {
 }
 
 /**
- * Hash stored in `groups.token_hash` (D01, 02 Architecture section 4): SHA-256 of the UTF-8 token.
+ * Hash stored in `groups.token_hash` (D01, 02 Architecture section 11.1): SHA-256 of the UTF-8 token.
  * The token has 128 random bits, so a fast unkeyed hash cannot be reversed or brute forced, and a
  * deterministic hash allows a direct unique-index lookup. A keyed hash (HMAC with a server pepper)
  * adds key management and rotation risk for no real gain at this entropy, so it is not used.

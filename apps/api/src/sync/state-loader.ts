@@ -19,7 +19,7 @@ export interface LoadedGroupState {
 }
 
 /**
- * Source of a group's current projected state for push validation. M1 folds the log with
+ * Source of a group's current projected state for push validation. The default loader folds the log with
  * `@balance/core`; a snapshot store (O9) can replace it behind this interface.
  */
 export interface GroupStateLoader {

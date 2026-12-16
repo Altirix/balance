@@ -20,7 +20,7 @@ export type FetchRates = (
 
 /**
  * `GET /v1/rates?from=&to=`: public provider rates from the server's cache (02 Architecture,
- * 07 Privacy). It sends no group token and no group or device information. The range must respect
+ * 06 Privacy). It sends no group token and no group or device information. The range must respect
  * `MAX_RATES_RANGE_DAYS`. Throws `ApiError` (`network`, `http`, or `response` for a reply that
  * fails `RatesResponse`).
  */

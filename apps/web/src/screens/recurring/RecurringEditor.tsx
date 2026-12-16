@@ -2,7 +2,6 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { RecurringRecord } from '@balance/core';
 import {
-  DEFAULT_CATEGORIES,
   MAX_RECURRING_CATCH_UP,
   MAX_TITLE_LENGTH,
   MAX_YEAR,
@@ -10,6 +9,7 @@ import {
   type Frequency,
   type SplitMethod,
 } from '@balance/schema';
+import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { formatAmount } from '../../features/currency/format';
 import {
@@ -346,26 +346,13 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           ) : null}
         </div>
 
-        <fieldset className="fieldset">
-          <legend className="fieldset__legend">{f.category}</legend>
-          <div className="chip-row">
-            {DEFAULT_CATEGORIES.map((c) => (
-              <label key={c.id} className="chip chip--choice">
-                <input
-                  type="radio"
-                  className="chip__input"
-                  name="recurring-category"
-                  value={c.entityId}
-                  checked={draft.categoryId === c.entityId}
-                  onChange={() => patch({ categoryId: c.entityId })}
-                />
-                <span className="chip__label">
-                  <span aria-hidden="true">{c.icon}</span> {c.label}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <CategoryPicker
+          legend={f.category}
+          name="recurring-category"
+          state={state}
+          value={draft.categoryId}
+          onChange={(categoryId) => patch({ categoryId })}
+        />
 
         <fieldset className="fieldset">
           <legend className="fieldset__legend">{f.frequency}</legend>

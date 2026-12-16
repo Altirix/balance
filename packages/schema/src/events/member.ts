@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MAX_MEMBER_NAME_LENGTH, MAX_MEMBER_PERIODS, MAX_PAYMENT_HANDLE_LENGTH } from '../limits';
 import { IsoDate, label } from '../primitives';
-import { eventBody } from './common';
+import { EmptyPayload, eventBody } from './common';
 
 /** Payment handle providers and copy-only bank fields (F11, D22). */
 export const PaymentProvider = z.enum(['monzo', 'revolut', 'paypal', 'venmo', 'iban', 'bank']);
@@ -81,4 +81,6 @@ export const memberEventBodies = [
   eventBody('member.updated', entity, MemberUpdatedPayload),
   eventBody('member.period_changed', entity, MemberPeriodChangedPayload),
   eventBody('member.archived', entity, MemberArchivedPayload),
+  /** Brings an archived member back. No payload. */
+  eventBody('member.restored', entity, EmptyPayload),
 ] as const;

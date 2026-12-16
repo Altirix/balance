@@ -28,14 +28,217 @@
 
 | Fact | Detail |
 |---|---|
-| Images | Never built. The machine that wrote `deploy/Dockerfile` has no Docker daemon. |
+| Images | Never built. No Docker daemon was available when `deploy/Dockerfile` was written. |
 | Stack | Never started. No health check, no Caddy config, and no MinIO check ever ran. The stack was never built or run, also after the port change below. |
-| Caddyfile | Never loaded by a Caddy binary. `caddy validate` was not run (no Caddy binary on the machine). The new global block (`admin off`, ports 8080 and 8443, `auto_https disable_redirects`), the `http://` site, and `request_body` are untested. |
-| Scan overlay | `deploy/compose.scan.yaml` was never started. The machine has no GPU. `docker compose config` parses it. The GPU reservation, the Ollama health check, the model pull, and the scan itself are untested. See the section "Receipt scan". |
+| Caddyfile | Never loaded by a Caddy binary. `caddy validate` was not run (no Caddy binary was available). The new global block (`admin off`, ports 8080 and 8443, `auto_https disable_redirects`), the `http://` site, and `request_body` are untested. |
+| Scan overlay | `deploy/compose.scan.yaml` was never started. No GPU was available. `docker compose config` parses it. The GPU reservation, the Ollama health check, the model pull, and the scan itself are untested. See the section "Receipt scan". |
 | What was checked | `docker compose config` parses `compose.yaml`. Every `COPY` path in the Dockerfile was read against the real file layout. The ESLint rules and the dependency graph test pass. |
 | What may break | A pnpm install error, a missing file in an image, a health check that fails, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
 
 Please run the build and the start below once, and report what failed.
+
+## First deploy checklist
+
+Do these steps in order on a machine with Docker and Compose v2. Run every command from the repository root. Stop at the first step that fails, and fix it before you go on. Each step names the result that proves it. Nobody on the project has run any of these steps yet.
+
+| # | Step | What proves it | State |
+|---|---|---|---|
+| 1 | Copy the env files and set real passwords | No output from the placeholder search | Not yet run by the project |
+| 2 | Parse the compose file | No output, exit code 0 | Not yet run by the project |
+| 3 | Build the three images | Three `balance-*` images with tag `local` | Not yet run by the project |
+| 4 | Check the Caddy config | `Valid configuration` | Not yet run by the project |
+| 5 | Bring up the stack | Long running services `healthy`, one-shot services `Exited (0)` | Not yet run by the project |
+| 6 | Migrate | `migrations applied` in the log, and the tables exist | Not yet run by the project |
+| 7 | MinIO init | `minio-init` exited 0, and the API logs `object storage ready (s3)` | Not yet run by the project |
+| 8 | Health checks through Caddy | `ok`, a JSON `status` of `ok`, and a CSP header | Not yet run by the project |
+| 9 | Rate provider fetch | `rates backfilled` in the worker log, and rows in `fx_rates` | Not yet run by the project |
+| 10 | Scan overlay: image tag and digest | `docker pull` works, and you hold a digest | Not yet run by the project |
+| 11 | Scan overlay: start and pull the model | `ollama list` shows the model | Not yet run by the project |
+| 12 | Scan overlay: close the network | `true` from `network inspect`, and `receipt scan is on` in the API log | Not yet run by the project |
+| 13 | Backup and restore drill | The restored scratch database has the same event count | Not yet run by the project |
+
+Steps 10 to 12 are optional. Skip them when you do not use the scan.
+
+**Step 1: copy the env files and set real passwords.** Edit each file as in the section "Start". Then search for placeholders:
+
+```bash
+cp config/postgres.env.example config/postgres.env
+cp config/minio.env.example config/minio.env
+cp config/api.env.example config/api.env
+cp config/migrate.env.example config/migrate.env
+cp config/worker.env.example config/worker.env
+cp config/web.env.example config/web.env
+```
+
+```bash
+grep -l 'change-me' config/postgres.env config/minio.env config/api.env config/migrate.env config/worker.env
+```
+
+The search must print nothing. The `preflight` service also stops the stack when it finds a placeholder.
+
+**Step 2: parse the compose file.**
+
+```bash
+docker compose -f deploy/compose.yaml config -q
+```
+
+**Step 3: build the images.** Expect small fixes on the first build (see "Not tested").
+
+```bash
+docker compose -f deploy/compose.yaml build
+```
+
+```bash
+docker image ls balance-api balance-worker balance-web
+```
+
+**Step 4: check the Caddy config.** This runs `caddy validate` in the `web` image, with `config/web.env`. It starts no server.
+
+```bash
+docker compose -f deploy/compose.yaml run --rm --no-deps web caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+**Step 5: bring up the stack.**
+
+```bash
+docker compose -f deploy/compose.yaml up -d
+```
+
+```bash
+docker compose -f deploy/compose.yaml ps -a
+```
+
+`postgres`, `minio`, `api`, `worker`, and `web` must read `healthy`. `preflight`, `migrate`, and `minio-init` must read `Exited (0)`. Wait up to two minutes: `worker` has a 120 second start period.
+
+**Step 6: migrate.** The log shows one line from the one-shot `migrate` service. The table list shows `events`, `groups`, `fx_rates`, and the other tables of the section "Database tables" in `docs/02-architecture.md`.
+
+```bash
+docker compose -f deploy/compose.yaml logs --no-log-pipe migrate
+```
+
+```bash
+docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt"'
+```
+
+**Step 7: MinIO init.** The app user must be able to use the bucket. The API proves this at its start.
+
+```bash
+docker compose -f deploy/compose.yaml logs --no-log-pipe minio-init api
+```
+
+**Step 8: health checks through Caddy.** Use your domain. The first call is the plain HTTP health route. The second is the API through Caddy. The third shows the CSP header.
+
+```bash
+curl -s http://your.domain.example/healthz
+```
+
+```bash
+curl -s https://your.domain.example/v1/healthz
+```
+
+```bash
+curl -sI https://your.domain.example/ | grep -i content-security-policy
+```
+
+**Step 9: rate provider fetch.** The worker fetches at its first tick. The worker needs outbound HTTPS to the provider host. Wait one tick if the first query shows no rows.
+
+```bash
+docker compose -f deploy/compose.yaml logs --no-log-pipe worker
+```
+
+```bash
+docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*), max(date) from fx_rates"'
+```
+
+**Step 10: scan overlay, image tag and digest.** The command `docker pull` fails when the tag `0.12.6` does not exist. Then pick a tag that does, and set `SCAN_RUNTIME_IMAGE` to it. Read the digest and keep it in the shell. Use the same value on every later compose command for the overlay.
+
+```bash
+docker pull ollama/ollama:0.12.6
+```
+
+```bash
+docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.12.6
+```
+
+```bash
+export SCAN_RUNTIME_IMAGE=ollama/ollama:0.12.6@sha256:<digest from the previous command>
+```
+
+**Step 11: scan overlay, start and pull the model.** The host needs an NVIDIA GPU and the NVIDIA Container Toolkit. The model name is `SCAN_MODEL` of `config/scan.env`. The pull needs outbound internet, so the `scan` network is not yet internal.
+
+```bash
+cp config/scan.env.example config/scan.env
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull qwen2.5vl:7b
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama list
+```
+
+**Step 12: scan overlay, close the network.** After the pull, restart with `SCAN_NETWORK_INTERNAL=true`. The runtime then has no route to the internet. Then check the API.
+
+```bash
+SCAN_NETWORK_INTERNAL=true docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
+```bash
+docker network inspect balance_scan --format '{{.Internal}}'
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml logs --no-log-pipe api
+```
+
+```bash
+curl -s https://your.domain.example/v1/scan/status
+```
+
+The status answer must read `"enabled":true`. After this, run the evaluation (section "Choose a model") before you trust the model.
+
+**Step 13: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the MinIO volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository.
+
+```bash
+docker compose -f deploy/compose.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$HOME/balance-drill.dump"
+```
+
+```bash
+docker compose -f deploy/compose.yaml exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" balance_drill'
+```
+
+```bash
+docker compose -f deploy/compose.yaml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d balance_drill --no-owner' < "$HOME/balance-drill.dump"
+```
+
+Compare the two counts. They must be equal:
+
+```bash
+docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tc "select count(*) from events"; psql -U "$POSTGRES_USER" -d balance_drill -tc "select count(*) from events"'
+```
+
+Remove the scratch database:
+
+```bash
+docker compose -f deploy/compose.yaml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" balance_drill'
+```
+
+Archive the attachment files. The listing must show the bucket folder `balance-attachments` (the value of `MINIO_BUCKET`):
+
+```bash
+docker run --rm -v balance_miniodata:/data:ro -v "$HOME":/backup "$(docker compose -f deploy/compose.yaml config --images | grep '^postgres:')" tar czf /backup/balance-drill-minio.tgz -C /data .
+```
+
+```bash
+tar tzf "$HOME/balance-drill-minio.tgz" | head
+```
+
+The volume `balance_caddydata` holds the certificates. Back it up the same way when you want to keep them. A real restore of the files means a stopped stack and a fresh volume: this drill does not cover it.
 
 ## Images
 
@@ -134,7 +337,7 @@ For a local run without a domain, leave `SITE_ADDRESS=localhost` (Caddy makes a 
 
 ### The attachment bucket and its user
 
-The API and the worker must not hold the MinIO root login (security review M3-14, S13). The one-shot `minio-init` service makes a user for them.
+The API and the worker must not hold the MinIO root login (M3 security review, S13). The one-shot `minio-init` service makes a user for them.
 
 | Step | What `minio-init` does, with the root login of `config/minio.env` |
 |---|---|
@@ -149,7 +352,7 @@ The API and the worker must not hold the MinIO root login (security review M3-14
 
 The API still asks for the bucket at its start. The policy allows that request, and an existing bucket answers with a conflict, which the API accepts. To change the app password, edit `minio.env`, `api.env`, and `worker.env`, then run `docker compose -f deploy/compose.yaml up -d minio-init api worker`. The init service sets the new password.
 
-**Never run.** The work container has no Docker daemon and no MinIO, so `minio-init` was never started. `docker compose config -q` passes. If your MinIO image is older than 2023, `mc admin policy create` and `mc admin policy attach` are called `mc admin policy add` and `mc admin policy set`. If you prefer commands by hand, run the same `mc` lines of the service from any shell that holds `mc` and the root login.
+**Never run.** No Docker daemon and no MinIO were available, so `minio-init` was never started. `docker compose config -q` passes. If your MinIO image is older than 2023, `mc admin policy create` and `mc admin policy attach` are called `mc admin policy add` and `mc admin policy set`. If you prefer commands by hand, run the same `mc` lines of the service from any shell that holds `mc` and the root login.
 
 ## Update the pinned images
 
@@ -225,7 +428,7 @@ The worker also fills a cache of public exchange rates (D12, ECB reference rates
 | `RATES_BACKFILL_DAYS` | `90` | Days of history loaded at start (1 to 365). Weekends and holidays have no rate. |
 | `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
 
-A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `config/limits.json`, default `1.5`). A quote that moves by more than this factor against the last stored day of its currency is not stored. The worker logs `rate refused` with the currency code and the date, and the previous day stays. A real jump, such as a devaluation, is refused on every run until you raise the factor. Raise it, wait for one run, then set it back. Restart the worker after you edit the file.
+A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `config/limits.json`, default `1.5`). A quote that moves by more than this factor against the last stored day of its currency is not stored. The worker logs `rate refused` with the currency code and the date, and the previous day stays. A real jump, such as a devaluation, is refused for three days in a row. On the third day the worker accepts the rate as the new reference when the three refused rates agree within the band, and logs `rate band re-anchored`. The worker keeps the refused rates in memory, so a restart restarts the count. To accept a real jump at once, raise the factor, wait for one run, then set it back. Restart the worker after you edit the file.
 
 ### Bills in a foreign currency
 
@@ -247,7 +450,7 @@ Attachment files (receipt photos, at most 2 MiB each) live in object storage. Th
 
 For `s3`: set the access key and secret to the bucket user of `config/minio.env` (`MINIO_APP_USER`, `MINIO_APP_PASSWORD`, made by `minio-init`), never to the MinIO root user. With another S3 store, make a user that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
 
-Rules the API applies on every upload (details in `docs/02-architecture.md`, section 5g): type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
+Rules the API applies on every upload (details in `docs/02-architecture.md`, section 9): type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
 
 Group delete removes the database rows and every object under the prefix `<groupId>/`. A file that got no `attachment.added` event within 24 hours is an orphan. The worker deletes orphans on every tick with `collectOrphanAttachments` (exported by `@balance/api/store`), one batch at a time, and again while a batch was full. A removed attachment keeps its file, so a rollback can restore it. It goes only with the group.
 
@@ -266,7 +469,7 @@ Back up the object store together with the database. A database row without its 
 
 ## Group delete and retention
 
-A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash (`docs/02-architecture.md`, section 5j).
+A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash (`docs/02-architecture.md`, section 10).
 
 ```mermaid
 flowchart LR
@@ -376,7 +579,7 @@ These timeouts cover receiving a request. They do not end a live update stream: 
 
 ## Live updates (Server-Sent Events)
 
-Each open app holds one stream: `GET /v1/groups/{id}/stream` (D08). It sends only the new head seq of the group. The device then pulls the events. Details and a diagram are in `docs/02-architecture.md` section 5i.
+Each open app holds one stream: `GET /v1/groups/{id}/stream` (D08). It sends only the new head seq of the group. The device then pulls the events. Details and a diagram are in `docs/02-architecture.md` section 8.6.
 
 ```mermaid
 flowchart LR
@@ -427,7 +630,7 @@ flowchart LR
 
 | Fact | Detail |
 |---|---|
-| Status | **Never run.** The machine that wrote the overlay has no GPU and no Docker daemon. `docker compose config` parses it. The scan code ran only against fake runtimes. |
+| Status | **Never run.** No GPU and no Docker daemon were available when the overlay was written. `docker compose config` parses it. The scan code ran only against fake runtimes. |
 | Model | `config/scan.env.example` names `qwen2.5vl:7b` as a starting point for a consumer GPU. It was not chosen by a test. Run the evaluation below on your own receipts and change `SCAN_MODEL`. |
 | Off by default | No `SCAN_RUNTIME_URL` means the scan is off. The scan routes answer `404` and `GET /v1/scan/status` says `{"enabled":false}`. The app hides the button. |
 | Where jobs live | In the memory of the API process. Never in the database, object storage, or a log. A restart loses the jobs that run, and the app shows a failed scan. |

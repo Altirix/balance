@@ -161,7 +161,7 @@ function isTotalRow(record: CsvRecord): boolean {
 }
 
 /**
- * Reads a Splitwise group export (F13, M4-07). Shape: a header with Date, Description, Category,
+ * Reads a Splitwise group export (F13). Shape: a header with Date, Description, Category,
  * Cost, Currency, then one column for each member; then one row for each expense or payment, with
  * each member's net amount for the row (+ the member is owed, - the member owes); then one
  * "Total balance" row for each currency. Blank rows are ignored.

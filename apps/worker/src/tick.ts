@@ -233,7 +233,7 @@ async function appendRuns(
           pending.map((r) => r.event),
           {
             loader: deps.loader,
-            // The worker is the server itself: no client credential to check (M2-14 R2).
+            // The worker is the server itself: no client credential to check (PIN review, R2).
             caller: SERVER_CALLER,
             allowSystemAuthor: true,
             quota: deps.quota,
@@ -445,7 +445,7 @@ async function postChunk(
 
 /**
  * Posts the due runs of one bill, at most `MAX_RECURRING_CATCH_UP` in this tick (02
- * Architecture section 5f), in chunks of at most one push. The rest post on the next tick.
+ * Architecture section 6.2), in chunks of at most one push. The rest post on the next tick.
  */
 async function processBill(
   deps: TickDeps,

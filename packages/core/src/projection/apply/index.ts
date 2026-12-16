@@ -13,6 +13,7 @@ import {
   rollbackBatch,
   stageBatchEvent,
 } from './batch';
+import { applyBudgetEvent } from './budget';
 import { applyCategoryEvent } from './category';
 import { applyExpenseEvent } from './expense';
 import { applyGroupEvent } from './group';
@@ -31,9 +32,22 @@ function checkGroup(state: ProjectionState, event: AppliedEvent): void {
   }
 }
 
+/**
+ * True for an event that creates its entity without a create type: a `budget.set` on a budget
+ * that does not exist yet. Its entity ID follows from the scope, so two devices may both send the
+ * first one; the later one then applies as an update (D07).
+ */
+function createsWithoutCreateType(state: ProjectionState, event: AppliedEvent): boolean {
+  return event.type === 'budget.set' && state.budgets[event.entity_id] === undefined;
+}
+
 function checkEntity(state: ProjectionState, event: AppliedEvent): void {
   // A rollback of an open batch makes the batch record, so it is checked like a create.
-  if (CREATE_EVENT_TYPES.has(event.type) || closesOpenBatch(state, event)) {
+  if (
+    CREATE_EVENT_TYPES.has(event.type) ||
+    closesOpenBatch(state, event) ||
+    createsWithoutCreateType(state, event)
+  ) {
     const existing = findEntityType(state, event.entity_id);
     if (existing !== undefined) {
       throw new ProjectionError('ENTITY_EXISTS', `${existing} ${event.entity_id} exists`, event.id);
@@ -69,6 +83,7 @@ function dispatch(state: Draft, event: AppliedEvent): void {
     case 'member.updated':
     case 'member.period_changed':
     case 'member.archived':
+    case 'member.restored':
       return applyMemberEvent(state, event);
     case 'expense.created':
     case 'expense.updated':
@@ -100,6 +115,9 @@ function dispatch(state: Draft, event: AppliedEvent): void {
     case 'attachment.added':
     case 'attachment.removed':
       return applyAttachmentEvent(state, event);
+    case 'budget.set':
+    case 'budget.cleared':
+      return applyBudgetEvent(state, event);
     case 'import.committed':
       return commitBatch(state, event, applyDirect);
     case 'entity.rolled_back':
@@ -128,7 +146,7 @@ export function applyDirect(state: Draft, event: AppliedEvent): void {
  * `applyResolved`: the group, the entity (a used batch ID gives `ENTITY_EXISTS`), then the batch
  * ID, the count, and the sender (`checkBatchCommit`). Throws the same error that the apply would
  * throw first. When it passes, the apply can only fail on a staged event. The server runs it
- * before it charges the work of a commit (security review M4-13, T1).
+ * before it charges the work of a commit (M4 security review, T1).
  */
 export function checkCommitBeforeWork(state: ProjectionState, event: AppliedEvent): void {
   checkGroup(state, event);

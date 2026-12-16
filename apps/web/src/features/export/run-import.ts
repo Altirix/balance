@@ -61,7 +61,7 @@ export async function defaultSyncRound(groupId: string, db: BalanceDb): Promise<
 
 /**
  * Writes events to the outbox as `pending` rows, a chunk at a time, after any rows that exist.
- * Shared by the JSON restore and the Splitwise import (M4-09). The order of `events` is the
+ * Shared by the JSON restore and the Splitwise import. The order of `events` is the
  * order of the push.
  */
 export async function queueOutbox(
@@ -146,7 +146,7 @@ export async function syncOutbox(
 }
 
 /**
- * Makes the new group and replays the log into it (M4-06). First `POST /v1/groups` with the
+ * Makes the new group and replays the log into it. First `POST /v1/groups` with the
  * create events and a token made on this device, then the group is saved here. Every other event
  * goes to the outbox and the sync engine pushes it in batches under the push limits, so the
  * normal checks of the server judge each event. `onProgress` gets the events sent so far.

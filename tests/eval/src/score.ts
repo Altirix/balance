@@ -1,7 +1,7 @@
 import type { ScanDraft } from '@balance/schema';
 
 /*
- * Scoring of a scan draft against the expected draft (M5-10). Pure functions: no I/O, no clock.
+ * Scoring of a scan draft against the expected draft. Pure functions: no I/O, no clock.
  * The evaluation script prints these numbers per model, so the operator can choose a model for
  * the GPU at hand (decision O10). The numbers are ratios from 0 to 1. They are not money.
  */

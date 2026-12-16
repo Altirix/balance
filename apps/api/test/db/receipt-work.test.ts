@@ -161,7 +161,7 @@ function weightOf(state: ProjectionState, expenseId: string, member: string): nu
   return split.inputs.items[0]?.assignees.find((a) => a.member_id === member)?.weight;
 }
 
-describe('receipt work budget (security review M5-13, U1)', () => {
+describe('receipt work budget (M5 security review, U1)', () => {
   it('charges the assignee entries of the target expense', async () => {
     // 1 unit for the first tap (the receipt holds no entry yet), then 20 for each tap on the
     // receipt with 2 members on 10 lines: 1 + 20 + 20 = 41.

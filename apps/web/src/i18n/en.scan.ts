@@ -1,6 +1,6 @@
 import type { ScanWarningCode } from '@balance/schema';
 
-/** Strings of the receipt scan (M5-06, F14). Merged into `en` as `scan`. */
+/** Strings of the receipt scan (F14). Merged into `en` as `scan`. */
 export const scan = {
   entry: {
     button: 'Scan receipt',
@@ -234,6 +234,7 @@ export const scan = {
     currency_differs: 'The receipt seems to be in a different currency than the group.',
     currency_unknown: 'The scan could not tell the currency. Check it.',
     tax_included_unknown: 'The receipt does not say if the prices include tax. Check the switch.',
+    item_amount_outlier: 'This price is far above the other lines. Check it against the receipt.',
     amount_invalid: (field: string | null) =>
       field === null
         ? 'The scan could not read an amount. Check the receipt.'

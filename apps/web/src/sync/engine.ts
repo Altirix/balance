@@ -90,7 +90,7 @@ export type SyncTrigger =
   | 'notice';
 
 /**
- * Opens the live update stream of a group (D08, M3-06). The API client's `openGroupStream` fits.
+ * Opens the live update stream of a group (D08). The API client's `openGroupStream` fits.
  * The messages end when the server closes the stream and throw when it breaks or `signal` aborts.
  */
 export type StreamFn = (
@@ -135,7 +135,7 @@ export interface SyncEngineOptions {
   onDeleted?: (groupId: string) => Promise<void>;
 }
 
-/** Sync engine of one group (02 Architecture section 3). Framework-free. */
+/** Sync engine of one group (02 Architecture section 7). Framework-free. */
 export interface SyncEngine {
   readonly groupId: string;
   /** Live status; `status.use()` is a React hook. */

@@ -1,4 +1,4 @@
-/** Strings of the Activity screen (F08, M1: view only). */
+/** Strings of the Activity screen (F08). */
 export const activity = {
   title: 'Activity',
   listLabel: 'Activity, newest first',
@@ -26,8 +26,13 @@ export const activity = {
     groupUpdated: (who: string) => `${who} changed the group settings`,
     memberAdded: (name: string) => `${name} joined the group`,
     memberUpdated: (who: string, name: string) => `${who} updated ${name}`,
+    memberUpdatedOwn: (who: string) => `${who} updated their details`,
+    paymentDetailsOwn: (who: string) => `${who} changed their payment details`,
+    paymentDetailsOther: (who: string, name: string) =>
+      `${who} changed the payment details of ${name}`,
     memberPeriod: (who: string, name: string) => `${who} changed the dates of ${name}`,
     memberArchived: (who: string, name: string) => `${who} archived ${name}`,
+    memberRestored: (who: string, name: string) => `${who} restored ${name}`,
     expenseAdded: (who: string, title: string) => `${who} added ${title}`,
     expensePosted: (who: string, title: string) => `${who} posted ${title}`,
     expenseEdited: (who: string, title: string) => `${who} edited ${title}`,
@@ -104,7 +109,7 @@ export const activity = {
     shareRemoved: (name: string) => `${name}'s share removed`,
     splitInputs: 'Split details changed',
     items: 'Receipt items changed',
-    handles: 'Payment handles changed',
+    handles: 'Payment details changed',
     other: 'Other details changed',
     deletedState: (from: string, to: string) => `Status ${from} to ${to}`,
     stateActive: 'Active',

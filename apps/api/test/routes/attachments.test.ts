@@ -456,7 +456,7 @@ describe('quota', () => {
   });
 });
 
-describe('separate instance caps for files and events (security review M3-14, S2)', () => {
+describe('separate instance caps for files and events (M3 security review, S2)', () => {
   it('lets pushes of events continue when the file store is full, and refuses only uploads', async () => {
     const tight = build(limitsWith({}, { maxInstanceAttachmentBytes: 20_000 }));
     const g = await createGroup(tight);

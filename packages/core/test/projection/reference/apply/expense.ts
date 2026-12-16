@@ -82,7 +82,7 @@ function confirmRate(
 }
 
 /**
- * Applies `expense.items_assigned` (M5-05), written out plainly: each row sets one member weight
+ * Applies `expense.items_assigned`, written out plainly: each row sets one member weight
  * on one line (0 removes, a new member goes last), rows for missing lines are skipped, display
  * rows get the new member list, and shares are payer lines for an open receipt, else
  * `computeShares` with base amounts allocated from the stored base amount.

@@ -16,7 +16,7 @@ export const PushRequest = z.strictObject({
 export type PushRequest = z.infer<typeof PushRequest>;
 
 /**
- * Result status for one pushed event (02 Architecture section 7), plus `aborted`: the event is
+ * Result status for one pushed event (02 Architecture section 5.7), plus `aborted`: the event is
  * valid alone but was not stored because another event of the same push failed. A push is
  * atomic: either every new event is stored or none is.
  */

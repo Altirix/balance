@@ -206,7 +206,7 @@ describe('item split properties', () => {
     );
   });
 
-  it('itemShareOutcome gives what isOpenReceipt, openReceiptError, and computeShares give (M5-13 U1)', () => {
+  it('itemShareOutcome gives what isOpenReceipt, openReceiptError, and computeShares give (M5 review, U1)', () => {
     const anyReceipt = fc.oneof(itemReceipt, partialItemReceipt);
     const delta = fc.oneof(fc.constant(0), fc.integer({ min: -5_000, max: 5_000 }));
     fc.assert(

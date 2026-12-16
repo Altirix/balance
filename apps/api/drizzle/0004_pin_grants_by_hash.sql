@@ -1,4 +1,4 @@
--- PIN grants are keyed by (group_id, grant_hash), not by device ID (M2-14 review R4, R7): an unlock
+-- PIN grants are keyed by (group_id, grant_hash), not by device ID (PIN review, R4, R7): an unlock
 -- adds its own grant and cannot replace the grant of another device. "id" orders the rows, so the
 -- oldest grant is dropped first at the cap (R5). Existing grants keep working.
 DROP INDEX "pin_grants_grant_hash_key";--> statement-breakpoint

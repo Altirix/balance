@@ -61,11 +61,11 @@ export interface EventRoutesOptions {
   maxClockAheadMs: number;
   /** Instance-wide caps. */
   instance: InstanceGuard;
-  /** Called after a push stored new events, with the new head (live update streams, M3-06). */
+  /** Called after a push stored new events, with the new head (live update streams). */
   onAppended?: (groupId: string, headSeq: number) => void;
-  /** Refused import commits of this process (security review M4-13, T1). */
+  /** Refused import commits of this process (M4 security review, T1). */
   refusedCommits?: RefusedCommits;
-  /** Currencies the rate table ever held (M4-13, T5). */
+  /** Currencies the rate table ever held (M4 review, T5). */
   rateQuotes?: RateQuoteDirectory;
   /** Most rate table window reads for one push (`sync.maxRateLookupsPerPush`). */
   maxRateLookups?: number;
@@ -164,7 +164,7 @@ export function eventRoutes(
       );
       return c.json(body, 400);
     }
-    // Import commits apply every staged event of their batch (M4-13, T1). Their work is charged
+    // Import commits apply every staged event of their batch (M4 review, T1). Their work is charged
     // to budgets of their own before any database work: the `event_count` of each commit. No
     // state is loaded for a push that the budgets refuse.
     const commitUnits = checked.events.reduce((sum, e) => sum + commitEventUnits(e), 0);
@@ -180,7 +180,7 @@ export function eventRoutes(
     let outcome;
     try {
       // The credentials are checked again under the group row lock: the body may arrive after a
-      // rotation or a PIN change that cut them off (M2-14 R2).
+      // rotation or a PIN change that cut them off (PIN review, R2).
       outcome = await appendEvents(db, group.id, checked.events, {
         loader,
         quota,

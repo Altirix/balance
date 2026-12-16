@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, date, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 
 /**
- * Cache of public exchange rates (D12, M3-01). One row for each published date, base, and quote:
+ * Cache of public exchange rates (D12). One row for each published date, base, and quote:
  * `rate` is the decimal string exactly as the provider published it, never a float. The worker
  * fills the table with idempotent upserts; `GET /v1/rates` reads it. A day with no published rate
  * has no rows. The table holds public data only: no group, member, or device reference.

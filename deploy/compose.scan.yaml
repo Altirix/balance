@@ -1,9 +1,9 @@
-# Optional overlay for the receipt scan (M5, D20): a vision runtime (Ollama) on your own GPU.
+# Optional overlay for the receipt scan (D20): a vision runtime (Ollama) on your own GPU.
 # Use it together with compose.yaml:
 #
 #   docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
 #
-# This file was written on a machine with no GPU and no Docker daemon. It was never started. See
+# No GPU and no Docker daemon were available when this file was written. It was never started. See
 # the section "Receipt scan" in deploy/README.md.
 #
 # - The runtime is on the "scan" network only, and only "api" and "scan-runtime" join it (review

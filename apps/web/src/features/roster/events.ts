@@ -30,3 +30,31 @@ export function buildMemberPeriodChanged(
     payload: { periods },
   });
 }
+
+/** `member.archived` with the reason `manual`. The member keeps their balance and history. */
+export function buildMemberArchived(
+  author: EventAuthor,
+  memberId: string,
+  baseVersion: number,
+): ClientEvent {
+  return ClientEvent.parse({
+    ...buildEnvelope(author, memberId, baseVersion),
+    type: 'member.archived',
+    entity_type: 'member',
+    payload: { reason: 'manual' },
+  });
+}
+
+/** `member.restored`: brings an archived member back. No payload. */
+export function buildMemberRestored(
+  author: EventAuthor,
+  memberId: string,
+  baseVersion: number,
+): ClientEvent {
+  return ClientEvent.parse({
+    ...buildEnvelope(author, memberId, baseVersion),
+    type: 'member.restored',
+    entity_type: 'member',
+    payload: {},
+  });
+}

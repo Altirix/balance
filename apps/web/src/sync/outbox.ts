@@ -241,7 +241,7 @@ export async function rejectLocally(
   });
 }
 
-/** Removes a rejected row after the member saw it (02 Architecture 6a: Rejected to Discarded). */
+/** Removes a rejected row after the member saw it (02 Architecture 8.3: Rejected to Discarded). */
 export async function discardRejected(db: BalanceDb, id: string): Promise<void> {
   await db.transaction('rw', db.outbox, async () => {
     const row = await db.outbox.get(id);

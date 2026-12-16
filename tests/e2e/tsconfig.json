@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "allowImportingTsExtensions": true
   },
-  "include": ["*.ts", "harness", "specs", "support"]
+  "include": ["*.ts", "harness", "screenshots", "specs", "support"]
 }

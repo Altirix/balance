@@ -4,7 +4,7 @@ export { GROUP_TOKEN_BYTES, GROUP_TOKEN_LENGTH, MAX_INITIAL_MEMBERS } from '@bal
 /** Bytes in a stored token hash (SHA-256). Matches the `groups_token_hash_len` check. */
 export const TOKEN_HASH_BYTES = 32;
 
-/** Request header that carries the group token (02 Architecture section 7). */
+/** Request header that carries the group token (02 Architecture section 5.6). */
 export const AUTH_HEADER = 'Authorization';
 
 /** Auth scheme in `AUTH_HEADER`. Compared without regard to letter case (RFC 6750). */
@@ -44,7 +44,7 @@ export const STATE_CACHE_PAYLOAD_HEAP_FACTOR = 3;
 export const STATE_LOAD_PAGE_EVENTS = 5_000;
 
 /**
- * Chunks an event stream may have waiting for a client that does not read (M3-06). Past it the
+ * Chunks an event stream may have waiting for a client that does not read. Past it the
  * stream is closed: a stuck client must not grow server memory. A notice or heartbeat is one
  * chunk of a few bytes.
  */

@@ -1,0 +1,2 @@
+ALTER TABLE "events" DROP CONSTRAINT "events_entity_type_known";--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_entity_type_known" CHECK ("events"."entity_type" in ('group', 'member', 'expense', 'settlement', 'preset', 'recurring', 'category', 'attachment', 'batch', 'budget'));

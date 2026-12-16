@@ -52,12 +52,12 @@ export interface AppDeps {
    */
   storage?: ObjectStorage;
   /**
-   * Live update streams (D08, M3-06). `main.ts` passes a hub with the shared LISTEN connection
+   * Live update streams (D08). `main.ts` passes a hub with the shared LISTEN connection
    * and closes it on shutdown. Left out, the app makes a hub that polls the heads.
    */
   streamHub?: StreamHub;
   /**
-   * Receipt scan (M5, D20). Left out: the scan is off, the scan routes answer 404, and
+   * Receipt scan (D20). Left out: the scan is off, the scan routes answer 404, and
    * `GET /v1/scan/status` says `enabled: false`. `main.ts` sets it only when `SCAN_RUNTIME_URL`
    * is set. The caller closes it on shutdown.
    */
@@ -98,7 +98,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   // The attachment upload is a raw file of up to 2 MiB, above the JSON limit. Its route reads the
   // body in chunks and stops at its own limit. This limit calls `next()` before the body arrives
-  // when `Content-Length` is set (M2-14 R2), so it is no control for any route.
+  // when `Content-Length` is set (PIN review, R2), so it is no control for any route.
   const uploadPath = new RegExp(
     `^${API_PREFIX}${ATTACHMENT_PATH.replace(/:[a-zA-Z]+/g, '[^/]+')}$`,
   );

@@ -76,7 +76,7 @@ describe('token bucket', () => {
     expect(l.take('k').allowed).toBe(false);
   });
 
-  it('takes and gives back a cost of many tokens, with the wait for that cost (M4-13, T1)', () => {
+  it('takes and gives back a cost of many tokens, with the wait for that cost (M4 review, T1)', () => {
     const l = createRateLimiter({ budget: { max: 100, windowSeconds: 100 }, maxKeys: 10 });
     expect(l.take('k', 60).allowed).toBe(true);
     const refused = l.take('k', 50);

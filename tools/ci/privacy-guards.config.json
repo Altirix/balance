@@ -1,5 +1,5 @@
 {
-  "_doc": "Privacy guards (F12, M5-14). Read by tools/ci/test/privacy-guards.test.ts and, for the field words, by packages/schema/test/privacy-fields.test.ts. Keys that start with an underscore are comments.",
+  "_doc": "Privacy guards (F12). Read by tools/ci/test/privacy-guards.test.ts and, for the field words, by packages/schema/test/privacy-fields.test.ts. Keys that start with an underscore are comments.",
   "denyDependencies": {
     "_doc": "Package names that no workspace package.json may list in dependencies, devDependencies, optionalDependencies, or peerDependencies. A name that ends in a slash is a scope or prefix (every package under it). To allow one, remove it here in a reviewed change and say why in the pull request.",
     "analytics": [

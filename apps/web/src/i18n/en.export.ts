@@ -1,4 +1,4 @@
-/** Strings of export and import (F13, units M4-04 to M4-06). Merged into `en` as `exportData`. */
+/** Strings of export and import (F13). Merged into `en` as `exportData`. */
 export const exportData = {
   csv: {
     columns: {

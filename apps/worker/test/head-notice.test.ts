@@ -12,7 +12,7 @@ afterEach(async () => {
   await t.client.close();
 });
 
-/** Collects the head notices (D08, M3-06) that Postgres delivers on the shared channel. */
+/** Collects the head notices (D08) that Postgres delivers on the shared channel. */
 async function listen(): Promise<{ notices: string[]; stop: () => Promise<void> }> {
   const notices: string[] = [];
   const stop = await t.client.listen(HEAD_NOTIFY_CHANNEL, (payload) => notices.push(payload));

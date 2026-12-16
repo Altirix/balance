@@ -1,4 +1,4 @@
-/** Constants of the Splitwise import wizard (F13, M4-09). Nothing in this folder inlines these. */
+/** Constants of the Splitwise import wizard (F13). Nothing in this folder inlines these. */
 
 /** Route of the wizard. It runs inside a group, so it sits with the group screens. */
 export const SPLITWISE_IMPORT_PATH = '/more/import';

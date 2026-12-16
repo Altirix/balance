@@ -1,4 +1,4 @@
-/** Strings for sync notices (unit M1-12). Merged into `en` as `syncNotices`. */
+/** Strings for sync notices. Merged into `en` as `syncNotices`. */
 export const syncNotices = {
   label: 'Sync notices',
   someone: 'Someone',

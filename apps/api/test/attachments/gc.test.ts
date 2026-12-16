@@ -275,7 +275,7 @@ describe('purgeGroupAndObjects', () => {
     };
     await expect(purgeGroupAndObjects(t.db, flaky, g.id)).rejects.toBeInstanceOf(StorageError);
     expect(storage.keys()).toHaveLength(2);
-    // The objects go first, so the group stays marked until they are gone (M4-10).
+    // The objects go first, so the group stays marked until they are gone.
     const [marked] = await t.db
       .select({ deletedAt: groups.deletedAt })
       .from(groups)

@@ -13,7 +13,7 @@ function envValue(file: string, key: string): string | undefined {
   return line === undefined ? undefined : line.slice(key.length + 1);
 }
 
-describe('object storage user (security review M3-14, S13)', () => {
+describe('object storage user (M3 security review, S13)', () => {
   it('gives the API and the worker the bucket user, never the MinIO root user', async () => {
     const minio = await text('config/minio.env.example');
     const root = envValue(minio, 'MINIO_ROOT_USER');

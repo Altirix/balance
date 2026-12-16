@@ -122,7 +122,7 @@ async function namesFormat(response: Response): Promise<boolean> {
  *   422 gets the same call once more with no `response_format`, for that call only. The adapter
  *   remembers the switch for later calls only when the error body names `response_format` or
  *   `json_schema`: a runtime can also answer 400 for an image it cannot decode, and one hostile
- *   upload must not turn the format off for every later scan (M5-13 U3). The text of the answer
+ *   upload must not turn the format off for every later scan (M5 review, U3). The text of the answer
  *   is checked in any case (`parseModelOutput`).
  * - The image, the key, and the answer are never logged and never put in an error.
  */

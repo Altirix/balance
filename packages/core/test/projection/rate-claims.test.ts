@@ -47,7 +47,7 @@ function usdExpense(ana: string, ben: string, fields: Record<string, unknown>) {
   );
 }
 
-describe('checkProviderRate (security review M3-14, S3)', () => {
+describe('checkProviderRate (M3 security review, S3)', () => {
   it('takes the final provider rate of the table, compared as an exact decimal', () => {
     expect(checkProviderRate(claim('0.5', '2026-01-09'), TABLE)).toBe('ok');
     expect(checkProviderRate(claim('0.50000', '2026-01-09'), TABLE)).toBe('ok');

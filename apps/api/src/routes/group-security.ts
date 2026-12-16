@@ -128,7 +128,7 @@ export function groupSecurityRoutes(
   const tokenOnly = groupAuth(db, limits, { requireGrant: false });
 
   /**
-   * Runs slow PIN work under the PIN budgets and a hash slot (`reservePinWork`, M2-14 R1). `work`
+   * Runs slow PIN work under the PIN budgets and a hash slot (`reservePinWork`, PIN review, R1). `work`
    * gets `verify`, which checks a PIN against the stored hash (at most once, only for kind
    * `verify`), and returns the response to send, or null when the work is done. Refusals (429)
    * come before any hash runs.
@@ -272,7 +272,7 @@ export function groupSecurityRoutes(
     }
     // The old link is cut off, so whoever spent the PIN budget with it is gone too.
     limits.resetPinAttempts(group.id);
-    // Scan jobs started with the old link are dropped too (M5-13 U12).
+    // Scan jobs started with the old link are dropped too (M5 review, U12).
     options.scan?.dropGroup(group.id);
     return c.json(securityBody(result.pinSet));
   });

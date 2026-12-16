@@ -1,22 +1,22 @@
-# 07 Privacy
+# 06 Privacy
 
 This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8, O10).
 
 ## 1. The guarantee
 
-| Promise | How we enforce it | Ships in |
-|---|---|---|
-| No accounts | No user table in the schema. Access uses a 128-bit group link. The server stores only its hash (D01). | M1 |
-| No email | No email field in any Zod schema. A schema test fails if a field name contains "email". | M1 |
-| No tracking | No analytics package. A Content-Security-Policy with `default-src 'self'` blocks third-party origins. | M1 |
-| No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. | M0 |
-| No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. | M1 |
-| Receipt photo read on the device (D33) | The default scan runs an OCR engine in the browser. The photo is read in a worker on the device. No request carries it, and a test checks that the on-device path makes no request to the scan routes. The reader files come from the app's own origin (about 7 MB, once). No third party is contacted. The text lines that the reader finds are kept only as the review draft in the session storage of the tab, until the expense is saved, the member starts over, the member leaves the group on this device, or the group is deleted. "Back" keeps it until the tab closes. | M5 |
-| Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code is built. It was never run on a real GPU. | M5 |
-| No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. | M1 |
-| Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. | M4 |
-| Delete any time | Any member with the link (and the PIN, when set) deletes the group in Settings after typing its name. All rows and files go. The link then returns 410 "group deleted" and every device removes its copy. An e2e test checks it. | M4 |
-| Abandoned groups do not stay forever | A group with no member activity for 24 months is deleted, after a 30 day warning in the app (O3). | M4 |
+| Promise | How we enforce it |
+|---|---|
+| No accounts | No user table in the schema. Access uses a 128-bit group link. The server stores only its hash (D01). |
+| No email | No email field in any Zod schema. A schema test fails if a field name contains "email". |
+| No tracking | No analytics package. A Content-Security-Policy with `default-src 'self'` blocks third-party origins. |
+| No third-party scripts | CI runs Playwright against the built app. The build fails on any request to another origin. |
+| No ads | Same CSP and CI check. A dependency lint blocks ad and analytics packages. |
+| Receipt photo read on the device (D33) | The default scan runs an OCR engine in the browser. The photo is read in a worker on the device. No request carries it, and a test checks that the on-device path makes no request to the scan routes. The reader files come from the app's own origin (about 7 MB, once). No third party is contacted. The text lines that the reader finds are kept only as the review draft in the session storage of the tab, until the expense is saved, the member starts over, the member leaves the group on this device, or the group is deleted. "Back" keeps it until the tab closes. |
+| Receipt images stay on operator hardware | The scan uses a local vision model (D20). No external provider. No API key. The API calls only the runtime address that the operator sets, and it refuses redirects. The code has a closed security review. It was never run on a real GPU. The overlay puts the runtime on a `scan` network that only the API shares. |
+| No paywall on daily entries | Quotas apply only to scans and storage. An e2e test adds expenses with no billing setting. |
+| Export any time | CSV, PDF, and JSON export work with no condition. A round-trip e2e test guards it. |
+| Delete any time | Any member with the link (and the PIN, when set) deletes the group in Settings after typing its name. All rows and files go. The link then returns 410 "group deleted" and every device removes its copy. An e2e test checks it. |
+| Abandoned groups do not stay forever | A group with no member activity for 24 months is deleted, after a 30 day warning in the app (O3). |
 
 ## 2. Data inventory
 
@@ -34,12 +34,12 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | Payment handles | Server database and device | Build payment links (D22) | Same as group | Link holders, server operator |
 | Attachments | Object storage, and a row for each file in the database (size, hash, type, pixel size, upload time) | Keep receipts, count the quota | Same as group. A file that never got its event is deleted after 24 hours. | Link holders, server operator |
 | Exchange rates | Server database and device cache | Convert currencies | Kept with the expenses that use them | Everyone (public data) |
-| Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network. Never the database, object storage, or a log. | Read items (D20) | The image is dropped when the inference ends. The draft is deleted at its first read, or 10 minutes after the job was made. A group delete or a link rotation drops the jobs of the group at once. A restart drops all of it. | Server process, scan runtime. Nobody outside the operator hardware. |
+| Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network. Never the database, object storage, or a log. | Read items (D20) | The image is dropped when the inference ends. The draft is deleted at its first read, or 10 minutes after the job was made. A group delete or a link rotation drops the jobs of the group at once. An upload that was still arriving then queues no job. A restart drops all of it. | Server process, scan runtime. Nobody outside the operator hardware. |
 | IP address | Rate-limit memory only | Stop abuse (D25) | Short window. Never written to disk. | Server process |
 
 ## 3. Data flows that leave the server
 
-The receipt scan is not in this list. The default scan (D33) reads the photo on the device and sends nothing. The server scan, when the operator turns it on, uses a local vision model. runs on the operator's own GPU. The image never leaves the operator's hardware (D20). Scan jobs live in the memory of one API process. Run one API process, or route each client to one process.
+The receipt scan is not in this list. The default scan (D33) reads the photo on the device and sends nothing. The server scan, when the operator turns it on, uses a local vision model on the operator's own GPU. The image never leaves the operator's hardware (D20). Scan jobs live in the memory of one API process. Run one API process, or route each client to one process.
 
 ```mermaid
 flowchart LR
@@ -126,12 +126,13 @@ flowchart TD
 | No end-to-end encryption in v1 (O4) | The server operator can read group data. Recurring bills and scan need server access. | Review after v1. |
 | Server operator access | A self-hoster or host admin with database access can read events. | Self-host is possible. Licence per O1. |
 | IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | Compose files disable reverse proxy access logs by default. |
-| Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation (M2-14) exist. |
+| Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation exist. |
 | A link holder can set a PIN | A holder of a leaked link with no PIN set can set a PIN and lock out members who have no grant. | Same trust as today: a holder can already change all data. The operator can clear `pin_hash`. |
 | Wrong PINs can block new devices for a while | A holder of a leaked link can use up the group PIN budgets (wrong PINs and PIN checks). Devices that already entered the PIN are not affected. | A member with a grant rotates the link. That refills the group budgets. |
 | Grant device ID is a claim | The server keeps the device ID of a grant as information only. Grants are keyed by their hash, so a claimed device ID cannot replace another device's grant. At the grant cap a PIN holder can push out the oldest grants, slowly, under the PIN check budget. | A member changes the PIN or rotates the link. |
 | Link exposure outside our control | Chat apps, browser history, and screenshots can expose a link. | `Referrer-Policy: no-referrer`. User advice in the app. |
-| Accuracy of the local model | A local model reads receipts less well than a large hosted model. It can miss items or misread prices. | Review is mandatory. The user edits every value. Manual entry always works (O10). |
+| Accuracy of the local model | A local model reads receipts less well than a large hosted model. It can miss items or misread prices. | Review is mandatory. The user edits every value. Manual entry always works (O10). Both readers flag a line far above the others, also when the total matches it. |
+| Look-alike member names | An import file can add a member whose name looks like another ("Аlice" with a Cyrillic letter). | The import wizard warns with `LOOKALIKE_NAME` before Confirm. A short table of common look-alikes, not the full Unicode list. Members added by hand get no such check. |
 | Scan runtime on shared hardware | The operator can see receipt images in memory during a scan. | The server keeps no image after the job. The runtime port is not published. The runtime needs outbound access only to pull the model. |
 | Backups | A deleted group can stay in backups until the backup cycle ends. | State the backup cycle in the hosting terms. |
 | Delete is for everyone | Any link holder can delete the group for all members. A leaked link with no PIN can do it too. | Set a PIN. Export often. The typed name stops mistakes, not attacks. |

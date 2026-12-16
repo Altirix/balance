@@ -13,7 +13,7 @@ import {
 } from './builders';
 import * as ref from './reference/index';
 
-/** Counts `allocate` calls: the work of a receipt breakdown (security review M5-13, U1). */
+/** Counts `allocate` calls: the work of a receipt breakdown (M5 security review, U1). */
 const work = vi.hoisted(() => ({ allocate: 0 }));
 vi.mock('../../src/money/allocate', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/money/allocate')>();
@@ -125,7 +125,7 @@ beforeEach(() => {
   work.allocate = 0;
 });
 
-describe('receipt size cap (security review M5-13, U1)', () => {
+describe('receipt size cap (M5 security review, U1)', () => {
   it('accepts a receipt at MAX_RECEIPT_ASSIGNEE_ENTRIES, like the reference fold', () => {
     const { log } = fullReceipt();
     expect(entries(log.state)).toBe(MAX_RECEIPT_ASSIGNEE_ENTRIES);

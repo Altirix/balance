@@ -77,7 +77,15 @@ function fullLog() {
     payload: { name: 'Ben', payment_handles: [{ provider: 'paypal', value: 'ben@example.com' }] },
     ts: day(21, '12'),
   });
-  expect_('Ana updated Ben');
+  expect_('Ana changed the payment details of Ben');
+  log.add({
+    type: 'member.updated',
+    entity_type: 'member',
+    entity_id: log.id('Ana'),
+    payload: { name: 'Ana', payment_handles: [{ provider: 'paypal', value: 'ana@example.com' }] },
+    ts: '2025-11-21T12:30:00.000Z',
+  });
+  expect_('Ana changed their payment details');
   log.add({
     type: 'member.period_changed',
     entity_type: 'member',
@@ -94,6 +102,14 @@ function fullLog() {
     ts: day(21, '14'),
   });
   expect_('Ana archived Dan');
+  log.add({
+    type: 'member.restored',
+    entity_type: 'member',
+    entity_id: dan,
+    payload: {},
+    ts: day(21, '15'),
+  });
+  expect_('Ana restored Dan');
 
   const groceries = log.expense('Groceries', 4800, 'Ben', ['Ana', 'Ben'], { ts: day(22) });
   expect_('Ana added Groceries');

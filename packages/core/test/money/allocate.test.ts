@@ -112,7 +112,7 @@ describe('compareMemberIds', () => {
   });
 });
 
-describe('compareMemberIds fast path (security review M5-13, U1)', () => {
+describe('compareMemberIds fast path (M5 security review, U1)', () => {
   /** The compare before the fast path: arrays of code points. */
   const codePointCompare = (a: string, b: string): number => {
     const x = Array.from(a, (ch) => ch.codePointAt(0) as number);

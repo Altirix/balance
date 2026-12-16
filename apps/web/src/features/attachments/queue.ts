@@ -159,7 +159,7 @@ async function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<
 
 /**
  * Puts photos back in the upload queue whose `attachment.added` the server refused with
- * `ATTACHMENT_MISSING` (security review M3-14, S5): the server does not hold the file, for
+ * `ATTACHMENT_MISSING` (M3 security review, S5): the server does not hold the file, for
  * example because the event went out more than a day after the upload and the orphan clean up
  * took the file. In one transaction, for each such outbox row of the group: the row leaves the
  * outbox, and the photo and its file go back to `queued`. The next upload sends the file again
@@ -211,7 +211,7 @@ async function update(
 }
 
 /**
- * Runs the upload queue of one group once (02 Architecture 5g). For each stored photo that waits:
+ * Runs the upload queue of one group once (02 Architecture 9). For each stored photo that waits:
  * PUT the file, and only after 200 or 201 queue `attachment.added` through the outbox. An event
  * the server refused because it does not hold the file puts its photo back first (S5). Network
  * errors, 5xx and 429 keep the photo queued with a backoff; 413, 415, 422 and 409 fail it for

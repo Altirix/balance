@@ -71,7 +71,7 @@ async function loadReferences(
 }
 
 /**
- * Plausibility band of the rate job (security review M3-14, S12). A quote whose ratio to the last
+ * Plausibility band of the rate job (M3 security review, S12). A quote whose ratio to the last
  * stored day of the same currency (strictly before the snapshot day) is above `maxFactor`, or
  * below its inverse, is dropped from the snapshot and logged. The first day of a currency has no
  * reference and passes. Snapshots are read in date order, and a quote that passed becomes the

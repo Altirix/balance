@@ -8,6 +8,7 @@ import {
   tooManyRequests,
   type RateLimits,
 } from '../security/rate-limit';
+import { scanIpKey } from '../scan/ip-key';
 import type { StreamHub } from '../sync/stream-hub';
 
 /** Path of the live update stream of one group, under the API prefix (D08). */
@@ -30,7 +31,7 @@ export interface StreamRoutesOptions {
 }
 
 /**
- * `GET /groups/:id/stream`: Server-Sent Events of one group (D08, M3-06), behind `groupAuth`.
+ * `GET /groups/:id/stream`: Server-Sent Events of one group (D08), behind `groupAuth`.
  * The token comes only from `Authorization` and the grant only from `X-Pin-Grant`, never from the
  * URL, so the client reads the stream with `fetch`, not `EventSource`.
  *
@@ -41,7 +42,8 @@ export interface StreamRoutesOptions {
  * | `:` comment | Every heartbeat |
  *
  * The stream never carries event data: the device pulls from its own cursor. Over the open
- * budget or a stream cap the answer is 429 with `Retry-After`; pulls are not affected.
+ * budget or a stream cap the answer is 429 with `Retry-After`; pulls are not affected. The open
+ * budget keys IPv6 by `/64`; the stream caps key it by `/56` (`scanIpKey`, S7).
  */
 export function streamRoutes(
   db: Database,
@@ -66,7 +68,9 @@ export function streamRoutes(
     const { tokenHash, grantHash } = c.get('credentials');
     const opened = hub.open({
       groupId: group.id,
-      ipKey,
+      // The stream caps key IPv6 by its /56, like the scan budgets: a home line with a /56 or more
+      // would otherwise hold 256 or more keys and could fill a group alone (S7).
+      ipKey: scanIpKey(ipKey),
       credentials: { tokenHash, grantHash },
       headSeq: group.headSeq,
       signal: c.req.raw.signal,

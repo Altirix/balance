@@ -89,7 +89,7 @@ export interface CsvResult {
 }
 
 /**
- * CSV of all expenses and settlements (F13-A1, M4-04). One row for each entry that is not
+ * CSV of all expenses and settlements (F13-A1). One row for each entry that is not
  * deleted, oldest first. Columns: date, type, description, category, original amount with its
  * currency, base amount, payers, note, then one column for each member with the net effect in
  * base currency (+ is owed to the member, - means the member owes). The last row holds the

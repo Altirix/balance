@@ -52,7 +52,7 @@ export interface GroupAuthOptions {
 export const UNAUTHORIZED_CODE = 'unauthorized';
 
 /**
- * The one 401 response for every auth failure (02 Architecture section 8: same 401 for all
+ * The one 401 response for every auth failure (02 Architecture section 11.4: same 401 for all
  * failures). It does not say whether a group exists or why the token failed.
  */
 export function unauthorized(c: Context): Response {
@@ -92,7 +92,7 @@ export function groupDeleted(c: Context): Response {
  * guessed at any request rate, and the lookup compares a hash, so it leaks no timing about
  * the token. A request with no well-formed token is refused without a database read.
  *
- * PIN (D03, M2-14). When the group has a PIN, a valid token is not enough: the request must
+ * PIN (D03). When the group has a PIN, a valid token is not enough: the request must
  * also carry the PIN grant of the device in `X-Pin-Grant`, else it gets `pinRequired` (403).
  * Only the unlock route sets `requireGrant: false`.
  *
@@ -131,7 +131,7 @@ export function groupAuth(
       .where(eq(groups.tokenHash, hash))
       .limit(1);
     if (row === undefined || !tokenHashesEqual(row.tokenHash, hash)) {
-      // An IP that spent its failed-auth budget gets 429 before the tombstone read (M4-13, T9).
+      // An IP that spent its failed-auth budget gets 429 before the tombstone read (M4 review, T9).
       const spent = limits?.checkAuthFailure?.(c);
       if (spent !== undefined && !spent.allowed) return tooManyRequests(c, spent.retryAfterSeconds);
       return (await isDeletedGroupToken(db, hash)) ? groupDeleted(c) : reject(c);

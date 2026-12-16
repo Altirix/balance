@@ -12,6 +12,7 @@ export const COLLECTION_KEY = {
   category: 'categories',
   attachment: 'attachments',
   batch: 'batches',
+  budget: 'budgets',
 } as const satisfies Record<Exclude<EntityType, 'group'>, keyof ProjectionState>;
 
 const ENTITY_TYPES_IN_STATE = ['group', ...Object.keys(COLLECTION_KEY)] as readonly EntityType[];

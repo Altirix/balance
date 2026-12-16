@@ -4,7 +4,7 @@ import { UuidV7 } from './ids';
 import { Sha256Hex } from './primitives';
 
 /**
- * Wire contract of the attachment upload API (D19, 02 Architecture section 7). The web client and
+ * Wire contract of the attachment upload API (D19, 02 Architecture section 5.6). The web client and
  * the API share these names. The upload is a raw body: `PUT /v1/groups/{id}/attachments/{attId}`.
  */
 
@@ -32,7 +32,7 @@ export const ATTACHMENT_CONFLICT_CODE = 'attachment_conflict';
 export const STORAGE_UNAVAILABLE_CODE = 'storage_unavailable';
 /**
  * Error code (408): the body did not arrive within `upload.bodyDeadlineSeconds` (security review
- * M3-14, S1). Nothing was stored. Try again.
+ * M3 review, S1). Nothing was stored. Try again.
  */
 export const ATTACHMENT_TIMEOUT_CODE = 'attachment_timeout';
 /**

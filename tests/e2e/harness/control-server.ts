@@ -31,7 +31,7 @@ export interface ScanControl {
  *                 for those days in the rate table of the API, as the rate job of the worker
  *                 would. The rates route of the API then serves them.
  *   POST /scan    body {"on": true, "answer": "<model text>", "failure": null, "delayMs": 0}
- *                 sets the fake scan runtime (M5). The scan is OFF until a test turns it on, and
+ *                 sets the fake scan runtime. The scan is OFF until a test turns it on, and
  *                 no real model is ever called. A body of {} changes nothing; {"on": false}
  *                 turns the scan off and clears the canned answer.
  */

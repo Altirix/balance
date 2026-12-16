@@ -6,10 +6,14 @@ import { current } from './common';
 
 /** Member event types. */
 export type MemberEvent = AppliedEventOf<
-  'member.added' | 'member.updated' | 'member.period_changed' | 'member.archived'
+  | 'member.added'
+  | 'member.updated'
+  | 'member.period_changed'
+  | 'member.archived'
+  | 'member.restored'
 >;
 
-/** Applies member events. Archived members still accept changes; a member is never deleted. */
+/** Applies member events. Archived members still accept changes; a member is never deleted. A restore clears the archive. */
 export function applyMemberEvent(state: ProjectionState, event: MemberEvent): ProjectionState {
   if (event.type === 'member.added') {
     throwIfViolations(validateMemberPeriods(event.payload.periods), event.id);
@@ -34,6 +38,9 @@ export function applyMemberEvent(state: ProjectionState, event: MemberEvent): Pr
       break;
     case 'member.archived':
       record = { ...prev, ...meta, archived: true, archiveReason: event.payload.reason };
+      break;
+    case 'member.restored':
+      record = { ...prev, ...meta, archived: false, archiveReason: null };
       break;
   }
   return putRecord(state, 'member', record, event.type);

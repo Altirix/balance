@@ -301,7 +301,7 @@ describe('batch.rolled_back', () => {
     expect(project(log.events)).toEqual(ref.project(log.events));
   });
 
-  it('lets any member on any device close an open batch of another member (M4-13, T3)', () => {
+  it('lets any member on any device close an open batch of another member (M4 review, T3)', () => {
     const { log, ben } = flatGroup();
     log.add(IMPORTED, body('member.added', memberPayload('Imported')), inBatch);
     // Ben on another device closes the import of Ana: trust model, any member can roll back.
@@ -320,7 +320,7 @@ describe('batch.rolled_back', () => {
     expect(project(log.events)).toEqual(ref.project(log.events));
   });
 
-  it('runs the cheap commit checks alone, before any staged event applies (M4-13, T1)', () => {
+  it('runs the cheap commit checks alone, before any staged event applies (M4 review, T1)', () => {
     const { log } = flatGroup();
     // A staged event that names a member nobody added: staging takes it, the commit fails on it.
     log.add(

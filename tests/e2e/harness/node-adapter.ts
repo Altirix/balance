@@ -25,7 +25,7 @@ export async function listenFetchApp(app: FetchApp): Promise<{ server: Server; p
         const method = req.method ?? 'GET';
         const hasBody = method !== 'GET' && method !== 'HEAD';
         // A client that goes away aborts the request, like @hono/node-server does. The event
-        // stream (M3-06) relies on it to free its place.
+        // stream relies on it to free its place.
         const gone = new AbortController();
         res.on('close', () => {
           if (!res.writableFinished) gone.abort();

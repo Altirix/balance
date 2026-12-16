@@ -22,7 +22,7 @@ import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/
 import { CREATOR, expenseEvent, memberAdded, openTestDb, seedGroup, type TestDb } from './helpers';
 
 /**
- * Property (M3-07, D06, D07) on the real append path (PGlite): devices modelled with the core
+ * Property (D06, D07) on the real append path (PGlite): devices modelled with the core
  * (confirmed log plus outbox, `applyPending` for the base version) make random offline changes
  * and push and pull in random order. Some answers are lost, so the same events come again.
  * Checks: each event is stored once; every event a device made is stored or was refused; every

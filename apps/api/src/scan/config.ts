@@ -1,5 +1,5 @@
 /**
- * Settings of the scan runtime (M5-01, D20), read from `config/scan.env` as process env, like the
+ * Settings of the scan runtime (D20), read from `config/scan.env` as process env, like the
  * other API settings. The base URL is operator config only: no request can set or change it, so a
  * request cannot make the API call any address (no SSRF). The scan is OFF when `SCAN_RUNTIME_URL`
  * is not set. There is no default runtime and no third party default.

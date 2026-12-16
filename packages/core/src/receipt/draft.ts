@@ -21,7 +21,7 @@ import { deriveReceiptShares } from './assign';
 import { ReceiptError } from './errors';
 
 /**
- * One line of a scan draft, as the scan step gives it (M5-02). `line_minor` is the price of the
+ * One line of a scan draft, as the scan step gives it. `line_minor` is the price of the
  * whole line (all units) in minor units of the receipt currency. Negative is a discount line.
  */
 export interface ReceiptScanItem {
@@ -107,7 +107,7 @@ function nameOf(text: string): string {
 }
 
 /**
- * Builds a receipt draft from a scan (M5-04). Every line gets a new stable item ID and no member.
+ * Builds a receipt draft from a scan. Every line gets a new stable item ID and no member.
  * Throws ReceiptError for an unknown currency, an invalid amount, no lines, or too many lines.
  */
 export function receiptDraftFromScan(
@@ -166,7 +166,7 @@ export function receiptComputedTotal(draft: ReceiptDraft): number {
 }
 
 /**
- * How the lines compare with the printed total (M5-04). `difference` is `stated - computed`:
+ * How the lines compare with the printed total. `difference` is `stated - computed`:
  * above 0 means lines are missing or too low, below 0 means lines are too high.
  */
 export type ReceiptTotalCheck =
@@ -267,7 +267,7 @@ export interface ReceiptExpenseOptions {
 }
 
 /**
- * Builds the full `expense.created` payload of a receipt (M5-04). The amount is the sum of the
+ * Builds the full `expense.created` payload of a receipt. The amount is the sum of the
  * lines, so the shares always sum to it exactly. A draft with an unassigned line gives an open
  * receipt (I21): stored and shared for tap-to-assign, but its shares are the payer lines, so it
  * does not count until every line has a member. A foreign currency receipt converts once for the

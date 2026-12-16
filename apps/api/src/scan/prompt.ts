@@ -1,5 +1,5 @@
 /**
- * The fixed instructions of the receipt scan (M5-02, D20).
+ * The fixed instructions of the receipt scan (D20).
  *
  * Rules that keep a hostile receipt from steering the model:
  * - The instructions are in the system message only. The user message holds the image and nothing

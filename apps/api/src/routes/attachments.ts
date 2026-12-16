@@ -93,7 +93,7 @@ const hexToBytes = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, 
  * picture data in the file (no EXIF, XMP, ICC, comment), declared size at most 1600 on a side.
  * Only then one short transaction (`reserveAttachment`) and the object put. The credentials are
  * checked again inside that transaction, because the body can arrive after a rotation or a PIN
- * change (M2-14 R2).
+ * change (PIN review, R2).
  */
 export function attachmentRoutes(
   db: Database,

@@ -3,13 +3,13 @@ import { UuidV7 } from '../ids';
 import { Sha256Hex } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
 
-/** Largest attachment file in bytes (02 Architecture section 8). */
+/** Largest attachment file in bytes (02 Architecture section 9). */
 export const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 
 /** Entity that owns an attachment. */
 export const AttachmentOwnerType = z.enum(['expense', 'settlement']);
 
-/** Accepted attachment MIME types (D19, 02 Architecture section 8). */
+/** Accepted attachment MIME types (D19, 02 Architecture section 9). */
 export const AttachmentMime = z.enum(['image/webp', 'image/jpeg']);
 
 /** Payload of `attachment.added`. */

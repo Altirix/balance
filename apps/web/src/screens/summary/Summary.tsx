@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { summarize } from '@balance/core';
+import { wholeMonthOf } from '../../features/budget/month';
 import { useGroupState } from '../../features/expenses/state';
 import { todayOf } from '../../features/settlements/actions';
 import { formatAmount } from '../../features/settlements/money';
@@ -13,6 +14,7 @@ import {
 } from '../../features/summary';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
+import { BudgetSection } from './BudgetSection';
 import { CategoryChart } from './CategoryChart';
 import { MemberTable } from './MemberTable';
 import { MonthChart } from './MonthChart';
@@ -34,6 +36,17 @@ export function Summary() {
     () => (state && !backwards ? summarize(state, range) : null),
     [state, range, backwards],
   );
+  const memberId = session.status === 'ready' ? session.memberId : '';
+  const month = wholeMonthOf(range) === null ? null : result;
+  const budget =
+    state && state.group && groupId !== undefined ? (
+      <BudgetSection
+        state={state}
+        who={{ groupId, memberId }}
+        currency={state.group.data.base_currency}
+        month={month}
+      />
+    ) : null;
 
   return (
     <section aria-labelledby="screen-title" className="summary">
@@ -103,6 +116,7 @@ export function Summary() {
           ) : null}
         </div>
       ) : null}
+      {result && result.count === 0 ? budget : null}
 
       {result && result.count > 0 ? (
         <>
@@ -118,6 +132,7 @@ export function Summary() {
               <p className="summary__meta">{t.currency.summaryNote(result.currency)}</p>
             ) : null}
           </div>
+          {budget}
           <section aria-labelledby="summary-category" className="summary__section">
             <h2 id="summary-category">{s.byCategory}</h2>
             <CategoryChart

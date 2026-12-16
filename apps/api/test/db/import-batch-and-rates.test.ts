@@ -259,7 +259,7 @@ function wideMemberEvent(g: Group, id: string, o: EventOptions = {}) {
   );
 }
 
-describe('import commit work (security review M4-13, T1)', () => {
+describe('import commit work (M4 security review, T1)', () => {
   const NOW = 1_800_000_000_000;
 
   it('answers 429 with Retry-After and loads no state when the commit budget is short', async () => {
@@ -432,7 +432,7 @@ describe('import commit work (security review M4-13, T1)', () => {
   });
 });
 
-describe('open import batches (security review M4-13, T3)', () => {
+describe('open import batches (M4 security review, T3)', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -476,7 +476,7 @@ describe('open import batches (security review M4-13, T3)', () => {
   });
 });
 
-describe('provider rate check (security review M3-14, S3)', () => {
+describe('provider rate check (M3 security review, S3)', () => {
   const SATURDAY = '2026-01-10';
 
   beforeEach(async () => {
@@ -624,7 +624,7 @@ describe('provider rate check (security review M3-14, S3)', () => {
     ]);
   });
 
-  it('reads no rate claim once the push has failed (M4-13, T5)', async () => {
+  it('reads no rate claim once the push has failed (M4 review, T5)', async () => {
     const g = await createGroup(app);
     const res = await push(app, g, [
       commitEvent(g, newId(), 1),

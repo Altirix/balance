@@ -1,4 +1,4 @@
-/** Strings of the attachment image pipeline (M3-08) and the photo screens (M3-10). Merged into `en` as `attachments`. */
+/** Strings of the attachment image pipeline and the photo screens. Merged into `en` as `attachments`. */
 export const attachments = {
   errors: {
     'not-image': 'This file is not a photo. Pick a JPEG, PNG, WebP, or GIF image.',

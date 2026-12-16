@@ -11,10 +11,10 @@ import { objectKey } from '../storage/keys';
 import type { ObjectStorage } from '../storage/types';
 
 /**
- * Store functions of attachment files (D19, M3-09). The order of an upload, in one place:
+ * Store functions of attachment files (D19). The order of an upload, in one place:
  *
  * 1. `reserveAttachment`: one short transaction. It locks the group row, checks again that the
- *    credentials of the request still open the group (the body may have taken long, M2-14 R2),
+ *    credentials of the request still open the group (the body may have taken long, PIN review, R2),
  *    answers a repeat, checks the group and instance limits, and inserts the ledger row.
  * 2. The caller puts the object. If that fails, `releaseAttachment` deletes the row again.
  *
@@ -181,11 +181,11 @@ export interface CollectResult {
   failed: number;
 }
 
-/** Default grace time: 24 hours (02 Architecture section 6b). */
+/** Default grace time: 24 hours (02 Architecture section 9). */
 export const ORPHAN_GRACE_SECONDS = 24 * 60 * 60;
 
 /**
- * Garbage collection of orphan attachment files (02 Architecture section 6b). An orphan is a
+ * Garbage collection of orphan attachment files (02 Architecture section 9). An orphan is a
  * file that is older than the grace time and that no `attachment.added` event of its group
  * names. It is a file whose event never came: the app closed after the upload, or the push was
  * refused. A file of a removed attachment has an event, so it is never collected: removal keeps

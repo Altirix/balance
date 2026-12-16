@@ -5,7 +5,7 @@ import type { ClientEvent, StoredEvent } from '@balance/schema';
 export const DB_NAME = 'balance';
 
 /** Current schema version. Bump and add an upgrade step for every store change. */
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 /** `groups`: one row per group on this device. The token lives here and nowhere else. */
 export interface GroupRow {
@@ -19,7 +19,7 @@ export interface GroupRow {
   cursor_seq: number;
   /**
    * PIN grant of this device (secret, D03), or null when the group has no PIN or this device has
-   * not entered it. Sent as `X-Pin-Grant`. Optional, so rows from before M2-14 stay valid.
+   * not entered it. Sent as `X-Pin-Grant`. Optional, so rows from before PIN grants existed stay valid.
    */
   grant?: string | null;
   /** True when the group has a PIN, as last seen from the server. */
@@ -34,7 +34,7 @@ export interface GroupRow {
   /**
    * Epoch milliseconds until which the call that sends `next_token` / `next_grant` may still
    * reach the server, or null once it has finished. While it may, a refusal of the new pair does
-   * not prove the server never took it, so the pair is kept (security review M2-14 R8).
+   * not prove the server never took it, so the pair is kept (PIN review, R8).
    */
   next_call_until?: number | null;
   /**
@@ -54,7 +54,7 @@ export interface MetaRow {
 export type EventRow = StoredEvent;
 
 /**
- * `outbox`: local events with their push state (02 Architecture 6a). Writers add rows with
+ * `outbox`: local events with their push state (02 Architecture 8.3). Writers add rows with
  * `state: 'pending'`; only the sync engine (src/sync) moves them on. `pending` and `sending` wait
  * for the server; `confirmed` is stored on the server and leaves the outbox when the pull brings
  * it into `events`; `rejected` is refused by the server and stays for the member to see.
@@ -85,27 +85,6 @@ export type OutboxRow = {
 };
 
 /**
- * Projection rows. The projection engine owns the exact shape per store,
- * so only the indexed fields are typed here. Other fields stay in `data`.
- */
-interface ProjectionBase {
-  id: string;
-  group_id: string;
-  data: unknown;
-}
-export type MemberRow = ProjectionBase;
-export interface ExpenseRow extends ProjectionBase {
-  expense_date: string;
-  category_id: string | null;
-}
-export interface SettlementRow extends ProjectionBase {
-  settled_date: string;
-}
-export type PresetRow = ProjectionBase;
-export type RecurringRow = ProjectionBase;
-export type CategoryRow = ProjectionBase;
-
-/**
  * `attachments`: metadata and lifecycle state. `group_id` (version 3) lets "Leave group" delete
  * every attachment of a group, also one whose expense is not in the projection (review R6).
  */
@@ -123,17 +102,6 @@ export interface BlobRow {
   group_id: string;
   state: string;
   blob: Blob;
-}
-
-/**
- * `rates`: the version 1 rate cache. Never written; version 4 drops it for `fx_rates`.
- * Kept as a type so the version 1 to 3 declarations stay readable.
- */
-export interface RateRow {
-  date: string;
-  base: string;
-  quote: string;
-  rate: string;
 }
 
 /**
@@ -163,12 +131,6 @@ export class BalanceDb extends Dexie {
   meta!: EntityTable<MetaRow, 'key'>;
   events!: EntityTable<EventRow, 'id'>;
   outbox!: EntityTable<OutboxRow, 'id'>;
-  members!: EntityTable<MemberRow, 'id'>;
-  expenses!: EntityTable<ExpenseRow, 'id'>;
-  settlements!: EntityTable<SettlementRow, 'id'>;
-  presets!: EntityTable<PresetRow, 'id'>;
-  recurring!: EntityTable<RecurringRow, 'id'>;
-  categories!: EntityTable<CategoryRow, 'id'>;
   attachments!: EntityTable<AttachmentRow, 'id'>;
   blobs!: EntityTable<BlobRow, 'attachment_id'>;
   fx_rates!: Table<FxRateRow, [string, string]>;
@@ -205,7 +167,7 @@ export class BalanceDb extends Dexie {
             row.error_code ??= null;
           }),
       );
-    // Version 3: attachments and blobs gain an indexed `group_id` (security review M2-14 R6).
+    // Version 3: attachments and blobs gain an indexed `group_id` (PIN review, R6).
     // Old rows take it from their expense, and blobs from their attachment. A row whose owner is
     // not on this device keeps no group ID; no code writes attachments before version 3.
     this.version(3)
@@ -214,7 +176,8 @@ export class BalanceDb extends Dexie {
         blobs: 'attachment_id, state, group_id',
       })
       .upgrade(async (tx) => {
-        const expenses = tx.table<ExpenseRow, string>('expenses');
+        // `expenses` is a version 1 store that version 5 drops. Its rows are only read here.
+        const expenses = tx.table<{ id: string; group_id: string }, string>('expenses');
         const attachments = tx.table<AttachmentRow, string>('attachments');
         const blobs = tx.table<BlobRow, string>('blobs');
         const groupOf = new Map<string, string>();
@@ -237,12 +200,23 @@ export class BalanceDb extends Dexie {
           if (g !== undefined) b.group_id = g;
         });
       });
-    // Version 4: the rate cache of M3-04 (D13). `fx_rates` is keyed by date and quote, with the
+    // Version 4: the rate cache (D13). `fx_rates` is keyed by date and quote, with the
     // provider base on each row, and indexed by date for the refresh window and pruning. The
     // unused `rates` store of version 1 is dropped.
     this.version(4).stores({
       fx_rates: '[date+quote], date',
       rates: null,
+    });
+    // Version 5: drops the six projection stores that version 1 declared and no code wrote. The
+    // state is folded in memory from `events`. Dexie drops removed stores after every upgrade
+    // step has run, so the version 3 step above still reads `expenses` on an old database.
+    this.version(5).stores({
+      members: null,
+      expenses: null,
+      settlements: null,
+      presets: null,
+      recurring: null,
+      categories: null,
     });
   }
 }

@@ -89,7 +89,7 @@ function codeOf(run: () => unknown): string | null {
   }
 }
 
-describe('expense.items_assigned in the fold (M5-05)', () => {
+describe('expense.items_assigned in the fold', () => {
   it('an open receipt adds 0 to every balance', () => {
     const { log, ana } = threeMembers();
     log.add(E, body('expense.created', openReceipt(ana)));

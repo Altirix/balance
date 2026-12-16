@@ -124,7 +124,7 @@ function withinOneUnit(part: number, total: number, w: number, sumW: number): bo
   return (diff < 0n ? -diff : diff) < BigInt(sumW);
 }
 
-describe('receipt split properties (M5-08)', () => {
+describe('receipt split properties', () => {
   it('shares sum to the receipt total exactly and are never negative', () => {
     fc.assert(
       fc.property(savableDraft, (draft) => {
@@ -343,7 +343,7 @@ function sorted<T extends { member_id: string }>(lines: readonly T[]): T[] {
   return [...lines].sort((a, b) => (a.member_id < b.member_id ? -1 : 1));
 }
 
-describe('concurrent tap-to-assign properties (M5-08)', () => {
+describe('concurrent tap-to-assign properties', () => {
   it('any seq order: the fold gives the last writer for each line and member, as the reference', () => {
     fc.assert(
       fc.property(scenario, ({ draft, taps, order }) => {
