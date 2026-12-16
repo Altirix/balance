@@ -237,7 +237,13 @@ function expensePayloadOf(
       ...(rate === null
         ? {}
         : { rate: { rate: rate.rate, source: rate.source, rateDate: rate.rateDate } }),
-      labels: t.scan.rowLabels,
+      labels: {
+        unnamedItem: t.scan.rowLabels.unnamedItem,
+        discount: t.common.discount,
+        tax: t.common.tax,
+        service: t.common.serviceCharge,
+        tip: t.common.tip,
+      },
       newItemId: newId,
     });
   } catch (error) {

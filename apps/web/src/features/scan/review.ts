@@ -328,7 +328,7 @@ export function reviewFromScan(
   }
   if (draft.discount_minor > 0) {
     state = newLine(state, 'discount', {
-      name: t.scan.review.discountName,
+      name: t.common.discount,
       price: amountToInputText(draft.discount_minor, currency),
       scanIndex: -1,
     });
