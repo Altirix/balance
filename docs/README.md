@@ -30,7 +30,7 @@ These documents describe how Balance is built. Read the [developer guide](guide/
 | Document | Question it answers |
 |---|---|
 | [Developer guide](guide/developer-guide.md) | What is where, how do I run it and test it, and where do I start reading? |
-| [Board vs app](design/README.md) | How does each screen of the app compare with its board on the design canvas? |
+| [Board vs app](design/design-map.md) | How does each screen of the app compare with its board on the design canvas? |
 | [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
 
 The folder `img/screens/` holds the screenshots of the README and the user guide.

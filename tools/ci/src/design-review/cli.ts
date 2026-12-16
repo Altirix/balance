@@ -19,7 +19,7 @@ const USAGE = `usage:
   pnpm design:parts [--page-only]
       The shared parts page (docs/design/components.md): pictures and spacing of every part from
       the parts gallery (apps/web/parts.html), or (--page-only) the committed ones.
-Settings: design/review.config.json. More: design/README.md.`;
+Settings: docs/design/review.config.json. More: docs/design/design-map.md.`;
 
 const OPTIONS = {
   screens: { type: 'string' },

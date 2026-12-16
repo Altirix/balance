@@ -1,14 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { expect, type Browser, type Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import { BOARDS_DIR, boardFile, type DesignScreen } from '@balance/tools-ci/design-map';
-import {
-  driftKey,
-  driftProblem,
-  driftScore,
-  loadDriftCells,
-  loadDriftList,
-} from '@balance/tools-ci/design-drift';
 
 /**
  * Pictures of each design screen, for spec 49.

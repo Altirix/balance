@@ -1,6 +1,6 @@
 # Shared parts
 
-<!-- Written by `pnpm design:parts` from design/parts.json and the component sources. Do not edit by hand. -->
+<!-- Written by `pnpm design:parts` from docs/design/parts.json and the component sources. Do not edit by hand. -->
 
 The modules every screen is built from, as they are in the app: what each is, where it lives, its props,
 where screens use it, its spacing, and the screens that still copy it. The design canvas has the same parts

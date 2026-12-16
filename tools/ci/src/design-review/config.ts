@@ -59,41 +59,6 @@ export interface DocsConfig {
   maxAppBytes: number;
 }
 
-export interface PartsConfig {
-  /** The parts and their one-off copies. */
-  manifest: string;
-  /** The page, relative to the repository root. */
-  page: string;
-  /** Folder of the part pictures (WebP) and their measured spacing (specs.json). */
-  picturesDir: string;
-  /** The gallery page, served by the web app's dev server. */
-  gallery: string;
-  /** The web app, where its dev server starts. */
-  webDir: string;
-  /** Where "used in" looks for imports, and the paths it leaves out (the gallery itself). */
-  srcRoot: string;
-  usesSkip: string;
-  /** Width of each picture on the page, and of the gallery column. */
-  width: number;
-  /** Largest total size of the part pictures, in bytes. */
-  maxBytes: number;
-}
-
-export interface DocsConfig {
-  /** The page, relative to the repository root. */
-  page: string;
-  /** Folder of the app pictures (WebP). */
-  appDir: string;
-  /** WebP quality, 0 to 1. At 0.9 text looks the same as the PNG at a third of the size. */
-  quality: number;
-  /** Width of each picture on the page. */
-  width: number;
-  /** Share of pixels that must differ before a committed app picture is replaced. */
-  keepBelow: number;
-  /** Largest total size of the app pictures, in bytes. */
-  maxAppBytes: number;
-}
-
 const REVIEW_CONFIG_PATH = resolve(REPO_ROOT, 'docs/design/review.config.json');
 
 export function loadReviewConfig(path = REVIEW_CONFIG_PATH): ReviewConfig {

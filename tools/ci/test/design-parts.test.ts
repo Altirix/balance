@@ -12,7 +12,7 @@ import {
 const config = loadReviewConfig().parts;
 
 describe('Shared parts page', () => {
-  it('matches design/parts.json, the component sources and the part pictures', () => {
+  it('matches docs/design/parts.json, the component sources and the part pictures', () => {
     const page = readFileSync(fromRoot(config.page), 'utf8');
     // On failure: pnpm design:parts --page-only (or pnpm design:parts for new pictures).
     expect(page).toBe(expectedPartsPage(config));

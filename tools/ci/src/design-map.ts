@@ -82,67 +82,6 @@ export function boardFile(name: string, root = BOARDS_DIR): string | undefined {
     .find((path) => existsSync(path));
 }
 
-/** A window size, in CSS pixels. */
-export interface Viewport {
-  width: number;
-  height: number;
-}
-
-/**
- * The shared data of docs/design/fixture.json: spec 49 seeds the app with it and the canvas boards are
- * drawn with it, so a board and its app picture show the same group, people, amounts and dates.
- */
-export interface DesignFixture {
-  /** The time every device's clock is frozen at (ISO, UTC). */
-  clock: string;
-  timezone: string;
-  /** Window sizes of the phone and desktop boards; app pictures are taken at the same size. */
-  viewports: { phone: Viewport; desktop: Viewport };
-  group: { name: string; currency: string; you: string; others: string[]; secondPhone: string };
-  expenses: { title: string; amount: string; paidBy: string }[];
-  /** Members added later, for the states that need a bigger group or one who moved in earlier. */
-  laterMembers: { name: string; movedInDaysAgo?: number }[];
-  /**
-   * Payment details a member saves on their own phone (the Pay screen shows them), by name. A UK
-   * bank account's value is the text a bank app shares, pasted in; `called` is its nickname and
-   * `useFor` the category it is for.
-   */
-  paymentDetails: Record<
-    string,
-    { kind: string; value: string; called?: string; useFor?: string }[]
-  >;
-  /** The file the "Import from another app" boards read (path from the repository root), and the rates typed for it. */
-  importFile: { path: string; rates: Record<string, string> };
-  /** An expense added while the phone is offline, so the header shows it waiting to sync. */
-  offlineExpense: { title: string; amount: string; paidBy: string };
-  /** A name not in the group, typed on "Who are you?" to add yourself. */
-  newcomer: string;
-  /**
-   * Receipts drawn as photos (rows of left and right text) and read by the real on-device reader:
-   * `desk` for the desktop scan boards, `phone` (two overlapping photos) for the phone list.
-   */
-  receipts: Record<'desk' | 'phone', { photos: [string, string][][] }>;
-  /** A group of one, for the empty and alone boards, on a phone of its own. */
-  aloneGroup: { name: string; you: string };
-}
-
-const FIXTURE_PATH = join(DESIGN_DIR, 'fixture.json');
-
-export function loadDesignFixture(path = FIXTURE_PATH): DesignFixture {
-  return JSON.parse(readFileSync(path, 'utf8')) as DesignFixture;
-}
-
-/** A path the fixture names (from the repository root), made absolute. */
-export function fixtureFile(path: string): string {
-  return resolve(REPO_ROOT, path);
-}
-
-/** `YYYY-MM-DD` of `n` days before the fixture's clock, in its time zone. */
-export function fixtureDaysAgo(fixture: DesignFixture, n: number): string {
-  const day = new Date(Date.parse(fixture.clock) - n * 86_400_000);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: fixture.timezone }).format(day);
-}
-
 export function loadDesignMap(path = DESIGN_MAP_PATH): DesignMap {
   return JSON.parse(readFileSync(path, 'utf8')) as DesignMap;
 }

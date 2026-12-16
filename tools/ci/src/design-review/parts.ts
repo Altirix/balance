@@ -24,7 +24,7 @@ import {
  *    dark. Each `[data-part]` section is one part; an element marked `data-focus` (or the first
  *    control under `data-focus-within`) is given keyboard focus first, so focus rings show.
  * 2. Each section's picture is stored as WebP, kept when it barely changed (as `design:docs`).
- * 3. The `measure` entries of design/parts.json are read from the light gallery into specs.json.
+ * 3. The `measure` entries of docs/design/parts.json are read from the light gallery into specs.json.
  */
 
 const THEMES = ['light', 'dark'] as const;
@@ -191,7 +191,7 @@ export async function designParts(
   );
   if (bytes > parts.maxBytes) {
     throw new Error(
-      `part pictures are ${bytes} bytes, over parts.maxBytes (${parts.maxBytes}) in design/review.config.json`,
+      `part pictures are ${bytes} bytes, over parts.maxBytes (${parts.maxBytes}) in docs/design/review.config.json`,
     );
   }
   return pagePath;

@@ -47,7 +47,7 @@ Run one package with `pnpm vitest run --project @balance/core`. Section 10 of th
 | Events are never changed or deleted. A change is a new event. | `packages/schema/src/events`                                                                      |
 | No analytics, ads, trackers, or third-party origins           | `tools/ci/privacy-guards.config.json`                                                             |
 | Docs: short plain sentences, no em dashes, valid Mermaid      | `tools/docs/docs-lint.config.json`                                                                |
-| Every screen has a design board, or is listed as a gap        | [Design map](design/README.md)                                                                    |
+| Every screen has a design board, or is listed as a gap        | [Design map](docs/design/design-map.md)                                                           |
 
 A new event field or event type needs a schema change in `packages/schema` and a test. Old events must still fold.
 
