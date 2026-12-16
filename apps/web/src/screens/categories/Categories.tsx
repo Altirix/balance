@@ -54,18 +54,21 @@ export function Categories() {
         backTo="/more"
         action={
           full ? (
-            <span className="page-header__pill" aria-disabled="true" data-disabled="true">
+            <span
+              className="icon-button icon-button--framed header-add"
+              role="img"
+              aria-disabled="true"
+              aria-label={t.common.newCategory}
+            >
               <PlusIcon className="icon" />
-              {p.newCategory}
             </span>
           ) : (
             <Link
               to={NEW_CATEGORY_PATH}
-              className="page-header__pill"
+              className="icon-button icon-button--framed header-add"
               aria-label={t.common.newCategory}
             >
               <PlusIcon className="icon" />
-              {p.newCategory}
             </Link>
           )
         }
@@ -95,7 +98,7 @@ export function Categories() {
       </SectionLabel>
       {own.length === 0 ? (
         <div className="split-card">
-          <p className="split-card__empty">{p.noOwn}</p>
+          <p className="empty-line">{p.noOwn}</p>
         </div>
       ) : (
         <RowCard labelledBy="categories-custom">

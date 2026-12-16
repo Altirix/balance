@@ -31,7 +31,7 @@ export default function ItemsCard(props: ItemsCardProps) {
   if (lines.length === 0) {
     return (
       <div className="items-card">
-        <p className="items-card__empty">{c.empty}</p>
+        <p className="empty-line">{c.empty}</p>
         <AddRow label={c.add} onClick={props.onOpen} />
         {props.scan}
       </div>

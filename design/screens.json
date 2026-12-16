@@ -309,7 +309,8 @@
       "route": "/group/add",
       "state": "a second payer added with the chips: Date on its own row, then the Paid by card",
       "boards": {
-        "light": "AddExpensePayers"
+        "light": "AddExpensePayers",
+        "dark": "AddExpensePayersDark"
       },
       "elements": [
         {
@@ -379,7 +380,8 @@
       "route": "/group/add",
       "state": "an amount typed, the Items tab with no items yet",
       "boards": {
-        "light": "AddExpenseItemsNew"
+        "light": "AddExpenseItemsNew",
+        "dark": "AddExpenseItemsNewDark"
       },
       "elements": [
         {
@@ -536,7 +538,8 @@
       "route": "/group/add",
       "state": "one person taken out, Add a member open",
       "boards": {
-        "light": "AddExpenseAddPerson"
+        "light": "AddExpenseAddPerson",
+        "dark": "AddExpenseAddPersonDark"
       },
       "elements": [
         {
@@ -777,7 +780,8 @@
       "route": "/group/settle",
       "state": "less than the transfer typed: a part payment",
       "boards": {
-        "light": "SettleUpPartial"
+        "light": "SettleUpPartial",
+        "dark": "SettleUpPartialDark"
       },
       "elements": [
         {
@@ -985,7 +989,8 @@
       "route": "/expenses",
       "state": "the search field has focus",
       "boards": {
-        "light": "ExpensesSearchOpen"
+        "light": "ExpensesSearchOpen",
+        "dark": "ExpensesSearchOpenDark"
       },
       "elements": [
         {
@@ -1015,7 +1020,8 @@
       "route": "/expenses",
       "state": "operators typed, shown as chips",
       "boards": {
-        "light": "ExpensesSearchFiltered"
+        "light": "ExpensesSearchFiltered",
+        "dark": "ExpensesSearchFilteredDark"
       },
       "elements": [
         {

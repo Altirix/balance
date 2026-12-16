@@ -95,7 +95,7 @@ export function FilterSheet(props: FilterSheetProps) {
             onToggle={() => toggle(o.id)}
           />
         ))}
-        {shown.length === 0 ? <p className="filter-sheet__empty">{s.noCategory}</p> : null}
+        {shown.length === 0 ? <p className="empty-line">{s.noCategory}</p> : null}
       </div>
       {readback === null ? null : (
         <div className="filter-sheet__readback" role="status">

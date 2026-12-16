@@ -14,7 +14,6 @@ export const categories = {
   archivedOption: (name: string) => `${name} (archived)`,
   /** The category pages (gap 97, boards Categories, CategoryDetail, CategoryBudget). */
   pages: {
-    newCategory: 'New',
     yourCategories: 'Your categories',
     builtIn: 'Built in',
     builtInHint:

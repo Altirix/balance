@@ -138,9 +138,7 @@ export function CategorySheet({
           ))}
         </div>
         {flat.length === 0 ? (
-          <p className="cat-sheet__empty">
-            {onCreate === undefined ? p.noMatch : p.noneCalled(typed)}
-          </p>
+          <p className="empty-line">{onCreate === undefined ? p.noMatch : p.noneCalled(typed)}</p>
         ) : null}
         {onCreate === undefined ? null : <CreateCard typed={typed} onCreate={onCreate} />}
       </div>

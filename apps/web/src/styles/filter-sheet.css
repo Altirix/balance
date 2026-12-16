@@ -125,12 +125,6 @@
   stroke-width: 3;
 }
 
-.filter-sheet__empty {
-  margin: 0;
-  padding: 14px;
-  color: var(--color-text-muted);
-}
-
 .filter-sheet__readback {
   display: flex;
   flex: none;

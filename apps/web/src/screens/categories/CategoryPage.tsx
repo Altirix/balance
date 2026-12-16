@@ -219,7 +219,7 @@ function CategoryDetail({
         <Link
           to={NEW_CATEGORY_PATH}
           state={{ parentId: id }}
-          className="cat-page__add"
+          className="add-row"
           aria-label={t.categories.addSubTo(name)}
         >
           <PlusIcon className="icon" />

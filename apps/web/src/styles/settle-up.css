@@ -179,10 +179,6 @@
   font-size: var(--text-xs);
   font-weight: 600;
 }
-.settle-after__empty {
-  margin: 0;
-  color: var(--color-text-muted);
-}
 .settle-after__person {
   display: flex;
   align-items: baseline;
