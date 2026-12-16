@@ -53,27 +53,29 @@ export const exportData = {
   screen: {
     intro: 'Take your data out of Balance.',
     csvTitle: 'Spreadsheet (CSV)',
-    csvAbout:
-      'One row for each expense and payment, with one column for each member. Deleted entries are left out. The budgets file has one row for each monthly budget, with the spending of this month.',
-    csvExpenses: 'Download expenses and payments',
-    csvBalances: 'Download balances',
-    csvBudgets: 'Download budgets',
-    pdfTitle: 'Summary for print (PDF)',
-    pdfAbout:
-      'A page with balances, suggested transfers, expenses, and totals by category. Your browser prints it. Choose "Save as PDF" there.',
+    csvExpenses: 'Expenses and payments',
+    csvExpensesSub: 'One column per member',
+    csvExpensesName: 'Download expenses and payments',
+    csvBalances: 'Balances',
+    csvBalancesName: 'Download balances',
+    csvBudgets: 'Budgets',
+    csvBudgetsSub: 'One row per monthly budget',
+    csvBudgetsName: 'Download budgets',
+    pdfTitle: 'Summary for print',
+    pdfFormat: 'PDF',
+    period: 'Period',
+    periodSub: 'This month, last month, this year, all or custom',
     pdfOpen: 'Open the summary',
+    pdfOpenSub: 'Choose Save as PDF there',
     jsonTitle: 'Full copy (JSON)',
-    jsonAbout:
-      'The whole history of the group, so you can restore it in a new group. The file has no group link, no PIN, and no device data.',
-    jsonPhotos:
-      'Photos are not in the file. It keeps only their details, such as size and date. After a restore the photos are gone.',
     jsonDownload: 'Download full copy',
+    jsonPhotos: 'Photos stay out: only their details',
     jsonWaiting: (n: number) =>
       n === 1
         ? '1 change has not reached the server yet. It is in the file.'
         : `${n} changes have not reached the server yet. They are in the file.`,
-    importAbout: 'Make a new group from a JSON file that Balance exported.',
-    rangeLabel: 'Period of the summary',
+    restoreSub: 'Make a new group from a copy',
+    otherApps: 'Other apps',
     failed: 'The file could not be made. Try again.',
     loading: 'Loading the group.',
   },

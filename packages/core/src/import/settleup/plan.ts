@@ -1,29 +1,21 @@
 import type { ClientEvent } from '@balance/schema';
 import { SAME_CURRENCY_RATE } from '../../fx';
 import { normalizeRate } from '../../fx';
-import {
-  balanceMismatch,
-  belowOneMinorUnit,
-  currencyCheck,
-  hasOwn,
-  planMembers,
-  rowTitle,
-  skippedMemberBlockers,
-  startPlan,
-} from '../common';
+import { balanceMismatch, currencyCheck, hasOwn, planMembers, startPlan } from '../common';
 import { issue, type SkipReason } from '../issues';
-import type {
-  CurrencyCheck,
-  ImportPlan,
-  PlannedMember,
-  SkippedRow,
-  SplitwiseImportOptions,
-} from '../plan';
+import type { CurrencyCheck, ImportPlan, PlannedMember, SplitwiseImportOptions } from '../plan';
 import { settleUpCategoryEntityId } from './categories';
 import { settleUpRowLines, settleUpRowNets } from './lines';
 import type { SettleUpFile, SettleUpRow } from './parse';
 import { requiredSettleUpRates, resolveFileRates, type FileRates } from './rates';
-import { addTo, finishPlan, type BuiltRow, type PlanIssues } from '../events';
+import { finishPlan, type PlanIssues } from '../events';
+import {
+  planRows,
+  type PlannedRows,
+  type RowLines,
+  type RowShape,
+  type SourceTexts,
+} from '../rows';
 
 /** Title of an imported expense whose purpose cannot be used as a title. */
 export const SETTLEUP_FALLBACK_TITLE = 'Settle Up expense';
@@ -135,16 +127,21 @@ function rateOf(rates: PlanRates, row: SettleUpRow): string | undefined {
     : (rates.manual.get(row.currency) ?? rates.fileRates.byLine.get(row.line));
 }
 
-/** A row's lines as paid and owed by member index, signed: income rows count negative. */
-interface RowAmounts {
-  readonly adjusted: boolean;
-  readonly paid: number[];
-  readonly owed: number[];
-  readonly delta: number[];
-  readonly amount: number;
-}
+/** What Settle Up calls things in its row warnings. */
+const SETTLEUP_TEXTS: SourceTexts = {
+  noun: 'member',
+  field: 'purpose',
+  fallback: SETTLEUP_FALLBACK_TITLE,
+  notBetweenTwo: 'A transfer is not between two people; it is imported as an expense',
+  amountDiffers: 'A transfer split amount differs from its amount; the amount is used',
+  linesAdjusted: {
+    code: 'SPLIT_ADJUSTED',
+    text: 'The split amounts of a row do not add up to its amount; they were scaled to the amount',
+  },
+};
 
-function rowAmounts(row: SettleUpRow, width: number): RowAmounts | null {
+/** A row's lines by member index, signed: income rows count negative. Null when the total is 0. */
+function rowLines(row: SettleUpRow, width: number): RowLines | null {
   const lines = settleUpRowLines(row);
   if (lines.total === 0) return null;
   const sign = row.type === 'income' && lines.total > 0 ? -1 : 1;
@@ -152,136 +149,33 @@ function rowAmounts(row: SettleUpRow, width: number): RowAmounts | null {
   const owed = new Array<number>(width).fill(0);
   for (const p of lines.paid) paid[p.member] = (paid[p.member] as number) + sign * p.amount;
   for (const o of lines.owed) owed[o.member] = (owed[o.member] as number) + sign * o.amount;
-  const delta = paid.map((p, i) => p - (owed[i] as number));
-  return { adjusted: lines.adjusted, paid, owed, delta, amount: sign * lines.total };
-}
-
-/** What one row plans: the built item, or the reason it is skipped. */
-type RowPlan = { built: BuiltRow<SettleUpRow> } | { skip: SkipReason };
-
-interface RowContext {
-  readonly file: SettleUpFile;
-  readonly options: SettleUpImportOptions;
-  readonly rates: PlanRates;
-  readonly out: PlanIssues;
+  return { adjusted: lines.adjusted, paid, owed, amount: sign * lines.total };
 }
 
 /**
- * A transfer row: one payer and one receiver become a payment. Null when it is imported as an
- * expense instead (with a warning), `ZERO_NET` when a person pays themself.
+ * A Settle Up row: its lines, and for a transfer row the transfer when it has one payer and one
+ * receiver. A person paying themself changes nothing (`ZERO_NET`).
  */
-function transferPlan(ctx: RowContext, row: SettleUpRow, amounts: RowAmounts): RowPlan | null {
-  const oneToOne = row.payers.length === 1 && row.participants.length === 1;
+function settleUpShape(row: SettleUpRow, width: number): RowShape | SkipReason {
+  const expense = rowLines(row, width);
+  if (expense === null) return 'ZERO_COST';
+  if (row.type !== 'transfer') return { expense };
+  if (row.payers.length !== 1 || row.participants.length !== 1) return { expense, transfer: null };
   const payer = row.payers[0] as number;
   const receiver = row.participants[0] as number;
-  if (oneToOne && payer === receiver) return { skip: 'ZERO_NET' };
-  const { amount } = amounts;
-  if (!oneToOne) {
-    ctx.out.warnings.push(
-      issue(
-        'PAYMENT_AS_EXPENSE',
-        'A transfer is not between two people; it is imported as an expense',
-        row.line,
-      ),
-    );
-    return null;
-  }
-  const t =
+  if (payer === receiver) return 'ZERO_NET';
+  const { amount, adjusted } = expense;
+  const transfer =
     amount > 0
-      ? { from: payer, to: receiver, amount }
-      : { from: receiver, to: payer, amount: -amount };
-  const { rates } = ctx;
-  if (belowOneMinorUnit(t.amount, rateOf(rates, row), row.currency, rates.base)) {
-    ctx.out.warnings.push(
-      issue(
-        'PAYMENT_TOO_SMALL',
-        'A payment is worth less than one minor unit at the given rate; it is imported as an expense',
-        row.line,
-      ),
-    );
-    return null;
-  }
-  if (amounts.adjusted) {
-    ctx.out.warnings.push(
-      issue(
-        'PAYMENT_AMOUNT_DIFFERS',
-        'A transfer split amount differs from its amount; the amount is used',
-        row.line,
-      ),
-    );
-  }
-  return { built: { row, entityId: ctx.options.nextId(), delta: amounts.delta, transfer: t } };
+      ? { from: payer, to: receiver, amount, adjusted }
+      : { from: receiver, to: payer, amount: -amount, adjusted };
+  return { expense, transfer };
 }
 
-function expenseBuilt(
-  ctx: RowContext,
-  row: SettleUpRow,
-  amounts: RowAmounts,
-): BuiltRow<SettleUpRow> {
-  if (amounts.adjusted) {
-    ctx.out.warnings.push(
-      issue(
-        'SPLIT_ADJUSTED',
-        'The split amounts of a row do not add up to its amount; they were scaled to the amount',
-        row.line,
-        ctx.file.columns.splitAmounts ?? null,
-      ),
-    );
-  }
-  const title = rowTitle(
-    {
-      raw: row.purpose,
-      field: 'purpose',
-      fallback: SETTLEUP_FALLBACK_TITLE,
-      line: row.line,
-      column: ctx.file.columns.purpose ?? null,
-    },
-    ctx.out,
-  );
-  const { amount, paid, owed, delta } = amounts;
-  return { row, entityId: ctx.options.nextId(), delta, expense: { amount, paid, owed, title } };
-}
-
-/** Plans one row that has amounts: a payment, an expense, or a skip. */
-function rowPlan(ctx: RowContext, row: SettleUpRow, amounts: RowAmounts): RowPlan {
-  const transfer = row.type === 'transfer' ? transferPlan(ctx, row, amounts) : null;
-  return transfer ?? { built: expenseBuilt(ctx, row, amounts) };
-}
-
-/** The rows of a plan, with the balances the file states and the balances they import. */
-interface PlannedRows {
-  readonly built: BuiltRow<SettleUpRow>[];
-  readonly skipped: SkippedRow[];
-  /** Balance change of each member index per currency, straight from the rows. */
-  readonly expected: Map<string, bigint[]>;
-  /** The same, from the planned items. */
-  readonly imported: Map<string, bigint[]>;
-  readonly rowCounts: Map<string, number>;
-}
-
-function planRows(ctx: RowContext, members: readonly PlannedMember[]): PlannedRows {
-  const width = ctx.file.members.length;
-  const out: PlannedRows = {
-    built: [],
-    skipped: [],
-    expected: new Map(),
-    imported: new Map(),
-    rowCounts: new Map(),
-  };
-  for (const row of ctx.file.rows) {
-    addTo(out.expected, row.currency, settleUpRowNets(row, width));
-    out.rowCounts.set(row.currency, (out.rowCounts.get(row.currency) ?? 0) + 1);
-    const amounts = rowAmounts(row, width);
-    const plan: RowPlan = amounts === null ? { skip: 'ZERO_COST' } : rowPlan(ctx, row, amounts);
-    if ('skip' in plan) {
-      out.skipped.push({ line: row.line, reason: plan.skip });
-      continue;
-    }
-    skippedMemberBlockers(members, plan.built, ctx.out);
-    addTo(out.imported, row.currency, plan.built.delta);
-    out.built.push(plan.built);
-  }
-  return out;
+interface RowContext {
+  readonly file: SettleUpFile;
+  readonly rates: PlanRates;
+  readonly out: PlanIssues;
 }
 
 /** Rate shown for a currency: 1, the manual rate, the first file rate, or null if missing. */
@@ -313,7 +207,7 @@ function currencyRate(
 function currencyChecks(
   ctx: RowContext,
   members: readonly PlannedMember[],
-  planned: PlannedRows,
+  planned: PlannedRows<SettleUpRow>,
   codes: readonly string[],
 ): CurrencyCheck[] {
   return codes.map((code) =>
@@ -357,7 +251,7 @@ function eventNets(events: readonly ClientEvent[]): Map<string, Map<string, bigi
 function eventBalanceCheck(
   file: SettleUpFile,
   members: readonly PlannedMember[],
-  planned: PlannedRows,
+  planned: PlannedRows<SettleUpRow>,
   codes: readonly string[],
   events: readonly ClientEvent[],
   out: PlanIssues,
@@ -398,8 +292,24 @@ export function planSettleUpImport(file: SettleUpFile, options: SettleUpImportOp
   const members = planMembers(file.members, options, out);
 
   const rates = planRates(file, options, useFileRates, out);
-  const ctx: RowContext = { file, options, rates, out };
-  const planned = planRows(ctx, members);
+  const ctx: RowContext = { file, rates, out };
+  const width = file.members.length;
+  const planned = planRows(
+    file.rows,
+    {
+      ...SETTLEUP_TEXTS,
+      width,
+      titleColumn: file.columns.purpose ?? null,
+      adjustedColumn: file.columns.splitAmounts ?? null,
+      read: (row) => settleUpShape(row, width),
+      nets: (row) => settleUpRowNets(row, width),
+      title: (row) => row.purpose,
+      rateOf: (row) => rateOf(rates, row),
+    },
+    members,
+    options,
+    out,
+  );
   const { built, skipped } = planned;
   const codes = [...planned.rowCounts.keys()].sort();
   const currencies = currencyChecks(ctx, members, planned, codes);

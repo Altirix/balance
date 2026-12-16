@@ -1,4 +1,5 @@
-import { useRef, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
+import { Link } from '../app/router';
 import { ChildLink } from './ChildLink';
 import { ChevronRightIcon, PlusIcon } from './icons';
 import '../styles/split-card.css';
@@ -94,6 +95,18 @@ export function AddRow({ label, Icon = PlusIcon, disabled, onClick }: AddRowProp
   );
 }
 
+/** A list of More-style rows under a mono eyebrow (board More). */
+export function RowGroup(props: { id: string; heading: string; children: ReactNode }) {
+  return (
+    <section className="more__section" aria-labelledby={props.id}>
+      <h2 id={props.id} className="more__heading">
+        {props.heading}
+      </h2>
+      <ul className="more__list">{props.children}</ul>
+    </section>
+  );
+}
+
 interface NavRowProps {
   to: string;
   label: ReactNode;
@@ -101,18 +114,138 @@ interface NavRowProps {
   Icon: ComponentType<{ className?: string }>;
 }
 
-/** A row that opens another screen (board More): icon, label, second line, ›. */
-export function NavRow({ to, label, sub, Icon }: NavRowProps) {
+/** The icon, label and second line of a More-style row. */
+function RowText({ label, sub, subId, Icon }: Omit<NavRowProps, 'to'> & { subId?: string }) {
   return (
-    // Back on the opened screen returns here, also where its fixed parent is another screen.
-    <ChildLink to={to} className="more__row">
+    <>
       <Icon className="icon more__row-icon" />
       <span className="more__row-text">
         <span className="more__row-label">{label}</span>
-        {sub === undefined ? null : <span className="more__row-sub">{sub}</span>}
+        {sub === undefined ? null : (
+          <span id={subId} className="more__row-sub">
+            {sub}
+          </span>
+        )}
       </span>
+    </>
+  );
+}
+
+/** A row that opens another screen (board More): icon, label, second line, ›. */
+export function NavRow({ to, ...text }: NavRowProps) {
+  return (
+    // Back on the opened screen returns here, also where its fixed parent is another screen.
+    <ChildLink to={to} className="more__row">
+      <RowText {...text} />
       <ChevronRightIcon className="icon more__row-chevron" />
     </ChildLink>
+  );
+}
+
+interface ActionRowProps extends Omit<NavRowProps, 'to'> {
+  /** The mark on the right: › by default, a download arrow for a file. */
+  End?: ComponentType<{ className?: string }>;
+  /** The button's name when the label alone does not say what it does; the sub line describes it. */
+  name?: string;
+  onClick: () => void;
+}
+
+/** A More-style row that does something on this screen, such as a download or opening a sheet. */
+export function ActionRow({ End = ChevronRightIcon, name, onClick, ...text }: ActionRowProps) {
+  const subId = useId();
+  return (
+    <button
+      type="button"
+      className="more__row more__row--button"
+      aria-label={name}
+      aria-describedby={name === undefined || text.sub === undefined ? undefined : subId}
+      onClick={onClick}
+    >
+      <RowText {...text} subId={subId} />
+      <End className="icon more__row-chevron" />
+    </button>
+  );
+}
+
+interface OpenRowProps {
+  label: ReactNode;
+  sub?: ReactNode;
+  /** A link to this path; without it the row is a button. */
+  to?: string;
+  onClick?: () => void;
+  /** Shown muted and not usable. */
+  disabled?: boolean;
+}
+
+/** A card row that opens something: the label, its second line and a ›. */
+export function OpenRow({ label, sub, to, onClick, disabled }: OpenRowProps) {
+  const body = (
+    <>
+      <span className="split-line__who">
+        <span className="split-line__name">{label}</span>
+        {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
+      </span>
+      <ChevronRightIcon className="icon more__row-chevron" />
+    </>
+  );
+  let row = (
+    <span className="open-row" aria-disabled="true">
+      {body}
+    </span>
+  );
+  if (disabled !== true && to !== undefined) {
+    row = (
+      <Link className="open-row" to={to}>
+        {body}
+      </Link>
+    );
+  } else if (disabled !== true) {
+    row = (
+      <button type="button" className="open-row" onClick={onClick}>
+        {body}
+      </button>
+    );
+  }
+  return <li className="split-line">{row}</li>;
+}
+
+interface SelectRowProps<T extends string> {
+  id: string;
+  label: ReactNode;
+  sub?: ReactNode;
+  value: T;
+  options: readonly T[];
+  /** The words of each option; the chosen one shows on the right with a ▾. */
+  name: (option: T) => string;
+  disabled?: boolean;
+  onChange: (option: T) => void;
+}
+
+/** A card row whose value is a choice: "Period · All ▾". A native select over the row picks. */
+export function SelectRow<T extends string>(props: SelectRowProps<T>) {
+  return (
+    <Row
+      label={<label htmlFor={props.id}>{props.label}</label>}
+      sub={props.sub}
+      className="pick-row"
+    >
+      <span className="pick-row__value" aria-hidden="true">
+        {props.name(props.value)} ▾
+      </span>
+      <select
+        id={props.id}
+        className="pick-row__input"
+        value={props.value}
+        disabled={props.disabled}
+        onChange={(e) => props.onChange(e.target.value as T)}
+      >
+        {props.options.map((o) => (
+          <option key={o} value={o}>
+            {props.name(o)}
+          </option>
+        ))}
+      </select>
+    </Row>
   );
 }
 

@@ -1,5 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
-import { Field } from '../../components/Field';
+import { BottomSheet } from '../../components/BottomSheet';
+import { Card, OpenRow, Row, Rows, SelectRow } from '../../components/Card';
+import { useModal } from '../../components/useModal';
 import { MAX_IMPORT_FILE_BYTES } from '@balance/schema';
 import {
   readFileBytes,
@@ -8,7 +10,7 @@ import {
   type SourceId,
 } from '../../features/import';
 import { t } from '../../i18n';
-import { StepHeading } from './StepHeading';
+import { StepTitle } from './StepHeading';
 
 /** Bytes in one megabyte, for the size line. */
 const BYTES_PER_MEGABYTE = 1024 * 1024;
@@ -17,6 +19,13 @@ const BYTES_PER_MEGABYTE = 1024 * 1024;
 const FILE_ACCEPT = '.csv,text/csv';
 
 const s = t.splitwise.file;
+
+const SOURCE_CHOICES = ['auto', 'splitwise', 'settleup'] as const;
+const SOURCE_NAMES: Record<SourceId | 'auto', string> = {
+  auto: s.sourceAuto,
+  splitwise: s.sourceSplitwise,
+  settleup: s.sourceSettleUp,
+};
 
 interface Props {
   runner: ImportRunner;
@@ -33,6 +42,7 @@ export function FileStep({ runner, onLoaded }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [choice, setChoice] = useState<SourceId | 'auto'>('auto');
+  const [how, setHow] = useState(false);
   const [bytes, setBytes] = useState<{ name: string; size: number; data: Uint8Array } | null>(null);
   const megabytes = Math.floor(MAX_IMPORT_FILE_BYTES / BYTES_PER_MEGABYTE);
 
@@ -92,40 +102,39 @@ export function FileStep({ runner, onLoaded }: Props) {
   }
 
   return (
-    <section aria-labelledby="import-step-title" className="stack">
-      <StepHeading id="import-step-title">{s.title}</StepHeading>
-      <p>{s.how}</p>
-      <p className="notice notice--info">{s.settleUpNote}</p>
-      <div className="field">
-        <label className="field__label" htmlFor="splitwise-file">
-          {s.label}
-        </label>
-        <input
-          id="splitwise-file"
-          className="input"
-          type="file"
-          accept={FILE_ACCEPT}
-          disabled={busy}
-          onChange={(e) => void onFile(e)}
-        />
-        <p className="field__hint">{s.limit(megabytes)}</p>
-      </div>
-      <Field id="import-source" label={s.sourceLabel}>
-        {(aria) => (
-          <select
-            id="import-source"
-            className="input"
-            value={choice}
-            disabled={busy}
-            onChange={(e) => onChoice(e.target.value as SourceId | 'auto')}
-            {...aria}
+    <>
+      <Card id="import-step-title" title={<StepTitle>{s.title}</StepTitle>}>
+        <Rows>
+          <Row
+            label={<label htmlFor="splitwise-file">{s.label}</label>}
+            sub={s.limit(megabytes)}
+            className="pick-row"
           >
-            <option value="auto">{s.sourceAuto}</option>
-            <option value="splitwise">{s.sourceSplitwise}</option>
-            <option value="settleup">{s.sourceSettleUp}</option>
-          </select>
-        )}
-      </Field>
+            <span className="pick-row__value" aria-hidden="true">
+              {bytes?.name ?? s.choose} ›
+            </span>
+            <input
+              id="splitwise-file"
+              className="pick-row__input"
+              type="file"
+              accept={FILE_ACCEPT}
+              disabled={busy}
+              onChange={(e) => void onFile(e)}
+            />
+          </Row>
+          <SelectRow
+            id="import-source"
+            label={s.sourceLabel}
+            value={choice}
+            options={SOURCE_CHOICES}
+            name={(o) => SOURCE_NAMES[o]}
+            disabled={busy}
+            onChange={onChoice}
+          />
+          <OpenRow label={s.howTitle} sub={s.howSub} onClick={() => setHow(true)} />
+        </Rows>
+      </Card>
+      <p className="notice notice--info">{s.settleUpNote}</p>
       {busy ? (
         <p role="status" className="field__hint">
           {s.reading}
@@ -136,6 +145,24 @@ export function FileStep({ runner, onLoaded }: Props) {
           {error}
         </p>
       )}
-    </section>
+      {how ? <HowSheet onClose={() => setHow(false)} /> : null}
+    </>
+  );
+}
+
+/** "How to get the file": where each app exports its CSV, and what the import does with it. */
+function HowSheet({ onClose }: { onClose: () => void }) {
+  const { rootRef, onKeyDown } = useModal<HTMLButtonElement>(onClose, false);
+  return (
+    <BottomSheet
+      modal={{ rootRef, onKeyDown }}
+      titleId="import-how-title"
+      title={s.howTitle}
+      closeLabel={t.common.close}
+      onClose={onClose}
+    >
+      <p>{t.splitwise.intro}</p>
+      <p>{s.how}</p>
+    </BottomSheet>
   );
 }

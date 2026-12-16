@@ -324,8 +324,11 @@ function WizardSteps(props: WizardStepsProps) {
   const loaded = wizard.loaded;
   return (
     <>
-      <p className="import__progress-text">{s.steps.progress(nav.n, nav.total)}</p>
-      {wizard.step === 'file' ? <p>{s.intro}</p> : null}
+      <p className="import__progress-text">
+        {wizard.step === 'file'
+          ? `${s.steps.progress(nav.n, nav.total)} · ${s.steps.nothingSent}`
+          : s.steps.progress(nav.n, nav.total)}
+      </p>
       {wizard.step !== 'file' && loaded !== null ? (
         <p role="status" className="field__hint">
           {s.file.detected(

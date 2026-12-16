@@ -1,9 +1,8 @@
 import { IsoDate } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../money/currency';
 import { CSV_LIMITS, type CsvLimits, type CsvRecord } from './csv';
-import { parseDecimalMinor } from './decimal';
 import { issue, type FileIssueCode, type ImportIssue, type RowIssueCode } from './issues';
-import { readCsvFile, readRows, rowError } from './records';
+import { readAmount, readCsvFile, readRows, rowError } from './records';
 
 /** The five fixed columns of a Splitwise group export, in order. */
 export const SPLITWISE_FIXED_COLUMNS = ['Date', 'Description', 'Category', 'Cost', 'Currency'];
@@ -66,21 +65,6 @@ function headerMatches(cells: readonly string[]): boolean {
   );
 }
 
-const AMOUNT_MESSAGES: Record<
-  'AMOUNT_INVALID' | 'AMOUNT_TOO_PRECISE' | 'AMOUNT_TOO_LARGE',
-  string
-> = {
-  AMOUNT_INVALID: 'An amount is not a plain decimal number',
-  AMOUNT_TOO_PRECISE: 'An amount has more decimals than its currency',
-  AMOUNT_TOO_LARGE: 'An amount is larger than the money limit',
-};
-
-function amount(cell: string, exponent: number, line: number, column: number): number {
-  const result = parseDecimalMinor(cell, exponent);
-  if (!result.ok) rowError(result.problem, AMOUNT_MESSAGES[result.problem], line, column);
-  return result.value;
-}
-
 function currencyOf(record: CsvRecord): string {
   const code = (record.cells[4] ?? '').trim();
   if (!isCurrencyCode(code)) {
@@ -94,7 +78,7 @@ function netsOf(record: CsvRecord, exponent: number, memberCount: number): numbe
   let sum = 0n;
   for (let m = 0; m < memberCount; m++) {
     const column = 6 + m;
-    const value = amount(record.cells[5 + m] ?? '', exponent, record.line, column);
+    const value = readAmount(record.cells[5 + m] ?? '', exponent, record.line, column);
     nets.push(value);
     sum += BigInt(value);
   }
@@ -112,7 +96,7 @@ function readTotal(record: CsvRecord, memberCount: number, seen: Set<string>): S
   const exponent = currencyExponent(currency);
   const balances: number[] = [];
   for (let m = 0; m < memberCount; m++) {
-    balances.push(amount(record.cells[5 + m] ?? '', exponent, record.line, 6 + m));
+    balances.push(readAmount(record.cells[5 + m] ?? '', exponent, record.line, 6 + m));
   }
   seen.add(currency);
   return { line: record.line, currency, balances };
@@ -126,7 +110,7 @@ function readRow(record: CsvRecord, memberCount: number): SplitwiseRow {
   }
   const currency = currencyOf(record);
   const exponent = currencyExponent(currency);
-  const cost = amount(cells[3] ?? '', exponent, record.line, 4);
+  const cost = readAmount(cells[3] ?? '', exponent, record.line, 4);
   const nets = netsOf(record, exponent, memberCount);
   const category = cells[2] ?? '';
   const isPayment = category.trim().toLowerCase() === SPLITWISE_PAYMENT_CATEGORY.toLowerCase();

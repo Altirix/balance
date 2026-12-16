@@ -7,7 +7,7 @@ import type { ProjectionState } from '@balance/core';
 import { useAccountsAvailable } from '../features/instance';
 import { t } from '../i18n';
 import { PageHeader } from '../components/PageHeader';
-import { NavRow } from '../components/Card';
+import { NavRow, RowGroup } from '../components/Card';
 import { MemberAvatar } from '../components/MemberAvatar';
 import {
   BookmarkIcon,
@@ -113,18 +113,13 @@ export function More() {
       <PageHeader title={t.common.moreText} />
       {ctx && today ? <GroupCard state={ctx.state} memberId={ctx.memberId} today={today} /> : null}
       {sections(recurring, accounts).map((section) => (
-        <section key={section.id} className="more__section" aria-labelledby={`more-${section.id}`}>
-          <h2 id={`more-${section.id}`} className="more__heading">
-            {section.heading}
-          </h2>
-          <ul className="more__list">
-            {section.rows.map(({ to, label, sub, Icon }) => (
-              <li key={to}>
-                <NavRow to={to} label={label} sub={sub} Icon={Icon} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        <RowGroup key={section.id} id={`more-${section.id}`} heading={section.heading}>
+          {section.rows.map((row) => (
+            <li key={row.to}>
+              <NavRow {...row} />
+            </li>
+          ))}
+        </RowGroup>
       ))}
     </section>
   );

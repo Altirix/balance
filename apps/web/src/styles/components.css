@@ -529,6 +529,15 @@ a.app-brand:hover {
   text-decoration: none;
 }
 
+.more__row--button {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .more__row:hover {
   background: var(--color-accent-tint);
   color: var(--color-text);

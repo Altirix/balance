@@ -61,7 +61,7 @@ describe('export screen', () => {
     await seedLog(log, ana);
     const files = captureDownloads();
     renderAt('/more/export');
-    await userEvent.click(await screen.findByRole('button', { name: s.screen.csvExpenses }));
+    await userEvent.click(await screen.findByRole('button', { name: s.screen.csvExpensesName }));
     expect(files).toHaveLength(1);
     expect(files[0]?.name).toMatch(/^rich-flat-2026-expenses-\d{4}-\d\d-\d\d\.csv$/);
     const text = await blobText(files[0]?.blob as Blob);
@@ -79,7 +79,7 @@ describe('export screen', () => {
     await seedLog(log, ana);
     const files = captureDownloads();
     renderAt('/more/export');
-    await userEvent.click(await screen.findByRole('button', { name: s.screen.csvBalances }));
+    await userEvent.click(await screen.findByRole('button', { name: s.screen.csvBalancesName }));
     expect(files[0]?.name).toMatch(/-balances-\d{4}-\d\d-\d\d\.csv$/);
     const text = await blobText(files[0]?.blob as Blob);
     expect(text).toContain('Member,Balance (GBP),Currency,Status');
@@ -152,18 +152,18 @@ describe('export screen', () => {
     const { log, ana } = richLog();
     await seedLog(log, ana);
     renderAt('/more/export');
-    const open = await screen.findByRole('link', { name: s.screen.pdfOpen });
+    const open = await screen.findByRole('link', { name: new RegExp(`^${s.screen.pdfOpen}`) });
     expect(open).toHaveAttribute('href', '/more/export/print');
-    await userEvent.click(screen.getByRole('button', { name: en.summary.ranges.custom }));
+    await userEvent.selectOptions(screen.getByLabelText(s.screen.period), 'custom');
     await userEvent.type(screen.getByLabelText(en.common.from), '2026-01-05');
     await userEvent.type(screen.getByLabelText(en.common.to), '2026-01-31');
-    expect(screen.getByRole('link', { name: s.screen.pdfOpen })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: new RegExp(`^${s.screen.pdfOpen}`) })).toHaveAttribute(
       'href',
       '/more/export/print?from=2026-01-05&to=2026-01-31',
     );
     await userEvent.clear(screen.getByLabelText(en.common.from));
     await userEvent.type(screen.getByLabelText(en.common.from), '2026-03-01');
-    expect(screen.queryByRole('link', { name: s.screen.pdfOpen })).toBeNull();
+    expect(screen.queryByRole('link', { name: new RegExp(`^${s.screen.pdfOpen}`) })).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent(en.summary.customBackwards);
   });
 });
