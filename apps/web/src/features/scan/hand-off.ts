@@ -3,6 +3,7 @@ import { newId } from '@balance/schema';
 import { newExpenseDraft, type ExpenseDraft } from '../expenses/expense-draft';
 import { amountToInputText } from '../expenses/format';
 import { itemsGap, type ItemsGap } from '../expenses/items-card';
+import { hasServiceCharge } from '../expenses/service-split';
 import {
   draftFromSplit,
   newItemLine,
@@ -89,8 +90,10 @@ function textItems(state: ReviewState): SplitDraft['items'] {
     tax: state.tax,
     taxIncluded: state.taxIncluded,
     tip: state.tip,
-    service: state.service,
-    serviceSplit: state.serviceSplit,
+    // The reading's service charge is the form's one fee, unnamed.
+    fees: hasServiceCharge(state.service, state.currency)
+      ? [{ id: newId(), name: '', amount: state.service, split: state.serviceSplit }]
+      : [],
   };
 }
 

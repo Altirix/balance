@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { PlusIcon } from '../../components/icons';
 import { amountToInputText } from '../../features/expenses/format';
 import {
+  canAddFee,
   canAddGroup,
   extraAmount,
+  feeAmounts,
   rateOf,
   taxBase,
   taxLines,
@@ -11,20 +13,23 @@ import {
   type TaxLine,
 } from '../../features/expenses/item-extras';
 import type { MemberOption } from '../../features/expenses/members';
-import { defaultServiceSplit } from '../../features/expenses/service-split';
-import type { ItemsDraft } from '../../features/expenses/split-draft';
+import type { FeeDraft, ItemsDraft } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { ChargeSheet, type ChargeOf } from './ChargeSheet';
 import '../../styles/items-extras.css';
 
 /*
  * The rows under the items of Assign items (boards ScanManualTax, ScanManualExtras,
- * ScanManualCharges): each tax line, the service charge, the discount and the tip, as grey rows
+ * ScanManualCharges): each tax line, each fee, the discount and the tip, as grey rows
  * that open in place. "Add tax, tip or charge" opens a menu of what can be added.
  */
 
-/** Which row is open: `tax:all`, `tax:<code>`, or an extra field. */
-export type ExtraKey = `tax:${string}` | ExtraField;
+/** Which row is open: `tax:all`, `tax:<code>`, `fee:<id>`, or an extra field. */
+export type ExtraKey = `tax:${string}` | `fee:${string}` | ExtraField;
+
+export function feeKey(id: string): ExtraKey {
+  return `fee:${id}`;
+}
 
 export const ALL_TAX: ExtraKey = 'tax:all';
 
@@ -46,24 +51,29 @@ interface ExtrasProps {
 
 const c = () => t.sheets.items;
 
-/** Tax lines, service charge, discount, tip: shown when they have an amount or are open. */
+/** Tax lines, fees, discount, tip: shown when they have an amount or are open. */
 export function ExtraRows(props: ExtrasProps) {
   const { items, currency, open } = props;
   const lines = taxLines(items, currency);
   if (open === ALL_TAX && !lines.some((l) => l.code === null)) {
     lines.push({ code: null, amount: 0, rate: null });
   }
-  const fields = (['service', 'discount', 'tip'] as const).filter(
+  const feeAmount = new Map(feeAmounts(items, currency).map(({ fee, amount }) => [fee.id, amount]));
+  const fees = (items.fees ?? []).filter((fee) => feeAmount.has(fee.id) || feeKey(fee.id) === open);
+  const fields = (['discount', 'tip'] as const).filter(
     (f) => f === open || extraAmount(items, f, currency) > 0,
   );
   const openTax = lines.find((l) => taxKey(l.code) === open);
+  const openFee = fees.find((fee) => feeKey(fee.id) === open);
   const openField = fields.find((f) => f === open);
   const charge: ChargeOf | null =
     openTax !== undefined
       ? { tax: openTax }
-      : openField !== undefined
-        ? { field: openField }
-        : null;
+      : openFee !== undefined
+        ? { fee: openFee.id }
+        : openField !== undefined
+          ? { field: openField }
+          : null;
   return (
     <>
       {lines.map((line) => (
@@ -75,11 +85,20 @@ export function ExtraRows(props: ExtrasProps) {
           onOpen={() => props.onOpen(taxKey(line.code))}
         />
       ))}
+      {fees.map((fee) => (
+        <ClosedRow
+          key={fee.id}
+          label={fee.name.trim() || c().extras.service}
+          sub={feeSub(props, fee)}
+          amount={amountToInputText(feeAmount.get(fee.id) ?? 0, currency)}
+          onOpen={() => props.onOpen(feeKey(fee.id))}
+        />
+      ))}
       {fields.map((field) => (
         <ClosedRow
           key={field}
           label={c().extras[field]}
-          sub={fieldSub(props, field)}
+          sub={fieldSub(field)}
           amount={`${field === 'discount' ? '−' : ''}${amountToInputText(
             extraAmount(items, field, currency),
             currency,
@@ -115,10 +134,12 @@ function taxSub(items: ItemsDraft, line: TaxLine, currency: string): string {
   return names.length === 0 ? c().onNoItems : c().onItems(line.rate, names.join(', '));
 }
 
-function fieldSub(props: ExtrasProps, field: ExtraField): string {
-  if (field === 'discount') return c().discountByValue;
-  if (field === 'tip') return c().byValue;
-  const split = props.items.serviceSplit ?? defaultServiceSplit();
+function fieldSub(field: ExtraField): string {
+  return field === 'discount' ? c().discountByValue : c().byValue;
+}
+
+function feeSub(props: ExtrasProps, fee: FeeDraft): string {
+  const { split } = fee;
   if (split.mode === 'equal') return c().serviceEqual;
   if (split.mode === 'member') {
     const name = props.members.find((m) => m.id === split.member_id)?.name ?? '?';
@@ -142,8 +163,8 @@ function ClosedRow(props: { label: string; sub: string; amount: string; onOpen: 
   );
 }
 
-/** What "Add tax, tip or charge" can add. */
-export type ExtraKind = 'tax' | ExtraField;
+/** What "Add tax, tip or charge" can add: `service` adds a fee. */
+export type ExtraKind = 'tax' | 'service' | ExtraField;
 
 /** "Add tax, tip or charge" and its menu, above the button (board ScanManualExtras). */
 export function AddExtra(props: {
@@ -174,8 +195,11 @@ export function AddExtra(props: {
     };
   }, [open]);
   const kinds: ExtraKind[] = ['tax', 'tip', 'service', 'discount'];
-  const added = (kind: ExtraKind) =>
-    kind === 'tax' ? !canAddGroup(props.items) : extraAmount(props.items, kind, props.currency) > 0;
+  const added = (kind: ExtraKind) => {
+    if (kind === 'tax') return !canAddGroup(props.items);
+    if (kind === 'service') return !canAddFee(props.items, props.currency);
+    return extraAmount(props.items, kind, props.currency) > 0;
+  };
   const note = (kind: ExtraKind) => (added(kind) ? c().alreadyAdded : c().extrasNotes[kind]);
   return (
     <div className="items-extras-add" ref={box}>

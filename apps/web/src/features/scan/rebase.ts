@@ -58,15 +58,7 @@ function pick<T>(now: T, before: T, after: T): T {
   return JSON.stringify(now) === JSON.stringify(before) ? after : now;
 }
 
-const CHARGES = [
-  'discount',
-  'tax',
-  'taxIncluded',
-  'tip',
-  'service',
-  'serviceSplit',
-  'taxGroups',
-] as const;
+const CHARGES = ['discount', 'tax', 'taxIncluded', 'tip', 'fees', 'taxGroups'] as const;
 
 /** The form after a compare choice: `current` with the change from `before` to `after`. */
 export function rebaseForm(current: ScanHandOff, before: FormBase, after: FormBase): ScanHandOff {

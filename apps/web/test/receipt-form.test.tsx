@@ -93,7 +93,7 @@ describe('item split draft', () => {
     expect(event.type).toBe('expense.created');
     const ids = [g.ana, g.ben, g.chloe, g.dan];
     const draft = draftFromExpense(built.payload, 'GBP');
-    expect(draft.split.items.service).toBe('1.50');
+    expect(draft.split.items.fees?.map((f) => f.amount)).toEqual(['1.50']);
     const evaluation = evaluateSplit(draft.split, ctx(ids));
     const again = evaluation.split;
     if (again?.method !== 'item') throw new Error('item split expected');
@@ -103,7 +103,7 @@ describe('item split draft', () => {
     expect(again.inputs.items.map((l) => [l.price, l.quantity, l.assignees])).toEqual(
       before.inputs.items.map((l) => [l.price, l.quantity, l.assignees]),
     );
-    expect(again.inputs.service).toBe(150);
+    expect(again.inputs.fees?.map((f) => f.amount)).toEqual([150]);
     expect(evaluation.receiptTotal).toBe(built.payload.amount);
     const rebuilt = buildExpensePayload(draft, { currency: 'GBP', groupMemberIds: ids });
     expect(rebuilt.amount).toBe(built.payload.amount);

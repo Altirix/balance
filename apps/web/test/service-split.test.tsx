@@ -27,8 +27,13 @@ afterEach(resetAll);
 const e = en.expenses;
 const ss = e.serviceSplit;
 
-/** Ana had 30.00 and Ben had 10.00, with a 4.00 service charge (04 Algorithms 3.16). */
-function order(ana: string, ben: string, rule?: ServiceSplit, service = '4.00'): SplitDraft {
+/** Ana had 30.00 and Ben had 10.00, with a 4.00 fee (04 Algorithms 3.16). */
+function order(
+  ana: string,
+  ben: string,
+  rule: ServiceSplit = { mode: 'proportional' },
+  service = '4.00',
+): SplitDraft {
   return {
     ...newSplitDraft([ana, ben]),
     method: 'item',
@@ -41,8 +46,7 @@ function order(ana: string, ben: string, rule?: ServiceSplit, service = '4.00'):
       tax: '',
       taxIncluded: false,
       tip: '',
-      service,
-      ...(rule === undefined ? {} : { serviceSplit: rule }),
+      fees: [{ id: newId(), name: '', amount: service, split: rule }],
     },
   };
 }
@@ -60,16 +64,23 @@ function owes(draft: SplitDraft, ids: string[]): Record<string, number> {
   return Object.fromEntries((ev.shares ?? []).map((s) => [s.member_id, s.amount]));
 }
 
-describe('service split choice in the item split draft', () => {
+/** The stored fees of a draft's split. */
+function feesOf(draft: SplitDraft, ids: string[]) {
+  const split = evaluateSplit(draft, ctx(ids)).split;
+  return split?.method === 'item' ? split.inputs.fees : undefined;
+}
+
+describe('fees in the item split draft', () => {
   const ana = newId();
   const ben = newId();
   const cleo = newId();
   const ids = [ana, ben, cleo];
 
-  it('in proportion by default: 3.00 and 1.00 of the fee, and no field is written', () => {
+  it('in proportion by default: 3.00 and 1.00 of the fee, written as one unnamed fee', () => {
     expect(owes(order(ana, ben), ids)).toEqual({ [ana]: 3300, [ben]: 1100 });
-    const ev = evaluateSplit(order(ana, ben, { mode: 'proportional' }), ctx(ids));
-    expect(ev.split?.method === 'item' && 'service_split' in ev.split.inputs).toBe(false);
+    expect(feesOf(order(ana, ben), ids)).toEqual([
+      { amount: 400, split: { mode: 'proportional' } },
+    ]);
   });
 
   it('equally: 2.00 each', () => {
@@ -81,9 +92,31 @@ describe('service split choice in the item split draft', () => {
     expect(owes(order(ana, ben, rule), ids)).toEqual({ [ana]: 3000, [ben]: 1000, [cleo]: 400 });
   });
 
-  it('with no fee the choice is not written', () => {
-    const ev = evaluateSplit(order(ana, ben, { mode: 'equal' }, ''), ctx(ids));
-    expect(ev.split?.method === 'item' && 'service_split' in ev.split.inputs).toBe(false);
+  it('with no amount the fee is not written', () => {
+    expect(feesOf(order(ana, ben, { mode: 'equal' }, ''), ids)).toBeUndefined();
+  });
+
+  it('several named fees, each split by its own rule, in order', () => {
+    const draft = order(ana, ben);
+    const delivery = { id: newId(), name: ' Delivery ', amount: '2.00', split: { mode: 'equal' } };
+    const items = { ...draft.items, fees: [...(draft.items.fees ?? []), delivery] };
+    const both = { ...draft, items } as SplitDraft;
+    expect(feesOf(both, ids)).toEqual([
+      { amount: 400, split: { mode: 'proportional' } },
+      { name: 'Delivery', amount: 200, split: { mode: 'equal' } },
+    ]);
+    expect(owes(both, ids)).toEqual({ [ana]: 3400, [ben]: 1200 });
+  });
+
+  it('marks a fee whose amount does not read or whose name is too long', () => {
+    const draft = order(ana, ben, undefined, 'x');
+    const [fee] = draft.items.fees ?? [];
+    const ev = evaluateSplit(draft, ctx(ids));
+    expect(ev.split).toBeNull();
+    expect(ev.itemErrors.fees[fee?.id ?? '']).toEqual({ name: null, amount: true });
+    const long = { ...draft.items, fees: [{ ...fee!, amount: '1', name: 'x'.repeat(201) }] };
+    const named = evaluateSplit({ ...draft, items: long }, ctx(ids));
+    expect(named.itemErrors.fees[fee?.id ?? '']?.name).not.toBeNull();
   });
 
   it('refuses a fee payer outside the group', () => {
@@ -107,21 +140,50 @@ describe('service split choice in the item split draft', () => {
     expect(hasServiceCharge('x', 'GBP')).toBe(false);
   });
 
-  it('the assign screen names the rule on the service row', () => {
+  it('the assign screen names a fee row by its name, else by its rule', () => {
     const nameOf = (id: string) => (id === ben ? 'Ben' : '?');
     const plain = 'Service charge';
-    expect(serviceRow({}, plain, ss, nameOf)).toEqual({ label: plain, ownRule: false });
-    expect(serviceRow({ service_split: { mode: 'equal' } }, plain, ss, nameOf)).toEqual({
-      label: ss.rowEqual,
+    const row = (split: ServiceSplit, name?: string) =>
+      serviceRow({ split, ...(name === undefined ? {} : { name }) }, plain, ss, nameOf);
+    expect(row({ mode: 'proportional' })).toEqual({ label: plain, ownRule: false });
+    expect(row({ mode: 'equal' })).toEqual({ label: ss.rowEqual, ownRule: true });
+    expect(row({ mode: 'member', member_id: ben as never })).toEqual({
+      label: ss.rowMember('Ben'),
       ownRule: true,
     });
-    expect(
-      serviceRow({ service_split: { mode: 'member', member_id: ben as never } }, plain, ss, nameOf),
-    ).toEqual({ label: ss.rowMember('Ben'), ownRule: true });
+    expect(row({ mode: 'equal' }, 'Delivery')).toEqual({ label: 'Delivery', ownRule: true });
   });
 });
 
 describe('editing a saved receipt', () => {
+  it('opens an old service charge as one unnamed fee and saves it as a fee, with the same shares', async () => {
+    const g = await seedWithDan();
+    const old = receiptPayload({
+      payer: g.ana,
+      serviceSplit: { mode: 'equal' },
+      assigned: {
+        Pizza: [[g.ben, 1]],
+        Beer: [[g.ana, 1]],
+        Salad: [[g.ben, 1]],
+        Water: [[g.ana, 1]],
+      },
+    }).payload;
+    if (old.split.method !== 'item') throw new Error('item split expected');
+    expect(old.split.inputs.service).toBe(150);
+    const draft = draftFromExpense(old, 'GBP');
+    expect(draft.split.items.fees).toEqual([
+      { id: expect.any(String), name: '', amount: '1.50', split: { mode: 'equal' } },
+    ]);
+    const again = buildExpensePayload(draft, {
+      currency: 'GBP',
+      groupMemberIds: [g.ana, g.ben, g.chloe, g.dan],
+    });
+    if (again.split.method !== 'item') throw new Error('item split expected');
+    expect(again.split.inputs.fees).toEqual([{ amount: 150, split: { mode: 'equal' } }]);
+    expect('service' in again.split.inputs).toBe(false);
+    expect(again.shares).toEqual(old.shares);
+  });
+
   it('keeps the choice, and can change it', async () => {
     const g = await seedWithDan();
     const exp = { currency: 'GBP', groupMemberIds: [g.ana, g.ben, g.chloe, g.dan] };
@@ -131,21 +193,22 @@ describe('editing a saved receipt', () => {
       exp,
     );
     if (saved.split.method !== 'item') throw new Error('item split expected');
-    expect(saved.split.inputs.service_split).toEqual({ mode: 'equal' });
+    expect(saved.split.inputs.fees).toEqual([{ amount: 400, split: { mode: 'equal' } }]);
 
     const draft = draftFromExpense(saved, 'GBP');
-    expect(draft.split.items.serviceSplit).toEqual({ mode: 'equal' });
+    expect(draft.split.items.fees?.map((f) => f.split)).toEqual([{ mode: 'equal' }]);
     const again = buildExpensePayload(draft, exp);
     expect(again.split).toEqual(saved.split);
     expect(again.shares).toEqual(saved.shares);
 
     const rule: ServiceSplit = { mode: 'member', member_id: g.dan as never };
+    const fees = (draft.split.items.fees ?? []).map((f) => ({ ...f, split: rule }));
     const changed = buildExpensePayload(
-      { ...draft, split: { ...draft.split, items: { ...draft.split.items, serviceSplit: rule } } },
+      { ...draft, split: { ...draft.split, items: { ...draft.split.items, fees } } },
       exp,
     );
     if (changed.split.method !== 'item') throw new Error('item split expected');
-    expect(changed.split.inputs.service_split).toEqual(rule);
+    expect(changed.split.inputs.fees?.[0]?.split).toEqual(rule);
     expect(Object.fromEntries(changed.shares.map((s) => [s.member_id, s.amount]))).toEqual({
       [g.ana]: 3000,
       [g.ben]: 1000,
@@ -208,10 +271,9 @@ describe('the service split control in Assign items', () => {
     if (event?.type !== 'expense.created' || event.payload.split.method !== 'item') {
       throw new Error('item expense expected');
     }
-    expect(event.payload.split.inputs.service_split).toEqual({
-      mode: 'member',
-      member_id: g.chloe,
-    });
+    expect(event.payload.split.inputs.fees).toEqual([
+      { amount: 400, split: { mode: 'member', member_id: g.chloe } },
+    ]);
     expect(event.payload.shares.map((s) => [s.member_id, s.amount]).sort()).toEqual(
       [
         [g.ana, 3000],

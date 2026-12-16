@@ -5,6 +5,7 @@ import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { AddRow, Card } from '../../components/Card';
 import { PageHeader } from '../../components/PageHeader';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
+import { addFee } from '../../features/expenses/item-extras';
 import { parseAmountText } from '../../features/expenses/money-input';
 import {
   newItemLine,
@@ -14,7 +15,13 @@ import {
 import type { MemberOption } from '../../features/expenses/members';
 import { t } from '../../i18n';
 import { ItemSheet } from '../expenses/ItemSheet';
-import { AddExtra, ExtraRows, type ExtraKey } from '../expenses/ItemsExtras';
+import {
+  AddExtra,
+  ExtraRows,
+  feeKey,
+  type ExtraKey,
+  type ExtraKind,
+} from '../expenses/ItemsExtras';
 import '../../styles/scanned.css';
 
 interface ScannedReceiptProps {
@@ -160,7 +167,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
             <AddExtra
               items={items}
               currency={currency}
-              onPick={(kind) => setExtra(kind === 'tax' ? 'tax:all' : kind)}
+              onPick={(kind) => setExtra(pickedKey(kind, items, currency, props.onChange))}
               onMenu={() => setExtra(null)}
             />
           </li>
@@ -204,6 +211,20 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
       )}
     </section>
   );
+}
+
+/** The row a pick in "Add tax, tip or charge" opens: a new fee is added first. */
+function pickedKey(
+  kind: ExtraKind,
+  items: ItemsDraft,
+  currency: string,
+  onChange: (items: ItemsDraft) => void,
+): ExtraKey {
+  if (kind === 'tax') return 'tax:all';
+  if (kind !== 'service') return kind;
+  const made = addFee(items, currency);
+  onChange(made.items);
+  return feeKey(made.id);
 }
 
 function priceOf(line: ItemLineDraft, currency: string): number | null {

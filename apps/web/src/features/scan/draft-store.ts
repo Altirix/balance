@@ -5,9 +5,10 @@ import {
   ScanWarning,
   ServiceSplit,
   SplitMethod,
+  newId,
 } from '@balance/schema';
 import { z } from 'zod/mini';
-import { restoreServiceSplit } from '../expenses/service-split';
+import { defaultServiceSplit, restoreServiceSplit } from '../expenses/service-split';
 import { SCAN_DRAFT_VERSION } from './constants';
 import { storedReviewDraft } from './draft-slot';
 import type { ScanHandOff } from './hand-off';
@@ -179,23 +180,51 @@ const StoredFormLine = z.object({
 });
 const StoredItemLine = z.extend(StoredFormLine, { parts: z.optional(z.array(StoredFormLine)) });
 
+const StoredFee = z.object({
+  id: z.string(),
+  name: z.string(),
+  amount: z.string(),
+  split: ServiceSplit,
+});
+
+const StoredItems = z.pipe(
+  z.object({
+    lines: z.array(StoredItemLine),
+    discount: z.string(),
+    tax: z.string(),
+    taxIncluded: z.boolean(),
+    tip: z.string(),
+    fees: z.optional(z.array(StoredFee)),
+    // A form kept before named fees has one service charge: it reads as one unnamed fee.
+    service: z.optional(z.string()),
+    serviceSplit: z.optional(ServiceSplit),
+    taxGroups: z.optional(z.array(ItemTaxGroup)),
+    receiptPictures: z.optional(z.array(ReceiptPicture)),
+  }),
+  z.transform(({ service, serviceSplit, ...items }) => ({
+    ...items,
+    fees:
+      items.fees ??
+      (service === undefined || service.trim() === ''
+        ? []
+        : [
+            {
+              id: newId(),
+              name: '',
+              amount: service,
+              split: serviceSplit ?? defaultServiceSplit(),
+            },
+          ]),
+  })),
+);
+
 const StoredSplit = z.object({
   method: SplitMethod,
   included: z.array(z.string()),
   exact: texts,
   percent: texts,
   weight: texts,
-  items: z.object({
-    lines: z.array(StoredItemLine),
-    discount: z.string(),
-    tax: z.string(),
-    taxIncluded: z.boolean(),
-    tip: z.string(),
-    service: z.optional(z.string()),
-    serviceSplit: z.optional(ServiceSplit),
-    taxGroups: z.optional(z.array(ItemTaxGroup)),
-    receiptPictures: z.optional(z.array(ReceiptPicture)),
-  }),
+  items: StoredItems,
   fromPercent: z.optional(texts),
 });
 

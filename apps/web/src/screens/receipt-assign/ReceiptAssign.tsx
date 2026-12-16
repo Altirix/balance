@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from '../../app/router';
-import type { ReceiptAssignView } from '@balance/core';
+import { receiptFees, type ReceiptAssignView } from '@balance/core';
+import type { ItemFee } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { t } from '../../i18n';
@@ -379,18 +380,19 @@ function Extras(props: {
 }) {
   const { inputs, view, currency } = props;
   const s = t.receipt.assign;
-  const service = serviceRow(inputs, s.service, t.expenses.serviceSplit, props.nameOf);
-  const hasService = (inputs.service ?? 0) > 0;
-  const rows = extraRows(inputs, currency, { ...s, service: service.label }, view.taxGroups);
+  const feeRow = (fee: ItemFee) =>
+    serviceRow(fee, s.service, t.expenses.serviceSplit, props.nameOf);
+  const fees = receiptFees(inputs);
+  const hasService = fees.length > 0;
+  const ownRule = fees.some((fee) => feeRow(fee).ownRule);
+  const rows = extraRows(inputs, currency, s, view.taxGroups, (fee) => feeRow(fee).label);
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="assign-extras-title" className="assign-extras">
-      <h2 id="assign-extras-title">
-        {hasService && service.ownRule ? s.extrasHeadingFee : s.extrasHeading}
-      </h2>
+      <h2 id="assign-extras-title">{ownRule ? s.extrasHeadingFee : s.extrasHeading}</h2>
       <ul className="assign-extras__list">
-        {rows.map((r) => (
-          <li key={r.label} className="assign-extras__row">
+        {rows.map((r, i) => (
+          <li key={`${i}-${r.label}`} className="assign-extras__row">
             <span>{r.label}</span>
             <span>{r.text}</span>
           </li>

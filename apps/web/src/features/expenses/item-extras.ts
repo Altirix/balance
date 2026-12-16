@@ -1,7 +1,13 @@
-import { MAX_RECEIPT_TAX_GROUPS, type ItemTaxGroup } from '@balance/schema';
+import {
+  MAX_RECEIPT_FEES,
+  MAX_RECEIPT_TAX_GROUPS,
+  newId,
+  type ItemTaxGroup,
+} from '@balance/schema';
 import { amountToInputText } from './format';
 import { parseAmountText, parseScaled } from './money-input';
-import type { ItemLineDraft, ItemsDraft } from './split-draft';
+import { defaultServiceSplit } from './service-split';
+import type { FeeDraft, ItemLineDraft, ItemsDraft } from './split-draft';
 
 /*
  * The tax lines of Assign items (board ScanManualTax). A receipt's tax is `tax`; its tax groups
@@ -182,10 +188,50 @@ export function rateOf(base: number, amount: number): string | null {
   return (hundredths / 100).toString();
 }
 
-/** The receipt-level amounts other than tax: tip, service charge and discount. */
-export type ExtraField = 'tip' | 'service' | 'discount';
+/** The receipt-level amounts other than tax and fees: tip and discount. */
+export type ExtraField = 'tip' | 'discount';
 
 /** An extra's amount in minor units; empty or not valid is 0. */
 export function extraAmount(items: ItemsDraft, field: ExtraField, currency: string): number {
-  return minorOf(items[field] ?? '', currency);
+  return minorOf(items[field], currency);
+}
+
+/** The fees of the draft that count (amount above 0), each with its amount in minor units. */
+export function feeAmounts(
+  items: ItemsDraft,
+  currency: string,
+): { fee: FeeDraft; amount: number }[] {
+  return (items.fees ?? []).flatMap((fee) => {
+    const amount = minorOf(fee.amount, currency);
+    return amount > 0 ? [{ fee, amount }] : [];
+  });
+}
+
+/** The fees with an amount: an empty fee is dropped when another is added. */
+function feesWithAmount(items: ItemsDraft, currency: string): FeeDraft[] {
+  return (items.fees ?? []).filter((fee) => minorOf(fee.amount, currency) > 0);
+}
+
+/** True while another fee fits on the receipt (at most `MAX_RECEIPT_FEES`). */
+export function canAddFee(items: ItemsDraft, currency: string): boolean {
+  return feesWithAmount(items, currency).length < MAX_RECEIPT_FEES;
+}
+
+/** A new unnamed fee at the end, split by item value; empty fees go. Its ID opens its sheet. */
+export function addFee(items: ItemsDraft, currency: string): { items: ItemsDraft; id: string } {
+  const fee: FeeDraft = { id: newId(), name: '', amount: '', split: defaultServiceSplit() };
+  return { items: { ...items, fees: [...feesWithAmount(items, currency), fee] }, id: fee.id };
+}
+
+/** The fee `id` with `patch`. */
+export function setFee(items: ItemsDraft, id: string, patch: Partial<FeeDraft>): ItemsDraft {
+  return {
+    ...items,
+    fees: (items.fees ?? []).map((fee) => (fee.id === id ? { ...fee, ...patch } : fee)),
+  };
+}
+
+/** The receipt without the fee `id`. */
+export function removeFee(items: ItemsDraft, id: string): ItemsDraft {
+  return { ...items, fees: (items.fees ?? []).filter((fee) => fee.id !== id) };
 }
