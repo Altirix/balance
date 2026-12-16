@@ -14,6 +14,7 @@ The app's look comes from the design canvas "Balance redesign mockup". This fold
 | Every route has a board or a listed gap             | `pnpm test` (`tools/ci/test/design-map.test.ts`) | A route is in neither list, a listed route is gone, or a board has no picture in `boards/`.  |
 | The app shows what each board shows                 | e2e spec `49-design-match.spec.ts`               | An element of a board is missing in the app, or an element marked `drift` now shows.         |
 | App and board side by side                          | e2e job on pull requests                         | Never. It uploads one picture per screen as the `design-compare` artifact, for review.       |
+| The Board vs app page is current                    | `pnpm test` (`tools/ci/test/design-docs.test.ts`) | `docs/design/README.md` does not match `screens.json`, the boards and the app pictures, or the pictures are over their size budget. |
 
 ## Elements and drift
 
@@ -28,6 +29,10 @@ A new route, or a new state of a screen that the canvas does not show, needs its
 ## Refresh a board picture
 
 Export the light phone board from the canvas at 390 by 902 pixels, and save it as `boards/<Board name>.png`.
+
+## Board vs app page
+
+[docs/design/README.md](../docs/design/README.md) shows every screen's board next to the app, light and dark. `pnpm design:docs` takes new app pictures with spec 49 and writes the page. After a change to `screens.json` alone, `pnpm design:docs --page-only` rewrites the page from the pictures already there. The app pictures are WebP, and one is only replaced when its pixels changed, so the folder stays small. Its settings and size budget are under `docs` in `review.config.json`.
 
 ## Fast checks while you work
 

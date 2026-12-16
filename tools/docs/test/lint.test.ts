@@ -113,7 +113,7 @@ describe('release wording: banned claims', () => {
 
 describe('release wording: required statements', () => {
   it('reports each statement that the privacy file lost', () => {
-    const issues = issuesOf('missing-statement', 'We do not ask for your email.', 'docs/06-privacy.md');
+    const issues = issuesOf('missing-statement', 'We do not ask for your email.', 'claude/06-privacy.md');
     expect(issues.map((i) => i.message.split(':')[0]).sort()).toEqual([
       'statement-export-delete',
       'statement-no-ads',
@@ -123,13 +123,13 @@ describe('release wording: required statements', () => {
   });
 
   it('asks nothing of other files', () => {
-    expect(issuesOf('missing-statement', 'x', 'docs/01-features.md')).toEqual([]);
+    expect(issuesOf('missing-statement', 'x', 'claude/01-features.md')).toEqual([]);
   });
 });
 
 describe('release wording: the shipped docs', () => {
   it('has no banned wording and keeps the privacy statement', () => {
-    const files = ['README.md', 'docs/00-decisions.md', 'docs/01-features.md', 'docs/02-architecture.md', 'docs/06-privacy.md'];
+    const files = ['README.md', 'claude/00-decisions.md', 'claude/01-features.md', 'claude/02-architecture.md', 'claude/06-privacy.md'];
     for (const file of files) {
       const text = readFileSync(resolve(root, file), 'utf8');
       expect(

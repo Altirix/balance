@@ -272,7 +272,7 @@ interface Shared {
   changed: Set<string>;
 }
 
-/** The Balance client database. Stores match docs/03-data-model.md section 6. */
+/** The Balance client database. Stores match claude/03-data-model.md section 6. */
 export class BalanceDb implements Tables {
   readonly groups!: Table<GroupRow, string>;
   readonly meta!: Table<MetaRow, string>;

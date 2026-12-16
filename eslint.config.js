@@ -8,7 +8,7 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import vitest from '@vitest/eslint-plugin';
 import reactHooks from 'eslint-plugin-react-hooks';
 
-// Layering rules (docs/02-architecture.md section 2).
+// Layering rules (claude/02-architecture.md section 2).
 // The allowed workspace dependency graph is also checked by tools/ci/test/layering.test.ts.
 //
 //   schema  imports no workspace package

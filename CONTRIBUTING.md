@@ -4,7 +4,7 @@ Thank you for helping. This page lists what a change needs before review.
 
 ## Before you start
 
-- Read [docs/00-decisions.md](docs/00-decisions.md). It holds the glossary and the decisions that the code follows.
+- Read the [developer guide](docs/developer-guide.md). It says what is where and how to run and test it.
 - For a large change, open an issue first, so that we can agree on the approach.
 - Report a security problem privately, as [SECURITY.md](SECURITY.md) says. Do not open a public issue for it.
 
@@ -40,14 +40,14 @@ Run one package with `pnpm vitest run --project @balance/core`. Section 10 of th
 
 ## Rules that the checks enforce
 
-| Rule                                                          | Where it is explained                                                    |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `packages/core` stays pure: no I/O, no clock, no random       | [Architecture](docs/02-architecture.md), section 2                       |
-| Money is integer minor units, never a float                   | [Algorithms](docs/04-algorithms.md), section 1                           |
-| Events are never changed or deleted. A change is a new event. | [Data model](docs/03-data-model.md), sections 3 and 4                    |
-| No analytics, ads, trackers, or third-party origins           | [Privacy](docs/06-privacy.md), and `tools/ci/privacy-guards.config.json` |
-| Docs: short plain sentences, no em dashes, valid Mermaid      | `tools/docs/docs-lint.config.json`                                       |
-| Every screen has a design board, or is listed as a gap        | [Design map](design/README.md)                                           |
+| Rule                                                          | Where it is explained                                                                       |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `packages/core` stays pure: no I/O, no clock, no random       | [Developer guide](docs/developer-guide.md), section 2, and `tools/ci/test/layering.test.ts` |
+| Money is integer minor units, never a float                   | `packages/core/src/money`                                                                   |
+| Events are never changed or deleted. A change is a new event. | `packages/schema/src/events`                                                                |
+| No analytics, ads, trackers, or third-party origins           | `tools/ci/privacy-guards.config.json`                                                       |
+| Docs: short plain sentences, no em dashes, valid Mermaid      | `tools/docs/docs-lint.config.json`                                                          |
+| Every screen has a design board, or is listed as a gap        | [Design map](design/README.md)                                                              |
 
 A new event field or event type needs a schema change in `packages/schema` and a test. Old events must still fold.
 

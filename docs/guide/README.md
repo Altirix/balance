@@ -533,4 +533,3 @@ The browser menu names can differ a little between versions.
 | Who sees kept photos and payment details? | Everyone in the group. |
 | Can I take my data out? | Yes, at any time, as CSV, PDF, or JSON. You can delete the group at any time too. |
 
-The [privacy document](../06-privacy.md) lists exactly what is stored, where, and for how long.

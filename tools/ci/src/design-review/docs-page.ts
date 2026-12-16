@@ -1,0 +1,118 @@
+import { posix } from 'node:path';
+import type { DesignScreen } from '../design-map.js';
+
+/**
+ * The "Board vs app" page (docs/design/README.md): every screen of design/screens.json with its
+ * canvas board next to the app, light and dark. Pure, so the test can check the committed page
+ * against the design map without a browser. `pnpm design:docs` writes it (docs.ts).
+ */
+
+export type Theme = 'light' | 'dark';
+
+export interface DocsPageInput {
+  screens: DesignScreen[];
+  /** Board names with a picture in design/boards. */
+  boards: ReadonlySet<string>;
+  /** `<screen id>.<theme>` of every app picture in the app folder. */
+  shots: ReadonlySet<string>;
+  /** Paths from the page's folder. */
+  boardsPath: string;
+  appPath: string;
+  /** Width of each picture on the page, in CSS pixels. */
+  width: number;
+}
+
+export const SHOT_EXT = 'webp';
+
+export const shotName = (id: string, theme: Theme) => `${id}.${theme}.${SHOT_EXT}`;
+
+/** Screens grouped by the first part of their id, in the order of the design map. */
+function groups(screens: DesignScreen[]): Map<string, DesignScreen[]> {
+  const out = new Map<string, DesignScreen[]>();
+  for (const screen of screens) {
+    const key = screen.id.split('-')[0] ?? screen.id;
+    out.set(key, [...(out.get(key) ?? []), screen]);
+  }
+  return out;
+}
+
+const title = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
+
+/** One cell: the picture, or a short line saying why there is none. */
+function cell(path: string | undefined, alt: string, missing: string, width: number): string {
+  return path === undefined
+    ? `<td><em>${missing}</em></td>`
+    : `<td><img src="${path}" width="${width}" alt="${alt}"></td>`;
+}
+
+function screenSection(screen: DesignScreen, input: DocsPageInput): string {
+  const rows = (['light', 'dark'] as const).map((theme) => {
+    const board = theme === 'dark' ? screen.boards.dark : screen.boards.light;
+    const boardPath =
+      board !== undefined && input.boards.has(board)
+        ? posix.join(input.boardsPath, `${board}.png`)
+        : undefined;
+    const shotPath = input.shots.has(`${screen.id}.${theme}`)
+      ? posix.join(input.appPath, shotName(screen.id, theme))
+      : undefined;
+    const boardMissing = board === undefined ? 'No board' : `No picture of ${board}`;
+    return (
+      `<tr><th>${title(theme)}</th>` +
+      cell(boardPath, `Board ${board ?? ''}`.trim(), boardMissing, input.width) +
+      cell(shotPath, `App, ${screen.id}, ${theme}`, 'Not captured by spec 49', input.width) +
+      '</tr>'
+    );
+  });
+  const facts = [`Route \`${screen.route}\``];
+  if (screen.state !== undefined) facts.push(screen.state);
+  if (screen.boards.desktop !== undefined) facts.push(`desktop board ${screen.boards.desktop}`);
+  return [
+    `### ${screen.id}`,
+    '',
+    facts.join(' · '),
+    '',
+    '<table>',
+    '<tr><th></th><th>Board</th><th>App</th></tr>',
+    ...rows,
+    '</table>',
+  ].join('\n');
+}
+
+export function docsPage(input: DocsPageInput): string {
+  const grouped = groups(input.screens);
+  const contents = [...grouped].map(
+    ([key, screens]) => `- [${title(key)}](#${key}) (${screens.length})`,
+  );
+  const sections = [...grouped].map(([key, screens]) =>
+    [`## ${title(key)}`, '', ...screens.map((s) => `${screenSection(s, input)}\n`)].join('\n'),
+  );
+  return [
+    '<!-- Written by `pnpm design:docs` from design/screens.json. Do not edit by hand. -->',
+    '',
+    '# Board vs app',
+    '',
+    'Each screen of the app next to its board on the design canvas, in light and dark.',
+    'The canvas is the source of truth: where the two differ, the app is the one to change.',
+    'The boards come from `design/boards`. The app pictures are taken by e2e spec 49.',
+    '',
+    '## Refresh this page',
+    '',
+    '```bash',
+    'pnpm design:docs                       # take new app pictures, then write this page',
+    'pnpm design:docs --shots <dir>         # use PNGs that spec 49 already wrote there',
+    'pnpm design:docs --page-only           # only rewrite this page, after a design map change',
+    '```',
+    '',
+    'An app picture is only replaced when it changed by more than a few pixels.',
+    'A screen with no app picture is one that spec 49 does not reach yet.',
+    'Settings are under `docs` in `design/review.config.json`.',
+    '',
+    '## Screens',
+    '',
+    ...contents,
+    '',
+    ...sections,
+  ]
+    .join('\n')
+    .replace(/\n+$/, '\n');
+}

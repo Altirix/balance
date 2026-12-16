@@ -44,8 +44,8 @@ The docs index (`docs/README.md`) has the three parts. This is the reading order
 | Reader                               | Read first                  | Then read                                    |
 | ------------------------------------ | --------------------------- | -------------------------------------------- |
 | A person who got a group link        | User guide, quick start     | The parts of the user guide they need        |
-| A person who asks "is my data safe?" | User guide, "Good to know"  | 06 Privacy, security reviews                 |
-| An operator who hosts Balance        | Operator guide, quick start | 06 Privacy, security reviews                 |
+| A person who asks "is my data safe?" | User guide, "Good to know"  | 06 Privacy                                   |
+| An operator who hosts Balance        | Operator guide, quick start | 06 Privacy                                   |
 | A developer who joins the project    | Developer guide             | 00 Decisions, 02 Architecture, 03 Data model |
 | A developer who changes money logic  | 04 Algorithms               | 03 Data model                                |
 

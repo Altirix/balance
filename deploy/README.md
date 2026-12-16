@@ -121,7 +121,7 @@ sudo balance-admin groups create --name "Flat 3" --currency GBP --member Ana --m
 
 ## Operator tool: create and manage groups
 
-`balance-admin` is a command-line tool for the person who runs the server. There is no web admin page. It reads the same database settings as the API, never starts the HTTP server, opens one short connection, and exits. It adds convenience, not new access: the operator can already read the database (`docs/06-privacy.md`).
+`balance-admin` is a command-line tool for the person who runs the server. There is no web admin page. It reads the same database settings as the API, never starts the HTTP server, opens one short connection, and exits. It adds convenience, not new access: the operator can already read the database.
 
 | Where | How to run it |
 |---|---|
@@ -375,7 +375,7 @@ docker compose -f deploy/compose.yaml ps -a
 
 `postgres`, `minio`, `api`, `worker`, and `web` must read `healthy`. `preflight`, `migrate`, and `minio-init` must read `Exited (0)`. Wait up to two minutes: `worker` has a 120 second start period.
 
-**Step 6: migrate.** The log shows one line from the one-shot `migrate` service. The table list shows `events`, `groups`, `fx_rates`, and the other tables of section 5.4 of `docs/02-architecture.md`.
+**Step 6: migrate.** The log shows one line from the one-shot `migrate` service. The table list shows `events`, `groups`, `fx_rates`, and the other tables.
 
 ```bash
 docker compose -f deploy/compose.yaml logs --no-log-pipe migrate
@@ -617,7 +617,7 @@ The app reads receipt PDFs on the phone with pdf.js (Apache-2.0, see `apps/web/o
 
 The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional (decision D20). The one that ships uses the hosted Claude API of Anthropic. It is off by default. It reads up to 12 photos of one long receipt in one scan. Another provider is a code change: [Adding a receipt reader](../docs/developer-guide.md#8-adding-a-receipt-reader).
 
-**The receipt photos leave your server.** They go to Anthropic over HTTPS for each scan that a person starts with "Read on the server". A receipt can show personal data, such as a shop address, a date and time, and the last digits of a card. Tell the people of your groups before you turn it on, and read [docs/06-privacy.md](../docs/06-privacy.md). The on-device reader stays the default of the app (D33).
+**The receipt photos leave your server.** They go to Anthropic over HTTPS for each scan that a person starts with "Read on the server". A receipt can show personal data, such as a shop address, a date and time, and the last digits of a card. Tell the people of your groups before you turn it on. The on-device reader stays the default of the app (D33).
 
 ```mermaid
 flowchart LR
@@ -798,7 +798,7 @@ Postgres sorts text by a locale. The default of the official image is the C libr
 
 ## The attachment bucket and its user
 
-The API and the worker must not hold the MinIO root login ([M3 security review](../docs/reviews/m3-security-review.md), finding S13). The one-shot `minio-init` service makes a user for them.
+The API and the worker must not hold the MinIO root login. The one-shot `minio-init` service makes a user for them.
 
 | Step | What `minio-init` does, with the root login of `config/minio.env` |
 |---|---|
@@ -817,7 +817,7 @@ The API still asks for the bucket at its start. The policy allows that request, 
 
 ## Update the pinned images
 
-The [M1 security review](../docs/reviews/m1-security-review.md) (finding F9) asks for images pinned by digest. This is the state:
+Images are pinned by digest. This is the state:
 
 | Image | Where | Pin | Digest |
 |---|---|---|---|
@@ -880,7 +880,7 @@ A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `
 
 ### Bills in a foreign currency
 
-When a recurring bill is in another currency than the group base currency, the worker reads the stored rates and locks the rate of each run date (D11, D12) before it posts the run. The expense gets that rate with source `provider`, and its base amounts follow section 4.3 of `docs/04-algorithms.md`: the total converts once, then the payer and share lines split the result.
+When a recurring bill is in another currency than the group base currency, the worker reads the stored rates and locks the rate of each run date (D11, D12) before it posts the run. The expense gets that rate with source `provider`: the total converts once, then the payer and share lines split the result.
 
 The rule: a run posts only with a final rate (D13). A rate is final when the table has a published day on or after the run date that holds both currencies. The rate used is the one of the run date, or the latest earlier published day within 7 days (weekend, holiday). So a run on a Saturday posts on Monday after the ECB publication, with Friday's rate, and a run today posts after today's publication. Until then the run is not posted, the bill keeps its `next_due`, and the next tick asks again. Later runs of the same bill wait too, so runs post in date order. Waiting is not a failure: the tick log says `recurring run waits for a rate: RATE_PENDING` (or `RATE_TABLE_INVALID` for a stored value that is not a usable rate), and the tick summary counts the bills that wait. With `RATES_ENABLED=false` and no rates in the table, foreign currency bills do not post at all. Base currency bills never wait.
 
@@ -898,7 +898,7 @@ Attachment files (receipt photos, at most 2 MiB each) live in object storage. Th
 
 For `s3`: set the access key and secret to the bucket user of `config/minio.env` (`MINIO_APP_USER`, `MINIO_APP_PASSWORD`, made by `minio-init`), never to the MinIO root user. With another S3 store, make a user that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
 
-Rules the API applies on every upload (details in `docs/02-architecture.md`, section 9): type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
+Rules the API applies on every upload: type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
 
 Group delete removes the database rows and every object under the prefix `<groupId>/`. A file that got no `attachment.added` event within 24 hours is an orphan. The worker deletes orphans on every tick with `collectOrphanAttachments` (exported by `@balance/api/store`), one batch at a time, and again while a batch was full. A removed attachment keeps its file, so a rollback can restore it. It goes only with the group.
 
@@ -917,7 +917,7 @@ Back up the object store together with the database. A database row without its 
 
 ## Live updates (Server-Sent Events)
 
-Each open app holds one stream: `GET /v1/groups/{id}/stream` (D08). It sends only the new head seq of the group. The device then pulls the events. Details and a diagram are in `docs/02-architecture.md` section 8.6.
+Each open app holds one stream: `GET /v1/groups/{id}/stream` (D08). It sends only the new head seq of the group. The device then pulls the events.
 
 ```mermaid
 flowchart LR
@@ -1002,7 +1002,7 @@ These timeouts cover receiving a request. They do not end a live update stream: 
 
 ## Group delete and retention
 
-A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash (`docs/02-architecture.md`, section 10).
+A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash.
 
 ```mermaid
 flowchart LR

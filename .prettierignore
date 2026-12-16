@@ -10,3 +10,5 @@ eslint-suppressions.json
 reports
 .stryker-tmp
 .lighthouseci
+claude/0*.md
+claude/reviews

@@ -58,7 +58,7 @@ COPY packages/receipt-reader packages/receipt-reader
 COPY apps/web apps/web
 RUN pnpm --filter @balance/web build
 
-# ---- api: no build step, the API runs TypeScript through tsx (see docs/02-architecture.md) ----
+# ---- api: no build step, the API runs TypeScript through tsx (see claude/02-architecture.md) ----
 FROM ${NODE_IMAGE} AS api
 ENV NODE_ENV=production
 COPY --from=deps-api /app /app

@@ -15,6 +15,7 @@
     "style:check": "vitest run --project @balance/web test/style/",
     "screenshots": "pnpm --filter @balance/e2e screenshots",
     "design:review": "pnpm --filter @balance/tools-ci design-review",
+    "design:docs": "pnpm --filter @balance/tools-ci design-review docs",
     "lint:prune": "eslint . --prune-suppressions",
     "test:coverage": "vitest run --coverage",
     "knip": "knip",

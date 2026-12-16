@@ -30,7 +30,7 @@ Someone sent you a group link? Open it on your phone. Then:
 3. Open the Balances tab to see where you stand and who you pay.
 4. Tap "Settle up" when someone pays, then "Mark as paid".
 
-The [user guide](docs/guide/README.md) covers the rest: splits, receipt scans, recurring bills, currencies, offline use, and moving your data. [Privacy](docs/06-privacy.md) lists what is stored and who can read it.
+The [user guide](docs/guide/README.md) covers the rest: splits, receipt scans, recurring bills, currencies, offline use, and moving your data.
 
 ## Run it
 
@@ -162,7 +162,7 @@ The [documentation index](docs/README.md) lists every document in these three pa
 | Server reading | The person who runs your server can turn on an optional server reader, "External LLM": the hosted Claude API of Anthropic. Then the photos are uploaded to the server and sent on to Anthropic. You choose it for each scan. |
 | Keeping photos | Optional. "Keep the photos with the expense" uploads them and stores them on the server with the expense, where the group can view them later. |
 | Docker deploy | The Docker files have not yet been built or run by the project. Expect to fix small things on the first build. See the [operator guide](deploy/README.md). |
-| Encryption | Group data is not end-to-end encrypted. The server holds it so that phones can sync. Members and the person who runs the server can read it. [Privacy](docs/06-privacy.md) lists what is stored. |
+| Encryption | Group data is not end-to-end encrypted. The server holds it so that phones can sync. Members and the person who runs the server can read it. |
 
 ## How it works
 

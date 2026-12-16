@@ -58,10 +58,10 @@ function pngsIn(dir: string): string[] {
 }
 
 /** Runs spec 49 in a checkout and leaves `<screen>.<theme>.png` in `shots`. */
-function takeShots(
+export function takeShots(
   checkout: string,
   shots: string,
-  options: RunOptions,
+  options: Pick<RunOptions, 'themes'>,
   config: ReviewConfig,
 ): void {
   rmSync(shots, { recursive: true, force: true });

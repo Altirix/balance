@@ -54,7 +54,6 @@ That one log gives three features:
 | Pure core | `packages/core` has no I/O, no clock, and no random. Phone and server fold events with it. |
 | Own origin only | The browser talks to its own server. The content security policy enforces it. |
 
-[02 Architecture](02-architecture.md), section 1, has the full picture with every part.
 
 ## 2. Repository layout
 
@@ -78,7 +77,7 @@ The repository is a pnpm workspace.
 | `deploy` | Compose files, Dockerfile, operator guide |
 | `docs` | This documentation |
 
-Section 2 of [02 Architecture](02-architecture.md) gives the import rules between packages.
+`tools/ci/test/layering.test.ts` holds the import rules between packages.
 
 ## 3. Run it locally
 
@@ -153,26 +152,16 @@ pnpm --filter @balance/tools-docs lint:docs
 
 | To understand | Read | Then the code |
 |---|---|---|
-| The words and the rules | [00 Decisions](00-decisions.md), sections 1 and 3 | |
-| What each feature must do | [01 Features](01-features.md) | `apps/web/src/screens` |
-| How the parts fit | [02 Architecture](02-architecture.md), sections 1, 2, and 8 | `apps/api/src/main.ts`, `apps/worker/src/main.ts`, `apps/web/src/sync` |
-| The events | [03 Data model](03-data-model.md), sections 3 and 4 | `packages/schema/src/events` |
-| The money maths | [04 Algorithms](04-algorithms.md), sections 1, 2, and 5 | `packages/core/src/split`, `packages/core/src/balance` |
-| What the screens show | [05 User flows](05-user-flows.md) | `apps/web/src/i18n` holds every text |
-| What is stored | [06 Privacy](06-privacy.md) | `tools/ci/privacy-guards.config.json` |
-
+| What each feature does | [User guide](guide/README.md) | `apps/web/src/screens` |
+| How the parts fit | Section 1 above | `apps/api/src/main.ts`, `apps/worker/src/main.ts`, `apps/web/src/sync` |
+| The events | The schemas, with their tests | `packages/schema/src/events` |
+| The money maths | The core package, with its unit and property tests | `packages/core/src/split`, `packages/core/src/balance` |
+| What the screens show | [Design map](../design/README.md) and [board vs app](design/README.md) | `apps/web/src/i18n` holds every text |
+| What is stored 
 ## 6. The reference documents
 
 | Document | Question it answers |
 |---|---|
-| [00 Decisions](00-decisions.md) | Which rules and choices does everything else follow? What does each term mean? |
-| [01 Features](01-features.md) | What can Balance do, and how do we know a feature works? |
-| [02 Architecture](02-architecture.md) | How is the system built, and how do the parts talk? |
-| [03 Data model](03-data-model.md) | Which events and tables hold the data? Which rules must stay true? |
-| [04 Algorithms](04-algorithms.md) | How do splits, rounding, currency, simplification, and import work? |
-| [05 User flows](05-user-flows.md) | What does each screen do, flow by flow? The [user guide](guide/README.md) is for people who use the app. |
-| [06 Privacy](06-privacy.md) | What do we promise, and how do we enforce it? |
-| [Security reviews](reviews/README.md) | Which weaknesses did the reviews find, and are they fixed? |
 | [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
 
 ## 7. Tech stack
@@ -236,7 +225,7 @@ flowchart LR
 | 5. Registry | Add the module to `PROVIDERS` in `scan/providers.ts`. `SCAN_PROVIDERS` and the error text of `SCAN_PROVIDER` follow from it. |
 | 6. Settings | Add its keys, commented, to `config/api.env.example`, and a settings table to `deploy/README.md`. The photo budgets `apiImagesPerIp` and `apiImagesPerGroup` apply to every provider. |
 | 7. Tests | A test with a fake server, as `apps/api/test/scan/anthropic.test.ts` does with a fake `fetch`: the request, each failure, and that no key or provider text reaches a log or an answer. A config test, and the registry test of `apps/api/test/scan/provider-registry.test.ts`: register the provider in a registry passed to `parseScanConfig`, then scan through the real routes. |
-| 8. Privacy | Add the provider to [06 Privacy](06-privacy.md): where the photos go, what the provider keeps, and a row in the risk table. If the photos leave the server, the app must say so before the member sends: the web app names `anthropic` in `ScanReceipt.tsx`, `CaptureView.tsx`, and `ProgressView.tsx`; add the new id there with its own words in `i18n/en.scan.ts`. Any other id gets the generic words, which say only that the server reads the photo. |
+| 8. Privacy | Say in the operator guide where the photos go and what the provider keeps. If the photos leave the server, the app must say so before the member sends: the web app names `anthropic` in `ScanReceipt.tsx`, `CaptureView.tsx`, and `ProgressView.tsx`; add the new id there with its own words in `i18n/en.scan.ts`. Any other id gets the generic words, which say only that the server reads the photo. |
 
 ## 9. Changing the database schema
 

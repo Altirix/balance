@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { composeSheets, type Sheet } from './compose.js';
 import { fromRoot, loadReviewConfig } from './config.js';
+import { designDocs } from './docs.js';
 import { designReview, type Notes } from './run.js';
 
 const USAGE = `usage:
@@ -11,6 +12,9 @@ const USAGE = `usage:
       Before (base) | After (this checkout) | Board sheets for the design screens.
   pnpm design:review compose <sheet.json> [...]
       Any sheet: rows of labelled pictures, outlines by pixel comparison or by hand.
+  pnpm design:docs [--shots <dir>] [--page-only]
+      The Board vs app page (docs/design/README.md), with new app pictures, those in <dir>,
+      or (--page-only) the committed ones.
 Settings: design/review.config.json. More: design/README.md.`;
 
 const OPTIONS = {
@@ -19,6 +23,8 @@ const OPTIONS = {
   base: { type: 'string' },
   notes: { type: 'string' },
   out: { type: 'string' },
+  shots: { type: 'string' },
+  'page-only': { type: 'boolean', default: false },
   'no-before': { type: 'boolean', default: false },
   'reuse-after': { type: 'boolean', default: false },
   help: { type: 'boolean', default: false },
@@ -66,6 +72,16 @@ async function main(): Promise<void> {
     if (sheets.length === 0) throw new Error(USAGE);
     await composeSheets(sheets, config);
     for (const sheet of sheets) console.log(sheet.out);
+    return;
+  }
+  if (positionals[0] === 'docs' && positionals.length === 1) {
+    await designDocs(
+      {
+        shots: values.shots === undefined ? undefined : typed(values.shots),
+        pageOnly: values['page-only'],
+      },
+      config,
+    );
     return;
   }
   if (positionals.length > 0) throw new Error(USAGE);

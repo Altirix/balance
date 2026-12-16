@@ -1,0 +1,1597 @@
+<!-- Written by `pnpm design:docs` from design/screens.json. Do not edit by hand. -->
+
+# Board vs app
+
+Each screen of the app next to its board on the design canvas, in light and dark.
+The canvas is the source of truth: where the two differ, the app is the one to change.
+The boards come from `design/boards`. The app pictures are taken by e2e spec 49.
+
+## Refresh this page
+
+```bash
+pnpm design:docs                       # take new app pictures, then write this page
+pnpm design:docs --shots <dir>         # use PNGs that spec 49 already wrote there
+pnpm design:docs --page-only           # only rewrite this page, after a design map change
+```
+
+An app picture is only replaced when it changed by more than a few pixels.
+A screen with no app picture is one that spec 49 does not reach yet.
+Settings are under `docs` in `design/review.config.json`.
+
+## Screens
+
+- [Landing](#landing) (5)
+- [Balances](#balances) (7)
+- [Add](#add) (16)
+- [Settle](#settle) (9)
+- [Expenses](#expenses) (16)
+- [Activity](#activity) (4)
+- [Summary](#summary) (7)
+- [Edit](#edit) (6)
+- [Expense](#expense) (4)
+- [Member](#member) (5)
+- [Assign](#assign) (2)
+- [Summaries](#summaries) (1)
+- [More](#more) (1)
+- [Who](#who) (5)
+- [Create](#create) (1)
+- [Open](#open) (1)
+- [Unlock](#unlock) (1)
+- [Group](#group) (1)
+- [Restore](#restore) (2)
+- [Scan](#scan) (14)
+- [Pay](#pay) (1)
+- [Refund](#refund) (1)
+- [Deleted](#deleted) (1)
+- [Members](#members) (2)
+- [Presets](#presets) (1)
+- [Preset](#preset) (1)
+- [Categories](#categories) (4)
+- [Category](#category) (5)
+- [Recurring](#recurring) (2)
+- [Settings](#settings) (7)
+- [Export](#export) (1)
+- [Print](#print) (1)
+- [Import](#import) (4)
+- [Not](#not) (1)
+- [Account](#account) (7)
+
+## Landing
+
+### landing
+
+Route `/` · first visit: no group on this device · desktop board LandingDesktop
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Landing.png" width="180" alt="Board Landing"></td><td><img src="app/landing.light.webp" width="180" alt="App, landing, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/LandingDark.png" width="180" alt="Board LandingDark"></td><td><img src="app/landing.dark.webp" width="180" alt="App, landing, dark"></td></tr>
+</table>
+
+### landing-returning
+
+Route `/` · returning: groups on this device · desktop board LandingDesktopReturning
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/LandingReturning.png" width="180" alt="Board LandingReturning"></td><td><img src="app/landing-returning.light.webp" width="180" alt="App, landing-returning, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/LandingReturningDark.png" width="180" alt="Board LandingReturningDark"></td><td><img src="app/landing-returning.dark.webp" width="180" alt="App, landing-returning, dark"></td></tr>
+</table>
+
+### landing-closed
+
+Route `/` · first visit, only the operator makes groups
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/LandingClosed.png" width="180" alt="Board LandingClosed"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of LandingClosedDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### landing-returning-closed
+
+Route `/` · returning, only the operator makes groups
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/LandingReturningClosed.png" width="180" alt="Board LandingReturningClosed"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of LandingReturningClosedDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### landing-returning-noname
+
+Route `/` · returning, a group without a picked name
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/LandingReturningNoName.png" width="180" alt="Board LandingReturningNoName"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of LandingReturningNoNameDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Balances
+
+### balances
+
+Route `/group` · desktop board Desktop
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Main.png" width="180" alt="Board Main"></td><td><img src="app/balances.light.webp" width="180" alt="App, balances, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/BalancesDark.png" width="180" alt="Board BalancesDark"></td><td><img src="app/balances.dark.webp" width="180" alt="App, balances, dark"></td></tr>
+</table>
+
+### balances-desktop
+
+Route `/group` · a desktop window: tabs in the header, the side column
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Desktop.png" width="180" alt="Board Desktop"></td><td><img src="app/balances-desktop.light.webp" width="180" alt="App, balances-desktop, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/DesktopDark.png" width="180" alt="Board DesktopDark"></td><td><img src="app/balances-desktop.dark.webp" width="180" alt="App, balances-desktop, dark"></td></tr>
+</table>
+
+### balances-owed
+
+Route `/group` · the group owes you
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/BalancesOwed.png" width="180" alt="Board BalancesOwed"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of BalancesOwedDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### balances-square
+
+Route `/group` · you are square, others are not
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/BalancesSquare.png" width="180" alt="Board BalancesSquare"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of BalancesSquareDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### balances-empty
+
+Route `/group` · a new group with no expenses
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/NewGroup.png" width="180" alt="Board NewGroup"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of NewGroupDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### balances-settled
+
+Route `/group` · everyone is square
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Settled.png" width="180" alt="Board Settled"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of SettledDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### balances-long-names
+
+Route `/group` · long names and large amounts
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Stress.png" width="180" alt="Board Stress"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of StressDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Add
+
+### add-expense-desktop
+
+Route `/group/add` · a desktop window: the form as a panel over Balances
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/DesktopAddExpense.png" width="180" alt="Board DesktopAddExpense"></td><td><img src="app/add-expense-desktop.light.webp" width="180" alt="App, add-expense-desktop, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/DesktopAddExpenseDark.png" width="180" alt="Board DesktopAddExpenseDark"></td><td><img src="app/add-expense-desktop.dark.webp" width="180" alt="App, add-expense-desktop, dark"></td></tr>
+</table>
+
+### add-expense
+
+Route `/group/add`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AddExpense.png" width="180" alt="Board AddExpense"></td><td><img src="app/add-expense.light.webp" width="180" alt="App, add-expense, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AddExpenseDark.png" width="180" alt="Board AddExpenseDark"></td><td><img src="app/add-expense.dark.webp" width="180" alt="App, add-expense, dark"></td></tr>
+</table>
+
+### add-expense-shares
+
+Route `/group/add` · an amount typed, the Shares tab
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AddExpenseShares.png" width="180" alt="Board AddExpenseShares"></td><td><img src="app/add-expense-shares.light.webp" width="180" alt="App, add-expense-shares, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AddExpenseSharesDark.png" width="180" alt="Board AddExpenseSharesDark"></td><td><img src="app/add-expense-shares.dark.webp" width="180" alt="App, add-expense-shares, dark"></td></tr>
+</table>
+
+### add-expense-more
+
+Route `/group/add` · a preset saved and chosen, the Preset menu open
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AddExpenseMore.png" width="180" alt="Board AddExpenseMore"></td><td><img src="app/add-expense-more.light.webp" width="180" alt="App, add-expense-more, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AddExpenseMoreDark.png" width="180" alt="Board AddExpenseMoreDark"></td><td><img src="app/add-expense-more.dark.webp" width="180" alt="App, add-expense-more, dark"></td></tr>
+</table>
+
+### add-expense-payers
+
+Route `/group/add` · a second payer added with the chips: Date on its own row, then the Paid by card
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AddExpensePayers.png" width="180" alt="Board AddExpensePayers"></td><td><img src="app/add-expense-payers.light.webp" width="180" alt="App, add-expense-payers, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AddExpensePayersDark.png" width="180" alt="Board AddExpensePayersDark"></td><td><img src="app/add-expense-payers.dark.webp" width="180" alt="App, add-expense-payers, dark"></td></tr>
+</table>
+
+### add-expense-rate-own
+
+Route `/group/add` · another currency with an own rate
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AddExpenseRateOwn.png" width="180" alt="Board AddExpenseRateOwn"></td><td><img src="app/add-expense-rate-own.light.webp" width="180" alt="App, add-expense-rate-own, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AddExpenseRateOwnDark.png" width="180" alt="Board AddExpenseRateOwnDark"></td><td><img src="app/add-expense-rate-own.dark.webp" width="180" alt="App, add-expense-rate-own, dark"></td></tr>
+</table>
+
+### add-expense-date
+
+Route `/group/add` · the form's Date sheet open
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AddExpenseDate.png" width="180" alt="Board AddExpenseDate"></td><td><img src="app/add-expense-date.light.webp" width="180" alt="App, add-expense-date, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AddExpenseDateDark.png" width="180" alt="Board AddExpenseDateDark"></td><td><img src="app/add-expense-date.dark.webp" width="180" alt="App, add-expense-date, dark"></td></tr>
+</table>
+
+### add-expense-items
+
+Route `/group/add` · an amount typed, the Items tab with no items yet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AddExpenseItemsNew.png" width="180" alt="Board AddExpenseItemsNew"></td><td><img src="app/add-expense-items.light.webp" width="180" alt="App, add-expense-items, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AddExpenseItemsNewDark.png" width="180" alt="Board AddExpenseItemsNewDark"></td><td><img src="app/add-expense-items.dark.webp" width="180" alt="App, add-expense-items, dark"></td></tr>
+</table>
+
+### add-expense-items-typing
+
+Route `/group/add` · Add item on the Items tab: two items typed in, the third opened in its item sheet with its name typed
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsSheet.png" width="180" alt="Board ScanItemsSheet"></td><td><img src="app/add-expense-items-typing.light.webp" width="180" alt="App, add-expense-items-typing, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsSheetDark.png" width="180" alt="Board ScanItemsSheetDark"></td><td><img src="app/add-expense-items-typing.dark.webp" width="180" alt="App, add-expense-items-typing, dark"></td></tr>
+</table>
+
+### add-expense-items-edit
+
+Route `/group/add` · Assign items: three items, tax and tip; Vinho verde opened in its item sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsSheet.png" width="180" alt="Board ScanItemsSheet"></td><td><img src="app/add-expense-items-edit.light.webp" width="180" alt="App, add-expense-items-edit, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsSheetDark.png" width="180" alt="Board ScanItemsSheetDark"></td><td><img src="app/add-expense-items-edit.dark.webp" width="180" alt="App, add-expense-items-edit, dark"></td></tr>
+</table>
+
+### add-expense-items-tax
+
+Route `/group/add` · Assign items: the tax charge sheet, Some items, Vinho verde ticked
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsChargeSome.png" width="180" alt="Board ScanItemsChargeSome"></td><td><img src="app/add-expense-items-tax.light.webp" width="180" alt="App, add-expense-items-tax, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsChargeSomeDark.png" width="180" alt="Board ScanItemsChargeSomeDark"></td><td><img src="app/add-expense-items-tax.dark.webp" width="180" alt="App, add-expense-items-tax, dark"></td></tr>
+</table>
+
+### add-expense-items-extras
+
+Route `/group/add` · Assign items: the menu of Add tax, tip or charge, the tip already added
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsChargeMenu.png" width="180" alt="Board ScanItemsChargeMenu"></td><td><img src="app/add-expense-items-extras.light.webp" width="180" alt="App, add-expense-items-extras, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsChargeMenuDark.png" width="180" alt="Board ScanItemsChargeMenuDark"></td><td><img src="app/add-expense-items-extras.dark.webp" width="180" alt="App, add-expense-items-extras, dark"></td></tr>
+</table>
+
+### add-expense-items-charges
+
+Route `/group/add` · Assign items: the service charge sheet, split equally; discount and tip added
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsChargeService.png" width="180" alt="Board ScanItemsChargeService"></td><td><img src="app/add-expense-items-charges.light.webp" width="180" alt="App, add-expense-items-charges, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsChargeServiceDark.png" width="180" alt="Board ScanItemsChargeServiceDark"></td><td><img src="app/add-expense-items-charges.dark.webp" width="180" alt="App, add-expense-items-charges, dark"></td></tr>
+</table>
+
+### add-expense-add-member
+
+Route `/group/add` · one person taken out, Add a member open
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AddExpenseAddPerson.png" width="180" alt="Board AddExpenseAddPerson"></td><td><img src="app/add-expense-add-member.light.webp" width="180" alt="App, add-expense-add-member, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AddExpenseAddPersonDark.png" width="180" alt="Board AddExpenseAddPersonDark"></td><td><img src="app/add-expense-add-member.dark.webp" width="180" alt="App, add-expense-add-member, dark"></td></tr>
+</table>
+
+### add-expense-category
+
+Route `/group/add` · the Category row of the Details card: the category sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CategoryPicker.png" width="180" alt="Board CategoryPicker"></td><td><img src="app/add-expense-category.light.webp" width="180" alt="App, add-expense-category, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoryPickerDark.png" width="180" alt="Board CategoryPickerDark"></td><td><img src="app/add-expense-category.dark.webp" width="180" alt="App, add-expense-category, dark"></td></tr>
+</table>
+
+### add-expense-payer-invalid
+
+Route `/group/add` · two payers, one amount that is not a number
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AddExpensePayerInvalid.png" width="180" alt="Board AddExpensePayerInvalid"></td><td><img src="app/add-expense-payer-invalid.light.webp" width="180" alt="App, add-expense-payer-invalid, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AddExpensePayerInvalidDark.png" width="180" alt="Board AddExpensePayerInvalidDark"></td><td><img src="app/add-expense-payer-invalid.dark.webp" width="180" alt="App, add-expense-payer-invalid, dark"></td></tr>
+</table>
+
+## Settle
+
+### settle-up-desktop
+
+Route `/group/settle` · a desktop window: Settle up as a panel over Balances
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/DesktopSettleUp.png" width="180" alt="Board DesktopSettleUp"></td><td><img src="app/settle-up-desktop.light.webp" width="180" alt="App, settle-up-desktop, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/DesktopSettleUpDark.png" width="180" alt="Board DesktopSettleUpDark"></td><td><img src="app/settle-up-desktop.dark.webp" width="180" alt="App, settle-up-desktop, dark"></td></tr>
+</table>
+
+### settle-up
+
+Route `/group/settle`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettleUp.png" width="180" alt="Board SettleUp"></td><td><img src="app/settle-up.light.webp" width="180" alt="App, settle-up, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettleUpDark.png" width="180" alt="Board SettleUpDark"></td><td><img src="app/settle-up.dark.webp" width="180" alt="App, settle-up, dark"></td></tr>
+</table>
+
+### settle-up-partial
+
+Route `/group/settle` · less than the transfer typed: a part payment
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettleUpPartial.png" width="180" alt="Board SettleUpPartial"></td><td><img src="app/settle-up-partial.light.webp" width="180" alt="App, settle-up-partial, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettleUpPartialDark.png" width="180" alt="Board SettleUpPartialDark"></td><td><img src="app/settle-up-partial.dark.webp" width="180" alt="App, settle-up-partial, dark"></td></tr>
+</table>
+
+### settle-up-over
+
+Route `/group/settle` · more than owed typed: the amber line
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettleUpOver.png" width="180" alt="Board SettleUpOver"></td><td><img src="app/settle-up-over.light.webp" width="180" alt="App, settle-up-over, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettleUpOverDark.png" width="180" alt="Board SettleUpOverDark"></td><td><img src="app/settle-up-over.dark.webp" width="180" alt="App, settle-up-over, dark"></td></tr>
+</table>
+
+### settle-up-over-confirm
+
+Route `/group/settle` · Mark as paid on more than owed: the sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettleUpOverConfirm.png" width="180" alt="Board SettleUpOverConfirm"></td><td><img src="app/settle-up-over-confirm.light.webp" width="180" alt="App, settle-up-over-confirm, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettleUpOverConfirmDark.png" width="180" alt="Board SettleUpOverConfirmDark"></td><td><img src="app/settle-up-over-confirm.dark.webp" width="180" alt="App, settle-up-over-confirm, dark"></td></tr>
+</table>
+
+### settle-up-currency
+
+Route `/group/settle` · paid in another currency: the rate card
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettleUpCurrency.png" width="180" alt="Board SettleUpCurrency"></td><td><img src="app/settle-up-currency.light.webp" width="180" alt="App, settle-up-currency, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettleUpCurrencyDark.png" width="180" alt="Board SettleUpCurrencyDark"></td><td><img src="app/settle-up-currency.dark.webp" width="180" alt="App, settle-up-currency, dark"></td></tr>
+</table>
+
+### settle-up-photo
+
+Route `/group/settle` · a photo picked for the payment
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettleUpPhoto.png" width="180" alt="Board SettleUpPhoto"></td><td><img src="app/settle-up-photo.light.webp" width="180" alt="App, settle-up-photo, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettleUpPhotoDark.png" width="180" alt="Board SettleUpPhotoDark"></td><td><img src="app/settle-up-photo.dark.webp" width="180" alt="App, settle-up-photo, dark"></td></tr>
+</table>
+
+### settle-up-no-amount
+
+Route `/group/settle` · 0.00 typed: Mark as paid is off
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettleUpNoAmount.png" width="180" alt="Board SettleUpNoAmount"></td><td><img src="app/settle-up-no-amount.light.webp" width="180" alt="App, settle-up-no-amount, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettleUpNoAmountDark.png" width="180" alt="Board SettleUpNoAmountDark"></td><td><img src="app/settle-up-no-amount.dark.webp" width="180" alt="App, settle-up-no-amount, dark"></td></tr>
+</table>
+
+### settle-up-pick
+
+Route `/group/settle` · 1 of N tapped: Choose a payment
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettleUpPick.png" width="180" alt="Board SettleUpPick"></td><td><img src="app/settle-up-pick.light.webp" width="180" alt="App, settle-up-pick, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettleUpPickDark.png" width="180" alt="Board SettleUpPickDark"></td><td><img src="app/settle-up-pick.dark.webp" width="180" alt="App, settle-up-pick, dark"></td></tr>
+</table>
+
+## Expenses
+
+### expenses-desktop
+
+Route `/expenses/:expenseId` · a desktop window: the list, the expense on the right
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/DesktopExpenses.png" width="180" alt="Board DesktopExpenses"></td><td><img src="app/expenses-desktop.light.webp" width="180" alt="App, expenses-desktop, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/DesktopExpensesDark.png" width="180" alt="Board DesktopExpensesDark"></td><td><img src="app/expenses-desktop.dark.webp" width="180" alt="App, expenses-desktop, dark"></td></tr>
+</table>
+
+### expenses
+
+Route `/expenses`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Expenses.png" width="180" alt="Board Expenses"></td><td><img src="app/expenses.light.webp" width="180" alt="App, expenses, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesDark.png" width="180" alt="Board ExpensesDark"></td><td><img src="app/expenses.dark.webp" width="180" alt="App, expenses, dark"></td></tr>
+</table>
+
+### expenses-search-open
+
+Route `/expenses` · the search field has focus
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesSearchOpen.png" width="180" alt="Board ExpensesSearchOpen"></td><td><img src="app/expenses-search-open.light.webp" width="180" alt="App, expenses-search-open, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesSearchOpenDark.png" width="180" alt="Board ExpensesSearchOpenDark"></td><td><img src="app/expenses-search-open.dark.webp" width="180" alt="App, expenses-search-open, dark"></td></tr>
+</table>
+
+### expenses-search-filtered
+
+Route `/expenses` · operators typed, shown as chips
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesSearchFiltered.png" width="180" alt="Board ExpensesSearchFiltered"></td><td><img src="app/expenses-search-filtered.light.webp" width="180" alt="App, expenses-search-filtered, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesSearchFilteredDark.png" width="180" alt="Board ExpensesSearchFilteredDark"></td><td><img src="app/expenses-search-filtered.dark.webp" width="180" alt="App, expenses-search-filtered, dark"></td></tr>
+</table>
+
+### expenses-filter-category
+
+Route `/expenses` · the Category sheet, a category ticked
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesFilterCategory.png" width="180" alt="Board ExpensesFilterCategory"></td><td><img src="app/expenses-filter-category.light.webp" width="180" alt="App, expenses-filter-category, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesFilterCategoryDark.png" width="180" alt="Board ExpensesFilterCategoryDark"></td><td><img src="app/expenses-filter-category.dark.webp" width="180" alt="App, expenses-filter-category, dark"></td></tr>
+</table>
+
+### expenses-date-picker
+
+Route `/expenses` · the Date sheet, a range picked
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesDatePicker.png" width="180" alt="Board ExpensesDatePicker"></td><td><img src="app/expenses-date-picker.light.webp" width="180" alt="App, expenses-date-picker, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesDatePickerDark.png" width="180" alt="Board ExpensesDatePickerDark"></td><td><img src="app/expenses-date-picker.dark.webp" width="180" alt="App, expenses-date-picker, dark"></td></tr>
+</table>
+
+### expenses-date-picker-day
+
+Route `/expenses` · the Date sheet in Day mode, today picked
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesDatePickerDay.png" width="180" alt="Board ExpensesDatePickerDay"></td><td><img src="app/expenses-date-picker-day.light.webp" width="180" alt="App, expenses-date-picker-day, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesDatePickerDayDark.png" width="180" alt="Board ExpensesDatePickerDayDark"></td><td><img src="app/expenses-date-picker-day.dark.webp" width="180" alt="App, expenses-date-picker-day, dark"></td></tr>
+</table>
+
+### expenses-date-picker-after
+
+Route `/expenses` · the Date sheet in After mode, the days after shaded
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesDatePickerAfter.png" width="180" alt="Board ExpensesDatePickerAfter"></td><td><img src="app/expenses-date-picker-after.light.webp" width="180" alt="App, expenses-date-picker-after, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesDatePickerAfterDark.png" width="180" alt="Board ExpensesDatePickerAfterDark"></td><td><img src="app/expenses-date-picker-after.dark.webp" width="180" alt="App, expenses-date-picker-after, dark"></td></tr>
+</table>
+
+### expenses-date-picker-half
+
+Route `/expenses` · the Date sheet, only the first day of a range tapped
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesDatePickerHalf.png" width="180" alt="Board ExpensesDatePickerHalf"></td><td><img src="app/expenses-date-picker-half.light.webp" width="180" alt="App, expenses-date-picker-half, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesDatePickerHalfDark.png" width="180" alt="Board ExpensesDatePickerHalfDark"></td><td><img src="app/expenses-date-picker-half.dark.webp" width="180" alt="App, expenses-date-picker-half, dark"></td></tr>
+</table>
+
+### expenses-date-picker-months
+
+Route `/expenses` · the Date sheet, a range that starts in the month before
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesDatePickerMonths.png" width="180" alt="Board ExpensesDatePickerMonths"></td><td><img src="app/expenses-date-picker-months.light.webp" width="180" alt="App, expenses-date-picker-months, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesDatePickerMonthsDark.png" width="180" alt="Board ExpensesDatePickerMonthsDark"></td><td><img src="app/expenses-date-picker-months.dark.webp" width="180" alt="App, expenses-date-picker-months, dark"></td></tr>
+</table>
+
+### expenses-date-picker-none
+
+Route `/expenses` · the Date sheet, a range with no expenses
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesDatePickerNone.png" width="180" alt="Board ExpensesDatePickerNone"></td><td><img src="app/expenses-date-picker-none.light.webp" width="180" alt="App, expenses-date-picker-none, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesDatePickerNoneDark.png" width="180" alt="Board ExpensesDatePickerNoneDark"></td><td><img src="app/expenses-date-picker-none.dark.webp" width="180" alt="App, expenses-date-picker-none, dark"></td></tr>
+</table>
+
+### expenses-filter-paid-by
+
+Route `/expenses` · the Paid by sheet, me and one other ticked
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesFilterPaidBy.png" width="180" alt="Board ExpensesFilterPaidBy"></td><td><img src="app/expenses-filter-paid-by.light.webp" width="180" alt="App, expenses-filter-paid-by, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesFilterPaidByDark.png" width="180" alt="Board ExpensesFilterPaidByDark"></td><td><img src="app/expenses-filter-paid-by.dark.webp" width="180" alt="App, expenses-filter-paid-by, dark"></td></tr>
+</table>
+
+### expenses-search-suggest
+
+Route `/expenses` · a phrase that looks like a filter
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SearchB.png" width="180" alt="Board SearchB"></td><td><img src="app/expenses-search-suggest.light.webp" width="180" alt="App, expenses-search-suggest, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SearchBDark.png" width="180" alt="Board SearchBDark"></td><td><img src="app/expenses-search-suggest.dark.webp" width="180" alt="App, expenses-search-suggest, dark"></td></tr>
+</table>
+
+### expenses-search-mistakes
+
+Route `/expenses` · a name the group lacks and a missing bracket
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesSearchMistakes.png" width="180" alt="Board ExpensesSearchMistakes"></td><td><img src="app/expenses-search-mistakes.light.webp" width="180" alt="App, expenses-search-mistakes, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesSearchMistakesDark.png" width="180" alt="Board ExpensesSearchMistakesDark"></td><td><img src="app/expenses-search-mistakes.dark.webp" width="180" alt="App, expenses-search-mistakes, dark"></td></tr>
+</table>
+
+### expenses-no-results
+
+Route `/expenses` · plain filters that match nothing
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesNoResults.png" width="180" alt="Board ExpensesNoResults"></td><td><img src="app/expenses-no-results.light.webp" width="180" alt="App, expenses-no-results, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesNoResultsDark.png" width="180" alt="Board ExpensesNoResultsDark"></td><td><img src="app/expenses-no-results.dark.webp" width="180" alt="App, expenses-no-results, dark"></td></tr>
+</table>
+
+### expenses-empty
+
+Route `/expenses` · a group with no expenses yet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensesEmpty.png" width="180" alt="Board ExpensesEmpty"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpensesEmptyDark.png" width="180" alt="Board ExpensesEmptyDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Activity
+
+### activity-desktop
+
+Route `/activity` · a desktop window: the newest change in the side column
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/DesktopActivity.png" width="180" alt="Board DesktopActivity"></td><td><img src="app/activity-desktop.light.webp" width="180" alt="App, activity-desktop, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/DesktopActivityDark.png" width="180" alt="Board DesktopActivityDark"></td><td><img src="app/activity-desktop.dark.webp" width="180" alt="App, activity-desktop, dark"></td></tr>
+</table>
+
+### activity
+
+Route `/activity`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Activity.png" width="180" alt="Board Activity"></td><td><img src="app/activity.light.webp" width="180" alt="App, activity, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ActivityDark.png" width="180" alt="Board ActivityDark"></td><td><img src="app/activity.dark.webp" width="180" alt="App, activity, dark"></td></tr>
+</table>
+
+### activity-undo
+
+Route `/activity` · an edited expense with its change panel open
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ActivityUndo.png" width="180" alt="Board ActivityUndo"></td><td><img src="app/activity-undo.light.webp" width="180" alt="App, activity-undo, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ActivityUndoDark.png" width="180" alt="Board ActivityUndoDark"></td><td><img src="app/activity-undo.dark.webp" width="180" alt="App, activity-undo, dark"></td></tr>
+</table>
+
+### activity-empty
+
+Route `/activity` · a filter with no entries (Payments)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ActivityEmpty.png" width="180" alt="Board ActivityEmpty"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ActivityEmptyDark.png" width="180" alt="Board ActivityEmptyDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Summary
+
+### summary-desktop
+
+Route `/summaries` · a desktop window: By category and By member in the side column
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/DesktopSummary.png" width="180" alt="Board DesktopSummary"></td><td><img src="app/summary-desktop.light.webp" width="180" alt="App, summary-desktop, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/DesktopSummaryDark.png" width="180" alt="Board DesktopSummaryDark"></td><td><img src="app/summary-desktop.dark.webp" width="180" alt="App, summary-desktop, dark"></td></tr>
+</table>
+
+### summary-year
+
+Route `/summaries` · This year picked: months as bars
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SummaryYear.png" width="180" alt="Board SummaryYear"></td><td><img src="app/summary-year.light.webp" width="180" alt="App, summary-year, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SummaryYearDark.png" width="180" alt="Board SummaryYearDark"></td><td><img src="app/summary-year.dark.webp" width="180" alt="App, summary-year, dark"></td></tr>
+</table>
+
+### summary-month-opened
+
+Route `/summaries` · a month opened from By month
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SummaryMonthOpened.png" width="180" alt="Board SummaryMonthOpened"></td><td><img src="app/summary-month-opened.light.webp" width="180" alt="App, summary-month-opened, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SummaryMonthOpenedDark.png" width="180" alt="Board SummaryMonthOpenedDark"></td><td><img src="app/summary-month-opened.dark.webp" width="180" alt="App, summary-month-opened, dark"></td></tr>
+</table>
+
+### summary-week-opened
+
+Route `/summaries` · a week opened from the Week column
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SummaryWeekOpened.png" width="180" alt="Board SummaryWeekOpened"></td><td><img src="app/summary-week-opened.light.webp" width="180" alt="App, summary-week-opened, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SummaryWeekOpenedDark.png" width="180" alt="Board SummaryWeekOpenedDark"></td><td><img src="app/summary-week-opened.dark.webp" width="180" alt="App, summary-week-opened, dark"></td></tr>
+</table>
+
+### summary-day-opened
+
+Route `/summaries` · a day opened from the day grid
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SummaryDayOpened.png" width="180" alt="Board SummaryDayOpened"></td><td><img src="app/summary-day-opened.light.webp" width="180" alt="App, summary-day-opened, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SummaryDayOpenedDark.png" width="180" alt="Board SummaryDayOpenedDark"></td><td><img src="app/summary-day-opened.dark.webp" width="180" alt="App, summary-day-opened, dark"></td></tr>
+</table>
+
+### summary-custom
+
+Route `/summaries` · Custom picked: From and To
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SummaryCustom.png" width="180" alt="Board SummaryCustom"></td><td><img src="app/summary-custom.light.webp" width="180" alt="App, summary-custom, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SummaryCustomDark.png" width="180" alt="Board SummaryCustomDark"></td><td><img src="app/summary-custom.dark.webp" width="180" alt="App, summary-custom, dark"></td></tr>
+</table>
+
+### summary-empty
+
+Route `/summaries` · no expenses in the period
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SummaryEmpty.png" width="180" alt="Board SummaryEmpty"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SummaryEmptyDark.png" width="180" alt="Board SummaryEmptyDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Edit
+
+### edit-expense
+
+Route `/expenses/:expenseId/edit`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/EditExpense.png" width="180" alt="Board EditExpense"></td><td><img src="app/edit-expense.light.webp" width="180" alt="App, edit-expense, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/EditExpenseDark.png" width="180" alt="Board EditExpenseDark"></td><td><img src="app/edit-expense.dark.webp" width="180" alt="App, edit-expense, dark"></td></tr>
+</table>
+
+### edit-expense-fix-errors
+
+Route `/expenses/:expenseId/edit` · Save changes with an empty description
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/EditExpenseFixErrors.png" width="180" alt="Board EditExpenseFixErrors"></td><td><img src="app/edit-expense-fix-errors.light.webp" width="180" alt="App, edit-expense-fix-errors, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/EditExpenseFixErrorsDark.png" width="180" alt="Board EditExpenseFixErrorsDark"></td><td><img src="app/edit-expense-fix-errors.dark.webp" width="180" alt="App, edit-expense-fix-errors, dark"></td></tr>
+</table>
+
+### edit-expense-payers-many
+
+Route `/expenses/:expenseId/edit` · a big group: three chips, then All N members…
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/EditExpensePayersMany.png" width="180" alt="Board EditExpensePayersMany"></td><td><img src="app/edit-expense-payers-many.light.webp" width="180" alt="App, edit-expense-payers-many, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/EditExpensePayersManyDark.png" width="180" alt="Board EditExpensePayersManyDark"></td><td><img src="app/edit-expense-payers-many.dark.webp" width="180" alt="App, edit-expense-payers-many, dark"></td></tr>
+</table>
+
+### edit-expense-payers-sheet
+
+Route `/expenses/:expenseId/edit` · All N members… open: pick several payers
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/EditExpensePayersSheet.png" width="180" alt="Board EditExpensePayersSheet"></td><td><img src="app/edit-expense-payers-sheet.light.webp" width="180" alt="App, edit-expense-payers-sheet, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/EditExpensePayersSheetDark.png" width="180" alt="Board EditExpensePayersSheetDark"></td><td><img src="app/edit-expense-payers-sheet.dark.webp" width="180" alt="App, edit-expense-payers-sheet, dark"></td></tr>
+</table>
+
+### edit-expense-payer-left
+
+Route `/expenses/:expenseId/edit` · the payer left before the expense date
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/EditExpensePayerLeft.png" width="180" alt="Board EditExpensePayerLeft"></td><td><img src="app/edit-expense-payer-left.light.webp" width="180" alt="App, edit-expense-payer-left, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/EditExpensePayerLeftDark.png" width="180" alt="Board EditExpensePayerLeftDark"></td><td><img src="app/edit-expense-payer-left.dark.webp" width="180" alt="App, edit-expense-payer-left, dark"></td></tr>
+</table>
+
+### edit-expense-delete
+
+Route `/expenses/:expenseId/edit` · the trash in the header: the delete sheet over the form
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/EditExpenseDelete.png" width="180" alt="Board EditExpenseDelete"></td><td><img src="app/edit-expense-delete.light.webp" width="180" alt="App, edit-expense-delete, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/EditExpenseDeleteDark.png" width="180" alt="Board EditExpenseDeleteDark"></td><td><img src="app/edit-expense-delete.dark.webp" width="180" alt="App, edit-expense-delete, dark"></td></tr>
+</table>
+
+## Expense
+
+### expense-detail-delete
+
+Route `/expenses/:expenseId` · Delete at the foot: the delete sheet over the detail
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpenseDetailDelete.png" width="180" alt="Board ExpenseDetailDelete"></td><td><img src="app/expense-detail-delete.light.webp" width="180" alt="App, expense-detail-delete, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpenseDetailDeleteDark.png" width="180" alt="Board ExpenseDetailDeleteDark"></td><td><img src="app/expense-detail-delete.dark.webp" width="180" alt="App, expense-detail-delete, dark"></td></tr>
+</table>
+
+### expense-detail
+
+Route `/expenses/:expenseId`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpenseDetail.png" width="180" alt="Board ExpenseDetail"></td><td><img src="app/expense-detail.light.webp" width="180" alt="App, expense-detail, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExpenseDetailDark.png" width="180" alt="Board ExpenseDetailDark"></td><td><img src="app/expense-detail.dark.webp" width="180" alt="App, expense-detail, dark"></td></tr>
+</table>
+
+### expense-detail-photos
+
+Route `/expenses/:expenseId` · two saved photos before the + tile
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpenseDetailPhotos.png" width="180" alt="Board ExpenseDetailPhotos"></td><td><img src="app/expense-detail-photos.light.webp" width="180" alt="App, expense-detail-photos, light"></td></tr>
+<tr><th>Dark</th><td><em>No picture of ExpenseDetailPhotosDark</em></td><td><img src="app/expense-detail-photos.dark.webp" width="180" alt="App, expense-detail-photos, dark"></td></tr>
+</table>
+
+### expense-photos
+
+Route `/expenses/:expenseId` · a thumbnail tapped: the Photos sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ExpensePhotos.png" width="180" alt="Board ExpensePhotos"></td><td><img src="app/expense-photos.light.webp" width="180" alt="App, expense-photos, light"></td></tr>
+<tr><th>Dark</th><td><em>No picture of ExpensePhotosDark</em></td><td><img src="app/expense-photos.dark.webp" width="180" alt="App, expense-photos, dark"></td></tr>
+</table>
+
+## Member
+
+### member
+
+Route `/group/member/:memberId` · two transfers with the member, one of them yours
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/PersonSeveral.png" width="180" alt="Board PersonSeveral"></td><td><img src="app/member.light.webp" width="180" alt="App, member, light"></td></tr>
+<tr><th>Dark</th><td><em>No board</em></td><td><img src="app/member.dark.webp" width="180" alt="App, member, dark"></td></tr>
+</table>
+
+### member-detail
+
+Route `/more/members` · a member opened (Ben)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/MemberDetail.png" width="180" alt="Board MemberDetail"></td><td><img src="app/member-detail.light.webp" width="180" alt="App, member-detail, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/MemberDetailDark.png" width="180" alt="Board MemberDetailDark"></td><td><img src="app/member-detail.dark.webp" width="180" alt="App, member-detail, dark"></td></tr>
+</table>
+
+### member-payment-pick
+
+Route `/more/members` · Ana opened, Add a payment detail: pick the kind
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/MemberPaymentPick.png" width="180" alt="Board MemberPaymentPick"></td><td><img src="app/member-payment-pick.light.webp" width="180" alt="App, member-payment-pick, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/MemberPaymentPickDark.png" width="180" alt="Board MemberPaymentPickDark"></td><td><img src="app/member-payment-pick.dark.webp" width="180" alt="App, member-payment-pick, dark"></td></tr>
+</table>
+
+### member-payment-value
+
+Route `/more/members` · Ana opened, Monzo picked
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/MemberPaymentValue.png" width="180" alt="Board MemberPaymentValue"></td><td><img src="app/member-payment-value.light.webp" width="180" alt="App, member-payment-value, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/MemberPaymentValueDark.png" width="180" alt="Board MemberPaymentValueDark"></td><td><img src="app/member-payment-value.dark.webp" width="180" alt="App, member-payment-value, dark"></td></tr>
+</table>
+
+### member-account
+
+Route `/more/members` · a member opened, server with accounts (the e2e server has accounts off, so not checked here; unit tests cover it)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/MemberAccount.png" width="180" alt="Board MemberAccount"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/MemberAccountDark.png" width="180" alt="Board MemberAccountDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Assign
+
+### assign-items
+
+Route `/group/expenses/:expenseId/assign`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Scan.png" width="180" alt="Board Scan"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of ScanDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### assign-items-shares
+
+Route `/group/expenses/:expenseId/assign` · uneven shares for one item
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanShares.png" width="180" alt="Board ScanShares"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of ScanSharesDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Summaries
+
+### summaries
+
+Route `/summaries`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Summaries.png" width="180" alt="Board Summaries"></td><td><img src="app/summaries.light.webp" width="180" alt="App, summaries, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SummariesDark.png" width="180" alt="Board SummariesDark"></td><td><img src="app/summaries.dark.webp" width="180" alt="App, summaries, dark"></td></tr>
+</table>
+
+## More
+
+### more
+
+Route `/more`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/More.png" width="180" alt="Board More"></td><td><img src="app/more.light.webp" width="180" alt="App, more, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/MoreDark.png" width="180" alt="Board MoreDark"></td><td><img src="app/more.dark.webp" width="180" alt="App, more, dark"></td></tr>
+</table>
+
+## Who
+
+### who-are-you
+
+Route `/who`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Join.png" width="180" alt="Board Join"></td><td><img src="app/who-are-you.light.webp" width="180" alt="App, who-are-you, light"></td></tr>
+<tr><th>Dark</th><td><em>No picture of JoinDark</em></td><td><img src="app/who-are-you.dark.webp" width="180" alt="App, who-are-you, dark"></td></tr>
+</table>
+
+### who-are-you-add-me
+
+Route `/who` · adding yourself
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/JoinAddMe.png" width="180" alt="Board JoinAddMe"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of JoinAddMeDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### who-are-you-name-taken
+
+Route `/who` · the typed name is taken
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/JoinAddMeError.png" width="180" alt="Board JoinAddMeError"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of JoinAddMeErrorDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### who-are-you-no-match
+
+Route `/who` · search found no one (more than 12 members)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/JoinNoMatch.png" width="180" alt="Board JoinNoMatch"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of JoinNoMatchDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### who-are-you-from-settings
+
+Route `/who` · opened from Settings to switch
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/JoinFromSettings.png" width="180" alt="Board JoinFromSettings"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of JoinFromSettingsDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Create
+
+### create-group
+
+Route `/new`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CreateGroup.png" width="180" alt="Board CreateGroup"></td><td><img src="app/create-group.light.webp" width="180" alt="App, create-group, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CreateGroupDark.png" width="180" alt="Board CreateGroupDark"></td><td><img src="app/create-group.dark.webp" width="180" alt="App, create-group, dark"></td></tr>
+</table>
+
+## Open
+
+### open-link
+
+Route `/g`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/OpenLink.png" width="180" alt="Board OpenLink"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of OpenLinkDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Unlock
+
+### unlock
+
+Route `/unlock`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Unlock.png" width="180" alt="Board Unlock"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of UnlockDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Group
+
+### group-deleted
+
+Route `/deleted`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/GroupDeleted.png" width="180" alt="Board GroupDeleted"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of GroupDeletedDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Restore
+
+### restore
+
+Route `/import`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Restore.png" width="180" alt="Board Restore"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/RestoreDark.png" width="180" alt="Board RestoreDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### restore-preview
+
+Route `/import` · a checked file, before the new group is made
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/RestorePreview.png" width="180" alt="Board RestorePreview"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/RestorePreviewDark.png" width="180" alt="Board RestorePreviewDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Scan
+
+### scan-receipt
+
+Route `/group/scan`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanReceipt.png" width="180" alt="Board ScanReceipt"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of ScanReceiptDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### scan-scanned
+
+Route `/group/scan` · Scanned receipt typed by hand: Latte, Croissant ×3, Club Sandwich and a tax of 2.07
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsList.png" width="180" alt="Board ScanItemsList"></td><td><img src="app/scan-scanned.light.webp" width="180" alt="App, scan-scanned, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsListDark.png" width="180" alt="Board ScanItemsListDark"></td><td><img src="app/scan-scanned.dark.webp" width="180" alt="App, scan-scanned, dark"></td></tr>
+</table>
+
+### scan-scanned-clear
+
+Route `/group/scan` · Clear all asks first
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsClear.png" width="180" alt="Board ScanItemsClear"></td><td><img src="app/scan-scanned-clear.light.webp" width="180" alt="App, scan-scanned-clear, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsClearDark.png" width="180" alt="Board ScanItemsClearDark"></td><td><img src="app/scan-scanned-clear.dark.webp" width="180" alt="App, scan-scanned-clear, dark"></td></tr>
+</table>
+
+### scan-desk
+
+Route `/group/scan` · Scanned receipt on a desktop window: the list in a wider page
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsDesk.png" width="180" alt="Board ScanItemsDesk"></td><td><img src="app/scan-desk.light.webp" width="180" alt="App, scan-desk, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsDeskDark.png" width="180" alt="Board ScanItemsDeskDark"></td><td><img src="app/scan-desk.dark.webp" width="180" alt="App, scan-desk, dark"></td></tr>
+</table>
+
+### scan-desk-item
+
+Route `/group/scan` · An item open on a desktop window: a column beside the list, not a sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsDeskItem.png" width="180" alt="Board ScanItemsDeskItem"></td><td><img src="app/scan-desk-item.light.webp" width="180" alt="App, scan-desk-item, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsDeskItemDark.png" width="180" alt="Board ScanItemsDeskItemDark"></td><td><img src="app/scan-desk-item.dark.webp" width="180" alt="App, scan-desk-item, dark"></td></tr>
+</table>
+
+### scan-form
+
+Route `/group/scan` · Use these items: Add expense on Items, as the last step of the scan
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsForm.png" width="180" alt="Board ScanItemsForm"></td><td><img src="app/scan-form.light.webp" width="180" alt="App, scan-form, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsFormDark.png" width="180" alt="Board ScanItemsFormDark"></td><td><img src="app/scan-form.dark.webp" width="180" alt="App, scan-form, dark"></td></tr>
+</table>
+
+### scan-form-kept
+
+Route `/group/scan` · The form step after a reload: its edits are kept
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsKept.png" width="180" alt="Board ScanItemsKept"></td><td><img src="app/scan-form-kept.light.webp" width="180" alt="App, scan-form-kept, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsKeptDark.png" width="180" alt="Board ScanItemsKeptDark"></td><td><img src="app/scan-form-kept.dark.webp" width="180" alt="App, scan-form-kept, dark"></td></tr>
+</table>
+
+### scan-assign
+
+Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant ×3 to you and Ben
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsAssign.png" width="180" alt="Board ScanItemsAssign"></td><td><img src="app/scan-assign.light.webp" width="180" alt="App, scan-assign, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsAssignDark.png" width="180" alt="Board ScanItemsAssignDark"></td><td><img src="app/scan-assign.dark.webp" width="180" alt="App, scan-assign, dark"></td></tr>
+</table>
+
+### scan-desk-assign
+
+Route `/group/scan` · Assign items on a desktop window: the open item beside the list, the receipt on the right
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsDeskAssign.png" width="180" alt="Board ScanItemsDeskAssign"></td><td><img src="app/scan-desk-assign.light.webp" width="180" alt="App, scan-desk-assign, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsDeskAssignDark.png" width="180" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/scan-desk-assign.dark.webp" width="180" alt="App, scan-desk-assign, dark"></td></tr>
+</table>
+
+### scan-who
+
+Route `/group/scan` · Croissant's item sheet scrolled to Who had it: Ana and Ben, − n + each
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsWho.png" width="180" alt="Board ScanItemsWho"></td><td><img src="app/scan-who.light.webp" width="180" alt="App, scan-who, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsWhoDark.png" width="180" alt="Board ScanItemsWhoDark"></td><td><img src="app/scan-who.dark.webp" width="180" alt="App, scan-who, dark"></td></tr>
+</table>
+
+### scan-who-add
+
+Route `/group/scan` · Club Sandwich, nobody yet: Add a person tapped, a chip per person
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsWhoAdd.png" width="180" alt="Board ScanItemsWhoAdd"></td><td><img src="app/scan-who-add.light.webp" width="180" alt="App, scan-who-add, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsWhoAddDark.png" width="180" alt="Board ScanItemsWhoAddDark"></td><td><img src="app/scan-who-add.dark.webp" width="180" alt="App, scan-who-add, dark"></td></tr>
+</table>
+
+### scan-who-preset
+
+Route `/group/scan` · Club Sandwich shared by a preset: everyone has − n +, the preset named on the label
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsPreset.png" width="180" alt="Board ScanItemsPreset"></td><td><img src="app/scan-who-preset.light.webp" width="180" alt="App, scan-who-preset, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsPresetDark.png" width="180" alt="Board ScanItemsPresetDark"></td><td><img src="app/scan-who-preset.dark.webp" width="180" alt="App, scan-who-preset, dark"></td></tr>
+</table>
+
+### scan-who-big
+
+Route `/group/scan` · A bigger group: Add a person shows three chips and All N members…
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsBigAdd.png" width="180" alt="Board ScanItemsBigAdd"></td><td><img src="app/scan-who-big.light.webp" width="180" alt="App, scan-who-big, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsBigAddDark.png" width="180" alt="Board ScanItemsBigAddDark"></td><td><img src="app/scan-who-big.dark.webp" width="180" alt="App, scan-who-big, dark"></td></tr>
+</table>
+
+### scan-who-big-sheet
+
+Route `/group/scan` · All N members… opened: everyone who did not have the item, worded for the item
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ScanItemsBigSheet.png" width="180" alt="Board ScanItemsBigSheet"></td><td><img src="app/scan-who-big-sheet.light.webp" width="180" alt="App, scan-who-big-sheet, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ScanItemsBigSheetDark.png" width="180" alt="Board ScanItemsBigSheetDark"></td><td><img src="app/scan-who-big-sheet.dark.webp" width="180" alt="App, scan-who-big-sheet, dark"></td></tr>
+</table>
+
+## Pay
+
+### pay
+
+Route `/group/pay`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Pay.png" width="180" alt="Board Pay"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of PayDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Refund
+
+### refund
+
+Route `/expenses/:expenseId/refund`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Refund.png" width="180" alt="Board Refund"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/RefundDark.png" width="180" alt="Board RefundDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Deleted
+
+### deleted-item
+
+Route `/activity/deleted/:entityId`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/DeletedItem.png" width="180" alt="Board DeletedItem"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of DeletedItemDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Members
+
+### members
+
+Route `/more/members`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Members.png" width="180" alt="Board Members"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/MembersDark.png" width="180" alt="Board MembersDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### members-alone
+
+Route `/more/members` · the only member of the group
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/MembersAlone.png" width="180" alt="Board MembersAlone"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/MembersAloneDark.png" width="180" alt="Board MembersAloneDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Presets
+
+### presets
+
+Route `/more/presets`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Presets.png" width="180" alt="Board Presets"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/PresetsDark.png" width="180" alt="Board PresetsDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Preset
+
+### preset-editor
+
+Route `/more/presets/:presetId`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/PresetEditor.png" width="180" alt="Board PresetEditor"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/PresetEditorDark.png" width="180" alt="Board PresetEditorDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Categories
+
+### categories
+
+Route `/more/categories`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Categories.png" width="180" alt="Board Categories"></td><td><img src="app/categories.light.webp" width="180" alt="App, categories, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoriesDark.png" width="180" alt="Board CategoriesDark"></td><td><img src="app/categories.dark.webp" width="180" alt="App, categories, dark"></td></tr>
+</table>
+
+### categories-group-budget
+
+Route `/more/categories` · the Group budget sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CategoriesGroupBudget.png" width="180" alt="Board CategoriesGroupBudget"></td><td><img src="app/categories-group-budget.light.webp" width="180" alt="App, categories-group-budget, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoriesGroupBudgetDark.png" width="180" alt="Board CategoriesGroupBudgetDark"></td><td><img src="app/categories-group-budget.dark.webp" width="180" alt="App, categories-group-budget, dark"></td></tr>
+</table>
+
+### categories-deleted
+
+Route `/more/categories` · a deleted category (gap 103)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CategoriesDeleted.png" width="180" alt="Board CategoriesDeleted"></td><td><img src="app/categories-deleted.light.webp" width="180" alt="App, categories-deleted, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoriesDeletedDark.png" width="180" alt="Board CategoriesDeletedDark"></td><td><img src="app/categories-deleted.dark.webp" width="180" alt="App, categories-deleted, dark"></td></tr>
+</table>
+
+### categories-limit
+
+Route `/more/categories` · 50 of your own (gap 104); checked by unit tests, too many to make here
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CategoriesLimit.png" width="180" alt="Board CategoriesLimit"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoriesLimitDark.png" width="180" alt="Board CategoriesLimitDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Category
+
+### category-detail
+
+Route `/more/categories/:categoryId` · a built-in category
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CategoryDetail.png" width="180" alt="Board CategoryDetail"></td><td><img src="app/category-detail.light.webp" width="180" alt="App, category-detail, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoryDetailDark.png" width="180" alt="Board CategoryDetailDark"></td><td><img src="app/category-detail.dark.webp" width="180" alt="App, category-detail, dark"></td></tr>
+</table>
+
+### category-budget
+
+Route `/more/categories/:categoryId` · the Monthly budget sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CategoryBudget.png" width="180" alt="Board CategoryBudget"></td><td><img src="app/category-budget.light.webp" width="180" alt="App, category-budget, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoryBudgetDark.png" width="180" alt="Board CategoryBudgetDark"></td><td><img src="app/category-budget.dark.webp" width="180" alt="App, category-budget, dark"></td></tr>
+</table>
+
+### category-new
+
+Route `/more/categories/:categoryId` · New category (gap 99, card-reuse sheet 17)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CategoryNew.png" width="180" alt="Board CategoryNew"></td><td><img src="app/category-new.light.webp" width="180" alt="App, category-new, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoryNewDark.png" width="180" alt="Board CategoryNewDark"></td><td><img src="app/category-new.dark.webp" width="180" alt="App, category-new, dark"></td></tr>
+</table>
+
+### category-edit
+
+Route `/more/categories/:categoryId/edit` · one of yours, a sub-category (gaps 100, 101)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CategoryEdit.png" width="180" alt="Board CategoryEdit"></td><td><img src="app/category-edit.light.webp" width="180" alt="App, category-edit, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoryEditDark.png" width="180" alt="Board CategoryEditDark"></td><td><img src="app/category-edit.dark.webp" width="180" alt="App, category-edit, dark"></td></tr>
+</table>
+
+### category-detail-yours
+
+Route `/more/categories/:categoryId` · one of yours, top level (gap 102)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/CategoryDetailYours.png" width="180" alt="Board CategoryDetailYours"></td><td><img src="app/category-detail-yours.light.webp" width="180" alt="App, category-detail-yours, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/CategoryDetailYoursDark.png" width="180" alt="Board CategoryDetailYoursDark"></td><td><img src="app/category-detail-yours.dark.webp" width="180" alt="App, category-detail-yours, dark"></td></tr>
+</table>
+
+## Recurring
+
+### recurring
+
+Route `/more/recurring`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Recurring.png" width="180" alt="Board Recurring"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/RecurringDark.png" width="180" alt="Board RecurringDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### recurring-editor
+
+Route `/more/recurring/:billId`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/RecurringEditor.png" width="180" alt="Board RecurringEditor"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/RecurringEditorDark.png" width="180" alt="Board RecurringEditorDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Settings
+
+### settings
+
+Route `/more/settings`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Settings.png" width="180" alt="Board Settings"></td><td><img src="app/settings.light.webp" width="180" alt="App, settings, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettingsDark.png" width="180" alt="Board SettingsDark"></td><td><img src="app/settings.dark.webp" width="180" alt="App, settings, dark"></td></tr>
+</table>
+
+### settings-pin
+
+Route `/more/settings` · the Group PIN row: the PIN sheet, no PIN yet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettingsPin.png" width="180" alt="Board SettingsPin"></td><td><img src="app/settings-pin.light.webp" width="180" alt="App, settings-pin, light"></td></tr>
+<tr><th>Dark</th><td><em>No picture of SettingsPinDark</em></td><td><img src="app/settings-pin.dark.webp" width="180" alt="App, settings-pin, dark"></td></tr>
+</table>
+
+### settings-link
+
+Route `/more/settings` · the Group link row: the new link sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettingsLink.png" width="180" alt="Board SettingsLink"></td><td><img src="app/settings-link.light.webp" width="180" alt="App, settings-link, light"></td></tr>
+<tr><th>Dark</th><td><em>No picture of SettingsLinkDark</em></td><td><img src="app/settings-link.dark.webp" width="180" alt="App, settings-link, dark"></td></tr>
+</table>
+
+### settings-leave
+
+Route `/more/settings` · the Leave row: the leave confirm sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettingsLeave.png" width="180" alt="Board SettingsLeave"></td><td><img src="app/settings-leave.light.webp" width="180" alt="App, settings-leave, light"></td></tr>
+<tr><th>Dark</th><td><em>No picture of SettingsLeaveDark</em></td><td><img src="app/settings-leave.dark.webp" width="180" alt="App, settings-leave, dark"></td></tr>
+</table>
+
+### settings-delete
+
+Route `/more/settings` · the Delete row: the delete confirm sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettingsDelete.png" width="180" alt="Board SettingsDelete"></td><td><img src="app/settings-delete.light.webp" width="180" alt="App, settings-delete, light"></td></tr>
+<tr><th>Dark</th><td><em>No picture of SettingsDeleteDark</em></td><td><img src="app/settings-delete.dark.webp" width="180" alt="App, settings-delete, dark"></td></tr>
+</table>
+
+### settings-pin-set
+
+Route `/more/settings` · the Group PIN row with a PIN: change it
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettingsPinSet.png" width="180" alt="Board SettingsPinSet"></td><td><img src="app/settings-pin-set.light.webp" width="180" alt="App, settings-pin-set, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettingsPinSetDark.png" width="180" alt="Board SettingsPinSetDark"></td><td><img src="app/settings-pin-set.dark.webp" width="180" alt="App, settings-pin-set, dark"></td></tr>
+</table>
+
+### settings-pin-remove
+
+Route `/more/settings` · the Group PIN row with a PIN: remove it
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/SettingsPinRemove.png" width="180" alt="Board SettingsPinRemove"></td><td><img src="app/settings-pin-remove.light.webp" width="180" alt="App, settings-pin-remove, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/SettingsPinRemoveDark.png" width="180" alt="Board SettingsPinRemoveDark"></td><td><img src="app/settings-pin-remove.dark.webp" width="180" alt="App, settings-pin-remove, dark"></td></tr>
+</table>
+
+## Export
+
+### export
+
+Route `/more/export`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/Export.png" width="180" alt="Board Export"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ExportDark.png" width="180" alt="Board ExportDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Print
+
+### print-summary
+
+Route `/more/export/print`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/PrintSummary.png" width="180" alt="Board PrintSummary"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/PrintSummaryDark.png" width="180" alt="Board PrintSummaryDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Import
+
+### import-other
+
+Route `/more/import`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ImportOther.png" width="180" alt="Board ImportOther"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ImportOtherDark.png" width="180" alt="Board ImportOtherDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### import-members
+
+Route `/more/import` · step 2: match the members
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ImportMembers.png" width="180" alt="Board ImportMembers"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ImportMembersDark.png" width="180" alt="Board ImportMembersDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### import-rates
+
+Route `/more/import` · step 3: rates for the other currencies
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ImportRates.png" width="180" alt="Board ImportRates"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ImportRatesDark.png" width="180" alt="Board ImportRatesDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+### import-check
+
+Route `/more/import` · step 4: the check before the import
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/ImportCheck.png" width="180" alt="Board ImportCheck"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/ImportCheckDark.png" width="180" alt="Board ImportCheckDark"></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Not
+
+### not-found
+
+Route `*`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/NotFound.png" width="180" alt="Board NotFound"></td><td><em>Not captured by spec 49</em></td></tr>
+<tr><th>Dark</th><td><em>No picture of NotFoundDark</em></td><td><em>Not captured by spec 49</em></td></tr>
+</table>
+
+## Account
+
+### account-signed-out
+
+Route `/account` · signed out
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AccountSignedOut.png" width="180" alt="Board AccountSignedOut"></td><td><img src="app/account-signed-out.light.webp" width="180" alt="App, account-signed-out, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AccountSignedOutDark.png" width="180" alt="Board AccountSignedOutDark"></td><td><img src="app/account-signed-out.dark.webp" width="180" alt="App, account-signed-out, dark"></td></tr>
+</table>
+
+### account-show-code
+
+Route `/account` · signed out, Show a code: a device code waits for approval
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AccountShowCode.png" width="180" alt="Board AccountShowCode"></td><td><img src="app/account-show-code.light.webp" width="180" alt="App, account-show-code, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AccountShowCodeDark.png" width="180" alt="Board AccountShowCodeDark"></td><td><img src="app/account-show-code.dark.webp" width="180" alt="App, account-show-code, dark"></td></tr>
+</table>
+
+### account-recovery-code
+
+Route `/account` · signed in with the recovery code: the new code, shown once
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AccountRecoveryCode.png" width="180" alt="Board AccountRecoveryCode"></td><td><img src="app/account-recovery-code.light.webp" width="180" alt="App, account-recovery-code, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AccountRecoveryCodeDark.png" width="180" alt="Board AccountRecoveryCodeDark"></td><td><img src="app/account-recovery-code.dark.webp" width="180" alt="App, account-recovery-code, dark"></td></tr>
+</table>
+
+### account-signed-in
+
+Route `/account` · signed in, two passkeys
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AccountSignedIn.png" width="180" alt="Board AccountSignedIn"></td><td><img src="app/account-signed-in.light.webp" width="180" alt="App, account-signed-in, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AccountSignedInDark.png" width="180" alt="Board AccountSignedInDark"></td><td><img src="app/account-signed-in.dark.webp" width="180" alt="App, account-signed-in, dark"></td></tr>
+</table>
+
+### account-device-code
+
+Route `/account` · signed in, Show a code: a pairing code
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AccountDeviceCode.png" width="180" alt="Board AccountDeviceCode"></td><td><img src="app/account-device-code.light.webp" width="180" alt="App, account-device-code, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AccountDeviceCodeDark.png" width="180" alt="Board AccountDeviceCodeDark"></td><td><img src="app/account-device-code.dark.webp" width="180" alt="App, account-device-code, dark"></td></tr>
+</table>
+
+### account-scan
+
+Route `/account` · signed in, Scan a code
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AccountScan.png" width="180" alt="Board AccountScan"></td><td><img src="app/account-scan.light.webp" width="180" alt="App, account-scan, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AccountScanDark.png" width="180" alt="Board AccountScanDark"></td><td><img src="app/account-scan.dark.webp" width="180" alt="App, account-scan, dark"></td></tr>
+</table>
+
+### account-approve
+
+Route `/account` · signed in, a typed device code
+
+<table>
+<tr><th></th><th>Board</th><th>App</th></tr>
+<tr><th>Light</th><td><img src="../../design/boards/AccountApprove.png" width="180" alt="Board AccountApprove"></td><td><img src="app/account-approve.light.webp" width="180" alt="App, account-approve, light"></td></tr>
+<tr><th>Dark</th><td><img src="../../design/boards/AccountApproveDark.png" width="180" alt="Board AccountApproveDark"></td><td><img src="app/account-approve.dark.webp" width="180" alt="App, account-approve, dark"></td></tr>
+</table>
