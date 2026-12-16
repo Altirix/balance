@@ -157,11 +157,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items.dark": {
-      "max": 19,
+      "max": 16,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items.light": {
-      "max": 19,
+      "max": 16,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-more.dark": {
@@ -337,7 +337,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-payers-many.dark": {
-      "max": 17,
+      "max": 14,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-payers-many.light": {
