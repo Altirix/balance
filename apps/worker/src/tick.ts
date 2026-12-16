@@ -86,6 +86,11 @@ export interface TickDeps {
    * stored. A throw rolls the whole post back, like a crash at that point.
    */
   afterAppend?: (bill: DueBill) => void | Promise<void>;
+  /**
+   * Test hook: only the bills of this group are posted. Parallel end-to-end tests share one
+   * database, so each one ticks its own group.
+   */
+  onlyGroup?: string;
 }
 
 interface DueBill {
@@ -532,6 +537,7 @@ export async function runTick(deps: TickDeps, now: Date): Promise<TickReport> {
   for (;;) {
     const page = await dueBills(deps.db, bound, cursor, deps.batchSize);
     for (const bill of page) {
+      if (deps.onlyGroup !== undefined && bill.groupId !== deps.onlyGroup) continue;
       if (deps.shouldStop?.() === true) {
         report.stopped = true;
         return report;

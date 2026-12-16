@@ -155,7 +155,11 @@ async function main(): Promise<void> {
   // The worker has its own state loader, as in production, where it is another process.
   const loader = createFoldingStateLoader();
   const control = await startControlServer(
-    (now) => runTick({ db: pg as unknown as Database, loader, batchSize: 50, log: silentLog }, now),
+    (now, group) =>
+      runTick(
+        { db: pg as unknown as Database, loader, batchSize: 50, log: silentLog, onlyGroup: group },
+        now,
+      ),
     // Test-only: rates that the rate job of the worker would have stored (base EUR).
     (days) =>
       upsertSnapshots(

@@ -53,8 +53,8 @@ test('a EUR recurring bill in a GBP group posts at the rate of its run date, and
 
   // The provider has the rate of the run date. The tick posts the run once.
   await seedRates({ [today]: { GBP: '0.8600' } });
-  expect(await runWorkerTick(noon(today))).toMatchObject({ posted: 1, failures: [] });
-  expect(await runWorkerTick(noon(today))).toMatchObject({ posted: 0 });
+  expect(await runWorkerTick(noon(today), link.groupId)).toMatchObject({ posted: 1, failures: [] });
+  expect(await runWorkerTick(noon(today), link.groupId)).toMatchObject({ posted: 0 });
 
   // Phone B sees the expense in EUR with its base amount, marked as recurring, with a final rate.
   await syncByReload(b.page);

@@ -37,10 +37,11 @@ interface Fixtures {
   apiUrl: string;
   /**
    * Runs one tick of the recurring worker against the harness database, with `now` as the clock
-   * (an ISO time). The tick posts the runs that are due at that time. Test-only: the control
+   * (an ISO time), for the bills of one group: parallel specs share the database, so a tick of
+   * every group would post their bills too. The tick posts the runs that are due at that time. Test-only: the control
    * server exists only in the harness process, not in apps/api.
    */
-  runWorkerTick: (now: string) => Promise<TickResult>;
+  runWorkerTick: (now: string, groupId: string) => Promise<TickResult>;
   /**
    * Stores provider rates (base EUR) in the rate table of the API, by day: `{ '2026-12-04':
    * { GBP: '0.8571' } }`. The rates route serves them to the devices. Test-only, like the tick.
@@ -86,8 +87,9 @@ export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern
   runWorkerTick: async ({}, use) => {
     const control = required(ENV_CONTROL_URL);
-    await use(async (now) => {
-      const response = await fetch(`${control}/tick?now=${encodeURIComponent(now)}`, {
+    await use(async (now, groupId) => {
+      const query = new URLSearchParams({ now, group: groupId });
+      const response = await fetch(`${control}/tick?${query}`, {
         method: 'POST',
       });
       if (!response.ok) throw new Error(`worker tick failed with status ${response.status}`);
