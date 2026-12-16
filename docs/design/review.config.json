@@ -10,6 +10,11 @@
     "scale": 1,
     "highlight": "#ff2d7a"
   },
+  "drift": {
+    "cell": 6,
+    "threshold": 40,
+    "shift": 1
+  },
   "diff": {
     "cell": 6,
     "threshold": 40,

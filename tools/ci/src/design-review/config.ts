@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { REPO_ROOT } from '../config.js';
+import type { DriftCells } from '../design-drift.js';
 
 /** Settings of `pnpm design:review`, read from docs/design/review.config.json. */
 export interface ReviewConfig {
@@ -13,6 +14,8 @@ export interface ReviewConfig {
   /** Before pictures are kept here per base commit, so a second run skips the base build. */
   cacheDir: string;
   sheet: { panelWidth: number; scale: number; highlight: string };
+  /** Drift score of an app picture against its board (tools/ci/src/design-drift.ts). */
+  drift: DriftCells;
   /** Pixel comparison: cell size, channel difference that counts, merge distance, smallest area. */
   diff: { cell: number; threshold: number; merge: number; minCells: number };
   /** `pnpm design:docs`: the Board vs app page. */

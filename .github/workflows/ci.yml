@@ -291,7 +291,9 @@ jobs:
         env:
           CI: 'true'
           E2E_SKIP_BUILD: '1'
-          # On pull requests, specs/49-design-match.spec.ts also saves app-next-to-board pictures.
+          # Spec 49 scores both themes against the boards (docs/design/drift.json). On pull requests
+          # it also saves app-next-to-board pictures and the scores (scores.json).
+          DESIGN_THEMES: light,dark
           DESIGN_COMPARE_DIR: ${{ github.event_name == 'pull_request' && format('{0}/test-results/design-compare', github.workspace) || '' }}
 
       - name: Upload app and design side by side

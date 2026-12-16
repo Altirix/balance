@@ -17,6 +17,7 @@
     "design:review": "pnpm --filter @balance/tools-ci design-review",
     "design:docs": "pnpm --filter @balance/tools-ci design-review docs",
     "design:parts": "pnpm --filter @balance/tools-ci design-review parts",
+    "design:drift": "pnpm --filter @balance/tools-ci design-review drift",
     "lint:prune": "eslint . --prune-suppressions",
     "test:coverage": "vitest run --coverage",
     "knip": "knip",

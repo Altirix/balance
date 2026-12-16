@@ -1,10 +1,23 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import type { Browser, Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import { BOARDS_DIR, boardFile, type DesignScreen } from '@balance/tools-ci/design-map';
+import {
+  driftKey,
+  driftProblem,
+  driftScore,
+  loadDriftCells,
+  loadDriftList,
+} from '@balance/tools-ci/design-drift';
 
 /**
- * Pictures of each design screen, for spec 49. Off unless one of these is set:
+ * Pictures of each design screen, for spec 49.
+ *
+ * Every screen whose board has a picture is taken at the board's size and scored against it
+ * (tools/ci/src/design-drift.ts); a score over what docs/design/drift.json accepts fails softly.
+ * The scores are also written to `scores.json` in DESIGN_SHOTS_DIR or DESIGN_COMPARE_DIR.
+ *
+ * Pictures are saved only when one of these is set:
  *
  * - DESIGN_COMPARE_DIR: one picture per screen and theme, the app next to its board (CI sets it on
  *   pull requests and uploads them as `design-compare`).
@@ -74,22 +87,64 @@ async function compare(
   await sheet.close();
 }
 
+const DRIFT = loadDriftList();
+const CELLS = loadDriftCells();
+
+/** Scores taken in this run, `<id>.<theme>` → percent. */
+export const driftScores: Record<string, number> = {};
+
+let scorer: Page | undefined;
+
+/** A blank page of the test's browser that measures drift in its canvas. */
+async function scorePage(browser: Browser): Promise<Page> {
+  if (scorer === undefined || scorer.isClosed()) scorer = await browser.newPage();
+  return scorer;
+}
+
+/** The size of a PNG, from its header. */
+function pngSize(png: Buffer): { width: number; height: number } {
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+}
+
 /** Takes the screen as it is now in each theme asked for, then puts the page back to light. */
 export async function captureDesign(
   browser: Browser,
   page: Page,
   screen: DesignScreen,
 ): Promise<void> {
-  if (COMPARE_DIR === '' && SHOTS_DIR === '') return;
+  const viewport = page.viewportSize();
   for (const theme of THEMES) {
+    const boardPath = boardPicture(boardFor(screen, theme));
+    if (boardPath === undefined && COMPARE_DIR === '' && SHOTS_DIR === '') continue;
+    const board = boardPath === undefined ? undefined : readFileSync(boardPath);
+    // The board's own size, so the two line up cell for cell.
+    if (board !== undefined && viewport !== null) {
+      const size = pngSize(board);
+      if (size.width !== viewport.width || size.height !== viewport.height)
+        await page.setViewportSize(size);
+    }
     await page.emulateMedia({ colorScheme: theme });
     await settle(page);
     const shot = await page.screenshot({ animations: 'disabled' });
+    if (board !== undefined) {
+      const key = driftKey(screen.id, theme);
+      const score = await driftScore(await scorePage(browser), shot, board, CELLS);
+      driftScores[key] = score;
+      const problem = driftProblem(key, score, DRIFT);
+      expect.soft(problem, `drift of ${key}`).toBeUndefined();
+    }
     if (SHOTS_DIR !== '') {
       mkdirSync(SHOTS_DIR, { recursive: true });
       writeFileSync(join(SHOTS_DIR, `${screen.id}.${theme}.png`), shot);
     }
+    for (const dir of [SHOTS_DIR, COMPARE_DIR].filter((d) => d !== '')) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'scores.json'), `${JSON.stringify(driftScores, null, 2)}\n`);
+    }
     if (COMPARE_DIR !== '') await compare(browser, shot, screen, theme);
   }
   await page.emulateMedia({ colorScheme: 'light' });
+  const now = page.viewportSize();
+  if (viewport !== null && (now?.width !== viewport.width || now.height !== viewport.height))
+    await page.setViewportSize(viewport);
 }

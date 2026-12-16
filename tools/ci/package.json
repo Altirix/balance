@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./design-map": "./src/design-map.ts",
+    "./design-drift": "./src/design-drift.ts",
     "./chromium": "./src/chromium.ts",
     "./static-server": "./src/static-server.ts"
   },

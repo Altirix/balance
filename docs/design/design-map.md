@@ -5,7 +5,9 @@ The app's look comes from the design canvas "Balance redesign mockup". This fold
 | File           | What it holds                                                                                |
 | -------------- | -------------------------------------------------------------------------------------------- |
 | `screens.json` | Every route of the web app, paired with its boards, or listed under `gaps` with the board it needs. |
-| `boards/`      | A picture of each light phone board, exported from the canvas.                               |
+| `boards/`      | A picture of each board, exported from the canvas, in `<light\|dark>/<mobile\|desktop>/`.   |
+| `fixture.json` | The data every board and app picture shows: group, people, expenses, the frozen clock and the window sizes. |
+| `drift.json`   | Pairs whose app picture is known to differ from the board, each with how much and why.       |
 
 ## What the checks do
 
@@ -13,7 +15,8 @@ The app's look comes from the design canvas "Balance redesign mockup". This fold
 | --------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | Every route has a board or a listed gap             | `pnpm test` (`tools/ci/test/design-map.test.ts`) | A route is in neither list, a listed route is gone, or a board has no picture in `boards/`.  |
 | The app shows what each board shows                 | e2e spec `49-design-match.spec.ts`               | An element of a board is missing in the app, or an element marked `drift` now shows.         |
-| App and board side by side                          | e2e job on pull requests                         | Never. It uploads one picture per screen as the `design-compare` artifact, for review.       |
+| The app looks like its board                        | e2e spec `49-design-match.spec.ts`, light and dark | A pair drifts more than `drift.json` accepts (or than `default` when unlisted), or a listed pair drifts much less (lower its entry). |
+| App and board side by side                          | e2e job on pull requests                         | Never. It uploads one picture per screen and `scores.json` as the `design-compare` artifact, for review. |
 | The Board vs app page is current                    | `pnpm test` (`tools/ci/test/design-docs.test.ts`) | `docs/design/README.md` does not match `screens.json`, the boards and the app pictures, or the pictures are over their size budget. |
 
 ## Elements and drift
@@ -22,13 +25,33 @@ Each screen can list `elements`: what its board shows, found in the app by `role
 
 An element with a `drift` note is one the app does not match yet. The note says how the app differs. The e2e check reports it. When the app catches up, the check fails until the note is removed, so the list of differences stays true.
 
+## Same data on both sides
+
+Spec 49 seeds the app from `fixture.json`: the group, its people and expenses, and the members added later. Every device's clock is frozen at the fixture's time (server times on Activity read it too), and each picture is taken at its board's size. Boards are drawn with the same data, so where a pair differs, the layout differs.
+
+A new state that needs other data adds it to `fixture.json` and draws its board with it, rather than typing names or amounts into the spec.
+
+## Drift score
+
+Each app picture is scored against its board: the share of 6-pixel cells where a pixel has no close match within one pixel in the other picture (settings under `drift` in `review.config.json`). Anti-aliasing does not count; a move of two pixels or more does. Scores vary by about 0.2 between runs.
+
+`drift.json` holds the accepted drift per `<screen>.<theme>`: `max` and `why`. A pair passes up to `max` plus `tolerance`; an unlisted pair up to `default`. A listed pair more than `tighten` under its `max` fails too, so the list keeps up as the app catches up.
+
+```bash
+DESIGN_SHOTS_DIR=/tmp/shots DESIGN_THEMES=light,dark pnpm --filter @balance/e2e exec playwright test specs/49-design-match.spec.ts
+pnpm design:drift --shots /tmp/shots            # every score, worst first, and what fails
+pnpm design:drift --shots /tmp/shots --accept   # write failing scores into drift.json
+```
+
+`--accept` keeps reasons already written; new entries say they are not reviewed yet, and a reviewer replaces that with what differs. Fix the app, or (when the board's data is out of date) redraw the board from the fixture, before accepting.
+
 ## A screen with no board
 
 A new route, or a new state of a screen that the canvas does not show, needs its board first. Add the board to the canvas, export its picture to `boards/`, and pair it in `screens.json`. Until then the route stays under `gaps`, with the board it needs.
 
 ## Refresh a board picture
 
-Export the light phone board from the canvas at 390 by 902 pixels, and save it as `boards/<Board name>.png`.
+Export the board from the canvas at its own size (phone 390 by 900, desktop 1280 by 1080 or 900), and save it as `boards/<theme>/<mobile|desktop>/<Board name>.png`.
 
 ## Board vs app page
 
