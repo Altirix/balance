@@ -77,10 +77,6 @@
           "file": "apps/web/src/components/Card.tsx"
         },
         {
-          "name": "FieldRow",
-          "file": "apps/web/src/components/FieldRow.tsx"
-        },
-        {
           "name": "SwitchRow",
           "file": "apps/web/src/screens/expenses/fields.tsx"
         },
@@ -89,16 +85,7 @@
           "file": "apps/web/src/components/Card.tsx"
         }
       ],
-      "css": [
-        "split-line",
-        "open-row",
-        "link-row",
-        "pick-row",
-        "details-card",
-        "add-row",
-        "switch",
-        "stepper"
-      ],
+      "css": ["split-line", "open-row", "link-row", "pick-row", "add-row", "switch", "stepper"],
       "measure": [
         {
           "label": "Row",
@@ -183,7 +170,7 @@
         },
         {
           "name": "Segments",
-          "file": "apps/web/src/components/Card.tsx"
+          "file": "apps/web/src/components/Segments.tsx"
         },
         {
           "name": "PeriodControl",
@@ -314,29 +301,33 @@
       "id": "fields",
       "name": "Text field",
       "board": "PartFields",
-      "what": "Label above, a pill input, a muted hint under it, the error in red under the hint. Error also outlines the input red.",
+      "what": "Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. An error sits inside the row: the label turns red, an empty field shows its ask in red where the value goes, and a typed value that is wrong gets a red line under it, wrapping when long. The pill Field (label above a box) is being retired: screens move onto FieldRow.",
       "components": [
+        {
+          "name": "FieldRow",
+          "file": "apps/web/src/components/FieldRow.tsx"
+        },
         {
           "name": "Field",
           "file": "apps/web/src/components/Field.tsx"
         }
       ],
-      "css": ["field", "input", "fieldset"],
+      "css": ["details-card", "field", "input", "fieldset"],
       "measure": [
         {
-          "label": "Input",
-          "selector": "#part-fields .input",
-          "props": ["min-height", "padding", "border-radius", "border-width"]
+          "label": "Row",
+          "selector": "#part-fields .details-card__row",
+          "props": ["min-height", "padding"]
         },
         {
-          "label": "Label",
-          "selector": "#part-fields .field__label",
-          "props": ["font-size", "margin-bottom"]
+          "label": "Error line",
+          "selector": "#part-fields .details-card__error",
+          "props": ["font-size", "color"]
         },
         {
           "label": "Focus",
-          "selector": "#part-fields [data-focus]",
-          "props": ["outline-width", "outline-offset", "border-color"]
+          "selector": "#part-fields .details-card__row:has(:focus-visible)",
+          "props": ["box-shadow"]
         }
       ]
     },
@@ -344,15 +335,11 @@
       "id": "amounts",
       "name": "Amount field and amount hero",
       "board": "PartAmounts",
-      "what": "Money typed in: one size-40 mono amount for the hero of Add expense, Refund and Settle up; a pill money field in forms. The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.",
+      "what": "Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors inside the row as for text. The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.",
       "components": [
         {
           "name": "MoneyField",
           "file": "apps/web/src/screens/expenses/fields.tsx"
-        },
-        {
-          "name": "AmountField",
-          "file": "apps/web/src/screens/balances/shared.tsx"
         },
         {
           "name": "AmountHero",
@@ -361,24 +348,18 @@
         {
           "name": "Money",
           "file": "apps/web/src/components/AmountHero.tsx"
+        },
+        {
+          "name": "FieldRow",
+          "file": "apps/web/src/components/FieldRow.tsx"
         }
       ],
-      "css": ["money-field", "money-hero", "amount-field", "amount-hero", "amount-hero-text"],
+      "css": ["money-field", "money-hero", "amount-hero", "amount-hero-text"],
       "measure": [
         {
           "label": "Hero amount",
           "selector": "#part-amounts .amount-hero__amount",
           "props": ["font-size", "line-height"]
-        },
-        {
-          "label": "Money field",
-          "selector": "#part-amounts .money-field__input:not(.money-field__input--large)",
-          "props": ["min-height", "border-radius"]
-        },
-        {
-          "label": "Amount field",
-          "selector": "#part-amounts .amount-field",
-          "props": ["min-height", "border-radius"]
         }
       ],
       "variants": [
@@ -535,7 +516,7 @@
       "id": "footer",
       "name": "Sticky form footer",
       "board": "PartFooter",
-      "what": "The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted summary line, then the block button. A problem replaces the summary line.",
+      "what": "The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec).",
       "components": [],
       "css": ["form-actions"],
       "measure": [
@@ -858,6 +839,12 @@
       "class": "screen-bar",
       "part": "header",
       "followUp": "Text back link instead of the framed back button."
+    },
+    {
+      "file": "src/styles/balances.css",
+      "class": "amount-field",
+      "part": "amounts",
+      "followUp": "Pay and payment amount box (\"£ 16.00 edit\", AmountField): make it an Amount FieldRow in a card."
     }
   ]
 }
