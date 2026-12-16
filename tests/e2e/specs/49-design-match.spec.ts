@@ -682,10 +682,7 @@ const REACH: Record<string, Reach> = {
     // The delete steps back from the expense by itself: a goto before it lands is aborted.
     await expect(page.getByRole('button', { name: 'Delete expense' })).toHaveCount(0);
     await tab(page, 'Activity');
-    await page
-      .getByRole('link', { name: new RegExp(`^Open .*${title}`) })
-      .first()
-      .click();
+    await page.getByRole('link', { name: `View deleted ${title}` }).click();
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
   'landing-returning-closed': async (page) => {
