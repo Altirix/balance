@@ -4,7 +4,7 @@
  */
 .split-card {
   position: relative;
-  padding: var(--space-4) var(--space-4) var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -19,7 +19,7 @@
 /* A section's name above its rows: mono caps, muted. Controls such as "Preset ▾" sit at the right of its line. */
 .section-label {
   margin: 20px 0 var(--space-2);
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -33,7 +33,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: var(--space-3);
+  min-height: 24px;
+  margin: 20px 0 var(--space-2);
+  padding-right: var(--space-1);
 }
 
 .section-label__line > .section-label {
@@ -43,7 +45,7 @@
 /* In a card's section the grid gap spaces it from the card. */
 .card-section > .section-label,
 .card-section > .section-label__line {
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
 }
 
 /* The first row of a card has no line above it. */
@@ -73,7 +75,7 @@
 /* As much space above (to the card edge) as below (to the first row's line). */
 .split-card__methods {
   display: flex;
-  margin-bottom: var(--space-3);
+  margin: var(--space-2) 0 var(--space-3);
   padding: var(--space-1);
   border-radius: var(--radius-pill);
   background: var(--color-sunken);
@@ -361,7 +363,7 @@
 .link-row__value {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .link-row__chevron {
@@ -373,9 +375,9 @@
 
 /* One muted line under a card ("Or save one from a split: …"). */
 .card-hint {
-  margin: 0 4px;
+  margin: 0 var(--space-1);
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 /* "Add a member:" and its chips (boards AddExpenseAddPerson, AddExpenseAddMany). */
@@ -425,7 +427,7 @@
 }
 
 .pick-row:has(.pick-row__input:focus-visible) {
-  border-radius: 8px;
+  border-radius: var(--radius-cell);
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -435,7 +437,7 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   align-self: stretch;
   padding: var(--space-2) 0;
   border: 0;

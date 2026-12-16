@@ -379,17 +379,10 @@ a.app-brand:hover {
   flex: 1;
 }
 
-/* The round "+" at the end of a screen's bar (board Expenses: Add expense). */
-.screen-bar__add {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-touch);
-  height: var(--size-touch);
-  border-radius: var(--radius-pill);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+/* The one add action of a header (sweep 04): a framed round + (Expenses, Categories). */
+.header-add .icon {
+  width: 20px;
+  height: 20px;
 }
 
 .header-add[aria-disabled='true'] {
@@ -874,18 +867,18 @@ a.app-brand:hover {
 .empty-state__title {
   margin: var(--space-4) 0 0;
   font-family: var(--font-mono);
-  font-size: 1.125rem;
+  font-size: var(--text-title);
 }
 
 .empty-state__text {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  line-height: 1.45;
+  line-height: var(--leading-body);
 }
 
 .empty-state > .button {
-  margin-top: 18px;
+  margin-top: var(--space-5);
 }
 
 /* Nothing in a card or a sheet list: one muted line (sweep 03). */
@@ -894,11 +887,11 @@ a.app-brand:hover {
   padding: var(--space-1) 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  line-height: 1.45;
+  line-height: var(--leading-body);
 }
 
 .split-card > .empty-line:first-child {
-  padding-top: 10px;
+  padding-top: var(--space-3);
 }
 
 /* Screen shown when the app fails to draw. */

@@ -94,13 +94,8 @@
 /* One gap between the symbol and the digits, the same 0.3em the text amounts get from U+202F. */
 .money-hero .money-field {
   justify-content: center;
-  gap: var(--space-3);
-}
-
-.money-hero .money-field__prefix {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
+  gap: 0.3em;
+  font-size: var(--text-amount);
 }
 
 .money-hero .money-field__input {

@@ -773,54 +773,6 @@ a.expense-row:hover {
   height: 16px;
 }
 
-/* Nothing matches (boards ExpensesNoResults, ExpensesSearchMistakes). */
-.expense-empty {
-  margin: 56px var(--space-2) 0;
-  text-align: center;
-}
-
-.expense-empty__tile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-card);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-}
-
-.expense-empty__tile .icon {
-  width: 28px;
-  height: 28px;
-  stroke-width: 1.8;
-}
-
-.expense-empty__title {
-  margin: var(--space-4) 0 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-title);
-}
-
-.expense-empty__text {
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-body);
-}
-
-.expense-empty__clear {
-  margin-top: var(--space-5);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent-text);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* With the "Filter instead?" card above: one quiet line (board SearchBOver). */
 .expense-empty__line {
   margin: 40px var(--space-2) 0;
@@ -834,20 +786,9 @@ a.expense-row:hover {
   margin-top: var(--space-4);
 }
 
-/* Expense detail (board ExpenseDetail): title, big amount, a card of fields, SHARES. */
-.detail-title {
-  margin: var(--space-2) 0 var(--space-1);
-  font-family: var(--font-sans);
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
-.detail-amount {
-  margin: 0 0 var(--space-6);
-  font-size: var(--text-amount);
-  font-weight: 700;
-  line-height: var(--leading-tight);
-  font-variant-numeric: tabular-nums;
+/* Expense detail (board ExpenseDetail): the hero (title as its label), a card of fields, SHARES. */
+.expense-detail > .amount-hero-text {
+  margin: var(--space-2) 0 var(--space-6);
 }
 
 .detail-list {

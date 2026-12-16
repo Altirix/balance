@@ -93,13 +93,6 @@
 }
 
 .cat-page__hint,
-.cat-page__empty {
-  margin: 10px var(--space-2) 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-label);
-  line-height: var(--leading-body);
-}
-
 /* The head card of a category page: 48px tile, name in 17/600, the meta line. */
 .cat-page__head {
   display: flex;
@@ -117,27 +110,6 @@
   display: block;
   font-size: var(--text-title);
   font-weight: 600;
-}
-
-.cat-page__add {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  height: var(--size-touch);
-  margin: var(--space-3) 0 0;
-  border: 1px solid var(--color-accent-soft-border);
-  border-radius: var(--radius-row);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.cat-page__add .icon {
-  width: 16px;
-  height: 16px;
 }
 
 /* The budget sheets (boards CategoryBudget, CategoriesGroupBudget), on the filter-sheet frame. */
@@ -292,7 +264,7 @@
 /* The Category card (card-reuse sheet 17): the category line, then the sub-category typed in place. */
 /* No label above this card, so it keeps a card's full top padding. */
 .split-card.cat-editor__card {
-  padding-top: 14px;
+  padding-top: var(--space-4);
 }
 
 .cat-editor__card .split-line:first-child {
@@ -347,10 +319,6 @@
 
 .cat-choose__add {
   margin-top: var(--space-4);
-}
-
-.cat-editor .cat-page__eyebrow {
-  padding-top: var(--space-5);
 }
 
 .cat-editor__failed {

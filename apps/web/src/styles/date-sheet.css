@@ -35,7 +35,7 @@
 .date-sheet__note {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 .date-sheet__presets {
