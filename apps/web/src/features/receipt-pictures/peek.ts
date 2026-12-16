@@ -22,11 +22,11 @@ export interface PixelRect {
 }
 
 /** Context kept above and below the line, as a share of the line's height (at least). */
-export const PEEK_CONTEXT = 0.9;
+const PEEK_CONTEXT = 0.9;
 /** Least context above and below, as a share of the picture width (a short line on a tall strip). */
-export const PEEK_MIN_CONTEXT = 0.035;
+const PEEK_MIN_CONTEXT = 0.035;
 /** Room left and right of the line, as a share of the picture width. */
-export const PEEK_SIDE = 0.03;
+const PEEK_SIDE = 0.03;
 
 /**
  * The part of the picture a peek shows: the line's boxes (item, then coupon) with a little room

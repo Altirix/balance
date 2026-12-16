@@ -39,10 +39,10 @@ import { createUploadSlots } from '../security/upload-slots';
 export const SCAN_PATH = '/groups/:id/scan';
 
 /** Path of one scan job. */
-export const SCAN_JOB_PATH = '/groups/:id/scan/:jobId';
+const SCAN_JOB_PATH = '/groups/:id/scan/:jobId';
 
 /** Path of the public capability read. */
-export const SCAN_STATUS_PATH = '/scan/status';
+const SCAN_STATUS_PATH = '/scan/status';
 
 /** Options of `scanRoutes`. */
 export interface ScanRoutesOptions {

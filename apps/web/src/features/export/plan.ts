@@ -55,7 +55,7 @@ export function idsOf(event: ClientEvent): string[] {
 }
 
 /** One event with every ID replaced through `map`. */
-export function mapEvent(event: ClientEvent, map: IdMapping): ClientEvent {
+function mapEvent(event: ClientEvent, map: IdMapping): ClientEvent {
   return walk(event, (id) => map.get(id) ?? id) as ClientEvent;
 }
 

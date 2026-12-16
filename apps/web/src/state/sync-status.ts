@@ -30,7 +30,7 @@ const initialInputs = (): SyncInputs => ({
 export const syncInputs = createStore<SyncInputs>(initialInputs());
 
 /** Order: error, offline, syncing, pending, synced. */
-export function deriveStatus(i: SyncInputs): SyncStatus {
+function deriveStatus(i: SyncInputs): SyncStatus {
   if (i.error) return { kind: 'error' };
   if (!i.online) return { kind: 'offline', count: i.pending };
   if (i.syncing) return { kind: 'syncing' };

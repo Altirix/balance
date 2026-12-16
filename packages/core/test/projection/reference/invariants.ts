@@ -203,7 +203,7 @@ export function isOpenReceipt(split: Split): boolean {
 }
 
 /** I21: receipt rules without the assignment, and shares equal to the payer lines. */
-export function validateOpenReceipt(expense: ExpenseCreatedPayload): InvariantViolation[] {
+function validateOpenReceipt(expense: ExpenseCreatedPayload): InvariantViolation[] {
   if (expense.split.method !== 'item') return [];
   const { items, discount } = expense.split.inputs;
   const itemSum = total(items.map((i) => i.price));
@@ -231,7 +231,7 @@ export function validateOpenReceipt(expense: ExpenseCreatedPayload): InvariantVi
  * member by member, in any order. Only original amounts; base amounts come with the currency step.
  * Group membership (I06) is checked by the caller, and active periods never are (D14).
  */
-export function validateSharesMatchSplit(expense: ExpenseCreatedPayload): InvariantViolation[] {
+function validateSharesMatchSplit(expense: ExpenseCreatedPayload): InvariantViolation[] {
   let expected: { member_id: string; amount: number }[];
   try {
     expected = computeShares(expense.amount, expense.split, {

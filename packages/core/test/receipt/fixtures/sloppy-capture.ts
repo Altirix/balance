@@ -12,7 +12,7 @@ import { printedRows, TRUTH, type Truth, type TruthLine } from './uk-warehouse-p
  */
 
 /** Seeded numbers in [0, 1). */
-export function seeded(seed: number): () => number {
+function seeded(seed: number): () => number {
   let s = (seed * 2654435761) >>> 0 || 1;
   return () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
@@ -27,7 +27,7 @@ const pick = <T>(random: () => number, list: readonly T[]): T =>
 export type RepeatKind = 'none' | 'adjacent' | 'far';
 
 /** The totals block of a list of lines, as the till would print it. */
-export function totalsOf(lines: readonly TruthLine[]): Truth['totals'] {
+function totalsOf(lines: readonly TruthLine[]): Truth['totals'] {
   const rates: Record<string, number> = { A: 2000, Z: 0 };
   const net = new Map<string, number>([
     ['A', 0],
@@ -82,7 +82,7 @@ function relink(lines: TruthLine[]): TruthLine[] {
  * A variant of the receipt: as printed, with an item bought twice in a row, or with an item
  * bought again far below. Markers are dropped (they sit after fixed lines).
  */
-export function receiptVariant(kind: RepeatKind, random: () => number): Truth {
+function receiptVariant(kind: RepeatKind, random: () => number): Truth {
   const lines = TRUTH.lines.map((l) => ({ ...l }));
   if (kind !== 'none') {
     // Items with no coupon under them, so a copy does not split an item from its coupon.
@@ -111,7 +111,7 @@ export function receiptVariant(kind: RepeatKind, random: () => number): Truth {
 }
 
 /** One window of the printed rows: from row `from` (included) to row `to` (excluded). */
-export interface Window {
+interface Window {
   readonly from: number;
   readonly to: number;
 }

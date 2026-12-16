@@ -42,10 +42,10 @@ export class PushInstanceFullError extends Error {
 }
 
 /** Reject code for an outbox event that fails the client event schema before any push. */
-export const CLIENT_INVALID_CODE = 'CLIENT_INVALID';
+const CLIENT_INVALID_CODE = 'CLIENT_INVALID';
 
 /** Reject code for a single event that the server refuses with 400 `invalid_request`. */
-export const REQUEST_INVALID_CODE = 'INVALID_REQUEST';
+const REQUEST_INVALID_CODE = 'INVALID_REQUEST';
 
 /** Reject code for a single event that is too large for one push (413 `batch_too_large`). */
 export const EVENT_TOO_LARGE_CODE = 'EVENT_TOO_LARGE';
@@ -54,10 +54,10 @@ export const EVENT_TOO_LARGE_CODE = 'EVENT_TOO_LARGE';
 export const DATA_REJECTED_REJECT_CODE = 'DATA_REJECTED';
 
 /** Fixed reason kept with an event that is too large. Shown only as a hint; no event data. */
-export const EVENT_TOO_LARGE_REASON = 'The event is too large for the server';
+const EVENT_TOO_LARGE_REASON = 'The event is too large for the server';
 
 /** Fixed reason kept with an event that has a value the server cannot store. */
-export const DATA_REJECTED_REASON = 'A value in the event cannot be stored';
+const DATA_REJECTED_REASON = 'A value in the event cannot be stored';
 
 /** Summary of one push loop. */
 export interface PushSummary {

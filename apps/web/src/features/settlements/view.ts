@@ -22,7 +22,7 @@ export interface BalanceRow {
   isMe: boolean;
 }
 
-export interface LatestExpense {
+interface LatestExpense {
   title: string;
   /** Base minor units. */
   amount: number;
@@ -66,7 +66,7 @@ export function directionOf(amount: number): Direction {
 }
 
 /** Order transfers: the ones that involve the member first, each part keeps core order. */
-export function transfersMineFirst(transfers: readonly Transfer[], memberId: string): Transfer[] {
+function transfersMineFirst(transfers: readonly Transfer[], memberId: string): Transfer[] {
   const mine = transfers.filter((t) => t.from === memberId || t.to === memberId);
   const others = transfers.filter((t) => t.from !== memberId && t.to !== memberId);
   return [...mine, ...others];

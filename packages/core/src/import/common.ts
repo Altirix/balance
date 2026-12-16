@@ -23,12 +23,12 @@ import type { SplitwiseMember } from './splitwise';
  */
 
 /** Name key for matching: NFC, outer spaces removed, lower case. */
-export function normalName(name: string): string {
+function normalName(name: string): string {
   return name.normalize('NFC').trim().toLowerCase();
 }
 
 /** Cuts text to `max` code points. */
-export function cutText(text: string, max: number): string {
+function cutText(text: string, max: number): string {
   const points = Array.from(text);
   return points.length > max ? points.slice(0, max).join('') : text;
 }

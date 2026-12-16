@@ -28,7 +28,7 @@ type Data = Record<string, unknown>;
 
 const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
 export const date = (ctx: LineContext, iso: string) => formatShortDate(iso, ctx.today);
-export const who = (ctx: LineContext, id: string) => memberName(ctx.state, id);
+const who = (ctx: LineContext, id: string) => memberName(ctx.state, id);
 const change = a.diff.change;
 
 export function categoryName(ctx: LineContext, id: string): string {
@@ -55,7 +55,7 @@ function expenseAmountText(ctx: LineContext, e: ExpenseRecord['data']): string {
   return formatWithBase(e.amount, e.currency, e.base_amount, baseCurrencyOf(ctx, e.currency));
 }
 
-export function payersText(ctx: LineContext, e: ExpenseRecord['data']): string {
+function payersText(ctx: LineContext, e: ExpenseRecord['data']): string {
   if (e.payers.length === 1) return who(ctx, e.payers[0]?.member_id ?? '');
   return e.payers
     .map((p) => `${who(ctx, p.member_id)} ${formatAmount(p.amount, e.currency)}`)

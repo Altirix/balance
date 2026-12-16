@@ -11,7 +11,7 @@ import { Notice } from '../expenses/fields';
 export type ScanMode = 'device' | 'server';
 
 /** The guided camera entry. */
-export interface CameraEntry {
+interface CameraEntry {
   /** False when this browser cannot open the camera from a page. */
   available: boolean;
   /** Why the camera did not start last time, or null. */

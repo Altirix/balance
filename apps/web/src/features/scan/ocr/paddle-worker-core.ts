@@ -23,7 +23,7 @@ import type {
  */
 
 /** The part of ONNX Runtime Web that the worker uses. */
-export interface OrtTensorLike {
+interface OrtTensorLike {
   dispose(): void;
 }
 export interface OrtLike {

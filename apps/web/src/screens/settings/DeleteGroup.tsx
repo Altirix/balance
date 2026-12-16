@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 const s = t.groupDelete;
 
 /** Id of the settings section, for links such as "Delete group" from elsewhere. */
-export const DELETE_GROUP_ANCHOR = 'delete-group';
+const DELETE_GROUP_ANCHOR = 'delete-group';
 
 const ERRORS: Record<Exclude<DeleteOutcome, 'deleted'>, string> = {
   mismatch: s.errors.mismatch,

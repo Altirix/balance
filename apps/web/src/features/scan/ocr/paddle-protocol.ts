@@ -24,7 +24,7 @@ export interface PaddleSetup {
   readonly threads: number;
 }
 
-export interface PaddleReadRequest {
+interface PaddleReadRequest {
   readonly type: 'read';
   readonly id: number;
   /** The picture to read (PNG or any type the browser decodes). It stays in memory. */

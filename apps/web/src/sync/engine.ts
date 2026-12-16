@@ -31,7 +31,7 @@ import {
 } from './push';
 
 /** Why the last run failed. Null after a good run. */
-export type SyncProblem =
+type SyncProblem =
   'network' | 'server' | 'response' | 'gap' | 'mismatch' | 'quota' | 'instance_full';
 
 /** Public state of one engine, for the UI. */
@@ -78,7 +78,7 @@ export type RunResult =
  * What starts a run. Every trigger but `periodic`, `backoff` and `notice` starts the retry count
  * anew. `notice` is the live stream: a new head, or a stream that ended.
  */
-export type SyncTrigger =
+type SyncTrigger =
   | 'start'
   | 'outbox'
   | 'online'

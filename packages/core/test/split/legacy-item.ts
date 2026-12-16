@@ -8,13 +8,7 @@ import { allocate, compareMemberIds } from '../../src/money/allocate';
 import { MONEY_MAX_ABS } from '../../src/money/limits';
 import { SplitError, type SplitErrorCode } from '../../src/split/errors';
 import { SPLIT_ITEM_WEIGHT_MAX } from '../../src/split/limits';
-import type {
-  ResolvedSplitContext,
-  ShareLine,
-  SplitContext,
-  SplitHandler,
-  SplitInputsOf,
-} from '../../src/split/types';
+import type { ResolvedSplitContext, SplitContext, SplitInputsOf } from '../../src/split/types';
 import {
   assertMembers,
   assertMinorAmount,
@@ -26,7 +20,7 @@ import {
 export type ItemSplitInputs = SplitInputsOf<'item'>;
 
 /** Amounts of one receipt part, in minor units. Discount is 0 or negative. */
-export interface ItemAmounts {
+interface ItemAmounts {
   /** Sum of item portions. */
   readonly items: number;
   /** Part of the receipt discount, 0 or negative. */
@@ -53,7 +47,7 @@ export type ItemAssignmentIssue =
   'ITEM_UNASSIGNED' | 'ITEM_WEIGHT_SUM_ZERO' | 'ITEM_SUBTOTAL_NEGATIVE';
 
 /** What one member owes on an item split, part by part (section 3.3 table). */
-export interface ItemMemberBreakdown extends ItemAmounts {
+interface ItemMemberBreakdown extends ItemAmounts {
   readonly member_id: MemberId;
 }
 
@@ -135,7 +129,7 @@ function assertSumInRange(sum: bigint, what: string): void {
 }
 
 /** Assignee entries of an item split: the sum of `assignees.length` over all lines (M5 review, U1). */
-export function receiptAssigneeEntries(inputs: Pick<ItemSplitInputs, 'items'>): number {
+function receiptAssigneeEntries(inputs: Pick<ItemSplitInputs, 'items'>): number {
   let entries = 0;
   for (const item of inputs.items) entries += item.assignees.length;
   return entries;
@@ -146,7 +140,7 @@ export function receiptAssigneeEntries(inputs: Pick<ItemSplitInputs, 'items'>): 
  * assignee entries (M5 security review, U1). The cost of a breakdown follows this number, so
  * the check runs first, before any allocation.
  */
-export function assertReceiptSize(inputs: Pick<ItemSplitInputs, 'items'>): void {
+function assertReceiptSize(inputs: Pick<ItemSplitInputs, 'items'>): void {
   const entries = receiptAssigneeEntries(inputs);
   if (entries > MAX_RECEIPT_ASSIGNEE_ENTRIES) {
     throw new SplitError(
@@ -318,17 +312,6 @@ function assertSavable(total: number, inputs: ItemSplitInputs, b: Breakdown): vo
 }
 
 /**
- * Item split (section 3, D21). Each line: allocate(price, assignees, weights). Then discount,
- * tax (when not included), service, and tip each: allocate(amount, members, item subtotals s(m)).
- * Ties go to the lowest member ID (D10, G5). Returns one line for each assignee.
- */
-export const itemShares: SplitHandler<'item'> = (total, inputs, context) => {
-  const b = breakdown(inputs, context);
-  assertSavable(total, inputs, b);
-  return b.members.map((m): ShareLine => ({ member_id: m.member_id, amount: m.total }));
-};
-
-/**
  * Live per-member breakdown for the item assignment screen ("Each member owes").
  * Lines without an assignee are reported in `unassignedItemIds`, not thrown, and their part of
  * the receipt is in `unassigned`. Always: sum(members.total) + unassigned.total == receipt.total.
@@ -371,59 +354,4 @@ export function itemSplitPreview(
  */
 export function itemAssignmentIssue(inputs: ItemSplitInputs): ItemAssignmentIssue | null {
   return assignmentIssueOf(breakdown(inputs, null));
-}
-
-/**
- * Checks the receipt rules of an open receipt (I21): the rules of section 3 that do not depend on
- * the assignment. Returns the SplitError code, or null when they hold.
- */
-export function openReceiptError(total: number, inputs: ItemSplitInputs): SplitErrorCode | null {
-  try {
-    assertReceiptRules(total, inputs, breakdown(inputs, null));
-    return null;
-  } catch (error) {
-    if (!(error instanceof SplitError)) throw error;
-    return error.code;
-  }
-}
-
-/**
- * What the fold needs of one item split at one total, from one breakdown (M5 security review,
- * U1). Each field equals what the separate functions give for the same inputs and total:
- * - `issue`: `itemAssignmentIssue(inputs)`. Not null for an open receipt (I21).
- * - `receiptError`: the error of the receipt rules that do not depend on the assignment
- *   (`openReceiptError` gives its code), or null.
- * - `members`: when `issue` and `receiptError` are both null, what `itemShares(total, ...)` gives,
- *   in member ID order. Else null.
- */
-export interface ItemSplitFacts {
-  readonly issue: ItemAssignmentIssue | null;
-  readonly receiptError: SplitError | null;
-  readonly members: ShareLine[] | null;
-}
-
-/**
- * One breakdown of an item split at `total`, for the fold (M5 review, U1). The breakdown checks the
- * assignees against `context` like `computeShares` does, so a malformed split throws the same
- * SplitError as `computeShares(total, split, context)`.
- */
-export function itemSplitFacts(
-  total: number,
-  inputs: ItemSplitInputs,
-  context: SplitContext,
-): ItemSplitFacts {
-  const b = breakdown(inputs, resolveContext(context));
-  const issue = assignmentIssueOf(b);
-  let receiptError: SplitError | null = null;
-  try {
-    assertReceiptRules(total, inputs, b);
-  } catch (error) {
-    if (!(error instanceof SplitError)) throw error;
-    receiptError = error;
-  }
-  const members =
-    issue === null && receiptError === null
-      ? b.members.map((m): ShareLine => ({ member_id: m.member_id, amount: m.total }))
-      : null;
-  return { issue, receiptError, members };
 }

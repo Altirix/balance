@@ -14,7 +14,7 @@ export function balanceJson(state: ProjectionState): string {
 }
 
 /** Body of a base-currency settlement: `from` pays `to` the amount. */
-export function settlementBody(from: string, to: string, amount: number): EventBody {
+function settlementBody(from: string, to: string, amount: number): EventBody {
   return eventOf('settlement.created', 'settlement', {
     from_member_id: from,
     to_member_id: to,

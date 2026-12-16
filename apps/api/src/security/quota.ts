@@ -12,7 +12,7 @@ import { errorBody } from '../http/errors';
 export type GroupQuota = LimitsConfig['quota'];
 
 // Error codes of the 413 answers. They are in packages/schema, because the web client reads them.
-export { BATCH_TOO_LARGE_CODE, QUOTA_EXCEEDED_CODE };
+export { BATCH_TOO_LARGE_CODE };
 
 /**
  * Storage accounting (F18). The counter is an estimate of the Postgres disk use of one event, row
@@ -26,14 +26,12 @@ export { BATCH_TOO_LARGE_CODE, QUOTA_EXCEEDED_CODE };
  * `@balance/schema` (`EVENT_ROW_OVERHEAD_BYTES`, `PAYLOAD_STORAGE_RATIO`), because the web import
  * wizard predicts the same count.
  */
-export { EVENT_ROW_OVERHEAD_BYTES, PAYLOAD_STORAGE_RATIO };
-
 /** Which limit a refused request hit. */
 export type QuotaKind =
   'batch_bytes' | 'events' | 'members' | 'storage_bytes' | 'attachments' | 'attachment_bytes';
 
 /** Fixed client-facing text of each refusal. No request data is put in it. */
-export const QUOTA_MESSAGES: Record<QuotaKind, string> = {
+const QUOTA_MESSAGES: Record<QuotaKind, string> = {
   batch_bytes: 'This request is too large. Send fewer events at a time.',
   events: 'This group has reached its event limit.',
   members: 'This group has reached its member limit.',

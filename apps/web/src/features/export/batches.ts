@@ -13,7 +13,7 @@ function targetOf(event: BatchFields): string | null {
 }
 
 /** IDs of the batches that have an `import.committed` in the list. */
-export function committedBatchIds(events: readonly BatchFields[]): ReadonlySet<string> {
+function committedBatchIds(events: readonly BatchFields[]): ReadonlySet<string> {
   return new Set(events.filter((e) => e.type === 'import.committed').map((e) => e.entity_id));
 }
 

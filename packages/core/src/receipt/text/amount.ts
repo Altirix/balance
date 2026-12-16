@@ -94,7 +94,7 @@ function isCodeWord(word: string): boolean {
  * A word that is only a currency mark: a symbol, a code, or letters and `$` (`US$`). Returns
  * the code it names (or null for an unnamed symbol), or undefined when the word is no mark.
  */
-export function currencyWord(word: string): string | null | undefined {
+function currencyWord(word: string): string | null | undefined {
   if (SYMBOLS.has(word)) return SYMBOL_CODES[word] ?? null;
   if (isCodeWord(word)) return word;
   if (word.length >= 2 && word.length <= 4 && word.endsWith('$')) {
@@ -105,7 +105,7 @@ export function currencyWord(word: string): string | null | undefined {
 }
 
 /** A single upper case letter, `*`, `**`, or `#`: a tax or offer flag after a price. */
-export function isFlagWord(word: string): boolean {
+function isFlagWord(word: string): boolean {
   if (word.length === 1) return isUpper(word) || word === '*' || word === '#';
   return word === '**';
 }

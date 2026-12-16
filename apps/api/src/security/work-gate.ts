@@ -1,7 +1,7 @@
 import type { WorkSlots } from '../config';
 
 /** A place in the gate. Wait for `ready`, do the work, then call `release` once. */
-export interface WorkSlot {
+interface WorkSlot {
   /** Resolves when the work may run. */
   ready: Promise<void>;
   /** Frees the place. Call once, also when the work failed or never started. */

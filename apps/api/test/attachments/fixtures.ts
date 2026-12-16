@@ -38,14 +38,14 @@ function riff(...chunks: Uint8Array[]): Uint8Array {
 }
 
 /** A lossy chunk (`VP8 `) with the frame header that carries the size. */
-export function vp8Chunk(width: number, height: number, filler = 20): Uint8Array {
+function vp8Chunk(width: number, height: number, filler = 20): Uint8Array {
   const payload = new Uint8Array(10 + filler).fill(7);
   payload.set([0x10, 0x02, 0x00, 0x9d, 0x01, 0x2a, ...u16le(width), ...u16le(height)]);
   return chunk('VP8 ', payload);
 }
 
 /** A lossless chunk (`VP8L`) with the signature and the packed size. */
-export function vp8lChunk(width: number, height: number): Uint8Array {
+function vp8lChunk(width: number, height: number): Uint8Array {
   const bits = ((width - 1) & 0x3fff) | (((height - 1) & 0x3fff) << 14);
   return chunk('VP8L', new Uint8Array([0x2f, ...u32le(bits >>> 0), 1, 2, 3, 4]));
 }

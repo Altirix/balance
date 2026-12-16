@@ -308,7 +308,7 @@ The thresholds are a floor just under today's coverage. When coverage goes up, r
 | `sonarjs/cognitive-complexity` | `src` | 15 a function |
 | `max-lines-per-function` | `src` | 120 lines, with no blank and comment lines |
 | `max-depth` | `src` | 4 nested blocks |
-| `vitest/expect-expect` | `test` | Each test asserts. Helpers named `expect*`, `assert*` or `push*` count. |
+| `vitest/expect-expect` | `test` | Each test asserts. Helpers named `expect*`, `assert*`, `push*`, `check` and `importAndCheck` count. |
 | `vitest/no-conditional-expect` | `test` | No assertion behind an `if` or in a `catch`. Use `expect(...).rejects` or `toThrow`. |
 | `vitest/no-disabled-tests`, `vitest/no-focused-tests` | `test` | No `skip` or `only`. |
 
@@ -338,6 +338,18 @@ STRYKER_SHARD=split-balance pnpm mutation
 ```
 
 The report is `reports/mutation/<shard>.html`. A shard fails under a score of 75%. Error message texts are not changed, because no test reads them word for word.
+
+Some mutants change nothing a caller can see, for example a fast path that gives the same answer as the slow one. Do not write a test for those. Mark the line and give the reason, so the next person does not chase it:
+
+```ts
+// Stryker disable next-line ConditionalExpression: the slow path gives the same result
+```
+
+To check a few files quickly, run Stryker on those files only, with a throwaway incremental file:
+
+```bash
+STRYKER_SHARD=split-balance pnpm mutation --mutate packages/core/src/money/money.ts --incrementalFile /tmp/stryker.json
+```
 
 ### 10.5 Flaky tests
 

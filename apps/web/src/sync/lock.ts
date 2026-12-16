@@ -11,10 +11,10 @@ export class LockLostError extends Error {
 }
 
 /** Work done under the lock. Call `renew` before each slow step (network call). */
-export type LockedWork<T> = (renew: () => Promise<void>) => Promise<T>;
+type LockedWork<T> = (renew: () => Promise<void>) => Promise<T>;
 
 /** Outcome of a lock attempt: the work ran, or another holder had the lock. */
-export type LockOutcome<T> = { acquired: true; value: T } | { acquired: false };
+type LockOutcome<T> = { acquired: true; value: T } | { acquired: false };
 
 /** Mutual exclusion for the sync of one group across tabs and engine instances. */
 export interface GroupLock {

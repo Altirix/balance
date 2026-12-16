@@ -166,7 +166,7 @@ export function billPayload(g: TestGroup, f: BillFields = {}): Record<string, un
 }
 
 /** Category of every test bill. */
-export const CATEGORY = newId();
+const CATEGORY = newId();
 
 /** Pushes member events like a client and fails the test when the push is rejected. */
 export async function push(

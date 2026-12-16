@@ -19,7 +19,7 @@ import type {
  * Envelope fields the projection reads, with server fields resolved.
  * `seq` is null for a pending client event that the server has not confirmed.
  */
-export interface AppliedEnvelope {
+interface AppliedEnvelope {
   readonly id: string;
   readonly group_id: string;
   readonly entity_id: string;
@@ -55,7 +55,7 @@ export interface RecordMeta {
 }
 
 /** Group settings. Base currency never changes (O7). */
-export interface GroupRecord extends RecordMeta {
+interface GroupRecord extends RecordMeta {
   readonly data: GroupCreatedPayload;
 }
 
@@ -152,7 +152,7 @@ export interface RecordByType {
 export type EntityRecord = RecordByType[EntityType];
 
 /** One version of an entity, kept so that rollback and history can read it. */
-export interface Revision {
+interface Revision {
   /** Type of the event that made this version. */
   readonly eventType: EventType;
   /** False when another entity's event made it (a `batch.rolled_back`). Not a rollback target. */
@@ -162,7 +162,7 @@ export interface Revision {
 }
 
 /** An applied event with the conflict flag, for the conflict notice (D07). */
-export interface ConflictNotice {
+interface ConflictNotice {
   readonly eventId: string;
   readonly seq: number | null;
   readonly entityType: EntityType;

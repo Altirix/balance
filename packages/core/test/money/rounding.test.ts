@@ -27,7 +27,7 @@ describe('divRound examples', () => {
   });
 
   it('rejects a zero denominator', () => {
-    expect(() => divRound(1n, 0n, 'floor')).toThrow(RangeError);
+    expect(() => divRound(1n, 0n, 'floor')).toThrow(/divRound: denominator is 0/);
   });
 });
 

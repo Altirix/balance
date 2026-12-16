@@ -104,7 +104,7 @@ export function startSession(readings: Readings, current: CompareSide): CompareS
 }
 
 /** True when the member has dealt with this mark. */
-export function isResolved(session: CompareSession, id: string): boolean {
+function isResolved(session: CompareSession, id: string): boolean {
   return id in session.choices.rows || session.settled.includes(id);
 }
 
@@ -115,11 +115,6 @@ export function unresolvedIds(session: CompareSession): string[] {
     .map((r) => r.id);
   if (session.result.totals.differs && !session.settled.includes(TOTALS_ID)) ids.push(TOTALS_ID);
   return ids;
-}
-
-/** Lines that still differ between the readers and are not dealt with. */
-export function unresolvedLines(session: CompareSession): number {
-  return unresolvedIds(session).filter((id) => id !== TOTALS_ID).length;
 }
 
 /** The merged draft of the choices, or null when no valid draft comes out (no line left). */

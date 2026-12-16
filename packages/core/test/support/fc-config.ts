@@ -11,7 +11,7 @@ function intFromEnv(name: string): number | undefined {
 }
 
 /** Default number of runs for each property. Override with FC_NUM_RUNS. */
-export const DEFAULT_NUM_RUNS = 200;
+const DEFAULT_NUM_RUNS = 200;
 
 /**
  * Shared fast-check run settings. Pass to `fc.assert(property, fcParams())`.

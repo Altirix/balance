@@ -8,7 +8,7 @@ export interface SseFrame {
 }
 
 /** Thrown when no block arrives in time. */
-export class SseTimeout extends Error {
+class SseTimeout extends Error {
   constructor() {
     super('No stream block in time');
     this.name = 'SseTimeout';

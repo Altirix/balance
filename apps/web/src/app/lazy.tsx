@@ -13,12 +13,12 @@ import { t } from '../i18n';
 export const LOADING_DELAY_MS = 150;
 
 /** A screen chunk could not be fetched or parsed (offline without a cached copy, bad deploy). */
-export class ChunkLoadError extends Error {
+class ChunkLoadError extends Error {
   override name = 'ChunkLoadError';
 }
 
 /** Loading placeholder. The status region is always there; its text appears after a short delay. */
-export function LoadingFallback() {
+function LoadingFallback() {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const id = window.setTimeout(() => setVisible(true), LOADING_DELAY_MS);
@@ -55,7 +55,7 @@ interface BoundaryState {
  * Shared boundary for lazy screens. A failed chunk load shows a plain message with a retry.
  * Any other error is thrown again so the route error screen handles it as before.
  */
-export class LazyBoundary extends Component<BoundaryProps, BoundaryState> {
+class LazyBoundary extends Component<BoundaryProps, BoundaryState> {
   override state: BoundaryState = { error: null };
 
   static getDerivedStateFromError(error: Error): BoundaryState {

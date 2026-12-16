@@ -59,6 +59,11 @@ describe('money()', () => {
     expect(moneyFromBigInt(-5n, 'JPY')).toEqual({ amount: -5, currency: 'JPY' });
     expect(codeOf(() => moneyFromBigInt(10n ** 30n, 'JPY'))).toBe('MONEY_OUT_OF_RANGE');
     expect(codeOf(() => moneyFromBigInt(-(10n ** 30n), 'JPY'))).toBe('MONEY_OUT_OF_RANGE');
+    expect(moneyFromBigInt(BigInt(MONEY_MAX_ABS), 'JPY').amount).toBe(MONEY_MAX_ABS);
+    expect(moneyFromBigInt(-BigInt(MONEY_MAX_ABS), 'JPY').amount).toBe(-MONEY_MAX_ABS);
+    expect(codeOf(() => moneyFromBigInt(-BigInt(MONEY_MAX_ABS) - 1n, 'JPY'))).toBe(
+      'MONEY_OUT_OF_RANGE',
+    );
   });
 });
 
@@ -162,5 +167,23 @@ describe('sum()', () => {
         }
       }),
     );
+  });
+});
+
+describe('operands are checked, not only results', () => {
+  // A half unit is not money, though two of them add up to a valid 1.
+  const half = { amount: 0.5, currency: 'GBP' } as Money;
+  const one = money(1, 'GBP');
+
+  it('add, subtract and compare refuse an amount that is not a whole minor unit', () => {
+    expect(codeOf(() => add(half, half))).toBe(codeOf(() => money(0.5, 'GBP')));
+    expect(codeOf(() => subtract(half, half))).toBe(codeOf(() => money(0.5, 'GBP')));
+    expect(codeOf(() => compare(one, half))).toBe(codeOf(() => money(0.5, 'GBP')));
+    expect(codeOf(() => compare(half, one))).toBe(codeOf(() => money(0.5, 'GBP')));
+  });
+
+  it('sum refuses a bad currency for an empty list, and a bad item', () => {
+    expect(codeOf(() => sum([], 'gbp'))).toBe(codeOf(() => money(0, 'gbp')));
+    expect(codeOf(() => sum([half, half], 'GBP'))).toBe(codeOf(() => money(0.5, 'GBP')));
   });
 });

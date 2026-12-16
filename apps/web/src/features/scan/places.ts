@@ -25,13 +25,6 @@ export interface ScanPlaces {
   totalsEnd: PagePoint | null;
 }
 
-export const noPlaces: ScanPlaces = { items: [], placements: [], totalsEnd: null };
-
-/** True when at least one item has a position. */
-export function hasPositions(places: ScanPlaces | null | undefined): boolean {
-  return places != null && places.items.some((p) => p !== null);
-}
-
 /** One photo that the plain path joined: its 0-based place in the list and its sized page. */
 export interface JoinedPhoto {
   photo: number;

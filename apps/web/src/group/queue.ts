@@ -6,7 +6,7 @@ import { saveEvent } from '../features/expenses/save';
 import { loadState } from './local';
 
 /** The event does not fit the group state, so it was not queued. */
-export class EventRejectedError extends Error {}
+class EventRejectedError extends Error {}
 
 /** Who writes an event: this device and the member it is. */
 export interface Who {

@@ -98,7 +98,7 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
 }
 
 /** `full` or `partial` when linked refunds gave money back for the expense, else null. */
-export function refundedKind(state: ProjectionState, id: string): 'full' | 'partial' | null {
+function refundedKind(state: ProjectionState, id: string): 'full' | 'partial' | null {
   const kind = refundStatus(state, id)?.kind;
   return kind === 'full' || kind === 'partial' ? kind : null;
 }

@@ -77,18 +77,18 @@ export const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
-export const APP_ENVS = ['development', 'production'] as const;
+const APP_ENVS = ['development', 'production'] as const;
 /** Run mode type. */
-export type AppEnv = (typeof APP_ENVS)[number];
+type AppEnv = (typeof APP_ENVS)[number];
 
 /** Most proxy hops the API accepts. A larger value is almost surely a typing mistake. */
-export const MAX_TRUSTED_PROXY_HOPS = 5;
+const MAX_TRUSTED_PROXY_HOPS = 5;
 
 /** Default of `API_REQUEST_TIMEOUT_SECONDS` and `API_HEADERS_TIMEOUT_SECONDS`. */
-export const DEFAULT_REQUEST_TIMEOUT_SECONDS = 30;
+const DEFAULT_REQUEST_TIMEOUT_SECONDS = 30;
 
 /** Largest request or headers timeout in seconds. */
-export const MAX_REQUEST_TIMEOUT_SECONDS = 600;
+const MAX_REQUEST_TIMEOUT_SECONDS = 600;
 
 /** Prefix of every placeholder password in config/*.env.example (F10). */
 export const PLACEHOLDER_PASSWORD_PREFIX = 'change-me';
@@ -153,7 +153,7 @@ function parseUrl(raw: string, protocols: string[]): boolean {
 }
 
 /** True for `localhost`, `::1`, and any `127.x.x.x` address. */
-export function isLoopbackHost(host: string): boolean {
+function isLoopbackHost(host: string): boolean {
   const h = host
     .trim()
     .toLowerCase()
@@ -398,70 +398,70 @@ const Slots = z.strictObject({ running: positiveInt, queued: z.number().int().mi
  * Defaults of the keys added after the first limits file (F5, F6). They are optional in the file,
  * so an older file keeps working. They match config/limits.json, which a test keeps in step.
  */
-export const DEFAULT_GROUP_CREATE_GLOBAL = { max: 600, windowSeconds: 3600 } as const;
+const DEFAULT_GROUP_CREATE_GLOBAL = { max: 600, windowSeconds: 3600 } as const;
 /**
  * Defaults of the PIN attempt budgets. Optional in the file. Only wrong PINs use them:
  * a right PIN gives its token back. They match config/limits.json, which a test keeps in step.
  */
-export const DEFAULT_PIN_ATTEMPT_PER_GROUP = { max: 10, windowSeconds: 900 } as const;
+const DEFAULT_PIN_ATTEMPT_PER_GROUP = { max: 10, windowSeconds: 900 } as const;
 /** Default of `rate.pinAttemptPerIp`. */
-export const DEFAULT_PIN_ATTEMPT_PER_IP = { max: 20, windowSeconds: 900 } as const;
+const DEFAULT_PIN_ATTEMPT_PER_IP = { max: 20, windowSeconds: 900 } as const;
 /**
  * Defaults of the PIN check budgets (PIN review, R1). Optional in the file. Every request that runs
  * scrypt uses one token, right PIN or wrong, and nothing gives it back. They bound the slow hash
  * work that one IP or one group can cause.
  */
-export const DEFAULT_PIN_CHECK_PER_GROUP = { max: 60, windowSeconds: 900 } as const;
+const DEFAULT_PIN_CHECK_PER_GROUP = { max: 60, windowSeconds: 900 } as const;
 /** Default of `rate.pinCheckPerIp`. */
-export const DEFAULT_PIN_CHECK_PER_IP = { max: 30, windowSeconds: 900 } as const;
+const DEFAULT_PIN_CHECK_PER_IP = { max: 30, windowSeconds: 900 } as const;
 /**
  * Default of `rate.pinHashSlots`: scrypt runs at once (32 MiB each), and requests that may wait
  * for a slot. A request over both gets 429 before any hash runs.
  */
-export const DEFAULT_PIN_HASH_SLOTS = { running: 2, queued: 16 } as const;
+const DEFAULT_PIN_HASH_SLOTS = { running: 2, queued: 16 } as const;
 /**
  * Default of `rate.ratesPerIp`: reads of the public rate table for each client IP. A
  * client reads it about once a session, and the answer is cacheable, so the budget is small.
  */
-export const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
+const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
 /** Default of `quota.maxPinGrantsPerGroup`: devices that hold a PIN grant in one group. */
-export const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
+const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
 /** Default of `quota.maxInstanceGroups`. */
-export const DEFAULT_MAX_INSTANCE_GROUPS = 100_000;
+const DEFAULT_MAX_INSTANCE_GROUPS = 100_000;
 /** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted event bytes. */
-export const DEFAULT_MAX_INSTANCE_STORAGE_BYTES = 10_737_418_240;
+const DEFAULT_MAX_INSTANCE_STORAGE_BYTES = 10_737_418_240;
 /**
  * Defaults of the attachment upload budgets. Optional in the file. Uploads have their own
  * buckets, so a burst of photos cannot use the push budget and lock out sync (F3). They match
  * config/limits.json, which a test keeps in step.
  */
-export const DEFAULT_UPLOAD_PER_GROUP = { max: 30, windowSeconds: 60 } as const;
+const DEFAULT_UPLOAD_PER_GROUP = { max: 30, windowSeconds: 60 } as const;
 /** Default of `rate.uploadPerIp`. */
-export const DEFAULT_UPLOAD_PER_IP = { max: 60, windowSeconds: 60 } as const;
+const DEFAULT_UPLOAD_PER_IP = { max: 60, windowSeconds: 60 } as const;
 /** Default of `quota.maxAttachmentsPerGroup`: files in one group. */
-export const DEFAULT_MAX_ATTACHMENTS_PER_GROUP = 500;
+const DEFAULT_MAX_ATTACHMENTS_PER_GROUP = 500;
 /** Default of `quota.maxAttachmentBytesPerGroup`: 50 MiB of attachment files in one group. */
-export const DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP = 52_428_800;
+const DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP = 52_428_800;
 /**
  * Defaults of the group delete budgets. Optional in the file. A delete is rare and heavy
  * (it removes every row and file of a group), so the budgets are small and have buckets of their
  * own. A wrong confirmation name uses a token too.
  */
-export const DEFAULT_GROUP_DELETE_PER_GROUP = { max: 5, windowSeconds: 3600 } as const;
+const DEFAULT_GROUP_DELETE_PER_GROUP = { max: 5, windowSeconds: 3600 } as const;
 /** Default of `rate.groupDeletePerIp`. */
-export const DEFAULT_GROUP_DELETE_PER_IP = { max: 10, windowSeconds: 3600 } as const;
+const DEFAULT_GROUP_DELETE_PER_IP = { max: 10, windowSeconds: 3600 } as const;
 /**
  * Defaults of the batch commit budgets (M4 security review, T1), in work units: one staged
  * event, or `BATCH_COMMIT_UNIT_BYTES` counted bytes of staged events, whichever is more. Optional
  * in the file. Two of the largest imports fit in one hour for each group. They have buckets of
  * their own, so imports never use the push budget.
  */
-export const DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP = {
+const DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP = {
   max: 2 * MAX_IMPORT_BATCH_EVENTS,
   windowSeconds: 3600,
 } as const;
 /** Default of `rate.batchCommitEventsPerIp`. */
-export const DEFAULT_BATCH_COMMIT_EVENTS_PER_IP = {
+const DEFAULT_BATCH_COMMIT_EVENTS_PER_IP = {
   max: 4 * MAX_IMPORT_BATCH_EVENTS,
   windowSeconds: 3600,
 } as const;
@@ -478,9 +478,9 @@ const CommitBudget = Budget.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
  * just before it applies. Optional in the file. A tap on a receipt of 20 lines shared by two
  * members costs about 40 units. Buckets of their own, never the push buckets.
  */
-export const DEFAULT_RECEIPT_WORK_PER_GROUP = { max: 40_000, windowSeconds: 60 } as const;
+const DEFAULT_RECEIPT_WORK_PER_GROUP = { max: 40_000, windowSeconds: 60 } as const;
 /** Default of `rate.receiptWorkPerIp`. */
-export const DEFAULT_RECEIPT_WORK_PER_IP = { max: 40_000, windowSeconds: 60 } as const;
+const DEFAULT_RECEIPT_WORK_PER_IP = { max: 40_000, windowSeconds: 60 } as const;
 /**
  * A receipt work budget must hold one event on the largest receipt
  * (`MAX_RECEIPT_ASSIGNEE_ENTRIES`), or a legal tap could never apply.
@@ -489,7 +489,7 @@ const ReceiptWorkBudget = Budget.refine((b) => b.max >= MAX_RECEIPT_ASSIGNEE_ENT
   message: `max must be at least ${MAX_RECEIPT_ASSIGNEE_ENTRIES}, the largest receipt`,
 });
 /** Default of `sync.maxClientClockAheadSeconds`: one day. */
-export const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
+const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
 
 /** Default of `stream.openPerIp`: stream opens for each client IP. */
 const STREAM_OPEN = { max: 60, windowSeconds: 60 } as const;
@@ -531,7 +531,7 @@ const StreamLimitsSchema = z.strictObject({
  * bodies in flight and the body deadline. They match config/limits.json, which a test keeps in
  * step.
  */
-export const DEFAULT_UPLOAD_LIMITS = {
+const DEFAULT_UPLOAD_LIMITS = {
   maxInFlight: DEFAULT_UPLOAD_MAX_IN_FLIGHT,
   maxInFlightPerIp: DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
   bodyDeadlineSeconds: DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS,
@@ -553,7 +553,7 @@ const UploadLimitsSchema = z.strictObject({
  * the worker and the warning date of the API. They match config/limits.json, which a test keeps
  * in step.
  */
-export const DEFAULT_RETENTION_LIMITS = {
+const DEFAULT_RETENTION_LIMITS = {
   enabled: true,
   inactiveMonths: DEFAULT_RETENTION_INACTIVE_MONTHS,
   warningDays: DEFAULT_RETENTION_WARNING_DAYS,
@@ -587,7 +587,7 @@ const RetentionLimitsSchema = z
  * Defaults of the optional `rateFetch` section (M3 security review, S12): settings of the
  * worker rate job. They match config/limits.json, which a test keeps in step.
  */
-export const DEFAULT_RATE_FETCH_LIMITS = {
+const DEFAULT_RATE_FETCH_LIMITS = {
   maxDailyMoveFactor: DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
 } as const;
 /** The `rateFetch` section. The factor is a ratio above 1, so it is a plain number, never money. */
@@ -604,7 +604,7 @@ const RateFetchLimitsSchema = z.strictObject({
  * switch is `DEMO_GROUP` in the env files. They match config/limits.json, which a test keeps in
  * step.
  */
-export const DEFAULT_DEMO_LIMITS = {
+const DEFAULT_DEMO_LIMITS = {
   resetHours: DEFAULT_DEMO_RESET_HOURS,
   maxEventsPerGroup: DEFAULT_DEMO_MAX_EVENTS_PER_GROUP,
   maxGroupStorageBytes: DEFAULT_DEMO_MAX_GROUP_STORAGE_BYTES,

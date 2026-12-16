@@ -3,7 +3,7 @@ import { wholeMonthOf } from '../budget/month';
 import { budgetLineName } from '../budget/name';
 
 /** One budget with the spending of the chosen period. Integer minor units of the group currency. */
-export interface BudgetRow {
+interface BudgetRow {
   /** Name of the category, or the word for the whole group. */
   readonly name: string;
   /** Budget per month. */

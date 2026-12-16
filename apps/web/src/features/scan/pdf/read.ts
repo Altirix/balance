@@ -122,13 +122,13 @@ export interface ReadPdfInput {
 }
 
 /** The scale of a page `width` points wide, so it renders `PDF_RENDER_WIDTH` pixels wide. */
-export function renderScale(width: number): number {
+function renderScale(width: number): number {
   if (!(width > 0)) return PDF_MIN_SCALE;
   return Math.min(PDF_MAX_SCALE, Math.max(PDF_MIN_SCALE, PDF_RENDER_WIDTH / width));
 }
 
 /** Most rows of one strip of a rendering `width` pixels wide. */
-export function stripHeight(width: number, aspect: number): number {
+function stripHeight(width: number, aspect: number): number {
   return Math.max(
     1,
     Math.floor(Math.min(width * aspect, PDF_MAX_STRIP_PIXELS / Math.max(1, width))),

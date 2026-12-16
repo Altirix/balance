@@ -21,7 +21,7 @@ const demo = createStore<boolean>(false);
 let loading: Promise<void> | null = null;
 
 /** Asks the server once for each page load. Never throws: no answer leaves the mode as it was. */
-export function loadGroupCreation(
+function loadGroupCreation(
   fetcher: () => Promise<{ group_creation: GroupCreationMode; demo?: boolean }> = getInstance,
 ): Promise<void> {
   if (loading !== null) return loading;
@@ -56,7 +56,7 @@ export function resetGroupCreation(): void {
 }
 
 /** The mode now, or null while unknown. Asks the server when the device is online. */
-export function useGroupCreation(): GroupCreationMode | null {
+function useGroupCreation(): GroupCreationMode | null {
   const online = syncInputs.use().online;
   const current = mode.use();
   useEffect(() => {

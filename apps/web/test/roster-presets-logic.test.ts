@@ -77,11 +77,9 @@ describe('member status', () => {
     const chloe = state.members[ids.Chloe as string];
     if (chloe === undefined) throw new Error('no member');
     expect(() => planPeriodChange(chloe, 'rejoin', '2025-12-01')).toThrow(RosterError);
-    try {
-      planPeriodChange(chloe, 'leave', '2025-01-01');
-    } catch (error) {
-      expect((error as RosterError).code).toBe('LEAVE_BEFORE_JOIN');
-    }
+    expect(() => planPeriodChange(chloe, 'leave', '2025-01-01')).toThrow(
+      expect.objectContaining({ code: 'LEAVE_BEFORE_JOIN' }),
+    );
   });
 
   it('reports the impact of a leave: balance stays, later expenses are flagged', async () => {

@@ -16,12 +16,12 @@ import { SCAN_PROVIDER_REGISTRY } from './providers';
  */
 
 /** Defaults of the shared keys. */
-export const DEFAULT_SCAN_TIMEOUT_SECONDS = 90;
-export const MAX_SCAN_TIMEOUT_SECONDS = 600;
-export const DEFAULT_SCAN_CONCURRENCY = 1;
-export const MAX_SCAN_CONCURRENCY = 8;
-export const DEFAULT_SCAN_QUEUE_LENGTH = 8;
-export const MAX_SCAN_QUEUE_LENGTH = 100;
+const DEFAULT_SCAN_TIMEOUT_SECONDS = 90;
+const MAX_SCAN_TIMEOUT_SECONDS = 600;
+const DEFAULT_SCAN_CONCURRENCY = 1;
+const MAX_SCAN_CONCURRENCY = 8;
+const DEFAULT_SCAN_QUEUE_LENGTH = 8;
+const MAX_SCAN_QUEUE_LENGTH = 100;
 
 /** Keys of every provider. */
 const SHARED_KEYS = [

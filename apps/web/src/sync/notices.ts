@@ -17,7 +17,7 @@ import { CONFLICT_SEEN_ROWS_KEEP, CONFLICT_UNSEEN_ROWS_MAX } from './constants';
 import { loadGroupOutbox } from './outbox';
 
 /** Which notice a conflict shows on this device (05 User flows 3l). */
-export type ConflictKind = ConflictRole;
+type ConflictKind = ConflictRole;
 
 /** One unseen conflict, ready to show. Names are null when unknown. */
 export interface ConflictItem {
@@ -40,7 +40,7 @@ export interface ConflictItem {
 }
 
 /** One rejected change, kept for the member to see (02 Architecture 8.3). */
-export interface RejectedItem {
+interface RejectedItem {
   /** Outbox row ID of the first rejected event of the entity. */
   id: string;
   /** Every rejected outbox row of the same entity: one notice for each entity. */

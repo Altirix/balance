@@ -1,13 +1,7 @@
-import type { ClientEvent, StoredEvent } from '@balance/schema';
+import type { ClientEvent } from '@balance/schema';
 import { isBatchMemberEvent } from './apply/batch';
 import { getRecord } from './records';
 import type { AppliedEvent, ProjectionState } from './state';
-
-/** Server fields that the server adds at append. */
-export interface ServerStamp {
-  readonly seq: number;
-  readonly serverTs: string;
-}
 
 /** Envelope fields that decide the version and the conflict flag. */
 type VersionKey = Pick<
@@ -16,7 +10,7 @@ type VersionKey = Pick<
 >;
 
 /** Current version of the event's entity, counting staged events of the same open batch. */
-export function currentEntityVersion(state: ProjectionState, event: VersionKey): number {
+function currentEntityVersion(state: ProjectionState, event: VersionKey): number {
   const version = getRecord(state, event.entity_type, event.entity_id)?.version ?? 0;
   if (!isBatchMemberEvent(event)) return version;
   const staged = state.stagedBatches[event.batch_id] ?? [];
@@ -28,7 +22,7 @@ export function currentEntityVersion(state: ProjectionState, event: VersionKey):
  * `expense.rate_confirmed` and `expense.items_assigned` never conflict. `expense.updated` on a
  * deleted expense always does.
  */
-export function conflictFlag(state: ProjectionState, event: VersionKey): boolean {
+function conflictFlag(state: ProjectionState, event: VersionKey): boolean {
   if (
     event.type === 'expense.rate_confirmed' ||
     event.type === 'settlement.rate_confirmed' ||
@@ -50,22 +44,4 @@ export function resolveClientEvent(state: ProjectionState, event: ClientEvent): 
     entity_version: currentEntityVersion(state, event) + 1,
     conflict: conflictFlag(state, event),
   } as AppliedEvent;
-}
-
-/**
- * Adds the server fields to a client event as the server does at append: `seq`, `server_ts`,
- * `entity_version` (current version plus 1), and `conflict`. Pure; the caller picks the seq.
- */
-export function stampEvent(
-  state: ProjectionState,
-  event: ClientEvent,
-  stamp: ServerStamp,
-): StoredEvent {
-  return {
-    ...event,
-    seq: stamp.seq,
-    server_ts: stamp.serverTs,
-    entity_version: currentEntityVersion(state, event) + 1,
-    conflict: conflictFlag(state, event),
-  } as StoredEvent;
 }

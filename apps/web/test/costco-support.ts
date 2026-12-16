@@ -74,12 +74,12 @@ export function costcoDraft(options: { eggsCode?: string | null } = {}): ScanDra
 }
 
 /** The same receipt as core scan input. */
-export function costcoScan(): ReceiptScanInput {
+function costcoScan(): ReceiptScanInput {
   return { ...costcoDraft() };
 }
 
 /** The receipt draft that core makes of it. */
-export function costcoReceiptDraft(): ReceiptDraft {
+function costcoReceiptDraft(): ReceiptDraft {
   return receiptDraftFromScan(costcoScan(), { newItemId: newId });
 }
 

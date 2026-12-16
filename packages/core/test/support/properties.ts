@@ -16,8 +16,3 @@ export function expectSumsTo(values: readonly number[], total: number | bigint):
 export function expectZeroSum(values: readonly number[]): void {
   expectSumsTo(values, 0);
 }
-
-/** Returns a copy of `items` sorted by canonical member order (code point order, G5). */
-export function sortedUnique<T>(items: readonly T[]): T[] {
-  return [...new Set(items)].sort();
-}

@@ -125,11 +125,7 @@ function median(values: readonly number[]): number {
  * than `FIT_DEVIATIONS` robust deviations, and more than `floor` pixels) are dropped, a few
  * rounds. Exported for the tests.
  */
-export function robustLine(
-  ys: readonly number[],
-  xs: readonly number[],
-  floor: number,
-): EdgeLine | null {
+function robustLine(ys: readonly number[], xs: readonly number[], floor: number): EdgeLine | null {
   let keepY = [...ys];
   let keepX = [...xs];
   let line = fitLine(keepY, keepX);
@@ -232,7 +228,7 @@ export interface BalancedGreyOptions {
 }
 
 /** Default of `BalancedGreyOptions.inkBlue`. */
-export const INK_BLUE = 0.05;
+const INK_BLUE = 0.05;
 
 /** The paper colour of each channel on a coarse grid (90th percentile of each cell). */
 function paperColour(

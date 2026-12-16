@@ -20,7 +20,7 @@ export type MemberStatus =
   | { kind: 'left'; lastDay: string };
 
 /** Members in canonical order (G5). The list shows every member, archived ones included. */
-export function rosterMembers(state: ProjectionState): MemberRecord[] {
+function rosterMembers(state: ProjectionState): MemberRecord[] {
   return Object.values(state.members).sort((a, b) => compareMemberIds(a.id, b.id));
 }
 

@@ -10,7 +10,7 @@ export interface Decimal {
  * An amount: "12.50" finds exactly 12.50; a whole number ("12") finds 12.00 to 12.99.
  * Compared with the size of an amount, so a refund of 12.50 is found too.
  */
-export interface AmountTest {
+interface AmountTest {
   value: Decimal;
   whole: boolean;
 }
@@ -222,7 +222,7 @@ function oneWordRange(text: string): RangeTest | null {
 }
 
 /** Sign of `a - b`. */
-export function compareDecimal(a: Decimal, b: Decimal): number {
+function compareDecimal(a: Decimal, b: Decimal): number {
   const scale = Math.max(a.scale, b.scale);
   return a.units * 10 ** (scale - a.scale) - b.units * 10 ** (scale - b.scale);
 }

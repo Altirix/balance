@@ -55,7 +55,7 @@ export const refundState = {
 };
 
 /** Valid settlement state payload. */
-export const settlementState = {
+const settlementState = {
   from_member_id: ids.ben,
   to_member_id: ids.ana,
   amount: 1000,
@@ -68,7 +68,7 @@ export const settlementState = {
 };
 
 /** Valid recurring bill state payload. */
-export const recurringState = {
+const recurringState = {
   title: 'Rent',
   amount: 150000,
   currency: 'GBP',
@@ -84,7 +84,7 @@ export const recurringState = {
 };
 
 /** Valid preset state payload. */
-export const presetState = {
+const presetState = {
   name: 'Rent 60/40',
   split: {
     method: 'percent',

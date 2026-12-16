@@ -128,7 +128,7 @@ function dispatch(state: Draft, event: AppliedEvent): void {
 }
 
 /** Applies one event that is not staged: entity and version checks, the change, the notice. */
-export function applyDirect(state: Draft, event: AppliedEvent): void {
+function applyDirect(state: Draft, event: AppliedEvent): void {
   checkEntity(state, event);
   dispatch(state, event);
   if (!event.conflict) return;

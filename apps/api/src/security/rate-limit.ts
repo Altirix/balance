@@ -7,7 +7,7 @@ import { errorBody } from '../http/errors';
 import { createWorkGate } from './work-gate';
 
 /** Error code of every 429 response. */
-export const RATE_LIMITED_CODE = 'rate_limited';
+const RATE_LIMITED_CODE = 'rate_limited';
 
 /** Result of a take: allowed, or the seconds until the next request fits. */
 export interface TakeResult {
@@ -181,7 +181,7 @@ export function normalizeIp(raw: string): string | null {
 }
 
 /** Key used when no address is known (in-process tests). All such requests share one budget. */
-export const UNKNOWN_IP_KEY = 'unknown';
+const UNKNOWN_IP_KEY = 'unknown';
 
 type NodeEnv = { incoming?: { socket?: { remoteAddress?: string } } };
 
@@ -233,7 +233,7 @@ export type CreateOutcome =
   | 'refused';
 
 /** A hold on the group creation budgets, made before the work and settled after it. */
-export interface CreateReservation {
+interface CreateReservation {
   /** Settles the hold. Call once. */
   settle(outcome: CreateOutcome): void;
 }
@@ -246,7 +246,7 @@ export type PinWorkKind =
   | 'hash';
 
 /** A hold on the PIN budgets and on a hash slot, made before the slow work and settled after. */
-export interface PinWork {
+interface PinWork {
   /** Resolves when a hash slot is free. Run the hash only after it. */
   ready: Promise<void>;
   /**
@@ -257,7 +257,7 @@ export interface PinWork {
 }
 
 /** Retry-After of a PIN request refused because every hash slot and wait place is taken. */
-export const PIN_BUSY_RETRY_SECONDS = 1;
+const PIN_BUSY_RETRY_SECONDS = 1;
 
 /** Middleware set for the API. Build once for each app, so the counters are per process. */
 export interface RateLimits {

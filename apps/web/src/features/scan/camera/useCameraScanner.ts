@@ -68,7 +68,7 @@ export type ScanTarget = { kind: 'pan' } | { kind: 'retake'; index: number };
 export type CameraMode = 'sweep' | 'photos';
 
 /** Where a sweep is. */
-export type SweepPhase = 'ready' | 'recording' | 'finishing';
+type SweepPhase = 'ready' | 'recording' | 'finishing';
 
 /** A photo just taken, before it has an ID. */
 export interface CapturedPhoto {
@@ -121,7 +121,7 @@ export interface CameraDetails {
   readonly sharpRange: readonly [number, number] | null;
 }
 
-export interface SweepView {
+interface SweepView {
   phase: SweepPhase;
   /** Frames held so far. */
   kept: number;

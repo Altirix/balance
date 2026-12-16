@@ -28,7 +28,7 @@ export interface DeviceReaderDeps extends ReaderDeps {
 }
 
 /** The reader of this device, once loaded. `engine` is null when it cannot run here. */
-export interface LoadedReader {
+interface LoadedReader {
   readonly reader: OcrReader;
   readonly engine: OcrEngine | null;
 }
@@ -49,7 +49,7 @@ export interface DeviceReader {
 }
 
 /** The facts of this browser (a missing one counts for nothing). */
-export function deviceFacts(): DeviceFacts {
+function deviceFacts(): DeviceFacts {
   const nav = navigator as Navigator & { deviceMemory?: number };
   return {
     simd: supportsSimd(),

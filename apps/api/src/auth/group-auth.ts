@@ -11,7 +11,7 @@ import { tooManyRequests, type RateLimits } from '../security/rate-limit';
 import { hashGroupToken, isGroupTokenFormat, readBearerToken, tokenHashesEqual } from './token';
 
 /** Group that the request token opened. The token hash and PIN hash are not exposed. */
-export interface AuthenticatedGroup {
+interface AuthenticatedGroup {
   id: string;
   name: string;
   baseCurrency: string;
@@ -27,7 +27,7 @@ export interface AuthenticatedGroup {
  * Credentials that opened the group, for routes that change them (PIN and link rotation). Hashes
  * only. Never put any of them in a response, an error, or a log.
  */
-export interface GroupCredentials {
+interface GroupCredentials {
   /** SHA-256 of the Bearer token of the request. */
   tokenHash: Uint8Array;
   /** Stored PIN hash, or null when the group has no PIN. */
@@ -51,7 +51,7 @@ export interface GroupAuthOptions {
 }
 
 /** Error code of the uniform 401. */
-export const UNAUTHORIZED_CODE = 'unauthorized';
+const UNAUTHORIZED_CODE = 'unauthorized';
 
 /**
  * The one 401 response for every auth failure (02 Architecture section 11.4: same 401 for all
@@ -164,7 +164,7 @@ export function groupAuth(
  * well-formed grant whose hash is stored for this group, else null. The grant has 128 random
  * bits, so like the token it needs no slow hash, and the hashes are compared in constant time.
  */
-export async function findGrant(
+async function findGrant(
   db: Pick<Database, 'select'>,
   groupId: string,
   header: string | undefined,

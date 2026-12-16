@@ -32,7 +32,7 @@ export function resetScanStatus(): void {
 }
 
 /** The limits when the scan is on, else null. */
-export function limitsOf(status: ScanStatusResponse | null): ScanLimits | null {
+function limitsOf(status: ScanStatusResponse | null): ScanLimits | null {
   return status !== null && status.enabled ? status : null;
 }
 

@@ -12,7 +12,7 @@ export interface ScanFinding {
 }
 
 /** Marker that exempts a line from the scan. Use it with a short reason. */
-export const IGNORE_MARKER = 'audit-allow-url';
+const IGNORE_MARKER = 'audit-allow-url';
 
 const SCAN_EXTENSIONS = new Set([
   '.html',

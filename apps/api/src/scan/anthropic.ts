@@ -24,16 +24,16 @@ import {
  */
 
 /** Default model. Operators change it with `SCAN_ANTHROPIC_MODEL`. */
-export const DEFAULT_SCAN_ANTHROPIC_MODEL = 'claude-haiku-5-5';
+const DEFAULT_SCAN_ANTHROPIC_MODEL = 'claude-haiku-5-5';
 
 /** Fixed address of the API. Only `API_ENV=development` may change it, for tests. */
-export const ANTHROPIC_API_BASE_URL = 'https://api.anthropic.com';
+const ANTHROPIC_API_BASE_URL = 'https://api.anthropic.com';
 
 /** Defaults and caps of the settings. */
-export const DEFAULT_SCAN_ANTHROPIC_MAX_TOKENS = 16_000;
-export const MIN_SCAN_ANTHROPIC_MAX_TOKENS = 1_024;
-export const MAX_SCAN_ANTHROPIC_MAX_TOKENS = 32_000;
-export const DEFAULT_SCAN_ANTHROPIC_TIMEOUT_SECONDS = 60;
+const DEFAULT_SCAN_ANTHROPIC_MAX_TOKENS = 16_000;
+const MIN_SCAN_ANTHROPIC_MAX_TOKENS = 1_024;
+const MAX_SCAN_ANTHROPIC_MAX_TOKENS = 32_000;
+const DEFAULT_SCAN_ANTHROPIC_TIMEOUT_SECONDS = 60;
 
 /** Most characters of a model name and of the key. */
 const MAX_MODEL_LENGTH = 200;
@@ -65,13 +65,13 @@ export interface AnthropicScanConfig extends ScanConfig {
 export const ANTHROPIC_API_VERSION = '2026-10-21';
 
 /** Path of the Messages API under the base URL. */
-export const ANTHROPIC_MESSAGES_PATH = '/v1/messages';
+const ANTHROPIC_MESSAGES_PATH = '/v1/messages';
 
 /** Wait before the one retry when the provider sends no usable `retry-after`. */
-export const ANTHROPIC_RETRY_BASE_MS = 1_000;
+const ANTHROPIC_RETRY_BASE_MS = 1_000;
 
 /** Longest `retry-after` that the adapter waits for. A longer one fails the job at once. */
-export const ANTHROPIC_MAX_RETRY_WAIT_MS = 10_000;
+const ANTHROPIC_MAX_RETRY_WAIT_MS = 10_000;
 
 /** Status codes that get the one retry: rate limit, server errors, and overloaded (529). */
 function retryable(status: number): boolean {

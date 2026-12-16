@@ -7,13 +7,11 @@ import { errorBody } from '../http/errors';
 import type { GroupQuota } from './quota';
 
 // Error code (413) of a create or push that a full instance refuses. Shared with the web client.
-export { INSTANCE_FULL_CODE };
-
 /** Which instance cap a refused request hit. */
 export type InstanceFullKind = 'groups' | 'storage_bytes' | 'attachment_bytes';
 
 /** One fixed text for both caps, so a client and an observer learn only that the server is full. */
-export const INSTANCE_FULL_MESSAGE = 'This server is full and accepts no new data right now.';
+const INSTANCE_FULL_MESSAGE = 'This server is full and accepts no new data right now.';
 
 /** Thrown inside the append transaction, so the transaction rolls back and nothing is stored. */
 export class InstanceFullError extends Error {
@@ -37,10 +35,10 @@ export const INSTANCE_USAGE_TTL_SECONDS = 30;
  * Key of the Postgres advisory lock that serialises group creation, so the group count cap is
  * exact. The value is arbitrary and only has to be the same in every API process.
  */
-export const GROUP_CREATE_LOCK_KEY = 7_340_011;
+const GROUP_CREATE_LOCK_KEY = 7_340_011;
 
 /** Totals of the instance. `storageBytes` counts events, `attachmentBytes` counts files. */
-export interface InstanceUsage {
+interface InstanceUsage {
   groups: number;
   storageBytes: number;
   attachmentBytes: number;

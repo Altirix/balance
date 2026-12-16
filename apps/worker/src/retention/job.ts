@@ -33,10 +33,10 @@ export interface RetentionJobOptions {
  * Why a run did nothing (`clock_skew`), or deleted nothing new (`due_share`: too many groups due
  * at once, see `retention.maxDueSharePercent`).
  */
-export type RetentionSkip = 'clock_skew' | 'due_share';
+type RetentionSkip = 'clock_skew' | 'due_share';
 
 /** What one run did. Counts and codes only: no group ID, name, or date is logged. */
-export interface RetentionReport {
+interface RetentionReport {
   /** Groups that entered the warning period in this run. */
   warned: number;
   /** Inactive groups marked deleted and purged in this run. */

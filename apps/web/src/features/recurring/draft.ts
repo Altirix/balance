@@ -93,9 +93,9 @@ export interface RecurringContext {
 }
 
 /** Why the day of month is not accepted. */
-export type DayError = 'invalid';
+type DayError = 'invalid';
 /** Why the end date is not accepted. */
-export type EndError = 'invalid' | 'before';
+type EndError = 'invalid' | 'before';
 
 export interface RecurringEvaluation {
   /** Amount in minor units, or null while the field is not valid. */

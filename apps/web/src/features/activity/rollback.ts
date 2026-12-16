@@ -3,7 +3,6 @@ import {
   computeBalances,
   entitiesEditedAfterBatch,
   getRecord,
-  rollbackBlockReason,
   planRollback,
   undoTarget,
   type EntityRecord,
@@ -44,7 +43,7 @@ export interface ChangeRow {
 }
 
 /** One line of "Balances after undo". */
-export interface EffectRow {
+interface EffectRow {
   memberId: string;
   name: string;
   /** Signed money, "+£10.00". */
@@ -187,7 +186,7 @@ function labelOfField(field: string): string {
 }
 
 /** The before and after table of a preview, with human labels and money formatting. */
-export function changeRows(plan: RollbackPlan, ctx: LineContext): ChangeRow[] {
+function changeRows(plan: RollbackPlan, ctx: LineContext): ChangeRow[] {
   const { before, after, changes } = plan.preview;
   return fieldRows(before, after, changes, ctx);
 }
@@ -219,7 +218,7 @@ export function fieldRows(
 }
 
 /** "Ana: +£10.00" for each member whose balance changes. */
-export function effectRows(plan: RollbackPlan, ctx: LineContext): EffectRow[] {
+function effectRows(plan: RollbackPlan, ctx: LineContext): EffectRow[] {
   const base = ctx.state.group?.data.base_currency ?? 'GBP';
   return [...plan.preview.balanceEffect].map(([memberId, minor]) => {
     const name = memberName(ctx.state, memberId);
@@ -273,13 +272,7 @@ export function prepareRestoreOther(
   return prepareRollback(state, target, timeZone, null);
 }
 
-/** True when "Restore other version" is possible for the entity. */
-export function canRestoreOther(state: ProjectionState, entityId: string): boolean {
-  const target = undoTarget(state, entityId);
-  return target !== null && rollbackBlockReason(state, target) === null;
-}
-
-export class RollbackSaveError extends Error {}
+class RollbackSaveError extends Error {}
 
 /**
  * Wraps the planned body in an envelope with the shared builder and puts it in the outbox.

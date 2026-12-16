@@ -1,6 +1,5 @@
 import type { OcrPage, ReceiptReadingOptions } from '@balance/core';
 import type { ReaderFileSet } from './assets';
-import { OCR_MEMORY_ERROR } from './constants';
 
 /*
  * The interface of a device reader (D33, 02 Architecture 13.1). A reader is one module that
@@ -21,13 +20,6 @@ export class OcrError extends Error {
     super(`ocr: ${code}`, options);
     this.name = 'OcrError';
   }
-}
-
-/** An error of a reader as an `OcrError`: a text that names memory becomes `memory`. */
-export function classifyOcrError(error: unknown): OcrError {
-  if (error instanceof OcrError) return error;
-  const text = error instanceof Error ? error.message : String(error);
-  return new OcrError(OCR_MEMORY_ERROR.test(text) ? 'memory' : 'failed', { cause: error });
 }
 
 export interface RecognizeOptions {

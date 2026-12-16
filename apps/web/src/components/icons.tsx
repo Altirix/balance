@@ -77,15 +77,6 @@ export function MoreIcon({ className }: IconProps) {
   );
 }
 
-/** Add: a plus sign. */
-export function PlusIcon({ className }: IconProps) {
-  return (
-    <Icon className={className}>
-      <path d="M12 5v14M5 12h14" />
-    </Icon>
-  );
-}
-
 /** Copy: two overlapping sheets. */
 export function CopyIcon({ className }: IconProps) {
   return (

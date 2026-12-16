@@ -64,14 +64,13 @@ type GroupResponseJson = Omit<GroupResponse, 'id'> & { id: string };
  * the strict per-IP create budget. The client needs the signal to make a new ID and token. The
  * retry rule is kept: same ID, same token, and the same events give the same 201.
  */
-export const GROUP_EXISTS_CODE = 'group_exists';
+const GROUP_EXISTS_CODE = 'group_exists';
 
 /** Fixed text of the 409. */
-export const GROUP_CONFLICT_MESSAGE =
-  'This group could not be created. Make a new link and try again.';
+const GROUP_CONFLICT_MESSAGE = 'This group could not be created. Make a new link and try again.';
 
 /** Error code of a create without a canonical group token in the Authorization header. */
-export const INVALID_TOKEN_CODE = 'invalid_token';
+const INVALID_TOKEN_CODE = 'invalid_token';
 
 /** Options of `groupRoutes`. */
 export interface GroupRoutesOptions {
@@ -88,8 +87,7 @@ export interface GroupRoutesOptions {
 }
 
 /** Fixed text of the 403 of a closed create. */
-export const GROUP_CREATION_CLOSED_MESSAGE =
-  'New groups are created by the person who runs this server.';
+const GROUP_CREATION_CLOSED_MESSAGE = 'New groups are created by the person who runs this server.';
 
 /**
  * Group routes under the API prefix:

@@ -18,7 +18,7 @@ import type { ScanPlaces } from '../places';
  */
 
 /** Where one part sits in the joined page, in pixels of the joined page. */
-export interface PieceFrame {
+interface PieceFrame {
   /** Index of the part in the list. */
   photo: number;
   top: number;

@@ -150,7 +150,7 @@ function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): Expen
 }
 
 /** Add or edit expense (wireframe wf-add-expense). The split editor is a second view. */
-export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
+function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const f = t.expenses.form;

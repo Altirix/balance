@@ -2,13 +2,13 @@ import type { CategorySpend } from '@balance/core';
 import { CATEGORY_PALETTE, type CategoryColor } from '@balance/schema';
 
 /** Categories that get their own slice. The rest is joined into one "Other" slice. */
-export const DONUT_TOP = 7;
+const DONUT_TOP = 7;
 
 /**
  * Colours by rank, picked so that neighbours differ in hue. The colour of a category is its rank
  * in the chosen range, not a hash of its ID, so no two slices of one chart share a colour.
  */
-export const RANK_COLORS: readonly CategoryColor[] = [
+const RANK_COLORS: readonly CategoryColor[] = [
   'blue',
   'orange',
   'green',
@@ -18,7 +18,7 @@ export const RANK_COLORS: readonly CategoryColor[] = [
   'pink',
 ];
 /** The "Other" slice and every table row that has no slice of its own. */
-export const OTHER_COLOR: CategoryColor = 'slate';
+const OTHER_COLOR: CategoryColor = 'slate';
 
 export interface DonutSlice {
   key: string;

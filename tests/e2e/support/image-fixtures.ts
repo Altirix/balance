@@ -4,7 +4,7 @@
  * images in memory, so the repository holds no binary fixtures.
  */
 
-export interface FixtureOptions {
+interface FixtureOptions {
   width: number;
   height: number;
   /** EXIF orientation 1 to 8. Leave out for a file without EXIF. */
@@ -13,7 +13,7 @@ export interface FixtureOptions {
   secrets?: boolean;
 }
 
-export interface ImageFixtures {
+interface ImageFixtures {
   /** A JPEG: the left half red, the right half blue. */
   jpeg(options: FixtureOptions): Promise<Uint8Array<ArrayBuffer>>;
   /** A PNG: the left half fully transparent, the right half opaque green. */

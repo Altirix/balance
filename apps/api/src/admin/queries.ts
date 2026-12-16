@@ -24,13 +24,13 @@ import { toStoredEventJson, type StoredEventJson } from '../db/stored-event';
  */
 
 /** Groups read from the database in one round trip. */
-export const PAGE_SIZE = 200;
+const PAGE_SIZE = 200;
 
 export const SORTS = ['created', 'activity', 'size', 'events'] as const;
 export type SortKey = (typeof SORTS)[number];
 
 /** State of a group. `deleted` is a tombstone: only its ID hash exists, so no row lists it. */
-export type GroupState = 'active' | 'deletion_pending' | 'deleting' | 'deleted';
+type GroupState = 'active' | 'deletion_pending' | 'deleting' | 'deleted';
 
 /** One row of `groups list`. Times are UTC ISO strings. */
 export interface GroupSummary {

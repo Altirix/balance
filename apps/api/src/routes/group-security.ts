@@ -39,10 +39,10 @@ import type { PinWorkKind, RateLimits } from '../security/rate-limit';
 import type { GroupQuota } from '../security/quota';
 
 /** Paths under the API prefix. */
-export const UNLOCK_PATH = '/groups/:id/unlock';
-export const PIN_PATH = '/groups/:id/pin';
-export const PIN_REMOVE_PATH = '/groups/:id/pin/remove';
-export const LINK_PATH = '/groups/:id/link';
+const UNLOCK_PATH = '/groups/:id/unlock';
+const PIN_PATH = '/groups/:id/pin';
+const PIN_REMOVE_PATH = '/groups/:id/pin/remove';
+const LINK_PATH = '/groups/:id/link';
 
 type Env = GroupAuthEnv;
 

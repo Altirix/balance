@@ -12,7 +12,7 @@ import { loadState } from '../../group/local';
 import { buildExpenseCreated, buildExpenseDeleted, buildExpenseUpdated } from './events';
 import { saveEvent } from './save';
 
-export class ExpenseSaveError extends Error {}
+class ExpenseSaveError extends Error {}
 
 interface Who {
   groupId: string;

@@ -19,7 +19,7 @@ export const GAP = 1.5;
 /** Penalty of a line cut at the edge of a photo (a copy of a line the other side has). */
 export const EDGE = 0.5;
 /** Penalty of a line that extends the consensus past its end: tiny, to prefer a match. */
-export const EXTEND = 0.05;
+const EXTEND = 0.05;
 /** Most lines at one end that may be cut copies. */
 export const EDGE_ROWS = 5;
 /** Lines this close to the top or bottom of a photo lie at its edge, where print is least sharp. */
@@ -44,7 +44,7 @@ export interface ConsensusNode {
 }
 
 /** What happens to the lines at one end of a placement. */
-export type EndKind =
+type EndKind =
   /** No line of the photo past the shared part. */
   | 'none'
   /** The photo's lines go past the end of the consensus: new lines. */
@@ -58,7 +58,7 @@ export type EndKind =
   | 'dropNodes';
 
 /** One step inside the shared part. */
-export type AlignStep =
+type AlignStep =
   | { readonly kind: 'match'; readonly node: number; readonly line: number }
   /** A consensus line that the photo has not; `line` is the photo line that comes next. */
   | { readonly kind: 'skip'; readonly node: number; readonly line: number }

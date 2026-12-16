@@ -63,8 +63,3 @@ export function retakePhoto(list: PhotoList, id: string, file: File): PhotoList 
 export function withRead(list: PhotoList, id: string, read: PhotoRead): PhotoList {
   return { ...list, photos: list.photos.map((p) => (p.id === id ? { ...p, read } : p)) };
 }
-
-/** Photos that no read has seen. */
-export function unreadPhotos(list: PhotoList): ScanPhoto[] {
-  return list.photos.filter((p) => p.read === null);
-}

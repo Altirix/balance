@@ -51,7 +51,7 @@ export function csvField(cell: CsvCell): string {
 }
 
 /** One row without the line end. */
-export function csvRow(cells: readonly CsvCell[]): string {
+function csvRow(cells: readonly CsvCell[]): string {
   return cells.map(csvField).join(CSV_SEPARATOR);
 }
 

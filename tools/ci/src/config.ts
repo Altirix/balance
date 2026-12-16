@@ -33,7 +33,7 @@ function stringList(value: unknown, name: string): string[] {
 }
 
 /** Validate an unknown value and return it as an AuditConfig. Throws on bad shape. */
-export function parseConfig(raw: unknown): AuditConfig {
+function parseConfig(raw: unknown): AuditConfig {
   if (typeof raw !== 'object' || raw === null) {
     throw new Error('config: expected a JSON object');
   }

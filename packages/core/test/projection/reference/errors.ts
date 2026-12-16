@@ -3,7 +3,7 @@
  * the stored shares equal what the split method gives (04 Algorithms sections 2 and 3), and
  * RATE_DATE_IN_WINDOW for rate confirmations (04 Algorithms section 4.5).
  */
-export type InvariantId =
+type InvariantId =
   | 'I04'
   | 'I05'
   | 'I06'

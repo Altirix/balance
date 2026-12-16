@@ -256,3 +256,28 @@ describe('brute-force reference', () => {
     expect(bruteForceMaxZeroSumGroups([3, -1, -1, -1])).toBe(1);
   });
 });
+
+describe('greedy transfers, step by step (section 7.4)', () => {
+  const run = (values: Record<string, number>) =>
+    greedyTransfers(balancesOf(values)).map((t) => `${t.from}>${t.to} ${t.amount}`);
+
+  it('lets the largest debtor pay the largest creditor, wherever they are in ID order', () => {
+    expect(run({ A: 10, B: 30, C: -40 })).toEqual(['C>A 10', 'C>B 30']);
+    expect(run({ A: -10, B: -30, C: 40 })).toEqual(['A>C 10', 'B>C 30']);
+    expect(run({ A: 50, B: -30, C: -20 })).toEqual(['B>A 30', 'C>A 20']);
+  });
+
+  it('pays the smaller of the credit and the debt, and goes on with the rest', () => {
+    expect(run({ A: 70, B: 20, C: -60, D: -30 })).toEqual(['C>A 60', 'D>A 10', 'D>B 20']);
+  });
+
+  it('breaks ties between equal creditors or debtors by the lower ID', () => {
+    expect(run({ A: 10, B: 10, C: -20 })).toEqual(['C>A 10', 'C>B 10']);
+    expect(run({ A: -10, B: -10, C: 20 })).toEqual(['A>C 10', 'B>C 10']);
+  });
+
+  it('gives nothing for settled balances', () => {
+    expect(run({ A: 0, B: 0 })).toEqual([]);
+    expect(simplifyDebts(balancesOf({ A: 0, B: 0 }))).toEqual([]);
+  });
+});

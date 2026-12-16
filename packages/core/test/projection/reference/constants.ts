@@ -1,8 +1,5 @@
 import { BASIS_POINTS_TOTAL, MAX_RATE_LOOKBACK_DAYS } from '@balance/schema';
 
-/** First server sequence number in a group log (data model section 3, I02). */
-export const FIRST_SEQ = 1;
-
 /** Entity version before its create event. A create event has this base version. */
 export const VERSION_BEFORE_CREATE = 0;
 

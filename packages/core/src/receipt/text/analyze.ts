@@ -26,7 +26,7 @@ import {
  */
 
 /** The meaning of one row. */
-export type RowShape =
+type RowShape =
   | { readonly t: 'blank' }
   /** No letters and no amount: a rule line such as `-----`. */
   | { readonly t: 'sep' }
@@ -217,7 +217,7 @@ const TRIM_END = new Set(['.', ':', '*', '_', '=', '~', '-', '#', '|']);
 const TRIM_START = new Set([...TRIM_END, '>', '+']);
 
 /** Item name from the label words: no product code in front, no leader dots or flags around. */
-export function itemName(words: readonly string[]): string {
+function itemName(words: readonly string[]): string {
   let from = 0;
   let to = words.length;
   // A product code (5 digits or more, digits only) in front of the name.
@@ -254,7 +254,7 @@ const PER_UNIT_SUFFIXES = ['/kg', '/lb', '/ea', 'perkg', 'perlb', '/each', 'each
  * Finds `Q x U`, `Q @ U`, `U x Q`, `W kg @ U/kg`, or `x Q` at the end of the words. The operator
  * must be one of the last 3 words. Bounded work: a few words are read.
  */
-export function quantityTail(
+function quantityTail(
   words: readonly string[],
   exponent: number,
   locale: PreparedLocale,

@@ -21,7 +21,7 @@ export interface MermaidBlock {
   source: string;
 }
 
-export interface ProseLine {
+interface ProseLine {
   /** 1-based line number in the source file. */
   line: number;
   text: string;

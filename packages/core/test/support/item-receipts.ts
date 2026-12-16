@@ -6,7 +6,7 @@ import { memberIds } from './arbitraries';
 const MONEY_MAX = 9_999_999_999_999;
 
 /** Most receipt lines a generated receipt has. */
-export const MAX_RECEIPT_LINES = 12;
+const MAX_RECEIPT_LINES = 12;
 
 /** Largest generated price: the item sum stays at most half the money range. */
 const PRICE_MAX = Math.floor(MONEY_MAX / (2 * MAX_RECEIPT_LINES));
@@ -18,13 +18,13 @@ const ADJUSTMENT_MAX = Math.floor(MONEY_MAX / 4);
 export const RECEIPT_WEIGHT_MAX = 1000;
 
 /** One generated assignee: member ID and integer weight. */
-export interface ReceiptAssignee {
+interface ReceiptAssignee {
   member_id: MemberId;
   weight: number;
 }
 
 /** One generated receipt line, shaped like the schema `ItemSplitLine`. */
-export interface ReceiptLine {
+interface ReceiptLine {
   item_id: ItemId;
   price: number;
   assignees: ReceiptAssignee[];

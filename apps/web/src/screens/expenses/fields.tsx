@@ -5,7 +5,7 @@ import { cleanAmountText } from '../../features/expenses/money-input';
  * Helper text that shows while its field has focus. Out of focus it stays in the page for screen
  * readers (hidden visually), so `aria-describedby` always points at real text.
  */
-export function useFocusHint() {
+function useFocusHint() {
   const [focused, setFocused] = useState(false);
   return {
     focused,
@@ -14,7 +14,7 @@ export function useFocusHint() {
   };
 }
 
-export function HintText({
+function HintText({
   id,
   visible,
   children,

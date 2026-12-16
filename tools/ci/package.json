@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "audit:requests": "tsx src/cli.ts"
+    "audit:requests": "tsx src/cli.ts",
+    "icons": "tsx src/make-icons.ts"
   },
   "devDependencies": {
     "playwright": "1.65.2",

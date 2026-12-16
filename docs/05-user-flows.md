@@ -196,7 +196,7 @@ Refund (D39, 04 Algorithms 2.7). Money came back for a saved expense: a return, 
 | # | Element | Purpose |
 |---|---|---|
 | 1 | Total and payer | Context for the split. |
-| 2 | Method tabs | Equal, Shares, Exact (D50). A saved receipt adds Item. The wireframe still shows the older five tabs. |
+| 2 | Method tabs | Equal, Shares, Exact (D50). A saved receipt adds Item. |
 | 3 | Share field | Input for the active method. |
 | 4 | Computed share | Shows the share in GBP. |
 | 5 | Total check | One line, "£48.00 of £48.00 split", or "£46.00 of £48.00 split. £2.00 to go." ("too much" when over). Blocks Apply until the total is right. |

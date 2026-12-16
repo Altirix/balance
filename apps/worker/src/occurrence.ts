@@ -11,7 +11,7 @@ import { ClientEvent, SYSTEM_DEVICE_ID } from '@balance/schema';
 import { occurrenceRoster } from './roster';
 
 /** Payload schema version of the events the worker writes. */
-export const WORKER_SCHEMA_VERSION = 1;
+const WORKER_SCHEMA_VERSION = 1;
 
 /**
  * `client_ts` of a posted run: midnight UTC of the run date, the same instant as the time part

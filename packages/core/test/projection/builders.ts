@@ -41,7 +41,7 @@ export interface EnvelopeOptions {
 let eventCounter = 0;
 
 /** Returns a fresh event ID. */
-export function nextEventId(): string {
+function nextEventId(): string {
   eventCounter += 1;
   return uid(KIND.event, eventCounter);
 }

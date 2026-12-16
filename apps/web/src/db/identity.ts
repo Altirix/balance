@@ -1,5 +1,5 @@
 import { newId } from '@balance/schema';
-import { getDb, type BalanceDb, type GroupRow } from './schema';
+import { getDb, type BalanceDb } from './schema';
 
 const DEVICE_ID_KEY = 'device_id';
 
@@ -24,13 +24,6 @@ export async function getActiveGroupId(db: BalanceDb = getDb()): Promise<string 
 
 export async function setActiveGroupId(groupId: string, db: BalanceDb = getDb()): Promise<void> {
   await db.meta.put({ key: ACTIVE_GROUP_KEY, value: groupId });
-}
-
-export async function getGroup(
-  groupId: string,
-  db: BalanceDb = getDb(),
-): Promise<GroupRow | undefined> {
-  return db.groups.get(groupId);
 }
 
 /** The group token, or undefined if this device has no such group. */
