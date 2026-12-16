@@ -101,7 +101,7 @@ export function TextRow(props: TextRowProps) {
   return (
     <>
       <li className="split-line details-card__row">
-        <label className={classes('split-line__name', ask.label)} htmlFor={id}>
+        <label className="split-line__name" htmlFor={id}>
           {props.label}
         </label>
         <input

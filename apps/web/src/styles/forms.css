@@ -50,8 +50,7 @@
 
 /* An empty required field with an error asks in place (components/field-ask.ts). */
 .field-ask::placeholder,
-.field--ask .input::placeholder,
-.field-ask__label {
+.field--ask .input::placeholder {
   color: var(--color-error);
   opacity: 1;
 }

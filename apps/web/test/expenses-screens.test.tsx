@@ -87,7 +87,7 @@ describe('add expense form', () => {
     // It asks in place: the placeholder is the ask, and the error stays for screen readers only.
     expect(field).toHaveAttribute('placeholder', en.common.ask.description);
     expect(field).toHaveClass('field-ask');
-    expect(screen.getByText(en.common.description)).toHaveClass('field-ask__label');
+    expect(screen.getByText(en.common.description)).not.toHaveClass('field-ask');
     expect(screen.getByText(e.form.errors.title)).toHaveClass('sr-only');
 
     // Once it has text, the placeholder is hidden, so an error shows as a line again.
