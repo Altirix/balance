@@ -38,12 +38,18 @@ jobs:
         run: pnpm --filter @balance/e2e exec playwright install --with-deps chromium
 
       - name: Take the app pictures
+        id: app
         run: pnpm design:docs
 
+      # The parts, the upload and the pull request run even when a step above failed (such as a
+      # picture size limit), so the pictures can still be looked at. Then the run stays failed and
+      # the pull request is a draft that says which step failed.
       - name: Take the parts pictures
+        if: ${{ !cancelled() }}
         run: pnpm design:parts
 
       - name: Upload the pictures
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: design-pictures
@@ -51,7 +57,9 @@ jobs:
           retention-days: 14
 
       - name: Open a pull request when a picture changed
+        if: ${{ !cancelled() }}
         env:
+          FAILED: ${{ steps.app.outcome == 'failure' && 'true' || 'false' }}
           GH_TOKEN: ${{ github.token }}
           LABEL: ${{ inputs.label || format('{0}-{1}', github.ref_name, github.run_number) }}
           REF: ${{ github.ref_name }}
@@ -63,6 +71,10 @@ jobs:
           git status --porcelain -- docs/design >> "$GITHUB_STEP_SUMMARY"
           branch="design-pictures/${LABEL//\//-}"
           title="Design pictures after $LABEL"
+          note=""
+          if [ "$FAILED" = true ]; then
+            note=" The app pictures step failed (see the run's log), so this is a draft for review only."
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$branch"
@@ -71,6 +83,6 @@ jobs:
           git push origin "$branch"
           gh api "repos/$GITHUB_REPOSITORY/pulls" \
             -f title="$title" \
-            -f head="$branch" -f base=main \
-            -f body="The design pictures in docs/design (app pictures for the README, user guide and board vs app page, and the shared parts), taken again from $REF (\`pnpm design:docs\`, \`pnpm design:parts\`). Pictures only." \
+            -f head="$branch" -f base=main -F draft="$FAILED" \
+            -f body="The design pictures in docs/design (app pictures for the README, user guide and board vs app page, and the shared parts), taken again from $REF (\`pnpm design:docs\`, \`pnpm design:parts\`). Pictures only.$note" \
             --jq '"Pictures pull request: " + .html_url' >> "$GITHUB_STEP_SUMMARY"

@@ -52,13 +52,12 @@ export const pictures = {
   },
   keep: {
     pictureHint:
-      'The picture the reader read is uploaded and stored on the server with the expense, so the group can view it later from the expense and see where each line came from.',
+      'Uploaded to the server with the expense, so the group can see where each line came from.',
     whole: 'Keep the whole receipt',
-    wholeHint:
-      'Off: only the part from the first item to the totals is kept. The payment slip below the totals, with card digits and membership numbers, is left out.',
+    wholeHint: 'Off leaves out the payment slip under the totals (card digits, member numbers).',
     wholeNoTotals: 'No totals were found, so the whole receipt is kept.',
     originals: 'Keep the original photos too',
-    originalsHint: 'The photos as you took them, stored with the expense as well.',
+    originalsHint: 'The photos as you took them.',
     partial: (kept: number, needed: number) =>
       `This receipt needs ${needed} pictures, and an expense holds ${kept}. Only the first ${kept} are kept. Lines further down will have no peek.`,
     joined: 'Short parts of the receipt are joined into one picture, so more of it fits.',
