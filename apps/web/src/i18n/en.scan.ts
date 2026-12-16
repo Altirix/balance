@@ -427,6 +427,8 @@ export const scan = {
       suspect: 'Check the line in red.',
       addLine: (diff: string) => `Add an adjustment line of ${diff}`,
       useSum: 'Use the sum of the lines',
+      addItem: (diff: string) => `Add an item of ${diff}`,
+      addFound: (name: string, price: string) => `Add ${name} ${price}`,
     },
     // A stretch of the receipt read twice: what removing the copy changes.
     twice: {
