@@ -236,6 +236,50 @@
       ]
     },
     {
+      "id": "activity-desktop",
+      "route": "/activity",
+      "state": "a desktop window: the newest change in the side column",
+      "wide": true,
+      "boards": {
+        "light": "DesktopActivity",
+        "dark": "DesktopActivityDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Edits"
+        },
+        {
+          "role": "heading",
+          "name": "/^What changed · /"
+        }
+      ]
+    },
+    {
+      "id": "summary-desktop",
+      "route": "/summaries",
+      "state": "a desktop window: By category and By member in the side column",
+      "wide": true,
+      "boards": {
+        "light": "DesktopSummary",
+        "dark": "DesktopSummaryDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "By day"
+        },
+        {
+          "role": "heading",
+          "name": "By category"
+        },
+        {
+          "role": "heading",
+          "name": "By member"
+        }
+      ]
+    },
+    {
       "id": "balances-owed",
       "route": "/group",
       "state": "the group owes you",

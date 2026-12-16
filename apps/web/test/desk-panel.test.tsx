@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { createMemoryRouter } from '../src/app/router';
 import { routes } from '../src/app/routes';
+import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
@@ -28,7 +29,14 @@ beforeEach(async () => {
   wideWindow();
   await seedBalancesGroup({
     names: ['Ana', 'Ben'],
-    expenses: [{ title: 'Taxi', payers: { Ana: 2000 }, shares: { Ana: 1000, Ben: 1000 } }],
+    expenses: [
+      {
+        title: 'Taxi',
+        date: dateInZone('Europe/London'),
+        payers: { Ana: 2000 },
+        shares: { Ana: 1000, Ben: 1000 },
+      },
+    ],
   });
 });
 afterEach(async () => {
@@ -56,5 +64,24 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
     expect(await screen.findByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Taxi/ })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows the changes of the newest Activity entry in the side column, then of the picked one', async () => {
+    renderAt('/activity');
+    const changed = await screen.findByRole('region', { name: /^What changed · / });
+    expect(within(changed).getByText(/^New expense /)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /created the group/ }));
+    await vi.waitFor(() =>
+      expect(screen.getByRole('region', { name: /^What changed · / })).not.toHaveTextContent(
+        /New expense/,
+      ),
+    );
+    expect(screen.getAllByRole('region', { name: /^What changed · / })).toHaveLength(1);
+  });
+
+  it('puts By category and By member of Summary in the side column', async () => {
+    renderAt('/summaries');
+    const member = await screen.findByRole('region', { name: en.summary.byMember });
+    expect(member.closest('.app-side')).not.toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { summarize, type Summary as SummaryResult, type SummaryRange } from '@balance/core';
 import { useGroupState } from '../../features/expenses/state';
 import { formatAmount } from '../../features/currency/format';
@@ -19,8 +19,9 @@ import {
 } from '../../features/summary';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
-import { ScreenBar } from '../../components/HeaderSlot';
+import { ScreenBar, Side } from '../../components/HeaderSlot';
 import { useLocation } from '../../app/router';
+import { useWide } from '../../features/layout/wide';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
@@ -62,6 +63,7 @@ export function Summary() {
   const view = trail[trail.length - 1] ?? START;
   const opened = trail.length > 1;
   const today = state ? todayOf(state) : '';
+  const wide = useWide();
 
   const range = useMemo(() => rangeOfView(view, today), [view, today]);
   const result = useMemo(() => (state ? summarize(state, range) : null), [state, range]);
@@ -78,6 +80,7 @@ export function Summary() {
           <span className="group-dot" aria-hidden="true" />
           <span className="app-brand__name">{state?.group?.data.name}</span>
         </p>
+        {wide ? <p className="page-header__title">{t.nav.summaries}</p> : null}
         <p className="summary__period">{headerOf(view, today)}</p>
       </ScreenBar>
       <h1 id="screen-title" className="sr-only">
@@ -150,6 +153,7 @@ interface ReportProps {
 /** The total and the white cards of a view with spending. */
 function Report({ state, result, view, range, today, memberId, open }: ReportProps) {
   const s = t.summary;
+  const wide = useWide();
   const shape = shapeOf(view);
   const whole = shape === 'months';
   const scope = shape === 'week' ? null : budgetScopeOf(view, today);
@@ -212,17 +216,24 @@ function Report({ state, result, view, range, today, memberId, open }: ReportPro
         </Card>
       )}
 
-      {shape === 'day' ? null : (
-        <Card id="summary-category" title={s.byCategory} className="summary-card">
-          <CategoryBars
-            rows={categoryRows(state, result, scope, whole)}
-            group={groupBudgetRow(state, result, scope, whole)}
-          />
+      <SideOnWide wide={wide}>
+        {shape === 'day' ? null : (
+          <Card id="summary-category" title={s.byCategory} className="summary-card">
+            <CategoryBars
+              rows={categoryRows(state, result, scope, whole)}
+              group={groupBudgetRow(state, result, scope, whole)}
+            />
+          </Card>
+        )}
+        <Card id="summary-member" title={s.byMember} className="summary-card">
+          <MemberRows rows={result.byMember} currency={result.currency} />
         </Card>
-      )}
-      <Card id="summary-member" title={s.byMember} className="summary-card">
-        <MemberRows rows={result.byMember} currency={result.currency} />
-      </Card>
+      </SideOnWide>
     </>
   );
+}
+
+/** By category and By member: in the side column on a wide window (board DesktopSummary). */
+function SideOnWide({ wide, children }: { wide: boolean; children: ReactNode }) {
+  return wide ? <Side>{children}</Side> : children;
 }
