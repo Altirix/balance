@@ -50,6 +50,7 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     category: { icon: 'F', label: 'Food', topLabel: 'Food', subLabel: '' },
     pending: false,
     recurringBillId: null,
+    estimate: false,
     openReceipt: false,
     refunded: null,
     items: null,

@@ -1,9 +1,17 @@
 import { BillActions } from './BillActions';
 import { BillSplit } from './BillSplit';
 import { REPEATS_IDS, RepeatsCard } from './RepeatsCard';
+import { AMOUNT_IDS, AmountCard } from './AmountCard';
 import { type FormEvent, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from '../../app/router';
-import type { PresetRecord, ProjectionState, RecurringRecord } from '@balance/core';
+import {
+  ESTIMATE_RUNS,
+  estimateOf,
+  type PresetRecord,
+  type ProjectionState,
+  recentRunAmounts,
+  type RecurringRecord,
+} from '@balance/core';
 import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
 import { Card, Row, Rows } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -21,6 +29,7 @@ import { type ExpenseScreenContext, useExpenseScreenContext } from '../../featur
 import { livePresets } from '../../features/presets';
 import {
   createRecurring,
+  currentStep,
   draftFromRecurring,
   evaluateRecurring,
   lastPostedRun,
@@ -174,6 +183,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <BillAmount
           draft={draft}
+          today={today}
           error={errors.amount}
           groupCurrency={ctx.currency}
           onChange={patch}
@@ -190,6 +200,15 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           suggested={false}
           onTitle={(title) => patch({ title })}
           onCategory={(categoryId) => patch({ categoryId })}
+        />
+
+        <AmountCard
+          draft={draft}
+          today={today}
+          state={state}
+          stepsError={evaluation.stepsError}
+          estimate={billEstimate(state, bill, today, evaluation.total)}
+          onChange={patch}
         />
 
         <RepeatsCard
@@ -238,29 +257,52 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   );
 }
 
-/** The amount, big and centred, with the currency as a pill under it (as on Add expense). */
+/** What a varying bill counts for each run: the average of its last real bills, else its amount. */
+function billEstimate(
+  state: ProjectionState,
+  bill: RecurringRecord | undefined,
+  today: string,
+  total: number | null,
+): { amount: number | null; from: number } {
+  const recent = bill === undefined ? [] : recentRunAmounts(state, bill.id, today);
+  const from = Math.min(recent.length, ESTIMATE_RUNS);
+  if (from === 0) return { amount: total, from };
+  return { amount: estimateOf(recent, total ?? 0), from };
+}
+
+/**
+ * The amount, big and centred, with the currency as a pill under it (as on Add expense). With
+ * steps it edits the step in force today; a varying bill names it an estimate.
+ */
 function BillAmount(props: {
   draft: RecurringDraft;
+  today: string;
   error: string | null;
   groupCurrency: string;
   onChange: (change: Partial<RecurringDraft>) => void;
 }) {
   const { draft, onChange } = props;
   const f = t.recurring.form;
+  const step = draft.amountMode === 'steps' ? currentStep(draft.steps, props.today) : null;
+  const value = step === null ? draft.amount : (draft.steps[step]?.amount ?? '');
+  const setValue = (amount: string) =>
+    step === null
+      ? onChange({ amount })
+      : onChange({ steps: draft.steps.map((s, i) => (i === step ? { ...s, amount } : s)) });
   return (
     <>
       <div className="amount-hero">
         <MoneyField
           id={IDS.amount}
           hero
-          label={t.common.amount}
+          label={draft.amountMode === 'varies' ? f.amountEstimate : t.common.amount}
           unit=""
           prefix={currencySymbol(draft.currency)}
           placeholder="0.00"
           hint={f.amountHint}
           hintWhen="focus"
-          value={draft.amount}
-          onChange={(amount) => onChange({ amount })}
+          value={value}
+          onChange={setValue}
           error={props.error}
         />
         <CurrencyPicker
@@ -310,6 +352,7 @@ function firstProblemId(evaluation: RecurringEvaluation): string {
   const order: readonly [boolean, string][] = [
     [evaluation.amountError !== null, IDS.amount],
     [evaluation.titleError !== null, IDS.title],
+    [evaluation.stepsError !== null, AMOUNT_IDS.steps],
     [evaluation.endError !== null, REPEATS_IDS.end],
     [evaluation.payerError, IDS.payer],
   ];

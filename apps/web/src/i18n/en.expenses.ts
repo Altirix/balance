@@ -116,6 +116,9 @@ export const expenses = {
     rowPartRefunded: 'part refunded',
     /** The group-currency amount under a provisional rate (gap 62). */
     rowApprox: (amount: string) => `≈ ${amount}`,
+    /** A run that counts an estimate (16 Dec "Varies"): its second line and the word under it. */
+    rowEstimate: 'Estimate · put in the bill',
+    rowEstimateUnder: 'estimate',
     /** The link name: title, amount, who paid, date. */
     rowLabel: (title: string, amount: string, paid: string, date: string) =>
       `${title}, ${amount}, ${paid}, ${date}`,

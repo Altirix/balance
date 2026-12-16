@@ -411,6 +411,8 @@ export function buildExpensePayload(
     ...rateFields,
   };
   if (rateFields.rate_date === undefined) delete candidate.rate_date;
+  // A new amount on a run of a varying bill is the real bill: it stops being an estimate.
+  if (base?.estimate === true && total !== base.amount) delete candidate.estimate;
   const parsed = ExpenseCreatedPayload.safeParse(candidate);
   if (!parsed.success) throw new ExpenseDraftError(parsed.error.message);
   const violations: InvariantViolation[] = validateExpenseInvariants(parsed.data, {

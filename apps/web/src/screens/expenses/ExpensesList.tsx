@@ -143,7 +143,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
       ) : (
         <>
           <p className="expense-list__count" role="status">
-            {s.resultLine(filtered.length, formatAmount(sumOf(filtered), ctx.currency))}
+            {s.resultLine(filtered.length, totalText(sumOf(filtered), filtered, ctx.currency))}
           </p>
           {days.map((day) => (
             <DayBlock
@@ -224,26 +224,35 @@ function useRowsFor(state: ProjectionState, rows: readonly ExpenseRow[], ctx: Qu
 /** Sum of the group-currency amounts: refunds count as negative. Integer minor units. */
 const sumOf = (rows: readonly ExpenseRow[]) => rows.reduce((sum, r) => sum + r.baseAmount, 0);
 
+/** A total, "≈ £341.91" when an estimate run is in it (16 Dec "Varies"). */
+function totalText(total: number, rows: readonly ExpenseRow[], currency: string): string {
+  const text = formatAmount(total, currency);
+  return rows.some((r) => r.estimate) ? t.expenses.list.rowApprox(text) : text;
+}
+
 interface Day {
   date: string;
   rows: ExpenseRow[];
   /** The day's total over every row of `all`, so a day cut by "Show more" keeps its total. */
   total: number;
+  /** Rows of the day in `all`, for the ≈ of a total with an estimate in it. */
+  all: ExpenseRow[];
   /** Days with no expenses lie between this day and the newer one above (the ··· marker). */
   gapBefore: boolean;
 }
 
 /** `shown` (newest first) by day. No month heads: a day of another year says its year. */
 export function groupDays(shown: readonly ExpenseRow[], all: readonly ExpenseRow[]): Day[] {
-  const totals = new Map<string, number>();
-  for (const r of all) totals.set(r.date, (totals.get(r.date) ?? 0) + r.baseAmount);
+  const byDate = new Map<string, ExpenseRow[]>();
+  for (const r of all) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r]);
   const days: Day[] = [];
   for (const row of shown) {
     const last = days.at(-1);
     if (last?.date === row.date) last.rows.push(row);
     else {
       const gapBefore = last !== undefined && daysBetween(row.date, last.date) > 1;
-      days.push({ date: row.date, rows: [row], total: totals.get(row.date) ?? 0, gapBefore });
+      const ofDay = byDate.get(row.date) ?? [];
+      days.push({ date: row.date, rows: [row], total: sumOf(ofDay), all: ofDay, gapBefore });
     }
   }
   return days;
@@ -267,7 +276,7 @@ function DayBlock({
       {gap ? <DayGap /> : null}
       <h2 className="day-head expense-day__head" id={id}>
         <span>{formatDayHeading(day.date, today)}</span>
-        <span className="day-head__total">{formatAmount(day.total, currency)}</span>
+        <span className="day-head__total">{totalText(day.total, day.all, currency)}</span>
       </h2>
       <ul className="expense-list" aria-labelledby={id}>
         {day.rows.map((row) => (
