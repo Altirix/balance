@@ -58,7 +58,8 @@ import '../../styles/summary.css';
  * one part of design/parts.json with its states, drawn by the app's own components and CSS.
  * `pnpm design:parts` takes a picture of each section, light and dark, for
  * docs/design/components.md and the canvas page "Shared parts". A state that needs keyboard focus
- * marks its element with `data-focus`; the picture script focuses it.
+ * marks its element with `data-focus`, or a wrapper with `data-focus-within` (its first control);
+ * the picture script focuses it. One per part.
  */
 
 const noop = () => undefined;
@@ -183,11 +184,13 @@ function RowsPart() {
         </Card>
       </State>
       <State name="Focus (keyboard)">
-        <Card id="parts-rows-focus" title="Focus">
-          <Rows>
-            <OpenRow label="Focused row" sub="Ring inside the card" onClick={noop} />
-          </Rows>
-        </Card>
+        <div data-focus-within>
+          <Card id="parts-rows-focus" title="Focus">
+            <Rows>
+              <OpenRow label="Focused row" sub="Ring inside the card" onClick={noop} />
+            </Rows>
+          </Card>
+        </div>
       </State>
     </Part>
   );
@@ -686,26 +689,34 @@ function SheetPart() {
   );
 }
 
-/** Every part, in the order of design/parts.json. */
-export function Parts() {
+/** Every part by its id in design/parts.json, in that order. */
+const PARTS: Record<string, () => ReactNode> = {
+  card: CardPart,
+  rows: RowsPart,
+  'nav-rows': NavRowsPart,
+  tabs: TabsPart,
+  buttons: ButtonsPart,
+  chips: ChipsPart,
+  avatars: AvatarsPart,
+  fields: FieldsPart,
+  amounts: AmountsPart,
+  pills: PillsPart,
+  notices: NoticesPart,
+  empty: EmptyPart,
+  header: HeaderPart,
+  'day-list': ListPart,
+  footer: FooterPart,
+  sheet: SheetPart,
+};
+
+/** The gallery: every part, or only `only` (`?part=<id>`, for one canvas board at a time). */
+export function Parts({ only }: { only?: string | null }) {
+  const shown = Object.entries(PARTS).filter(([id]) => only == null || id === only);
   return (
     <main className="parts">
-      <CardPart />
-      <RowsPart />
-      <NavRowsPart />
-      <TabsPart />
-      <ButtonsPart />
-      <ChipsPart />
-      <AvatarsPart />
-      <FieldsPart />
-      <AmountsPart />
-      <PillsPart />
-      <NoticesPart />
-      <EmptyPart />
-      <HeaderPart />
-      <ListPart />
-      <FooterPart />
-      <SheetPart />
+      {shown.map(([id, Draw]) => (
+        <Draw key={id} />
+      ))}
     </main>
   );
 }
