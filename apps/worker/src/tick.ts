@@ -29,6 +29,7 @@ import {
   type GroupStateLoader,
   type InstanceGuard,
   type Transaction,
+  type Log,
 } from '@balance/api/store';
 import {
   BILL_LOCK_CLASS,
@@ -37,16 +38,15 @@ import {
   MAX_PUSH_EVENTS,
   MAX_RECURRING_CATCH_UP,
 } from './constants';
-import type { Log } from './log';
 import { occurrenceEvent } from './occurrence';
 import { lockRunRate, readRateTable, type RateWaitCode } from './rates/table';
 
 /** Why a bill posted nothing (or less than was due) in a tick. Codes only, no data. */
-export type BillFailureCode =
+type BillFailureCode =
   RecurrenceErrorCode | PushErrorCode | 'QUOTA_EXCEEDED' | 'INSTANCE_FULL' | 'INTERNAL';
 
 /** A bill that could not post a due run. The run and later ones wait for the next tick. */
-export interface BillFailure {
+interface BillFailure {
   groupId: string;
   billId: string;
   code: BillFailureCode;
@@ -94,7 +94,7 @@ export interface TickDeps {
 }
 
 /** One row of the due query. */
-export interface DueBill {
+interface DueBill {
   groupId: string;
   billId: string;
   nextDue: string;
@@ -139,7 +139,7 @@ const MS_PER_DAY = 86_400_000;
  * date of any time zone is at most that, so the query never misses a bill; the exact local date
  * is checked for each bill by core `dueOccurrences`.
  */
-export function dueQueryBound(now: Date): string {
+function dueQueryBound(now: Date): string {
   return new Date(now.getTime() + DUE_LOOKAHEAD_DAYS * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
@@ -148,7 +148,7 @@ export function dueQueryBound(now: Date): string {
  * index `recurring_bills_due_idx`: paused, deleted, and ended bills are not in it. Keyset
  * paging, so a bill that fails and keeps its `next_due` cannot hold up the rest of the tick.
  */
-export async function dueBills(
+async function dueBills(
   db: Database,
   bound: string,
   after: DueBill | null,

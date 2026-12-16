@@ -1,12 +1,12 @@
-import { LOG_LEVELS, type LogLevel } from '@balance/api/store';
+import { LOG_LEVELS, type LogLevel } from './config';
 
 /**
- * Log function of the worker. Messages are fixed texts with codes and counts only: no titles,
+ * Log function of the API and the worker. Messages are fixed texts with codes and counts only: no titles,
  * names, amounts, or IDs (06 Privacy). Errors are logged with `safeErrorLabel`.
  */
 export type Log = (at: LogLevel, message: string) => void;
 
-/** JSON line logger with a minimum level, like the API's. */
+/** JSON line logger with a minimum level. */
 export function makeLog(level: LogLevel, write: (line: string) => void = console.log): Log {
   const min = LOG_LEVELS.indexOf(level);
   return (at, message) => {

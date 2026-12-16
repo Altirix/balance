@@ -3,8 +3,8 @@ import {
   safeErrorLabel,
   type Database,
   type ObjectStorage,
+  type Log,
 } from '@balance/api/store';
-import type { Log } from '../log';
 
 /** Settings of the orphan attachment clean up. */
 export interface AttachmentGcOptions {
@@ -25,7 +25,7 @@ export interface AttachmentGcOptions {
 }
 
 /** What one run did. Counts and a code only. */
-export interface AttachmentGcReport {
+interface AttachmentGcReport {
   /** Calls of `collectOrphanAttachments`. */
   batches: number;
   /** Ledger rows deleted. */

@@ -8,7 +8,7 @@ import * as schema from './schema/index';
 export const dbSchema = schema;
 
 /** Schema type of the API database. */
-export type DbSchema = typeof schema;
+type DbSchema = typeof schema;
 
 /**
  * Driver-neutral database handle. Production passes node-postgres; tests pass PGlite.

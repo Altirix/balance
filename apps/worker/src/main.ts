@@ -8,11 +8,11 @@ import {
   logMigrationReport,
   migrationErrorLabel,
   runMigrations,
+  makeLog,
 } from '@balance/api/store';
 import { createAttachmentGc } from './attachments/gc';
 import { loadWorkerConfig } from './config';
 import { createDemoJob } from './demo/job';
-import { makeLog } from './log';
 import { createFrankfurterProvider } from './rates/frankfurter';
 import { createRateJob } from './rates/job';
 import { createResetJob } from './resets/job';

@@ -30,8 +30,8 @@ import {
   SecretInUseError,
   storePin,
   storeUnlock,
-  utcDate,
 } from '../db/group-security';
+import { utcDate } from '../local-date';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import type { ScanService } from '../scan/service';

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { ClientEvent, newId } from '@balance/schema';
-import { appendEvents, purgeGroup, SERVER_CALLER } from '../../src/db/event-store';
+import { appendEvents, SERVER_CALLER } from '../../src/db/event-store';
 import { recurringBills } from '../../src/db/schema/index';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
-import { CREATOR, DEVICE, openTestDb, seedGroup, type TestDb } from './helpers';
+import { CREATOR, DEVICE, openTestDb, purgeGroup, seedGroup, type TestDb } from './helpers';
 
 let t: TestDb;
 let loader: GroupStateLoader;

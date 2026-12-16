@@ -19,7 +19,7 @@ const WORKER_SCHEMA_VERSION = 1;
  * event and the same payload hash: an unchanged retry is `duplicate`, and only an edited bill
  * gives a different hash (I03). The server sets `server_ts`, which shows when it was posted.
  */
-export function occurrenceClientTs(occurrenceDate: string): string {
+function occurrenceClientTs(occurrenceDate: string): string {
   return `${occurrenceDate}T00:00:00.000Z`;
 }
 

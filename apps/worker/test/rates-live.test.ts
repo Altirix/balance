@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rate } from '@balance/schema';
-import { createFrankfurterProvider, DEFAULT_FRANKFURTER_URL } from '../src/rates';
+import { createFrankfurterProvider, DEFAULT_FRANKFURTER_URL } from '../src/rates/frankfurter';
 
 /**
  * Live check of the adapter against the real Frankfurter v2 service. Skipped unless

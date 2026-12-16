@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SCAN_MAX_PHOTOS } from '@balance/schema';
-import { DEFAULT_SCAN_LIMITS, loadConfig } from '../../src/config';
+import { DEFAULT_LIMITS, loadConfig } from '../../src/config';
 import type { AnthropicScanConfig } from '../../src/scan/anthropic';
 import { parseScanConfig, scanLimitIssues } from '../../src/scan/config';
 import { SCAN_PROVIDERS } from '../../src/scan/providers';
@@ -191,7 +191,7 @@ describe('parseScanConfig, provider choice', () => {
 });
 
 describe('scanLimitIssues', () => {
-  const limits = DEFAULT_SCAN_LIMITS;
+  const limits = DEFAULT_LIMITS.scan;
   it('has nothing to say about the default limits', () => {
     expect(scanLimitIssues('anthropic', limits)).toEqual([]);
   });

@@ -5,7 +5,7 @@ import {
   ScanStatusResponse,
   type ScanDraft,
 } from '@balance/schema';
-import { DEFAULT_SCAN_LIMITS, type LimitsConfig } from '../../src/config';
+import { DEFAULT_LIMITS, type LimitsConfig } from '../../src/config';
 import {
   parseScanConfig,
   scanLimitIssues,
@@ -127,7 +127,7 @@ describe('a server provider added through the registry', () => {
       'SCAN_FAKE_ENDPOINT is set but SCAN_PROVIDER is not. Set it, or remove the key',
     ]);
     // Its limits check comes after the shared one.
-    expect(scanLimitIssues('fake', DEFAULT_SCAN_LIMITS, registry)).toEqual([
+    expect(scanLimitIssues('fake', DEFAULT_LIMITS.scan, registry)).toEqual([
       'scan.maxImageSide must be at most 2000 for fake',
     ]);
   });

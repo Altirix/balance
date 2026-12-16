@@ -1,11 +1,14 @@
 import { PGlite } from '@electric-sql/pglite';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { ClientEvent, newId } from '@balance/schema';
 import type { Database } from '../../src/db/client';
 import { dbSchema } from '../../src/db/client';
 import { createGroupWithEvents } from '../../src/db/event-store';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
+import { notifyGroupChanged } from '../../src/db/head-notify';
 import { migrateConnection } from '../../src/db/migrate';
+import { groups } from '../../src/db/schema/index';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 
 /** Fresh in-memory PGlite database with all migrations applied. */
@@ -154,4 +157,20 @@ export async function seedGroup(
     { loader },
   );
   return groupId;
+}
+
+/**
+ * Deletes a group and its events at once, with no tombstone: the immutability trigger allows it
+ * for the group named in `balance.purge_group_id`. Open streams of the group close on the notice.
+ */
+export async function purgeGroup(db: Database, groupId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('balance.purge_group_id', ${groupId}, true)`);
+    await notifyGroupChanged(tx, groupId);
+    const deleted = await tx
+      .delete(groups)
+      .where(eq(groups.id, groupId))
+      .returning({ id: groups.id });
+    return deleted.length > 0;
+  });
 }

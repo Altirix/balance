@@ -11,6 +11,7 @@ import type { Database, Transaction } from '../db/client';
 import { fxRates } from '../db/schema/fx-rates';
 import { RATES_BASE } from '../routes/rates';
 import { QuotaExceededError } from '../security/quota';
+import { addDays } from '../local-date';
 
 /** Fixed reason of a push result for a provider rate that is not the server rate (S3). */
 export const RATE_MISMATCH_REASON =
@@ -18,12 +19,6 @@ export const RATE_MISMATCH_REASON =
 
 /** Fixed reason of a push result for a provider rate that the server cannot give yet (S3). */
 export const RATE_UNAVAILABLE_REASON = 'The server has no final provider rate for this date yet.';
-
-const MS_PER_DAY = 86_400_000;
-
-function addDays(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * MS_PER_DAY).toISOString().slice(0, 10);
-}
 
 /**
  * Reads the part of `fx_rates` that a lock of `date` for `from` and `to` uses, as a core

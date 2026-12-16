@@ -11,8 +11,8 @@ import {
   type Database,
   type LimitsConfig,
   type ObjectStorage,
+  type Log,
 } from '@balance/api/store';
-import type { Log } from '../log';
 
 /** Settings of the retention job: the `retention` section of config/limits.json. */
 export type RetentionSettings = LimitsConfig['retention'];

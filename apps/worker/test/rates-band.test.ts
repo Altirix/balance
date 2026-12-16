@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { and, asc, eq } from 'drizzle-orm';
 import { fxRates } from '@balance/api/store';
-import { applyBand, createRateJob, type RateProvider, type RateSnapshot } from '../src';
+import { applyBand } from '../src/rates/band';
+import { createRateJob } from '../src/rates/job';
+import { type RateProvider, type RateSnapshot } from '../src/rates/provider';
 import { openTestDb, type TestDb } from './helpers';
 
 let t: TestDb;

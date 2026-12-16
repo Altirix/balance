@@ -3,8 +3,8 @@ import {
   safeErrorLabel,
   type Database,
   type GroupStateLoader,
+  type Log,
 } from '@balance/api/store';
-import type { Log } from '../log';
 
 /** Most member resets one run finishes. The rest wait for the next tick. */
 const RESETS_PER_RUN = 50;

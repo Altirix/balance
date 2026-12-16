@@ -1,4 +1,5 @@
 import type { LimitsConfig } from '../config';
+import { readChoice, readInt, type Get } from '../env';
 import {
   SCAN_RESPONSE_FORMATS,
   type ScanConfig,
@@ -31,46 +32,31 @@ const SHARED_KEYS = [
   'SCAN_RESPONSE_FORMAT',
 ] as const;
 
-function integer(raw: string, min: number, max: number): number | undefined {
-  if (!/^\d{1,9}$/.test(raw)) return undefined;
-  const n = Number(raw);
-  return n >= min && n <= max ? n : undefined;
-}
-
 /** The settings that every provider shares. */
-function sharedSettings(
-  get: (key: string) => string | undefined,
-  issues: string[],
-): ScanSharedSettings | null {
-  const timeoutSeconds = integer(
-    get('SCAN_TIMEOUT_SECONDS') ?? String(DEFAULT_SCAN_TIMEOUT_SECONDS),
+function sharedSettings(get: Get, issues: string[]): ScanSharedSettings | null {
+  const read = (key: string, fallback: number, min: number, max: number) =>
+    readInt(get, issues, key, fallback, min, max);
+  const timeoutSeconds = read(
+    'SCAN_TIMEOUT_SECONDS',
+    DEFAULT_SCAN_TIMEOUT_SECONDS,
     1,
     MAX_SCAN_TIMEOUT_SECONDS,
   );
-  if (timeoutSeconds === undefined) {
-    issues.push(`SCAN_TIMEOUT_SECONDS must be an integer from 1 to ${MAX_SCAN_TIMEOUT_SECONDS}`);
-  }
-  const concurrency = integer(
-    get('SCAN_CONCURRENCY') ?? String(DEFAULT_SCAN_CONCURRENCY),
-    1,
-    MAX_SCAN_CONCURRENCY,
-  );
-  if (concurrency === undefined) {
-    issues.push(`SCAN_CONCURRENCY must be an integer from 1 to ${MAX_SCAN_CONCURRENCY}`);
-  }
-  const queueLength = integer(
-    get('SCAN_QUEUE_LENGTH') ?? String(DEFAULT_SCAN_QUEUE_LENGTH),
+  const concurrency = read('SCAN_CONCURRENCY', DEFAULT_SCAN_CONCURRENCY, 1, MAX_SCAN_CONCURRENCY);
+  const queueLength = read(
+    'SCAN_QUEUE_LENGTH',
+    DEFAULT_SCAN_QUEUE_LENGTH,
     0,
     MAX_SCAN_QUEUE_LENGTH,
   );
-  if (queueLength === undefined) {
-    issues.push(`SCAN_QUEUE_LENGTH must be an integer from 0 to ${MAX_SCAN_QUEUE_LENGTH}`);
-  }
-  const formatRaw = get('SCAN_RESPONSE_FORMAT') ?? 'json_schema';
-  const responseFormat = SCAN_RESPONSE_FORMATS.find((f) => f === formatRaw);
-  if (responseFormat === undefined) {
-    issues.push(`SCAN_RESPONSE_FORMAT must be one of: ${SCAN_RESPONSE_FORMATS.join(', ')}`);
-  }
+  const responseFormat = readChoice(
+    get,
+    issues,
+    'SCAN_RESPONSE_FORMAT',
+    SCAN_RESPONSE_FORMATS,
+    'json_schema',
+    false,
+  );
   if (
     timeoutSeconds === undefined ||
     concurrency === undefined ||
@@ -96,7 +82,7 @@ function allScanKeys(registry: ScanProviderRegistry): string[] {
  * without a word, and a security setting must not be ignored silently.
  */
 export function parseScanConfig(
-  get: (key: string) => string | undefined,
+  get: Get,
   issues: string[],
   registry: ScanProviderRegistry = SCAN_PROVIDER_REGISTRY,
 ): ScanConfig | null {

@@ -1,5 +1,4 @@
-import { safeErrorLabel, type Database } from '@balance/api/store';
-import type { Log } from '../log';
+import { safeErrorLabel, type Database, type Log, addDays, utcDate } from '@balance/api/store';
 import { RateProviderError, type RateProvider, type RateSnapshot } from './provider';
 import { DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR } from '@balance/schema';
 import { applyBand, type BandMemory } from './band';
@@ -8,14 +7,10 @@ import { storedDates, upsertSnapshots } from './store';
 /** Most days one range request covers. Time series over 90 days may be thinned by the provider. */
 export const RANGE_CHUNK_DAYS = 60;
 /** After the publish time on a weekday, the job asks again each tick for this long (holidays). */
-export const PUBLISH_GRACE_MS = 4 * 3_600_000;
-/** Default days of history the job loads at start. */
-export const DEFAULT_BACKFILL_DAYS = 90;
-
-const MS_PER_DAY = 86_400_000;
+const PUBLISH_GRACE_MS = 4 * 3_600_000;
 
 /** Time of day, in UTC, after which the provider has published today's rates. */
-export interface PublishTime {
+interface PublishTime {
   hour: number;
   minute: number;
 }
@@ -38,7 +33,7 @@ export interface RateJobOptions {
 }
 
 /** What one run of the job did. A code only, never response data. */
-export interface RateJobReport {
+interface RateJobReport {
   /** Rows written or confirmed from provider answers. */
   rows: number;
   /** Quotes that the plausibility band refused in this run. The previous day stays. */
@@ -52,14 +47,6 @@ export interface RateJobReport {
 /** The job: call `run(now)` on each worker tick. Never throws. */
 export interface RateJob {
   run(now: Date): Promise<RateJobReport>;
-}
-
-function utcDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-function addDays(date: string, days: number): string {
-  return utcDate(new Date(Date.parse(`${date}T00:00:00Z`) + days * MS_PER_DAY));
 }
 
 function isWeekend(date: string): boolean {

@@ -60,11 +60,6 @@ export class SecretInUseError extends Error {
 /** SQLSTATE of a unique violation. */
 const UNIQUE_VIOLATION = '23505';
 
-/** Today as `YYYY-MM-DD` in UTC. Grants keep a date only (06 Privacy). */
-export function utcDate(at: Date = new Date()): string {
-  return at.toISOString().slice(0, 10);
-}
-
 /** Locks the group row when the token hash still opens it. Returns its PIN hash. */
 async function lockGroup(
   tx: Transaction,

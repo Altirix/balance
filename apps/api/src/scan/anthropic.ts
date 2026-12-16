@@ -5,6 +5,7 @@ import {
   scanModelJsonSchema,
 } from '@balance/schema';
 import type { LimitsConfig } from '../config';
+import { isPlainUrl, parseInteger, readInt, type Get } from '../env';
 import { SCAN_SYSTEM_PROMPT } from './prompt';
 import {
   readerFromAnswers,
@@ -342,33 +343,12 @@ function hasControlChar(text: string): boolean {
   return false;
 }
 
-function integer(raw: string, min: number, max: number): number | undefined {
-  if (!/^\d{1,9}$/.test(raw)) return undefined;
-  const n = Number(raw);
-  return n >= min && n <= max ? n : undefined;
-}
-
-/** The URL without a trailing slash, or null when it is not a plain http or https URL. */
-function plainBaseUrl(raw: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-  // No secret in the URL, and nothing that would change the path of the call.
-  if (url.username !== '' || url.password !== '') return null;
-  if (url.search !== '' || url.hash !== '') return null;
-  return raw.replace(/\/+$/, '');
-}
-
 /**
  * Reads the keys of this provider. The key is checked for its form only, and no problem text
  * holds it or any part of it.
  */
 function configure(
-  get: (key: string) => string | undefined,
+  get: Get,
   shared: ScanSharedSettings,
   issues: string[],
 ): AnthropicScanConfig | null {
@@ -389,17 +369,14 @@ function configure(
     );
   }
 
-  const maxTokens = integer(
-    get('SCAN_ANTHROPIC_MAX_TOKENS') ?? String(DEFAULT_SCAN_ANTHROPIC_MAX_TOKENS),
+  const maxTokens = readInt(
+    get,
+    issues,
+    'SCAN_ANTHROPIC_MAX_TOKENS',
+    DEFAULT_SCAN_ANTHROPIC_MAX_TOKENS,
     MIN_SCAN_ANTHROPIC_MAX_TOKENS,
     MAX_SCAN_ANTHROPIC_MAX_TOKENS,
   );
-  if (maxTokens === undefined) {
-    issues.push(
-      `SCAN_ANTHROPIC_MAX_TOKENS must be an integer from ${MIN_SCAN_ANTHROPIC_MAX_TOKENS} to ` +
-        `${MAX_SCAN_ANTHROPIC_MAX_TOKENS}`,
-    );
-  }
 
   // The address is fixed. Only a development run may point it at a test server: in production a
   // changed address would send the key and the photos to another host.
@@ -411,7 +388,7 @@ function configure(
       issues.push('SCAN_ANTHROPIC_BASE_URL is for tests only and needs API_ENV=development');
       baseUrl = null;
     } else {
-      baseUrl = plainBaseUrl(override);
+      baseUrl = isPlainUrl(override, true) ? override.replace(/\/+$/, '') : null;
       if (baseUrl === null) {
         issues.push(
           'SCAN_ANTHROPIC_BASE_URL must be an http or https URL with no user, password, query, ' +
@@ -422,7 +399,7 @@ function configure(
   }
 
   const jobSeconds = shared.timeoutMs / 1000;
-  const requestSeconds = integer(
+  const requestSeconds = parseInteger(
     get('SCAN_ANTHROPIC_TIMEOUT_SECONDS') ??
       String(Math.min(DEFAULT_SCAN_ANTHROPIC_TIMEOUT_SECONDS, jobSeconds)),
     1,

@@ -69,6 +69,19 @@ import {
   MIN_SCAN_JOB_TTL_SECONDS,
 } from '@balance/schema';
 import { z } from 'zod';
+import {
+  checkPlaceholders,
+  envReader,
+  isLoopbackHost,
+  parseInteger,
+  readChoice,
+  readDatabaseUrl,
+  readInt,
+  readSwitch,
+  urlPassword,
+  type Env,
+  type Get,
+} from './env';
 import { parseScanConfig } from './scan/config';
 import type { ScanConfig } from './scan/provider';
 import { parseObjectStorageConfig, type ObjectStorageConfig } from './storage/config';
@@ -89,9 +102,6 @@ const DEFAULT_REQUEST_TIMEOUT_SECONDS = 30;
 
 /** Largest request or headers timeout in seconds. */
 const MAX_REQUEST_TIMEOUT_SECONDS = 600;
-
-/** Prefix of every placeholder password in config/*.env.example (F10). */
-export const PLACEHOLDER_PASSWORD_PREFIX = 'change-me';
 
 export interface ApiConfig {
   port: number;
@@ -150,10 +160,7 @@ export interface PasskeyConfig {
  * Reads `PASSKEY_ORIGIN` (D52): the public origin of the site, scheme and host with no path. An
  * `https` origin, or `http` for a loopback host in local work. Unset: accounts are off.
  */
-function parsePasskeyConfig(
-  get: (key: string) => string | undefined,
-  issues: string[],
-): PasskeyConfig | null {
+function parsePasskeyConfig(get: Get, issues: string[]): PasskeyConfig | null {
   const raw = get('PASSKEY_ORIGIN');
   if (raw === undefined) return null;
   let url: URL;
@@ -181,41 +188,6 @@ export class ConfigError extends Error {
   }
 }
 
-type Env = Record<string, string | undefined>;
-
-function parseUrl(raw: string, protocols: string[]): boolean {
-  try {
-    return protocols.includes(new URL(raw).protocol);
-  } catch {
-    return false;
-  }
-}
-
-/** True for `localhost`, `::1`, and any `127.x.x.x` address. */
-function isLoopbackHost(host: string): boolean {
-  const h = host
-    .trim()
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '::1' || /^127\.\d+\.\d+\.\d+$/.test(h);
-}
-
-/** Password of a postgres URL, decoded, or null when the URL has none or cannot be parsed. */
-function urlPassword(raw: string): string | null {
-  try {
-    const p = new URL(raw).password;
-    return p === '' ? null : decodeURIComponent(p);
-  } catch {
-    return null;
-  }
-}
-
-function parseInteger(raw: string, min: number, max: number): number | undefined {
-  if (!/^\d+$/.test(raw)) return undefined;
-  const n = Number(raw);
-  return n >= min && n <= max ? n : undefined;
-}
-
 /** What the migration job needs: the database address and nothing else. */
 export interface MigrateConfig {
   databaseUrl: string;
@@ -228,26 +200,11 @@ export interface MigrateConfig {
  */
 export function loadMigrateConfig(env: Env = process.env): MigrateConfig {
   const issues: string[] = [];
-  const get = (key: string): string | undefined => {
-    const v = env[key]?.trim();
-    return v === undefined || v === '' ? undefined : v;
-  };
-  const databaseUrl = get('DATABASE_URL');
-  if (databaseUrl === undefined) issues.push('DATABASE_URL is required');
-  else if (!parseUrl(databaseUrl, ['postgres:', 'postgresql:'])) {
-    issues.push('DATABASE_URL must be a postgres:// or postgresql:// URL');
-  }
-  const appEnvRaw = (get('API_ENV') ?? 'production').toLowerCase();
-  const appEnv = APP_ENVS.find((e) => e === appEnvRaw);
-  if (appEnv === undefined) issues.push(`API_ENV must be one of: ${APP_ENVS.join(', ')}`);
+  const get = envReader(env);
+  const databaseUrl = readDatabaseUrl(get, issues);
+  const appEnv = readChoice(get, issues, 'API_ENV', APP_ENVS, 'production');
   if (appEnv !== 'development' && databaseUrl !== undefined) {
-    const password = urlPassword(databaseUrl);
-    if (password !== null && password.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
-      issues.push(
-        'DATABASE_URL still holds a placeholder password from the example file. Set a real one ' +
-          '(for example: openssl rand -base64 24), or set API_ENV=development for local work',
-      );
-    }
+    checkPlaceholders(issues, [['DATABASE_URL', urlPassword(databaseUrl)]], 'API_ENV');
   }
   if (issues.length > 0 || databaseUrl === undefined) throw new ConfigError(issues);
   return { databaseUrl };
@@ -258,53 +215,8 @@ export function loadMigrateConfig(env: Env = process.env): MigrateConfig {
  * and the operator tool read the same key, each from its own environment. Adds an issue for any
  * other value.
  */
-export function parseDemoGroup(
-  get: (key: string) => string | undefined,
-  issues: string[],
-): boolean {
-  const raw = (get('DEMO_GROUP') ?? 'off').toLowerCase();
-  if (!DEMO_GROUP_MODES.some((m) => m === raw)) {
-    issues.push(`DEMO_GROUP must be one of: ${DEMO_GROUP_MODES.join(', ')}`);
-  }
-  return raw === 'on';
-}
-
-type Get = (key: string) => string | undefined;
-
-function readPort(get: Get, issues: string[]): number {
-  const portRaw = get('API_PORT');
-  if (portRaw === undefined) {
-    issues.push('API_PORT is required');
-    return 0;
-  }
-  const p = parseInteger(portRaw, 1, 65535);
-  if (p === undefined) issues.push('API_PORT must be an integer from 1 to 65535');
-  return p ?? 0;
-}
-
-function readDatabaseUrl(get: Get, issues: string[]): string | undefined {
-  const databaseUrl = get('DATABASE_URL');
-  if (databaseUrl === undefined) issues.push('DATABASE_URL is required');
-  else if (!parseUrl(databaseUrl, ['postgres:', 'postgresql:'])) {
-    issues.push('DATABASE_URL must be a postgres:// or postgresql:// URL');
-  }
-  return databaseUrl;
-}
-
-/** Reads a key that must be one of `choices`, lowercased first when `lower` is set. */
-function readChoice<T extends string>(
-  get: Get,
-  issues: string[],
-  key: string,
-  choices: readonly T[],
-  fallback: string,
-  lower = true,
-): T | undefined {
-  const raw = get(key) ?? fallback;
-  const value = lower ? raw.toLowerCase() : raw;
-  const found = choices.find((c) => c === value);
-  if (found === undefined) issues.push(`${key} must be one of: ${choices.join(', ')}`);
-  return found;
+export function parseDemoGroup(get: Get, issues: string[]): boolean {
+  return readChoice(get, issues, 'DEMO_GROUP', DEMO_GROUP_MODES, 'off') === 'on';
 }
 
 /** Reads the proxy hop count. TRUST_PROXY=true is the old name for one hop. */
@@ -331,11 +243,7 @@ function readProxyHops(get: Get, issues: string[]): number {
 
 /** Reads API_ACK_NO_PROXY and refuses a public host with no proxy unless it is acknowledged. */
 function readAckNoProxy(get: Get, issues: string[], host: string, hops: number): boolean {
-  const ackRaw = (get('API_ACK_NO_PROXY') ?? 'false').toLowerCase();
-  if (ackRaw !== 'true' && ackRaw !== 'false') {
-    issues.push('API_ACK_NO_PROXY must be true or false');
-  }
-  const ackNoProxy = ackRaw === 'true';
+  const ackNoProxy = readSwitch(get, issues, 'API_ACK_NO_PROXY', 'false');
   if (!isLoopbackHost(host) && hops === 0 && !ackNoProxy) {
     issues.push(
       'API_HOST is not a loopback address and TRUSTED_PROXY_HOPS is 0. Behind a proxy every ' +
@@ -346,36 +254,10 @@ function readAckNoProxy(get: Get, issues: string[], host: string, hops: number):
   return ackNoProxy;
 }
 
-/** Outside development, refuses the placeholder passwords of the example file. */
-function checkPlaceholderSecrets(get: Get, issues: string[], databaseUrl: string | undefined) {
-  const secrets = [
-    ['DATABASE_URL', databaseUrl === undefined ? null : urlPassword(databaseUrl)],
-    ['POSTGRES_PASSWORD', get('POSTGRES_PASSWORD') ?? null],
-    ['MINIO_ROOT_PASSWORD', get('MINIO_ROOT_PASSWORD') ?? null],
-  ] as const;
-  for (const [name, value] of secrets) {
-    if (value !== null && value.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
-      issues.push(
-        `${name} still holds a placeholder password from the example file. Set a real one ` +
-          '(for example: openssl rand -base64 24), or set API_ENV=development for local work',
-      );
-    }
-  }
-}
-
 /** Request timeouts (PIN review, R2). Headers may not take longer than the whole request. */
 function readTimeouts(get: Get, issues: string[]) {
-  const timeout = (key: string): number | undefined => {
-    const n = parseInteger(
-      get(key) ?? String(DEFAULT_REQUEST_TIMEOUT_SECONDS),
-      1,
-      MAX_REQUEST_TIMEOUT_SECONDS,
-    );
-    if (n === undefined) {
-      issues.push(`${key} must be an integer from 1 to ${MAX_REQUEST_TIMEOUT_SECONDS}`);
-    }
-    return n;
-  };
+  const timeout = (key: string) =>
+    readInt(get, issues, key, DEFAULT_REQUEST_TIMEOUT_SECONDS, 1, MAX_REQUEST_TIMEOUT_SECONDS);
   const request = timeout('API_REQUEST_TIMEOUT_SECONDS');
   const headers = timeout('API_HEADERS_TIMEOUT_SECONDS');
   if (request !== undefined && headers !== undefined && headers > request) {
@@ -387,19 +269,15 @@ function readTimeouts(get: Get, issues: string[]) {
 /** Reads and validates configuration. Throws ConfigError listing every problem. */
 export function loadConfig(env: Env = process.env): ApiConfig {
   const issues: string[] = [];
-  const get = (key: string): string | undefined => {
-    const v = env[key]?.trim();
-    return v === undefined || v === '' ? undefined : v;
-  };
+  const get = envReader(env);
 
-  const port = readPort(get, issues);
+  const portRaw = get('API_PORT');
+  if (portRaw === undefined) issues.push('API_PORT is required');
+  const port = portRaw === undefined ? 0 : (readInt(get, issues, 'API_PORT', 0, 1, 65535) ?? 0);
   const databaseUrl = readDatabaseUrl(get, issues);
   const logLevel = readChoice(get, issues, 'LOG_LEVEL', LOG_LEVELS, 'info', false);
 
-  const maxBodyBytes = parseInteger(get('API_MAX_BODY_BYTES') ?? '1048576', 1, 1073741824);
-  if (maxBodyBytes === undefined) {
-    issues.push('API_MAX_BODY_BYTES must be an integer from 1 to 1073741824');
-  }
+  const maxBodyBytes = readInt(get, issues, 'API_MAX_BODY_BYTES', 1048576, 1, 1073741824);
 
   const version = get('APP_VERSION') ?? '0.0.0';
 
@@ -416,7 +294,17 @@ export function loadConfig(env: Env = process.env): ApiConfig {
 
   const appEnv = readChoice(get, issues, 'API_ENV', APP_ENVS, 'production');
   const objectStorage = parseObjectStorageConfig(get, appEnv === 'development', issues);
-  if (appEnv !== 'development') checkPlaceholderSecrets(get, issues, databaseUrl);
+  if (appEnv !== 'development') {
+    checkPlaceholders(
+      issues,
+      [
+        ['DATABASE_URL', databaseUrl === undefined ? null : urlPassword(databaseUrl)],
+        ['POSTGRES_PASSWORD', get('POSTGRES_PASSWORD')],
+        ['MINIO_ROOT_PASSWORD', get('MINIO_ROOT_PASSWORD')],
+      ],
+      'API_ENV',
+    );
+  }
 
   const groupCreation = readChoice(get, issues, 'GROUP_CREATION', GROUP_CREATION_MODES, 'open');
   const demoGroup = parseDemoGroup(get, issues);
@@ -460,303 +348,32 @@ export function loadConfig(env: Env = process.env): ApiConfig {
 const positiveInt = z.number().int().positive();
 const Budget = z.strictObject({ max: positiveInt, windowSeconds: positiveInt });
 const Slots = z.strictObject({ running: positiveInt, queued: z.number().int().min(0) });
+/** An optional budget of `max` requests for each `windowSeconds`. */
+const budget = (max: number, windowSeconds: number) => Budget.default({ max, windowSeconds });
+/**
+ * A batch commit budget (M4 security review, T1) in work units: one staged event, or
+ * `BATCH_COMMIT_UNIT_BYTES` counted bytes of staged events, whichever is more. It must hold the
+ * largest batch (`MAX_IMPORT_BATCH_EVENTS`), or a legal import could never commit.
+ */
+const commitBudget = (batches: number) =>
+  Budget.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
+    message: `max must be at least ${MAX_IMPORT_BATCH_EVENTS}, the largest import batch`,
+  }).default({ max: batches * MAX_IMPORT_BATCH_EVENTS, windowSeconds: 3600 });
+/**
+ * A receipt work budget (M5 security review, U1) in work units: an `expense.items_assigned` costs
+ * the assignee entries of its target receipt (at least 1). It must hold one event on the largest
+ * receipt (`MAX_RECEIPT_ASSIGNEE_ENTRIES`), or a legal tap could never apply.
+ */
+const receiptWorkBudget = () =>
+  Budget.refine((b) => b.max >= MAX_RECEIPT_ASSIGNEE_ENTRIES, {
+    message: `max must be at least ${MAX_RECEIPT_ASSIGNEE_ENTRIES}, the largest receipt`,
+  }).default({ max: 40_000, windowSeconds: 60 });
 
 /**
- * Defaults of the keys added after the first limits file (F5, F6). They are optional in the file,
- * so an older file keeps working. They match config/limits.json, which a test keeps in step.
+ * The limits file (config/limits.json, D25). Keys with a default are optional, so an older file
+ * keeps working; the defaults match config/limits.json, which a test keeps in step, and the
+ * file's `_` keys explain each one.
  */
-const DEFAULT_GROUP_CREATE_GLOBAL = { max: 600, windowSeconds: 3600 } as const;
-/**
- * Defaults of the PIN attempt budgets. Optional in the file. Only wrong PINs use them:
- * a right PIN gives its token back. They match config/limits.json, which a test keeps in step.
- */
-const DEFAULT_PIN_ATTEMPT_PER_GROUP = { max: 10, windowSeconds: 900 } as const;
-/** Default of `rate.pinAttemptPerIp`. */
-const DEFAULT_PIN_ATTEMPT_PER_IP = { max: 20, windowSeconds: 900 } as const;
-/**
- * Defaults of the PIN check budgets (PIN review, R1). Optional in the file. Every request that runs
- * scrypt uses one token, right PIN or wrong, and nothing gives it back. They bound the slow hash
- * work that one IP or one group can cause.
- */
-const DEFAULT_PIN_CHECK_PER_GROUP = { max: 60, windowSeconds: 900 } as const;
-/** Default of `rate.pinCheckPerIp`. */
-const DEFAULT_PIN_CHECK_PER_IP = { max: 30, windowSeconds: 900 } as const;
-/**
- * Default of `rate.pinHashSlots`: scrypt runs at once (32 MiB each), and requests that may wait
- * for a slot. A request over both gets 429 before any hash runs.
- */
-const DEFAULT_PIN_HASH_SLOTS = { running: 2, queued: 16 } as const;
-/**
- * Default of `rate.ratesPerIp`: reads of the public rate table for each client IP. A
- * client reads it about once a session, and the answer is cacheable, so the budget is small.
- */
-const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
-/**
- * Default of `rate.accountPerIp`: account requests with no session yet (passkey options, create,
- * sign in, recovery, add a device), for each client IP (D52). Strict: none of them is part of
- * daily use.
- */
-const DEFAULT_ACCOUNT_PER_IP = { max: 30, windowSeconds: 900 } as const;
-/**
- * Default of `rate.devicePollPerIp`: a new device that shows a code asks every few seconds whether
- * a signed-in device approved it (D52). A code lives 5 minutes, so one code needs about 100.
- */
-const DEFAULT_DEVICE_POLL_PER_IP = { max: 240, windowSeconds: 600 } as const;
-/** Default of `quota.maxPinGrantsPerGroup`: devices that hold a PIN grant in one group. */
-const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
-/** Default of `quota.maxInstanceGroups`. */
-const DEFAULT_MAX_INSTANCE_GROUPS = 100_000;
-/** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted event bytes. */
-const DEFAULT_MAX_INSTANCE_STORAGE_BYTES = 10_737_418_240;
-/**
- * Defaults of the attachment upload budgets. Optional in the file. Uploads have their own
- * buckets, so a burst of photos cannot use the push budget and lock out sync (F3). They match
- * config/limits.json, which a test keeps in step.
- */
-const DEFAULT_UPLOAD_PER_GROUP = { max: 30, windowSeconds: 60 } as const;
-/** Default of `rate.uploadPerIp`. */
-const DEFAULT_UPLOAD_PER_IP = { max: 60, windowSeconds: 60 } as const;
-/** Default of `quota.maxAttachmentsPerGroup`: files in one group. */
-const DEFAULT_MAX_ATTACHMENTS_PER_GROUP = 500;
-/** Default of `quota.maxAttachmentBytesPerGroup`: 50 MiB of attachment files in one group. */
-const DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP = 52_428_800;
-/**
- * Defaults of the group delete budgets. Optional in the file. A delete is rare and heavy
- * (it removes every row and file of a group), so the budgets are small and have buckets of their
- * own. A wrong confirmation name uses a token too.
- */
-const DEFAULT_GROUP_DELETE_PER_GROUP = { max: 5, windowSeconds: 3600 } as const;
-/** Default of `rate.groupDeletePerIp`. */
-const DEFAULT_GROUP_DELETE_PER_IP = { max: 10, windowSeconds: 3600 } as const;
-/**
- * Defaults of the batch commit budgets (M4 security review, T1), in work units: one staged
- * event, or `BATCH_COMMIT_UNIT_BYTES` counted bytes of staged events, whichever is more. Optional
- * in the file. Two of the largest imports fit in one hour for each group. They have buckets of
- * their own, so imports never use the push budget.
- */
-const DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP = {
-  max: 2 * MAX_IMPORT_BATCH_EVENTS,
-  windowSeconds: 3600,
-} as const;
-/** Default of `rate.batchCommitEventsPerIp`. */
-const DEFAULT_BATCH_COMMIT_EVENTS_PER_IP = {
-  max: 4 * MAX_IMPORT_BATCH_EVENTS,
-  windowSeconds: 3600,
-} as const;
-/**
- * A batch commit budget must hold the largest batch (`MAX_IMPORT_BATCH_EVENTS`), or a legal import
- * could never commit.
- */
-const CommitBudget = Budget.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
-  message: `max must be at least ${MAX_IMPORT_BATCH_EVENTS}, the largest import batch`,
-});
-/**
- * Defaults of the receipt work budgets (M5 security review, U1), in work units: an
- * `expense.items_assigned` costs the assignee entries of its target receipt (at least 1), taken
- * just before it applies. Optional in the file. A tap on a receipt of 20 lines shared by two
- * members costs about 40 units. Buckets of their own, never the push buckets.
- */
-const DEFAULT_RECEIPT_WORK_PER_GROUP = { max: 40_000, windowSeconds: 60 } as const;
-/** Default of `rate.receiptWorkPerIp`. */
-const DEFAULT_RECEIPT_WORK_PER_IP = { max: 40_000, windowSeconds: 60 } as const;
-/**
- * A receipt work budget must hold one event on the largest receipt
- * (`MAX_RECEIPT_ASSIGNEE_ENTRIES`), or a legal tap could never apply.
- */
-const ReceiptWorkBudget = Budget.refine((b) => b.max >= MAX_RECEIPT_ASSIGNEE_ENTRIES, {
-  message: `max must be at least ${MAX_RECEIPT_ASSIGNEE_ENTRIES}, the largest receipt`,
-});
-/** Default of `sync.maxClientClockAheadSeconds`: one day. */
-const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
-
-/** Default of `stream.openPerIp`: stream opens for each client IP. */
-const STREAM_OPEN = { max: 60, windowSeconds: 60 } as const;
-/**
- * Defaults of the optional `stream` section (D08): caps of open event streams and their
- * intervals. They match config/limits.json, which a test keeps in step.
- */
-export const DEFAULT_STREAM_LIMITS = {
-  maxPerGroup: 50,
-  maxPerIp: 20,
-  maxPerIpPerGroup: 4,
-  maxPerInstance: 2_000,
-  openPerIp: STREAM_OPEN,
-  heartbeatSeconds: 25,
-  recheckSeconds: 30,
-  pollSeconds: 2,
-  retrySeconds: 3,
-  busyRetrySeconds: 30,
-  maxLifetimeSeconds: 3_600,
-} as const;
-const D = DEFAULT_STREAM_LIMITS;
-/** The `stream` section. Seconds are bounded so a typing mistake cannot stop heartbeats. */
-const StreamLimitsSchema = z.strictObject({
-  maxPerGroup: positiveInt.default(D.maxPerGroup),
-  maxPerIp: positiveInt.default(D.maxPerIp),
-  maxPerIpPerGroup: positiveInt.default(D.maxPerIpPerGroup),
-  maxPerInstance: positiveInt.default(D.maxPerInstance),
-  openPerIp: Budget.default({ ...STREAM_OPEN }),
-  heartbeatSeconds: positiveInt.max(120).default(D.heartbeatSeconds),
-  recheckSeconds: positiveInt.max(600).default(D.recheckSeconds),
-  pollSeconds: positiveInt.max(60).default(D.pollSeconds),
-  retrySeconds: positiveInt.max(600).default(D.retrySeconds),
-  busyRetrySeconds: positiveInt.max(3_600).default(D.busyRetrySeconds),
-  maxLifetimeSeconds: positiveInt.max(86_400).default(D.maxLifetimeSeconds),
-});
-
-/**
- * Defaults of the optional `upload` section (M3 security review, S1): slots for attachment
- * bodies in flight and the body deadline. They match config/limits.json, which a test keeps in
- * step.
- */
-const DEFAULT_UPLOAD_LIMITS = {
-  maxInFlight: DEFAULT_UPLOAD_MAX_IN_FLIGHT,
-  maxInFlightPerIp: DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
-  bodyDeadlineSeconds: DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS,
-  busyRetrySeconds: DEFAULT_UPLOAD_BUSY_RETRY_SECONDS,
-} as const;
-const U = DEFAULT_UPLOAD_LIMITS;
-/** The `upload` section. */
-const UploadLimitsSchema = z.strictObject({
-  maxInFlight: positiveInt.default(U.maxInFlight),
-  maxInFlightPerIp: positiveInt.default(U.maxInFlightPerIp),
-  bodyDeadlineSeconds: positiveInt
-    .max(MAX_UPLOAD_BODY_DEADLINE_SECONDS)
-    .default(U.bodyDeadlineSeconds),
-  busyRetrySeconds: positiveInt.max(MAX_UPLOAD_BUSY_RETRY_SECONDS).default(U.busyRetrySeconds),
-});
-
-/**
- * Defaults of the optional `retention` section (decision O3): the inactive group rule of
- * the worker and the warning date of the API. They match config/limits.json, which a test keeps
- * in step.
- */
-const DEFAULT_RETENTION_LIMITS = {
-  enabled: true,
-  inactiveMonths: DEFAULT_RETENTION_INACTIVE_MONTHS,
-  warningDays: DEFAULT_RETENTION_WARNING_DAYS,
-  maxDeletesPerTick: DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
-  maxClockSkewSeconds: DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
-  maxDueSharePercent: DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT,
-} as const;
-const R = DEFAULT_RETENTION_LIMITS;
-/** The `retention` section. The warning period must be shorter than the inactive period. */
-const RetentionLimitsSchema = z
-  .strictObject({
-    enabled: z.boolean().default(R.enabled),
-    inactiveMonths: positiveInt.min(MIN_RETENTION_INACTIVE_MONTHS).default(R.inactiveMonths),
-    warningDays: positiveInt
-      .min(MIN_RETENTION_WARNING_DAYS)
-      .max(MAX_RETENTION_WARNING_DAYS)
-      .default(R.warningDays),
-    maxDeletesPerTick: positiveInt
-      .max(MAX_RETENTION_MAX_DELETES_PER_TICK)
-      .default(R.maxDeletesPerTick),
-    maxClockSkewSeconds: positiveInt
-      .max(MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS)
-      .default(R.maxClockSkewSeconds),
-    maxDueSharePercent: positiveInt.max(100).default(R.maxDueSharePercent),
-  })
-  .refine((r) => r.warningDays < r.inactiveMonths * 28, {
-    message: 'warningDays must be shorter than inactiveMonths',
-  });
-
-/**
- * Defaults of the optional `rateFetch` section (M3 security review, S12): settings of the
- * worker rate job. They match config/limits.json, which a test keeps in step.
- */
-const DEFAULT_RATE_FETCH_LIMITS = {
-  maxDailyMoveFactor: DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
-} as const;
-/** The `rateFetch` section. The factor is a ratio above 1, so it is a plain number, never money. */
-const RateFetchLimitsSchema = z.strictObject({
-  maxDailyMoveFactor: z
-    .number()
-    .gt(MIN_RATE_MAX_DAILY_MOVE_FACTOR)
-    .max(MAX_RATE_MAX_DAILY_MOVE_FACTOR)
-    .default(DEFAULT_RATE_FETCH_LIMITS.maxDailyMoveFactor),
-});
-
-/**
- * Defaults of the optional `demo` section (D36): the settings of the public demo group. The
- * switch is `DEMO_GROUP` in the env files. They match config/limits.json, which a test keeps in
- * step.
- */
-const DEFAULT_DEMO_LIMITS = {
-  resetHours: DEFAULT_DEMO_RESET_HOURS,
-  maxEventsPerGroup: DEFAULT_DEMO_MAX_EVENTS_PER_GROUP,
-  maxGroupStorageBytes: DEFAULT_DEMO_MAX_GROUP_STORAGE_BYTES,
-} as const;
-/** The `demo` section. */
-const DemoLimitsSchema = z.strictObject({
-  resetHours: positiveInt
-    .min(MIN_DEMO_RESET_HOURS)
-    .max(MAX_DEMO_RESET_HOURS)
-    .default(DEFAULT_DEMO_LIMITS.resetHours),
-  maxEventsPerGroup: positiveInt.default(DEFAULT_DEMO_LIMITS.maxEventsPerGroup),
-  maxGroupStorageBytes: positiveInt.default(DEFAULT_DEMO_LIMITS.maxGroupStorageBytes),
-});
-
-/**
- * Defaults of the optional `scan` section: the budgets and limits of the receipt scan. They match
- * config/limits.json, which a test keeps in step. The provider settings (key, model, timeout,
- * queue, concurrency) are not here: they are in config/api.env.
- */
-export const DEFAULT_SCAN_LIMITS = {
-  perGroupPerDay: DEFAULT_SCAN_PER_GROUP_PER_DAY,
-  perIp: { max: DEFAULT_SCAN_PER_IP_MAX, windowSeconds: DEFAULT_SCAN_PER_IP_WINDOW_SECONDS },
-  maxImageBytes: DEFAULT_SCAN_MAX_IMAGE_BYTES,
-  maxImageSide: DEFAULT_SCAN_MAX_IMAGE_SIDE,
-  maxImagePixels: DEFAULT_SCAN_MAX_IMAGE_PIXELS,
-  maxInFlight: DEFAULT_SCAN_MAX_IN_FLIGHT,
-  maxInFlightPerIp: DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP,
-  bodyDeadlineSeconds: DEFAULT_SCAN_BODY_DEADLINE_SECONDS,
-  busyRetrySeconds: DEFAULT_SCAN_BUSY_RETRY_SECONDS,
-  queueRetrySeconds: DEFAULT_SCAN_QUEUE_RETRY_SECONDS,
-  jobTtlSeconds: DEFAULT_SCAN_JOB_TTL_SECONDS,
-  maxRetainedJobs: DEFAULT_SCAN_MAX_RETAINED_JOBS,
-  maxActiveJobsPerIp: DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP,
-  maxActiveJobsPerGroup: DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP,
-  maxPhotos: SCAN_MAX_PHOTOS,
-  maxTotalImageBytes: DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES,
-  apiImagesPerIp: {
-    max: DEFAULT_SCAN_API_IMAGES_PER_IP_MAX,
-    windowSeconds: DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
-  },
-  apiImagesPerGroup: {
-    max: DEFAULT_SCAN_API_IMAGES_PER_GROUP_MAX,
-    windowSeconds: DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
-  },
-} as const;
-const SC = DEFAULT_SCAN_LIMITS;
-/** The `scan` section. */
-const ScanLimitsSchema = z.strictObject({
-  perGroupPerDay: positiveInt.max(MAX_SCAN_PER_GROUP_PER_DAY).default(SC.perGroupPerDay),
-  perIp: Budget.default({ ...SC.perIp }),
-  maxImageBytes: positiveInt.max(MAX_SCAN_IMAGE_BYTES).default(SC.maxImageBytes),
-  maxImageSide: positiveInt.max(MAX_SCAN_IMAGE_SIDE).default(SC.maxImageSide),
-  maxImagePixels: positiveInt.max(MAX_SCAN_IMAGE_PIXELS).default(SC.maxImagePixels),
-  maxInFlight: positiveInt.default(SC.maxInFlight),
-  maxInFlightPerIp: positiveInt.default(SC.maxInFlightPerIp),
-  bodyDeadlineSeconds: positiveInt
-    .max(MAX_UPLOAD_BODY_DEADLINE_SECONDS)
-    .default(SC.bodyDeadlineSeconds),
-  busyRetrySeconds: positiveInt.max(MAX_SCAN_RETRY_SECONDS).default(SC.busyRetrySeconds),
-  queueRetrySeconds: positiveInt.max(MAX_SCAN_RETRY_SECONDS).default(SC.queueRetrySeconds),
-  jobTtlSeconds: positiveInt
-    .min(MIN_SCAN_JOB_TTL_SECONDS)
-    .max(MAX_SCAN_JOB_TTL_SECONDS)
-    .default(SC.jobTtlSeconds),
-  maxRetainedJobs: positiveInt.max(MAX_SCAN_RETAINED_JOBS).default(SC.maxRetainedJobs),
-  maxActiveJobsPerIp: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerIp),
-  maxActiveJobsPerGroup: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerGroup),
-  maxPhotos: positiveInt.max(SCAN_MAX_PHOTOS).default(SC.maxPhotos),
-  maxTotalImageBytes: positiveInt.max(MAX_SCAN_TOTAL_IMAGE_BYTES).default(SC.maxTotalImageBytes),
-  apiImagesPerIp: Budget.default({ ...SC.apiImagesPerIp }),
-  apiImagesPerGroup: Budget.default({ ...SC.apiImagesPerGroup }),
-});
-
-/** Schema of config/limits.json. Keys that start with an underscore are comments. */
 const LimitsSchema = z.strictObject({
   rate: z.strictObject({
     maxTrackedKeys: positiveInt,
@@ -766,35 +383,42 @@ const LimitsSchema = z.strictObject({
     pushPerIp: Budget,
     pullPerGroup: Budget,
     pullPerIp: Budget,
-    groupCreateGlobal: Budget.default({ ...DEFAULT_GROUP_CREATE_GLOBAL }),
-    pinAttemptPerGroup: Budget.default({ ...DEFAULT_PIN_ATTEMPT_PER_GROUP }),
-    pinAttemptPerIp: Budget.default({ ...DEFAULT_PIN_ATTEMPT_PER_IP }),
-    pinCheckPerGroup: Budget.default({ ...DEFAULT_PIN_CHECK_PER_GROUP }),
-    pinCheckPerIp: Budget.default({ ...DEFAULT_PIN_CHECK_PER_IP }),
-    pinHashSlots: Slots.default({ ...DEFAULT_PIN_HASH_SLOTS }),
-    uploadPerGroup: Budget.default({ ...DEFAULT_UPLOAD_PER_GROUP }),
-    uploadPerIp: Budget.default({ ...DEFAULT_UPLOAD_PER_IP }),
-    ratesPerIp: Budget.default({ ...DEFAULT_RATES_PER_IP }),
-    accountPerIp: Budget.default({ ...DEFAULT_ACCOUNT_PER_IP }),
-    devicePollPerIp: Budget.default({ ...DEFAULT_DEVICE_POLL_PER_IP }),
-    groupDeletePerGroup: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_GROUP }),
-    groupDeletePerIp: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_IP }),
-    batchCommitEventsPerGroup: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP }),
-    batchCommitEventsPerIp: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_IP }),
-    receiptWorkPerGroup: ReceiptWorkBudget.default({ ...DEFAULT_RECEIPT_WORK_PER_GROUP }),
-    receiptWorkPerIp: ReceiptWorkBudget.default({ ...DEFAULT_RECEIPT_WORK_PER_IP }),
+    groupCreateGlobal: budget(600, 3600),
+    // Wrong PINs only: a right PIN gives its token back.
+    pinAttemptPerGroup: budget(10, 900),
+    pinAttemptPerIp: budget(20, 900),
+    // Every request that runs scrypt, right PIN or wrong (PIN review, R1).
+    pinCheckPerGroup: budget(60, 900),
+    pinCheckPerIp: budget(30, 900),
+    pinHashSlots: Slots.default({ running: 2, queued: 16 }),
+    // Buckets of their own, so a burst of photos cannot lock out sync (F3).
+    uploadPerGroup: budget(30, 60),
+    uploadPerIp: budget(60, 60),
+    ratesPerIp: budget(60, 60),
+    // Account requests with no session yet (D52).
+    accountPerIp: budget(30, 900),
+    // A code lives 5 minutes and is polled every few seconds (D52).
+    devicePollPerIp: budget(240, 600),
+    groupDeletePerGroup: budget(5, 3600),
+    groupDeletePerIp: budget(10, 3600),
+    batchCommitEventsPerGroup: commitBudget(2),
+    batchCommitEventsPerIp: commitBudget(4),
+    receiptWorkPerGroup: receiptWorkBudget(),
+    receiptWorkPerIp: receiptWorkBudget(),
   }),
   quota: z.strictObject({
     maxEventsPerGroup: positiveInt,
     maxMembersPerGroup: positiveInt,
     maxPushBatchBytes: positiveInt,
     maxGroupStorageBytes: positiveInt,
-    maxInstanceGroups: positiveInt.default(DEFAULT_MAX_INSTANCE_GROUPS),
-    maxInstanceStorageBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_STORAGE_BYTES),
+    maxInstanceGroups: positiveInt.default(100_000),
+    // 10 GiB of counted event bytes.
+    maxInstanceStorageBytes: positiveInt.default(10_737_418_240),
     maxInstanceAttachmentBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES),
-    maxPinGrantsPerGroup: positiveInt.default(DEFAULT_MAX_PIN_GRANTS_PER_GROUP),
-    maxAttachmentsPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENTS_PER_GROUP),
-    maxAttachmentBytesPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP),
+    maxPinGrantsPerGroup: positiveInt.default(500),
+    maxAttachmentsPerGroup: positiveInt.default(500),
+    // 50 MiB of attachment files in one group.
+    maxAttachmentBytesPerGroup: positiveInt.default(52_428_800),
     maxOpenBatchesPerGroup: positiveInt
       .max(MAX_OPEN_BATCHES_PER_GROUP)
       .default(DEFAULT_MAX_OPEN_BATCHES_PER_GROUP),
@@ -805,24 +429,139 @@ const LimitsSchema = z.strictObject({
   }),
   sync: z
     .strictObject({
-      maxClientClockAheadSeconds: positiveInt.default(DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS),
+      maxClientClockAheadSeconds: positiveInt.default(86_400),
       maxRateLookupsPerPush: positiveInt
         .max(MAX_PUSH_EVENTS)
         .default(DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH),
     })
-    .default({
-      maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS,
-      maxRateLookupsPerPush: DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
-    }),
-  stream: StreamLimitsSchema.default({ ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } }),
-  upload: UploadLimitsSchema.default({ ...DEFAULT_UPLOAD_LIMITS }),
-  retention: RetentionLimitsSchema.default({ ...DEFAULT_RETENTION_LIMITS }),
-  scan: ScanLimitsSchema.default({ ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } }),
-  rateFetch: RateFetchLimitsSchema.default({ ...DEFAULT_RATE_FETCH_LIMITS }),
-  demo: DemoLimitsSchema.default({ ...DEFAULT_DEMO_LIMITS }),
+    .prefault({}),
+  /** Open event streams and their intervals (D08). Seconds are bounded so a typing mistake cannot stop heartbeats. */
+  stream: z
+    .strictObject({
+      maxPerGroup: positiveInt.default(50),
+      maxPerIp: positiveInt.default(20),
+      maxPerIpPerGroup: positiveInt.default(4),
+      maxPerInstance: positiveInt.default(2_000),
+      openPerIp: budget(60, 60),
+      heartbeatSeconds: positiveInt.max(120).default(25),
+      recheckSeconds: positiveInt.max(600).default(30),
+      pollSeconds: positiveInt.max(60).default(2),
+      retrySeconds: positiveInt.max(600).default(3),
+      busyRetrySeconds: positiveInt.max(3_600).default(30),
+      maxLifetimeSeconds: positiveInt.max(86_400).default(3_600),
+    })
+    .prefault({}),
+  /** Slots for attachment bodies in flight and the body deadline (M3 security review, S1). */
+  upload: z
+    .strictObject({
+      maxInFlight: positiveInt.default(DEFAULT_UPLOAD_MAX_IN_FLIGHT),
+      maxInFlightPerIp: positiveInt.default(DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP),
+      bodyDeadlineSeconds: positiveInt
+        .max(MAX_UPLOAD_BODY_DEADLINE_SECONDS)
+        .default(DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS),
+      busyRetrySeconds: positiveInt
+        .max(MAX_UPLOAD_BUSY_RETRY_SECONDS)
+        .default(DEFAULT_UPLOAD_BUSY_RETRY_SECONDS),
+    })
+    .prefault({}),
+  /** The inactive group rule of the worker and the warning date of the API (decision O3). */
+  retention: z
+    .strictObject({
+      enabled: z.boolean().default(true),
+      inactiveMonths: positiveInt
+        .min(MIN_RETENTION_INACTIVE_MONTHS)
+        .default(DEFAULT_RETENTION_INACTIVE_MONTHS),
+      warningDays: positiveInt
+        .min(MIN_RETENTION_WARNING_DAYS)
+        .max(MAX_RETENTION_WARNING_DAYS)
+        .default(DEFAULT_RETENTION_WARNING_DAYS),
+      maxDeletesPerTick: positiveInt
+        .max(MAX_RETENTION_MAX_DELETES_PER_TICK)
+        .default(DEFAULT_RETENTION_MAX_DELETES_PER_TICK),
+      maxClockSkewSeconds: positiveInt
+        .max(MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS)
+        .default(DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS),
+      maxDueSharePercent: positiveInt.max(100).default(DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT),
+    })
+    .refine((r) => r.warningDays < r.inactiveMonths * 28, {
+      message: 'warningDays must be shorter than inactiveMonths',
+    })
+    .prefault({}),
+  /**
+   * Budgets and limits of the receipt scan. The provider settings (key, model, timeout, queue,
+   * concurrency) are in config/api.env.
+   */
+  scan: z
+    .strictObject({
+      perGroupPerDay: positiveInt
+        .max(MAX_SCAN_PER_GROUP_PER_DAY)
+        .default(DEFAULT_SCAN_PER_GROUP_PER_DAY),
+      perIp: budget(DEFAULT_SCAN_PER_IP_MAX, DEFAULT_SCAN_PER_IP_WINDOW_SECONDS),
+      maxImageBytes: positiveInt.max(MAX_SCAN_IMAGE_BYTES).default(DEFAULT_SCAN_MAX_IMAGE_BYTES),
+      maxImageSide: positiveInt.max(MAX_SCAN_IMAGE_SIDE).default(DEFAULT_SCAN_MAX_IMAGE_SIDE),
+      maxImagePixels: positiveInt.max(MAX_SCAN_IMAGE_PIXELS).default(DEFAULT_SCAN_MAX_IMAGE_PIXELS),
+      maxInFlight: positiveInt.default(DEFAULT_SCAN_MAX_IN_FLIGHT),
+      maxInFlightPerIp: positiveInt.default(DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP),
+      bodyDeadlineSeconds: positiveInt
+        .max(MAX_UPLOAD_BODY_DEADLINE_SECONDS)
+        .default(DEFAULT_SCAN_BODY_DEADLINE_SECONDS),
+      busyRetrySeconds: positiveInt
+        .max(MAX_SCAN_RETRY_SECONDS)
+        .default(DEFAULT_SCAN_BUSY_RETRY_SECONDS),
+      queueRetrySeconds: positiveInt
+        .max(MAX_SCAN_RETRY_SECONDS)
+        .default(DEFAULT_SCAN_QUEUE_RETRY_SECONDS),
+      jobTtlSeconds: positiveInt
+        .min(MIN_SCAN_JOB_TTL_SECONDS)
+        .max(MAX_SCAN_JOB_TTL_SECONDS)
+        .default(DEFAULT_SCAN_JOB_TTL_SECONDS),
+      maxRetainedJobs: positiveInt
+        .max(MAX_SCAN_RETAINED_JOBS)
+        .default(DEFAULT_SCAN_MAX_RETAINED_JOBS),
+      maxActiveJobsPerIp: positiveInt
+        .max(MAX_SCAN_ACTIVE_JOBS)
+        .default(DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP),
+      maxActiveJobsPerGroup: positiveInt
+        .max(MAX_SCAN_ACTIVE_JOBS)
+        .default(DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP),
+      maxPhotos: positiveInt.max(SCAN_MAX_PHOTOS).default(SCAN_MAX_PHOTOS),
+      maxTotalImageBytes: positiveInt
+        .max(MAX_SCAN_TOTAL_IMAGE_BYTES)
+        .default(DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES),
+      apiImagesPerIp: budget(
+        DEFAULT_SCAN_API_IMAGES_PER_IP_MAX,
+        DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
+      ),
+      apiImagesPerGroup: budget(
+        DEFAULT_SCAN_API_IMAGES_PER_GROUP_MAX,
+        DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
+      ),
+    })
+    .prefault({}),
+  /** Settings of the worker rate job (M3 security review, S12). A ratio above 1, never money. */
+  rateFetch: z
+    .strictObject({
+      maxDailyMoveFactor: z
+        .number()
+        .gt(MIN_RATE_MAX_DAILY_MOVE_FACTOR)
+        .max(MAX_RATE_MAX_DAILY_MOVE_FACTOR)
+        .default(DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR),
+    })
+    .prefault({}),
+  /** The public demo group (D36). The switch is `DEMO_GROUP` in the env files. */
+  demo: z
+    .strictObject({
+      resetHours: positiveInt
+        .min(MIN_DEMO_RESET_HOURS)
+        .max(MAX_DEMO_RESET_HOURS)
+        .default(DEFAULT_DEMO_RESET_HOURS),
+      maxEventsPerGroup: positiveInt.default(DEFAULT_DEMO_MAX_EVENTS_PER_GROUP),
+      maxGroupStorageBytes: positiveInt.default(DEFAULT_DEMO_MAX_GROUP_STORAGE_BYTES),
+    })
+    .prefault({}),
 });
 
-/** Validated rate limits and group quota (D25). */
+/** Validated limits. */
 export type LimitsConfig = z.infer<typeof LimitsSchema>;
 /** One rate budget: `max` requests for each `windowSeconds`. */
 export type RateBudget = LimitsConfig['rate']['groupCreate'];
@@ -830,7 +569,7 @@ export type RateBudget = LimitsConfig['rate']['groupCreate'];
 export type WorkSlots = LimitsConfig['rate']['pinHashSlots'];
 
 /** Defaults. They match config/limits.json, which a test keeps in step. */
-export const DEFAULT_LIMITS: LimitsConfig = {
+export const DEFAULT_LIMITS: LimitsConfig = LimitsSchema.parse({
   rate: {
     maxTrackedKeys: 10_000,
     groupCreate: { max: 10, windowSeconds: 3600 },
@@ -839,50 +578,14 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     pushPerIp: { max: 240, windowSeconds: 60 },
     pullPerGroup: { max: 600, windowSeconds: 60 },
     pullPerIp: { max: 1200, windowSeconds: 60 },
-    groupCreateGlobal: { ...DEFAULT_GROUP_CREATE_GLOBAL },
-    pinAttemptPerGroup: { ...DEFAULT_PIN_ATTEMPT_PER_GROUP },
-    pinAttemptPerIp: { ...DEFAULT_PIN_ATTEMPT_PER_IP },
-    pinCheckPerGroup: { ...DEFAULT_PIN_CHECK_PER_GROUP },
-    pinCheckPerIp: { ...DEFAULT_PIN_CHECK_PER_IP },
-    pinHashSlots: { ...DEFAULT_PIN_HASH_SLOTS },
-    uploadPerGroup: { ...DEFAULT_UPLOAD_PER_GROUP },
-    uploadPerIp: { ...DEFAULT_UPLOAD_PER_IP },
-    ratesPerIp: { ...DEFAULT_RATES_PER_IP },
-    accountPerIp: { ...DEFAULT_ACCOUNT_PER_IP },
-    devicePollPerIp: { ...DEFAULT_DEVICE_POLL_PER_IP },
-    groupDeletePerGroup: { ...DEFAULT_GROUP_DELETE_PER_GROUP },
-    groupDeletePerIp: { ...DEFAULT_GROUP_DELETE_PER_IP },
-    batchCommitEventsPerGroup: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP },
-    batchCommitEventsPerIp: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_IP },
-    receiptWorkPerGroup: { ...DEFAULT_RECEIPT_WORK_PER_GROUP },
-    receiptWorkPerIp: { ...DEFAULT_RECEIPT_WORK_PER_IP },
   },
   quota: {
     maxEventsPerGroup: 100_000,
     maxMembersPerGroup: 200,
     maxPushBatchBytes: 1_048_576,
     maxGroupStorageBytes: 104_857_600,
-    maxInstanceGroups: DEFAULT_MAX_INSTANCE_GROUPS,
-    maxInstanceStorageBytes: DEFAULT_MAX_INSTANCE_STORAGE_BYTES,
-    maxInstanceAttachmentBytes: DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES,
-    maxPinGrantsPerGroup: DEFAULT_MAX_PIN_GRANTS_PER_GROUP,
-    maxAttachmentsPerGroup: DEFAULT_MAX_ATTACHMENTS_PER_GROUP,
-    maxAttachmentBytesPerGroup: DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP,
-    maxOpenBatchesPerGroup: DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
-    openBatchMaxAgeDays: DEFAULT_OPEN_BATCH_MAX_AGE_DAYS,
-    maxBatchBytes: DEFAULT_MAX_BATCH_BYTES,
   },
-  sync: {
-    maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS,
-    maxRateLookupsPerPush: DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
-  },
-  stream: { ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } },
-  upload: { ...DEFAULT_UPLOAD_LIMITS },
-  retention: { ...DEFAULT_RETENTION_LIMITS },
-  scan: { ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } },
-  rateFetch: { ...DEFAULT_RATE_FETCH_LIMITS },
-  demo: { ...DEFAULT_DEMO_LIMITS },
-};
+});
 
 function stripComments(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripComments);

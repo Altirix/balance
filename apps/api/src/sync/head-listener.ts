@@ -3,7 +3,7 @@ import { HEAD_NOTIFY_CHANNEL, parseHeadNotice } from '../db/head-notify';
 import { safeErrorLabel } from '../security/safe-error';
 
 /** What a head listener calls. */
-export interface HeadListenerHandlers {
+interface HeadListenerHandlers {
   /** A group has a new head, or its credentials changed. */
   onNotice(groupId: string, seq: number): void;
   /**

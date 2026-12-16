@@ -66,7 +66,7 @@ import {
 } from './recurring';
 import { isDeletedGroupId, isDeletedGroupToken } from './group-delete';
 import { assertCredentials, GroupDeletedError, type RequestCredentials } from './group-security';
-import { notifyGroupChanged, notifyGroupHead } from './head-notify';
+import { notifyGroupHead } from './head-notify';
 import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
 
@@ -99,7 +99,7 @@ export interface AppendResult {
  * | `client` | a push or a group create | the token hash and, when the group has a PIN, the grant are checked again |
  * | `server` | the recurring worker, store tests | no client credential to check |
  */
-export type AppendCaller =
+type AppendCaller =
   | {
       kind: 'client';
       credentials: RequestCredentials;
@@ -1126,24 +1126,6 @@ export async function findCreateReplay(
     });
   }
   return results;
-}
-
-/**
- * Deletes a group and all its data (D27, O3). This is the only path that removes events: the
- * immutability trigger allows DELETE only for the group named in `balance.purge_group_id`.
- * Returns false when the group does not exist.
- */
-export async function purgeGroup(db: Database, groupId: string): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('balance.purge_group_id', ${groupId}, true)`);
-    // Open streams of the group check again on this notice, find no group, and close.
-    await notifyGroupChanged(tx, groupId);
-    const deleted = await tx
-      .delete(groups)
-      .where(eq(groups.id, groupId))
-      .returning({ id: groups.id });
-    return deleted.length > 0;
-  });
 }
 
 /**
