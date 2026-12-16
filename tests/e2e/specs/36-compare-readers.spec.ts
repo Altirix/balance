@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { openTab, startFlat } from '../support/app.ts';
+import { startFlat, openScan, escapeRegExp } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
@@ -48,10 +48,6 @@ function serverAnswer(names: readonly string[]): string {
   });
 }
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 // One switch for all phones in the harness.
 test.describe.configure({ mode: 'serial' });
 
@@ -90,16 +86,6 @@ async function drawReceipt(page: Page): Promise<Buffer> {
     { items: ITEMS, tax: TAX, total: TOTAL },
   );
   return Buffer.from(dataUrl.split(',')[1] ?? '', 'base64');
-}
-
-async function openScan(page: Page): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
 }
 
 test('the two readers are compared: differences shown, sides picked, marks resolved, total right', async ({

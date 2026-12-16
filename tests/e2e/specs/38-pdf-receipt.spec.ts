@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { expenseRow, openTab, pill, serverLog, startFlat, syncByReload } from '../support/app.ts';
+import {
+  expenseRow,
+  openTab,
+  pill,
+  serverLog,
+  startFlat,
+  syncByReload,
+  openScan,
+} from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 import {
   TILL_ROW,
@@ -46,16 +54,6 @@ const TILL_ITEMS = [
 /** The first item is on row 3 of the till receipt. */
 const FIRST_ITEM_ROW = 3;
 const TILL_HEIGHT = TILL_TOP * 2 + TILL_ROW * TILL.length;
-
-async function openScan(page: Page): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
-}
 
 async function pick(page: Page, files: Parameters<Page['setInputFiles']>[1]): Promise<void> {
   await page.getByTestId('scan-file-input').setInputFiles(files);

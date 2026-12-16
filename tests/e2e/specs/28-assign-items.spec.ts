@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
 import {
   activityEntry,
   enterReceiptByHand,
-  escapeRegExp,
   expectBalances,
   expenseRow,
   addReceiptExtra,
@@ -13,6 +12,7 @@ import {
   serverLog,
   showBalances,
   startFlat,
+  receiptLine,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -30,17 +30,12 @@ const OWES = { Ana: '£17.64', Ben: '£13.36', total: '£31.00' };
 const OPEN_TEXT = 'Open: 4 items have no one yet. This receipt does not count in balances yet.';
 const COUNTED_TEXT = 'All items are assigned. This receipt counts.';
 
-/** A tap target: one receipt line. Its name is "Pizza, £12.00, Ana and Ben". */
-function line(page: Page, name: string) {
-  return page.getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, `) });
-}
-
 /** Creates the dinner by hand, then puts every line on Ana in Assign items over the form. */
 async function createDinner(page: Page): Promise<void> {
   await enterReceiptByHand(page, 'Dinner', 'Ana', LINES);
   await openSplitOf(page, 'Dinner');
   await chooseItemsFor(page, 'Ana');
-  for (const { name } of LINES) await line(page, name).click();
+  for (const { name } of LINES) await receiptLine(page, name).click();
   await addReceiptExtra(page, 'Tip', '2.00');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('31.00');
@@ -86,13 +81,13 @@ test('two phones assign items at the same time, and the receipt goes from open t
   // Both phones tap at once: different lines, and the same shared line (Beer).
   await Promise.all([
     (async () => {
-      await line(a.page, 'Pizza').click();
-      await line(a.page, 'Beer').click();
+      await receiptLine(a.page, 'Pizza').click();
+      await receiptLine(a.page, 'Beer').click();
     })(),
     (async () => {
-      await line(b.page, 'Salad').click();
-      await line(b.page, 'Beer').click();
-      await line(b.page, 'Water').click();
+      await receiptLine(b.page, 'Salad').click();
+      await receiptLine(b.page, 'Beer').click();
+      await receiptLine(b.page, 'Water').click();
     })(),
   ]);
 

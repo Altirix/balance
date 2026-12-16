@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     "./design-map": "./src/design-map.ts",
-    "./chromium": "./src/chromium.ts"
+    "./chromium": "./src/chromium.ts",
+    "./static-server": "./src/static-server.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

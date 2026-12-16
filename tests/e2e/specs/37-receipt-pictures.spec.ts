@@ -1,5 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
-import { expenseRow, openTab, pill, serverLog, startFlat, syncByReload } from '../support/app.ts';
+import {
+  expenseRow,
+  openTab,
+  pill,
+  serverLog,
+  startFlat,
+  syncByReload,
+  openScan,
+} from '../support/app.ts';
 import { PHONE, expect, test } from '../support/fixtures.ts';
 
 /*
@@ -92,16 +100,6 @@ const file = (n: number, buffer: Buffer) => ({
   mimeType: 'image/png',
   buffer,
 });
-
-async function openScan(page: Page): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
-}
 
 /** Dark and light pixels of a canvas: a drawn crop has both, a blank one does not. */
 async function inkOf(canvas: Locator): Promise<{ dark: number; light: number }> {

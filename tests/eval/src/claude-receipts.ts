@@ -18,9 +18,8 @@
  * The draft has no item number field. A number printed in the name is split off for the score
  * (draft-layout.ts). The `numbers` column is low when the model leaves the numbers out.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   buildDraft,
   createAnthropicRuntime,
@@ -34,8 +33,7 @@ import {
 import { SCAN_MAX_PHOTOS } from '@balance/schema';
 import { draftToLayout } from './draft-layout';
 import { formatScore, scoreLines, scoreTotals, type ReceiptTruth } from './receipt-truth';
-
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+import { anthropicEnv, localPhotos, runIfMain } from './cli';
 
 /** Largest photo the provider takes (its limit is about 5 MB a picture). */
 const MAX_PHOTO_BYTES = 5_000_000;
@@ -49,33 +47,15 @@ const PASSED_KEYS = [
   'SCAN_TIMEOUT_SECONDS',
 ] as const;
 
-function option(args: readonly string[], name: string): string | undefined {
-  const at = args.indexOf(name);
-  return at >= 0 ? args[at + 1] : undefined;
-}
-
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const dir = resolve(option(args, '--dir') ?? join(ROOT, 'tests/eval/local-receipts/costco-uk'));
-  const truthFile = resolve(
-    option(args, '--truth') ??
-      join(ROOT, 'packages/core/test/receipt/fixtures/uk-warehouse.truth.json'),
-  );
   if ((process.env.ANTHROPIC_API_KEY ?? '').trim() === '') {
     console.log('skipped: ANTHROPIC_API_KEY is not set');
     return;
   }
-  if (!existsSync(dir)) {
-    console.log(`skipped: no photo folder at ${dir} (local photos are not in the repository)`);
-    return;
-  }
-  const files = readdirSync(dir)
-    .filter((f) => ['.jpg', '.jpeg', '.png', '.webp'].includes(extname(f).toLowerCase()))
-    .sort();
-  if (files.length === 0) {
-    console.log(`skipped: no photos in ${dir}`);
-    return;
-  }
+  const photos = localPhotos(args);
+  if (photos === null) return;
+  const { dir, truthFile, files } = photos;
   if (files.length > SCAN_MAX_PHOTOS) {
     console.error(`${files.length} photos: one job takes at most ${SCAN_MAX_PHOTOS}`);
     process.exit(1);
@@ -98,11 +78,7 @@ async function main(): Promise<void> {
     images.push({ bytes, mime });
   }
 
-  const env: Record<string, string> = { SCAN_PROVIDER: 'anthropic' };
-  for (const key of PASSED_KEYS) {
-    const value = process.env[key]?.trim();
-    if (value !== undefined && value !== '') env[key] = value;
-  }
+  const env = anthropicEnv(PASSED_KEYS);
   const issues: string[] = [];
   const config = parseScanConfig((key) => env[key], issues);
   if (config === null || issues.length > 0) {
@@ -151,9 +127,4 @@ async function main(): Promise<void> {
   console.log(`time: ${seconds.toFixed(1)} s`);
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  });
-}
+runIfMain(import.meta.url, main);

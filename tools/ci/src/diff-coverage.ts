@@ -138,6 +138,20 @@ export function diffCoverageReport(
   return { markdown: `${lines.join('\n')}\n`, ok };
 }
 
+/** The repository root, and the lines changed since `base` (in `paths` only, when given). */
+export function changedSince(
+  base: string,
+  ...paths: string[]
+): { root: string; changed: Map<string, Set<number>> } {
+  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  const diff = execFileSync(
+    'git',
+    ['diff', '--unified=0', '--no-color', `${base}...HEAD`, '--', ...paths],
+    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  return { root, changed: parseDiff(diff) };
+}
+
 function main(): void {
   const [lcovPath, base] = process.argv.slice(2);
   if (lcovPath === undefined || base === undefined) {
@@ -148,14 +162,9 @@ function main(): void {
   const config = JSON.parse(
     readFileSync(path.join(here, '..', 'diff-coverage.config.json'), 'utf8'),
   ) as DiffCoverageConfig;
-  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-  const diff = execFileSync('git', ['diff', '--unified=0', '--no-color', `${base}...HEAD`], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const { root, changed } = changedSince(base);
   const hits = parseLcov(readFileSync(lcovPath, 'utf8'), root);
-  const { markdown, ok } = diffCoverageReport(diffCoverage(hits, parseDiff(diff)), config);
+  const { markdown, ok } = diffCoverageReport(diffCoverage(hits, changed), config);
   process.stdout.write(markdown);
   process.exitCode = ok ? 0 : 1;
 }

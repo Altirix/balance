@@ -149,8 +149,11 @@ export async function createGroup(
 }
 
 /** Device opens the link and picks `member` on "Who are you?". */
-export async function joinAs(device: Device, link: GroupLink, member: string): Promise<void> {
-  const { page } = device;
+export async function joinAs(
+  { page }: Pick<Device, 'page'>,
+  link: GroupLink,
+  member: string,
+): Promise<void> {
   await page.goto(link.url);
   await expect(page.getByRole('heading', { name: 'Who are you?' })).toBeVisible();
   await page
@@ -211,6 +214,67 @@ async function clickAddExpense(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
 }
 
+/** Opens Add expense from the Expenses tab. */
+export async function openAddExpense(page: Page): Promise<void> {
+  await openTab(page, 'Expenses');
+  await clickAddExpense(page);
+}
+
+/** Opens Add expense and types the amount and the description. The caller saves. */
+export async function startExpense(page: Page, title: string, amount: string): Promise<void> {
+  await openAddExpense(page);
+  await page.getByLabel('Amount', { exact: true }).fill(amount);
+  await page.getByLabel('Description').fill(title);
+}
+
+/** Opens Scan receipt from Add expense. */
+export async function openScan(page: Page): Promise<void> {
+  await openAddExpense(page);
+  await page.getByRole('link', { name: 'Scan receipt' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+}
+
+/** A tap target: one receipt line. Its name is "Pizza, £12.00, Ana and Ben". */
+export function receiptLine(page: Page, name: string): Locator {
+  return page.getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, `) });
+}
+
+/** Picks a currency on the open form; the form remembers the last one, so this may do nothing. */
+export async function pickCurrency(page: Page, code: string): Promise<void> {
+  const button = page.getByRole('button', { name: /^Currency: / });
+  if ((await button.getAttribute('aria-label'))?.includes(code)) return;
+  await button.click();
+  await page.getByRole('combobox', { name: 'Search currencies' }).fill(code);
+  await page.getByRole('option', { name: new RegExp(`${code},`) }).click();
+}
+
+/** Opens More, then Categories. */
+export async function openCategories(page: Page): Promise<void> {
+  await openTab(page, 'More');
+  await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
+}
+
+/** Opens the budget sheet of Whole group, or of a category from its page (gap 97). */
+export async function openBudgetSheet(page: Page, scope: string): Promise<Locator> {
+  await openCategories(page);
+  if (scope === 'Whole group') {
+    await page.getByRole('button', { name: /^Whole group/ }).click();
+    return page.getByRole('dialog', { name: 'Group budget' });
+  }
+  await page.getByRole('link', { name: new RegExp(`^${escapeRegExp(scope)}`) }).click();
+  await page.getByRole('button', { name: /^Monthly budget/ }).click();
+  return page.getByRole('dialog', { name: `${scope} budget` });
+}
+
+/** Sets a monthly budget from the category pages. */
+export async function setBudget(page: Page, scope: string, amount: string): Promise<void> {
+  const sheet = await openBudgetSheet(page, scope);
+  await sheet.getByLabel('Amount', { exact: true }).fill(amount);
+  await sheet.getByRole('button', { name: 'Save budget' }).click();
+  await expect(page.getByText(`The budget for ${scope} was saved.`)).toBeVisible();
+}
+
 /** Opens Add expense, fills the form, saves, and waits for the Expenses list. */
 export async function addExpense(page: Page, input: ExpenseInput): Promise<void> {
   await clickAddExpense(page);
@@ -225,9 +289,7 @@ export async function addExpense(page: Page, input: ExpenseInput): Promise<void>
       await page.getByLabel(`${member}: shares`).fill(value);
     }
   }
-  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
-  await expect(expenseRow(page, input.title)).toBeVisible();
+  await saveExpense(page, input.title);
 }
 
 /** One receipt line typed by hand: a name and a price such as "12.00". */
@@ -479,9 +541,7 @@ export async function fillForeignExpense(
   input: { title: string; amount: string; currency: string },
 ): Promise<void> {
   await clickAddExpense(page);
-  await page.getByRole('button', { name: /^Currency: / }).click();
-  await page.getByRole('combobox', { name: 'Search currencies' }).fill(input.currency);
-  await page.getByRole('option', { name: new RegExp(`${input.currency},`) }).click();
+  await pickCurrency(page, input.currency);
   await page.getByLabel('Amount', { exact: true }).fill(input.amount);
   await page.getByLabel('Description').fill(input.title);
 }

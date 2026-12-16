@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   activityEntry,
   becomeOfflineReady,
@@ -11,39 +11,15 @@ import {
   pill,
   startFlat,
   syncByReload,
+  openCategories,
+  openBudgetSheet,
+  setBudget,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
-
-/** Opens More, then Categories. */
-async function openCategories(page: Page): Promise<void> {
-  await openTab(page, 'More');
-  await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
-}
 
 /** By category on the Summary tab: budgets show in its rows (gaps 83, 85). */
 function byCategory(page: Page) {
   return page.getByRole('region', { name: 'By category' });
-}
-
-/** Opens the budget sheet of Whole group, or of a category from its page (gap 97). */
-async function openBudgetSheet(page: Page, scope: string): Promise<Locator> {
-  await openCategories(page);
-  if (scope === 'Whole group') {
-    await page.getByRole('button', { name: /^Whole group/ }).click();
-    return page.getByRole('dialog', { name: 'Group budget' });
-  }
-  await page.getByRole('link', { name: new RegExp(`^${scope}`) }).click();
-  await page.getByRole('button', { name: /^Monthly budget/ }).click();
-  return page.getByRole('dialog', { name: `${scope} budget` });
-}
-
-/** Sets a monthly budget from the category pages. */
-async function setBudget(page: Page, scope: string, amount: string): Promise<void> {
-  const sheet = await openBudgetSheet(page, scope);
-  await sheet.getByLabel('Amount', { exact: true }).fill(amount);
-  await sheet.getByRole('button', { name: 'Save budget' }).click();
-  await expect(page.getByText(`The budget for ${scope} was saved.`)).toBeVisible();
 }
 
 test('a custom category and a monthly budget work offline, sync, and archive cleanly', async ({

@@ -4,27 +4,15 @@ import {
   createGroup,
   expenseRow,
   openCategorySheet,
-  openTab,
   pickCategory,
   saveExpense,
+  startExpense,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /** The "Suggested" mark by the label of the Category field. */
 function mark(page: Page) {
   return page.locator('[data-field="expense-category"]').getByText('Suggested', { exact: true });
-}
-
-/** Opens Add expense and types the amount and the description. */
-async function startExpense(page: Page, amount: string, title: string): Promise<void> {
-  await openTab(page, 'Expenses');
-  await page
-    .getByRole('link', { name: /^Add (the first )?expense$/ })
-    .first()
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
-  await page.getByLabel('Amount', { exact: true }).fill(amount);
-  await page.getByLabel('Description').fill(title);
 }
 
 /*
@@ -41,7 +29,7 @@ test('the description picks the category until one is chosen by hand', async ({
   const { page } = a;
 
   // Built-in words: a water company is Utilities › Water.
-  await startExpense(page, '30.00', 'Thames Water');
+  await startExpense(page, 'Thames Water', '30.00');
   await expect(chosenCategory(page, 'Utilities › Water')).toBeVisible();
   await expect(mark(page)).toBeVisible();
   // A screen reader hears the mark with the field.
@@ -64,7 +52,7 @@ test('the description picks the category until one is chosen by hand', async ({
   );
 
   // A pick by hand ends the suggestion for this form.
-  await startExpense(page, '12.00', 'Tesco');
+  await startExpense(page, 'Tesco', '12.00');
   await expect(chosenCategory(page, 'Food')).toBeVisible();
   await expect(mark(page)).toBeVisible();
   await pickCategory(page, 'Household');
@@ -77,13 +65,13 @@ test('the description picks the category until one is chosen by hand', async ({
   await expect(expenseRow(page, 'Tesco').locator('.cat-tile')).toHaveAttribute('data-tone', 'cyan');
 
   // The group's own choice beats the built-in words next time.
-  await startExpense(page, '8.00', 'TESCO');
+  await startExpense(page, 'TESCO', '8.00');
   await expect(chosenCategory(page, 'Household')).toBeVisible();
   await expect(mark(page)).toBeVisible();
   await saveExpense(page, 'TESCO');
 
   // A pick of the suggested category itself also counts as by hand.
-  await startExpense(page, '9.00', 'Uber');
+  await startExpense(page, 'Uber', '9.00');
   await expect(chosenCategory(page, 'Transport')).toBeVisible();
   await expect(mark(page)).toBeVisible();
   await pickCategory(page, 'Transport');

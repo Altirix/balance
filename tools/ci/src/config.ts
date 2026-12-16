@@ -10,8 +10,6 @@ export interface AuditConfig {
   defaultPaths: string[];
   /** Extra wait in milliseconds after network idle. */
   settleMs: number;
-  /** Files or directories (relative to the repo root) for the static scan. */
-  sourceGlobs: string[];
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,8 +20,7 @@ export const PACKAGE_ROOT = resolve(here, '..');
 /** Absolute path of the repository root. */
 export const REPO_ROOT = resolve(PACKAGE_ROOT, '..', '..');
 
-/** Absolute path of the default config file. */
-export const DEFAULT_CONFIG_PATH = resolve(PACKAGE_ROOT, 'request-audit.config.json');
+const CONFIG_PATH = resolve(PACKAGE_ROOT, 'request-audit.config.json');
 
 function stringList(value: unknown, name: string): string[] {
   if (!Array.isArray(value) || !value.every((v) => typeof v === 'string')) {
@@ -53,11 +50,10 @@ function parseConfig(raw: unknown): AuditConfig {
     allowedOrigins,
     defaultPaths: stringList(r.defaultPaths, 'defaultPaths'),
     settleMs,
-    sourceGlobs: stringList(r.sourceGlobs, 'sourceGlobs'),
   };
 }
 
-/** Read and validate the config file at the given path. */
-export async function loadConfig(path: string = DEFAULT_CONFIG_PATH): Promise<AuditConfig> {
-  return parseConfig(JSON.parse(await readFile(path, 'utf8')));
+/** Read and validate request-audit.config.json. */
+export async function loadConfig(): Promise<AuditConfig> {
+  return parseConfig(JSON.parse(await readFile(CONFIG_PATH, 'utf8')));
 }

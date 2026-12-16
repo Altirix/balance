@@ -6,7 +6,7 @@
  * With no paths, the globs from docs-lint.config.json (relative to the repo root) are used.
  * Exit code 1 when a Mermaid block fails to render, an em dash is found, or a wording rule fails.
  */
-import { readFile, readdir } from 'node:fs/promises';
+import { glob, readFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { extractMermaidBlocks } from './extract';
 import { checkText, type TextIssue } from './text-check';
@@ -35,59 +35,16 @@ interface MermaidJob {
 }
 
 async function loadConfig(): Promise<LintConfig> {
-  const raw: unknown = JSON.parse(await readFile(resolve(TOOL_DIR, 'docs-lint.config.json'), 'utf8'));
-  const c = raw as Partial<Record<keyof LintConfig, unknown>>;
-  const isPositiveInt = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
-  const isStringArray = (v: unknown): v is string[] =>
-    Array.isArray(v) && v.every((item) => typeof item === 'string');
-
-  if (!isPositiveInt(c.maxSentenceWords)) throw new Error('config: maxSentenceWords must be a positive integer');
-  if (!isStringArray(c.globs)) throw new Error('config: globs must be an array of strings');
-  if (!isPositiveInt(c.parallelism)) throw new Error('config: parallelism must be a positive integer');
-  if (typeof c.puppeteerExecutablePath !== 'string') throw new Error('config: puppeteerExecutablePath must be a string');
-  if (typeof c.mmdcPath !== 'string') throw new Error('config: mmdcPath must be a string');
-  if (!isPositiveInt(c.renderTimeoutMs)) throw new Error('config: renderTimeoutMs must be a positive integer');
-
-  const w = (c as { releaseWording?: Partial<ReleaseWordingConfig> }).releaseWording;
-  if (!w || !Array.isArray(w.banned) || !Array.isArray(w.required)) {
-    throw new Error('config: releaseWording needs the arrays banned and required');
-  }
-
-  return {
-    releaseWording: { banned: w.banned, required: w.required },
-    maxSentenceWords: c.maxSentenceWords,
-    globs: c.globs,
-    parallelism: c.parallelism,
-    puppeteerExecutablePath: c.puppeteerExecutablePath,
-    mmdcPath: resolve(TOOL_DIR, c.mmdcPath),
-    renderTimeoutMs: c.renderTimeoutMs,
-  };
+  const path = resolve(TOOL_DIR, 'docs-lint.config.json');
+  const config = JSON.parse(await readFile(path, 'utf8')) as LintConfig;
+  return { ...config, mmdcPath: resolve(TOOL_DIR, config.mmdcPath) };
 }
 
-function escapeRegex(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * Expands the configured globs against the repo root. Supports a literal path, or a
- * single '*' wildcard inside the file name of a literal directory (e.g. "docs/*.md").
- */
+/** The files the configured globs (relative to the repo root) match, sorted. */
 async function expandGlobs(globs: string[]): Promise<string[]> {
   const files = new Set<string>();
   for (const pattern of globs) {
-    if (!pattern.includes('*')) {
-      files.add(resolve(REPO_ROOT, pattern));
-      continue;
-    }
-    const slash = pattern.lastIndexOf('/');
-    const dirPart = slash >= 0 ? pattern.slice(0, slash) : '';
-    const filePart = pattern.slice(slash + 1);
-    if (dirPart.includes('*')) throw new Error(`config: wildcard in directory part is not supported: ${pattern}`);
-    const matcher = new RegExp(`^${filePart.split('*').map(escapeRegex).join('[^/]*')}$`);
-    const entries = await readdir(resolve(REPO_ROOT, dirPart), { withFileTypes: true });
-    for (const entry of entries) {
-      if (entry.isFile() && matcher.test(entry.name)) files.add(resolve(REPO_ROOT, dirPart, entry.name));
-    }
+    for await (const file of glob(pattern, { cwd: REPO_ROOT })) files.add(resolve(REPO_ROOT, file));
   }
   return [...files].sort();
 }

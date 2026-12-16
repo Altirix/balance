@@ -20,8 +20,7 @@
  * Files under `tests/eval/local-receipts/` are personal and git-ignored. Do not copy them.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { extname, resolve } from 'node:path';
 import {
   PADDLE_READING,
   greyFromRgba,
@@ -51,20 +50,14 @@ import {
   type StitchPieces,
 } from '../../../apps/web/src/features/scan/pdf/eval-entry';
 import { createReader, loadRuntime, MODELS, type PaddleReader } from './paddle-engine';
-import { decode, load, ROOT, type Browser } from './receipt-photos';
+import { decode, load, type Browser } from './receipt-photos';
+import { EVAL_ROOT, option, runIfMain } from './cli';
 
 declare global {
   // The app's settings read Vite's `import.meta.env`; `src/vite-env.mjs` gives them an empty one.
   interface ImportMeta {
     readonly env: Readonly<Record<string, string | boolean | undefined>>;
   }
-}
-
-const EVAL_ROOT = join(ROOT, 'tests/eval');
-
-function option(args: readonly string[], name: string): string | null {
-  const at = args.indexOf(name);
-  return at >= 0 ? (args[at + 1] ?? null) : null;
 }
 
 /**
@@ -205,7 +198,7 @@ async function main(): Promise<void> {
   const width = Number(option(args, '--width') ?? DIGITAL_READ_WIDTH);
   const quiet = args.includes('--quiet');
   const aspectText = option(args, '--aspect');
-  const aspect = aspectText === null ? undefined : Number(aspectText);
+  const aspect = aspectText === undefined ? undefined : Number(aspectText);
   const ort = loadRuntime('node', EVAL_ROOT);
   const spec = MODELS.find((m) => m.id === 'v4-en-fp16');
   const reader =
@@ -324,9 +317,4 @@ async function main(): Promise<void> {
   }
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((error: unknown) => {
-    console.error(error);
-    process.exit(1);
-  });
-}
+runIfMain(import.meta.url, main);
