@@ -1,0 +1,16 @@
+# CodeQL settings (.github/workflows/codeql.yml).
+name: Balance CodeQL
+
+# The default queries plus the extended security set. Not `security-and-quality`: ESLint,
+# knip and jscpd already cover code quality.
+queries:
+  - uses: security-extended
+
+# Source and tooling only. Tests, fixtures and generated output would add noise, not risk.
+paths-ignore:
+  - '**/test/**'
+  - '**/dist/**'
+  - '**/coverage/**'
+  - 'tests/**'
+  - 'docs/**'
+  - 'reports/**'

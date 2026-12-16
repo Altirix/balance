@@ -1,23 +1,28 @@
 // Mutation testing of the money logic in packages/core (docs/developer-guide.md, section 10.4).
 // Slow: the release workflow runs it in shards, one STRYKER_SHARD a job. Locally:
 //   STRYKER_SHARD=split-balance pnpm mutation
+// A pull request mutates only the lines it changes: STRYKER_MUTATE holds `file:from-to` ranges,
+// one a line, from tools/ci/src/changed-mutants.ts. Its reports are named `changed`.
 // Error message texts are not mutated: no test reads them word for word, on purpose.
 
+import { readFileSync } from 'node:fs';
 import process from 'node:process';
+import { URL } from 'node:url';
 
-/** Shard name to the source folders of packages/core that it mutates. */
-export const SHARDS = {
-  'split-balance': ['split', 'balance', 'simplify', 'money', 'refund'],
-  'fx-payment-budget': ['fx', 'payment', 'budget', 'preset', 'roster', 'summary'],
-  'recurrence-suggest': ['recurrence', 'suggest'],
-  projection: ['projection'],
-};
+/** Shard name to the source folders of packages/core that it mutates (stryker.shards.json). */
+const SHARDS = Object.fromEntries(
+  Object.entries(
+    JSON.parse(readFileSync(new URL('./stryker.shards.json', import.meta.url), 'utf8')),
+  ).filter(([name]) => !name.startsWith('_')),
+);
 
-const shard = process.env.STRYKER_SHARD ?? 'split-balance';
+/** Changed line ranges of a pull request, or null for a whole shard. */
+const changed = (process.env.STRYKER_MUTATE ?? '').split('\n').filter((l) => l.trim() !== '');
+const shard = changed.length > 0 ? 'changed' : (process.env.STRYKER_SHARD ?? 'split-balance');
 /** Test runners at once. Unset or empty: Stryker's default, one per CPU core less one. */
 const concurrency = Number(process.env.STRYKER_CONCURRENCY) || undefined;
 const folders = SHARDS[shard];
-if (folders === undefined) {
+if (changed.length === 0 && folders === undefined) {
   throw new Error(`STRYKER_SHARD ${shard} is not one of: ${Object.keys(SHARDS).join(', ')}`);
 }
 
@@ -27,16 +32,20 @@ export default {
   plugins: ['@stryker-mutator/vitest-runner'],
   testRunner: 'vitest',
   vitest: { configFile: 'packages/core/vitest.config.ts', dir: 'packages/core' },
-  mutate: [
-    // A brace list needs two names or more: `{projection}` would match that text, not the folder.
-    `packages/core/src/${folders.length > 1 ? `{${folders.join(',')}}` : folders[0]}/**/*.ts`,
-    '!**/index.ts',
-    '!**/types.ts',
-  ],
+  mutate:
+    changed.length > 0
+      ? changed
+      : [
+          // A brace list needs two names or more: `{projection}` would match that text, not the folder.
+          `packages/core/src/${folders.length > 1 ? `{${folders.join(',')}}` : folders[0]}/**/*.ts`,
+          '!**/index.ts',
+          '!**/types.ts',
+        ],
   mutator: { excludedMutations: ['StringLiteral'] },
   ignoreStatic: true,
   coverageAnalysis: 'perTest',
-  incremental: true,
+  // A pull request run is small and starts clean each time.
+  incremental: changed.length === 0,
   incrementalFile: `reports/stryker-incremental-${shard}.json`,
   reporters: ['clear-text', 'progress', 'html', 'json'],
   htmlReporter: { fileName: `reports/mutation/${shard}.html` },

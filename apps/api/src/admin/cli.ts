@@ -15,7 +15,7 @@ import { createDbClient, type Database } from '../db/client';
 import { createGroupWithEvents, EventsRejectedError, GroupExistsError } from '../db/event-store';
 import { deleteGroupByOperator, finishGroupPurge } from '../db/group-delete';
 import { readCurrentDemo, removeDemoGroup, resetDemoGroup } from '../demo/reset';
-import { localDate } from '../routes/groups';
+import { localDate } from '../local-date';
 import { InstanceFullError, createInstanceGuard } from '../security/instance';
 import { QuotaExceededError } from '../security/quota';
 import { safeErrorLabel } from '../security/safe-error';

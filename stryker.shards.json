@@ -1,0 +1,7 @@
+{
+  "_doc": "Mutation testing shards: shard name to the source folders of packages/core that it mutates (docs/developer-guide.md, 10.4). Read by stryker.config.mjs and by tools/ci/src/changed-mutants.ts. Keys that start with an underscore are comments.",
+  "split-balance": ["split", "balance", "simplify", "money", "refund"],
+  "fx-payment-budget": ["fx", "payment", "budget", "preset", "roster", "summary"],
+  "recurrence-suggest": ["recurrence", "suggest"],
+  "projection": ["projection"]
+}

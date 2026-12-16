@@ -20,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
+          fetch-depth: 2
 
       - uses: pnpm/action-setup@v6
 
@@ -47,6 +50,10 @@ jobs:
       - name: Duplication
         run: pnpm duplication
 
+      # Run-time import cycles and the layer rules on the resolved module graph.
+      - name: Module graph
+        run: pnpm depcruise
+
       - name: Typecheck
         run: pnpm typecheck
 
@@ -71,6 +78,10 @@ jobs:
             pnpm --filter @balance/tools-ci exec tsx src/coverage-summary.ts "$GITHUB_WORKSPACE/coverage/coverage-summary.json" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Changed-line coverage
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: pnpm --silent --filter @balance/tools-ci diff-coverage "$GITHUB_WORKSPACE/coverage/lcov.info" HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Upload coverage and flaky test report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -92,6 +103,50 @@ jobs:
 
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
+
+  # Mutation testing of the money logic lines this pull request changes (stryker.config.mjs).
+  # The whole of it runs before a release (release.yml).
+  mutation-changed:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Changed lines of the money logic
+        id: changed
+        run: |
+          {
+            echo 'ranges<<RANGES_END'
+            pnpm --silent --filter @balance/tools-ci changed-mutants HEAD^1
+            echo 'RANGES_END'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Mutation testing of the changed lines
+        if: ${{ steps.changed.outputs.ranges != '' }}
+        run: pnpm mutation
+        env:
+          STRYKER_MUTATE: ${{ steps.changed.outputs.ranges }}
+
+      - name: Upload the mutation report
+        if: ${{ !cancelled() && steps.changed.outputs.ranges != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-changed
+          path: reports/mutation
+          retention-days: 14
 
   # Migrations on real Postgres servers, one job for each supported major version.
   postgres:

@@ -14,7 +14,7 @@ import {
   type ItemId,
   type MemberId,
 } from '@balance/schema';
-import { localDate } from '../routes/groups';
+import { localDate } from '../local-date';
 import {
   DEMO_RECEIPT_LABELS,
   DEMO_SEED,
