@@ -194,10 +194,12 @@ describe('balances screen', () => {
     expect(screen.queryByRole('link', { name: en.common.settleUp })).not.toBeInTheDocument();
   });
 
-  it('shows the latest expense line', async () => {
+  it('shows the latest expenses in the Recently card, not a loose line', async () => {
     await seedBalancesGroup(FLAT);
     renderAt('/group');
-    expect(await screen.findByText(s.latest('Groceries', '£ 120.00', 'Ana'))).toBeInTheDocument();
+    const recent = await screen.findByRole('region', { name: en.summary.desk.recently });
+    expect(within(recent).getByText('Groceries')).toBeInTheDocument();
+    expect(screen.queryByText(/^Latest:/)).not.toBeInTheDocument();
   });
 });
 

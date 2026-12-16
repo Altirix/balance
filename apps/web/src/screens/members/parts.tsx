@@ -70,7 +70,13 @@ export function NameField(props: NameFieldProps) {
   const warning = `${id}-lookalike`;
   return (
     <>
-      <Field id={id} label={t.common.name} hint={hint} error={error}>
+      <Field
+        id={id}
+        label={t.common.name}
+        hint={hint}
+        error={error}
+        ask={{ value: name, text: t.common.ask.name }}
+      >
         {(aria) => (
           <input
             id={id}

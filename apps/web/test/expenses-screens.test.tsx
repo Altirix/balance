@@ -84,7 +84,15 @@ describe('add expense form', () => {
     const field = screen.getByLabelText(en.common.description);
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field.getAttribute('aria-describedby')).toContain('expense-title-error');
-    expect(screen.getByText(e.form.errors.title)).toBeVisible();
+    // It asks in place: the placeholder is the ask, and the error stays for screen readers only.
+    expect(field).toHaveAttribute('placeholder', en.common.ask.description);
+    expect(field).toHaveClass('field-ask');
+    expect(screen.getByText(en.common.description)).toHaveClass('field-ask__label');
+    expect(screen.getByText(e.form.errors.title)).toHaveClass('sr-only');
+
+    // Once it has text, the placeholder is hidden, so an error shows as a line again.
+    await userEvent.type(field, 'x');
+    expect(field).not.toHaveClass('field-ask');
   });
 
   it('money input rejects bad input: letters, a minus sign, too many decimals', async () => {

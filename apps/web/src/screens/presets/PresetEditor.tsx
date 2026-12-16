@@ -188,6 +188,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
               value={name}
               maxLength={MAX_PRESET_NAME_LENGTH}
               placeholder={f.nameHint}
+              ask={t.common.ask.name}
               error={nameError}
               onChange={setName}
             />

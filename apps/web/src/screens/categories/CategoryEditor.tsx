@@ -32,6 +32,7 @@ import { ButtonRow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
 import { nameErrorOf } from './name-error';
 import { Notice } from '../../components/Notice';
+import { TextRow } from '../expenses/DetailsCard';
 import '../../styles/details-card.css';
 
 /** What the editor edits: a new category (inside `parentId` when set), or one of the group's. */
@@ -122,11 +123,7 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
             missing={attempted && problem.choose}
             onPick={() => setSheet('category')}
           />
-          <NameLine
-            label={ownTop ? t.common.name : c.editor.subName}
-            placeholder={ownTop ? c.editor.namePlaceholder : c.editor.subPlaceholder}
-            {...{ draft, change, nameError }}
-          />
+          <NameLine sub={!ownTop} {...{ draft, change, nameError }} />
         </Rows>
       </div>
 
@@ -362,37 +359,23 @@ function PickLine(props: {
 
 /** A name typed in place: the sub-category, or the name of one of yours at the top level. */
 function NameLine(props: {
-  label: string;
-  placeholder: string;
+  sub: boolean;
   draft: Draft;
   change: (patch: Partial<Draft>) => void;
   nameError: string | null;
 }) {
-  const { nameError } = props;
+  const e = t.categories.editor;
   return (
-    <>
-      <li className="split-line details-card__row">
-        <label className="split-line__name" htmlFor="category-name">
-          {props.label}
-        </label>
-        <input
-          id="category-name"
-          className="details-card__input"
-          value={props.draft.name}
-          placeholder={props.placeholder}
-          autoComplete="off"
-          maxLength={MAX_CATEGORY_NAME_LENGTH}
-          aria-invalid={nameError === null ? undefined : true}
-          aria-describedby={nameError === null ? undefined : 'category-name-error'}
-          onChange={(ev) => props.change({ name: ev.target.value })}
-        />
-      </li>
-      {nameError === null ? null : (
-        <li id="category-name-error" className="field__error details-card__error">
-          {nameError}
-        </li>
-      )}
-    </>
+    <TextRow
+      id="category-name"
+      label={props.sub ? e.subName : t.common.name}
+      value={props.draft.name}
+      maxLength={MAX_CATEGORY_NAME_LENGTH}
+      placeholder={props.sub ? e.subPlaceholder : e.namePlaceholder}
+      ask={t.common.ask.name}
+      error={props.nameError}
+      onChange={(name) => props.change({ name })}
+    />
   );
 }
 

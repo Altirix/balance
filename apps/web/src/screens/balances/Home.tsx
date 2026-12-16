@@ -29,11 +29,11 @@ const OTHERS_SHOWN = 2;
 // The side column of a wide window, loaded only there (board Desktop).
 const desktop = () => loadLazyCopy().then(() => import('./Desktop'));
 const DeskSide = lazy(() => desktop().then((m) => ({ default: m.DeskSide })));
-const Recently = lazy(() => desktop().then((m) => ({ default: m.Recently })));
+const Recently = lazy(() => loadLazyCopy().then(() => import('./Recently')));
 
 /**
  * Group home (Balances tab, boards Main, BalancesOwed, BalancesSquare, Settled, NewGroup): where
- * I stand, everyone's balance, my transfers, the latest expense and the payments. One payment
+ * I stand, everyone's balance, my transfers, the Recently card and the payments. One payment
  * (`?payment=<id>`) and all payments (`?payments=all`) open from the query.
  */
 export function GroupHome() {
@@ -54,7 +54,6 @@ function HomeBody({ g }: { g: GroupView }) {
   const [shareNote, setShareNote] = useState<string | null>(null);
   const open = openReceiptIds(g.state);
   const fresh = view.expenses.length === 0 && view.payments.length === 0;
-  const latest = view.expenses[0]?.data;
   const wide = useWide();
 
   async function share() {
@@ -117,25 +116,9 @@ function HomeBody({ g }: { g: GroupView }) {
       ) : (
         <Transfers g={g} fresh={fresh} />
       )}
-      {wide ? (
-        <Suspense fallback={null}>
-          <Recently g={g} />
-        </Suspense>
-      ) : null}
-      {latest && !wide ? (
-        <p className="balances__latest">
-          {s.latest(
-            latest.title,
-            formatAmount(latest.base_amount, view.currency),
-            latest.payers.length > 1
-              ? s.latestPayer(
-                  view.nameOf(latest.payers[0]?.member_id ?? ''),
-                  latest.payers.length - 1,
-                )
-              : view.nameOf(latest.payers[0]?.member_id ?? ''),
-          )}
-        </p>
-      ) : null}
+      <Suspense fallback={null}>
+        <Recently g={g} />
+      </Suspense>
       <PaymentList g={g} />
     </section>
   );
