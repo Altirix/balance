@@ -30,7 +30,10 @@ interface ItemSheetProps {
   taxGroups: readonly ItemTaxGroup[];
   /** Where the line was read on the receipt photos (a peek canvas), or null. */
   peek?: ReactNode;
-  /** The places of a scanned line in place of the peek: its cut-outs, "Not a X", "Split all". */
+  /**
+   * The places of the line in place of the peek: a scanned line's, with "Not a X" and
+   * "Split all", or the kept places of a saved line.
+   */
   places?: ReactNode;
   /** What each reader found on the line, above its details (board ScanItemsReads). */
   reads?: ReactNode;

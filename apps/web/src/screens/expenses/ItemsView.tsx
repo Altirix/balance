@@ -1,5 +1,5 @@
 import { AddRow } from '../../components/Card';
-import { useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
@@ -20,8 +20,9 @@ import {
   type ItemsDraft,
   type SplitEvaluation,
 } from '../../features/expenses/split-draft';
-import { t } from '../../i18n';
+import { loadLazyCopy, t } from '../../i18n';
 import { ALL_TAX, AddExtra, ExtraRows, taxKey, type ExtraKey, type ExtraKind } from './ItemsExtras';
+import type { StoredSource } from '../receipt-pictures/StoredPictures';
 import { ItemSheet } from './ItemSheet';
 import { amountMessage, itemNameMessage } from './messages';
 import '../../styles/items-view.css';
@@ -43,6 +44,8 @@ interface ItemsViewProps {
   onDone: () => void;
   /** The cut-out of the receipt where a line was read (a scan's form), for its item sheet. */
   peekOf?: (line: ItemLineDraft) => ReactNode;
+  /** Where kept receipt pictures load from, for the places of a saved expense's lines. */
+  stored?: Omit<StoredSource, 'pictures'>;
 }
 
 /**
@@ -156,6 +159,7 @@ export default function ItemsView(props: ItemsViewProps) {
           currency={currency}
           taxGroups={items.taxGroups ?? []}
           peek={props.peekOf?.(openLine)}
+          places={props.peekOf === undefined ? storedPlaces(props, openLine) : undefined}
           onPatch={(patch) => patchLine(openLine.id, patch)}
           onDelete={() => {
             setOpenState(null);
@@ -165,6 +169,24 @@ export default function ItemsView(props: ItemsViewProps) {
         />
       )}
     </section>
+  );
+}
+
+/** The places of a saved line read the pictures copy, which loads with the lazy screens. */
+const StoredPlaces = lazy(() =>
+  loadLazyCopy()
+    .then(() => import('../receipt-pictures/StoredPictures'))
+    .then((m) => ({ default: m.StoredPlaces })),
+);
+
+/** The kept places of a saved line, when the expense kept receipt pictures. */
+function storedPlaces(props: ItemsViewProps, line: ItemLineDraft): ReactNode {
+  const pictures = props.items.receiptPictures;
+  if (props.stored === undefined || pictures === undefined) return undefined;
+  return (
+    <Suspense fallback={null}>
+      <StoredPlaces source={{ ...props.stored, pictures }} line={line} />
+    </Suspense>
   );
 }
 

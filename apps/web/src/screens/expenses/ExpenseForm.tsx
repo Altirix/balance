@@ -443,6 +443,7 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
           currency={currency}
           onChange={(items) => changeSplit({ ...draft.split, method: 'item', items })}
           peekOf={scan?.peekOf}
+          stored={{ groupId: ctx.groupId, state }}
           onDone={() => {
             setView('form');
             const receipt = evaluation.split.receiptTotal;

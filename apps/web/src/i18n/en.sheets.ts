@@ -128,30 +128,29 @@ export const sheets = {
     onNoItems: 'tick the items it applies to',
     serviceEqual: 'split equally',
     serviceTo: (name: string) => `all to ${name}`,
-    rate: (label: string) => `${label} rate`,
     amount: (label: string) => `${label} amount`,
     appliesTo: 'Applies to',
     allItems: 'All items',
     someItems: 'Some items',
-    taxHint:
-      'Type a rate or an amount; the other fills in. Shared by the value of the ticked items.',
-    taxHintAll: 'Type a rate or an amount; the other fills in. Shared by the value of the items.',
     splitIt: 'Split it',
     serviceModes: { proportional: 'By item value', equal: 'Equally', member: 'One person' },
-    serviceHints: {
-      proportional: 'Shared by the value of each person’s items. Clear the amount to remove it.',
-      equal: (n: number) =>
-        `Equally between the ${n === 1 ? 'person' : `${n} people`} with items. Clear the amount to remove it.`,
-      member: (name: string) => `All to ${name}. Clear the amount to remove it.`,
-    },
-    servicePerson: 'Who pays it',
-    extraHint: 'Clear the amount to remove it.',
+    // The charge sheet (boards ScanItemsChargeTax, ScanItemsChargeSome, ScanItemsChargeFee).
+    charge: 'Charge',
+    rateLabel: 'Rate %',
+    alreadyIncluded: 'Already in the prices',
+    onTheseItems: 'On these items',
+    deleteCharge: 'Delete charge',
   },
   /** The item sheet (board ScanItemsSheet): one item's name, numbers and tax. */
   item: {
     title: 'Item',
     name: 'Item name',
     peek: 'Where this line was read on the receipt',
+    // Several places of one item on the receipt (board ScanItemsCombine).
+    places: {
+      of: (n: number, all: number) => `${n} of ${all} on the receipt · swipe`,
+      show: (n: number, all: number) => `Show place ${n} of ${all}`,
+    },
     each: (quantity: number, each: string) => `${quantity} × ${each} each`,
     details: 'Details',
     quantity: 'Quantity',

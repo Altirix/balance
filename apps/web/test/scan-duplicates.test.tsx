@@ -174,17 +174,18 @@ describe('a copy in the item sheet', () => {
 
 describe('the places of a combined item', () => {
   const p = () => sc.places;
+  const where = () => en.sheets.item.places;
 
   it('takes one place off with "Not a", and splits all', async () => {
     await openReview(draftOf([A, B, D, B, C, B], 990));
     const user = userEvent.setup();
     let sheet = await openItem('Bread', user);
-    expect(sheet.getByText(p().of(1, 3))).toBeVisible();
-    await user.click(sheet.getByRole('button', { name: p().show(2, 3) }));
-    expect(sheet.getByText(p().of(2, 3))).toBeVisible();
+    expect(sheet.getByText(where().of(1, 3))).toBeVisible();
+    await user.click(sheet.getByRole('button', { name: where().show(2, 3) }));
+    expect(sheet.getByText(where().of(2, 3))).toBeVisible();
     await user.click(sheet.getByRole('button', { name: p().notA('Bread') }));
     // The sheet follows the two places left.
-    expect(sheet.getByText(p().of(1, 2))).toBeVisible();
+    expect(sheet.getByText(where().of(1, 2))).toBeVisible();
     await closeItem(user);
     expect(itemRowNames()).toEqual([
       'Milk 2L 1.50',
@@ -209,7 +210,7 @@ describe('the places of a combined item', () => {
     const sheet = await openItem('Milk 2L', user);
     await user.click(sheet.getByRole('button', { name: p().combine }));
     await user.click(sheet.getByRole('button', { name: p().combineWith('Apples', '£\u202f2.50') }));
-    expect(sheet.getByText(p().of(1, 2))).toBeVisible();
+    expect(sheet.getByText(where().of(1, 2))).toBeVisible();
     await closeItem(user);
     expect(itemRowNames()).toEqual(['Milk 2L ×2 4.00', 'Bread 1.20']);
   }, 20_000);

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Row } from '../../components/Card';
 import { ChevronRightIcon, CloseIcon, PlusIcon } from '../../components/icons';
 import { formatAmount } from '../../features/expenses/format';
@@ -6,14 +6,11 @@ import { parseAmountText } from '../../features/expenses/money-input';
 import type { ItemLineDraft } from '../../features/expenses/split-draft';
 import { partsOf } from '../../features/scan/combine';
 import { t } from '../../i18n';
-
-/** A swipe this far (px) moves to the next or the previous place. */
-const SWIPE = 40;
+import { PlaceSwipe } from '../expenses/PlaceSwipe';
 
 /**
- * Where a line was read (board ScanItemsCombine): the cut-out of one place, and for a line made of
- * several places, dots with "n of N on the receipt · swipe" and the chips "× Not a X" (takes this
- * place off) and "Split all N". Each dot shows its place, for those who do not swipe.
+ * Where a line was read (board ScanItemsCombine): its places in a PlaceSwipe, and for a line made
+ * of several places the chips "× Not a X" (takes the place shown off) and "Split all N".
  */
 export function ItemPlaces(props: {
   line: ItemLineDraft;
@@ -23,59 +20,27 @@ export function ItemPlaces(props: {
 }) {
   const s = t.scan.scanned.places;
   const places = partsOf(props.line);
-  const [at, setAt] = useState(0);
-  const from = useRef<number | null>(null);
-  const index = Math.min(at, places.length - 1);
-  const place = places[index] ?? props.line;
-  const peek = props.peekOf(place);
-  const go = (to: number) => setAt(Math.max(0, Math.min(places.length - 1, to)));
+  const placeAt = (i: number) => places[i] ?? props.line;
   return (
-    <>
-      {peek == null ? null : (
-        <figure
-          className="item-sheet__peek"
-          aria-label={t.sheets.item.peek}
-          onPointerDown={(e) => {
-            from.current = e.clientX;
-          }}
-          onPointerUp={(e) => {
-            const dx = e.clientX - (from.current ?? e.clientX);
-            from.current = null;
-            if (Math.abs(dx) >= SWIPE) go(index + (dx < 0 ? 1 : -1));
-          }}
-        >
-          {peek}
-        </figure>
-      )}
-      {places.length < 2 ? null : (
-        <div className="item-places">
-          <p className="item-places__where">
-            <span className="item-places__dots">
-              {places.map((p, i) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="item-places__dot"
-                  aria-label={s.show(i + 1, places.length)}
-                  aria-current={i === index ? 'true' : undefined}
-                  onClick={() => go(i)}
-                />
-              ))}
-            </span>
-            <span aria-live="polite">{s.of(index + 1, places.length)}</span>
-          </p>
-          <div className="item-places__chips">
-            <button type="button" className="flag-action" onClick={() => props.onSplitOff(place)}>
-              <CloseIcon className="icon" />
-              {s.notA(props.line.name)}
-            </button>
-            <button type="button" className="flag-action" onClick={props.onSplitAll}>
-              {s.splitAll(places.length)}
-            </button>
-          </div>
+    <PlaceSwipe
+      count={places.length}
+      peekAt={(i) => props.peekOf(placeAt(i))}
+      actions={(i) => (
+        <div className="item-places__chips">
+          <button
+            type="button"
+            className="flag-action"
+            onClick={() => props.onSplitOff(placeAt(i))}
+          >
+            <CloseIcon className="icon" />
+            {s.notA(props.line.name)}
+          </button>
+          <button type="button" className="flag-action" onClick={props.onSplitAll}>
+            {s.splitAll(places.length)}
+          </button>
         </div>
       )}
-    </>
+    />
   );
 }
 

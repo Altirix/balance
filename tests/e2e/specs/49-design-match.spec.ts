@@ -297,7 +297,7 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: /^Tax / }).click();
     await page.getByRole('button', { name: 'Some items' }).click();
     await page.getByRole('checkbox', { name: 'Vinho verde' }).check();
-    await page.getByLabel('Tax rate').fill('23');
+    await page.getByLabel('Rate %').fill('23');
   },
   'add-expense-items-extras': async (page) => {
     await threeItems(page);
@@ -307,7 +307,7 @@ const REACH: Record<string, Reach> = {
     await threeItems(page, false);
     await addReceiptExtra(page, 'Discount', '2.00');
     await addReceiptExtra(page, 'Tip', '6.00');
-    await addReceiptExtra(page, 'Service charge', '3.78');
+    await addReceiptExtra(page, 'Service charge', '3.78', true);
     await page
       .getByRole('group', { name: 'Split it' })
       .getByRole('button', { name: 'Equally' })

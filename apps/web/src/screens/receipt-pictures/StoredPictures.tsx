@@ -1,11 +1,18 @@
 import { useState } from 'react';
-import { RECEIPT_BOX_SCALE, type ReceiptLinePosition } from '@balance/schema';
+import type { ProjectionState } from '@balance/core';
+import {
+  linePlaces,
+  RECEIPT_BOX_SCALE,
+  type ReceiptLinePosition,
+  type ReceiptPicture,
+} from '@balance/schema';
 import { t } from '../../i18n';
 import { positionBoxes } from '../../features/scan/keep-pictures';
 import type { ViewerLine, ViewerPhoto } from '../../features/receipt-pictures/viewer';
-import type { PeekTarget } from './LinePeek';
+import { PlaceSwipe } from '../expenses/PlaceSwipe';
+import { PeekCanvas, type PeekTarget } from './LinePeek';
 import { ReceiptViewer } from './ReceiptViewer';
-import type { StoredPicture } from './useStoredPictures';
+import { useStoredPictures, type StoredPicture } from './useStoredPictures';
 
 /** The peek of a saved line, or null when it has no position or its picture is not available. */
 export function storedPeekTarget(
@@ -16,6 +23,37 @@ export function storedPeekTarget(
   const picture = pictures[position.picture];
   if (picture === undefined || picture === null) return null;
   return { picture, index: position.picture, ...positionBoxes(position) };
+}
+
+/** Where a saved expense's kept receipt pictures come from. */
+export interface StoredSource {
+  groupId: string;
+  state: ProjectionState;
+  pictures: readonly ReceiptPicture[];
+}
+
+/**
+ * The places of a saved line on its item sheet: the cut-out of each place it was read, swiped
+ * through like a scan's combined item. Null when the line has no place.
+ */
+export function StoredPlaces(props: {
+  source: StoredSource;
+  line: { position?: ReceiptLinePosition; positions?: readonly ReceiptLinePosition[] };
+}) {
+  const places = linePlaces(props.line);
+  const { pictures } = useStoredPictures(props.source.groupId, props.source.state, {
+    receipt_pictures: props.source.pictures,
+  });
+  if (places.length === 0) return null;
+  return (
+    <PlaceSwipe
+      count={places.length}
+      peekAt={(i) => {
+        const target = storedPeekTarget(pictures, places[i]);
+        return target === null ? null : <PeekCanvas target={target} />;
+      }}
+    />
+  );
 }
 
 /** One saved line for the joined viewer. */

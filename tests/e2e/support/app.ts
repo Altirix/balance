@@ -360,10 +360,19 @@ export async function addReceiptExtra(
   page: Page,
   label: 'Tax' | 'Tip' | 'Service charge' | 'Discount',
   amount: string,
+  keepOpen = false,
 ): Promise<void> {
   await page.getByRole('button', { name: 'Add tax, tip or charge' }).click();
   await page.getByRole('button', { name: label, exact: true }).click();
   await page.getByLabel(`${label} amount`).fill(amount);
+  if (!keepOpen) await closeCharge(page);
+}
+
+/** Closes the charge sheet (boards ScanItemsCharge*) with its Done. */
+export async function closeCharge(page: Page): Promise<void> {
+  const sheet = page.getByRole('dialog', { name: 'Charge' });
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
 }
 
 /** The split card's Items tab after Done: one row per person with their amount. */
