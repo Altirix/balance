@@ -507,19 +507,27 @@ export interface Flat {
   link: GroupLink;
 }
 
-/** Creates "Flat 12" on device A and joins device B as Ben. */
+/** Creates the group (default "Flat 12": Ana, Ben, Chloe) on device A and joins device B. */
 export async function startFlat(
   newDevice: (name: string) => Promise<Device>,
   watch: Watch,
+  group: { name: string; currency?: string; you: string; others: string[]; secondPhone: string } = {
+    name: 'Flat 12',
+    you: 'Ana',
+    others: ['Ben', 'Chloe'],
+    secondPhone: 'Ben',
+  },
 ): Promise<Flat> {
   const a = await newDevice('A');
   const b = await newDevice('B');
+  const { name, you, others } = group;
+  const input = { group: name, you, others };
   const link = await createGroup(
     a,
-    { group: 'Flat 12', you: 'Ana', others: ['Ben', 'Chloe'] },
+    group.currency === undefined ? input : { ...input, currency: group.currency },
     watch,
   );
-  await joinAs(b, link, 'Ben');
+  await joinAs(b, link, group.secondPhone);
   return { a, b, link };
 }
 

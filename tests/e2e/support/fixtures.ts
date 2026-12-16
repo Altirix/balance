@@ -27,6 +27,15 @@ export interface Watch {
 }
 
 interface Fixtures {
+  /**
+   * Freezes the clock of every new device at this ISO time (spec 49 uses the design fixture's,
+   * so dates match the boards). Timers still run. The server's own times (`server_ts` in API
+   * answers, shown on Activity) read the same time too; the log is ordered by `seq`, never by
+   * them. Undefined: the real clock.
+   */
+  frozenClock: string | undefined;
+  /** The window size of every new device. */
+  phone: { width: number; height: number };
   /** Opens a new isolated phone. */
   newDevice: (name: string) => Promise<Device>;
   /** Collected problems and requests. Checked after every test. */
@@ -73,7 +82,37 @@ const CSP_REPORTER = `
   });
 `;
 
+/** Every `server_ts` in a JSON value set to `at`. */
+function restamp(value: unknown, at: string): unknown {
+  if (Array.isArray(value)) return value.map((v) => restamp(v, at));
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [
+      k,
+      k === 'server_ts' && typeof v === 'string' ? at : restamp(v, at),
+    ]),
+  );
+}
+
+/** The device's clock stands at `at`, and the API's answers carry that time as server time. */
+async function freezeClock(context: BrowserContext, at: string): Promise<void> {
+  await context.clock.setFixedTime(at);
+  const iso = new Date(at).toISOString();
+  // Pull and push answers; the live stream is left alone (a fetched route would buffer it).
+  await context.route(/\/v1\/groups\/[^/]+\/events(\?|$)/, async (route) => {
+    const response = await route.fetch().catch(() => undefined);
+    // The context closed while the request was out.
+    if (response === undefined) return;
+    if (!(response.headers()['content-type'] ?? '').includes('application/json')) {
+      return route.fulfill({ response });
+    }
+    return route.fulfill({ response, json: restamp(await response.json(), iso) });
+  });
+}
+
 export const test = base.extend<Fixtures>({
+  frozenClock: [undefined, { option: true }],
+  phone: [PHONE, { option: true }],
   // Playwright needs an object pattern as the first argument, even when it is empty.
   // eslint-disable-next-line no-empty-pattern
   appUrl: async ({}, use) => {
@@ -198,17 +237,18 @@ export const test = base.extend<Fixtures>({
     { auto: true },
   ],
 
-  newDevice: async ({ browser, appUrl, watch }, use) => {
+  newDevice: async ({ browser, appUrl, watch, frozenClock, phone }, use) => {
     const contexts: BrowserContext[] = [];
     await use(async (name) => {
       const context = await browser.newContext({
         baseURL: appUrl,
-        viewport: PHONE,
+        viewport: phone,
         locale: 'en-GB',
         timezoneId: 'Europe/London',
         permissions: ['clipboard-read', 'clipboard-write'],
       });
       contexts.push(context);
+      if (frozenClock !== undefined) await freezeClock(context, frozenClock);
       await context.addInitScript(CSP_REPORTER);
       context.on('request', (request) => watch.requests.push(request.url()));
       const page = await context.newPage();

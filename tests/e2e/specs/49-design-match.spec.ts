@@ -1,5 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import {
+  fixtureDaysAgo,
+  loadDesignFixture,
   loadDesignMap,
   matcher,
   type DesignElement,
@@ -19,7 +21,7 @@ import {
   categorySheetOpener,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
-import { expect, PHONE, test, type Device } from '../support/fixtures.ts';
+import { expect, test, type Device } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
 
 /*
@@ -38,8 +40,14 @@ type Reach = (page: Page) => Promise<void | (() => Promise<void>)>;
 /** The PIN the settings-pin states set and remove again. */
 const PIN = '246810';
 
-/** The size of the desktop boards, for screens marked `wide`. */
-const DESKTOP = { width: 1280, height: 1080 };
+/** The data the boards show (design/fixture.json): the app is seeded with it. */
+const FIXTURE = loadDesignFixture();
+
+/** The phone and desktop boards' sizes; `wide` screens are taken at the desktop one. */
+const { phone: PHONE, desktop: DESKTOP } = FIXTURE.viewports;
+
+// Every device's clock stands at the boards' time, and its window is a board's size.
+test.use({ frozenClock: FIXTURE.clock, phone: PHONE });
 
 /** More, then Categories, from wherever the last state left the page. */
 async function openCategories(page: Page): Promise<void> {
@@ -803,12 +811,8 @@ async function openEdit(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: 'Save changes' }).waitFor();
 }
 
-/** `YYYY-MM-DD` of `n` days before today, in local time. */
-function daysAgo(n: number): string {
-  const now = new Date();
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+/** `YYYY-MM-DD` of `n` days before the boards' day. */
+const daysAgo = (n: number): string => fixtureDaysAgo(FIXTURE, n);
 
 /**
  * Screens that need a bigger group (six members, so "All N members…" shows) or a member who
@@ -823,15 +827,16 @@ const LATE = [
   'scan-who-preset',
 ];
 
-/** Three more members, from More › Members. */
+/** The fixture's later members, from More › Members. */
 async function growGroup(page: Page): Promise<void> {
   await tab(page, 'More');
   await page.getByRole('link', { name: 'Members' }).click();
-  for (const name of ['Dan', 'Eve', 'Finn']) {
+  for (const { name, movedInDaysAgo } of FIXTURE.laterMembers) {
     await page.getByRole('button', { name: 'Add a member' }).click();
     await page.getByLabel('Name', { exact: true }).fill(name);
-    // Dan moved in a month ago, so a payer-left state can sit in the past.
-    if (name === 'Dan') await page.getByLabel('Move in date').fill(daysAgo(30));
+    // One moved in earlier, so a payer-left state can sit in the past.
+    if (movedInDaysAgo !== undefined)
+      await page.getByLabel('Move in date').fill(daysAgo(movedInDaysAgo));
     await page.getByRole('button', { name: 'Add member' }).click();
     await page.getByText(`${name} was added.`).waitFor();
   }
@@ -1045,12 +1050,12 @@ test('every board with elements has a way to reach its screen', () => {
 
 test('the app shows what each design board shows', async ({ browser, newDevice, watch }) => {
   test.setTimeout(180_000);
-  const { a, link } = await startFlat(newDevice, watch);
+  const { a, link } = await startFlat(newDevice, watch, FIXTURE.group);
   // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
   const page = a.page;
   await openTab(page, 'Expenses');
-  await addExpense(page, { title: 'Groceries', amount: '48.00', paidBy: 'Ben' });
+  for (const expense of FIXTURE.expenses) await addExpense(page, expense);
 
   const late = LATE.map((id) => checked.find((s) => s.id === id)).filter((s) => s !== undefined);
   let grown = false;
