@@ -105,7 +105,13 @@ export function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string 
 }
 
 /** The amount as entered; under it the group amount (≈ when provisional) or the refund state. */
-function RowMoney({ row }: { row: ExpenseRow }) {
+function RowMoney({
+  row,
+}: {
+  row: Pick<ExpenseRow, 'amount' | 'currency' | 'baseAmount' | 'baseCurrency' | 'provisional'> & {
+    refunded?: ExpenseRow['refunded'];
+  };
+}) {
   const s = t.expenses.list;
   const foreign = row.currency !== row.baseCurrency;
   const base = shown(row.baseAmount, row.baseCurrency, {
@@ -117,7 +123,7 @@ function RowMoney({ row }: { row: ExpenseRow }) {
       {foreign ? (
         <span className="expense-row__under">{row.provisional ? s.rowApprox(base) : base}</span>
       ) : null}
-      {row.refunded !== null ? (
+      {row.refunded ? (
         <span className="expense-row__under">
           {row.refunded === 'full' ? s.rowRefunded : s.rowPartRefunded}
         </span>
@@ -134,18 +140,8 @@ function RowMoney({ row }: { row: ExpenseRow }) {
 export function PaymentListRow({ row, today }: { row: PaymentRow; today: string }) {
   const s = t.expenses.list;
   const both = formatWithBase(row.amount, row.currency, row.baseAmount, row.baseCurrency);
-  const title = s.paymentTitle(row.fromName, row.toName);
-  const label = [
-    s.paymentLabel(row.fromName, row.toName, both, formatShortDate(row.date, today)),
-    row.provisional ? t.common.provisionalRate : null,
-    row.pending ? t.expenses.common.pendingBadge : null,
-  ]
-    .filter((x) => x !== null)
-    .join(', ');
-  const foreign = row.currency !== row.baseCurrency;
-  const base = shown(row.baseAmount, row.baseCurrency, {
-    withCode: sharesSymbol(row.currency, row.baseCurrency),
-  });
+  // The ≈ and the waiting mark show on the row; the name says who paid whom, how much, when.
+  const label = `${t.balances.paymentLine(row.fromName, row.toName, both)}, ${formatShortDate(row.date, today)}`;
   return (
     <Link
       className="expense-row expense-row--payment"
@@ -158,18 +154,11 @@ export function PaymentListRow({ row, today }: { row: PaymentRow; today: string 
       <span className="expense-row__main" aria-hidden="true">
         <span className="expense-row__head">
           {row.pending ? <WaitMark /> : null}
-          <span className="expense-row__title">{title}</span>
+          <span className="expense-row__title">{s.paymentTitle(row.fromName, row.toName)}</span>
         </span>
-        <span className="expense-row__meta">
-          {row.yourSide === null ? s.paymentMeta.other : s.paymentMeta[row.yourSide]}
-        </span>
+        <span className="expense-row__meta">{s.paymentMeta[row.yourSide ?? 'other']}</span>
       </span>
-      <span className="expense-row__money" aria-hidden="true">
-        <span className="expense-row__amount">{shown(row.amount, row.currency)}</span>
-        {foreign ? (
-          <span className="expense-row__under">{row.provisional ? s.rowApprox(base) : base}</span>
-        ) : null}
-      </span>
+      <RowMoney row={row} />
     </Link>
   );
 }

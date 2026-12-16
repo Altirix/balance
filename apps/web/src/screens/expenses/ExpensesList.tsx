@@ -254,24 +254,9 @@ export function mergeEntries(
   expenses: readonly ExpenseRow[],
   payments: readonly PaymentRow[],
 ): ListEntry[] {
-  const out: ListEntry[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < expenses.length || j < payments.length) {
-    const e = expenses[i];
-    const p = payments[j];
-    const paymentFirst =
-      e === undefined ||
-      (p !== undefined && (p.date.localeCompare(e.date) || p.id.localeCompare(e.id)) > 0);
-    if (paymentFirst && p !== undefined) {
-      out.push(p);
-      j++;
-    } else if (e !== undefined) {
-      out.push(e);
-      i++;
-    }
-  }
-  return out;
+  return [...expenses, ...payments].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
+  );
 }
 
 interface Day {

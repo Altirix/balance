@@ -134,9 +134,6 @@ export const expenses = {
       got: 'Payment · to you',
       other: 'Payment',
     },
-    /** The payment row's link name: "Ana paid Ben £450.00, 16 Dec". */
-    paymentLabel: (from: string, to: string, amount: string, date: string) =>
-      `${from} paid ${to} ${amount}, ${date}`,
     showMore: (shown: number, total: number) => `Show more expenses (${shown} of ${total})`,
   },
   form: {

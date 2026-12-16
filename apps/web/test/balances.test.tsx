@@ -371,7 +371,7 @@ describe('payments', () => {
     const user = userEvent.setup();
     renderAt('/expenses');
     const l = en.expenses.list;
-    const label = new RegExp(`^${l.paymentLabel('Ben', 'Ana', '£', '').replace('£', '£.25\\.00')}`);
+    const label = new RegExp(`^${s.paymentLine('Ben', 'Ana', '£.25\\.00')}, `);
     const link = await screen.findByRole('link', { name: label });
     expect(link).toHaveClass('expense-row', 'expense-row--payment');
     // Ben is the viewer: the second line says whose side they are on.
