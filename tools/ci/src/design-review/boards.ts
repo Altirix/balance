@@ -3,6 +3,7 @@ import { basename, dirname, join, relative } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { chromiumLaunchOptions } from '../chromium.js';
 import { REPO_ROOT } from '../config.js';
+import { driftScore, type DriftCells } from '../design-drift.js';
 import { BOARDS_DIR, PICTURE_FOLDERS, loadDesignFixture, type Viewport } from '../design-map.js';
 import { fillBoard, type BoardPage } from './board-template.js';
 import { fromRoot, type ReviewConfig } from './config.js';
@@ -22,8 +23,12 @@ import { readIfThere } from './docs.js';
 export interface BoardsConfig {
   /** The canvas files: `boards/<Board>.dc.html`, `canvas.json`, `assets/<blob id>.<ext>`. */
   canvasDir: string;
-  /** Share of pixels that must differ before a committed picture counts as stale. */
-  keepBelow: number;
+  /**
+   * Drift score (percent of cells, the `drift` measure) above which a committed picture counts as
+   * stale. The measure forgives anti-aliasing and 1-pixel shifts, so machines that draw text
+   * slightly differently agree.
+   */
+  staleAbove: number;
   /** Boards that keep their own size instead of the phone or desktop window ("Part*" matches a prefix). */
   ownSize: string[];
   /** Light boards with no dark board, each with why. */
@@ -198,7 +203,14 @@ async function drawBoard(page: Page, name: string, sources: Map<string, Source>)
     { waitUntil: 'load' },
   );
   await page.evaluate(fillBoard, { registry, root: name });
-  await page.evaluate(() => document.fonts.ready);
+  // Load every font face before the picture, not only those laid out so far: a face that arrives
+  // after the first layout moves text by a pixel, and the picture then depends on timing.
+  await page.evaluate(async () => {
+    await Promise.all([...document.fonts].map((face) => face.load().catch(() => undefined)));
+    await document.fonts.ready;
+    document.body.getBoundingClientRect();
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
   const left = await page.evaluate(() => document.body.innerHTML.includes('{{'));
   if (left) throw new Error(`${name}: a {{ }} value was left unfilled`);
 }
@@ -250,36 +262,15 @@ async function serveFromRepo(page: Page, assetsDir: string): Promise<void> {
   await page.goto('https://board.local/');
 }
 
-/** Share of pixels that differ (any channel by more than `threshold`); 1 when the sizes differ. */
-async function pixelsDiffer(page: Page, a: Buffer, b: Buffer, threshold: number): Promise<number> {
-  return page.evaluate(
-    async ({ a, b, threshold }) => {
-      const load = async (data: string) => {
-        const img = new Image();
-        img.src = `data:image/png;base64,${data}`;
-        await img.decode();
-        const canvas = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
-        const ctx = canvas.getContext('2d');
-        if (ctx === null) throw new Error('no 2d canvas');
-        ctx.drawImage(img, 0, 0);
-        return ctx.getImageData(0, 0, canvas.width, canvas.height);
-      };
-      const x = await load(a);
-      const y = await load(b);
-      if (x.width !== y.width || x.height !== y.height) return 1;
-      let differ = 0;
-      for (let i = 0; i < x.data.length; i += 4) {
-        for (let c = 0; c < 3; c++) {
-          if (Math.abs((x.data[i + c] ?? 0) - (y.data[i + c] ?? 0)) > threshold) {
-            differ++;
-            break;
-          }
-        }
-      }
-      return differ / (x.width * x.height);
-    },
-    { a: a.toString('base64'), b: b.toString('base64'), threshold },
-  );
+/** A PNG's width and height, from its header. */
+const pngSize = (png: Buffer) => ({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
+
+/** How far the committed picture is from the new one: 100 when the sizes differ. */
+async function staleness(page: Page, png: Buffer, old: Buffer, cells: DriftCells): Promise<number> {
+  const a = pngSize(png);
+  const b = pngSize(old);
+  if (a.width !== b.width || a.height !== b.height) return 100;
+  return driftScore(page, png, old, cells);
 }
 
 export interface BoardsOptions {
@@ -314,8 +305,8 @@ interface Drawing {
   sources: Map<string, Source>;
   onDisk: Map<string, string>;
   check: boolean;
-  threshold: number;
-  keepBelow: number;
+  cells: DriftCells;
+  staleAbove: number;
 }
 
 /** Draws one board; writes (or, checking, reports) its picture when stale or misplaced. */
@@ -329,14 +320,14 @@ async function refreshBoard(
   const target = boardPicture(board.name, board.size);
   const old = readIfThere(target);
   const moved = d.onDisk.get(board.name);
-  const stale =
-    old === undefined || (await pixelsDiffer(d.page, png, old, d.threshold)) >= d.keepBelow;
+  const score = old === undefined ? 100 : await staleness(d.page, png, old, d.cells);
+  const stale = score > d.staleAbove;
   const misplaced = moved !== undefined && moved !== target;
   if (!stale && !misplaced) return {};
   const where = relative(REPO_ROOT, target);
   if (d.check)
     return {
-      problem: `${where} is ${old === undefined ? 'missing' : 'stale'}: run pnpm design:boards`,
+      problem: `${where} is ${old === undefined ? 'missing' : `stale (drift ${score})`}: run pnpm design:boards`,
     };
   if (misplaced) rmSync(moved);
   if (stale) {
@@ -378,8 +369,8 @@ export async function designBoards(
       sources,
       onDisk,
       check: options.check,
-      threshold: config.diff.threshold,
-      keepBelow: boards.keepBelow,
+      cells: config.drift,
+      staleAbove: boards.staleAbove,
     };
     for (const board of files) {
       const { line, problem } = await refreshBoard(board, drawing);

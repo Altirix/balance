@@ -45,7 +45,7 @@
   },
   "boards": {
     "canvasDir": "docs/design/canvas",
-    "keepBelow": 0.003,
+    "staleAbove": 0,
     "ownSize": [
       "Part*",
       "TabBar",
