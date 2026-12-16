@@ -475,7 +475,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 <a id="part-fields"></a>
 
-Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. An error sits inside the row: the label turns red, an empty field shows its ask in red where the value goes, and a typed value that is wrong gets a red line under it, wrapping when long. The pill Field (label above a box) is being retired: screens move onto FieldRow.
+Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. An error turns only the input red, never the label: an empty field shows its ask in red where the value goes; a typed value that is wrong turns red and FieldProblems lists what is wrong in one red centred line under the card ("Tip: enter an amount like 12.50."), while the footer says "Fix the fields marked in red." The pill Field (label above a box) is being retired: screens move onto FieldRow.
 
 Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.field`, `.input`, `.fieldset`.
 
@@ -485,7 +485,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 | Spacing | Measured in the app |
 | --- | --- |
 | Row | min-height 46px · padding 0px |
-| Error line | font-size 12px · color rgb(179, 64, 44) |
+| Problems line | font-size 12px · color rgb(179, 64, 44) |
 
 ### `FieldRow`
 
@@ -496,7 +496,15 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 | `id` | `string` |  |
 | `label` | `ReactNode` |  |
 | `unit?` | `string` | A unit after the value, such as a currency code or "%". |
-| `error?` | `string \| null` | What is wrong, inside the row (Shared parts, 16 Dec): only the input turns red; an empty field shows it as its placeholder, in red; a typed value gets it on a line under the value. |
+| `error?` | `string \| null` | What is wrong (Shared parts, 16 Dec): only the input turns red, never the label. An empty field shows it as its placeholder; a typed value's error is listed by FieldProblems under the card, which this input points to. |
+
+### `FieldProblems`
+
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). Not used by any screen yet.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `problems` | `readonly FieldProblem[]` |  |
 
 ### `Field`
 
@@ -519,7 +527,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 
 <a id="part-amounts"></a>
 
-Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors inside the row as for text. The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.
+Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.
 
 Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.money-hero`, `.amount-hero`, `.amount-hero-text`.
 
@@ -582,7 +590,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `id` | `string` |  |
 | `label` | `ReactNode` |  |
 | `unit?` | `string` | A unit after the value, such as a currency code or "%". |
-| `error?` | `string \| null` | What is wrong, inside the row (Shared parts, 16 Dec): only the input turns red; an empty field shows it as its placeholder, in red; a typed value gets it on a line under the value. |
+| `error?` | `string \| null` | What is wrong (Shared parts, 16 Dec): only the input turns red, never the label. An empty field shows it as its placeholder; a typed value's error is listed by FieldProblems under the card, which this input points to. |
 
 **Variants** (part of the design):
 

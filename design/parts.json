@@ -301,10 +301,14 @@
       "id": "fields",
       "name": "Text field",
       "board": "PartFields",
-      "what": "Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. An error sits inside the row: the label turns red, an empty field shows its ask in red where the value goes, and a typed value that is wrong gets a red line under it, wrapping when long. The pill Field (label above a box) is being retired: screens move onto FieldRow.",
+      "what": "Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. An error turns only the input red, never the label: an empty field shows its ask in red where the value goes; a typed value that is wrong turns red and FieldProblems lists what is wrong in one red centred line under the card (\"Tip: enter an amount like 12.50.\"), while the footer says \"Fix the fields marked in red.\" The pill Field (label above a box) is being retired: screens move onto FieldRow.",
       "components": [
         {
           "name": "FieldRow",
+          "file": "apps/web/src/components/FieldRow.tsx"
+        },
+        {
+          "name": "FieldProblems",
           "file": "apps/web/src/components/FieldRow.tsx"
         },
         {
@@ -320,8 +324,8 @@
           "props": ["min-height", "padding"]
         },
         {
-          "label": "Error line",
-          "selector": "#part-fields .details-card__error",
+          "label": "Problems line",
+          "selector": "#part-fields .details-card__problems",
           "props": ["font-size", "color"]
         }
       ]
@@ -330,7 +334,7 @@
       "id": "amounts",
       "name": "Amount field and amount hero",
       "board": "PartAmounts",
-      "what": "Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors inside the row as for text. The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.",
+      "what": "Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.",
       "components": [
         {
           "name": "MoneyField",
