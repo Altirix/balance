@@ -1,3 +1,4 @@
+import { expectScanned } from '../support/scanned.ts';
 import { SECURITY_HEADERS_FILE } from '../harness/paths.ts';
 import { readCaddyHeaders } from '../harness/security-headers.ts';
 import { addExpense, leaveSheet, openTab, pill, startFlat, syncByReload } from '../support/app.ts';
@@ -59,11 +60,9 @@ test('a full session makes no third-party request, no CSP violation, and no toke
     ['TOTAL', '6.00'],
   ]);
   await a.page.getByTestId('scan-file-input').setInputFiles([pdfPart('cafe.pdf', pdf)]);
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
-    timeout: 120_000,
-  });
+  await expectScanned(a.page, 120_000);
   await expect(a.page.getByTestId('scan-pdf-text')).toBeVisible();
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('6.00');
+  await expect(a.page.getByText(/receipt total £\s6\.00/)).toBeVisible();
   expect(watch.requests.some((url) => url.includes('/pdfjs/6.5.438/standard_fonts/'))).toBe(true);
   expect(watch.requests.some((url) => /\/assets\/pdf\.worker-[\w-]+\.js$/.test(url))).toBe(true);
   expect(watch.requests.some((url) => /\/assets\/pdfjs-[\w-]+\.js$/.test(url))).toBe(true);

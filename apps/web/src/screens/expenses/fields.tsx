@@ -130,53 +130,11 @@ export function MoneyField(props: MoneyFieldProps) {
   );
 }
 
-interface SwitchProps {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  hint?: string;
-  /** `focus`: the hint shows only while the switch has focus. */
-  hintWhen?: 'always' | 'focus';
-}
-
-/** On and off switch. A native checkbox with role="switch", so the keyboard works. */
-export function Switch({ label, checked, onChange, hint, hintWhen }: SwitchProps) {
-  const id = useId();
-  const focus = useFocusHint();
-  return (
-    <div className="switch">
-      <input
-        id={id}
-        className="switch__input"
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        onFocus={hintWhen === 'focus' ? focus.onFocus : undefined}
-        onBlur={focus.onBlur}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-      />
-      <label className="switch__label" htmlFor={id}>
-        <span className="switch__track" aria-hidden="true" />
-        <span>{label}</span>
-      </label>
-      {hint ? (
-        <p
-          id={`${id}-hint`}
-          className={hintWhen !== 'focus' || focus.focused ? 'field__hint switch__hint' : 'sr-only'}
-        >
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 interface SwitchRowProps {
   id: string;
   label: string;
   /** The short muted line under the label. */
-  sub: string;
+  sub?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }

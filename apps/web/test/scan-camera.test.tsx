@@ -180,7 +180,7 @@ describe('guided capture for the server scan', () => {
     expect(screen.getByTestId('camera-count')).toHaveTextContent(c.count(1, 5));
     await userEvent.click(screen.getByRole('button', { name: en.common.done }));
     await userEvent.click(await screen.findByRole('button', { name: c.review.read }));
-    await expectHeading({ level: 1, name: en.scan.review.heading });
+    await expectHeading({ level: 1, name: en.scan.scanned.title });
     expect(stitch).not.toHaveBeenCalled();
     expect(device).not.toHaveBeenCalled();
     const files = vi.mocked(runScan).mock.calls[0]?.[0].files ?? [];
@@ -239,7 +239,7 @@ describe('guided capture', () => {
     expect(await screen.findByText(c.review.previewNone)).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: c.review.read }));
-    await expectHeading({ level: 1, name: en.scan.review.heading });
+    await expectHeading({ level: 1, name: en.scan.scanned.title });
     expect(stitch).toHaveBeenCalledTimes(1);
     const photos = stitch.mock.calls[0]?.[0].photos ?? [];
     expect(photos.map((p) => p.file.name)).toEqual([
@@ -265,7 +265,7 @@ describe('guided capture', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: en.common.done }));
     await userEvent.click(await screen.findByRole('button', { name: c.review.read }));
-    await expectHeading({ level: 1, name: en.scan.review.heading });
+    await expectHeading({ level: 1, name: en.scan.scanned.title });
     expect(device).toHaveBeenCalledTimes(1);
     expect(stitch).not.toHaveBeenCalled();
   }, 20_000);
@@ -358,7 +358,7 @@ describe('sweep', () => {
     expect(camera.heldOpen).toBe(0);
     expect(camera.stills).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: c.review.read }));
-    await expectHeading({ level: 1, name: en.scan.review.heading });
+    await expectHeading({ level: 1, name: en.scan.scanned.title });
     const photos = stitch.mock.calls[0]?.[0].photos ?? [];
     expect(photos).toHaveLength(pieces.length);
     expect(camera.heldStills).toBeGreaterThanOrEqual(pieces.length);
@@ -379,7 +379,7 @@ describe('sweep', () => {
       await screen.findByRole('heading', { level: 1, name: c.review.title }, { timeout: 10_000 }),
     ).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: c.review.read }));
-    await screen.findByRole('heading', { level: 1, name: en.scan.review.heading });
+    await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
     // The type of each still names its row: the pieces run down to the bottom.
     const rows = (stitch.mock.calls[0]?.[0].photos ?? []).map((p) =>
       Number(/row=(\d+)/.exec(p.file.type)?.[1]),

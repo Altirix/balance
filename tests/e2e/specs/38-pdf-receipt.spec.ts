@@ -8,6 +8,14 @@ import {
   syncByReload,
   openScan,
 } from '../support/app.ts';
+import {
+  clearAll,
+  expectScanned,
+  saveScanned,
+  scannedFooter,
+  scannedLines,
+  scannedRows,
+} from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 import {
   TILL_ROW,
@@ -60,25 +68,17 @@ async function pick(page: Page, files: Parameters<Page['setInputFiles']>[1]): Pr
 }
 
 async function reviewOpen(page: Page, timeout = 120_000): Promise<void> {
-  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
-    timeout,
-  });
+  await expectScanned(page, timeout);
 }
 
+/** The item rows as [name, price]. */
 async function lines(page: Page): Promise<string[][]> {
-  const names = await page
-    .getByLabel('Item name', { exact: true })
-    .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
-  const prices = await page
-    .getByLabel('Price', { exact: true })
-    .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
-  return names.map((n, i) => [n, prices[i] ?? '']);
+  return (await scannedLines(page)).map((l) => [l.name, l.price]);
 }
 
-/** Throws the draft away: the scan screen starts again, ready for the next file. */
-async function startOver(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Start over' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+/** The printed total the footer names: "receipt total £ 8.20". */
+async function expectPrinted(page: Page, total: string): Promise<void> {
+  await expect(scannedFooter(page)).toContainText(`receipt total £\u202f${total}`);
 }
 
 const scanRequests = (requests: readonly string[]) =>
@@ -107,15 +107,13 @@ test('a till PDF is read from its own text, peeks, is kept as a picture, and syn
   await expect(a.page.getByTestId('scan-merge-summary')).toHaveText('PDF, 1 page, 4 items');
   await expect(a.page.getByTestId('scan-pdf-text')).toContainText("Read from the PDF's own text");
   expect(await lines(a.page)).toEqual(TILL_ITEMS.map(([n, p]) => [n, p]));
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('8.20');
+  await expectPrinted(a.page, '8.20');
   // No second reading is offered: the text is exact.
   await expect(a.page.getByTestId('scan-server-offer')).toHaveCount(0);
 
-  // The peek of the first line: the rendered page, with the box on the item's row.
-  const handles = a.page.getByRole('button', { name: 'Show where this line was read' });
-  await expect(handles).toHaveCount(TILL_ITEMS.length);
-  await handles.first().click();
-  const canvas = a.page.getByTestId('line-peek-canvas');
+  // The item sheet of the first line: the rendered page, with the box on the item's row.
+  await scannedRows(a.page).first().click();
+  const canvas = a.page.getByRole('dialog', { name: 'Item' }).getByTestId('line-peek-canvas');
   await expect(canvas).toHaveAttribute('data-state', 'ready');
   await expect(canvas).toHaveAttribute('data-picture', '0');
   const [x0, y0, x1, y1] = ((await canvas.getAttribute('data-box')) ?? '').split(',').map(Number);
@@ -132,9 +130,7 @@ test('a till PDF is read from its own text, peeks, is kept as a picture, and syn
   await expect(
     a.page.getByRole('switch', { name: 'Keep the photos with the expense' }),
   ).toBeChecked();
-  await a.page.getByLabel('Description').fill('Grocer PDF');
-  await a.page.getByRole('button', { name: 'Save and choose who had what' }).click();
-  await expect(a.page).toHaveURL(/\/assign$/);
+  await saveScanned(a.page, 'Grocer PDF');
   await expect
     .poll(
       async () =>
@@ -156,8 +152,7 @@ test('a till PDF is read from its own text, peeks, is kept as a picture, and syn
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
   await expenseRow(b.page, 'Grocer PDF').click();
-  await expect(b.page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
-  const row = b.page.getByRole('listitem').filter({ hasText: /oat drink/i });
+  const row = b.page.getByTestId('receipt-item-peek-row').filter({ hasText: /oat drink/i });
   await row.getByRole('button', { name: 'Show where this line was read' }).click();
   const stored = b.page.getByTestId('line-peek-canvas');
   await expect(stored).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
@@ -200,15 +195,14 @@ test('a wide table, two pages and a very tall page read exactly; a bad file says
     ['Seed potatoes 2kg', '4.50'],
     ['Garden twine', '1.90'],
   ]);
-  const quantities = await a.page
-    .getByLabel('Quantity', { exact: true })
-    .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
-  // A count of 1 shows as an empty box.
+  const quantities = (await scannedLines(a.page)).map((l) => l.quantity);
+  // A count of 1 shows no "×1".
   expect(quantities).toEqual(['2', '3', '', '2']);
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('16.90');
+  await expectPrinted(a.page, '16.90');
 
-  // Two pages: the page break cuts no row, and two equal lines one after the other stay two.
-  await startOver(a.page);
+  // Two pages: the page break cuts no row, and two equal lines one after the other are one item
+  // of two (auto-combine).
+  await clearAll(a.page);
   const two: TillRow[] = [['RIVERSIDE MARKET', '']];
   for (let i = 0; i < 26; i += 1) two.push([`Apple pack ${String.fromCharCode(65 + i)}`, '£1.00']);
   two.push(['Milk 1L', '£1.10'], ['Milk 1L', '£1.10'], ['TOTAL', '£28.20']);
@@ -218,14 +212,12 @@ test('a wide table, two pages and a very tall page read exactly; a bad file says
   await reviewOpen(a.page);
   await expect(a.page.getByTestId('scan-merge-summary')).toHaveText('PDF, 2 pages, 28 items');
   const twoLines = await lines(a.page);
-  expect(twoLines.slice(-2)).toEqual([
-    ['Milk 1L', '1.10'],
-    ['Milk 1L', '1.10'],
-  ]);
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('28.20');
+  expect(twoLines.slice(-1)).toEqual([['Milk 1L', '2.20']]);
+  expect((await scannedLines(a.page)).at(-1)?.quantity).toBe('2');
+  await expectPrinted(a.page, '28.20');
 
   // A very tall page: rendered in strips, every row read once.
-  await startOver(a.page);
+  await clearAll(a.page);
   const tall: TillRow[] = [['LONG LIST STORES', '']];
   for (let i = 0; i < 160; i += 1) tall.push([`Bolt pack ${i + 1}`, '£0.50']);
   tall.push(['TOTAL', '£80.00']);
@@ -236,10 +228,10 @@ test('a wide table, two pages and a very tall page read exactly; a bad file says
   await pick(a.page, [pdfPart('tall.pdf', tallPdf)]);
   await reviewOpen(a.page);
   await expect(a.page.getByTestId('scan-merge-summary')).toHaveText('PDF, 1 page, 160 items');
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('80.00');
+  await expectPrinted(a.page, '80.00');
 
   // A damaged file, and a PDF with a photo.
-  await startOver(a.page);
+  await clearAll(a.page);
   await pick(a.page, [pdfPart('broken.pdf', tallPdf.subarray(0, 400))]);
   await expect(
     a.page.getByRole('heading', { level: 1, name: 'We cannot open this PDF' }),
@@ -277,7 +269,7 @@ test('a scanned PDF and a long app screenshot are read by the device reader', as
   await expect(a.page.getByTestId('scan-merge-warnings')).toContainText(
     'This page was a picture, so it was read like a photo (page 1).',
   );
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('7.40');
+  await expectPrinted(a.page, '7.40');
   const scanned = await lines(a.page);
   console.log(`pdf e2e: scanned ${JSON.stringify(scanned)}`);
   expect(scanned.map(([, p]) => p)).toEqual(['2.40', '1.90', '3.10']);
@@ -285,12 +277,12 @@ test('a scanned PDF and a long app screenshot are read by the device reader', as
   // A long screenshot of a shop app: a header, items with discounts under them, a weight row, a
   // VAT table, then app buttons under the receipt. A frame line runs down both sides of the
   // receipt. It is cut into strips at blank rows all the same.
-  await startOver(a.page);
+  await clearAll(a.page);
   const shot = await htmlScreenshot(browser, appReceiptHtml(), 402, 3);
   await pick(a.page, [{ name: 'receipt.png', mimeType: 'image/png', buffer: shot }]);
   await reviewOpen(a.page, 500_000);
   await expect(a.page.getByTestId('scan-merge-summary')).toContainText('Screenshot,');
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('8.37');
+  await expectPrinted(a.page, '8.37');
   const read = await lines(a.page);
   console.log(`pdf e2e: screenshot ${JSON.stringify(read)}`);
   expect(read.map(([n]) => n)).toEqual(['Granola', 'Orange juice', 'Cheddar', 'Bananas']);

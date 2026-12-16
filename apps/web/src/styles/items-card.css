@@ -24,9 +24,7 @@
 }
 
 .items-card__open-title {
-  color: var(--color-accent-text);
-  font-size: var(--text-sm);
-  font-weight: 500;
+  color: var(--color-text);
 }
 
 .items-card__open-line {

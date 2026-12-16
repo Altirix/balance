@@ -21,6 +21,7 @@ const WHO_PATH = '/who';
  */
 const SHEET_PATHS = [
   '/group/add',
+  '/group/scan',
   '/expenses/:expenseId',
   '/expenses/:expenseId/edit',
   '/group/settle',

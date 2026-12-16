@@ -101,48 +101,14 @@ export const compare = {
     footerOff: (diff: string) => `The difference is ${diff}.`,
     footerNone: 'With these choices no line is left. Keep at least one line.',
     use: 'Use this result',
-    editsWarning:
-      'Using this result replaces the lines you see now, so your edits to the lines are lost. The description, date, category, and payer stay.',
-    editsConfirm: 'Replace my edits',
   },
 
   review: {
-    summary: (lines: number, totals: boolean) => {
-      const n =
-        lines === 1
-          ? 'The two readings differ on 1 line'
-          : `The two readings differ on ${lines} lines`;
-      if (lines > 0) return totals ? `${n} and on the totals.` : `${n}.`;
-      return 'The two readings differ on the totals.';
-    },
-    allChecked: 'You have checked every difference between the two readings.',
-    next: 'Check the next difference',
-    all: 'Compare all',
-    onlyDevice: 'Only on-device OCR found this line',
-    onlyServer: 'Only the external LLM found this line',
     checked: 'Checked',
     markName: (label: string, name: string) => `${label}: ${name}`,
     totalsMark: 'Readers differ on the totals or the tax table',
-    deviceReading: 'On-device OCR reading',
-    serverReading: 'External LLM reading',
-    useDevice: 'Use the on-device OCR reading',
-    useServer: 'Use the external LLM reading',
     looksRight: 'Looks right',
-    onlyHere: (side: string) => `Only ${side} found this line.`,
-    notOnScreen: 'This line is not in the review now.',
     totalsDevice: 'Use the on-device OCR totals',
     totalsServer: 'Use the external LLM totals',
-    saveAsk: (n: number) =>
-      n === 1
-        ? '1 line still differs between the readers. Save anyway?'
-        : `${n} lines still differ between the readers. Save anyway?`,
-    saveAskTotals: 'The totals still differ between the readers. Save anyway?',
-    saveAnyway: 'Save anyway',
-    keepChecking: 'Keep checking',
-    ghostLabel: (name: string) => `${name}, not in the review`,
-    confirmEdited: 'You changed this line by hand. Taking a reading replaces your change.',
-    confirmReplace: 'Replace my change',
-    confirmRemove: 'Remove the line',
-    confirmKeep: 'Keep my change',
   },
 };

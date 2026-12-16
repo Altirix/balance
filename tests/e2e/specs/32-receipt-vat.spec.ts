@@ -9,6 +9,13 @@ import {
   startFlat,
   receiptLine,
 } from '../support/app.ts';
+import {
+  expectScanned,
+  openScannedItem,
+  scannedFooter,
+  scannedLines,
+  useTheseItems,
+} from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /** One real receipt image of the fixtures. The fake model ignores the pixels. */
@@ -56,7 +63,7 @@ async function choose(page: Page, member: string): Promise<void> {
     .click();
 }
 
-test('a receipt with VAT codes: review, assign, and a member of zero rated lines owes no VAT', async ({
+test('a receipt with VAT codes: scanned, assigned, and a member of zero rated lines owes no VAT', async ({
   newDevice,
   watch,
   setScan,
@@ -75,50 +82,34 @@ test('a receipt with VAT codes: review, assign, and a member of zero rated lines
   await page.getByRole('button', { name: 'External LLM' }).click();
   await page.getByRole('button', { name: 'On-device OCR' }).click();
   await page.getByTestId('scan-file-input').setInputFiles(IMAGE);
-  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
+  await expectScanned(page);
 
-  // The coupon sits on its item: four rows, not five. Each row has a code chip.
-  await expect(page.getByLabel('Item name', { exact: true })).toHaveCount(4);
-  await expect(page.getByLabel('Coupon', { exact: true }).nth(3)).toHaveValue('1.00');
-  await expect(page.getByLabel('Price', { exact: true }).nth(3)).toHaveValue('6.00');
-  const chip = (name: string) =>
-    page.getByRole('button', { name: new RegExp(`^Tax code of ${name}: `) });
-  await expect(chip('Chicken')).toHaveText('Z');
-  await expect(chip('Bread')).toHaveText('Z');
-  await expect(chip('Batteries')).toHaveText('A');
-  await expect(chip('Shampoo')).toHaveText('A');
+  // The coupon sits on its item: four rows, not five. Each item keeps its tax code.
+  expect((await scannedLines(page)).map((l) => l.name)).toEqual([
+    'Chicken',
+    'Bread',
+    'Batteries',
+    'Shampoo',
+  ]);
+  const shampoo = await openScannedItem(page, 'Shampoo');
+  await expect(shampoo.getByRole('textbox', { name: 'Discount' })).toHaveValue('1.00');
+  await expect(shampoo.getByRole('textbox', { name: 'Total' })).toHaveValue('5.00');
+  await expect(shampoo.getByLabel('Tax')).toHaveValue('A');
+  await shampoo.getByRole('button', { name: 'Done' }).click();
+  const chicken = await openScannedItem(page, 'Chicken');
+  await expect(chicken.getByLabel('Tax')).toHaveValue('Z');
+  await chicken.getByRole('button', { name: 'Done' }).click();
 
-  // The totals block says what it adds up to, and that every check agrees.
-  const totals = page.getByTestId('scan-totals');
-  await expect(totals).toContainText('Items (4)');
-  await expect(totals).toContainText('£ 28.00');
-  await expect(totals).toContainText('Coupons');
-  await expect(totals).toContainText('-£ 1.00');
-  await expect(totals).toContainText('Tax added on top');
-  await expect(totals).toContainText('£ 2.60');
-  await expect(totals).toContainText('Total to pay');
-  await expect(totals).toContainText('£ 29.60');
-  await expect(page.locator('#scan-total-check')).toContainText(
-    'The total £ 29.60 matches the lines.',
-  );
-  await expect(page.getByText('All checks agree: items, coupons, tax, and total.')).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Prices include tax' })).not.toBeChecked();
+  // Everything adds up: no total card, and the footer shows both totals.
+  await expect(page.locator('.scanned__total')).toHaveCount(0);
+  await expect(scannedFooter(page)).toHaveText('Items £\u202f29.60 · receipt total £\u202f29.60');
 
-  // The tax table is collapsed while the checks agree. Open it: A at 20% and Z at 0%.
-  const table = page.getByTestId('scan-tax');
-  await expect(table).not.toHaveAttribute('open', '');
-  await table.getByText(/^Tax by code/).click();
-  await expect(table).toHaveAttribute('open', '');
-  await expect(page.getByLabel('Code of tax row 1')).toHaveValue('A');
-  await expect(page.getByLabel('Rate of tax row 1')).toHaveValue('20');
-  await expect(page.getByLabel('Tax of tax row 1')).toHaveValue('2.60');
-  await expect(page.getByLabel('Code of tax row 2')).toHaveValue('Z');
-  await expect(page.getByLabel('Tax of tax row 2')).toHaveValue('0.00');
-  await expect(table).toContainText('2 lines, £ 13.00');
-  await expect(table).toContainText('2 lines, £ 14.00');
-
+  // Saved open, then assigned from the list.
+  await useTheseItems(page);
   await page.getByLabel('Description').fill('Warehouse run');
-  await page.getByRole('button', { name: 'Save and choose who had what' }).click();
+  await page.getByRole('button', { name: 'Save expense' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
+  await expenseRow(page, 'Warehouse run').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
 
   // Assign: what the taker pays, VAT in small text, the coupon, and no tax on a Z line.

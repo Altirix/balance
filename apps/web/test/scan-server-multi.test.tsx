@@ -19,6 +19,7 @@ import { fakePrepared } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import { gbpDraft } from './scan-support';
+import { itemRowNames, renameFirst, saveScanned, sc } from './scanned-support';
 
 /*
  * The server scan with several photos (F14): the pick, the limits, the words for each provider,
@@ -119,7 +120,7 @@ async function openServerReview(files = ['a.jpg', 'b.jpg', 'c.jpg']) {
   renderScan();
   await chooseServer();
   await userEvent.upload(screen.getByTestId('scan-file-input'), files.map(photo));
-  await screen.findByRole('heading', { level: 1, name: r.heading });
+  await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
 }
 
 describe('words for each provider, before anything is sent', () => {
@@ -172,7 +173,7 @@ describe('words for each provider, before anything is sent', () => {
     device.mockResolvedValue(weak);
     renderScan();
     await userEvent.upload(await screen.findByTestId('scan-file-input'), photo('a.jpg'));
-    await screen.findByRole('heading', { level: 1, name: r.heading });
+    await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
     expect(screen.getByTestId('scan-try-server-hint')).toHaveTextContent(r.tryServerHintHosted);
     expect(screen.getByTestId('scan-try-server-hint').textContent).toMatch(/Anthropic/);
   });
@@ -201,7 +202,7 @@ describe('capture with a server that reads one photo', () => {
     expect(screen.getByTestId('scan-file-input')).not.toHaveAttribute('multiple');
     expect(screen.getByTestId('scan-stitch-tip')).toHaveTextContent(st.serverOne);
     await userEvent.upload(screen.getByTestId('scan-file-input'), photo('a.jpg'));
-    await screen.findByRole('heading', { level: 1, name: r.heading });
+    await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
     expect(scan).toHaveBeenCalledTimes(1);
     expect(names(0)).toEqual(['a.jpg']);
     // No photo panel and no "n photos" for a one photo server.
@@ -243,7 +244,9 @@ describe('several photos on the server', () => {
     expect(names(0)).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
     expect(scan.mock.calls[0]?.[0].limits).toEqual(HOSTED);
     expect(screen.getByTestId('scan-server-photos')).toHaveTextContent('3 photos');
-    expect(screen.getByTestId('scan-path')).toHaveTextContent(r.pathServerHosted);
+    expect(
+      screen.getByRole('region', { name: `${sc.receipt} · ${sc.readServerHosted}` }),
+    ).toBeVisible();
     expect(within(screen.getByTestId('scan-photos')).getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByTestId('scan-photos-resend')).toHaveTextContent(st.serverResend(true));
   });
@@ -256,7 +259,7 @@ describe('several photos on the server', () => {
       screen.getByTestId('scan-file-input'),
       ['a', 'b', 'c', 'd', 'e', 'f'].map((n) => photo(`${n}.jpg`)),
     );
-    await screen.findByRole('heading', { level: 1, name: r.heading });
+    await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
     expect(names(0)).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']);
     expect(screen.getByRole('alert')).toHaveTextContent(st.limitDropped(4, 4));
     expect(screen.queryByRole('button', { name: st.addCamera })).toBeNull();
@@ -268,7 +271,7 @@ describe('several photos on the server', () => {
     renderScan();
     await chooseServer();
     await userEvent.upload(screen.getByTestId('scan-file-input'), [photo('a.jpg'), photo('b.jpg')]);
-    await screen.findByRole('heading', { level: 1, name: r.heading });
+    await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
     expect(screen.getByRole('alert')).toHaveTextContent(st.shrunk);
   });
 
@@ -316,7 +319,7 @@ describe('several photos on the server', () => {
     renderScan();
     await chooseServer();
     await userEvent.upload(screen.getByTestId('scan-file-input'), photo('a.jpg'));
-    await screen.findByRole('heading', { level: 1, name: r.heading });
+    await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
     expect(names(0)).toEqual(['a.jpg']);
     expect(screen.getByLabelText(r.keepPhoto)).toBeVisible();
     expect(screen.queryByTestId('scan-server-photos')).toBeNull();
@@ -331,30 +334,30 @@ describe('several photos on the server', () => {
         screen.getByTestId('scan-file-input'),
         ['a.jpg', 'b.jpg', 'c.jpg'].map(photo),
       );
-      await screen.findByRole('heading', { level: 1, name: r.heading });
+      await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
       return made;
     })();
     const keep = screen.getByRole('switch', { name: r.keepPhoto });
     // Optional and off by default, with the one statement of where the photos go.
     expect(keep).not.toBeChecked();
-    expect(screen.getByTestId('scan-keep')).toHaveTextContent(r.keepPhotoHint);
+    expect(screen.getByText(r.keepPhotoHint)).toBeVisible();
     await userEvent.click(keep);
-    await userEvent.type(screen.getByLabelText(en.common.description), 'Shop');
-    await userEvent.click(screen.getByRole('button', { name: r.save }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
+    await saveScanned('Shop');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     const expenseId = (await outboxEvents()).find((e) => e.type === 'expense.created')?.entity_id;
     await waitFor(async () => {
       const rows = await getDb().attachments.toArray();
       expect(rows).toHaveLength(3);
       expect(rows.every((row) => row.owner_id === expenseId)).toBe(true);
+      // The uploads are done, so no write of this test lands in the next one.
+      expect(rows.every((row) => row.state === 'uploaded')).toBe(true);
     });
   });
 
   it('keeps no photo of a server reading when the switch stays off', async () => {
     await openServerReview();
     expect(screen.getByRole('switch', { name: r.keepPhoto })).not.toBeChecked();
-    await userEvent.type(screen.getByLabelText(en.common.description), 'Shop');
-    await userEvent.click(screen.getByRole('button', { name: r.save }));
+    await saveScanned('Shop');
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     expect(await getDb().attachments.count()).toBe(0);
   });
@@ -372,9 +375,7 @@ describe('changing the photos of a server draft', () => {
 
   it('asks before it replaces edited lines, and keeps them on "Keep my edits"', async () => {
     await openServerReview();
-    const name = screen.getAllByLabelText(en.common.itemName)[0] as HTMLInputElement;
-    await userEvent.clear(name);
-    await userEvent.type(name, 'My own name');
+    await renameFirst('My own name');
     await userEvent.click(screen.getByRole('button', { name: st.retake(2) }));
     // The retake input opens the picker, which the test fills.
     await userEvent.upload(screen.getByTestId('scan-retake-input'), photo('b2.jpg'));
@@ -382,15 +383,12 @@ describe('changing the photos of a server draft', () => {
     expect(scan).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: en.common.keepMyEdits }));
     expect(scan).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('My own name');
+    expect(itemRowNames()[0]).toMatch(/^My own name /);
   });
 
   it('sends all photos again only after "Read again", keeps the details, replaces the lines', async () => {
     await openServerReview();
-    await userEvent.type(screen.getByLabelText(en.common.description), 'Big shop');
-    const name = screen.getAllByLabelText(en.common.itemName)[0] as HTMLInputElement;
-    await userEvent.clear(name);
-    await userEvent.type(name, 'My own name');
+    await renameFirst('My own name');
     scan.mockResolvedValueOnce(done());
     await userEvent.click(screen.getByRole('button', { name: st.remove(3) }));
     expect(scan).toHaveBeenCalledTimes(1);
@@ -398,8 +396,7 @@ describe('changing the photos of a server draft', () => {
     await waitFor(() => expect(scan).toHaveBeenCalledTimes(2));
     expect(names(1)).toEqual(['a.jpg', 'b.jpg']);
     expect(await screen.findByTestId('scan-server-photos')).toHaveTextContent('2 photos');
-    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('Tea');
-    expect(screen.getByLabelText(en.common.description)).toHaveValue('Big shop');
+    expect(itemRowNames()[0]).toMatch(/^Tea /);
   });
 
   it('keeps the review and says why when the second send fails', async () => {
@@ -416,7 +413,7 @@ describe('changing the photos of a server draft', () => {
     scan.mockImplementationOnce(() => new Promise(() => undefined));
     await userEvent.click(screen.getByRole('button', { name: st.remove(1) }));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
-    await expectHeading({ level: 1, name: r.heading });
+    await expectHeading({ level: 1, name: en.scan.scanned.title });
     expect(screen.getByTestId('scan-server-photos')).toHaveTextContent('3 photos');
   });
 });

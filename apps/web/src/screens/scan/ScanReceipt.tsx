@@ -14,7 +14,8 @@ import { CompareView } from './CompareView';
 import { CaptureView, type ScanMode } from './CaptureView';
 import { FailureView } from './FailureView';
 import { ProgressView } from './ProgressView';
-import { ReviewView } from './ReviewView';
+import { ScanFormStep } from './ScanFormStep';
+import { ScannedView } from './ScannedView';
 import { cameraPathOf, maxPhotosOn, reviewPicturesOf, viewerPhotos } from './scan-flow';
 import { usePhotoThumbs } from './usePhotoThumbs';
 
@@ -71,10 +72,9 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         readings,
         prepared,
         limits,
-        session: compare,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `review` is new on each render; its scan and source say what changed
-    [review?.scanned, review?.source, list.photos, photo, readings, prepared, limits, compare],
+    [review?.scanned, review?.source, list.photos, photo, readings, prepared, limits],
   );
 
   if (phase.kind === 'working') {
@@ -116,7 +116,6 @@ function ScanFlow({ ctx, auth }: FlowProps) {
     return (
       <CompareView
         session={compare}
-        edited={snapshot.edited}
         notes={snapshot.compareNotes}
         onUse={session.useResult}
         onBack={session.backToReview}
@@ -125,7 +124,25 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   }
   if (phase.kind === 'review' && review !== null) {
     return (
-      <ReviewView ctx={ctx} flow={flow} state={review} pictures={reviewPictures} thumbs={thumbs} />
+      <ScannedView
+        ctx={ctx}
+        flow={flow}
+        review={review}
+        pictures={reviewPictures}
+        thumbs={thumbs}
+        onBack={back}
+      />
+    );
+  }
+  if (phase.kind === 'form' && review !== null && snapshot.form !== null) {
+    return (
+      <ScanFormStep
+        ctx={ctx}
+        flow={flow}
+        review={review}
+        form={snapshot.form}
+        pictures={reviewPictures}
+      />
     );
   }
   if (phase.kind === 'camera') {

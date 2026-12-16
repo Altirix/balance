@@ -1,0 +1,56 @@
+/* The screen after a scan (board ScanItemsList). */
+.scanned {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.scanned__row {
+  width: 100%;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.scanned__qty {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.scanned__price,
+.scanned__sum {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.scanned__price {
+  font-weight: 500;
+}
+
+.scanned__sum {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* The items do not reach the printed total (board ScanItemsFlags). */
+.scanned__total {
+  border-color: var(--color-error);
+}
+
+.scanned__total-text {
+  margin: 0;
+  padding: var(--space-3) 0 var(--space-1);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.scanned__what {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}

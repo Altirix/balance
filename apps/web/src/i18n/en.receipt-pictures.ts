@@ -5,7 +5,6 @@ export const pictures = {
     alt: 'Where this line was read on the receipt',
     loading: 'Loading the receipt picture',
     unavailable: 'The receipt picture is not available.',
-    besideReadings: 'On the receipt',
   },
   viewer: {
     open: 'See what the reader sees',

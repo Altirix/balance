@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { chromiumLaunchOptions } from '@balance/tools-ci/chromium';
 import { openTab, startFlat } from '../support/app.ts';
+import { expectScanned, scannedFooter, scannedLines } from '../support/scanned.ts';
 import { expect, PHONE, test, type Device } from '../support/fixtures.ts';
 
 /*
@@ -257,18 +258,14 @@ test('the guided camera takes three overlapping photos of a long receipt and rea
 
     // The reader reads the three photos and joins them.
     await page.getByRole('button', { name: 'Read the receipt' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
-      timeout: 420_000,
-    });
-    const prices = await page
-      .getByLabel('Price', { exact: true })
-      .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    await expectScanned(page, 420_000);
+    const prices = (await scannedLines(page)).map((l) => l.price);
     console.log(`camera e2e: prices ${JSON.stringify(prices)}`);
     await expect(page.getByTestId('scan-merge-summary')).toHaveText(
       `3 photos, ${ITEMS.length} items`,
     );
     expect(prices).toEqual(ITEMS.map(([, , price]) => price));
-    await expect(page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
+    await expect(scannedFooter(page)).toContainText(`receipt total £\u202f${TOTAL}`);
 
     // Nothing left the device, and no photo is in the session storage.
     expect(watch.requests.filter((u) => /\/v1\/groups\/[^/]+\/scan/.test(u))).toEqual([]);
@@ -330,15 +327,11 @@ test('a sweep down a long receipt, never still, gives covering pieces that read 
     expect(count).toBeGreaterThanOrEqual(3);
     expect(count).toBeLessThanOrEqual(6);
     await page.getByRole('button', { name: 'Read the receipt' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
-      timeout: 420_000,
-    });
-    const prices = await page
-      .getByLabel('Price', { exact: true })
-      .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    await expectScanned(page, 420_000);
+    const prices = (await scannedLines(page)).map((l) => l.price);
     console.log(`camera e2e sweep: prices ${JSON.stringify(prices)}`);
     expect(prices).toEqual(ITEMS.map(([, , price]) => price));
-    await expect(page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
+    await expect(scannedFooter(page)).toContainText(`receipt total £\u202f${TOTAL}`);
     expect(watch.requests.filter((u) => /\/v1\/groups\/[^/]+\/scan/.test(u))).toEqual([]);
   } finally {
     await devices.close();

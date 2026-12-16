@@ -45,11 +45,10 @@ export default function ItemsCard(props: ItemsCardProps) {
   // Who had items, and who carries a part of the receipt without items (a service charge).
   const rows = props.members.filter((m) => counts.has(m.id) || (amounts.get(m.id) ?? 0) !== 0);
   const free = unassignedCount(split.items);
-  const openLine = [
-    c.count(lines.length),
-    free === 0 ? c.allAssigned : c.notAssigned(free),
-    ...(extras ? [c.extrasShared] : []),
-  ].join(' · ');
+  // Board ScanItemsForm: the count, and how many wait for someone while any do.
+  const openLine = [c.count(lines.length), ...(free === 0 ? [] : [c.notAssigned(free)])].join(
+    ' · ',
+  );
   return (
     <div className="items-card">
       <ul aria-label={c.rows} className="split-card__rows">
@@ -80,7 +79,7 @@ export default function ItemsCard(props: ItemsCardProps) {
         onClick={props.onOpen}
       >
         <span className="items-card__open-text">
-          <span className="items-card__open-title">{c.open}</span>
+          <span className="items-card__open-title">{c.itemsOf}</span>
           <span id="items-card-open-line" className="items-card__open-line">
             {openLine}
           </span>

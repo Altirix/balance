@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { startFlat, openScan } from '../support/app.ts';
+import { expectScanned, receiptCard, scannedFooter, scannedLines } from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
@@ -99,20 +100,15 @@ async function scanAndCheck(page: Page): Promise<number> {
     .getByTestId('scan-file-input')
     .setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: png });
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
-    timeout: 200_000,
-  });
+  await expectScanned(page, 200_000);
   const seconds = (Date.now() - started) / 1000;
 
   // Which path made the draft.
-  await expect(page.getByTestId('scan-path')).toHaveText('Read with on-device OCR');
+  await expect(receiptCard(page)).toHaveAccessibleName('Receipt · read with on-device OCR');
 
-  const names = page.getByLabel('Item name', { exact: true });
-  const prices = page.getByLabel('Price', { exact: true });
-  const readNames = await names.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
-  const readPrices = await prices.evaluateAll((els) =>
-    els.map((e) => (e as HTMLInputElement).value),
-  );
+  const lines = await scannedLines(page);
+  const readNames = lines.map((l) => l.name);
+  const readPrices = lines.map((l) => l.price);
   console.log(
     `OCR e2e: ${seconds.toFixed(1)} s, items ${JSON.stringify(readNames)} prices ${JSON.stringify(readPrices)}`,
   );
@@ -125,8 +121,11 @@ async function scanAndCheck(page: Page): Promise<number> {
     expect(read.toLowerCase()).not.toContain('corner');
     expect(read.toLowerCase()).not.toContain('cafe');
   }
-  await expect(page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
-  await expect(page.locator('#scan-total-check')).toContainText('matches the lines');
+  // The lines match the printed total: the footer shows both, and no total card asks for a fix.
+  await expect(scannedFooter(page)).toHaveText(
+    `Items £\u202f${TOTAL} · receipt total £\u202f${TOTAL}`,
+  );
+  await expect(page.getByRole('button', { name: 'Add an adjustment line' })).toHaveCount(0);
   return seconds;
 }
 
@@ -191,8 +190,11 @@ test('a device with no WebAssembly SIMD gets no reading on the device, and says 
   await expect(a.page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   await expect(a.page.getByRole('button', { name: 'Try the external LLM instead' })).toHaveCount(0);
   await a.page.getByRole('button', { name: 'Enter the items by hand' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible();
-  await expect(a.page.getByLabel('Item name', { exact: true })).toHaveValue('');
+  await expectScanned(a.page);
+  // Typed by hand: its one empty item is open in its sheet.
+  await expect(a.page.getByRole('dialog', { name: 'Item' }).getByLabel('Item name')).toHaveValue(
+    '',
+  );
 
   // Nothing was downloaded or read: no reader file, no request to the scan routes.
   expect(watch.requests.filter((u) => u.includes('/ocr/'))).toEqual([]);
@@ -239,11 +241,9 @@ test('a reader that fails to start offers the server reader when it is on', asyn
 
     // The member chooses the server: the same photo goes there once.
     await a.page.getByRole('button', { name: 'Try the external LLM instead' }).click();
-    await expect(
-      a.page.getByRole('heading', { level: 1, name: 'Check the receipt' }),
-    ).toBeVisible();
-    await expect(a.page.getByTestId('scan-path')).toHaveText('Read by the external LLM');
-    await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('6.25');
+    await expectScanned(a.page);
+    await expect(receiptCard(a.page)).toHaveAccessibleName('Receipt · read with the LLM');
+    await expect(scannedFooter(a.page)).toContainText('receipt total £\u202f6.25');
     expect((await scanCalls()).map((c) => c.mimes.length)).toEqual([1]);
   } finally {
     await setScan({ on: false });

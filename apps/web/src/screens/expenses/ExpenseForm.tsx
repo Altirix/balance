@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from '../../app/router';
 import { navigateUp, originState } from '../../features/navigation/up';
 import type { ExpenseRecord } from '@balance/core';
@@ -55,6 +55,7 @@ import { DeleteAction } from './DeleteAction';
 import { PayersCard } from './PayersCard';
 import { absentOn } from './absent';
 import { SplitSection } from './SplitSection';
+import { withScan, type ScanStep } from './scan-step';
 import { splitFooter } from './split-card-model';
 
 // The full split editor (behind "Add a person" and an item split's Edit) loads when first opened.
@@ -92,6 +93,11 @@ export function AddExpense() {
   return <ExpenseForm ctx={ctx} />;
 }
 
+/** Add expense as the last step of a scan (board ScanItemsForm). */
+export function ScanExpenseForm({ ctx, scan }: { ctx: ExpenseScreenContext; scan: ScanStep }) {
+  return <ExpenseForm ctx={ctx} scan={scan} />;
+}
+
 /**
  * Route "/expenses/:expenseId/edit". A linked refund is never edited (D39): to change it, delete
  * it and refund again, so the route shows its detail.
@@ -112,6 +118,8 @@ interface ExpenseFormProps {
   ctx: ExpenseScreenContext;
   /** The saved expense when editing. */
   expense?: ExpenseRecord;
+  /** The form as the last step of a scan. */
+  scan?: ScanStep;
 }
 
 /**
@@ -126,15 +134,40 @@ interface ParkedAdd {
   currency: string;
   manual: string;
   photoOwnerId: string;
+  /** Merged into a scan's form once: later visits of that form keep its own edits. */
+  merged?: boolean;
 }
 
 let parkedAdd: ParkedAdd | null = null;
 
 /** The parked form of this entry, if any. Read once when the form opens. */
-function takeParked(key: string, groupId: string): ParkedAdd | null {
+function takeParked(key: string | null, groupId: string): ParkedAdd | null {
   const parked = parkedAdd;
   if (parked === null || parked.key !== key || parked.groupId !== groupId) return null;
   return parked;
+}
+
+/** The first draft of the form: the saved expense, the parked form, a scan, or a new one. */
+function startDraft(
+  ctx: ExpenseScreenContext,
+  parked: ParkedAdd | null,
+  expense?: ExpenseRecord,
+  scan?: ScanStep,
+): ExpenseDraft {
+  if (scan === undefined) return parked?.draft ?? initialDraft(ctx, expense);
+  if (parked === null || parked.merged === true) return withPeople(ctx, scan.draft);
+  parkedAdd = { ...parked, merged: true };
+  return withPeople(ctx, withScan(parked.draft, scan.draft));
+}
+
+/**
+ * A scan names no one in the split: the Equal, Shares and Exact tabs start with the members
+ * active on its date, as a new form does. Who had which item is still chosen in Items.
+ */
+function withPeople(ctx: ExpenseScreenContext, draft: ExpenseDraft): ExpenseDraft {
+  if (draft.split.included.length > 0) return draft;
+  const included = defaultParticipantIds(ctx.state, draft.date);
+  return { ...draft, split: { ...draft.split, included } };
 }
 
 function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): ExpenseDraft {
@@ -152,16 +185,16 @@ function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): Expen
 }
 
 /** Add or edit expense (board AddExpense). Assign items is a second view. */
-function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
+function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const f = t.expenses.form;
   const [parked] = useState(() =>
-    expense === undefined ? takeParked(location.key, ctx.groupId) : null,
+    expense === undefined
+      ? takeParked(scan === undefined ? location.key : scan.parkedKey, ctx.groupId)
+      : null,
   );
-  const [draft, setDraft] = useState<ExpenseDraft>(
-    () => parked?.draft ?? initialDraft(ctx, expense),
-  );
+  const [draft, setDraft] = useState<ExpenseDraft>(() => startDraft(ctx, parked, expense, scan));
   const [view, setView] = useState<'form' | 'items'>('form');
   // The name "Create …" opened the New category page with; null while the form shows.
   const [creating, setCreating] = useState<string | null>(null);
@@ -178,8 +211,15 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const baseCurrency = ctx.currency;
   const [currency, setCurrency] = useState(
     () =>
-      expense?.data.currency ?? parked?.currency ?? loadLastCurrency(ctx.groupId) ?? baseCurrency,
+      expense?.data.currency ??
+      scan?.currency ??
+      parked?.currency ??
+      loadLastCurrency(ctx.groupId) ??
+      baseCurrency,
   );
+  // The scan keeps each change, for Back to the Scanned receipt and for a reload.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `scan` is new on each render; the draft and currency say what changed
+  useEffect(() => scan?.onChange(draft, currency), [draft, currency]);
   const foreign = currency !== baseCurrency;
   // The own rate: kept as text. A saved manual rate opens in the field.
   const [manual, setManual] = useState(
@@ -187,12 +227,14 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   );
   const [manualOpen, setManualOpen] = useState(false);
   const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
+  // A scan may be saved before every item has someone: an open receipt, assigned later.
+  const openReceipt = scan !== undefined;
   const payers = useMemo(() => selectableMembers(state), [state]);
   // The list of payers also shows a payer who is no longer selectable, so no line is lost.
   const payerOptions = useMemo(() => payerOptionsOf(payers, draft, state), [payers, draft, state]);
   const evaluation = useMemo(
-    () => evaluateExpense(draft, { currency, groupMemberIds }),
-    [draft, currency, groupMemberIds],
+    () => evaluateExpense(draft, { currency, groupMemberIds, openReceipt }),
+    [draft, currency, groupMemberIds, openReceipt],
   );
   const today = dateInZone(ctx.timeZone);
   const tones = useMemo(() => memberTones(state), [state]);
@@ -345,12 +387,19 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         {
           currency,
           groupMemberIds,
+          openReceipt,
           ...(foreign && rateReady !== null ? { foreign: { baseCurrency, rate: rateReady } } : {}),
         },
         expense?.data,
       );
-      const to = await storeExpense(ctx, expense, baseVersion.current, payload, photoOwnerId);
+      const to = await storeExpense(
+        ctx,
+        { expense, baseVersion: baseVersion.current, scan },
+        payload,
+        photoOwnerId,
+      );
       saveLastCurrency(ctx.groupId, currency);
+      scan?.onSaved();
       navigateUp(navigate, to);
     } catch {
       setFailed(true);
@@ -374,9 +423,10 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     );
   }
 
-  // The items total becomes the amount when none is typed, and on a saved receipt, whose amount is
-  // its items (I14). A typed amount waits for the items to reach it (board ScanManual).
-  const amountFollowsItems = draft.amount.trim() === '' || expense?.data.split.method === 'item';
+  // The items total becomes the amount when none is typed, and on a scanned or saved receipt, whose
+  // amount is its items (I14). A typed amount waits for the items to reach it (board ScanManual).
+  const amountFollowsItems =
+    draft.amount.trim() === '' || scan !== undefined || expense?.data.split.method === 'item';
   if (view === 'items') {
     return (
       <Suspense fallback={null}>
@@ -392,6 +442,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           total={amountFollowsItems ? null : evaluation.total}
           currency={currency}
           onChange={(items) => changeSplit({ ...draft.split, method: 'item', items })}
+          peekOf={scan?.peekOf}
           onDone={() => {
             setView('form');
             const receipt = evaluation.split.receiptTotal;
@@ -418,9 +469,13 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       <PageHeader
         title={expense ? t.common.editExpense : f.titleAdd}
         backLabel={t.common.back}
-        backTo={expense ? `/expenses/${expense.id}` : '/expenses'}
+        {...(scan === undefined
+          ? { backTo: expense ? `/expenses/${expense.id}` : '/expenses' }
+          : { onBack: scan.onBack })}
         action={
-          expense ? (
+          scan !== undefined ? (
+            <ScanEntry location={location} onBack={scan.onBack} />
+          ) : expense ? (
             <DeleteAction
               groupId={ctx.groupId}
               memberId={ctx.memberId}
@@ -518,7 +573,11 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           onChoosePreset={choosePreset}
           onSavePreset={savePreset}
           onOpenItems={() => setView('items')}
-          scan={expense ? null : <ScanEntry location={location} row onPark={park} />}
+          scan={
+            expense || scan !== undefined ? null : (
+              <ScanEntry location={location} row onPark={park} />
+            )
+          }
         />
 
         <PhotoSection
@@ -558,8 +617,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 /** Saves the expense and says where to go next: its detail after an edit, the list after an add. */
 async function storeExpense(
   ctx: ExpenseScreenContext,
-  expense: ExpenseRecord | undefined,
-  baseVersion: number,
+  { expense, baseVersion, scan }: { expense?: ExpenseRecord; baseVersion: number; scan?: ScanStep },
   payload: ReturnType<typeof buildExpensePayload>,
   photoOwnerId: string,
 ): Promise<string> {
@@ -568,7 +626,10 @@ async function storeExpense(
     await updateExpense(who, expense.id, baseVersion, payload);
     return `/expenses/${expense.id}`;
   }
-  await addExpense(who, payload, getDb(), photoOwnerId);
+  // A scan keeps its pictures: named in the payload, stored once the expense is queued.
+  const kept = scan === undefined ? null : await scan.keep(payload);
+  await addExpense(who, kept?.payload ?? payload, getDb(), photoOwnerId);
+  await kept?.store({ ...who, expenseId: photoOwnerId });
   parkedAdd = null;
   // The expense is queued: its photos may upload now. The expense never waits for them.
   await releaseDrafts(getDb(), photoOwnerId);
@@ -576,23 +637,35 @@ async function storeExpense(
   return '/expenses';
 }
 
-/** "Scan receipt" in the header of Add expense. The form is parked first, to come back to. */
 /**
  * Scan from the form: the "Scan" pill in the header, or the "Scan the receipt" row on the Items
- * tab (board AddExpenseItemsNew). Both keep the form as typed.
+ * tab (board AddExpenseItemsNew). Both keep the form as typed. On the form of a scan, the pill
+ * goes back to its Scanned receipt.
  */
 function ScanEntry({
   location,
   row = false,
   onPark,
+  onBack,
 }: {
   location: ReturnType<typeof useLocation>;
   row?: boolean;
-  onPark: () => void;
+  onPark?: () => void;
+  onBack?: () => void;
 }) {
+  // The scan merges the form it was opened from: this entry names it.
+  const state = { ...originState(location), parkedKey: location.key };
+  if (onBack !== undefined) {
+    return (
+      <button type="button" className="page-header__pill" onClick={onBack}>
+        <ScanIcon className="icon" />
+        {t.expenses.scanEntry.pill}
+      </button>
+    );
+  }
   if (row) {
     return (
-      <Link className="add-row" to={SCAN_ROUTE} state={originState(location)} onClick={onPark}>
+      <Link className="add-row" to={SCAN_ROUTE} state={state} onClick={onPark}>
         <ScanIcon className="icon" />
         {t.sheets.items.scan}
       </Link>
@@ -603,7 +676,7 @@ function ScanEntry({
       <Link
         className="page-header__pill"
         to={SCAN_ROUTE}
-        state={originState(location)}
+        state={state}
         aria-label={t.common.scanReceipt}
         aria-describedby="scan-entry-hint"
         onClick={onPark}

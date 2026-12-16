@@ -46,7 +46,7 @@ test('an item split saves the right shares and the other device sees them', asyn
   // Items come from a receipt, here typed by hand. A saved receipt opens on the Items tab of the
   // split card, and Open items shows Assign items over the form.
   await enterReceiptByHand(a.page, 'Pizza night', 'Ana', RECEIPT);
-  await openSplitOf(a.page, 'Pizza night');
+  await openSplitOf(a.page);
 
   for (const line of RECEIPT) await assignLine(a.page, line);
   await addReceiptExtra(a.page, 'Tip', '3.30');
@@ -60,8 +60,8 @@ test('an item split saves the right shares and the other device sees them', asyn
   // The amount of a saved receipt follows its items.
   await expect(a.page.getByLabel('Amount', { exact: true })).toHaveValue('36.30');
   await a.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
-  // Saving an edit goes back to the expense.
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Pizza night' })).toBeVisible();
+  // A new expense saves back to the list.
+  await expect(a.page.getByRole('link', { name: /^Pizza night, / })).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
 
   await syncByReload(b.page);

@@ -442,7 +442,7 @@ describe('split card', () => {
       'Chloe2 items + share of tax and tip£\u202f5.22',
     ]);
     expect(screen.getByRole('button', { name: en.sheets.items.open })).toHaveAccessibleDescription(
-      '4 items · all assigned · tax and tip shared',
+      '4 items',
     );
     expect(screen.getByLabelText(en.common.amount)).toHaveValue('36.30');
     await user.click(screen.getByRole('button', { name: e.form.save }));

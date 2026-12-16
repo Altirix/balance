@@ -1,0 +1,146 @@
+/* Why a line of a scan needs a look (board ScanItemsFlags, look C): a pill with a dot. */
+.flag-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.flag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.flag-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.flag-pill[data-look='total'] {
+  background: var(--color-flag-total-bg);
+  color: var(--color-flag-total-text);
+}
+
+.flag-pill[data-look='total'] .flag-pill__dot {
+  background: var(--color-flag-total);
+}
+
+.flag-pill[data-look='unsure'] {
+  background: var(--color-flag-unsure-bg);
+  color: var(--color-flag-unsure-text);
+}
+
+.flag-pill[data-look='unsure'] .flag-pill__dot {
+  background: var(--color-flag-unsure);
+}
+
+.flag-pill[data-look='twice'] {
+  background: var(--color-flag-twice-bg);
+  color: var(--color-flag-twice-text);
+}
+
+.flag-pill[data-look='twice'] .flag-pill__dot {
+  background: var(--color-flag-twice);
+}
+
+.flag-pill[data-look='differ'] {
+  background: var(--color-flag-differ-bg);
+  color: var(--color-flag-differ-text);
+}
+
+.flag-pill[data-look='differ'] .flag-pill__dot {
+  background: var(--color-flag-differ);
+}
+
+.flag-pill[data-look='llm'] {
+  background: var(--color-flag-llm-bg);
+  color: var(--color-flag-llm-text);
+}
+
+.flag-pill[data-look='llm'] .flag-pill__dot {
+  background: var(--color-flag-llm);
+}
+
+.flag-pill[data-look='ocr'] {
+  background: var(--color-flag-ocr-bg);
+  color: var(--color-flag-ocr-text);
+}
+
+.flag-pill[data-look='ocr'] .flag-pill__dot {
+  background: var(--color-flag-ocr);
+}
+
+/* A line only one reader found, not in the list yet: dashed, with Add. */
+.ghost-line {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: 10px 0 10px 12px;
+  border-top: 1px dashed var(--color-border);
+  border-bottom: 1px dashed var(--color-border);
+  border-left: 3px solid var(--color-flag-llm);
+}
+
+.ghost-line[data-look='ocr'] {
+  border-left-color: var(--color-flag-ocr);
+}
+
+.ghost-line__name {
+  color: var(--color-text-muted);
+}
+
+.ghost-line__price {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.ghost-line .flag-pills {
+  grid-column: 1 / -1;
+}
+
+/* What each reader found (board ScanItemsReads): a tinted row per reader with Use. */
+.read-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-flag-ocr);
+  background: var(--color-flag-ocr-bg);
+}
+
+.read-row[data-look='llm'] {
+  border-left-color: var(--color-flag-llm);
+  background: var(--color-flag-llm-bg);
+}
+
+.read-row__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.read-row__value {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* Add on a found line, Use on a reader's row: a small white pill. */
+.flag-action {
+  padding: 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}

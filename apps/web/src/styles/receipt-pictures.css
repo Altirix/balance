@@ -90,18 +90,6 @@
   color: var(--color-text-muted);
 }
 
-/* The crop beside the two readings of a mark. */
-.compare-panel__peek {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-}
-
-.compare-panel__peek > figcaption {
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-}
-
 /* The viewer: a dark backdrop over the whole screen. */
 .receipt-viewer {
   position: fixed;

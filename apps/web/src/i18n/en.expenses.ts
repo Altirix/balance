@@ -209,7 +209,6 @@ export const expenses = {
     errorPrice: 'Price: enter a number. A minus sign makes it a discount line.',
   },
   serviceSplit: {
-    legend: 'Split the service charge',
     modes: {
       proportional: 'In proportion',
       equal: 'Equally',
@@ -221,7 +220,6 @@ export const expenses = {
       member: 'One person pays all of it, even with no items.',
     },
     member: 'Who pays the service charge',
-    memberMissing: 'This person is not in the group any more. Choose someone else.',
     rowEqual: 'Service charge, split equally',
     rowMember: (name: string) => `Service charge, paid by ${name}`,
   },

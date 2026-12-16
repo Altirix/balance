@@ -13,6 +13,7 @@ import { SCAN_MAX_PHOTOS } from '../src/features/scan/constants';
 import { runOnePhoto, type StitchOutcome, runStitch } from '../src/features/scan/stitch/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
+import { backToScanned, itemRowNames, renameFirst, useItems } from './scanned-support';
 import { fakePrepared } from './attachments-support';
 import { seedWithDan } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
@@ -110,7 +111,7 @@ describe('reader notes of one photo', () => {
     device.mockResolvedValue(single());
     renderScan();
     await userEvent.upload(await screen.findByTestId('scan-file-input'), photo('a.jpg'));
-    await screen.findByRole('heading', { name: r.heading });
+    await screen.findByRole('heading', { name: en.scan.scanned.title });
     expect(screen.queryByTestId('scan-reader-notes')).toBeNull();
   });
 });
@@ -144,7 +145,7 @@ describe('capture of several photos', () => {
     device.mockResolvedValue(single());
     renderScan();
     await userEvent.upload(await screen.findByTestId('scan-file-input'), photo('a.jpg'));
-    await expectHeading({ name: r.heading });
+    await expectHeading({ name: en.scan.scanned.title });
     expect(device).toHaveBeenCalledTimes(1);
     expect(stitch).not.toHaveBeenCalled();
     expect(screen.queryByTestId('scan-merge')).toBeNull();
@@ -177,7 +178,7 @@ describe('reading several photos', () => {
     expect(device).not.toHaveBeenCalled();
     expect(stitch.mock.calls[0]?.[0].photos).toHaveLength(3);
     finish(stitched());
-    await expectHeading({ name: r.heading });
+    await expectHeading({ name: en.scan.scanned.title });
     expect(screen.getByTestId('scan-merge-summary')).toHaveTextContent('3 photos, 2 items');
     const notes = within(screen.getByTestId('scan-merge-warnings')).getAllByRole('listitem');
     expect(notes.map((n) => n.textContent)).toEqual([
@@ -208,7 +209,7 @@ describe('reading several photos', () => {
       photo('secret-a.jpg'),
       photo('b.jpg'),
     ]);
-    await screen.findByRole('heading', { name: r.heading });
+    await screen.findByRole('heading', { name: en.scan.scanned.title });
     await waitFor(() => expect(window.sessionStorage.length).toBe(1));
     const kept = window.sessionStorage.getItem(window.sessionStorage.key(0) ?? '') ?? '';
     expect(kept).toContain(MESSAGE);
@@ -238,7 +239,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
       photo('b.jpg'),
       photo('c.jpg'),
     ]);
-    await screen.findByRole('heading', { name: r.heading });
+    await screen.findByRole('heading', { name: en.scan.scanned.title });
   }
 
   it('adds a photo with no warning when the lines were not edited, and reads again', async () => {
@@ -260,24 +261,23 @@ describe('adding, retaking, and removing a photo from the review', () => {
 
   it('warns before it replaces edited lines, and keeps them on "Keep my edits"', async () => {
     await openStitched();
-    const name = screen.getAllByLabelText(en.common.itemName)[0] as HTMLInputElement;
-    await userEvent.clear(name);
-    await userEvent.type(name, 'My own name');
+    await renameFirst('My own name');
     await userEvent.click(screen.getByRole('button', { name: st.remove(2) }));
     expect(screen.getByTestId('scan-photos-confirm')).toHaveTextContent(st.editsWarning);
     expect(stitch).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: en.common.keepMyEdits }));
     expect(screen.queryByTestId('scan-photos-confirm')).toBeNull();
     expect(stitch).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('My own name');
+    expect(itemRowNames()[0]).toMatch(/^My own name /);
   });
 
   it('reads again after "Read again", keeps the expense details, and replaces the lines', async () => {
     await openStitched();
+    // The details typed in the form stay; the lines are read again.
+    await useItems();
     await userEvent.type(screen.getByLabelText(en.common.description), 'Big shop');
-    const name = screen.getAllByLabelText(en.common.itemName)[0] as HTMLInputElement;
-    await userEvent.clear(name);
-    await userEvent.type(name, 'My own name');
+    await backToScanned();
+    await renameFirst('My own name');
     stitch.mockResolvedValueOnce(
       stitched(2, { merge: { photos: 2, unreadable: [], messages: [] } }),
     );
@@ -286,21 +286,25 @@ describe('adding, retaking, and removing a photo from the review', () => {
     await waitFor(() => expect(stitch).toHaveBeenCalledTimes(2));
     expect(stitch.mock.calls[1]?.[0].photos).toHaveLength(2);
     expect(await screen.findByTestId('scan-merge-summary')).toHaveTextContent('2 photos');
-    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('Tea');
+    expect(itemRowNames()[0]).toMatch(/^Tea /);
+    await useItems();
     expect(screen.getByLabelText(en.common.description)).toHaveValue('Big shop');
   });
 
   it('keeps a "several people paid" setup when the photos are read again', async () => {
     await openStitched();
     const pf = en.expenses.form.payers;
-    await userEvent.selectOptions(await screen.findByLabelText(en.common.addAPayer), 'Ben');
+    await useItems();
+    await userEvent.click(await screen.findByRole('button', { name: pf.addAsPayer('Ben') }));
     await userEvent.type(screen.getByLabelText(pf.amountLabel('Ben')), '3.40');
+    await backToScanned();
     stitch.mockResolvedValueOnce(
       stitched(2, { merge: { photos: 2, unreadable: [], messages: [] } }),
     );
     await userEvent.click(screen.getByRole('button', { name: st.remove(3) }));
     await waitFor(() => expect(stitch).toHaveBeenCalledTimes(2));
     expect(await screen.findByTestId('scan-merge-summary')).toHaveTextContent('2 photos');
+    await useItems();
     expect(screen.getByRole('button', { name: pf.remove('Ben') })).toBeVisible();
     expect(screen.getByLabelText(pf.amountLabel('Ben'))).toHaveValue('3.40');
   });
@@ -310,7 +314,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
     stitch.mockImplementationOnce(() => new Promise(() => undefined));
     await userEvent.click(screen.getByRole('button', { name: st.remove(1) }));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
-    await expectHeading({ name: r.heading });
+    await expectHeading({ name: en.scan.scanned.title });
     expect(screen.getByTestId('scan-merge-summary')).toHaveTextContent('3 photos');
     expect(within(screen.getByTestId('scan-photos')).getAllByRole('listitem')).toHaveLength(3);
   });
@@ -330,7 +334,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
       await screen.findByTestId('scan-file-input'),
       Array.from({ length: SCAN_MAX_PHOTOS + 2 }, (_, i) => photo(`p${i}.jpg`)),
     );
-    await screen.findByRole('heading', { name: r.heading });
+    await screen.findByRole('heading', { name: en.scan.scanned.title });
     expect(stitch.mock.calls[0]?.[0].photos).toHaveLength(SCAN_MAX_PHOTOS);
     expect(screen.getByText(st.limit(SCAN_MAX_PHOTOS))).toBeVisible();
     expect(screen.queryByRole('button', { name: st.addCamera })).toBeNull();
@@ -340,7 +344,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
     device.mockResolvedValue(single());
     renderScan();
     await userEvent.upload(await screen.findByTestId('scan-file-input'), photo('a.jpg'));
-    await screen.findByRole('heading', { name: r.heading });
+    await screen.findByRole('heading', { name: en.scan.scanned.title });
     stitch.mockResolvedValueOnce(
       stitched(2, { merge: { photos: 2, unreadable: [], messages: [] } }),
     );

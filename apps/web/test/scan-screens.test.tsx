@@ -15,13 +15,22 @@ import { SCAN_FAILURE_KINDS, type ScanFailure } from '../src/features/scan/failu
 import { runOnePhoto, type StitchOutcome } from '../src/features/scan/stitch/run';
 import { runScan, type ScanOutcome } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
-import { loadReviewDraft } from '../src/features/scan/draft-store';
+import { loadScanForm } from '../src/features/scan/draft-store';
 import { en } from '../src/i18n/en';
-import { createCategory } from '../src/features/categories';
-import { fakePrepared } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import { gbpDraft, restaurantDraft } from './scan-support';
+import {
+  closeItem,
+  expectScanned,
+  footerText,
+  itemRowNames,
+  itemSheet,
+  itemsCard,
+  openItem,
+  sc,
+  useItems,
+} from './scanned-support';
 
 vi.mock('../src/api/scan', () => ({
   getScanStatus: vi.fn(),
@@ -109,7 +118,7 @@ async function openReview(draft = gbpDraft(), warnings: never[] = []) {
   scanEnds({ kind: 'done', draft, warnings });
   const router = renderAt('/group/scan');
   await pickPhoto();
-  await screen.findByRole('heading', { level: 1, name: r.heading });
+  await expectScanned();
   return router;
 }
 
@@ -242,7 +251,7 @@ describe('capture and progress', () => {
     );
     expect(screen.getByRole('progressbar', { name: s.progress.label })).toBeInTheDocument();
     finish({ kind: 'done', draft: gbpDraft(), warnings: [] });
-    await expectHeading({ name: r.heading });
+    await expectScanned();
   });
 
   it('cancels: the poll is aborted and the capture view returns', async () => {
@@ -282,7 +291,7 @@ describe('capture and progress', () => {
       expect(await screen.findByText(s.capture.readerOffline)).toBeVisible();
       expect(screen.queryByRole('button', { name: s.capture.take })).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: s.capture.byHand }));
-      expect(await screen.findByText(r.introHand)).toBeVisible();
+      await expectScanned();
     } finally {
       onLine.mockRestore();
     }
@@ -321,9 +330,8 @@ describe('the reader on the device', () => {
     expect(scan).not.toHaveBeenCalled();
     expect(device).toHaveBeenCalledWith(expect.objectContaining({ currency: 'GBP' }));
     finish(lines());
-    await expectHeading({ name: r.heading });
-    expect(screen.getByTestId('scan-path')).toHaveTextContent(r.pathDevice);
-    expect(screen.getByText(r.introDevice)).toBeVisible();
+    await expectScanned();
+    expect(screen.getByRole('region', { name: `${sc.receipt} · ${sc.readDevice}` })).toBeVisible();
     expect(status).toHaveBeenCalled();
   });
 
@@ -343,7 +351,6 @@ describe('the reader on the device', () => {
     expect(panel).toHaveTextContent('<b>x</b>');
     expect(panel).toHaveTextContent(s.deviceNotes.subtotal_mismatch);
     expect(panel.querySelector('b')).toBeNull();
-    expect(screen.getByText(s.itemCheck)).toBeVisible();
   });
 
   it('offers "Try the server instead" after a weak result, and the server draft replaces it', async () => {
@@ -357,7 +364,9 @@ describe('the reader on the device', () => {
     await waitFor(() =>
       expect(scan).toHaveBeenCalledWith(expect.objectContaining({ files: [file] })),
     );
-    await waitFor(() => expect(screen.getByTestId('scan-path')).toHaveTextContent(r.pathServer));
+    expect(
+      await screen.findByRole('region', { name: `${sc.receipt} · ${sc.readServer}` }),
+    ).toBeVisible();
     expect(screen.queryByText(r.serverOffer)).toBeNull();
   });
 
@@ -366,7 +375,7 @@ describe('the reader on the device', () => {
     device.mockResolvedValue(lines({ suggestServer: true }));
     renderAt('/group/scan');
     await pickPhoto(photo(), 'device');
-    await screen.findByTestId('scan-path');
+    await expectScanned();
     expect(screen.queryByRole('button', { name: r.tryServer })).toBeNull();
   });
 
@@ -458,15 +467,13 @@ describe('messages for every refusal and failure', () => {
     else expect(retry).toBeVisible();
   });
 
-  it('"Enter the items by hand" opens the review with one empty line', async () => {
+  it('"Enter the items by hand" opens Scanned receipt on one empty item', async () => {
     scanEnds(failedWith({ kind: 'timeout' }));
     renderAt('/group/scan');
     await pickPhoto();
     await userEvent.click(await screen.findByRole('button', { name: s.failure.byHand }));
-    await expectHeading({ name: r.heading });
-    expect(screen.getByText(r.introHand)).toBeVisible();
-    expect(screen.getAllByLabelText(en.common.itemName)).toHaveLength(1);
-    expect(screen.getAllByLabelText(en.common.itemName)[0]).toHaveValue('');
+    await expectScanned();
+    expect(itemSheet().getByRole('textbox', { name: en.sheets.item.name })).toHaveValue('');
     // The scan values are absent: no photo switch, no scan warnings.
     expect(screen.queryByRole('switch', { name: r.keepPhoto })).toBeNull();
   });
@@ -483,332 +490,224 @@ describe('messages for every refusal and failure', () => {
     status.mockRejectedValue(new ApiError('network', 0, 'network'));
     renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: s.capture.byHand }));
-    expect(await screen.findByText(r.introHand)).toBeVisible();
+    await expectScanned();
   });
 });
 
-describe('the review screen', () => {
-  const lineNames = () => screen.getAllByLabelText(en.common.itemName);
-  const prices = () => screen.getAllByLabelText(en.common.price);
-  const totalCheck = () => document.getElementById('scan-total-check') as HTMLElement;
+describe('the Scanned receipt screen', () => {
+  const totalCard = () => screen.queryByRole('region', { name: r.total });
 
-  it('shows the scanned lines as editable fields, with tax, total, and the check', async () => {
+  it('shows the items, the charges, and the sums against the printed total', async () => {
     await openReview();
-    expect(lineNames().map((i) => (i as HTMLInputElement).value)).toEqual(['Tea', 'Cake']);
-    expect(prices().map((i) => (i as HTMLInputElement).value)).toEqual(['5.00', '2.00']);
-    expect(screen.getByLabelText(en.common.tax)).toHaveValue('1.40');
-    expect(screen.getByLabelText(r.total)).toHaveValue('8.40');
-    expect(screen.getAllByLabelText(r.itemQuantity)[0]).toHaveValue('2');
-    expect(totalCheck()).toHaveTextContent(r.totalMatch('£ 8.40'));
-    expect(screen.getByText(r.introScan)).toBeVisible();
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
+    // The Items card shows the whole with charges, like the footer (board ScanItemsList).
+    expect(within(itemsCard()).getByText('£ 8.40')).toBeVisible();
+    expect(screen.getByRole('region', { name: sc.charges })).toHaveTextContent('1.40');
+    expect(footerText()).toBe(`${sc.footer} £ 8.40 · ${sc.footerTotal} £ 8.40`);
+    expect(screen.getByRole('region', { name: `${sc.receipt} · ${sc.readServer}` })).toBeVisible();
+    expect(totalCard()).toBeNull();
   });
 
-  it('offers the service charge choice once there is a service charge, and keeps it', async () => {
-    const ss = en.expenses.serviceSplit;
+  it('keeps the service charge of the receipt in the Charges card', async () => {
     await openReview(gbpDraft({ service_minor: 60, total_minor: 900 }));
-    const group = screen.getByRole('radiogroup', { name: ss.legend });
-    expect(within(group).getByRole('radio', { name: ss.modes.proportional })).toBeChecked();
-    await userEvent.click(within(group).getByRole('radio', { name: ss.modes.member }));
-    // "One person" starts with the member using the app.
-    const who = screen.getByLabelText(ss.member);
-    expect(who).toHaveValue(world.ana);
-    await userEvent.selectOptions(who, 'Ben');
+    const charges = screen.getByRole('region', { name: sc.charges });
+    expect(charges).toHaveTextContent(en.sheets.items.extras.service);
+    expect(charges).toHaveTextContent('0.60');
     await waitFor(() =>
-      expect(loadReviewDraft(world.groupId)?.serviceSplit).toEqual({
-        mode: 'member',
-        member_id: world.ben,
-      }),
+      expect(loadScanForm(world.groupId)?.draft.split.items.service).toBe('0.60'),
     );
-    // Clearing the service charge hides the choice.
-    await userEvent.clear(screen.getByLabelText(en.common.serviceCharge));
-    expect(screen.queryByRole('radiogroup', { name: ss.legend })).toBeNull();
   });
 
-  it('offers the custom categories of the group next to the default ones', async () => {
-    await createCategory(
-      { groupId: world.groupId, memberId: world.ana },
-      { name: 'Surf lessons', icon: '🏄' },
-    );
-    await openReview();
-    await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
-    expect(await screen.findByRole('option', { name: 'Surf lessons' })).toBeVisible();
-    expect(screen.getByRole('option', { name: 'Food' })).toBeVisible();
-    await userEvent.click(screen.getByRole('option', { name: 'Surf lessons' }));
-    expect(screen.getByRole('button', { name: 'Category: Surf lessons, change' })).toBeVisible();
-  });
-
-  it('picks the category from the description until one is chosen by hand (D41)', async () => {
+  it('changes an item in its sheet, and the total check follows', async () => {
     await openReview();
     const user = userEvent.setup();
-    expect(screen.getByRole('button', { name: 'Category: Other, change' })).toBeVisible();
-    await user.type(screen.getByLabelText(en.common.description), 'Deliveroo');
-    expect(screen.getByRole('button', { name: 'Category: Eating out, change' })).toBeVisible();
-    expect(screen.getByText(en.common.suggested)).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Category: Eating out, change' }),
-    ).toHaveAccessibleDescription(en.common.suggested);
-    await user.click(screen.getByRole('button', { name: 'Category: Eating out, change' }));
-    await user.click(screen.getByRole('option', { name: 'Food' }));
-    expect(screen.queryByRole('dialog', { name: en.common.category })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Category: Food, change' })).toBeVisible();
-    expect(screen.queryByText(en.common.suggested)).toBeNull();
-    await user.clear(screen.getByLabelText(en.common.description));
-    await user.type(screen.getByLabelText(en.common.description), 'Petrol');
-    expect(screen.getByRole('button', { name: 'Category: Food, change' })).toBeVisible();
-    await waitFor(() => expect(loadReviewDraft(world.groupId)?.categoryTouched).toBe(true));
+    const sheet = await openItem('Tea', user);
+    const total = sheet.getByRole('textbox', { name: en.sheets.item.total });
+    await user.clear(total);
+    await user.type(total, '6.00');
+    await user.clear(sheet.getByRole('textbox', { name: en.sheets.item.name }));
+    await user.type(sheet.getByRole('textbox', { name: en.sheets.item.name }), 'Green tea');
+    await closeItem(user);
+    expect(itemRowNames()[0]).toBe('Green tea ×2 6.00');
+    expect(totalCard()).toHaveTextContent(r.mismatchLower('£ 1.00'));
   });
 
-  it('edits a line and updates the total check live', async () => {
+  it('adds an item, and deletes one', async () => {
     await openReview();
     const user = userEvent.setup();
-    await user.clear(prices()[0] as HTMLElement);
-    await user.type(prices()[0] as HTMLElement, '6.00');
-    expect(totalCheck()).toHaveAttribute('data-check', 'mismatch');
-    expect(totalCheck()).toHaveTextContent(r.mismatchLower('£ 1.00'));
-    await user.clear(lineNames()[0] as HTMLElement);
-    await user.type(lineNames()[0] as HTMLElement, 'Green tea');
-    expect(lineNames()[0]).toHaveValue('Green tea');
+    await user.click(within(itemsCard()).getByRole('button', { name: en.sheets.items.add }));
+    await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.name }), 'Water');
+    await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.total }), '1.00');
+    await closeItem(user);
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00', 'Water 1.00']);
+    expect(totalCard()).toHaveTextContent(r.mismatchLower('£ 1.00'));
+    await openItem('Water', user);
+    await user.click(itemSheet().getByRole('button', { name: en.sheets.item.delete }));
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
+    expect(totalCard()).toBeNull();
   });
 
-  it('adds a line, adds a discount line, and deletes a line', async () => {
+  it('drops a new item closed with nothing typed', async () => {
     await openReview();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: r.addLine }));
-    expect(lineNames()).toHaveLength(3);
-    await user.type(lineNames()[2] as HTMLElement, 'Water');
-    await user.type(prices()[2] as HTMLElement, '1.00');
-    // The lines are 1.00 more than the printed total.
-    expect(totalCheck()).toHaveTextContent(r.mismatchLower('£ 1.00'));
-
-    await user.click(screen.getByRole('button', { name: r.addDiscount }));
-    expect(screen.getByText(r.discountLabel(4))).toBeVisible();
-    await user.type(prices()[3] as HTMLElement, '1.00');
-    expect(totalCheck()).toHaveAttribute('data-check', 'match');
-
-    await user.click(screen.getByRole('button', { name: r.deleteLine('Water') }));
-    expect(lineNames()).toHaveLength(3);
-    expect(screen.queryByDisplayValue('Water')).toBeNull();
-    expect(totalCheck()).toHaveTextContent(r.mismatchHigher('£ 1.00'));
-  });
-
-  it('the "prices include tax" switch changes the sum and starts from the scan value', async () => {
-    await openReview(gbpDraft({ tax_included: true, total_minor: 700 }));
-    const sw = screen.getByRole('switch', { name: r.taxIncluded });
-    expect(sw).toBeChecked();
-    expect(totalCheck()).toHaveAttribute('data-check', 'match');
-    await userEvent.click(sw);
-    expect(sw).not.toBeChecked();
-    expect(totalCheck()).toHaveTextContent(r.mismatchLower('£ 1.40'));
+    await user.click(within(itemsCard()).getByRole('button', { name: en.sheets.items.add }));
+    await closeItem(user);
+    expect(itemRowNames()).toHaveLength(2);
   });
 
   it('"Add an adjustment line" fixes a mismatch with one new line', async () => {
     await openReview(gbpDraft({ total_minor: 1000 }));
-    expect(totalCheck()).toHaveTextContent(r.mismatchHigher('£ 1.60'));
-    await userEvent.click(screen.getByRole('button', { name: r.fixAdjustment }));
-    expect(lineNames()).toHaveLength(3);
-    expect(lineNames()[2]).toHaveValue('Adjustment');
-    expect(prices()[2]).toHaveValue('1.60');
-    expect(totalCheck()).toHaveAttribute('data-check', 'match');
-    expect(screen.queryByRole('button', { name: r.fixAdjustment })).toBeNull();
-    expect(screen.getByText(r.fixAdded)).toBeVisible();
+    expect(totalCard()).toHaveTextContent(r.mismatchHigher('£ 1.60'));
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${r.fixAdjustment}`) }));
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00', `${r.adjustmentName} 1.60`]);
+    expect(totalCard()).toBeNull();
   });
 
   it('"Use the sum of the lines" sets the printed total to the sum', async () => {
     await openReview(gbpDraft({ total_minor: 1000 }));
-    await userEvent.click(screen.getByRole('button', { name: r.fixUseSum }));
-    expect(screen.getByLabelText(r.total)).toHaveValue('8.40');
-    expect(lineNames()).toHaveLength(2);
-    expect(totalCheck()).toHaveAttribute('data-check', 'match');
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${r.fixUseSum}`) }));
+    expect(itemRowNames()).toHaveLength(2);
+    expect(totalCard()).toBeNull();
+    expect(footerText()).toBe(`${sc.footer} £ 8.40`);
   });
 
-  it('shows each scan warning as plain text next to its line or field', async () => {
+  it('shows the scan warnings of the receipt as plain text', async () => {
     await openReview(gbpDraft({ total_minor: null }), [
-      { code: 'item_price_invalid', index: 1 },
-      { code: 'quantity_not_whole', index: 0 },
       { code: 'tax_included_unknown' },
       { code: 'total_missing' },
       { code: 'currency_differs' },
     ] as never[]);
-    const lines = screen
-      .getAllByRole('listitem')
-      .filter((li) => li.classList.contains('scan-line'));
-    expect(within(lines[1] as HTMLElement).getByText(s.warnings.item_price_invalid)).toBeVisible();
-    expect(within(lines[0] as HTMLElement).getByText(s.warnings.quantity_not_whole)).toBeVisible();
     expect(screen.getByText(s.warnings.tax_included_unknown)).toBeVisible();
     expect(screen.getByText(s.warnings.total_missing)).toBeVisible();
     expect(screen.getByText(s.warnings.currency_differs)).toBeVisible();
-    // Editing the price clears the line warning.
-    await userEvent.type(prices()[1] as HTMLElement, '1');
-    expect(screen.queryByText(s.warnings.item_price_invalid)).toBeNull();
   });
 
   it('renders scanned text as text only', async () => {
     const evil = '<img src=x onerror="alert(1)"><b>bold</b>';
-    const { container } = render(<div />);
-    container.remove();
     await openReview(
       gbpDraft({
         items: [{ name: evil, quantity: 1, unit_minor: 840, line_minor: 840 }],
         tax_minor: 0,
       }),
     );
-    expect(lineNames()[0]).toHaveValue(evil);
+    expect(itemRowNames()[0]).toBe(`${evil} 8.40`);
     expect(document.querySelector('img[src="x"]')).toBeNull();
     expect(document.querySelector('b')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: r.deleteLine(evil) }));
   });
 
-  it('names the problems beside their fields and saves nothing', async () => {
-    await openReview();
-    const user = userEvent.setup();
-    await user.clear(prices()[0] as HTMLElement);
-    await user.click(screen.getByRole('button', { name: r.save }));
-    expect(screen.getByText(r.errors.priceEmpty)).toBeVisible();
-    expect(screen.getByText(en.expenses.form.errors.title)).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent(r.fixErrors);
-    expect(await outboxEvents()).toHaveLength(0);
-  });
-
-  it('blocks a save while the total does not match', async () => {
-    await openReview(gbpDraft({ total_minor: 1000 }));
-    await userEvent.type(screen.getByLabelText(en.common.description), 'Cafe');
-    await userEvent.click(screen.getByRole('button', { name: r.save }));
-    expect(await outboxEvents()).toHaveLength(0);
-    expect(totalCheck()).toHaveAttribute('data-check', 'mismatch');
-  });
-
-  it('saves expense.created and goes to the assign screen of the new expense', async () => {
+  it('"Use these items" opens Add expense on Items, and its save makes the expense', async () => {
     const router = await openReview();
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText(en.common.description), 'Cafe');
-    await user.selectOptions(screen.getByLabelText(en.common.paidBy), world.ben);
-    await user.click(screen.getByRole('button', { name: /^Category: .*, change$/ }));
-    await user.click(screen.getByRole('option', { name: /Food/ }));
-    await user.click(screen.getByRole('button', { name: r.save }));
-    await waitFor(() =>
-      expect(router.state.location.pathname).toMatch(/^\/group\/expenses\/.+\/assign$/),
+    await useItems(user);
+    expect(screen.getByLabelText(en.common.amount)).toHaveValue('8.40');
+    expect(screen.getByRole('tab', { name: en.sheets.items.tab })).toHaveAttribute(
+      'aria-selected',
+      'true',
     );
-    const events = await outboxEvents();
-    expect(events.map((e) => e.type)).toEqual(['expense.created']);
-    const event = events[0];
-    expect(router.state.location.pathname).toBe(`/group/expenses/${event?.entity_id}/assign`);
-    const payload = ExpenseCreatedPayload.parse(event?.payload);
-    expect(payload).toMatchObject({
-      title: 'Cafe',
-      amount: 840,
-      currency: 'GBP',
-      payers: [expect.objectContaining({ member_id: world.ben, amount: 840 })],
-    });
+    await user.type(screen.getByLabelText(en.common.description), 'Cafe');
+    // Who had what is chosen in Assign items: everything to Ana.
+    await user.click(screen.getByRole('button', { name: new RegExp(en.sheets.items.open) }));
+    for (const name of [/^Tea, /, /^Cake, /]) {
+      await user.click(await screen.findByRole('button', { name }));
+    }
+    await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
+    await user.click(screen.getByRole('button', { name: en.expenses.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const payload = ExpenseCreatedPayload.parse((await outboxEvents())[0]?.payload);
+    expect(payload).toMatchObject({ title: 'Cafe', amount: 840, currency: 'GBP' });
     expect(payload.split.method).toBe('item');
-    expect(payload.category_id).toBeTruthy();
-    // No attachment: the scan image is not kept unless the member asks.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
+    // No attachment: the photo is not kept unless the member asks.
     expect(await getDb().attachments.count()).toBe(0);
     expect(upload).not.toHaveBeenCalled();
-    // The kept draft is gone.
-    expect(window.sessionStorage.length).toBe(0);
+    // The scan is over: what it kept for a reload is gone.
+    expect(loadScanForm(world.groupId)).toBeNull();
   });
 
-  it('keeps the photo with the expense only when the switch is on, through the attachment queue', async () => {
-    prepare.mockResolvedValue(await fakePrepared('receipt'));
+  it('saves an open receipt when nobody has the items yet, to assign later', async () => {
     const router = await openReview();
     const user = userEvent.setup();
-    const keep = screen.getByRole('switch', { name: r.keepPhoto });
-    expect(keep).not.toBeChecked();
-    await user.click(keep);
+    await useItems(user);
     await user.type(screen.getByLabelText(en.common.description), 'Cafe');
-    await user.click(screen.getByRole('button', { name: r.save }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
-    const events = await outboxEvents();
-    const expenseId = events.find((e) => e.type === 'expense.created')?.entity_id;
-    await waitFor(async () => {
-      const rows = await getDb().attachments.toArray();
-      expect(rows).toHaveLength(1);
-      expect(rows[0]?.owner_id).toBe(expenseId);
-    });
-    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
-    expect(prepare).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: en.expenses.form.save }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
+    const payload = ExpenseCreatedPayload.parse((await outboxEvents())[0]?.payload);
+    expect(payload.split.method).toBe('item');
+    if (payload.split.method !== 'item') return;
+    expect(payload.split.inputs.items.every((i) => i.assignees.length === 0)).toBe(true);
+    // The list says what is left to do.
+    expect(await screen.findByText(new RegExp(en.expenses.list.rowToAssign(2)))).toBeVisible();
   });
 
-  it('saves a receipt in a foreign currency with the rate section and a rate', async () => {
-    const router = await openReview(restaurantDraft());
-    const user = userEvent.setup();
+  it('hands a receipt in a foreign currency to the form with its currency', async () => {
+    await openReview(restaurantDraft());
+    await useItems();
     expect(screen.getByRole('button', { name: /USD/ })).toBeVisible();
-    // The foreign rate section of the expense form is here.
     expect(await screen.findByText(en.currency.rate.needsManual)).toBeVisible();
-    await user.type(screen.getByLabelText(en.common.description), 'Dinner');
-    await user.click(screen.getByRole('button', { name: r.save }));
-    expect(await outboxEvents()).toHaveLength(0);
-    const own = screen.getByLabelText(en.currency.rate.ownRateLabel('GBP', 'USD'));
-    await user.type(own, '1.25');
-    await user.click(screen.getByRole('button', { name: r.save }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
-    const payload = ExpenseCreatedPayload.parse((await outboxEvents())[0]?.payload);
-    expect(payload).toMatchObject({
-      currency: 'USD',
-      amount: 3990,
-      rate: '0.8',
-      rate_source: 'manual',
-      base_amount: 3192,
-    });
-    expect(payload.items.map((i) => i.kind)).toContain('discount');
+    expect(screen.getByLabelText(en.common.amount)).toHaveValue('39.90');
   });
 
-  it('changes the currency with the shared picker', async () => {
-    await openReview();
-    await userEvent.click(screen.getByRole('button', { name: /GBP/ }));
-    await userEvent.type(screen.getByRole('combobox', { expanded: true }), 'EUR');
-    await userEvent.click(await screen.findByRole('option', { name: /EUR/ }));
-    expect(await screen.findByText(en.currency.rate.needsManual)).toBeVisible();
-  });
-
-  it('lets several people pay', async () => {
-    const router = await openReview();
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText(en.common.description), 'Cafe');
-    // The same "Paid by" field as the expense form: pick Ben in the empty field to add him.
-    await user.selectOptions(screen.getByLabelText(en.common.addAPayer), 'Ben');
-    expect(screen.getByLabelText(en.expenses.form.payers.payerN(2))).toHaveValue(world.ben);
-    const ana = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ben'));
-    await user.type(ana, '3.40');
-    const own = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ana'));
-    await user.clear(own);
-    await user.type(own, '5.00');
-    await user.click(screen.getByRole('button', { name: r.save }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
-    const payload = ExpenseCreatedPayload.parse((await outboxEvents())[0]?.payload);
-    expect(payload.payers.map((p) => p.amount).sort()).toEqual([340, 500]);
-  });
-
-  it('saves a receipt typed by hand', async () => {
+  it('opens the one empty item of a receipt typed by hand', async () => {
     scanEnds(failedWith({ kind: 'offline' }));
-    const router = renderAt('/group/scan');
+    renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: s.capture.byHand }));
+    await expectScanned();
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText(en.common.itemName), 'Coffee');
-    await user.type(screen.getByLabelText(en.common.price), '3.20');
-    await user.type(screen.getByLabelText(en.common.description), 'Coffee run');
-    expect(totalCheck()).toHaveAttribute('data-check', 'no_stated_total');
-    await user.click(screen.getByRole('button', { name: r.save }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
-    expect(ExpenseCreatedPayload.parse((await outboxEvents())[0]?.payload)).toMatchObject({
-      amount: 320,
-    });
+    await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.name }), 'Coffee');
+    await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.total }), '3.20');
+    await closeItem(user);
+    expect(itemRowNames()).toEqual(['Coffee 3.20']);
+    // Typed by hand: no photo, compare or keep, so no Receipt card.
+    expect(screen.queryByRole('region', { name: new RegExp(`^${sc.receipt}`) })).toBeNull();
+    await useItems(user);
+    // No amount typed yet: the items make it.
+    expect(screen.getByRole('button', { name: new RegExp(en.sheets.items.open) })).toBeVisible();
   });
 
-  it('keeps the draft in the tab session and restores it after a reload', async () => {
+  it('keeps the screen in the tab session and brings it back after a reload', async () => {
     const first = await openReview();
-    await userEvent.type(screen.getByLabelText(en.common.description), 'Cafe');
-    expect(window.sessionStorage.length).toBe(1);
+    const user = userEvent.setup();
+    await openItem('Cake', user);
+    await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.name }), ' slice');
+    await closeItem(user);
     first.dispose();
     document.body.innerHTML = '';
     renderAt('/group/scan');
-    await expectHeading({ name: r.heading });
-    expect(screen.getByText(r.restored)).toBeVisible();
+    await expectScanned();
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake slice 2.00']);
+  });
+
+  it('keeps the form after a reload once the items are used', async () => {
+    scanEnds({ kind: 'done', draft: gbpDraft(), warnings: [] });
+    const first = renderAt('/group/add');
+    await userEvent.click(await screen.findByRole('link', { name: en.common.scanReceipt }));
+    await pickPhoto();
+    await expectScanned();
+    await useItems();
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Cafe');
+    first.dispose();
+    document.body.innerHTML = '';
+    // The form is the scan's last step: a reload of the page opens it again, as it was.
+    renderAt('/group/scan');
+    await expectHeading({ level: 1, name: en.expenses.form.titleAdd });
     expect(screen.getByLabelText(en.common.description)).toHaveValue('Cafe');
-    expect(lineNames().map((i) => (i as HTMLInputElement).value)).toEqual(['Tea', 'Cake']);
-    // "Start over" throws the draft away.
-    await userEvent.click(screen.getByRole('button', { name: r.startOver }));
+    expect(screen.getByLabelText(en.common.amount)).toHaveValue('8.40');
+    // Back goes to the Scanned receipt, with the items.
+    await userEvent.click(screen.getByRole('button', { name: en.common.back }));
+    await expectScanned();
+    expect(itemRowNames()).toHaveLength(2);
+  });
+
+  it('"Clear all" asks first, then starts again from the camera', async () => {
+    await openReview();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: sc.clearAll }));
+    const sheet = screen.getByRole('alertdialog', { name: sc.clearTitle });
+    await user.click(within(sheet).getByRole('button', { name: sc.clearClose }));
+    expect(itemRowNames()).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: sc.clearAll }));
+    await user.click(screen.getByRole('button', { name: sc.clearYes }));
     await expectHeading({ name: en.common.scanReceipt });
-    expect(window.sessionStorage.length).toBe(0);
+    expect(loadScanForm(world.groupId)).toBeNull();
   });
 });

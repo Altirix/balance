@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { startFlat, openScan } from '../support/app.ts';
+import { expectScanned, scannedFooter, scannedLines } from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
@@ -109,21 +110,17 @@ test('three overlapping photos of one receipt join into one list with the right 
   await expect(a.page.getByTestId('scan-photo-progress')).toContainText(/Reading photo \d of 3/, {
     timeout: 60_000,
   });
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
-    timeout: 400_000,
-  });
+  await expectScanned(a.page, 400_000);
 
   const summary = a.page.getByTestId('scan-merge-summary');
   await expect(summary).toHaveText(`3 photos, ${ITEMS.length} items`);
-  const prices = a.page.getByLabel('Price', { exact: true });
-  const readPrices = await prices.evaluateAll((els) =>
-    els.map((e) => (e as HTMLInputElement).value),
-  );
+  const readPrices = (await scannedLines(a.page)).map((l) => l.price);
   console.log(`multi photo e2e: prices ${JSON.stringify(readPrices)}`);
   // Joined once: each shared item shows one time, and the receipt order is back.
   expect(readPrices).toEqual(ITEMS.map(([, , price]) => price));
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
-  await expect(a.page.locator('#scan-total-check')).toContainText('matches the lines');
+  await expect(scannedFooter(a.page)).toHaveText(
+    `Items £\u202f${TOTAL} · receipt total £\u202f${TOTAL}`,
+  );
 
   // Photo 3 of the list is the top of the receipt. Take it out: the list joins again from the text
   // already read. Add it back: only that photo is read.
@@ -131,7 +128,7 @@ test('three overlapping photos of one receipt join into one list with the right 
   await expect(summary).toContainText('2 photos', { timeout: 60_000 });
   await a.page.getByTestId('scan-add-gallery-input').setInputFiles([file(1, p1)]);
   await expect(summary).toHaveText(`3 photos, ${ITEMS.length} items`, { timeout: 200_000 });
-  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue(TOTAL);
+  await expect(scannedFooter(a.page)).toContainText(`receipt total £\u202f${TOTAL}`);
 
   // Nothing left the device, and no photo is in the session storage.
   expect(watch.requests.filter((u) => /\/v1\/groups\/[^/]+\/scan/.test(u))).toEqual([]);

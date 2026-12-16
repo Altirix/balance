@@ -30,6 +30,8 @@ interface ItemSheetProps {
   taxGroups: readonly ItemTaxGroup[];
   /** Where the line was read on the receipt photos (a peek canvas), or null. */
   peek?: ReactNode;
+  /** What each reader found on the line, above its details (board ScanItemsReads). */
+  reads?: ReactNode;
   returnRef?: RefObject<HTMLElement | null>;
   onPatch: (patch: Partial<ItemLineDraft>) => void;
   onDelete: () => void;
@@ -116,30 +118,15 @@ export function ItemSheet(props: ItemSheetProps) {
           {props.peek}
         </figure>
       )}
-      <div className="item-sheet__hero">
-        <input
-          ref={nameRef}
-          className="item-sheet__name"
-          placeholder={s.name}
-          aria-invalid={props.nameError ? true : undefined}
-          aria-describedby={props.nameError ? `${uid}-name-error` : undefined}
-          aria-label={s.name}
-          value={line.name}
-          autoComplete="off"
-          onChange={(e) => props.onPatch({ name: e.target.value })}
-        />
-        {props.nameError ? (
-          <p id={`${uid}-name-error`} className="field__error">
-            {props.nameError}
-          </p>
-        ) : null}
-        <p className="amount-hero__amount">
-          {n.total === null ? line.price : <Money text={formatAmount(n.total, currency)} />}
-        </p>
-        {n.quantity > 1 && n.each !== null ? (
-          <p className="item-sheet__each">{s.each(n.quantity, formatAmount(n.each, currency))}</p>
-        ) : null}
-      </div>
+      <ItemHero
+        nameRef={nameRef}
+        errorId={`${uid}-name-error`}
+        line={line}
+        currency={currency}
+        nameError={props.nameError}
+        onName={(name) => props.onPatch({ name })}
+      />
+      {props.reads}
       <Card id={`${uid}-details`} title={s.details}>
         <Rows>
           <QuantityRow
@@ -166,6 +153,46 @@ export function ItemSheet(props: ItemSheetProps) {
         {s.delete}
       </button>
     </BottomSheet>
+  );
+}
+
+/** The item's name, typed in place, over its big total (and "n × £each" past one). */
+function ItemHero(props: {
+  nameRef: RefObject<HTMLInputElement | null>;
+  errorId: string;
+  line: ItemLineDraft;
+  currency: string;
+  nameError?: string | null;
+  onName: (name: string) => void;
+}) {
+  const { line, currency, nameError } = props;
+  const s = t.sheets.item;
+  const n = itemNumbers(line, currency);
+  return (
+    <div className="item-sheet__hero">
+      <input
+        ref={props.nameRef}
+        className="item-sheet__name"
+        placeholder={s.name}
+        aria-invalid={nameError ? true : undefined}
+        aria-describedby={nameError ? props.errorId : undefined}
+        aria-label={s.name}
+        value={line.name}
+        autoComplete="off"
+        onChange={(e) => props.onName(e.target.value)}
+      />
+      {nameError ? (
+        <p id={props.errorId} className="field__error">
+          {nameError}
+        </p>
+      ) : null}
+      <p className="amount-hero__amount">
+        {n.total === null ? line.price : <Money text={formatAmount(n.total, currency)} />}
+      </p>
+      {n.quantity > 1 && n.each !== null ? (
+        <p className="item-sheet__each">{s.each(n.quantity, formatAmount(n.each, currency))}</p>
+      ) : null}
+    </div>
   );
 }
 

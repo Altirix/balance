@@ -105,6 +105,49 @@ async function typeItem(page: Page, name: string, price: string): Promise<void> 
   await sheet.getByRole('button', { name: 'Done' }).click();
 }
 
+/**
+ * The Scanned receipt of the boards (ScanItemsList), typed by hand: Latte, Croissant ×3, Club
+ * Sandwich and a tax of 2.07.
+ */
+async function scannedByHand(page: Page): Promise<void> {
+  await newExpense(page);
+  await page.getByRole('link', { name: 'Scan receipt' }).click();
+  await page.getByRole('button', { name: 'Enter the items by hand' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Item' });
+  for (const [i, [name, price, quantity]] of (
+    [
+      ['Latte', '3.50', 1],
+      ['Croissant', '8.25', 3],
+      ['Club Sandwich', '8.95', 1],
+    ] as const
+  ).entries()) {
+    if (i > 0) await page.getByRole('button', { name: 'Add item' }).click();
+    await sheet.getByLabel('Item name').fill(name);
+    for (let n = 1; n < quantity; n += 1) {
+      await sheet.getByRole('button', { name: 'One more' }).click();
+    }
+    await sheet.getByRole('textbox', { name: 'Total' }).fill(price);
+    await sheet.getByRole('button', { name: 'Done' }).click();
+  }
+  await addReceiptExtra(page, 'Tax', '2.07');
+}
+
+/** "Use these items" from the boards' Scanned receipt, with its description (ScanItemsForm). */
+async function scannedForm(page: Page): Promise<void> {
+  await reopenScan(page);
+  await page.getByRole('button', { name: 'Use these items' }).click();
+  await page.getByLabel('Description').fill('Corner Cafe');
+}
+
+/** Back into the scan: its draft is kept, so it opens where it was left. */
+async function reopenScan(page: Page): Promise<void> {
+  await newExpense(page);
+  await page.getByRole('link', { name: 'Scan receipt' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^(Scanned receipt|New expense)$/ }),
+  ).toBeVisible();
+}
+
 /** Expenses with this text in the search box. */
 async function search(page: Page, text: string): Promise<void> {
   await tab(page, 'Expenses');
@@ -197,6 +240,19 @@ const REACH: Record<string, Reach> = {
       await page.getByRole('button', { name: new RegExp(`^${item}, `) }).click();
     }
     await typeItem(page, 'Sardinhas', '');
+  },
+  'scan-scanned': scannedByHand,
+  'scan-scanned-clear': async (page) => {
+    await reopenScan(page);
+    await page.getByRole('button', { name: 'Clear all' }).click();
+  },
+  'scan-form': scannedForm,
+  'scan-form-kept': async (page) => {
+    await reopenScan(page);
+    const use = page.getByRole('button', { name: 'Use these items' });
+    if (await use.isVisible()) await use.click();
+    await page.reload();
+    await expect(page.getByLabel('Description')).toHaveValue('Corner Cafe');
   },
   'add-expense-items-edit': async (page) => {
     await threeItems(page);

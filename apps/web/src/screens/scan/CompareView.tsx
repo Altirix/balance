@@ -17,8 +17,6 @@ import { ReadingText, TotalsTable } from './CompareParts';
 
 interface CompareViewProps {
   session: CompareSession;
-  /** True when the member edited the lines: using the result replaces them, after a yes. */
-  edited: boolean;
   /** Notes about the second reading (photos left out, photos made smaller). */
   notes: readonly string[];
   /** Commits the choices. `totalsChosen` is true when the member chose for the totals block. */
@@ -109,14 +107,13 @@ function blocksOf(rows: readonly CompareRow[]): Block[] {
 }
 
 /** The full side by side of the two readings, with a choice for each line that differs. */
-export function CompareView({ session, edited, notes, onUse, onBack }: CompareViewProps) {
+export function CompareView({ session, notes, onUse, onBack }: CompareViewProps) {
   const v = t.scan.compare.view;
   const { result } = session;
   const currency = session.device.draft.currency;
   const [choices, setChoices] = useState<MergeChoices>(session.choices);
   const [totalsChosen, setTotalsChosen] = useState(session.settled.includes('totals'));
   const [open, setOpen] = useState<Readonly<Record<string, boolean>>>({});
-  const [confirming, setConfirming] = useState(false);
   const blocks = useMemo(() => blocksOf(result.rows), [result.rows]);
   const merged = useMemo(() => mergedDraft(session, choices), [session, choices]);
   const check = useMemo(() => (merged === null ? null : checkScanDraft(merged)), [merged]);
@@ -134,13 +131,9 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
     neither: v.suggestNeither,
   }[result.suggestion];
 
+  // Lines edited by hand stay as they are: nothing is lost, so nothing is asked.
   const use = () => {
-    if (merged === null) return;
-    if (edited && !confirming) {
-      setConfirming(true);
-      return;
-    }
-    onUse(choices, totalsChosen);
+    if (merged !== null) onUse(choices, totalsChosen);
   };
 
   const sideName = (side: CompareSide) =>
@@ -351,34 +344,14 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
             </>
           )}
         </p>
-        {confirming ? (
-          <div className="stack" data-testid="compare-confirm">
-            <Notice role="alert">{v.editsWarning}</Notice>
-            <button
-              type="button"
-              className="button button--block"
-              onClick={() => onUse(choices, totalsChosen)}
-            >
-              {v.editsConfirm}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary button--block"
-              onClick={() => setConfirming(false)}
-            >
-              {t.common.keepMyEdits}
-            </button>
-          </div>
-        ) : (
-          <div className="button-row">
-            <button type="button" className="button" disabled={merged === null} onClick={use}>
-              {v.use}
-            </button>
-            <button type="button" className="button button--secondary" onClick={onBack}>
-              {t.common.back}
-            </button>
-          </div>
-        )}
+        <div className="button-row">
+          <button type="button" className="button" disabled={merged === null} onClick={use}>
+            {v.use}
+          </button>
+          <button type="button" className="button button--secondary" onClick={onBack}>
+            {t.common.back}
+          </button>
+        </div>
       </div>
     </section>
   );

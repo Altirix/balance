@@ -1,9 +1,4 @@
-import {
-  reviewMarks,
-  rowPosition,
-  type CompareSession,
-  type Readings,
-} from '../../features/scan/compare';
+import { reviewMarks, type CompareSession, type Readings } from '../../features/scan/compare';
 import type { PhotoList } from '../../features/scan/stitch/photos';
 import type { StitchPieces } from '../../features/scan/stitch/draft';
 import { previewPhoto, type PreparedPhoto } from '../../features/scan/stitch/read-page';
@@ -16,7 +11,30 @@ import { readingsOf } from '../../features/scan/results';
 import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
 import { sentImages, type ScanLimits } from '../../features/scan/run';
 import type { ReviewState } from '../../features/scan/review';
-import type { ReviewPictures } from './ReviewView';
+import type { ItemPosition, StripPlacement } from '@balance/core';
+import type { PeekPicture } from '../../features/receipt-pictures/peek';
+import type { PeekTarget } from '../receipt-pictures/LinePeek';
+import type { SavePictures } from '../../features/scan/save';
+import type { useScanSession } from '../../features/scan/session';
+
+/** The scan session as the screen holds it (features/scan/session.ts). */
+export type ScanFlowState = ReturnType<typeof useScanSession>;
+
+/** The pictures of the receipt in memory while the scan is open (02 Architecture 13.5). */
+export interface ReviewPictures {
+  /** By photo index of the list: the processed picture the reader read, for the peek. */
+  strips: readonly (PeekPicture | null)[];
+  /** What the viewer shows, or null when there is nothing to show. */
+  viewer: {
+    photos: readonly ViewerPhoto[];
+    placements: readonly StripPlacement[] | null;
+    kind: 'device' | 'server';
+  } | null;
+  /** The processed strips and their places, for "Keep the photos with the expense". Null: none. */
+  save: SavePictures | null;
+  /** The original photos in memory, in list order. */
+  originals: readonly Blob[];
+}
 
 /*
  * What the scan screen draws from a session: the pictures of the review, the viewer, and which
@@ -75,7 +93,6 @@ interface PicturesInput {
   readings: Readings;
   prepared: ReadonlyMap<Blob, PreparedPhoto>;
   limits: ScanLimits | null;
-  session: CompareSession | null;
 }
 
 /**
@@ -88,7 +105,6 @@ export function reviewPicturesOf({
   readings,
   prepared,
   limits,
-  session,
 }: PicturesInput): ReviewPictures | null {
   if (review === null || !review.scanned || files.length === 0) return null;
   const device = readingsOf(readings, files).device;
@@ -110,14 +126,6 @@ export function reviewPicturesOf({
         ? { strips, placements: places.placements, totalsEnd: places.totalsEnd }
         : null,
     originals: files,
-    ...(session === null
-      ? {}
-      : {
-          rowPosition: (rowId: string) => {
-            const row = session.result.rows.find((r) => r.id === rowId);
-            return row === undefined ? null : rowPosition(session, row);
-          },
-        }),
   };
 }
 
@@ -155,4 +163,20 @@ export function cameraPathOf(
 /** Most photos of one receipt on a path. */
 export function maxPhotosOn(path: 'device' | 'server' | 'hand', serverMax: number): number {
   return path === 'server' ? serverMax : SCAN_MAX_PHOTOS;
+}
+
+/** The peek of a line: its box on the processed picture the reader read, or null. */
+export function peekOf(
+  strips: readonly (PeekPicture | null)[] | undefined,
+  position: ItemPosition | null | undefined,
+): PeekTarget | null {
+  if (position === null || position === undefined) return null;
+  const picture = strips?.[position.page] ?? null;
+  if (picture === null) return null;
+  return {
+    picture,
+    index: position.page,
+    box: position.box,
+    ...(position.coupon === undefined ? {} : { coupon: position.coupon }),
+  };
 }
