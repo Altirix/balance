@@ -290,6 +290,8 @@ async function reopenScan(page: Page): Promise<void> {
 async function search(page: Page, text: string): Promise<void> {
   await tab(page, 'Expenses');
   await page.getByRole('searchbox', { name: 'Search expenses' }).fill(text);
+  // The list follows the field a moment after the last key; until then it is busy.
+  await page.locator('main section[aria-busy="false"]').first().waitFor();
 }
 
 /** The detail of one expense, from the Expenses tab. */
