@@ -1,8 +1,9 @@
-import { IsoDate, MAX_IMPORT_ROW_ERRORS, MAX_MEMBERS_PER_GROUP } from '@balance/schema';
+import { IsoDate, MAX_MEMBERS_PER_GROUP } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../../money/currency';
-import { CSV_LIMITS, decodeUtf8, parseCsv, type CsvLimits, type CsvRecord } from '../csv';
+import { CSV_LIMITS, parseCsv, type CsvLimits, type CsvRecord } from '../csv';
 import { parseDecimalMinor } from '../decimal';
 import { issue, type FileIssueCode, type ImportIssue, type RowIssueCode } from '../issues';
+import { decodeInput, isBlank, readCsvFile, readRows, rowError } from '../records';
 import type { SplitwiseMember } from '../splitwise';
 
 /**
@@ -146,20 +147,6 @@ export function readSettleUpHeader(cells: readonly string[]): SettleUpHeader {
   }
   if (!SETTLEUP_REQUIRED_COLUMNS.every((c) => columns[c] !== undefined)) return { ok: false };
   return { ok: true, columns, ignored };
-}
-
-class RowStop extends Error {
-  constructor(readonly issue: ImportIssue<RowIssueCode>) {
-    super(issue.message);
-  }
-}
-
-function rowError(code: RowIssueCode, message: string, line: number, column: number | null): never {
-  throw new RowStop(issue(code, message, line, column));
-}
-
-function isBlank(record: CsvRecord): boolean {
-  return record.cells.every((c) => c.trim() === '');
 }
 
 const AMOUNT_MESSAGES: Record<
@@ -345,24 +332,12 @@ function readRow(r: Reader, members: Members): SettleUpRow {
   };
 }
 
-function decode(
-  input: string | Uint8Array,
-  limits: CsvLimits,
-): string | ImportIssue<FileIssueCode> {
-  if (typeof input === 'string') return input;
-  if (input.length > limits.maxBytes) {
-    return issue('FILE_TOO_LARGE', 'The file is larger than the import limit');
-  }
-  const decoded = decodeUtf8(input, limits.maxBytes);
-  return decoded ?? issue('FILE_NOT_UTF8', 'The file is not valid UTF-8 text');
-}
-
 /** First non-blank record of a CSV text, or null when the CSV layer stops or the file is empty. */
 export function firstRecord(
   input: string | Uint8Array,
   limits: CsvLimits = CSV_LIMITS,
 ): CsvRecord | null {
-  const text = decode(input, limits);
+  const text = decodeInput(input, limits);
   if (typeof text !== 'string') return null;
   const csv = parseCsv(text, limits);
   if (!csv.ok) return null;
@@ -385,16 +360,9 @@ export function parseSettleUpCsv(
   input: string | Uint8Array,
   limits: CsvLimits = CSV_LIMITS,
 ): SettleUpParseResult {
-  const text = decode(input, limits);
-  if (typeof text !== 'string') return { ok: false, error: text };
-  const csv = parseCsv(text, limits);
+  const csv = readCsvFile(input, limits);
   if (!csv.ok) return csv;
-
-  const records = csv.records.filter((r) => !isBlank(r));
-  const header = records[0];
-  if (header === undefined) {
-    return { ok: false, error: issue('FILE_EMPTY', 'The file has no header row') };
-  }
+  const { header } = csv;
   const read = readSettleUpHeader(header.cells);
   if (!read.ok) {
     return {
@@ -411,45 +379,24 @@ export function parseSettleUpCsv(
   const rows: SettleUpRow[] = [];
   const rowErrors: ImportIssue<RowIssueCode>[] = [];
   const lastRequired = Math.max(...SETTLEUP_REQUIRED_COLUMNS.map((c) => columns[c] as number));
-  for (const record of records.slice(1)) {
-    try {
-      const width = record.cells.length;
-      if (width > header.cells.length || width < lastRequired) {
-        rowError(
-          'COLUMN_COUNT',
-          'The row has a different number of columns than the header',
-          record.line,
-          null,
-        );
-      }
-      rows.push(readRow({ columns, record }, members));
-      if (members.list.length > MAX_MEMBERS_PER_GROUP) {
-        return {
-          ok: false,
-          error: issue(
-            'TOO_MANY_MEMBERS',
-            'The file has more people than a group can have',
-            record.line,
-          ),
-        };
-      }
-    } catch (error) {
-      if (!(error instanceof RowStop)) throw error;
-      rowErrors.push(error.issue);
-      if (rowErrors.length > MAX_IMPORT_ROW_ERRORS) {
-        return {
-          ok: false,
-          error: issue(
-            'TOO_MANY_ROW_ERRORS',
-            'The file has too many rows with problems',
-            record.line,
-          ),
-        };
-      }
+  const failure = readRows(csv.body, rowErrors, (record) => {
+    const width = record.cells.length;
+    if (width > header.cells.length || width < lastRequired) {
+      rowError(
+        'COLUMN_COUNT',
+        'The row has a different number of columns than the header',
+        record.line,
+        null,
+      );
     }
-  }
-  return {
-    ok: true,
-    file: { members: members.list, rows, rowErrors, columns, ignoredColumns: ignored },
-  };
+    rows.push(readRow({ columns, record }, members));
+    if (members.list.length <= MAX_MEMBERS_PER_GROUP) return null;
+    return issue('TOO_MANY_MEMBERS', 'The file has more people than a group can have', record.line);
+  });
+  return (
+    failure ?? {
+      ok: true,
+      file: { members: members.list, rows, rowErrors, columns, ignoredColumns: ignored },
+    }
+  );
 }

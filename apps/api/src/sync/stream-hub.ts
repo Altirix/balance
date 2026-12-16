@@ -138,6 +138,26 @@ interface SeenCredentials {
   grantMark: string | null;
 }
 
+/** What a check reads of a group row. */
+interface StreamGroupRow {
+  headSeq: number;
+  tokenHash: Uint8Array;
+  pinHash: string | null;
+  grantMark: string | null;
+}
+
+/** A stream stays open while its token, and for a PIN group its grant, still open the group. */
+function streamAllowed(
+  sub: Subscriber,
+  row: StreamGroupRow | undefined,
+  grants: readonly Uint8Array[],
+): boolean {
+  if (row === undefined || !tokenHashesEqual(row.tokenHash, sub.tokenHash)) return false;
+  if (row.pinHash === null) return true;
+  const g = sub.grantHash;
+  return g !== null && grants.some((x) => tokenHashesEqual(x, g));
+}
+
 interface GroupEntry {
   subs: Set<Subscriber>;
   /** Streams of the group for each IP key (S7). */
@@ -236,36 +256,41 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
     }
   }
 
+  /** The live group row for its streams, or undefined when the group is gone or deleted. */
+  async function readStreamGroup(groupId: string): Promise<StreamGroupRow | undefined> {
+    const [found] = await db
+      .select({
+        headSeq: groups.headSeq,
+        tokenHash: groups.tokenHash,
+        pinHash: groups.pinHash,
+        deletedAt: groups.deletedAt,
+        grantMark: grantMark(),
+      })
+      .from(groups)
+      .where(eq(groups.id, groupId))
+      .limit(1);
+    // A group marked deleted (D27, O3) is gone for its streams: they close at once.
+    return found === undefined || found.deletedAt !== null ? undefined : found;
+  }
+
+  /** The grants the streams of a PIN group showed that are still stored. */
+  async function liveGrants(groupId: string, entry: GroupEntry): Promise<Uint8Array[]> {
+    const shown = [...entry.subs].flatMap((s) => (s.grantHash === null ? [] : [s.grantHash]));
+    if (shown.length === 0) return [];
+    const found = await db
+      .select({ grantHash: pinGrants.grantHash })
+      .from(pinGrants)
+      .where(and(eq(pinGrants.groupId, groupId), inArray(pinGrants.grantHash, shown)));
+    return found.map((g) => g.grantHash);
+  }
+
   /** Reads the group row and the grants its streams showed. Closes what fails; sends new heads. */
   async function check(groupId: string, entry: GroupEntry): Promise<void> {
-    let row:
-      | { headSeq: number; tokenHash: Uint8Array; pinHash: string | null; grantMark: string | null }
-      | undefined;
+    let row: StreamGroupRow | undefined;
     let grants: Uint8Array[] = [];
     try {
-      const [found] = await db
-        .select({
-          headSeq: groups.headSeq,
-          tokenHash: groups.tokenHash,
-          pinHash: groups.pinHash,
-          deletedAt: groups.deletedAt,
-          grantMark: grantMark(),
-        })
-        .from(groups)
-        .where(eq(groups.id, groupId))
-        .limit(1);
-      // A group marked deleted (D27, O3) is gone for its streams: they close at once.
-      row = found === undefined || found.deletedAt !== null ? undefined : found;
-      if (row !== undefined && row.pinHash !== null) {
-        const shown = [...entry.subs].flatMap((s) => (s.grantHash === null ? [] : [s.grantHash]));
-        if (shown.length > 0) {
-          const found = await db
-            .select({ grantHash: pinGrants.grantHash })
-            .from(pinGrants)
-            .where(and(eq(pinGrants.groupId, groupId), inArray(pinGrants.grantHash, shown)));
-          grants = found.map((g) => g.grantHash);
-        }
-      }
+      row = await readStreamGroup(groupId);
+      if (row !== undefined && row.pinHash !== null) grants = await liveGrants(groupId, entry);
     } catch (err) {
       // Fail closed: a stream that cannot be checked is closed. The device pulls and reconnects.
       fail(err);
@@ -273,18 +298,11 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
       return;
     }
     for (const sub of [...entry.subs]) {
-      if (row === undefined || !tokenHashesEqual(row.tokenHash, sub.tokenHash)) {
+      if (!streamAllowed(sub, row, grants)) {
         remove(sub);
         continue;
       }
-      if (row.pinHash !== null) {
-        const g = sub.grantHash;
-        if (g === null || !grants.some((x) => tokenHashesEqual(x, g))) {
-          remove(sub);
-          continue;
-        }
-      }
-      if (row.headSeq > sub.sent) {
+      if (row !== undefined && row.headSeq > sub.sent) {
         sub.sent = row.headSeq;
         send(sub, head(row.headSeq));
       }

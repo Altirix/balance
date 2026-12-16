@@ -379,26 +379,14 @@ function taxPlan(inputs: ItemSplitInputs): TaxPlan {
 }
 
 /**
- * Section 3 steps 1 to 3 without the save rules. Throws SplitError on malformed input.
- * Unassigned lines go to one extra allocation key, so parts always sum to the receipt.
- * A negative price is a discount line: it lowers the subtotal of its assignees.
- * Proportional lines use max(0, s(m)) as weights, so a member whose subtotal is below 0 (an
- * assignment issue) gets none of them; the save rules refuse that state.
- * Tax groups (section 3.11): the tax of a line with a code follows its assignees like its price.
- * The untyped tax is spread over the subtotals of the lines with no code, or over all subtotals
- * when those lines carry no value. Without tax groups this is exactly the rule before them.
+ * Checks each line's assignees and weights. Every assignee gets a subtotal of 0 to start;
+ * `withItems` holds the members with a weight above 0 on some line (they share an equal fee).
  */
-function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null): Breakdown {
-  assertReceiptSize(inputs);
-  const { items, discount, tax, tax_included: taxIncluded, tip } = inputs;
-  const service = inputs.service ?? 0;
-  assertReceiptAmount(discount, 'discount');
-  assertReceiptAmount(tax, 'tax');
-  assertReceiptAmount(service, 'service charge');
-  assertReceiptAmount(tip, 'tip');
-
+function checkAssignees(
+  items: ItemSplitInputs['items'],
+  context: ResolvedSplitContext | null,
+): { subtotals: Map<string, number>; withItems: Set<string> } {
   const subtotals = new Map<string, number>();
-  // Members with an item weight above 0 on a line that has a member: they share an equal fee.
   const withItems = new Set<string>();
   for (const item of items) {
     assertMinorAmount(item.price, `price of ${item.item_id}`);
@@ -418,13 +406,45 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
       if (w > 0) withItems.add(a.member_id);
     }
   }
+  return { subtotals, withItems };
+}
+
+/** The member who pays the whole service charge must be in the group and gets a share line. */
+function addServicePayer(
+  rule: ReturnType<typeof serviceSplitOf>,
+  service: number,
+  context: ResolvedSplitContext | null,
+  subtotals: Map<string, number>,
+): void {
+  if (rule.mode !== 'member') return;
+  if (context !== null) assertMembers([rule.member_id], context, 'service payer');
+  if (service > 0 && !subtotals.has(rule.member_id)) subtotals.set(rule.member_id, 0);
+}
+
+/**
+ * Section 3 steps 1 to 3 without the save rules. Throws SplitError on malformed input.
+ * Unassigned lines go to one extra allocation key, so parts always sum to the receipt.
+ * A negative price is a discount line: it lowers the subtotal of its assignees.
+ * Proportional lines use max(0, s(m)) as weights, so a member whose subtotal is below 0 (an
+ * assignment issue) gets none of them; the save rules refuse that state.
+ * Tax groups (section 3.11): the tax of a line with a code follows its assignees like its price.
+ * The untyped tax is spread over the subtotals of the lines with no code, or over all subtotals
+ * when those lines carry no value. Without tax groups this is exactly the rule before them.
+ */
+function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null): Breakdown {
+  assertReceiptSize(inputs);
+  const { items, discount, tax, tax_included: taxIncluded, tip } = inputs;
+  const service = inputs.service ?? 0;
+  assertReceiptAmount(discount, 'discount');
+  assertReceiptAmount(tax, 'tax');
+  assertReceiptAmount(service, 'service charge');
+  assertReceiptAmount(tip, 'tip');
+
+  const { subtotals, withItems } = checkAssignees(items, context);
   // I26: the member who pays the whole service charge is a group member and gets a share line,
   // with or without items. A service of 0 adds no line, as for the other rules.
   const rule = serviceSplitOf(inputs);
-  if (rule.mode === 'member') {
-    if (context !== null) assertMembers([rule.member_id], context, 'service payer');
-    if (service > 0 && !subtotals.has(rule.member_id)) subtotals.set(rule.member_id, 0);
-  }
+  addServicePayer(rule, service, context, subtotals);
   // Positive and negative lines each stay in range, so every partial sum is a safe integer.
   assertSumInRange(exactSum(items.map((i) => Math.max(i.price, 0))), 'item prices');
   assertSumInRange(exactSum(items.map((i) => Math.min(i.price, 0))), 'discount lines');
@@ -510,13 +530,7 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
     receipt.service - carried(feeParts),
     receipt.tip - carried(tipParts),
   );
-  let negativeMember: MemberId | null = null;
-  for (const m of members) {
-    if (m.items < 0 || m.total < 0) {
-      negativeMember = m.member_id;
-      break;
-    }
-  }
+  const negativeMember = members.find((m) => m.items < 0 || m.total < 0)?.member_id ?? null;
   return {
     members,
     memberTax,

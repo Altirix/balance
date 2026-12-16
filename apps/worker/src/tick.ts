@@ -4,6 +4,7 @@ import {
   RecurrenceError,
   type CatchUpResult,
   type RateTable,
+  type ProjectionState,
   type RecurrenceErrorCode,
 } from '@balance/core';
 import type { ClientEvent, PushErrorCode } from '@balance/schema';
@@ -209,6 +210,38 @@ interface AppendRuns {
   failure: RunFailure | null;
 }
 
+/** The failure of a push that a group or instance cap refused, or null for another error. */
+function capFailure(err: unknown, first: Run): RunFailure | null {
+  if (err instanceof QuotaExceededError) return { code: 'QUOTA_EXCEEDED', ...at(first) };
+  if (err instanceof InstanceFullError) return { code: 'INSTANCE_FULL', ...at(first) };
+  return null;
+}
+
+/**
+ * Sorts the runs of a rejected push: runs already posted are dropped, and at the first run with
+ * another refusal the bill stops. `next` holds the runs to try again.
+ */
+function sortRejected(
+  pending: readonly Run[],
+  err: EventsRejectedError,
+): { next: Run[]; skipped: number; failure: RunFailure | null } {
+  const byId = new Map(err.results.map((r) => [r.id, r]));
+  const next: Run[] = [];
+  let skipped = 0;
+  for (const run of pending) {
+    const r = byId.get(run.event.id);
+    if (r !== undefined && alreadyPosted(r)) {
+      skipped += 1;
+      continue;
+    }
+    if (r !== undefined && r.status === 'invalid') {
+      return { next, skipped, failure: { code: r.code ?? 'INVARIANT_VIOLATION', date: run.date } };
+    }
+    next.push(run);
+  }
+  return { next, skipped, failure: null };
+}
+
 /**
  * Appends runs through the API append path in a savepoint, with system authorship allowed.
  * A rejection names each refused event: runs already posted are dropped, and at the first run
@@ -246,42 +279,17 @@ async function appendRuns(
       return { appended, posted, skipped, failure };
     } catch (err) {
       const first = pending[0] as Run;
-      if (err instanceof QuotaExceededError) {
-        return {
-          appended: null,
-          posted: 0,
-          skipped,
-          failure: { code: 'QUOTA_EXCEEDED', ...at(first) },
-        };
-      }
-      if (err instanceof InstanceFullError) {
-        return {
-          appended: null,
-          posted: 0,
-          skipped,
-          failure: { code: 'INSTANCE_FULL', ...at(first) },
-        };
-      }
+      const cap = capFailure(err, first);
+      if (cap !== null) return { appended: null, posted: 0, skipped, failure: cap };
       if (!(err instanceof EventsRejectedError)) throw err;
-      const byId = new Map(err.results.map((r) => [r.id, r]));
-      const next: Run[] = [];
-      for (const run of pending) {
-        const r = byId.get(run.event.id);
-        if (r !== undefined && alreadyPosted(r)) {
-          skipped += 1;
-          continue;
-        }
-        if (r !== undefined && r.status === 'invalid') {
-          failure = { code: r.code ?? 'INVARIANT_VIOLATION', date: run.date };
-          break;
-        }
-        next.push(run);
-      }
-      if (next.length === pending.length) {
+      const sorted = sortRejected(pending, err);
+      skipped += sorted.skipped;
+      failure = sorted.failure ?? failure;
+      if (sorted.next.length === pending.length) {
         // Nothing named a run: stop the bill here rather than loop.
         return { appended: null, posted: 0, skipped, failure: { code: 'INTERNAL', ...at(first) } };
       }
-      pending = next;
+      pending = sorted.next;
     }
   }
   return { appended: null, posted: 0, skipped, failure };
@@ -289,6 +297,108 @@ async function appendRuns(
 
 function at(run: Run): { date: string } {
   return { date: run.date };
+}
+
+/** A chunk that posted nothing and has nothing more. */
+const EMPTY_DONE = {
+  kind: 'done',
+  posted: 0,
+  skipped: 0,
+  more: false,
+  failure: null,
+  wait: null,
+  appended: null,
+} as const;
+
+type BillRecord = NonNullable<ProjectionState['recurring'][string]>;
+
+/** The due runs of a bill, or the failure of a rule that cannot be read. */
+function listDue(
+  record: BillRecord,
+  nextDue: string,
+  lastPosted: string | null,
+  now: Date,
+  timeZone: string,
+  limit: number,
+): CatchUpResult | { failure: RunFailure } {
+  try {
+    return dueOccurrences({
+      rule: record.data,
+      status: { paused: record.paused, resumeFrom: record.resumeFrom },
+      lastPosted,
+      nextDue,
+      now,
+      timeZone,
+      limit,
+    });
+  } catch (err) {
+    if (!(err instanceof RecurrenceError)) throw err;
+    return { failure: { code: err.code, date: nextDue } };
+  }
+}
+
+/** The stored rates for the run dates of a bill in a foreign currency, else null. */
+async function rateTableFor(
+  tx: Transaction,
+  currency: string,
+  baseCurrency: string,
+  dates: readonly string[],
+): Promise<RateTable | null> {
+  const first = dates[0];
+  const last = dates.at(-1);
+  if (currency === baseCurrency || first === undefined || last === undefined) return null;
+  return readRateTable(tx, [currency, baseCurrency], first, last);
+}
+
+/**
+ * Builds the event of each due run, in date order. It stops at the first run that waits for a
+ * final rate, or whose expense cannot be built: later runs wait too, so runs post in date order.
+ */
+function buildRuns(
+  state: ProjectionState,
+  groupId: string,
+  record: BillRecord,
+  dates: readonly string[],
+  table: RateTable | null,
+  baseCurrency: string,
+): { runs: Run[]; failure: RunFailure | null; wait: RunWait | null } {
+  const runs: Run[] = [];
+  for (const date of dates) {
+    try {
+      const locked =
+        table === null ? null : lockRunRate(table, date, record.data.currency, baseCurrency);
+      if (locked?.kind === 'wait')
+        return { runs, failure: null, wait: { code: locked.code, date } };
+      const rate = locked === null ? null : locked.rate;
+      runs.push({ date, event: occurrenceEvent(state, groupId, record, date, rate) });
+    } catch (err) {
+      if (!(err instanceof RecurrenceError)) throw err;
+      return { runs, failure: { code: err.code, date }, wait: null };
+    }
+  }
+  return { runs, failure: null, wait: null };
+}
+
+/**
+ * The runs not posted yet. Already posted: the event ID is stored (same run, maybe with an older
+ * payload), or the bill and date already have an expense (I13).
+ */
+async function unpostedRuns(tx: Transaction, bill: DueBill, runs: readonly Run[]): Promise<Run[]> {
+  const stored = await storedEventIds(
+    tx,
+    runs.map((r) => r.event.id),
+  );
+  const taken = await takenOccurrences(
+    tx,
+    bill.groupId,
+    runs.map((r) => ({
+      billId: bill.billId,
+      occurrenceDate: r.date,
+      expenseId: r.event.entity_id,
+      eventId: r.event.id,
+    })),
+  );
+  return runs.filter((r) => !stored.has(r.event.id) && !taken.has(claimKey(bill.billId, r.date)));
 }
 
 /**
@@ -333,83 +443,18 @@ async function postChunk(
       return { kind: 'idle' };
     }
     const lastPosted = await lastPostedDate(tx, bill.groupId, bill.billId);
-    let due: CatchUpResult;
-    try {
-      due = dueOccurrences({
-        rule: record.data,
-        status: { paused: record.paused, resumeFrom: record.resumeFrom },
-        lastPosted,
-        nextDue: row.nextDue,
-        now,
-        timeZone,
-        limit,
-      });
-    } catch (err) {
-      if (!(err instanceof RecurrenceError)) throw err;
-      const failure = { code: err.code, date: row.nextDue };
-      return {
-        kind: 'done',
-        posted: 0,
-        skipped: 0,
-        more: false,
-        failure,
-        wait: null,
-        appended: null,
-      };
-    }
+    const due = listDue(record, row.nextDue, lastPosted, now, timeZone, limit);
+    if ('failure' in due) return { ...EMPTY_DONE, failure: due.failure };
 
     // A bill in another currency than the base currency posts a run only with the final
     // provider rate of its date (D11, D13). One read covers every run of the chunk.
     const baseCurrency = loaded.state.group?.data.base_currency as string;
-    const first = due.due[0];
-    const last = due.due.at(-1);
-    const table: RateTable | null =
-      record.data.currency !== baseCurrency && first !== undefined && last !== undefined
-        ? await readRateTable(tx, [record.data.currency, baseCurrency], first, last)
-        : null;
-
-    const runs: Run[] = [];
-    let failure: RunFailure | null = null;
-    let wait: RunWait | null = null;
-    for (const date of due.due) {
-      try {
-        let rate = null;
-        if (table !== null) {
-          const locked = lockRunRate(table, date, record.data.currency, baseCurrency);
-          if (locked.kind === 'wait') {
-            // Later runs wait too, so runs post in date order.
-            wait = { code: locked.code, date };
-            break;
-          }
-          rate = locked.rate;
-        }
-        runs.push({ date, event: occurrenceEvent(loaded.state, bill.groupId, record, date, rate) });
-      } catch (err) {
-        if (!(err instanceof RecurrenceError)) throw err;
-        failure = { code: err.code, date };
-        break;
-      }
-    }
-
-    // Already posted: the event ID is stored (same run, maybe with an older payload), or the
-    // bill and date already have an expense (I13).
-    const stored = await storedEventIds(
-      tx,
-      runs.map((r) => r.event.id),
-    );
-    const taken = await takenOccurrences(
-      tx,
-      bill.groupId,
-      runs.map((r) => ({
-        billId: bill.billId,
-        occurrenceDate: r.date,
-        expenseId: r.event.entity_id,
-        eventId: r.event.id,
-      })),
-    );
-    const fresh = runs.filter(
-      (r) => !stored.has(r.event.id) && !taken.has(claimKey(bill.billId, r.date)),
-    );
+    const table = await rateTableFor(tx, record.data.currency, baseCurrency, due.due);
+    const built = buildRuns(loaded.state, bill.groupId, record, due.due, table, baseCurrency);
+    const { runs } = built;
+    let failure = built.failure;
+    const wait = built.wait;
+    const fresh = await unpostedRuns(tx, bill, runs);
     let skipped = runs.length - fresh.length;
     let posted = 0;
     let appended: AppendOutcome | null = null;

@@ -17,32 +17,30 @@ function table(rows: string[][]): string {
   return rows.map((r) => r.map((cell, c) => cell.padEnd(widths[c] ?? 0)).join('  ')).join('\n');
 }
 
-async function run(): Promise<number> {
-  let values;
+const OPTIONS = {
+  dir: { type: 'string' },
+  url: { type: 'string' },
+  'static-only': { type: 'boolean', default: false },
+  paths: { type: 'string' },
+  src: { type: 'string' },
+  config: { type: 'string' },
+} as const;
+
+type Options = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; strict: true }>>['values'];
+
+/** Reads and checks the command line; a bad option is a `UsageError`. */
+async function readOptions(): Promise<Options> {
+  let values: Options;
   try {
-    ({ values } = parseArgs({
-      options: {
-        dir: { type: 'string' },
-        url: { type: 'string' },
-        'static-only': { type: 'boolean', default: false },
-        paths: { type: 'string' },
-        src: { type: 'string' },
-        config: { type: 'string' },
-      },
-      strict: true,
-    }));
+    ({ values } = parseArgs({ options: OPTIONS, strict: true }));
   } catch (e) {
     throw new UsageError((e as Error).message);
   }
   if (values.dir !== undefined && values.url !== undefined) {
     throw new UsageError('use either --dir or --url, not both');
   }
-  if (values.url !== undefined) {
-    try {
-      new URL(values.url);
-    } catch {
-      throw new UsageError(`invalid --url: ${values.url}`);
-    }
+  if (values.url !== undefined && !URL.canParse(values.url)) {
+    throw new UsageError(`invalid --url: ${values.url}`);
   }
   if (values.dir !== undefined) {
     const ok = await stat(resolve(values.dir)).then(
@@ -51,11 +49,54 @@ async function run(): Promise<number> {
     );
     if (!ok) throw new UsageError(`--dir is not a directory: ${values.dir}`);
   }
+  return values;
+}
 
+/** Prints the third-party URLs found in source; true when there are any. */
+async function staticScanFails(sources: string[], allowedOrigins: string[]): Promise<boolean> {
+  const findings = await staticScan(REPO_ROOT, sources, allowedOrigins);
+  if (findings.length === 0) return false;
+  console.error('Static scan: third-party URLs in source');
+  console.error(
+    table([['file', 'line', 'url'], ...findings.map((f) => [f.file, String(f.line), f.url])]),
+  );
+  return true;
+}
+
+/** Loads each page of the site in a browser and prints requests to other origins. */
+async function runtimeAuditFails(
+  values: Options,
+  paths: string[],
+  config: Awaited<ReturnType<typeof loadConfig>>,
+): Promise<boolean> {
+  let violations: Violation[];
+  const server = values.dir !== undefined ? await startStaticServer(values.dir) : null;
+  try {
+    violations = await runtimeAudit({
+      baseUrl: server?.url ?? values.url!,
+      paths,
+      allowedOrigins: config.allowedOrigins,
+      settleMs: config.settleMs,
+    });
+  } finally {
+    await server?.close();
+  }
+  if (violations.length === 0) return false;
+  console.error('Runtime audit: requests to other origins (blocked)');
+  console.error(
+    table([
+      ['page', 'request url', 'resource type'],
+      ...violations.map((v) => [v.page, v.url, v.resourceType]),
+    ]),
+  );
+  return true;
+}
+
+async function run(): Promise<number> {
+  const values = await readOptions();
   const config = await loadConfig(values.config ? resolve(values.config) : DEFAULT_CONFIG_PATH);
   const sources = values.src ? values.src.split(',') : config.sourceGlobs;
   const paths = values.paths ? values.paths.split(',') : config.defaultPaths;
-  const staticOnly = values['static-only'];
   const explicitTarget = values.dir !== undefined || values.url !== undefined;
 
   const hasSources = (await existingSources(REPO_ROOT, sources)).length > 0;
@@ -64,40 +105,9 @@ async function run(): Promise<number> {
     return 0;
   }
 
-  let failed = false;
-
-  const findings = await staticScan(REPO_ROOT, sources, config.allowedOrigins);
-  if (findings.length > 0) {
-    failed = true;
-    console.error('Static scan: third-party URLs in source');
-    console.error(
-      table([['file', 'line', 'url'], ...findings.map((f) => [f.file, String(f.line), f.url])]),
-    );
-  }
-
-  if (!staticOnly && explicitTarget) {
-    let violations: Violation[];
-    const server = values.dir !== undefined ? await startStaticServer(values.dir) : null;
-    try {
-      violations = await runtimeAudit({
-        baseUrl: server?.url ?? values.url!,
-        paths,
-        allowedOrigins: config.allowedOrigins,
-        settleMs: config.settleMs,
-      });
-    } finally {
-      await server?.close();
-    }
-    if (violations.length > 0) {
-      failed = true;
-      console.error('Runtime audit: requests to other origins (blocked)');
-      console.error(
-        table([
-          ['page', 'request url', 'resource type'],
-          ...violations.map((v) => [v.page, v.url, v.resourceType]),
-        ]),
-      );
-    }
+  let failed = await staticScanFails(sources, config.allowedOrigins);
+  if (!values['static-only'] && explicitTarget) {
+    failed = (await runtimeAuditFails(values, paths, config)) || failed;
   }
 
   if (!failed) console.log('request audit: clean');

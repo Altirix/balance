@@ -48,66 +48,77 @@ function sameSignOrZero(value: number, reference: number): boolean {
   return value === 0 || value > 0 === reference > 0;
 }
 
+type SplitInputs<M extends Split['method']> = Extract<Split, { method: M }>['inputs'];
+
+function percentViolations(inputs: SplitInputs<'percent'>): InvariantViolation[] {
+  const out: InvariantViolation[] = [];
+  for (const p of inputs.participants) {
+    const bp = p.basis_points;
+    if (!Number.isSafeInteger(bp) || bp < 0 || bp > PERCENT_SPLIT_TOTAL) {
+      out.push({ invariant: 'I15', message: `percent of ${p.member_id} is not 0 to 10000` });
+    }
+  }
+  if (out.length > 0) return out;
+  const sum = total(inputs.participants.map((p) => p.basis_points));
+  if (sum !== BigInt(PERCENT_SPLIT_TOTAL)) {
+    out.push({ invariant: 'I15', message: `percent inputs sum to ${sum}, not 10000` });
+  }
+  return out;
+}
+
+function weightViolations(inputs: SplitInputs<'weight'>): InvariantViolation[] {
+  const out: InvariantViolation[] = [];
+  for (const p of inputs.participants) {
+    if (!Number.isSafeInteger(p.thousandths) || p.thousandths < 0) {
+      out.push({
+        invariant: 'I15',
+        message: `weight of ${p.member_id} is not an integer 0 or more`,
+      });
+    }
+  }
+  if (out.length > 0) return out;
+  const sum = total(inputs.participants.map((p) => p.thousandths));
+  if (sum <= 0n) out.push({ invariant: 'I15', message: 'weights sum to 0' });
+  return out;
+}
+
+function exactViolations(inputs: SplitInputs<'exact'>, amount?: number): InvariantViolation[] {
+  const sum = total(inputs.participants.map((p) => p.amount));
+  if (amount === undefined || sum === BigInt(amount)) return [];
+  return [{ invariant: 'I04', message: `exact inputs sum to ${sum}, not ${amount}` }];
+}
+
+function itemViolations(inputs: SplitInputs<'item'>, amount?: number): InvariantViolation[] {
+  const out = receiptPositionViolations(inputs);
+  if (amount === undefined) return out;
+  const { items, discount, tax, tax_included, tip } = inputs;
+  const receipt =
+    total(items.map((i) => i.price)) - BigInt(discount) + BigInt(tax_included ? 0 : tax);
+  const sum = receipt + BigInt(inputs.service ?? 0) + BigInt(tip);
+  const expected = BigInt(Math.abs(amount));
+  if (sum !== expected) {
+    out.push({ invariant: 'I14', message: `receipt total ${sum} is not ${expected}` });
+  }
+  return out;
+}
+
 /**
  * Checks I15 (each percent 0 to 100% with sum 100%, each weight 0 or more with sum above 0)
  * and the exact-split sum (I04).
  */
 export function validateSplitInvariants(split: Split, amount?: number): InvariantViolation[] {
-  const out: InvariantViolation[] = [];
   switch (split.method) {
-    case 'percent': {
-      for (const p of split.inputs.participants) {
-        const bp = p.basis_points;
-        if (!Number.isSafeInteger(bp) || bp < 0 || bp > PERCENT_SPLIT_TOTAL) {
-          out.push({ invariant: 'I15', message: `percent of ${p.member_id} is not 0 to 10000` });
-        }
-      }
-      if (out.length > 0) break;
-      const sum = total(split.inputs.participants.map((p) => p.basis_points));
-      if (sum !== BigInt(PERCENT_SPLIT_TOTAL)) {
-        out.push({ invariant: 'I15', message: `percent inputs sum to ${sum}, not 10000` });
-      }
-      break;
-    }
-    case 'weight': {
-      for (const p of split.inputs.participants) {
-        if (!Number.isSafeInteger(p.thousandths) || p.thousandths < 0) {
-          out.push({
-            invariant: 'I15',
-            message: `weight of ${p.member_id} is not an integer 0 or more`,
-          });
-        }
-      }
-      if (out.length > 0) break;
-      const sum = total(split.inputs.participants.map((p) => p.thousandths));
-      if (sum <= 0n) out.push({ invariant: 'I15', message: 'weights sum to 0' });
-      break;
-    }
-    case 'exact': {
-      const sum = total(split.inputs.participants.map((p) => p.amount));
-      if (amount !== undefined && sum !== BigInt(amount)) {
-        out.push({ invariant: 'I04', message: `exact inputs sum to ${sum}, not ${amount}` });
-      }
-      break;
-    }
-    case 'item': {
-      out.push(...receiptPositionViolations(split.inputs));
-      if (amount !== undefined) {
-        const { items, discount, tax, tax_included, tip } = split.inputs;
-        const receipt =
-          total(items.map((i) => i.price)) - BigInt(discount) + BigInt(tax_included ? 0 : tax);
-        const sum = receipt + BigInt(split.inputs.service ?? 0) + BigInt(tip);
-        const expected = BigInt(Math.abs(amount));
-        if (sum !== expected) {
-          out.push({ invariant: 'I14', message: `receipt total ${sum} is not ${expected}` });
-        }
-      }
-      break;
-    }
+    case 'percent':
+      return percentViolations(split.inputs);
+    case 'weight':
+      return weightViolations(split.inputs);
+    case 'exact':
+      return exactViolations(split.inputs, amount);
+    case 'item':
+      return itemViolations(split.inputs, amount);
     case 'equal':
-      break;
+      return [];
   }
-  return out;
 }
 
 /**

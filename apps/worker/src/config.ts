@@ -148,73 +148,61 @@ function isProviderUrl(raw: string, allowHttp: boolean): boolean {
   }
 }
 
-/** Reads and validates the worker configuration. Throws WorkerConfigError listing every problem. */
-export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
-  const issues: string[] = [];
-  const get = (key: string): string | undefined => {
-    const v = env[key]?.trim();
-    return v === undefined || v === '' ? undefined : v;
-  };
+type Get = (key: string) => string | undefined;
 
+/** An integer key from `min` to `max`, with a default. Undefined (and an issue) when it is not. */
+function readInt(
+  get: Get,
+  issues: string[],
+  key: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number | undefined {
+  const n = parseInteger(get(key) ?? String(fallback), min, max);
+  if (n === undefined) issues.push(`${key} must be an integer from ${min} to ${max}`);
+  return n;
+}
+
+/** A true or false key with a default. Anything but `false` is on; a wrong value adds an issue. */
+function readSwitch(get: Get, issues: string[], key: string, fallback: 'true' | 'false'): boolean {
+  const raw = (get(key) ?? fallback).toLowerCase();
+  if (raw !== 'true' && raw !== 'false') issues.push(`${key} must be true or false`);
+  return raw !== 'false';
+}
+
+function readDatabaseUrl(get: Get, issues: string[]): string | undefined {
   const databaseUrl = get('DATABASE_URL');
-  if (databaseUrl === undefined) issues.push('DATABASE_URL is required');
-  else if (!isPostgresUrl(databaseUrl)) {
+  if (databaseUrl === undefined) {
+    issues.push('DATABASE_URL is required');
+    return undefined;
+  }
+  if (!isPostgresUrl(databaseUrl)) {
     issues.push('DATABASE_URL must be a postgres:// or postgresql:// URL');
   }
+  return databaseUrl;
+}
 
-  const logLevelRaw = get('LOG_LEVEL') ?? 'info';
-  const logLevel = LOG_LEVELS.find((l) => l === logLevelRaw);
-  if (logLevel === undefined) issues.push(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(', ')}`);
-
-  const tickSeconds = parseInteger(
-    get('WORKER_TICK_SECONDS') ?? String(DEFAULT_TICK_SECONDS),
-    MIN_TICK_SECONDS,
-    MAX_TICK_SECONDS,
-  );
-  if (tickSeconds === undefined) {
+/** Outside development, refuses the placeholder password of the example file. */
+function checkPlaceholder(issues: string[], databaseUrl: string | undefined): void {
+  const password = databaseUrl === undefined ? null : urlPassword(databaseUrl);
+  if (password !== null && password.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
     issues.push(
-      `WORKER_TICK_SECONDS must be an integer from ${MIN_TICK_SECONDS} to ${MAX_TICK_SECONDS}`,
+      'DATABASE_URL still holds a placeholder password from the example file. Set a real one, ' +
+        'or set WORKER_ENV=development for local work',
     );
   }
+}
 
-  const batchSize = parseInteger(
-    get('WORKER_BATCH_SIZE') ?? String(DEFAULT_BATCH_SIZE),
-    1,
-    MAX_BATCH_SIZE,
-  );
-  if (batchSize === undefined) {
-    issues.push(`WORKER_BATCH_SIZE must be an integer from 1 to ${MAX_BATCH_SIZE}`);
-  }
-
-  const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
-  const healthFile = get('WORKER_HEALTH_FILE') ?? null;
-
-  const envRaw = (get('WORKER_ENV') ?? 'production').toLowerCase();
-  const workerEnv = WORKER_ENVS.find((e) => e === envRaw);
-  if (workerEnv === undefined) issues.push(`WORKER_ENV must be one of: ${WORKER_ENVS.join(', ')}`);
-  if (workerEnv !== 'development' && databaseUrl !== undefined) {
-    const password = urlPassword(databaseUrl);
-    if (password !== null && password.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
-      issues.push(
-        'DATABASE_URL still holds a placeholder password from the example file. Set a real one, ' +
-          'or set WORKER_ENV=development for local work',
-      );
-    }
-  }
-
-  const ratesEnabledRaw = (get('RATES_ENABLED') ?? 'true').toLowerCase();
-  if (ratesEnabledRaw !== 'true' && ratesEnabledRaw !== 'false') {
-    issues.push('RATES_ENABLED must be true or false');
-  }
-  const ratesEnabled = ratesEnabledRaw !== 'false';
-
+/** The rate provider settings. */
+function readRates(get: Get, issues: string[], development: boolean) {
+  const ratesEnabled = readSwitch(get, issues, 'RATES_ENABLED', 'true');
   const ratesProviderUrl = get('RATES_PROVIDER_URL') ?? DEFAULT_RATES_PROVIDER_URL;
-  if (!isProviderUrl(ratesProviderUrl, workerEnv === 'development')) {
+  if (!isProviderUrl(ratesProviderUrl, development)) {
     issues.push('RATES_PROVIDER_URL must be an https:// URL without credentials or query');
   } else if (/\/v1\/*$/.test(new URL(ratesProviderUrl).pathname)) {
     issues.push('RATES_PROVIDER_URL ends in /v1, which this worker no longer speaks: use /v2');
   }
-
   const ratesReferenceProvider =
     get('RATES_REFERENCE_PROVIDER') ?? DEFAULT_RATES_REFERENCE_PROVIDER;
   if (!PROVIDER_KEY_PATTERN.test(ratesReferenceProvider)) {
@@ -225,76 +213,118 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     issues.push('RATES_FALLBACK must be none or blend');
   }
   const ratesFallback: RatesFallback = ratesFallbackRaw === 'blend' ? 'blend' : 'none';
-
-  const ratesBackfillDays = parseInteger(
-    get('RATES_BACKFILL_DAYS') ?? String(DEFAULT_RATES_BACKFILL_DAYS),
+  const ratesBackfillDays = readInt(
+    get,
+    issues,
+    'RATES_BACKFILL_DAYS',
+    DEFAULT_RATES_BACKFILL_DAYS,
     1,
     MAX_RATES_BACKFILL_DAYS,
   );
-  if (ratesBackfillDays === undefined) {
-    issues.push(`RATES_BACKFILL_DAYS must be an integer from 1 to ${MAX_RATES_BACKFILL_DAYS}`);
-  }
-
   const publishMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(
     get('RATES_PUBLISH_UTC') ?? DEFAULT_RATES_PUBLISH_UTC,
   );
   if (publishMatch === null) issues.push('RATES_PUBLISH_UTC must be a time HH:MM in UTC');
+  return {
+    ratesEnabled,
+    ratesProviderUrl,
+    ratesReferenceProvider,
+    ratesFallback,
+    ratesBackfillDays,
+    publishMatch,
+  };
+}
 
-  const gcRaw = (get('ATTACHMENT_GC_ENABLED') ?? 'true').toLowerCase();
-  if (gcRaw !== 'true' && gcRaw !== 'false') {
-    issues.push('ATTACHMENT_GC_ENABLED must be true or false');
+/** The attachment clean up settings, or null when any of them is wrong. */
+function readAttachmentGc(
+  get: Get,
+  issues: string[],
+  objectStorage: ObjectStorageConfig,
+): AttachmentGcConfig | null {
+  const graceSeconds = readInt(
+    get,
+    issues,
+    'ATTACHMENT_GC_GRACE_SECONDS',
+    DEFAULT_ATTACHMENT_GRACE_SECONDS,
+    MIN_ATTACHMENT_GRACE_SECONDS,
+    MAX_ATTACHMENT_GRACE_SECONDS,
+  );
+  const batchSize = readInt(
+    get,
+    issues,
+    'ATTACHMENT_GC_BATCH_SIZE',
+    DEFAULT_ATTACHMENT_GC_BATCH,
+    1,
+    MAX_ATTACHMENT_GC_BATCH,
+  );
+  const maxBatches = readInt(
+    get,
+    issues,
+    'ATTACHMENT_GC_MAX_BATCHES',
+    DEFAULT_ATTACHMENT_GC_MAX_BATCHES,
+    1,
+    MAX_ATTACHMENT_GC_MAX_BATCHES,
+  );
+  if (graceSeconds === undefined || batchSize === undefined || maxBatches === undefined) {
+    return null;
   }
-  const retentionRaw = (get('GROUP_RETENTION_ENABLED') ?? 'true').toLowerCase();
-  if (retentionRaw !== 'true' && retentionRaw !== 'false') {
-    issues.push('GROUP_RETENTION_ENABLED must be true or false');
-  }
+  return { objectStorage, graceSeconds, batchSize, maxBatches };
+}
+
+/** Reads and validates the worker configuration. Throws WorkerConfigError listing every problem. */
+export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
+  const issues: string[] = [];
+  const get = (key: string): string | undefined => {
+    const v = env[key]?.trim();
+    return v === undefined || v === '' ? undefined : v;
+  };
+
+  const databaseUrl = readDatabaseUrl(get, issues);
+  const logLevelRaw = get('LOG_LEVEL') ?? 'info';
+  const logLevel = LOG_LEVELS.find((l) => l === logLevelRaw);
+  if (logLevel === undefined) issues.push(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(', ')}`);
+  const tickSeconds = readInt(
+    get,
+    issues,
+    'WORKER_TICK_SECONDS',
+    DEFAULT_TICK_SECONDS,
+    MIN_TICK_SECONDS,
+    MAX_TICK_SECONDS,
+  );
+  const batchSize = readInt(
+    get,
+    issues,
+    'WORKER_BATCH_SIZE',
+    DEFAULT_BATCH_SIZE,
+    1,
+    MAX_BATCH_SIZE,
+  );
+  const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
+  const healthFile = get('WORKER_HEALTH_FILE') ?? null;
+
+  const envRaw = (get('WORKER_ENV') ?? 'production').toLowerCase();
+  const workerEnv = WORKER_ENVS.find((e) => e === envRaw);
+  if (workerEnv === undefined) issues.push(`WORKER_ENV must be one of: ${WORKER_ENVS.join(', ')}`);
+  const development = workerEnv === 'development';
+  if (!development) checkPlaceholder(issues, databaseUrl);
+
+  const rates = readRates(get, issues, development);
+  const gcOn = readSwitch(get, issues, 'ATTACHMENT_GC_ENABLED', 'true');
+  const retentionOn = readSwitch(get, issues, 'GROUP_RETENTION_ENABLED', 'true');
   // The same keys and rules as the API, including the refusal of the placeholder secret. Read
   // once, for the clean up and for the purge of deleted groups.
   let objectStorage: ObjectStorageConfig | null = null;
-  if (gcRaw !== 'false' || retentionRaw !== 'false') {
+  if (gcOn || retentionOn) {
     const storageIssues: string[] = [];
-    objectStorage = parseObjectStorageConfig(get, workerEnv === 'development', storageIssues);
+    objectStorage = parseObjectStorageConfig(get, development, storageIssues);
     issues.push(...storageIssues.map((i) => i.replaceAll('API_ENV', 'WORKER_ENV')));
   }
   const demoGroup = parseDemoGroup(get, issues);
-  const retention = retentionRaw !== 'false' && objectStorage !== null ? { objectStorage } : null;
-  let attachmentGc: AttachmentGcConfig | null = null;
-  if (gcRaw !== 'false' && objectStorage !== null) {
-    const graceSeconds = parseInteger(
-      get('ATTACHMENT_GC_GRACE_SECONDS') ?? String(DEFAULT_ATTACHMENT_GRACE_SECONDS),
-      MIN_ATTACHMENT_GRACE_SECONDS,
-      MAX_ATTACHMENT_GRACE_SECONDS,
-    );
-    if (graceSeconds === undefined) {
-      issues.push(
-        `ATTACHMENT_GC_GRACE_SECONDS must be an integer from ${MIN_ATTACHMENT_GRACE_SECONDS} to ${MAX_ATTACHMENT_GRACE_SECONDS}`,
-      );
-    }
-    const gcBatch = parseInteger(
-      get('ATTACHMENT_GC_BATCH_SIZE') ?? String(DEFAULT_ATTACHMENT_GC_BATCH),
-      1,
-      MAX_ATTACHMENT_GC_BATCH,
-    );
-    if (gcBatch === undefined) {
-      issues.push(
-        `ATTACHMENT_GC_BATCH_SIZE must be an integer from 1 to ${MAX_ATTACHMENT_GC_BATCH}`,
-      );
-    }
-    const gcMaxBatches = parseInteger(
-      get('ATTACHMENT_GC_MAX_BATCHES') ?? String(DEFAULT_ATTACHMENT_GC_MAX_BATCHES),
-      1,
-      MAX_ATTACHMENT_GC_MAX_BATCHES,
-    );
-    if (gcMaxBatches === undefined) {
-      issues.push(
-        `ATTACHMENT_GC_MAX_BATCHES must be an integer from 1 to ${MAX_ATTACHMENT_GC_MAX_BATCHES}`,
-      );
-    }
-    if (graceSeconds !== undefined && gcBatch !== undefined && gcMaxBatches !== undefined) {
-      attachmentGc = { objectStorage, graceSeconds, batchSize: gcBatch, maxBatches: gcMaxBatches };
-    }
-  }
+  const retention = retentionOn && objectStorage !== null ? { objectStorage } : null;
+  const attachmentGc =
+    gcOn && objectStorage !== null ? readAttachmentGc(get, issues, objectStorage) : null;
 
+  const { publishMatch, ratesBackfillDays } = rates;
   if (
     issues.length > 0 ||
     logLevel === undefined ||
@@ -314,10 +344,10 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     limitsFile,
     healthFile,
     workerEnv,
-    ratesEnabled,
-    ratesProviderUrl,
-    ratesReferenceProvider,
-    ratesFallback,
+    ratesEnabled: rates.ratesEnabled,
+    ratesProviderUrl: rates.ratesProviderUrl,
+    ratesReferenceProvider: rates.ratesReferenceProvider,
+    ratesFallback: rates.ratesFallback,
     ratesBackfillDays,
     ratesPublishAt: { hour: Number(publishMatch[1]), minute: Number(publishMatch[2]) },
     attachmentGc,

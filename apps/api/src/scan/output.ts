@@ -173,13 +173,38 @@ function readCount(value: string | number | null | undefined): number | null {
  * with no usable code, or with neither rate nor tax, is dropped. Each code once, at most
  * `MAX_RECEIPT_TAX_GROUPS`.
  */
+type ModelValue = string | number | null | undefined;
+
+/** One tax summary row as a draft group, or null when it has no rate and no tax. */
+function taxRowGroup(
+  row: ScanModelTaxRow,
+  code: string,
+  amount: (value: ModelValue) => number | null,
+): ScanDraftTaxGroup | null {
+  const rate = normalizeTaxRate(row.rate ?? null);
+  const tax = amount(row.tax);
+  const gross = amount(row.gross);
+  const printedNet = amount(row.net);
+  const net =
+    printedNet === null && gross !== null && tax !== null && gross >= tax
+      ? gross - tax
+      : printedNet;
+  if (rate === null && tax === null) return null;
+  return {
+    code,
+    ...(rate === null ? {} : { rate }),
+    ...(net === null ? {} : { net_minor: net }),
+    ...(tax === null ? {} : { tax_minor: tax }),
+  };
+}
+
 function readTaxRows(
   rows: readonly ScanModelTaxRow[],
   exponent: number,
   warnings: ScanWarning[],
 ): ScanDraftTaxGroup[] {
   const groups: ScanDraftTaxGroup[] = [];
-  const amount = (value: string | number | null | undefined): number | null => {
+  const amount = (value: ModelValue): number | null => {
     const read = readAmount(value, exponent);
     if (read.kind === 'ok' && read.minor >= 0) return read.minor;
     if (read.kind !== 'absent') warnings.push({ code: 'amount_invalid', field: 'tax' });
@@ -189,18 +214,8 @@ function readTaxRows(
     if (groups.length >= MAX_RECEIPT_TAX_GROUPS) break;
     const code = normalizeTaxCode(row.code ?? null);
     if (code === null || groups.some((g) => g.code === code)) continue;
-    const rate = normalizeTaxRate(row.rate ?? null);
-    const tax = amount(row.tax);
-    const gross = amount(row.gross);
-    let net = amount(row.net);
-    if (net === null && gross !== null && tax !== null && gross >= tax) net = gross - tax;
-    if (rate === null && tax === null) continue;
-    groups.push({
-      code,
-      ...(rate === null ? {} : { rate }),
-      ...(net === null ? {} : { net_minor: net }),
-      ...(tax === null ? {} : { tax_minor: tax }),
-    });
+    const group = taxRowGroup(row, code, amount);
+    if (group !== null) groups.push(group);
   }
   return groups;
 }
@@ -230,115 +245,212 @@ export interface BuiltDraft {
  *
  * Returns null only when the built draft breaks the draft schema, which no input should cause.
  */
-export function buildDraft(output: ScanModelOutput, baseCurrency: string): BuiltDraft | null {
-  const warnings: ScanWarning[] = [];
-
+/** The currency of the draft: the model's guess when it is a known code, else the group's. */
+function readCurrency(output: ScanModelOutput, baseCurrency: string, warnings: ScanWarning[]) {
   const guess = typeof output.currency === 'string' ? output.currency.trim().toUpperCase() : '';
-  let currency = baseCurrency;
-  if (/^[A-Z]{3}$/.test(guess) && isCurrencyCode(guess)) {
-    currency = guess;
-    if (guess !== baseCurrency) warnings.push({ code: 'currency_differs' });
-  } else {
+  if (!/^[A-Z]{3}$/.test(guess) || !isCurrencyCode(guess)) {
     warnings.push({ code: 'currency_unknown' });
+    return baseCurrency;
   }
-  const exponent = currencyExponent(currency);
+  if (guess !== baseCurrency) warnings.push({ code: 'currency_differs' });
+  return guess;
+}
 
-  const items: ScanDraftItem[] = [];
-  let discount = 0;
-  let truncated = false;
+type ModelItem = ScanModelOutput['items'][number];
+
+/**
+ * The line and unit amounts of an item: `line_price` when it reads, else unit price times
+ * quantity. A unit price that does not match the line is not kept.
+ */
+function itemAmounts(
+  raw: ModelItem,
+  quantity: number,
+  exponent: number,
+): { lineMinor: number | null; unitMinor: number | null } {
+  const unit = readAmount(raw.unit_price, exponent);
+  const line = readAmount(raw.line_price, exponent);
+  let lineMinor: number | null = null;
+  if (line.kind === 'ok') lineMinor = line.minor;
+  else if (unit.kind === 'ok') {
+    const product = unit.minor * quantity;
+    // `unit.minor` is at most MAX_MINOR_AMOUNT and `quantity` at most 99: the product is exact.
+    lineMinor = Math.abs(product) <= MAX_MINOR_AMOUNT ? product : null;
+  }
+  const unitMinor = unit.kind === 'ok' && unit.minor >= 0 ? unit.minor : null;
+  // A unit price that does not match the line is not kept: the line is what the user splits.
+  const matches = unitMinor === null || lineMinor === null || unitMinor * quantity === lineMinor;
+  return { lineMinor, unitMinor: matches ? unitMinor : null };
+}
+
+/** The item list as the model lines are read, with the discount from negative lines. */
+interface ItemsRead {
+  items: ScanDraftItem[];
+  discount: number;
   /** True while the last model line was a kept item or a coupon put on it. */
-  let lastWasItem = false;
+  lastWasItem: boolean;
+}
+
+/**
+ * A negative line. A coupon prints as a negative line right after its item: it goes with that
+ * item, so whoever takes the item gets it. Other negative lines reduce the bill, like a discount.
+ */
+function addNegativeLine(
+  read: ItemsRead,
+  minor: number,
+  code: string | null,
+  warnings: ScanWarning[],
+): void {
+  const last = read.items[read.items.length - 1];
+  const attached = read.lastWasItem && last !== undefined ? attachCoupon(last, minor, code) : null;
+  if (attached !== null) {
+    const { tax_code: lastCode, ...rest } = attached;
+    read.items[read.items.length - 1] = {
+      ...rest,
+      ...(lastCode === null || lastCode === undefined ? {} : { tax_code: lastCode }),
+    };
+    return;
+  }
+  read.discount += minor;
+  warnings.push({ code: 'item_negative_as_discount' });
+  read.lastWasItem = false;
+}
+
+/** Reads one model line into the item list. */
+function addModelLine(
+  read: ItemsRead,
+  raw: ModelItem,
+  exponent: number,
+  warnings: ScanWarning[],
+): void {
+  const at = read.items.length;
+  const quantityRead = readQuantity(raw.quantity);
+  const quantity = quantityRead ?? 1;
+  if (quantityRead === null) warnings.push({ code: 'quantity_not_whole', index: at });
+  const { lineMinor, unitMinor } = itemAmounts(raw, quantity, exponent);
+  const code = normalizeTaxCode(raw.tax_code ?? null);
+  if (lineMinor !== null && lineMinor < 0) {
+    addNegativeLine(read, -lineMinor, code, warnings);
+    return;
+  }
+  if (lineMinor === null) warnings.push({ code: 'item_price_invalid', index: at });
+  const name = cleanText(raw.name);
+  if (name === '') warnings.push({ code: 'item_name_missing', index: at });
+  read.items.push({
+    name,
+    quantity,
+    unit_minor: unitMinor,
+    line_minor: lineMinor ?? 0,
+    ...(code === null ? {} : { tax_code: code }),
+  });
+  read.lastWasItem = true;
+}
+
+/** The items of the model output, at most `SCAN_MAX_ITEMS`, with the warnings on them. */
+function readItems(
+  output: ScanModelOutput,
+  exponent: number,
+  warnings: ScanWarning[],
+): { items: ScanDraftItem[]; discount: number } {
+  const read: ItemsRead = { items: [], discount: 0, lastWasItem: false };
+  let truncated = false;
   for (const raw of output.items) {
-    if (items.length >= SCAN_MAX_ITEMS) {
+    if (read.items.length >= SCAN_MAX_ITEMS) {
       truncated = true;
       break;
     }
-    const at = items.length;
-    const quantityRead = readQuantity(raw.quantity);
-    const quantity = quantityRead ?? 1;
-    if (quantityRead === null) warnings.push({ code: 'quantity_not_whole', index: at });
-
-    const unit = readAmount(raw.unit_price, exponent);
-    const line = readAmount(raw.line_price, exponent);
-    let lineMinor: number | null = null;
-    let unitMinor: number | null = unit.kind === 'ok' && unit.minor >= 0 ? unit.minor : null;
-    if (line.kind === 'ok') lineMinor = line.minor;
-    else if (unit.kind === 'ok') {
-      const product = unit.minor * quantity;
-      // `unit.minor` is at most MAX_MINOR_AMOUNT and `quantity` at most 99: the product is exact.
-      lineMinor = Math.abs(product) <= MAX_MINOR_AMOUNT ? product : null;
-    }
-    // A unit price that does not match the line is not kept: the line is what the user splits.
-    if (unitMinor !== null && lineMinor !== null && unitMinor * quantity !== lineMinor) {
-      unitMinor = null;
-    }
-
-    const code = normalizeTaxCode(raw.tax_code ?? null);
-    if (lineMinor !== null && lineMinor < 0) {
-      // A coupon prints as a negative line right after its item: it goes with that item, so
-      // whoever takes the item gets it. Other negative lines reduce the bill, like a discount.
-      const last = items[items.length - 1];
-      const attached =
-        lastWasItem && last !== undefined ? attachCoupon(last, -lineMinor, code) : null;
-      if (attached !== null) {
-        const { tax_code: lastCode, ...rest } = attached;
-        items[items.length - 1] = {
-          ...rest,
-          ...(lastCode === null || lastCode === undefined ? {} : { tax_code: lastCode }),
-        };
-        continue;
-      }
-      discount += -lineMinor;
-      warnings.push({ code: 'item_negative_as_discount' });
-      lastWasItem = false;
-      continue;
-    }
-    if (lineMinor === null) warnings.push({ code: 'item_price_invalid', index: at });
-    const name = cleanText(raw.name);
-    if (name === '') warnings.push({ code: 'item_name_missing', index: at });
-    items.push({
-      name,
-      quantity,
-      unit_minor: unitMinor,
-      line_minor: lineMinor ?? 0,
-      ...(code === null ? {} : { tax_code: code }),
-    });
-    lastWasItem = true;
+    addModelLine(read, raw, exponent, warnings);
   }
   if (truncated) warnings.push({ code: 'items_truncated' });
   // One line far above the others is a hint to check it, even when the total matches (M5 review, U11).
-  for (const index of outlierItemIndexes(items.map((item) => item.line_minor))) {
+  for (const index of outlierItemIndexes(read.items.map((item) => item.line_minor))) {
     warnings.push({ code: 'item_amount_outlier', index });
   }
+  return { items: read.items, discount: read.discount };
+}
 
+/** Puts the tax codes told from the summary on the items that had none. */
+function addInferredCodes(
+  items: ScanDraftItem[],
+  taxGroups: readonly ScanDraftTaxGroup[],
+  taxIncluded: boolean | undefined,
+  warnings: ScanWarning[],
+): void {
+  if (taxGroups.length === 0) return;
+  const { codes, inferred } = inferTaxCodes(items, taxGroups, taxIncluded === true);
+  for (const index of inferred) {
+    const code = codes[index];
+    const item = items[index];
+    if (code === null || code === undefined || item === undefined) continue;
+    items[index] = { ...item, tax_code: code };
+    warnings.push({ code: 'tax_code_inferred', index });
+  }
+}
+
+/** The warning when the total is missing or does not match the sum. */
+function totalWarning(
+  total: number | null,
+  sum: number,
+  warnings: readonly ScanWarning[],
+): ScanWarning | null {
+  if (total === null) {
+    const unreadable = warnings.some((w) => w.code === 'amount_invalid' && w.field === 'total');
+    return unreadable ? null : { code: 'total_missing' };
+  }
+  if (sum === total) return null;
+  // A hostile receipt can push the difference past the money range (M5 review, U10). The warning
+  // stays, without the number, so the job answer still passes `ScanJobResponse`.
+  const difference = total - sum;
+  return Number.isSafeInteger(difference) && Math.abs(difference) <= MAX_MINOR_AMOUNT
+    ? { code: 'total_mismatch', difference_minor: difference }
+    : { code: 'total_mismatch' };
+}
+
+/** The amounts outside the item lines: tax, service, tip, extra discount, total, and the counts. */
+function readSides(
+  output: ScanModelOutput,
+  exponent: number,
+  taxGroups: readonly ScanDraftTaxGroup[],
+  warnings: ScanWarning[],
+) {
   /** Tax, tip, discount: absent is 0, unreadable or negative is 0 with a warning. */
   const side = (
-    value: string | number | null | undefined,
+    value: ModelValue,
     field: 'tax' | 'service' | 'tip' | 'discount' | 'total',
-    allowNegative = false,
   ): number | null => {
     const read = readAmount(value, exponent);
     if (read.kind === 'absent') return null;
-    if (read.kind === 'invalid' || (read.minor < 0 && !allowNegative)) {
+    if (read.kind === 'invalid' || read.minor < 0) {
       warnings.push({ code: 'amount_invalid', field });
       return null;
     }
     return read.minor;
   };
-  const taxGroups = readTaxRows(output.tax_summary ?? [], exponent, warnings);
   const groupTax = taxGroups.reduce((n, g) => n + (g.tax_minor ?? 0), 0);
   const tax = side(output.tax, 'tax') ?? (groupTax <= MAX_MINOR_AMOUNT ? groupTax : 0);
   const service = side(output.service, 'service') ?? 0;
   const tip = side(output.tip, 'tip') ?? 0;
   // A discount may be written as a negative number. Its size is what counts.
   const discountRead = readAmount(output.discount, exponent);
-  if (discountRead.kind === 'ok') discount += Math.abs(discountRead.minor);
-  else if (discountRead.kind === 'invalid')
+  const discount = discountRead.kind === 'ok' ? Math.abs(discountRead.minor) : 0;
+  if (discountRead.kind === 'invalid') {
     warnings.push({ code: 'amount_invalid', field: 'discount' });
-  const totalRead = side(output.total, 'total');
+  }
+  const total = side(output.total, 'total');
   const itemCount = readCount(output.item_count ?? null);
   const savingsRead = readAmount(output.savings, exponent);
   const savings = savingsRead.kind === 'ok' ? Math.abs(savingsRead.minor) : null;
+  return { tax, service, tip, discount, total, itemCount, savings };
+}
+
+export function buildDraft(output: ScanModelOutput, baseCurrency: string): BuiltDraft | null {
+  const warnings: ScanWarning[] = [];
+  const currency = readCurrency(output, baseCurrency, warnings);
+  const exponent = currencyExponent(currency);
+  const { items, discount: lineDiscount } = readItems(output, exponent, warnings);
+  const taxGroups = readTaxRows(output.tax_summary ?? [], exponent, warnings);
+  const sides = readSides(output, exponent, taxGroups, warnings);
+  const { tax, service, tip, itemCount, savings } = sides;
+  const discount = lineDiscount + sides.discount;
 
   if (items.length === 0) warnings.push({ code: 'no_items' });
   // The sums decide whether the prices hold the tax, then the model (04 section 3.11).
@@ -351,40 +463,16 @@ export function buildDraft(output: ScanModelOutput, baseCurrency: string): Built
     lines,
     base,
     tax,
-    total: totalRead,
+    total: sides.total,
     groupNets: nets,
     stated: output.tax_included,
   });
   const taxIncluded = mode.taxIncluded;
   const total = mode.total;
   if (mode.totalExcludesTax) warnings.push({ code: 'total_excludes_tax' });
-  if (taxGroups.length > 0) {
-    const { codes, inferred } = inferTaxCodes(items, taxGroups, taxIncluded === true);
-    for (const index of inferred) {
-      const code = codes[index];
-      const item = items[index];
-      if (code === null || code === undefined || item === undefined) continue;
-      items[index] = { ...item, tax_code: code };
-      warnings.push({ code: 'tax_code_inferred', index });
-    }
-  }
-  if (total === null) {
-    if (!warnings.some((w) => w.code === 'amount_invalid' && w.field === 'total')) {
-      warnings.push({ code: 'total_missing' });
-    }
-  } else {
-    const sum = taxIncluded === true ? base : base + tax;
-    if (sum !== total) {
-      // A hostile receipt can push the difference past the money range (M5 review, U10). The warning
-      // stays, without the number, so the job answer still passes `ScanJobResponse`.
-      const difference = total - sum;
-      warnings.push(
-        Number.isSafeInteger(difference) && Math.abs(difference) <= MAX_MINOR_AMOUNT
-          ? { code: 'total_mismatch', difference_minor: difference }
-          : { code: 'total_mismatch' },
-      );
-    }
-  }
+  addInferredCodes(items, taxGroups, taxIncluded, warnings);
+  const mismatch = totalWarning(total, taxIncluded === true ? base : base + tax, warnings);
+  if (mismatch !== null) warnings.push(mismatch);
   if (taxIncluded === undefined && tax > 0) warnings.push({ code: 'tax_included_unknown' });
 
   const draft = ScanDraft.safeParse({

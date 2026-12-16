@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
   ClientEvent,
@@ -138,6 +138,75 @@ function demoRefusals(events: readonly ClientEvent[]): PushResultJson[] | null {
   }) as PushResultJson[];
 }
 
+/** The 422 answer of a push that stored nothing, with a result for every event. */
+function rejectedPush(c: Context, results: readonly PushResultJson[], headSeq: number): Response {
+  const body = {
+    ...errorBody(EVENTS_REJECTED_CODE, 'No event was stored: some events are not valid.'),
+    results,
+    head_seq: headSeq,
+  };
+  return c.json(body, 422);
+}
+
+/**
+ * Reads the events of a push body. One bad event must not hide the verdict on the others: when
+ * the envelope is well formed, an event that fails the schema becomes a per-event `invalid`
+ * result (422), not a 400. The demo group's refusals (D36) answer here too.
+ */
+async function readPushEvents(
+  c: Context,
+  group: { headSeq: number; demo: boolean },
+): Promise<ClientEvent[] | Response> {
+  const envelope = await parseJsonBody(c, PushEnvelope);
+  if (!envelope.ok) return envelope.response;
+  const checked = checkEvents(envelope.data.events);
+  if (checked.kind === 'per_event') return rejectedPush(c, checked.results, group.headSeq);
+  if (checked.kind === 'unusable') {
+    // Some bad event has no usable ID, so no per-event answer is possible. Say what is wrong.
+    const issues = PushRequest.safeParse(envelope.data);
+    const body = errorBody(
+      'invalid_request',
+      'Request body is invalid.',
+      issues.success ? undefined : toIssues(issues.error),
+    );
+    return c.json(body, 400);
+  }
+  // The public demo group refuses photos, imports, and payment details (D36).
+  const refusals = group.demo ? demoRefusals(checked.events) : null;
+  if (refusals !== null) return rejectedPush(c, refusals, group.headSeq);
+  return checked.events;
+}
+
+/** The answer for an error of `appendEvents` that has one, else null. */
+function appendErrorResponse(c: Context, err: unknown): Response | null {
+  if (err instanceof CommitWorkRefusedError) return tooManyRequests(c, err.retryAfterSeconds);
+  if (err instanceof ReceiptWorkRefusedError) return tooManyRequests(c, err.retryAfterSeconds);
+  if (err instanceof QuotaExceededError) return quotaResponse(c, err);
+  if (err instanceof InstanceFullError) return instanceFullResponse(c);
+  // The group was deleted after auth (D27, O3): only a purge removes a group row.
+  if (err instanceof GroupDeletedError || err instanceof GroupNotFoundError) {
+    return groupDeleted(c);
+  }
+  // The link was rotated after auth: the token no longer opens the group.
+  if (err instanceof CredentialsChangedError) return unauthorized(c);
+  // A PIN change after auth revoked the grant of the request.
+  if (err instanceof GrantRevokedError) return pinRequired(c);
+  // The push writes as a member linked to an account, without its session (D52).
+  if (err instanceof AccountRequiredError) return accountRequired(c);
+  return null;
+}
+
+/** Units of the commits that were repeats of stored ones: they did no work. */
+function repeatedCommitUnits(
+  results: readonly { status: string }[],
+  events: readonly ClientEvent[],
+): number {
+  return results.reduce((sum, r, i) => {
+    const e = events[i];
+    return r.status === 'duplicate' && e !== undefined ? sum + commitEventUnits(e) : sum;
+  }, 0);
+}
+
 /**
  * Event routes under the API prefix, behind `groupAuth` (D06):
  * `POST /groups/:id/events` pushes up to `MAX_PUSH_EVENTS` events, atomic and idempotent;
@@ -167,43 +236,12 @@ export function eventRoutes(
   routes.post(EVENTS_PATH, limits.push, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
-    // One bad event must not hide the verdict on the others: when the envelope is well formed,
-    // an event that fails the schema becomes a per-event `invalid` result (422), not a 400.
-    const envelope = await parseJsonBody(c, PushEnvelope);
-    if (!envelope.ok) return envelope.response;
-    const checked = checkEvents(envelope.data.events);
-    if (checked.kind === 'per_event') {
-      const body = {
-        ...errorBody(EVENTS_REJECTED_CODE, 'No event was stored: some events are not valid.'),
-        results: checked.results,
-        head_seq: group.headSeq,
-      };
-      return c.json(body, 422);
-    }
-    if (checked.kind === 'unusable') {
-      // Some bad event has no usable ID, so no per-event answer is possible. Say what is wrong.
-      const issues = PushRequest.safeParse(envelope.data);
-      const body = errorBody(
-        'invalid_request',
-        'Request body is invalid.',
-        issues.success ? undefined : toIssues(issues.error),
-      );
-      return c.json(body, 400);
-    }
-    // The public demo group refuses photos, imports, and payment details (D36).
-    const refusals = group.demo ? demoRefusals(checked.events) : null;
-    if (refusals !== null) {
-      const body = {
-        ...errorBody(EVENTS_REJECTED_CODE, 'No event was stored: some events are not valid.'),
-        results: refusals,
-        head_seq: group.headSeq,
-      };
-      return c.json(body, 422);
-    }
+    const events = await readPushEvents(c, group);
+    if (events instanceof Response) return events;
     // Import commits apply every staged event of their batch (M4 review, T1). Their work is charged
     // to budgets of their own before any database work: the `event_count` of each commit. No
     // state is loaded for a push that the budgets refuse.
-    const commitUnits = checked.events.reduce((sum, e) => sum + commitEventUnits(e), 0);
+    const commitUnits = events.reduce((sum, e) => sum + commitEventUnits(e), 0);
     if (commitUnits > limits.commitWorkCapacity) {
       // More than one push may ever pay for: the client splits the push.
       return quotaResponse(c, new QuotaExceededError('batch_bytes'));
@@ -217,7 +255,7 @@ export function eventRoutes(
     try {
       // The credentials are checked again under the group row lock: the body may arrive after a
       // rotation or a PIN change that cut them off (PIN review, R2).
-      outcome = await appendEvents(db, group.id, checked.events, {
+      outcome = await appendEvents(db, group.id, events, {
         loader,
         quota: group.demo ? (options.demoQuota ?? quota) : quota,
         instance: options.instance,
@@ -229,37 +267,15 @@ export function eventRoutes(
         receiptWork: (units) => limits.takeReceiptWork(c, group.id, units),
       });
     } catch (err) {
-      if (err instanceof CommitWorkRefusedError) return tooManyRequests(c, err.retryAfterSeconds);
-      if (err instanceof ReceiptWorkRefusedError) return tooManyRequests(c, err.retryAfterSeconds);
-      if (err instanceof QuotaExceededError) return quotaResponse(c, err);
-      if (err instanceof InstanceFullError) return instanceFullResponse(c);
-      // The group was deleted after auth (D27, O3): only a purge removes a group row.
-      if (err instanceof GroupDeletedError || err instanceof GroupNotFoundError) {
-        return groupDeleted(c);
-      }
-      // The link was rotated after auth: the token no longer opens the group.
-      if (err instanceof CredentialsChangedError) return unauthorized(c);
-      // A PIN change after auth revoked the grant of the request.
-      if (err instanceof GrantRevokedError) return pinRequired(c);
-      // The push writes as a member linked to an account, without its session (D52).
-      if (err instanceof AccountRequiredError) return accountRequired(c);
+      const answer = appendErrorResponse(c, err);
+      if (answer !== null) return answer;
       throw err;
     }
     // A repeat of a stored commit did no work: give its units back.
-    const repeated = outcome.results.reduce((sum, r, i) => {
-      const e = checked.events[i];
-      return r.status === 'duplicate' && e !== undefined ? sum + commitEventUnits(e) : sum;
-    }, 0);
+    const repeated = repeatedCommitUnits(outcome.results, events);
     if (repeated > 0) limits.refundCommitWork(c, group.id, repeated);
     const results = outcome.results.map(wire);
-    if (!outcome.accepted) {
-      const body = {
-        ...errorBody(EVENTS_REJECTED_CODE, 'No event was stored: some events are not valid.'),
-        results,
-        head_seq: outcome.headSeq,
-      };
-      return c.json(body, 422);
-    }
+    if (!outcome.accepted) return rejectedPush(c, results, outcome.headSeq);
     if (outcome.results.some((r) => r.status === 'inserted')) {
       options.onAppended?.(group.id, outcome.headSeq);
     }

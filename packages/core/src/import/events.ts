@@ -1,0 +1,398 @@
+import { ClientEvent, type ExpenseCreatedPayload } from '@balance/schema';
+import { convertMinor } from '../fx/convert';
+import { convertExpenseLines } from '../fx/lines';
+import { SAME_CURRENCY_RATE } from '../fx/limits';
+import { compareMemberIds } from '../money/allocate';
+import { validateExpenseInvariants, validateSettlementRate } from '../projection/invariants';
+import { chooseSplit, type MemberLine } from './common';
+import { issue, type BlockerCode, type ImportIssue, type WarningCode } from './issues';
+import {
+  type CurrencyCheck,
+  type ImportCounts,
+  type ImportPlan,
+  type PlannedMember,
+  type PlannedRow,
+  type SkippedRow,
+  type SplitwiseImportOptions,
+} from './plan';
+
+/**
+ * The second half of an import plan (F13), shared by every source: the preview rows and counts,
+ * and the events of the batch. Each planner reads its file into `BuiltRow` items first.
+ */
+
+/** Event schema version that the importer writes (same as the web client). */
+export const IMPORT_EVENT_SCHEMA_VERSION = 1;
+
+/** The blockers and warnings of a plan, in the order they are found. */
+export interface PlanIssues {
+  readonly blockers: ImportIssue<BlockerCode>[];
+  readonly warnings: ImportIssue<WarningCode>[];
+}
+
+/** What a built row needs of its source row. */
+export interface SourceRow {
+  readonly line: number;
+  readonly date: string;
+  readonly currency: string;
+}
+
+/** A row of the file as an expense or a payment, before its event is built. */
+export interface BuiltRow<R extends SourceRow> {
+  readonly row: R;
+  readonly entityId: string;
+  /** Balance change of each member index, in row currency. */
+  readonly delta: readonly number[];
+  readonly expense?: {
+    readonly amount: number;
+    readonly paid: readonly number[];
+    readonly owed: readonly number[];
+    readonly title: string;
+  };
+  readonly transfer?: { readonly from: number; readonly to: number; readonly amount: number };
+}
+
+/** Adds `values` to the sums of `currency`, one sum for each member index. */
+export function addTo(
+  map: Map<string, bigint[]>,
+  currency: string,
+  values: readonly (number | bigint)[],
+): void {
+  let sums = map.get(currency);
+  if (sums === undefined) {
+    sums = values.map(() => 0n);
+    map.set(currency, sums);
+  }
+  values.forEach((v, i) => {
+    sums[i] = (sums[i] as bigint) + BigInt(v);
+  });
+}
+
+/** Collects the events of a plan, each checked against the event schema. */
+class EventSink {
+  readonly events: ClientEvent[] = [];
+  /** Base currency balance change of each member id. */
+  readonly baseTotals = new Map<string, bigint>();
+
+  constructor(
+    private readonly options: SplitwiseImportOptions,
+    private readonly batchId: string,
+    private readonly out: PlanIssues,
+  ) {}
+
+  addBase(id: string, v: number): void {
+    this.baseTotals.set(id, (this.baseTotals.get(id) ?? 0n) + BigInt(v));
+  }
+
+  push(entityId: string, body: object, line: number | null): boolean {
+    const o = this.options;
+    const parsed = ClientEvent.safeParse({
+      id: o.nextId(),
+      group_id: o.groupId,
+      entity_id: entityId,
+      base_version: 0,
+      author_kind: 'member',
+      author_member_id: o.authorMemberId,
+      device_id: o.deviceId,
+      batch_id: this.batchId,
+      client_ts: o.clientTs,
+      schema_version: IMPORT_EVENT_SCHEMA_VERSION,
+      ...body,
+    });
+    if (!parsed.success) {
+      this.out.blockers.push(
+        issue('EVENT_INVALID', 'An event for the import did not pass the event schema', line),
+      );
+      return false;
+    }
+    this.events.push(parsed.data);
+    return true;
+  }
+}
+
+/** Everything the events of the rows read. */
+interface EventContext<R extends SourceRow> {
+  readonly base: string;
+  readonly sink: EventSink;
+  readonly out: PlanIssues;
+  readonly members: readonly PlannedMember[];
+  /** The rate of a row: base units for 1 unit of its currency. */
+  readonly rateOf: (row: R) => string;
+  /** The category entity of an expense row. */
+  readonly categoryOf: (row: R) => string;
+}
+
+const memberIdOf = (members: readonly PlannedMember[], index: number): string =>
+  members[index]?.memberId as string;
+
+function settlementEvent<R extends SourceRow>(
+  ctx: EventContext<R>,
+  b: BuiltRow<R>,
+  t: NonNullable<BuiltRow<R>['transfer']>,
+): void {
+  const { row } = b;
+  const { base } = ctx;
+  const rate = ctx.rateOf(row);
+  const foreign = row.currency !== base;
+  const baseAmount = foreign ? convertMinor(t.amount, rate, row.currency, base) : t.amount;
+  if (baseAmount < 1) {
+    ctx.out.blockers.push(
+      issue(
+        'RATE_TOO_SMALL',
+        'A payment is worth less than one minor unit at the given rate',
+        row.line,
+      ),
+    );
+    return;
+  }
+  const payload = {
+    from_member_id: memberIdOf(ctx.members, t.from),
+    to_member_id: memberIdOf(ctx.members, t.to),
+    amount: t.amount,
+    currency: row.currency,
+    ...(foreign ? { rate, rate_source: 'manual' as const } : { rate: SAME_CURRENCY_RATE }),
+    base_amount: baseAmount,
+    settled_date: row.date,
+    method: 'manual' as const,
+    note: null,
+  };
+  if (validateSettlementRate(payload, base).length > 0) {
+    ctx.out.blockers.push(
+      issue('EVENT_INVALID', 'A payment did not pass the core checks', row.line),
+    );
+    return;
+  }
+  const body = { type: 'settlement.created', entity_type: 'settlement', payload };
+  if (ctx.sink.push(b.entityId, body, row.line)) {
+    ctx.sink.addBase(payload.from_member_id, baseAmount);
+    ctx.sink.addBase(payload.to_member_id, -baseAmount);
+  }
+}
+
+/** The payer and owed lines of an expense item, by member id; payers in member id order. */
+function expenseLines(
+  members: readonly PlannedMember[],
+  e: NonNullable<BuiltRow<SourceRow>['expense']>,
+): { payers: MemberLine[]; owed: MemberLine[] } {
+  const payers: MemberLine[] = [];
+  const owed: MemberLine[] = [];
+  e.paid.forEach((p, i) => {
+    const o = e.owed[i] as number;
+    if (p !== 0) payers.push({ member_id: memberIdOf(members, i), amount: p });
+    if (o !== 0) owed.push({ member_id: memberIdOf(members, i), amount: o });
+  });
+  payers.sort((a, c) => compareMemberIds(a.member_id, c.member_id));
+  return { payers, owed };
+}
+
+/** The expense event of an item. `onSplit` gets the split kind for the preview row first. */
+function expenseEvent<R extends SourceRow>(
+  ctx: EventContext<R>,
+  b: BuiltRow<R>,
+  e: NonNullable<BuiltRow<R>['expense']>,
+  onSplit: (kind: 'equal' | 'exact') => void,
+): void {
+  const { row } = b;
+  const { base } = ctx;
+  const rate = ctx.rateOf(row);
+  const { payers, owed } = expenseLines(ctx.members, e);
+  const { split, shares } = chooseSplit(e.amount, owed);
+  onSplit(split.method === 'equal' ? 'equal' : 'exact');
+  const converted = convertExpenseLines({
+    amount: e.amount,
+    currency: row.currency,
+    baseCurrency: base,
+    rate,
+    payers,
+    shares,
+  });
+  const payload: ExpenseCreatedPayload = {
+    title: e.title,
+    expense_date: row.date,
+    category_id: ctx.categoryOf(row) as ExpenseCreatedPayload['category_id'],
+    amount: e.amount,
+    currency: row.currency,
+    rate,
+    rate_source: row.currency !== base ? 'manual' : 'provider',
+    base_amount: converted.base_amount,
+    payers: converted.payers as ExpenseCreatedPayload['payers'],
+    split,
+    shares: converted.shares as ExpenseCreatedPayload['shares'],
+    items: [],
+    preset_id: null,
+    recurring_bill_id: null,
+    occurrence_date: null,
+    note: null,
+  };
+  if (validateExpenseInvariants(payload, { baseCurrency: base }).length > 0) {
+    ctx.out.blockers.push(
+      issue('EVENT_INVALID', 'An expense did not pass the core checks', row.line),
+    );
+    return;
+  }
+  const body = { type: 'expense.created', entity_type: 'expense', payload };
+  if (ctx.sink.push(b.entityId, body, row.line)) {
+    for (const l of converted.payers) ctx.sink.addBase(l.member_id, l.base_amount);
+    for (const l of converted.shares) ctx.sink.addBase(l.member_id, -l.base_amount);
+  }
+}
+
+/** The `member.added` events of the members the import creates. */
+function memberEvents(sink: EventSink, members: readonly PlannedMember[], joinDate: string): void {
+  for (const m of members) {
+    if (m.action !== 'create' || m.memberId === null || m.name === null) continue;
+    sink.push(
+      m.memberId,
+      {
+        type: 'member.added',
+        entity_type: 'member',
+        payload: {
+          name: m.name,
+          periods: [{ join_date: joinDate, leave_date: null }],
+          payment_handles: [],
+        },
+      },
+      null,
+    );
+  }
+}
+
+/** The event of each built row, in file order. Sets the split kind of expense preview rows. */
+function rowEvents<R extends SourceRow>(
+  ctx: EventContext<R>,
+  built: readonly BuiltRow<R>[],
+  rows: PlannedRow[],
+): void {
+  built.forEach((b, k) => {
+    try {
+      if (b.transfer !== undefined) settlementEvent(ctx, b, b.transfer);
+      else if (b.expense !== undefined) {
+        expenseEvent(ctx, b, b.expense, (split) => {
+          rows[k] = { ...(rows[k] as PlannedRow), split };
+        });
+      }
+    } catch {
+      // Core helpers throw on values past the money limits (a huge amount times a large rate).
+      ctx.out.blockers.push(
+        issue('EVENT_INVALID', 'A row could not be converted into a valid event', b.row.line),
+      );
+    }
+  });
+}
+
+/** What a planner hands over once it has read its file into built rows. */
+export interface PlanParts<R extends SourceRow> {
+  readonly source: 'splitwise' | 'settleup';
+  readonly options: SplitwiseImportOptions;
+  readonly batchId: string;
+  readonly out: PlanIssues;
+  readonly file: { readonly rows: readonly R[]; readonly rowErrors: readonly unknown[] };
+  readonly members: PlannedMember[];
+  readonly built: readonly BuiltRow<R>[];
+  readonly skipped: SkippedRow[];
+  readonly currencies: CurrencyCheck[];
+  readonly rateOf: (row: R) => string;
+  readonly categoryOf: (row: R) => string;
+  /** A last check on the built events, before the commit event. */
+  readonly checkEvents?: (events: readonly ClientEvent[]) => void;
+}
+
+function previewRows<R extends SourceRow>(built: readonly BuiltRow<R>[]): PlannedRow[] {
+  return built.map((b) => ({
+    line: b.row.line,
+    kind: b.transfer !== undefined ? 'settlement' : 'expense',
+    entityId: b.entityId,
+    date: b.row.date,
+    currency: b.row.currency,
+    amount: b.transfer?.amount ?? b.expense?.amount ?? 0,
+    split: null,
+  }));
+}
+
+function countsOf<R extends SourceRow>(parts: PlanParts<R>, events: number): ImportCounts {
+  const { built, members } = parts;
+  return {
+    rows: parts.file.rows.length,
+    expenses: built.filter((b) => b.expense !== undefined).length,
+    settlements: built.filter((b) => b.transfer !== undefined).length,
+    skipped: parts.skipped.length,
+    rowErrors: parts.file.rowErrors.length,
+    membersCreated: members.filter((m) => m.action === 'create').length,
+    membersMapped: members.filter((m) => m.action === 'map').length,
+    membersSkipped: members.filter((m) => m.action === 'skip').length,
+    events,
+  };
+}
+
+/** Builds the events, if no blocker stops it, and the plan. */
+function eventsOf<R extends SourceRow>(
+  parts: PlanParts<R>,
+  rows: PlannedRow[],
+  joinDate: string,
+): EventSink | null {
+  const { options, out, members } = parts;
+  const sink = new EventSink(options, parts.batchId, out);
+  memberEvents(sink, members, joinDate);
+  const ctx: EventContext<R> = {
+    base: options.baseCurrency,
+    sink,
+    out,
+    members,
+    rateOf: parts.rateOf,
+    categoryOf: parts.categoryOf,
+  };
+  rowEvents(ctx, parts.built, rows);
+  if (out.blockers.length > 0) return null;
+  parts.checkEvents?.(sink.events);
+  if (out.blockers.length > 0) return null;
+  const payload = {
+    source: parts.source,
+    file_sha256: options.fileSha256,
+    event_count: sink.events.length,
+  };
+  sink.push(parts.batchId, { type: 'import.committed', entity_type: 'batch', payload }, null);
+  return out.blockers.length > 0 ? null : sink;
+}
+
+/**
+ * The plan from its parts. With no blocker it builds the batch like a device builds events:
+ * `member.added`, the rows in file order, then `import.committed`, each checked with
+ * `ClientEvent` and the core invariants. Any blocker makes `ready` false and `events` empty;
+ * the rest of the plan is still filled for the preview.
+ */
+export function finishPlan<R extends SourceRow>(parts: PlanParts<R>): ImportPlan {
+  const { out, members, built } = parts;
+  if (built.length === 0 && !members.some((m) => m.action === 'create')) {
+    out.blockers.push(issue('NOTHING_TO_IMPORT', 'The file has no rows or members to import'));
+  }
+  const dates = parts.file.rows.map((r) => r.date).sort();
+  const dateRange =
+    dates.length === 0 ? null : { from: dates[0] as string, to: dates[dates.length - 1] as string };
+  const rows = previewRows(built);
+  const planOf = (
+    ready: boolean,
+    baseBalances: ImportPlan['baseBalances'],
+    events: readonly ClientEvent[],
+  ): ImportPlan => ({
+    ready,
+    batchId: parts.batchId,
+    blockers: out.blockers,
+    warnings: out.warnings,
+    members,
+    rows,
+    skipped: parts.skipped,
+    currencies: parts.currencies,
+    baseBalances,
+    counts: countsOf(parts, ready ? events.length : 0),
+    dateRange,
+    events,
+  });
+  const notReady = (): ImportPlan => planOf(false, null, []);
+  if (out.blockers.length > 0) return notReady();
+  const sink = eventsOf(parts, rows, dateRange?.from ?? parts.options.clientTs.slice(0, 10));
+  if (sink === null) return notReady();
+  const baseBalances = [...sink.baseTotals.entries()]
+    .map(([memberId, v]) => ({ memberId, amount: Number(v) }))
+    .sort((a, b) => compareMemberIds(a.memberId, b.memberId));
+  return planOf(true, baseBalances, sink.events);
+}

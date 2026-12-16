@@ -124,6 +124,35 @@ const KNOWN_QUOTES = CURRENCIES.map((c) => c.code)
 type When = { latest: true } | { date: string } | { from: string; to: string };
 
 /**
+ * One record of an answer: checks the base, the date (not after `today`) and the shape. Throws
+ * `RateProviderError` for a broken record.
+ */
+function checkedRecord(
+  record: unknown,
+  today: string,
+): { date: string; quote: string; rate: unknown } {
+  if (!isObject(record)) throw new RateProviderError('BAD_RESPONSE');
+  if (record.base !== FRANKFURTER_BASE) throw new RateProviderError('BAD_BASE');
+  const day = IsoDate.safeParse(record.date);
+  if (!day.success || typeof record.quote !== 'string') {
+    throw new RateProviderError('BAD_RESPONSE');
+  }
+  if (day.data > today) throw new RateProviderError('FUTURE_DATE');
+  return { date: day.data, quote: record.quote, rate: record.rate };
+}
+
+/** Adds a quote of a day when it is a known currency and its rate passes the `Rate` schema. */
+function addQuote(quotes: Map<string, string>, code: string, raw: unknown): void {
+  if (code === FRANKFURTER_BASE || !isKnownCurrency(code)) return;
+  if (quotes.has(code)) throw new RateProviderError('BAD_RESPONSE');
+  // A rate the schema refuses (zero, negative, more than 10 significant digits, a
+  // non-number) is dropped, never rounded or repaired. That currency has no rate for the
+  // day; a broken answer as a whole is caught by the minimum currency count.
+  const rate = typeof raw === 'string' ? Rate.safeParse(plainDecimal(raw)) : null;
+  if (rate?.success) quotes.set(code, rate.data);
+}
+
+/**
  * Frankfurter v2 adapter (D12). The base is EUR, no key.
  *
  * Reference rates come from one named provider (default `ECB`) through
@@ -224,25 +253,11 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
     if (!Array.isArray(body)) throw new RateProviderError('BAD_RESPONSE');
     const today = utcDate(now());
     const days: Days = new Map();
-    for (const record of body as unknown[]) {
-      if (!isObject(record)) throw new RateProviderError('BAD_RESPONSE');
-      if (record.base !== FRANKFURTER_BASE) throw new RateProviderError('BAD_BASE');
-      const day = IsoDate.safeParse(record.date);
-      if (!day.success || typeof record.quote !== 'string') {
-        throw new RateProviderError('BAD_RESPONSE');
-      }
-      if (day.data > today) throw new RateProviderError('FUTURE_DATE');
-      const quotes = days.get(day.data) ?? new Map<string, string>();
-      days.set(day.data, quotes);
-      const code = record.quote;
-      if (code === FRANKFURTER_BASE || !isKnownCurrency(code)) continue;
-      if (quotes.has(code)) throw new RateProviderError('BAD_RESPONSE');
-      // A rate the schema refuses (zero, negative, more than 10 significant digits, a
-      // non-number) is dropped, never rounded or repaired. That currency has no rate for the
-      // day; a broken answer as a whole is caught by the minimum currency count.
-      const rate =
-        typeof record.rate === 'string' ? Rate.safeParse(plainDecimal(record.rate)) : null;
-      if (rate?.success) quotes.set(code, rate.data);
+    for (const raw of body as unknown[]) {
+      const record = checkedRecord(raw, today);
+      const quotes = days.get(record.date) ?? new Map<string, string>();
+      days.set(record.date, quotes);
+      addQuote(quotes, record.quote, record.rate);
     }
     return days;
   }

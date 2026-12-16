@@ -1,56 +1,6 @@
 {
-  "apps/api/src/admin/cli.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "apps/api/src/attachments/image.ts": {
-    "max-depth": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "apps/api/src/config.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/api/src/db/event-store.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/api/src/db/storable.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/api/src/http/capped-body.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/api/src/routes/attachments.ts": {
     "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/api/src/routes/events.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -62,32 +12,11 @@
   "apps/api/src/routes/scan.ts": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "apps/api/src/scan/anthropic.ts": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "apps/api/src/scan/config.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/api/src/scan/image.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/api/src/scan/output.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "apps/api/src/scan/service.ts": {
@@ -107,9 +36,6 @@
   },
   "apps/api/src/sync/stream-hub.ts": {
     "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -361,128 +287,14 @@
       "count": 1
     }
   },
-  "apps/worker/src/config.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/rates/band.ts": {
-    "max-depth": {
-      "count": 3
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "apps/worker/src/rates/frankfurter.ts": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/rates/json-numbers.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/tick.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "apps/worker/test/config.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 3
-    }
-  },
-  "packages/core/src/import/common.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/import/csv.ts": {
-    "max-depth": {
-      "count": 9
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/import/plan.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "packages/core/src/import/settleup/parse.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/import/settleup/plan.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "packages/core/src/import/settleup/rates.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/import/splitwise.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/money/rounding.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/payment/links.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/projection/invariants.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/projection/state-invariants.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/recurrence/expense.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/refund/rules.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/split/item.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "packages/core/test/fx/confirm.test.ts": {
@@ -665,23 +477,8 @@
       "count": 8
     }
   },
-  "packages/schema/src/text.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/schema/test/events.test.ts": {
     "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "tools/ci/src/cli.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "tools/ci/src/privacy-guards.ts": {
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -692,16 +489,6 @@
   },
   "tools/ci/test/privacy-guards.test.ts": {
     "vitest/no-disabled-tests": {
-      "count": 1
-    }
-  },
-  "tools/docs/src/cli.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "tools/docs/src/extract.ts": {
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   }

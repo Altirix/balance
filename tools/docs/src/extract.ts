@@ -115,6 +115,49 @@ export function extractMermaidBlocks(markdown: string): MermaidBlock[] {
     .map((block, i) => ({ index: i + 1, startLine: block.startLine, source: block.code }));
 }
 
+/** Line numbers inside fenced code blocks, fences included. */
+function codeLines(markdown: string): Set<number> {
+  const inCode = new Set<number>();
+  for (const block of extractFencedBlocks(markdown)) {
+    for (let n = block.startLine; n <= block.endLine; n++) inCode.add(n);
+  }
+  return inCode;
+}
+
+/** The last line of YAML front matter, or 0 when the document has none. */
+function frontMatterEnd(lines: readonly string[]): number {
+  if (lines[0]?.trim() !== '---') return 0;
+  const closing = lines.findIndex((line, i) => i > 0 && line.trim() === '---');
+  return closing > 0 ? closing + 1 : 0;
+}
+
+/** True for a line that is never prose: blank, a heading, a table row, HTML, a link definition. */
+function isNonProseLine(raw: string): boolean {
+  return (
+    raw.trim() === '' ||
+    HEADING.test(raw) ||
+    TABLE_ROW.test(raw) ||
+    HTML_LINE.test(raw) ||
+    LINK_REFERENCE_DEFINITION.test(raw)
+  );
+}
+
+/** Collects paragraphs; `end` closes the open one. */
+class ParagraphCollector {
+  readonly paragraphs: ProseParagraph[] = [];
+  private current: ProseParagraph | undefined;
+
+  end(): void {
+    if (this.current) this.paragraphs.push(this.current);
+    this.current = undefined;
+  }
+
+  add(line: number, text: string): void {
+    this.current ??= { startLine: line, lines: [] };
+    this.current.lines.push({ line, text });
+  }
+}
+
 /**
  * Groups prose lines into paragraphs. Skipped (never part of a paragraph):
  * fenced code, YAML front matter, blank lines, headings, table rows, HTML,
@@ -123,61 +166,28 @@ export function extractMermaidBlocks(markdown: string): MermaidBlock[] {
  */
 export function extractProseParagraphs(markdown: string): ProseParagraph[] {
   const lines = splitLines(markdown);
+  const inCode = codeLines(markdown);
+  const skipUntil = frontMatterEnd(lines);
+  const out = new ParagraphCollector();
 
-  const inCode = new Set<number>();
-  for (const block of extractFencedBlocks(markdown)) {
-    for (let n = block.startLine; n <= block.endLine; n++) inCode.add(n);
-  }
-
-  let frontMatterEnd = 0;
-  if (lines[0]?.trim() === '---') {
-    const closing = lines.findIndex((line, i) => i > 0 && line.trim() === '---');
-    if (closing > 0) frontMatterEnd = closing + 1;
-  }
-
-  const paragraphs: ProseParagraph[] = [];
-  let current: ProseParagraph | undefined;
-
-  for (let i = 0; i < lines.length; i++) {
+  lines.forEach((raw, i) => {
     const lineNo = i + 1;
-    const raw = lines[i] ?? '';
-
-    const endsParagraph =
-      lineNo <= frontMatterEnd ||
-      inCode.has(lineNo) ||
-      raw.trim() === '' ||
-      HEADING.test(raw) ||
-      TABLE_ROW.test(raw) ||
-      HTML_LINE.test(raw) ||
-      LINK_REFERENCE_DEFINITION.test(raw);
-
-    if (endsParagraph) {
-      if (current) paragraphs.push(current);
-      current = undefined;
-      continue;
+    if (lineNo <= skipUntil || inCode.has(lineNo) || isNonProseLine(raw)) {
+      out.end();
+      return;
     }
-
     let text = raw;
     if (LIST_MARKER.test(text)) {
-      if (current) paragraphs.push(current);
-      current = undefined;
+      out.end();
       text = text.replace(LIST_MARKER, '');
     }
     text = text.replace(BLOCKQUOTE_MARKER, '');
+    if (text.replace(LINK_TOKEN, '').replace(BARE_URL, '').trim() === '') out.end();
+    else out.add(lineNo, text);
+  });
 
-    const withoutLinks = text.replace(LINK_TOKEN, '').replace(BARE_URL, '').trim();
-    if (withoutLinks === '') {
-      if (current) paragraphs.push(current);
-      current = undefined;
-      continue;
-    }
-
-    if (!current) current = { startLine: lineNo, lines: [] };
-    current.lines.push({ line: lineNo, text });
-  }
-
-  if (current) paragraphs.push(current);
-  return paragraphs;
+  out.end();
+  return out.paragraphs;
 }
 
 /**

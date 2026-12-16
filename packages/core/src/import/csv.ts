@@ -115,89 +115,127 @@ export function parseCsv(text: string, limits: CsvLimits = CSV_LIMITS): CsvResul
   }
 }
 
-function readRecords(text: string, limits: CsvLimits): CsvRecord[] {
-  const n = text.length;
-  let i = n > 0 && text.charCodeAt(0) === BOM ? 1 : 0;
-  let line = 1;
-  const records: CsvRecord[] = [];
+/** A cursor over the text: the index of the next character and the line it is on. */
+class CsvCursor {
+  i: number;
+  line = 1;
 
-  while (i < n) {
-    const recordLine = line;
+  constructor(
+    readonly text: string,
+    readonly limits: CsvLimits,
+  ) {
+    this.i = text.length > 0 && text.charCodeAt(0) === BOM ? 1 : 0;
+  }
+
+  get done(): boolean {
+    return this.i >= this.text.length;
+  }
+
+  /**
+   * Takes the text up to the quote at `close` into `parts`, and a quote for a doubled one.
+   * Returns the length taken, and whether the quote was doubled (the cell goes on).
+   */
+  private takeQuoted(close: number, parts: string[]): { length: number; escaped: boolean } {
+    const { text } = this;
+    const chunk = text.slice(this.i, close);
+    for (let k = 0; k < chunk.length; k++) if (chunk.charCodeAt(k) === LF) this.line += 1;
+    parts.push(chunk);
+    const escaped = text.charCodeAt(close + 1) === QUOTE;
+    if (escaped) parts.push('"');
+    this.i = close + (escaped ? 2 : 1);
+    return { length: chunk.length + (escaped ? 1 : 0), escaped };
+  }
+
+  /** Reads a quoted cell from its opening quote, up to the character after the closing one. */
+  quotedCell(recordLine: number, column: number): string {
+    const parts: string[] = [];
+    let length = 0;
+    let escaped = true;
+    this.i += 1;
+    while (escaped) {
+      const close = this.text.indexOf('"', this.i);
+      if (close === -1) {
+        stop('UNTERMINATED_QUOTE', 'A quoted cell has no closing quote', recordLine, column);
+      }
+      const taken = this.takeQuoted(close, parts);
+      length += taken.length;
+      escaped = taken.escaped;
+      if (length > this.limits.maxCellLength) {
+        stop('CELL_TOO_LONG', 'A cell is longer than the import limit', recordLine, column);
+      }
+    }
+    this.afterQuote(column);
+    return parts.join('');
+  }
+
+  /** After the closing quote only a comma, a line break, or the end may follow. */
+  private afterQuote(column: number): void {
+    if (this.done) return;
+    const next = this.text.charCodeAt(this.i);
+    if (next !== COMMA && next !== CR && next !== LF) {
+      stop('TEXT_AFTER_QUOTE', 'Text follows the closing quote of a cell', this.line, column);
+    }
+  }
+
+  /** Reads a cell without quotes, up to a comma, a line break, or the end. */
+  plainCell(recordLine: number, column: number): string {
+    const { text } = this;
+    const start = this.i;
+    while (!this.done) {
+      const code = text.charCodeAt(this.i);
+      if (code === COMMA || code === CR || code === LF) break;
+      if (code === QUOTE) {
+        stop('STRAY_QUOTE', 'A quote appears inside a cell without quotes', this.line, column);
+      }
+      this.i += 1;
+    }
+    if (this.i - start > this.limits.maxCellLength) {
+      stop('CELL_TOO_LONG', 'A cell is longer than the import limit', recordLine, column);
+    }
+    return text.slice(start, this.i);
+  }
+
+  /** Moves past the comma or line break after a cell. True when the record goes on. */
+  afterCell(): boolean {
+    if (this.done) return false;
+    const code = this.text.charCodeAt(this.i);
+    if (code === COMMA) {
+      this.i += 1;
+      return true;
+    }
+    if (code === CR && this.text.charCodeAt(this.i + 1) !== LF) {
+      stop('BARE_CR', 'A line ends with a carriage return alone', this.line, null);
+    }
+    this.i += code === CR ? 2 : 1;
+    this.line += 1;
+    return false;
+  }
+
+  /** Reads one record from the start of a line. */
+  record(): CsvRecord {
+    const recordLine = this.line;
     const cells: string[] = [];
     for (;;) {
       const column = cells.length + 1;
-      if (column > limits.maxColumns) {
+      if (column > this.limits.maxColumns) {
         stop('TOO_MANY_COLUMNS', 'A row has more columns than the import limit', recordLine, null);
       }
-      let cell: string;
-      if (i < n && text.charCodeAt(i) === QUOTE) {
-        const parts: string[] = [];
-        let length = 0;
-        i += 1;
-        for (;;) {
-          const close = text.indexOf('"', i);
-          if (close === -1) {
-            stop('UNTERMINATED_QUOTE', 'A quoted cell has no closing quote', recordLine, column);
-          }
-          const chunk = text.slice(i, close);
-          for (let k = 0; k < chunk.length; k++) if (chunk.charCodeAt(k) === LF) line += 1;
-          length += chunk.length;
-          parts.push(chunk);
-          if (text.charCodeAt(close + 1) === QUOTE) {
-            parts.push('"');
-            length += 1;
-            i = close + 2;
-          } else {
-            i = close + 1;
-          }
-          if (length > limits.maxCellLength) {
-            stop('CELL_TOO_LONG', 'A cell is longer than the import limit', recordLine, column);
-          }
-          if (i === close + 1) break;
-        }
-        cell = parts.join('');
-        if (i < n) {
-          const next = text.charCodeAt(i);
-          if (next !== COMMA && next !== CR && next !== LF) {
-            stop('TEXT_AFTER_QUOTE', 'Text follows the closing quote of a cell', line, column);
-          }
-        }
-      } else {
-        const start = i;
-        while (i < n) {
-          const code = text.charCodeAt(i);
-          if (code === COMMA || code === CR || code === LF) break;
-          if (code === QUOTE) {
-            stop('STRAY_QUOTE', 'A quote appears inside a cell without quotes', line, column);
-          }
-          i += 1;
-        }
-        if (i - start > limits.maxCellLength) {
-          stop('CELL_TOO_LONG', 'A cell is longer than the import limit', recordLine, column);
-        }
-        cell = text.slice(start, i);
-      }
-      cells.push(cell);
-      if (i >= n) break;
-      const code = text.charCodeAt(i);
-      if (code === COMMA) {
-        i += 1;
-        continue;
-      }
-      if (code === CR) {
-        if (text.charCodeAt(i + 1) !== LF) {
-          stop('BARE_CR', 'A line ends with a carriage return alone', line, null);
-        }
-        i += 2;
-      } else {
-        i += 1;
-      }
-      line += 1;
-      break;
+      const quoted = !this.done && this.text.charCodeAt(this.i) === QUOTE;
+      cells.push(quoted ? this.quotedCell(recordLine, column) : this.plainCell(recordLine, column));
+      if (!this.afterCell()) break;
     }
-    records.push({ line: recordLine, cells });
+    return { line: recordLine, cells };
+  }
+}
+
+function readRecords(text: string, limits: CsvLimits): CsvRecord[] {
+  const cursor = new CsvCursor(text, limits);
+  const records: CsvRecord[] = [];
+  while (!cursor.done) {
+    const record = cursor.record();
+    records.push(record);
     if (records.length > limits.maxRecords) {
-      stop('TOO_MANY_ROWS', 'The file has more rows than the import limit', recordLine, null);
+      stop('TOO_MANY_ROWS', 'The file has more rows than the import limit', record.line, null);
     }
   }
   return records;
