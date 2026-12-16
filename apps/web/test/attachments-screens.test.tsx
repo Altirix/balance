@@ -223,7 +223,8 @@ describe('photos on the expense detail', () => {
 
     await userEvent.click(thumb);
     const dialog = await screen.findByRole('dialog', { name: a.viewer.title });
-    expect(within(dialog).getByRole('img').getAttribute('src')).toMatch(/^blob:/);
+    // The viewer reads the stored photo itself, so the picture comes a moment after the dialog.
+    expect((await within(dialog).findByRole('img')).getAttribute('src')).toMatch(/^blob:/);
     expect(within(dialog).getByRole('button', { name: a.viewer.close })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

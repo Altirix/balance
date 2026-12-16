@@ -163,6 +163,9 @@ describe('expense form in another currency', () => {
     await fillExpense(user, '12', 'Coffee');
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
+    // The router knows the new place before the page shows it. Wait until the form that was
+    // saved has left the page, or the check below would find its currency button, not the new one.
+    await waitFor(() => expect(screen.queryByRole('button', { name: e.form.save })).toBeNull());
     await router.navigate('/group/add');
     expect(
       await screen.findByRole('button', { name: c.picker.openLabel('EUR Euro') }),
