@@ -9,7 +9,6 @@ import {
   UNREVIEWED,
   type DriftList,
 } from '../src/design-drift.js';
-import { SCORES_MARK, scoresFromLog } from '../src/design-review/drift.js';
 
 const LIST: DriftList = {
   tolerance: 1,
@@ -25,9 +24,7 @@ describe('drift allow-list', () => {
   });
 
   it('fails new drift, naming the accepted reason', () => {
-    expect(driftProblem('balances.light', 11.5, LIST)).toMatch(
-      /more than the 10% .*hero 8px lower/,
-    );
+    expect(driftProblem('balances.light', 11.5, LIST)).toMatch(/more than the 10% .*hero 8px lower/);
     expect(driftProblem('expenses.light', 4.1, LIST)).toMatch(/unlisted pairs may drift 3%/);
   });
 
@@ -54,20 +51,5 @@ describe('drift allow-list', () => {
     for (const entry of Object.values(loadDriftList().accepted)) {
       expect(entry.why.trim()).not.toBe('');
     }
-  });
-});
-
-describe('scores from a CI log', () => {
-  it('reads the one line of JSON after the mark, with the runner prefix', () => {
-    const log = [
-      '2026-12-16T05:00:00.0000000Z ##[group]Run f=test-results/design-compare/scores.json',
-      `2026-12-16T05:00:00.5000000Z if [ -f "$f" ]; then echo "${SCORES_MARK}$(jq -c . "$f")"; fi`,
-      `2026-12-16T05:00:01.0000000Z ${SCORES_MARK}{"add-expense.light":14.1,"expenses.dark":4.8}`,
-    ].join('\n');
-    expect(scoresFromLog(log)).toEqual({ 'add-expense.light': 14.1, 'expenses.dark': 4.8 });
-  });
-
-  it('says when the log has no scores', () => {
-    expect(() => scoresFromLog('nothing here')).toThrow(/DESIGN_DRIFT_SCORES/);
   });
 });

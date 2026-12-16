@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { composeSheets, type Sheet } from './compose.js';
 import { fromRoot, loadReviewConfig } from './config.js';
 import { designDocs } from './docs.js';
+import { designDrift } from './drift.js';
 import { designParts } from './parts.js';
 import { designReview, type Notes } from './run.js';
 
@@ -16,6 +17,9 @@ const USAGE = `usage:
   pnpm design:docs [--shots <dir>] [--page-only]
       The Board vs app page (docs/design/README.md), with new app pictures, those in <dir>,
       or (--page-only) the committed ones.
+  pnpm design:drift --shots <dir> [--accept]
+      Drift scores of every app picture against its board (spec 49 writes <dir>/scores.json),
+      worst first; --accept writes failing ones into docs/design/drift.json for review.
   pnpm design:parts [--page-only]
       The shared parts page (docs/design/components.md): pictures and spacing of every part from
       the parts gallery (apps/web/parts.html), or (--page-only) the committed ones.
@@ -29,6 +33,7 @@ const OPTIONS = {
   out: { type: 'string' },
   shots: { type: 'string' },
   'page-only': { type: 'boolean', default: false },
+  accept: { type: 'boolean', default: false },
   'no-before': { type: 'boolean', default: false },
   'reuse-after': { type: 'boolean', default: false },
   help: { type: 'boolean', default: false },
@@ -96,6 +101,11 @@ async function main(): Promise<void> {
       },
       config,
     );
+    return;
+  }
+  if (positionals[0] === 'drift' && positionals.length === 1) {
+    if (values.shots === undefined) throw new Error(USAGE);
+    for (const line of designDrift(typed(values.shots), values.accept)) console.log(line);
     return;
   }
   if (positionals[0] === 'parts' && positionals.length === 1) {

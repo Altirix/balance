@@ -71,8 +71,7 @@ export function driftProblem(key: string, score: number, list: DriftList): strin
 }
 
 /** The note of an entry that `pnpm design:drift --accept` adds, until a person writes the reason. */
-export const UNREVIEWED =
-  'Not reviewed yet: compare the pair on docs/design/README.md and say what differs.';
+export const UNREVIEWED = 'Not reviewed yet: compare the pair on docs/design/README.md and say what differs.';
 
 /**
  * The list with the scores taken in: a pair over its allowance (or far under it) gets `max` of
@@ -86,9 +85,7 @@ export function acceptScores(list: DriftList, scores: Record<string, number>): D
     if (score <= list.default) delete accepted[key];
     else accepted[key] = { max: Math.ceil(score), why: accepted[key]?.why ?? UNREVIEWED };
   }
-  const sorted = Object.fromEntries(
-    Object.entries(accepted).sort(([a], [b]) => a.localeCompare(b)),
-  );
+  const sorted = Object.fromEntries(Object.entries(accepted).sort(([a], [b]) => a.localeCompare(b)));
   return { ...list, accepted: sorted };
 }
 
@@ -155,19 +152,22 @@ export async function driftScore(
         }
         return false;
       };
-      const cellOff = (cx: number, cy: number) => {
-        for (let y = cy * cell; y < Math.min(height, (cy + 1) * cell); y++) {
-          for (let x = cx * cell; x < Math.min(width, (cx + 1) * cell); x++) {
-            if (!near(p, q, x, y) || !near(q, p, x, y)) return true;
-          }
-        }
-        return false;
-      };
       const across = Math.ceil(width / cell);
       const down = Math.ceil(height / cell);
       let differ = 0;
       for (let cy = 0; cy < down; cy++) {
-        for (let cx = 0; cx < across; cx++) if (cellOff(cx, cy)) differ++;
+        for (let cx = 0; cx < across; cx++) {
+          let off = false;
+          for (let y = cy * cell; y < Math.min(height, (cy + 1) * cell) && !off; y++) {
+            for (let x = cx * cell; x < Math.min(width, (cx + 1) * cell); x++) {
+              if (!near(p, q, x, y) || !near(q, p, x, y)) {
+                off = true;
+                break;
+              }
+            }
+          }
+          if (off) differ++;
+        }
       }
       return Math.round((1000 * differ) / (across * down)) / 10;
     },

@@ -1,7 +1,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import type { Browser, Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import { BOARDS_DIR, boardFile, type DesignScreen } from '@balance/tools-ci/design-map';
+import {
+  driftKey,
+  driftProblem,
+  driftScore,
+  loadDriftCells,
+  loadDriftList,
+} from '@balance/tools-ci/design-drift';
 
 /**
  * Pictures of each design screen, for spec 49.
@@ -80,9 +87,6 @@ async function compare(
   await sheet.close();
 }
 
-/** What hides a screen's `mask` parts: the same on every run, so it scores the same. */
-const MASK_COLOR = '#808080';
-
 const DRIFT = loadDriftList();
 const CELLS = loadDriftCells();
 
@@ -109,8 +113,6 @@ export async function captureDesign(
   screen: DesignScreen,
 ): Promise<void> {
   const viewport = page.viewportSize();
-  // The pointer stays where the last step clicked: a hover tint there would change the score.
-  await page.mouse.move(0, 0);
   for (const theme of THEMES) {
     const boardPath = boardPicture(boardFor(screen, theme));
     if (boardPath === undefined && COMPARE_DIR === '' && SHOTS_DIR === '') continue;
@@ -121,16 +123,9 @@ export async function captureDesign(
       if (size.width !== viewport.width || size.height !== viewport.height)
         await page.setViewportSize(size);
     }
-    // Reduced motion: the app's own base.css cuts transitions to nothing, so no colour is still
-    // easing to the new theme (a score that changes from run to run). Playwright's `style`
-    // option would do the same with an inline <style>, which the app's CSP refuses and reports.
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await page.emulateMedia({ colorScheme: theme });
     await settle(page);
-    const shot = await page.screenshot({
-      animations: 'disabled',
-      mask: (screen.mask ?? []).map((selector) => page.locator(selector)),
-      maskColor: MASK_COLOR,
-    });
+    const shot = await page.screenshot({ animations: 'disabled' });
     if (board !== undefined) {
       const key = driftKey(screen.id, theme);
       const score = await driftScore(await scorePage(browser), shot, board, CELLS);
@@ -148,7 +143,7 @@ export async function captureDesign(
     }
     if (COMPARE_DIR !== '') await compare(browser, shot, screen, theme);
   }
-  await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
+  await page.emulateMedia({ colorScheme: 'light' });
   const now = page.viewportSize();
   if (viewport !== null && (now?.width !== viewport.width || now.height !== viewport.height))
     await page.setViewportSize(viewport);

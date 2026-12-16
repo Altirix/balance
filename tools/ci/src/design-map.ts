@@ -89,7 +89,7 @@ export interface Viewport {
 }
 
 /**
- * The shared data of design/fixture.json: spec 49 seeds the app with it and the canvas boards are
+ * The shared data of docs/design/fixture.json: spec 49 seeds the app with it and the canvas boards are
  * drawn with it, so a board and its app picture show the same group, people, amounts and dates.
  */
 export interface DesignFixture {
