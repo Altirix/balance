@@ -1,3 +1,4 @@
+import { SectionLabel } from '../../components/Card';
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from '../../app/router';
 import { MAX_CUSTOM_CATEGORIES } from '@balance/schema';
@@ -13,7 +14,7 @@ import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
 import { DeletedList } from './DeletedList';
 import { BudgetSheet, storedBudget } from './BudgetSheet';
-import { ButtonRow, Eyebrow, LinkRow, RowCard } from './CategoryRows';
+import { ButtonRow, LinkRow, RowCard } from './CategoryRows';
 import { categoryPath, NEW_CATEGORY_PATH } from './paths';
 import '../../styles/categories.css';
 
@@ -75,7 +76,7 @@ export function Categories() {
         </p>
       ) : null}
 
-      <Eyebrow id="categories-group">{t.common.groupBudget}</Eyebrow>
+      <SectionLabel id="categories-group">{t.common.groupBudget}</SectionLabel>
       <RowCard labelledBy="categories-group">
         <ButtonRow
           lead={
@@ -89,11 +90,13 @@ export function Categories() {
         />
       </RowCard>
 
-      <Eyebrow id="categories-custom">
+      <SectionLabel id="categories-custom">
         {full ? p.limitHeading(count, MAX_CUSTOM_CATEGORIES) : p.yourCategories}
-      </Eyebrow>
+      </SectionLabel>
       {own.length === 0 ? (
-        <p className="cat-page__empty">{p.noOwn}</p>
+        <div className="split-card">
+          <p className="split-card__empty">{p.noOwn}</p>
+        </div>
       ) : (
         <RowCard labelledBy="categories-custom">
           {own.map((row) => (
@@ -107,7 +110,7 @@ export function Categories() {
         </p>
       ) : null}
 
-      <Eyebrow id="categories-default">{p.builtIn}</Eyebrow>
+      <SectionLabel id="categories-default">{p.builtIn}</SectionLabel>
       <RowCard labelledBy="categories-default">
         {builtInRows(state, budgets).map((row) => (
           <LinkRow key={row.id} to={categoryPath(row.id)} lead={tile(row.id)} {...row} />

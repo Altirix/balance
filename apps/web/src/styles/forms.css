@@ -162,16 +162,6 @@
   color: var(--color-text-muted);
 }
 
-/* Eyebrow: Maple Mono 12, caps, wide tracking. */
-.eyebrow {
-  margin: 0 0 var(--space-1);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-
 .link-box {
   word-break: break-all;
   user-select: all;

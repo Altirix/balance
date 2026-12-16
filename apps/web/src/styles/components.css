@@ -496,30 +496,16 @@ a.app-brand:hover {
   font-size: var(--text-label);
 }
 
-.more__section {
-  margin: 0;
+/* More: the group card, then one card of rows per section. */
+.more {
+  display: grid;
+  gap: var(--space-4);
 }
 
-/* Section labels are eyebrows: Maple Mono 12, caps, wide tracking. */
-.more__heading {
-  margin: 0;
-  padding: 20px 0 var(--space-1);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 400;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-
-.more__list {
-  margin: 0 calc(-1 * var(--space-2));
-  padding: 0;
-  list-style: none;
-}
-
+/* Rows reach the card's edges on hover, the text stays in line with the card's padding. */
 .more__row {
   display: flex;
+  margin: 0 calc(-1 * var(--space-2));
   align-items: center;
   gap: var(--space-3);
   min-height: 54px;

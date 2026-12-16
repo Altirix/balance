@@ -8,14 +8,6 @@ import { ChevronRightIcon } from '../../components/icons';
  * something.
  */
 
-export function Eyebrow({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <h2 id={id} className="cat-page__eyebrow">
-      {children}
-    </h2>
-  );
-}
-
 export function RowCard({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
   return (
     <ul className="cat-page__card" aria-labelledby={labelledBy}>

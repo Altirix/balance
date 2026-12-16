@@ -12,21 +12,10 @@
   margin: var(--space-3) 0 0;
 }
 
-/* 22px between cards, 6px above each card; the first sits 20px under the pill (the main column
+/* The first label sits right under the pill (the main column
    already starts lower). */
-.cat-page__eyebrow {
-  margin: 0;
-  padding: 22px var(--space-2) 6px;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 400;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-
-.cat-page--list > .cat-page__eyebrow:first-of-type {
-  padding-top: 0;
+.cat-page--list > .section-label:first-of-type {
+  margin-top: 0;
 }
 
 .cat-page__card,
@@ -104,13 +93,6 @@
 }
 
 .cat-page__hint,
-.cat-page__empty {
-  margin: 10px var(--space-2) 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-label);
-  line-height: 1.45;
-}
-
 /* The head card of a category page: 48px tile, name in 17/600, the meta line. */
 .cat-page__head {
   display: flex;
@@ -301,6 +283,11 @@
 }
 
 /* The Category card (card-reuse sheet 17): the category line, then the sub-category typed in place. */
+/* No label above this card, so it keeps a card's full top padding. */
+.split-card.cat-editor__card {
+  padding-top: 14px;
+}
+
 .cat-editor__card .split-line:first-child {
   border-top: 0;
 }
@@ -353,10 +340,6 @@
 
 .cat-choose__add {
   margin-top: var(--space-4);
-}
-
-.cat-editor .cat-page__eyebrow {
-  padding-top: 18px;
 }
 
 .cat-editor__failed {

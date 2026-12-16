@@ -1,3 +1,4 @@
+import { SectionLabel } from '../../components/Card';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from '../../app/router';
 import type { ProjectionState } from '@balance/core';
@@ -21,7 +22,7 @@ import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
 import { BudgetSheet, storedBudget } from './BudgetSheet';
 import { CategoryEditor, type Editing } from './CategoryEditor';
-import { ButtonRow, Eyebrow, LinkRow, PlainRow, RowCard } from './CategoryRows';
+import { ButtonRow, LinkRow, PlainRow, RowCard } from './CategoryRows';
 import {
   CATEGORIES_PATH as LIST,
   categoryEditPath,
@@ -183,7 +184,7 @@ function CategoryDetail({
         </span>
       </div>
 
-      <Eyebrow id="category-budget">{p.budgetHeading}</Eyebrow>
+      <SectionLabel id="category-budget">{p.budgetHeading}</SectionLabel>
       <RowCard labelledBy="category-budget">
         <ButtonRow
           name={p.monthlyBudget}
@@ -192,7 +193,7 @@ function CategoryDetail({
         />
       </RowCard>
 
-      <Eyebrow id="category-subs">{p.subsHeading}</Eyebrow>
+      <SectionLabel id="category-subs">{p.subsHeading}</SectionLabel>
       <div className="cat-page__card cat-page__card--subs">
         {seeds.length + yours.length === 0 ? null : (
           <ul className="cat-page__rows" aria-labelledby="category-subs">

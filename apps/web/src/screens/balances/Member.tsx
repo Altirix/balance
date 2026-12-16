@@ -1,3 +1,4 @@
+import { Card, SectionLabel } from '../../components/Card';
 import type { Transfer } from '@balance/core';
 import { Link, useLocation, useParams } from '../../app/router';
 import { CheckIcon, ChevronRightIcon } from '../../components/icons';
@@ -57,8 +58,8 @@ export function MemberBalance() {
         <p className="member-balance__amount">{formatSigned(amount, view.currency)}</p>
       </div>
       {isMe ? (
-        <section aria-labelledby="member-transfers" className="balances__section">
-          <h2 id="member-transfers">{m.transfersTitle}</h2>
+        <section aria-labelledby="member-transfers" className="card-section">
+          <SectionLabel id="member-transfers">{m.transfersTitle}</SectionLabel>
           {transfers.length === 0 ? (
             <p className="field__hint">{m.noTransfers}</p>
           ) : (
@@ -184,39 +185,40 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
   const name = g.view.nameOf(otherId);
   const shared = sharedExpenses(g.view, g.who.memberId, otherId);
   return (
-    <section aria-labelledby="member-shared" className="balances__section">
-      <h2 id="member-shared" className="eyebrow">
-        {m.sharedTitle(name, shared.length)}
-      </h2>
-      {shared.length === 0 ? (
-        <p className="field__hint">{m.noShared(name)}</p>
-      ) : (
-        <ul className="shared-list">
-          {shared.map(({ record, payerId, between }) => (
-            <li key={record.id}>
-              <Link
-                className="shared-row"
-                to={`/expenses/${record.id}`}
-                state={originState(location)}
-                data-direction={between > 0 ? 'owed' : 'owes'}
-              >
-                <span className="shared-row__main">
-                  <span className="shared-row__title">{record.data.title}</span>
-                  <span className="shared-row__meta">
-                    {m.paidLine(
-                      payerId === g.who.memberId ? t.common.you : g.view.nameOf(payerId),
-                      formatAmount(record.data.amount, record.data.currency),
-                      formatShortDate(record.data.expense_date, g.today),
-                    )}
+    <>
+      <Card id="member-shared" title={m.sharedTitle(name, shared.length)}>
+        {shared.length === 0 ? (
+          <p className="split-card__empty">{m.noShared(name)}</p>
+        ) : (
+          <ul className="shared-list">
+            {shared.map(({ record, payerId, between }) => (
+              <li key={record.id}>
+                <Link
+                  className="shared-row"
+                  to={`/expenses/${record.id}`}
+                  state={originState(location)}
+                  data-direction={between > 0 ? 'owed' : 'owes'}
+                >
+                  <span className="shared-row__main">
+                    <span className="shared-row__title">{record.data.title}</span>
+                    <span className="shared-row__meta">
+                      {m.paidLine(
+                        payerId === g.who.memberId ? t.common.you : g.view.nameOf(payerId),
+                        formatAmount(record.data.amount, record.data.currency),
+                        formatShortDate(record.data.expense_date, g.today),
+                      )}
+                    </span>
                   </span>
-                </span>
-                <span className="shared-row__amount">{formatSigned(between, g.view.currency)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <span className="shared-row__amount">
+                    {formatSigned(between, g.view.currency)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
       <p className="member-balance__note">{m.note}</p>
-    </section>
+    </>
   );
 }

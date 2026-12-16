@@ -1,8 +1,9 @@
-/* The Preset ▾ menu: a card under the pill, over the rows (board AddExpenseMore). */
+/* The Preset ▾ menu: a card dropping from the pill on the label line, over the card's rows
+   (board AddExpenseMore). */
 .preset-menu {
   position: absolute;
-  top: 46px;
-  right: 12px;
+  top: 0;
+  right: 4px;
   z-index: 5;
   width: min(232px, calc(100% - 24px));
   padding: var(--space-1) 0;

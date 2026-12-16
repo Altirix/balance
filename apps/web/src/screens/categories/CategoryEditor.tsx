@@ -1,3 +1,4 @@
+import { SectionLabel } from '../../components/Card';
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { hasSubcategories, type CategoryRecord, type ProjectionState } from '@balance/core';
 import { CategoryId, MAX_CATEGORY_NAME_LENGTH, newId, normalizeLabel } from '@balance/schema';
@@ -27,7 +28,7 @@ import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
 import { BudgetSheet, storedBudget, type BudgetTarget } from './BudgetSheet';
 import { CategoryChooser } from './CategoryChooser';
-import { ButtonRow, Eyebrow, RowCard } from './CategoryRows';
+import { ButtonRow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
 import { nameErrorOf } from './name-error';
 import '../../styles/details-card.css';
@@ -133,7 +134,7 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
       </p>
       <IconGrid value={draft.icon} onChange={(icon) => change({ icon })} tone={visual.tone} />
 
-      <Eyebrow id="category-editor-budget">{c.pages.budgetHeading}</Eyebrow>
+      <SectionLabel id="category-editor-budget">{c.pages.budgetHeading}</SectionLabel>
       <RowCard labelledBy="category-editor-budget">
         <ButtonRow
           name={c.pages.monthlyBudget}

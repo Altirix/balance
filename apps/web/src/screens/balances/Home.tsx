@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Card } from '../../components/Card';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { Link, useSearchParams } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
@@ -90,10 +91,7 @@ function HomeBody({ g }: { g: GroupView }) {
           {t.receipt.homeNotice(open.length)}
         </Link>
       ) : null}
-      <section aria-labelledby="balances-title" className="balances__section">
-        <h2 id="balances-title">{t.common.balances}</h2>
-        <BalanceList rows={view.rows} currency={view.currency} fresh={fresh} />
-      </section>
+      <BalanceList rows={view.rows} currency={view.currency} fresh={fresh} />
       {fresh ? (
         <InviteCard groupId={group.group_id} token={group.token} />
       ) : view.transfers.length === 0 ? (
@@ -175,29 +173,31 @@ function BalanceList(props: { rows: readonly BalanceRow[]; currency: string; fre
   const state = { owed: s.isOwed, owes: s.owes, settled: s.settled };
   return (
     <>
-      <ul className="balance-list">
-        {(big && !all ? ordered.slice(0, SHOWN_ROWS) : ordered).map((row) => (
-          <li key={row.memberId} className="balance-item">
-            <ChildLink
-              to={`/group/member/${row.memberId}`}
-              className="balance-row"
-              direction={row.direction}
-            >
-              <span className="balance-row__name">
-                {row.name}
-                {row.isMe ? ` (${t.common.you})` : ''}
-              </span>
-              {props.fresh ? null : (
-                <span className="balance-row__state">{state[row.direction]}</span>
-              )}
-              <span className="balance-row__amount">
-                {formatSigned(row.amount, props.currency)}
-              </span>
-              <ChevronRightIcon className="icon row-chevron" />
-            </ChildLink>
-          </li>
-        ))}
-      </ul>
+      <Card id="balances-title" title={t.common.balances}>
+        <ul className="balance-list">
+          {(big && !all ? ordered.slice(0, SHOWN_ROWS) : ordered).map((row) => (
+            <li key={row.memberId} className="balance-item">
+              <ChildLink
+                to={`/group/member/${row.memberId}`}
+                className="balance-row"
+                direction={row.direction}
+              >
+                <span className="balance-row__name">
+                  {row.name}
+                  {row.isMe ? ` (${t.common.you})` : ''}
+                </span>
+                {props.fresh ? null : (
+                  <span className="balance-row__state">{state[row.direction]}</span>
+                )}
+                <span className="balance-row__amount">
+                  {formatSigned(row.amount, props.currency)}
+                </span>
+                <ChevronRightIcon className="icon row-chevron" />
+              </ChildLink>
+            </li>
+          ))}
+        </ul>
+      </Card>
       {big ? (
         <button
           type="button"
