@@ -21,7 +21,7 @@ import {
 } from '../../features/roster';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
-import { HintedField } from '../../components/HintedField';
+import { Field } from '../../components/Field';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import type { GroupRow } from '../../db/schema';
@@ -321,12 +321,7 @@ function EditLeaveForm({ member, today, onReview }: ReviewProps) {
       aria-labelledby="edit-leave-title"
     >
       <h2 id="edit-leave-title">{d.editLeaveHeading}</h2>
-      <HintedField
-        id="edit-leave-date"
-        label={d.editLeaveLabel}
-        hint={d.editLeaveHint}
-        error={error}
-      >
+      <Field id="edit-leave-date" label={d.editLeaveLabel} hint={d.editLeaveHint} error={error}>
         {(aria) => (
           <input
             id="edit-leave-date"
@@ -339,7 +334,7 @@ function EditLeaveForm({ member, today, onReview }: ReviewProps) {
             {...aria}
           />
         )}
-      </HintedField>
+      </Field>
       <div className="button-row">
         <button type="submit" className="button">
           {d.editLeaveSubmit}
@@ -371,7 +366,7 @@ function PeriodForm({ member, today, onReview }: ReviewProps) {
   return (
     <form className="member-card" onSubmit={review} noValidate aria-labelledby="period-title">
       <h2 id="period-title">{leave ? d.leaveHeading : d.rejoinHeading}</h2>
-      <HintedField
+      <Field
         id="period-date"
         label={leave ? d.leaveLabel : d.rejoinLabel}
         hint={leave ? d.leaveHint : d.rejoinHint}
@@ -389,7 +384,7 @@ function PeriodForm({ member, today, onReview }: ReviewProps) {
             {...aria}
           />
         )}
-      </HintedField>
+      </Field>
       <button type="submit" className="button">
         {leave ? d.leaveSubmit : d.rejoinSubmit}
       </button>

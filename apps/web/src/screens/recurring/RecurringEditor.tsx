@@ -41,7 +41,7 @@ import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { SplitEditor } from '../expenses/SplitEditor';
 import { BillActions } from './BillActions';
 import { recurrenceIssueMessage } from './messages';
-import { HintedField } from '../../components/HintedField';
+import { Field } from '../../components/Field';
 import { recurringErrors, RunPreview, SplitCard } from './RecurringParts';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -256,7 +256,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           onChange={(frequency) => patch({ frequency })}
         />
 
-        <HintedField id={IDS.anchor} label={f.anchor} hint={f.anchorHint} error={errors.anchor}>
+        <Field id={IDS.anchor} label={f.anchor} hint={f.anchorHint} error={errors.anchor}>
           {(aria) => (
             <input
               id={IDS.anchor}
@@ -269,10 +269,10 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
               {...aria}
             />
           )}
-        </HintedField>
+        </Field>
 
         {draft.frequency !== 'weekly' ? (
-          <HintedField id={IDS.day} label={f.dayOfMonth} hint={f.dayOfMonthHint} error={errors.day}>
+          <Field id={IDS.day} label={f.dayOfMonth} hint={f.dayOfMonthHint} error={errors.day}>
             {(aria) => (
               <input
                 id={IDS.day}
@@ -287,10 +287,10 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
                 {...aria}
               />
             )}
-          </HintedField>
+          </Field>
         ) : null}
 
-        <HintedField id={IDS.end} label={f.endDate} hint={f.endDateHint} error={errors.end}>
+        <Field id={IDS.end} label={f.endDate} hint={f.endDateHint} error={errors.end}>
           {(aria) => (
             <input
               id={IDS.end}
@@ -303,7 +303,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
               {...aria}
             />
           )}
-        </HintedField>
+        </Field>
 
         <PresetField
           presets={presets}
@@ -474,30 +474,23 @@ interface PayerFieldProps {
 
 function PayerField({ payers, value, error, onChange }: PayerFieldProps) {
   return (
-    <div className="field">
-      <label className="field__label" htmlFor={IDS.payer}>
-        {t.recurring.form.paidBy}
-      </label>
-      <select
-        id={IDS.payer}
-        className="input"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${IDS.payer}-error` : undefined}
-      >
-        {payers.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name}
-          </option>
-        ))}
-      </select>
-      {error ? (
-        <p id={`${IDS.payer}-error`} className="field__error">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <Field id={IDS.payer} label={t.recurring.form.paidBy} error={error}>
+      {(aria) => (
+        <select
+          id={IDS.payer}
+          className="input"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          {...aria}
+        >
+          {payers.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 
@@ -512,27 +505,20 @@ function TitleField({
 }) {
   const f = t.recurring.form;
   return (
-    <div className="field">
-      <label className="field__label" htmlFor={IDS.title}>
-        {f.description}
-      </label>
-      <input
-        id={IDS.title}
-        className="input"
-        value={value}
-        maxLength={MAX_TITLE_LENGTH}
-        autoComplete="off"
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        placeholder={f.descriptionHint}
-        aria-describedby={error ? `${IDS.title}-error` : undefined}
-      />
-      {error ? (
-        <p id={`${IDS.title}-error`} className="field__error">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <Field id={IDS.title} label={f.description} error={error}>
+      {(aria) => (
+        <input
+          id={IDS.title}
+          className="input"
+          value={value}
+          maxLength={MAX_TITLE_LENGTH}
+          autoComplete="off"
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={f.descriptionHint}
+          {...aria}
+        />
+      )}
+    </Field>
   );
 }
 
@@ -549,23 +535,23 @@ function PresetField({
   const f = t.recurring.form;
   if (presets.length === 0) return null;
   return (
-    <div className="field">
-      <label className="field__label" htmlFor={IDS.preset}>
-        {f.presetLabel}
-      </label>
-      <select
-        id={IDS.preset}
-        className="input"
-        value={value ?? ''}
-        onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
-      >
-        <option value="">{f.presetNone}</option>
-        {presets.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.data.name}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Field id={IDS.preset} label={f.presetLabel}>
+      {(aria) => (
+        <select
+          id={IDS.preset}
+          className="input"
+          value={value ?? ''}
+          onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+          {...aria}
+        >
+          <option value="">{f.presetNone}</option>
+          {presets.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.data.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }

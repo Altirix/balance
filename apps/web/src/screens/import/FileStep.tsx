@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
+import { Field } from '../../components/Field';
 import { MAX_IMPORT_FILE_BYTES } from '@balance/schema';
 import {
   BYTES_PER_MEGABYTE,
@@ -105,22 +106,22 @@ export function FileStep({ runner, onLoaded }: Props) {
         />
         <p className="field__hint">{s.limit(megabytes)}</p>
       </div>
-      <div className="field">
-        <label className="field__label" htmlFor="import-source">
-          {s.sourceLabel}
-        </label>
-        <select
-          id="import-source"
-          className="input"
-          value={choice}
-          disabled={busy}
-          onChange={(e) => onChoice(e.target.value as SourceId | 'auto')}
-        >
-          <option value="auto">{s.sourceAuto}</option>
-          <option value="splitwise">{s.sourceSplitwise}</option>
-          <option value="settleup">{s.sourceSettleUp}</option>
-        </select>
-      </div>
+      <Field id="import-source" label={s.sourceLabel}>
+        {(aria) => (
+          <select
+            id="import-source"
+            className="input"
+            value={choice}
+            disabled={busy}
+            onChange={(e) => onChoice(e.target.value as SourceId | 'auto')}
+            {...aria}
+          >
+            <option value="auto">{s.sourceAuto}</option>
+            <option value="splitwise">{s.sourceSplitwise}</option>
+            <option value="settleup">{s.sourceSettleUp}</option>
+          </select>
+        )}
+      </Field>
       {busy ? (
         <p role="status" className="field__hint">
           {s.reading}

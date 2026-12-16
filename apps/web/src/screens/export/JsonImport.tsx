@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
+import { Field } from '../../components/Field';
 import { useNavigate } from 'react-router-dom';
 import { MAX_EXPORT_FILE_BYTES, newId } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
@@ -199,19 +200,19 @@ function PickStep({ checking, error, onFile }: PickStepProps) {
     <>
       <p>{s.intro}</p>
       <p className="notice notice--info">{s.photosNote}</p>
-      <div className="field">
-        <label className="field__label" htmlFor="import-file">
-          {s.fileLabel}
-        </label>
-        <input
-          id="import-file"
-          className="input"
-          type="file"
-          accept=".json,application/json"
-          disabled={checking}
-          onChange={(e) => void onFile(e)}
-        />
-      </div>
+      <Field id="import-file" label={s.fileLabel}>
+        {(aria) => (
+          <input
+            id="import-file"
+            className="input"
+            type="file"
+            accept=".json,application/json"
+            disabled={checking}
+            onChange={(e) => void onFile(e)}
+            {...aria}
+          />
+        )}
+      </Field>
       {checking ? (
         <p role="status" className="field__hint">
           {s.checking}

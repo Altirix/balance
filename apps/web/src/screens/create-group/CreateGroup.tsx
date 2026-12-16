@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Field } from '../../components/Field';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   GroupCreatedPayload,
@@ -194,105 +195,83 @@ export function CreateGroup() {
     <section aria-labelledby="screen-title">
       <PageHeader title={s.title} />
       <form className="stack" onSubmit={(e) => void onSubmit(e)} noValidate>
-        <div className="field">
-          <label className="field__label" htmlFor="group-name">
-            {s.groupName}
-          </label>
-          <input
-            id="group-name"
-            className="input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={MAX_GROUP_NAME_LENGTH}
-            autoComplete="off"
-            autoCapitalize="words"
-            placeholder={s.groupNameHint}
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? 'group-name-error' : undefined}
-            required
-          />
-          {errors.name ? (
-            <p id="group-name-error" className="field__error">
-              {errors.name}
-            </p>
-          ) : null}
-        </div>
+        <Field id="group-name" label={s.groupName} error={errors.name}>
+          {(aria) => (
+            <input
+              id="group-name"
+              className="input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={MAX_GROUP_NAME_LENGTH}
+              autoComplete="off"
+              autoCapitalize="words"
+              placeholder={s.groupNameHint}
+              required
+              {...aria}
+            />
+          )}
+        </Field>
 
-        <div className="field">
-          <label className="field__label" htmlFor="base-currency">
-            {s.baseCurrency}
-          </label>
-          <select
-            id="base-currency"
-            className="input"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-            aria-describedby="base-currency-hint"
-          >
-            <optgroup label={s.currencyCommon}>
-              {currencies.common.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.label}
+        <Field id="base-currency" label={s.baseCurrency} hint={s.baseCurrencyHint}>
+          {(aria) => (
+            <select
+              id="base-currency"
+              className="input"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              {...aria}
+            >
+              <optgroup label={s.currencyCommon}>
+                {currencies.common.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={s.currencyAll}>
+                {currencies.others.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          )}
+        </Field>
+
+        <Field id="time-zone" label={s.timeZone} hint={s.timeZoneHint}>
+          {(aria) => (
+            <select
+              id="time-zone"
+              className="input"
+              value={timeZone}
+              onChange={(e) => setTimeZone(e.target.value)}
+              {...aria}
+            >
+              {zones.map((z) => (
+                <option key={z} value={z}>
+                  {z}
                 </option>
               ))}
-            </optgroup>
-            <optgroup label={s.currencyAll}>
-              {currencies.others.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.label}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-          <p id="base-currency-hint" className="field__hint">
-            {s.baseCurrencyHint}
-          </p>
-        </div>
+            </select>
+          )}
+        </Field>
 
-        <div className="field">
-          <label className="field__label" htmlFor="time-zone">
-            {s.timeZone}
-          </label>
-          <select
-            id="time-zone"
-            className="input"
-            value={timeZone}
-            onChange={(e) => setTimeZone(e.target.value)}
-            aria-describedby="time-zone-hint"
-          >
-            {zones.map((z) => (
-              <option key={z} value={z}>
-                {z}
-              </option>
-            ))}
-          </select>
-          <p id="time-zone-hint" className="field__hint">
-            {s.timeZoneHint}
-          </p>
-        </div>
-
-        <div className="field">
-          <label className="field__label" htmlFor="your-name">
-            {s.yourName}
-          </label>
-          <input
-            id="your-name"
-            className="input"
-            value={yourName}
-            onChange={(e) => setYourName(e.target.value)}
-            maxLength={MAX_MEMBER_NAME_LENGTH}
-            autoComplete="given-name"
-            autoCapitalize="words"
-            aria-invalid={errors.yourName ? true : undefined}
-            aria-describedby={errors.yourName ? 'your-name-error' : undefined}
-            required
-          />
-          {errors.yourName ? (
-            <p id="your-name-error" className="field__error">
-              {errors.yourName}
-            </p>
-          ) : null}
-        </div>
+        <Field id="your-name" label={s.yourName} error={errors.yourName}>
+          {(aria) => (
+            <input
+              id="your-name"
+              className="input"
+              value={yourName}
+              onChange={(e) => setYourName(e.target.value)}
+              maxLength={MAX_MEMBER_NAME_LENGTH}
+              autoComplete="given-name"
+              autoCapitalize="words"
+              required
+              {...aria}
+            />
+          )}
+        </Field>
 
         <fieldset className="fieldset" aria-describedby="other-members-hint">
           <legend className="fieldset__legend">{s.otherMembers}</legend>
