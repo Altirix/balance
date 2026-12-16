@@ -1460,6 +1460,14 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
   test.setTimeout(600_000);
   const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
   secondPhone = b.page;
+  // The boards show no provider rates (docs/design/fixture.json has none). The API's rate table
+  // is shared by every spec of the run, so rates another spec seeded are dropped here: the
+  // screens then look the same whichever specs ran before, in one run or in shards.
+  await a.page.context().route('**/v1/rates?**', async (route) => {
+    const response = await route.fetch();
+    const reply = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...reply, rates: {} } });
+  });
   // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
   const page = a.page;
