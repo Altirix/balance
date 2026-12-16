@@ -32,7 +32,6 @@ export function registerServiceWorker(): void {
       worker?.addEventListener('statechange', () => {
         if (worker.state !== 'installed') return;
         if (sw.controller) announceIfWaiting();
-        else pwaState.set((s) => ({ ...s, offlineReady: true }));
       });
     });
   };
