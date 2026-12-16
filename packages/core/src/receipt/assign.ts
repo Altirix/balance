@@ -175,12 +175,6 @@ export function itemsAssignedBodies(
   return out;
 }
 
-function lineOf(inputs: ItemSplitInputs, itemId: string): ItemLine {
-  const line = inputs.items.find((l) => l.item_id === itemId);
-  if (line === undefined) throw new ReceiptError('RECEIPT_ITEM_UNKNOWN', `no line ${itemId}`);
-  return line;
-}
-
 /**
  * The row for one tap on the assign screen: removes the member from the line when they are on
  * it, else adds them with `weight` (default 1). Throws `RECEIPT_ITEM_UNKNOWN`.
@@ -191,30 +185,10 @@ export function toggleItemMember(
   memberId: MemberId,
   weight = 1,
 ): ItemAssignmentChange {
-  const on = lineOf(inputs, itemId).assignees.some((a) => a.member_id === memberId);
+  const line = inputs.items.find((l) => l.item_id === itemId);
+  if (line === undefined) throw new ReceiptError('RECEIPT_ITEM_UNKNOWN', `no line ${itemId}`);
+  const on = line.assignees.some((a) => a.member_id === memberId);
   return { item_id: itemId, member_id: memberId, weight: on ? 0 : weight };
-}
-
-/**
- * Rows that make the members of one line exactly `memberIds`, each with weight 1 (members already
- * on the line keep their weight). Throws `RECEIPT_ITEM_UNKNOWN`.
- */
-export function setItemMembers(
-  inputs: ItemSplitInputs,
-  itemId: ItemId,
-  memberIds: readonly MemberId[],
-): ItemAssignmentChange[] {
-  const line = lineOf(inputs, itemId);
-  const wanted = new Set<string>(memberIds);
-  const current = new Set<string>(line.assignees.map((a) => a.member_id));
-  const rows: ItemAssignmentChange[] = [];
-  for (const a of line.assignees) {
-    if (!wanted.has(a.member_id)) rows.push({ item_id: itemId, member_id: a.member_id, weight: 0 });
-  }
-  for (const id of wanted) {
-    if (!current.has(id)) rows.push({ item_id: itemId, member_id: id as MemberId, weight: 1 });
-  }
-  return rows;
 }
 
 /**

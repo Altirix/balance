@@ -1,3 +1,4 @@
+import { CodedError } from '../money/errors';
 /**
  * Error codes for split and payer validation.
  * Spec codes: section 2.3 (EXPENSE_ZERO, NO_PARTICIPANTS, UNKNOWN_MEMBER, PAYERS_SUM_MISMATCH,
@@ -41,15 +42,15 @@ export type SplitErrorCode =
   | 'ITEM_TAX_GROUP_EMPTY';
 
 /** Error thrown by split and payer functions. Read `code` for a stable machine-readable reason. */
-export class SplitError extends Error {
-  readonly code: SplitErrorCode;
-  /** The member the error is about, when there is one. */
-  readonly memberId: string | null;
+export class SplitError extends CodedError<SplitErrorCode> {
+  override name = 'SplitError';
 
-  constructor(code: SplitErrorCode, message: string, memberId: string | null = null) {
-    super(`${code}: ${message}`);
-    this.name = 'SplitError';
-    this.code = code;
-    this.memberId = memberId;
+  constructor(
+    code: SplitErrorCode,
+    message: string,
+    /** The member the error is about, when there is one. */
+    readonly memberId: string | null = null,
+  ) {
+    super(code, message);
   }
 }

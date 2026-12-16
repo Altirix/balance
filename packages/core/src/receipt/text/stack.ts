@@ -25,7 +25,7 @@ import { LINE_MATCH_MIN, lineSimilarity } from './similarity';
  */
 
 /** A line this close (share of the page height) to a page edge may be cut by the page break. */
-export const STACK_EDGE_SHARE = 0.04;
+const STACK_EDGE_SHARE = 0.04;
 
 /** For each field, the value of the last page that read it: a receipt prints its totals last. */
 function stackTotals(pages: readonly ReceiptLayoutPage[]): LayoutTotals {

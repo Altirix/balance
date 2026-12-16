@@ -19,7 +19,6 @@ import { IsoDate } from './primitives';
  * SHA-256. Sent in `ACCOUNT_SESSION_HEADER`.
  */
 export const AccountSession = GroupToken;
-/** Account session type. */
 export type AccountSession = z.infer<typeof AccountSession>;
 
 /** Request header that carries the account session of this device. */
@@ -30,7 +29,6 @@ export const ACCOUNT_SESSION_HEADER = 'X-Account-Session';
  * good for `PAIR_CODE_TTL_SECONDS` and for one use. Same format as a group token.
  */
 export const PairCode = GroupToken;
-/** Pairing code type. */
 export type PairCode = z.infer<typeof PairCode>;
 
 /** Seconds a pairing code stays good. */
@@ -54,7 +52,6 @@ export const RecoveryCode = z
   .string()
   .length(RECOVERY_CODE_LENGTH)
   .regex(/^[0-9A-HJKMNP-TV-Z]+$/, 'Expected a recovery code');
-/** Recovery code type. */
 export type RecoveryCode = z.infer<typeof RecoveryCode>;
 
 /** Typed symbols in canonical form: no spaces or dashes, upper case, O as 0, I and L as 1. */
@@ -112,7 +109,6 @@ export const PasskeyOptionsResponse = z.strictObject({
   challenge_id: z.uuid(),
   options: z.record(z.string(), z.unknown()),
 });
-/** Passkey options response type. */
 export type PasskeyOptionsResponse = z.infer<typeof PasskeyOptionsResponse>;
 
 /**
@@ -126,7 +122,6 @@ export const CreateAccountRequest = z.strictObject({
   session: AccountSession,
   recovery_code: RecoveryCode,
 });
-/** Create account request type. */
 export type CreateAccountRequest = z.infer<typeof CreateAccountRequest>;
 
 /** Body of `POST /v1/accounts/sign-in`: a passkey answer. `session` becomes this device's. */
@@ -135,7 +130,6 @@ export const SignInRequest = z.strictObject({
   answer: PasskeyAnswer,
   session: AccountSession,
 });
-/** Sign in request type. */
 export type SignInRequest = z.infer<typeof SignInRequest>;
 
 /** Body of `POST /v1/accounts/me/passkeys`: one more passkey for the signed-in account. */
@@ -144,7 +138,6 @@ export const AddPasskeyRequest = z.strictObject({
   answer: PasskeyAnswer,
   label: PasskeyLabel,
 });
-/** Add passkey request type. */
 export type AddPasskeyRequest = z.infer<typeof AddPasskeyRequest>;
 
 /**
@@ -157,21 +150,18 @@ export const RecoverAccountRequest = z.strictObject({
   new_recovery_code: RecoveryCode,
   session: AccountSession,
 });
-/** Recover account request type. */
 export type RecoverAccountRequest = z.infer<typeof RecoverAccountRequest>;
 
 /** Body of `POST /v1/accounts/me/recovery`: a new recovery code for the signed-in account. */
 export const NewRecoveryCodeRequest = z.strictObject({
   recovery_code: RecoveryCode,
 });
-/** New recovery code request type. */
 export type NewRecoveryCodeRequest = z.infer<typeof NewRecoveryCodeRequest>;
 
 /** Body of `POST /v1/accounts/me/pair`: a signed-in device offers a pairing code. */
 export const StartPairRequest = z.strictObject({
   code: PairCode,
 });
-/** Start pair request type. */
 export type StartPairRequest = z.infer<typeof StartPairRequest>;
 
 /**
@@ -197,7 +187,6 @@ export const StartDeviceCodeRequest = z.strictObject({
   /** What the approving device shows, such as "Firefox on Linux". Made from the user agent. */
   label: PasskeyLabel,
 });
-/** Start device code request type. */
 export type StartDeviceCodeRequest = z.infer<typeof StartDeviceCodeRequest>;
 
 /** Body of `POST /v1/accounts/device-code/claim`: the new device asks for its session. */
@@ -206,17 +195,14 @@ export const ClaimDeviceCodeRequest = z.strictObject({
   secret: DeviceSecret,
   session: AccountSession,
 });
-/** Claim device code request type. */
 export type ClaimDeviceCodeRequest = z.infer<typeof ClaimDeviceCodeRequest>;
 
 /** Body of `.../device-code/peek` and `.../device-code/approve`: the code from the QR or link. */
 export const ApproveDeviceCodeRequest = z.strictObject({ code: DeviceCode });
-/** Approve device code request type. */
 export type ApproveDeviceCodeRequest = z.infer<typeof ApproveDeviceCodeRequest>;
 
 /** Answer of `POST /v1/accounts/me/device-code/peek`: what the code's device calls itself. */
 export const DeviceCodeInfo = z.strictObject({ label: PasskeyLabel });
-/** Device code info type. */
 export type DeviceCodeInfo = z.infer<typeof DeviceCodeInfo>;
 
 /** Answer of a claim while no device has approved the code yet (202). */
@@ -227,7 +213,6 @@ export const ClaimPairRequest = z.strictObject({
   code: PairCode,
   session: AccountSession,
 });
-/** Claim pair request type. */
 export type ClaimPairRequest = z.infer<typeof ClaimPairRequest>;
 
 /** One passkey of an account, as its owner sees it. No key, no credential ID. */
@@ -237,7 +222,6 @@ export const PasskeyInfo = z.strictObject({
   created_on: IsoDate,
   last_used_on: IsoDate,
 });
-/** Passkey info type. */
 export type PasskeyInfo = z.infer<typeof PasskeyInfo>;
 
 /** Response body of `GET /v1/accounts/me` and the account routes that sign a device in. */
@@ -248,7 +232,6 @@ export const AccountResponse = z.strictObject({
   /** Devices signed in to the account, this one included. */
   sessions: z.int().min(0),
 });
-/** Account response type. */
 export type AccountResponse = z.infer<typeof AccountResponse>;
 
 /**
@@ -287,7 +270,5 @@ export const SecurityLogResponse = z.strictObject({
     )
     .max(100, { abort: true }),
 });
-/** Security log response type. */
 export type SecurityLogResponse = z.infer<typeof SecurityLogResponse>;
-/** Member links response type. */
 export type MemberLinksResponse = z.infer<typeof MemberLinksResponse>;

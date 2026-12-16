@@ -53,6 +53,11 @@ function claimOf(fields: RateFields, date: string, base: string): ProviderRateCl
   };
 }
 
+/** The date that picks the rate: the expense date or the settled date. */
+function entityDate(data: { expense_date: string } | { settled_date: string }): string {
+  return 'expense_date' in data ? data.expense_date : data.settled_date;
+}
+
 /** True when an update keeps the rate fields and the date of the record as they are. */
 function keepsRate(prev: RateFields, prevDate: string, next: RateFields, nextDate: string) {
   return (
@@ -85,48 +90,26 @@ export function providerRateClaim(
   if (base === undefined) return null;
   switch (event.type) {
     case 'expense.created':
-      return claimOf(event.payload, event.payload.expense_date, base);
     case 'settlement.created':
-      return claimOf(event.payload, event.payload.settled_date, base);
-    case 'expense.updated': {
-      const prev = getRecord(state, 'expense', event.entity_id);
-      const next = event.payload;
-      if (
-        prev !== undefined &&
-        keepsRate(prev.data, prev.data.expense_date, next, next.expense_date)
-      ) {
-        return null;
-      }
-      return claimOf(next, next.expense_date, base);
-    }
+      return claimOf(event.payload, entityDate(event.payload), base);
+    case 'expense.updated':
     case 'settlement.updated': {
-      const prev = getRecord(state, 'settlement', event.entity_id);
+      const prev = getRecord(state, event.entity_type, event.entity_id);
       const next = event.payload;
-      if (
-        prev !== undefined &&
-        keepsRate(prev.data, prev.data.settled_date, next, next.settled_date)
-      ) {
+      const nextDate = entityDate(next);
+      if (prev !== undefined && keepsRate(prev.data, entityDate(prev.data), next, nextDate)) {
         return null;
       }
-      return claimOf(next, next.settled_date, base);
+      return claimOf(next, nextDate, base);
     }
-    case 'expense.rate_confirmed': {
-      const prev = getRecord(state, 'expense', event.entity_id);
-      if (prev === undefined || !confirmationApplies(prev, event)) return null;
-      const fields = { ...event.payload, currency: prev.data.currency };
-      return claimOf(
-        { ...fields, rate_source: CONFIRMED_RATE_SOURCE },
-        prev.data.expense_date,
-        base,
-      );
-    }
+    case 'expense.rate_confirmed':
     case 'settlement.rate_confirmed': {
-      const prev = getRecord(state, 'settlement', event.entity_id);
+      const prev = getRecord(state, event.entity_type, event.entity_id);
       if (prev === undefined || !confirmationApplies(prev, event)) return null;
       const fields = { ...event.payload, currency: prev.data.currency };
       return claimOf(
         { ...fields, rate_source: CONFIRMED_RATE_SOURCE },
-        prev.data.settled_date,
+        entityDate(prev.data),
         base,
       );
     }

@@ -1,6 +1,7 @@
 import { ExpenseCreatedPayload, type ExpenseId } from '@balance/schema';
 import { convertExpenseLines } from '../fx/lines';
 import { allocate } from '../money/allocate';
+import { CodedError } from '../money/errors';
 import type { ProjectionState } from '../projection/state';
 import { liveRefunds, refundedByMember } from './rules';
 import { refundStatus } from './status';
@@ -15,14 +16,8 @@ export type RefundPlanErrorCode =
   | 'RECEIVERS_INVALID';
 
 /** Error thrown by `planRefund`. Read `code` for a stable reason. */
-export class RefundPlanError extends Error {
-  readonly code: RefundPlanErrorCode;
-
-  constructor(code: RefundPlanErrorCode, message: string) {
-    super(`${code}: ${message}`);
-    this.name = 'RefundPlanError';
-    this.code = code;
-  }
+export class RefundPlanError extends CodedError<RefundPlanErrorCode> {
+  override name = 'RefundPlanError';
 }
 
 /** What the person chose in the refund step. */

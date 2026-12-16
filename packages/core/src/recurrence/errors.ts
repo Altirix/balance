@@ -1,3 +1,4 @@
+import { CodedError } from '../money/errors';
 /**
  * Error codes for recurrence functions (04 Algorithms section 8).
  * The spec gives no codes for section 8, so this unit names them.
@@ -17,12 +18,6 @@ export type RecurrenceErrorCode =
   | 'EXPENSE_INVALID';
 
 /** Error thrown by recurrence functions. Read `code` for a stable machine-readable reason. */
-export class RecurrenceError extends Error {
-  readonly code: RecurrenceErrorCode;
-
-  constructor(code: RecurrenceErrorCode, message: string) {
-    super(`${code}: ${message}`);
-    this.name = 'RecurrenceError';
-    this.code = code;
-  }
+export class RecurrenceError extends CodedError<RecurrenceErrorCode> {
+  override name = 'RecurrenceError';
 }

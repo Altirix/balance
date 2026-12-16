@@ -9,7 +9,7 @@ import {
   ExpenseItems,
   ExpenseItemsAssignedPayload,
   ExpenseRateConfirmedPayload,
-  ExpenseStatePayload,
+  ExpenseCreatedPayload,
   GroupResponse,
   IsoDate,
   ItemSplitInputs,
@@ -197,8 +197,8 @@ describe('every list has an item bound that aborts before items are parsed', () 
       amount: 0,
       base_amount: 0,
     }));
-    expectOnlyTooBig(ExpenseStatePayload, { ...expenseState, payers: lines }, ['payers']);
-    expectOnlyTooBig(ExpenseStatePayload, { ...expenseState, shares: lines }, ['shares']);
+    expectOnlyTooBig(ExpenseCreatedPayload, { ...expenseState, payers: lines }, ['payers']);
+    expectOnlyTooBig(ExpenseCreatedPayload, { ...expenseState, shares: lines }, ['shares']);
     const row = { id: newId(), kind: 'item', label: 'x', amount: 1, assignee_ids: [] };
     expectOnlyTooBig(
       ExpenseItems,

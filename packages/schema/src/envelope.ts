@@ -5,12 +5,10 @@ import { eventBodies } from './events/index';
 
 /** Who wrote an event (D29). */
 export const AuthorKind = z.enum(['member', 'system']);
-/** Author kind type. */
 export type AuthorKind = z.infer<typeof AuthorKind>;
 
 /** Type-specific part of an event, discriminated on `type`. */
 export const EventBody = z.discriminatedUnion('type', [...eventBodies]);
-/** Event body type. */
 export type EventBody = z.infer<typeof EventBody>;
 
 /** Event type names. */
@@ -18,9 +16,6 @@ export type EventType = EventBody['type'];
 
 /** Every event type in the catalogue, in catalogue order. */
 export const EVENT_TYPES = eventBodies.map((b) => b.shape.type.value) as readonly EventType[];
-
-/** Payload type for one event type. */
-export type EventPayload<T extends EventType> = Extract<EventBody, { type: T }>['payload'];
 
 /** Field present only on a stored event; a client event must not carry it. */
 const serverOnly = z.never().optional();
@@ -109,10 +104,8 @@ export function checkEnvelope(
 
 /** Event as a client makes it: no `seq`, `entity_version`, `conflict`, or `server_ts`. */
 export const ClientEvent = z.intersection(ClientEnvelope, EventBody).superRefine(checkEnvelope);
-/** Client event type. */
 export type ClientEvent = z.infer<typeof ClientEvent>;
 
 /** Event as the server stores and serves it. */
 export const StoredEvent = z.intersection(StoredEnvelope, EventBody).superRefine(checkEnvelope);
-/** Stored event type. */
 export type StoredEvent = z.infer<typeof StoredEvent>;

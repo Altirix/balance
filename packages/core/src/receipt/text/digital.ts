@@ -14,9 +14,9 @@ import { scaleGrey, type GreyImage } from './image';
  */
 
 /** Share of sampled pixels that must be white (or fully transparent). */
-export const DIGITAL_WHITE_SHARE = 0.45;
+const DIGITAL_WHITE_SHARE = 0.45;
 /** Most share of sampled pixels that may be nearly white. */
-export const DIGITAL_NEAR_WHITE_SHARE = 0.03;
+const DIGITAL_NEAR_WHITE_SHARE = 0.03;
 /** Fewest pixels sampled for the test; a smaller picture is not judged digital. */
 const DIGITAL_MIN_SAMPLES = 2_000;
 /** Most pixels sampled (on a grid), so the test stays cheap on a tall screenshot. */
@@ -91,33 +91,6 @@ export function digitalGrey(
 export interface TallStrip {
   readonly y0: number;
   readonly y1: number;
-}
-
-/** Options of `tallStrips`. */
-export interface TallStripOptions {
-  /** Most height over width of one strip. */
-  readonly maxAspect: number;
-  /** Share of a strip that the next one shows again. */
-  readonly overlap: number;
-}
-
-/**
- * Overlapping strips of a tall picture, top to bottom, each at most `maxAspect` widths tall, as
- * several photos of a long receipt would be: the page merge finds the overlaps. A picture that
- * fits in one strip gives one strip.
- */
-export function tallStrips(width: number, height: number, options: TallStripOptions): TallStrip[] {
-  if (width <= 0 || height <= 0) return [];
-  const tall = Math.max(1, Math.floor(width * options.maxAspect));
-  if (height <= tall) return [{ y0: 0, y1: height }];
-  const advance = Math.max(1, Math.floor(tall * (1 - Math.min(0.9, Math.max(0, options.overlap)))));
-  const strips: TallStrip[] = [];
-  for (let y0 = 0; ; y0 += advance) {
-    const y1 = Math.min(height, y0 + tall);
-    strips.push({ y0: y1 - y0 < tall ? Math.max(0, y1 - tall) : y0, y1 });
-    if (y1 >= height) break;
-  }
-  return strips;
 }
 
 /** Most spread of grey values in a row that still counts as a blank row. */

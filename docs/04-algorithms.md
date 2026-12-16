@@ -1516,7 +1516,7 @@ Worked example: EUR 200.00, A paid, equal A and B, rate 0.85 into GBP. Base amou
 | Import is exact | Balance change from the planned events (paid - owed, settlement +x and -x) == column sum | `BALANCE_MISMATCH` |
 | Total row missing | No check against the total. Warning `TOTAL_MISSING`. | |
 
-A row error leaves the row out, so its file has a `ROW_ERROR` blocker and usually also a `TOTAL_MISMATCH`. After the import, `balancesByCurrency(state)` gives the same numbers from the projection. It uses original amounts, not base amounts.
+A row error leaves the row out, so its file has a `ROW_ERROR` blocker and usually also a `TOTAL_MISMATCH`. After the import, the projection gives the same numbers per original currency (the import tests check this with original amounts, not base amounts).
 
 ### 10.7 Events and IDs
 
@@ -1574,7 +1574,6 @@ Every event has `batch_id` = the batch ID, `base_version` 0, and the importing m
 | `suggestMemberMapping(file, existingMembers)` | Parsed file, group members | `MemberMapping[]`, one for each column |
 | `requiredRates(file, baseCurrency)` | Parsed file | Currency codes that need a rate |
 | `planSplitwiseImport(file, options)` | `SplitwiseImportOptions` | `ImportPlan` |
-| `balancesByCurrency(state)` | Projection state | Balance per currency and member, for a check after the push |
 
 | `ImportPlan` field | Use in the preview |
 |---|---|
@@ -1836,7 +1835,7 @@ The file has no total row. So the check compares the planned events with nets co
 | Formula | `paid - owed`, times -1 for income with T > 0 |
 | In the plan | `columnSum` holds it. `totalRow` is null and `totalRowPresent` is false. |
 
-After the import, `balancesByCurrency(state)` gives the same numbers from the projection.
+After the import, the projection gives the same numbers per original currency (checked in the import tests).
 
 ### 11.7 Events and IDs
 

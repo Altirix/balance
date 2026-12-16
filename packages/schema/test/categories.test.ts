@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CATEGORY_PALETTE,
-  CategoryCreatedPayload,
   CategoryId,
-  CategoryUpdatedPayload,
+  CategoryCreatedPayload,
   ClientEvent,
   DEFAULT_CATEGORIES,
   DEFAULT_SUBCATEGORIES,
@@ -154,11 +153,9 @@ describe('custom category payloads with a parent (D37, I27)', () => {
   const parent = '01900000-0000-7000-8000-000000000301';
 
   it('keeps payloads without a parent valid, as before the field existed', () => {
-    for (const schema of [CategoryCreatedPayload, CategoryUpdatedPayload]) {
-      const parsed = schema.safeParse({ name: 'Pets', icon: 'paw' });
-      expect(parsed.success).toBe(true);
-      expect(parsed.data && 'parent_id' in parsed.data).toBe(false);
-    }
+    const parsed = CategoryCreatedPayload.safeParse({ name: 'Pets', icon: 'paw' });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data && 'parent_id' in parsed.data).toBe(false);
   });
 
   it('takes a custom or a default category ID as the parent', () => {
@@ -168,9 +165,6 @@ describe('custom category payloads with a parent (D37, I27)', () => {
         icon: 'tap',
         parent_id: id,
       });
-      expect(
-        CategoryUpdatedPayload.safeParse({ name: 'W', icon: 't', parent_id: id }).success,
-      ).toBe(true);
     }
   });
 
@@ -182,7 +176,6 @@ describe('custom category payloads with a parent (D37, I27)', () => {
       { name: 'Water', icon: 'tap', parent: parent },
     ]) {
       expect(CategoryCreatedPayload.safeParse(bad).success).toBe(false);
-      expect(CategoryUpdatedPayload.safeParse(bad).success).toBe(false);
     }
   });
 

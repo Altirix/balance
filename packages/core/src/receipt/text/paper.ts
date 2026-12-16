@@ -17,7 +17,7 @@
  *    middle line is upright, and each row stretched so the paper has the same width all along.
  *    Each row is also stretched up and down by the same factor, so the print has one size from
  *    end to end (the projective foreshortening of a tilted photo, to first order).
- * 4. `deskewAngle` and `shearGrey`: the small slope of the printed rows that is left.
+ * 4. `deskewAngle`: the small slope of the printed rows that is left.
  *
  * Every step is linear in the pixels, or close (the sorts are of small cells).
  */
@@ -556,7 +556,7 @@ export function rectifyPaper(
  * summed per row after a shear by each candidate slope, and the slope whose row sums vary most
  * (sharp rows of print and clean gaps) wins. Searches `-max..max` in `steps` steps.
  */
-export function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): number {
+function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): number {
   const { width, height, data } = image;
   // Dark pixels, every second column, for speed.
   const xs: number[] = [];
@@ -592,25 +592,6 @@ export function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128
     }
   }
   return best;
-}
-
-/** Moves each column up by `slope * (x - width / 2)` pixels (undoes a row slope). White fill. */
-export function shearGrey(image: GreyImage, slope: number): GreyImage {
-  if (slope === 0) return image;
-  const { width, height, data } = image;
-  const out = new Uint8Array(width * height).fill(255);
-  for (let x = 0; x < width; x += 1) {
-    const shift = slope * (x - width / 2);
-    const base = Math.floor(shift);
-    const t = shift - base;
-    for (let y = 0; y < height; y += 1) {
-      const sy = y + base;
-      const a = sy >= 0 && sy < height ? (data[sy * width + x] ?? 255) : 255;
-      const b = sy + 1 >= 0 && sy + 1 < height ? (data[(sy + 1) * width + x] ?? 255) : 255;
-      out[y * width + x] = Math.round(a * (1 - t) + b * t);
-    }
-  }
-  return { width, height, data: out };
 }
 
 /** Height of a band for the local row slope, in text-free terms: pixels of the result. */

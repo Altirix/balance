@@ -28,6 +28,7 @@ import {
   inferTaxMode,
   normalizeTaxCode,
   normalizeTaxRate,
+  type PrintedTaxGroup,
 } from './tax';
 
 /**
@@ -208,7 +209,9 @@ export function receiptDraftFromScan(
       : amountOf(scan.total_minor, 'total');
   const printed = printedGroupsOf(scan);
   const linesSum = raw.reduce((n, l) => n + lineNet(l), 0);
-  const nets = printed.every((p) => p.net !== null) ? printed.map((p) => p.net as number) : null;
+  const nets = printed.every((p) => p.net_minor !== null)
+    ? printed.map((p) => p.net_minor as number)
+    : null;
   // A flag the reader set (true or false) wins; the sums decide only when it is unknown.
   const taxMode =
     typeof scan.tax_included === 'boolean'
@@ -218,21 +221,15 @@ export function receiptDraftFromScan(
           base: linesSum - discount + service + tip,
           tax: Math.max(
             printedTax,
-            printed.reduce((n, p) => n + (p.tax ?? 0), 0),
+            printed.reduce((n, p) => n + (p.tax_minor ?? 0), 0),
           ),
           total: stated,
           groupNets: nets,
           stated: scan.tax_included,
         });
   const taxIncluded = taxMode.taxIncluded === true;
-  const printedGroups = printed.map((p) => ({
-    code: p.code,
-    rate: p.rate,
-    net_minor: p.net,
-    tax_minor: p.tax,
-  }));
-  const { codes } = inferTaxCodes(raw, printedGroups, taxIncluded);
-  const { groups, tax } = taxGroupsOf(printedGroups, raw, codes, taxIncluded, printedTax);
+  const { codes } = inferTaxCodes(raw, printed, taxIncluded);
+  const { groups, tax } = taxGroupsOf(printed, raw, codes, taxIncluded, printedTax);
   const kept = new Set(groups.map((g) => g.code));
   const lines: ReceiptLine[] = raw.map((l, i) => {
     const code = codes[i] ?? null;
@@ -313,11 +310,10 @@ function draftLines(
 }
 
 /** A printed tax group with its code and rate cleaned. */
-interface PrintedGroup {
-  readonly code: string;
+interface PrintedGroup extends PrintedTaxGroup {
   readonly rate: string | null;
-  readonly net: number | null;
-  readonly tax: number | null;
+  readonly net_minor: number | null;
+  readonly tax_minor: number | null;
 }
 
 /** Printed groups: clean codes and rates, each code once, at most `MAX_RECEIPT_TAX_GROUPS`. */
@@ -332,19 +328,11 @@ function printedGroupsOf(scan: ReceiptScanInput): PrintedGroup[] {
     printed.push({
       code,
       rate: normalizeTaxRate(g.rate ?? null),
-      net: net === null ? null : amountOf(net, `net of tax group ${code}`),
-      tax: tax === null ? null : amountOf(tax, `tax of tax group ${code}`),
+      net_minor: net === null ? null : amountOf(net, `net of tax group ${code}`),
+      tax_minor: tax === null ? null : amountOf(tax, `tax of tax group ${code}`),
     });
   }
   return printed;
-}
-
-/** A printed tax group as `groupTaxAmount` and `inferTaxCodes` read it. */
-interface GroupInput {
-  readonly code: string;
-  readonly rate: string | null;
-  readonly net_minor: number | null;
-  readonly tax_minor: number | null;
 }
 
 /**
@@ -352,7 +340,7 @@ interface GroupInput {
  * untyped). The tax is the sum of the groups when that is larger or when every line has a code.
  */
 function taxGroupsOf(
-  printedGroups: readonly GroupInput[],
+  printedGroups: readonly PrintedGroup[],
   raw: readonly DraftLine[],
   codes: readonly (string | null)[],
   taxIncluded: boolean,

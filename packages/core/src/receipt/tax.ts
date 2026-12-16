@@ -165,12 +165,8 @@ export function inferTaxMode(input: TaxModeInput): TaxMode {
   return { taxIncluded: mode, total: excludes ? base + tax : total, totalExcludesTax: excludes };
 }
 
-/** A line for `inferTaxCodes`. */
-export interface TaxCodeLine {
-  readonly line_minor: number;
-  readonly coupon_minor?: number | undefined;
-  readonly tax_code?: string | null | undefined;
-}
+/** A line for `inferTaxCodes`: the same fields as a coupon target. */
+export type TaxCodeLine = CouponTarget;
 
 /** A group for `inferTaxCodes` and the checks: as printed. */
 export interface PrintedTaxGroup {

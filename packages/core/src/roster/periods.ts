@@ -1,7 +1,7 @@
+import { MAX_MEMBER_PERIODS } from '@balance/schema';
 import type { MemberPeriod } from '@balance/schema';
 import { requireIsoDate } from './dates';
 import { RosterError } from './errors';
-import { ROSTER_MAX_PERIODS, ROSTER_MIN_PERIODS } from './limits';
 
 /** True when `date` is in the period, both ends inclusive (04 Algorithms section 6.1). */
 export function isInPeriod(period: MemberPeriod, date: string): boolean {
@@ -58,13 +58,13 @@ export function checkPeriods(
   periods: readonly MemberPeriod[],
   memberId: string | null = null,
 ): void {
-  if (periods.length < ROSTER_MIN_PERIODS) {
+  if (periods.length === 0) {
     throw new RosterError('NO_PERIODS', 'a member needs a join date', memberId);
   }
-  if (periods.length > ROSTER_MAX_PERIODS) {
+  if (periods.length > MAX_MEMBER_PERIODS) {
     throw new RosterError(
       'TOO_MANY_PERIODS',
-      `${periods.length} periods, at most ${ROSTER_MAX_PERIODS}`,
+      `${periods.length} periods, at most ${MAX_MEMBER_PERIODS}`,
       memberId,
     );
   }

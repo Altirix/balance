@@ -58,7 +58,7 @@ export interface PdfTextPage extends OcrPage {
 }
 
 /** A gap of this many font heights or more between two runs starts a new column segment. */
-export const PDF_COLUMN_GAP = 1.6;
+const PDF_COLUMN_GAP = 1.6;
 /** Baselines closer than this share of the smaller font height are one line. */
 const BASELINE_SHARE = 0.4;
 /** A gap under this share of the font height is no space (glyphs of one word). */
@@ -101,7 +101,7 @@ export function pdfItemText(str: string): string {
 }
 
 /** `m1` times `m2`, as PDF composes matrices (`m2` is applied first). */
-export function multiplyMatrix(m1: readonly number[], m2: readonly number[]): PdfMatrix {
+function multiplyMatrix(m1: readonly number[], m2: readonly number[]): PdfMatrix {
   const [a1 = 0, b1 = 0, c1 = 0, d1 = 0, e1 = 0, f1 = 0] = m1;
   const [a2 = 0, b2 = 0, c2 = 0, d2 = 0, e2 = 0, f2 = 0] = m2;
   return [

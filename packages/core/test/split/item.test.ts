@@ -1,8 +1,8 @@
 import type { ItemId, Split } from '@balance/schema';
+import { MAX_WEIGHT_THOUSANDTHS } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   MONEY_MAX_ABS,
-  SPLIT_ITEM_WEIGHT_MAX,
   SplitError,
   computeShares,
   itemSplitPreview,
@@ -248,11 +248,11 @@ describe('item split validation', () => {
   });
 
   it('rejects weights out of range with WEIGHT_OUT_OF_RANGE', () => {
-    for (const w of [-1, 1.5, SPLIT_ITEM_WEIGHT_MAX + 1]) {
+    for (const w of [-1, 1.5, MAX_WEIGHT_THOUSANDTHS + 1]) {
       const r = receipt([['Pizza', 1000, [['A', w]]]]);
       expect(codeOf(() => computeShares(1000, itemSplit(r), abc))).toBe('WEIGHT_OUT_OF_RANGE');
     }
-    const max = receipt([['Pizza', 1000, [['A', SPLIT_ITEM_WEIGHT_MAX], 'B']]]);
+    const max = receipt([['Pizza', 1000, [['A', MAX_WEIGHT_THOUSANDTHS], 'B']]]);
     expect(computeShares(1000, itemSplit(max), abc).map((s) => s.amount)).toEqual([1000, 0]);
   });
 });

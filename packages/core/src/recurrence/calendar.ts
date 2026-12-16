@@ -1,6 +1,5 @@
-import { isKnownTimeZone } from '@balance/schema';
+import { isKnownTimeZone, MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import { RecurrenceError } from './errors';
-import { RECURRENCE_MAX_YEAR, RECURRENCE_MIN_YEAR } from './limits';
 
 /**
  * Calendar date maths on `YYYY-MM-DD` dates (G6). No time of day and no time zone takes part,
@@ -52,10 +51,10 @@ export function parseCalendarDate(text: string, what = 'date'): CalendarDate {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  if (year < RECURRENCE_MIN_YEAR || year > RECURRENCE_MAX_YEAR) {
+  if (year < MIN_YEAR || year > MAX_YEAR) {
     throw new RecurrenceError(
       'DATE_INVALID',
-      `${what} ${text} is not in the years ${RECURRENCE_MIN_YEAR} to ${RECURRENCE_MAX_YEAR}`,
+      `${what} ${text} is not in the years ${MIN_YEAR} to ${MAX_YEAR}`,
     );
   }
   if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {

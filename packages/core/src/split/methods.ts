@@ -1,16 +1,11 @@
+import { BASIS_POINTS_TOTAL, MAX_WEIGHT_THOUSANDTHS } from '@balance/schema';
 import { allocate } from '../money/allocate';
 import { SplitError } from './errors';
-import {
-  SPLIT_MIN_PARTICIPANTS,
-  SPLIT_PERCENT_MAX_BP,
-  SPLIT_PERCENT_TOTAL_BP,
-  SPLIT_WEIGHT_MAX_THOUSANDTHS,
-} from './limits';
 import type { ShareLine, SplitHandler } from './types';
 import { assertMembers, assertMinorAmount, exactSum, hasSignOf } from './validate';
 
 function assertParticipantCount(count: number): void {
-  if (count < SPLIT_MIN_PARTICIPANTS) {
+  if (count === 0) {
     throw new SplitError('NO_PARTICIPANTS', 'the split has no participants');
   }
 }
@@ -75,19 +70,19 @@ export const percentShares: SplitHandler<'percent'> = (total, inputs, context) =
   );
   for (const p of participants) {
     const bp = p.basis_points;
-    if (!Number.isSafeInteger(bp) || bp < 0 || bp > SPLIT_PERCENT_MAX_BP) {
+    if (!Number.isSafeInteger(bp) || bp < 0 || bp > BASIS_POINTS_TOTAL) {
       throw new SplitError(
         'PERCENT_OUT_OF_RANGE',
-        `percent ${String(bp)} of ${p.member_id} is not an integer 0 to ${SPLIT_PERCENT_MAX_BP}`,
+        `percent ${String(bp)} of ${p.member_id} is not an integer 0 to ${BASIS_POINTS_TOTAL}`,
         p.member_id,
       );
     }
   }
   const sum = exactSum(participants.map((p) => p.basis_points));
-  if (sum !== BigInt(SPLIT_PERCENT_TOTAL_BP)) {
+  if (sum !== BigInt(BASIS_POINTS_TOTAL)) {
     throw new SplitError(
       'PERCENT_SUM_MISMATCH',
-      `percents sum to ${sum}, not ${SPLIT_PERCENT_TOTAL_BP}`,
+      `percents sum to ${sum}, not ${BASIS_POINTS_TOTAL}`,
     );
   }
   return allocateLines(total, participants, (p) => p.basis_points);
@@ -104,10 +99,10 @@ export const weightShares: SplitHandler<'weight'> = (total, inputs, context) => 
   );
   for (const p of participants) {
     const w = p.thousandths;
-    if (!Number.isSafeInteger(w) || w < 0 || w > SPLIT_WEIGHT_MAX_THOUSANDTHS) {
+    if (!Number.isSafeInteger(w) || w < 0 || w > MAX_WEIGHT_THOUSANDTHS) {
       throw new SplitError(
         'WEIGHT_OUT_OF_RANGE',
-        `weight ${String(w)} of ${p.member_id} is not an integer 0 to ${SPLIT_WEIGHT_MAX_THOUSANDTHS}`,
+        `weight ${String(w)} of ${p.member_id} is not an integer 0 to ${MAX_WEIGHT_THOUSANDTHS}`,
         p.member_id,
       );
     }

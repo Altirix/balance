@@ -14,6 +14,7 @@ import {
   Share,
   Split,
   label,
+  uniqueBy,
   uniqueMemberList,
 } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
@@ -29,7 +30,7 @@ import { EmptyPayload, eventBody } from './common';
  * amount or is 0 (no mixed signs); `recurring_bill_id` and `occurrence_date` go together; an
  * expense with `refund_of` has a negative amount and no recurring bill.
  */
-export const ExpenseStatePayload = z
+export const ExpenseCreatedPayload = z
   .strictObject({
     title: label(MAX_TITLE_LENGTH),
     expense_date: IsoDate,
@@ -73,16 +74,7 @@ export const ExpenseStatePayload = z
     message: 'A linked refund has a negative amount and no recurring bill',
     path: ['refund_of'],
   });
-
-/** Payload of `expense.created`. */
-export const ExpenseCreatedPayload = ExpenseStatePayload;
-/** `expense.created` payload type. */
 export type ExpenseCreatedPayload = z.infer<typeof ExpenseCreatedPayload>;
-
-/** Payload of `expense.updated`: same fields as `expense.created`. */
-export const ExpenseUpdatedPayload = ExpenseStatePayload;
-/** `expense.updated` payload type. */
-export type ExpenseUpdatedPayload = z.infer<typeof ExpenseUpdatedPayload>;
 
 /** Base amount for one payer or share line after a rate is confirmed. */
 export const BaseAmountLine = z.strictObject({
@@ -101,7 +93,6 @@ export const ExpenseRateConfirmedPayload = z.strictObject({
   payers: uniqueMemberList(BaseAmountLine).min(1),
   shares: uniqueMemberList(BaseAmountLine).min(1),
 });
-/** `expense.rate_confirmed` payload type. */
 export type ExpenseRateConfirmedPayload = z.infer<typeof ExpenseRateConfirmedPayload>;
 
 /**
@@ -114,13 +105,7 @@ export const ItemAssignmentChange = z.strictObject({
   member_id: MemberId,
   weight: z.int().min(0).max(MAX_WEIGHT_THOUSANDTHS),
 });
-/** Item assignment row type. */
 export type ItemAssignmentChange = z.infer<typeof ItemAssignmentChange>;
-
-/** Check (trivial cross-field): each (item, member) pair appears at most once in one event. */
-function uniquePairs(rows: readonly { item_id: string; member_id: string }[]): boolean {
-  return new Set(rows.map((r) => `${r.item_id}/${r.member_id}`)).size === rows.length;
-}
 
 /**
  * Payload of `expense.items_assigned` (D21): tap-to-assign rows for an item split. The fold
@@ -132,9 +117,11 @@ export const ExpenseItemsAssignedPayload = z.strictObject({
     .array(ItemAssignmentChange)
     .max(MAX_ITEM_ASSIGNMENTS_PER_EVENT, { abort: true })
     .min(1)
-    .refine(uniquePairs, 'Duplicate item and member pair'),
+    .refine(
+      uniqueBy((row: ItemAssignmentChange) => `${row.item_id}/${row.member_id}`),
+      'Duplicate item and member pair',
+    ),
 });
-/** `expense.items_assigned` payload type. */
 export type ExpenseItemsAssignedPayload = z.infer<typeof ExpenseItemsAssignedPayload>;
 
 const entity = z.literal('expense');
@@ -142,7 +129,7 @@ const entity = z.literal('expense');
 /** Event bodies for the expense entity. */
 export const expenseEventBodies = [
   eventBody('expense.created', entity, ExpenseCreatedPayload),
-  eventBody('expense.updated', entity, ExpenseUpdatedPayload),
+  eventBody('expense.updated', entity, ExpenseCreatedPayload),
   eventBody('expense.rate_confirmed', entity, ExpenseRateConfirmedPayload),
   eventBody('expense.deleted', entity, EmptyPayload),
   eventBody('expense.restored', entity, EmptyPayload),

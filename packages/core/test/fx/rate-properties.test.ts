@@ -1,9 +1,9 @@
 import fc from 'fast-check';
+import { MAX_RATE_SIGNIFICANT_DIGITS } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   crossRate,
   formatRate,
-  FX_RATE_SIGNIFICANT_DIGITS,
   FxError,
   invertRate,
   normalizeRate,
@@ -32,7 +32,7 @@ describe('parseRate and formatRate (04 section 4.2)', () => {
         expect(text).toMatch(/^(?:0|[1-9][0-9]*)(?:\.[0-9]*[1-9])?$/);
         // At most 10 significant digits, in the value and in the text.
         expect(text.replace('.', '').replace(/^0+/, '').length).toBeLessThanOrEqual(
-          FX_RATE_SIGNIFICANT_DIGITS,
+          MAX_RATE_SIGNIFICANT_DIGITS,
         );
       }),
       fcParams(),

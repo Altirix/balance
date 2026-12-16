@@ -9,7 +9,6 @@ export const GroupCreatedPayload = z.strictObject({
   base_currency: CurrencyCode,
   time_zone: TimeZone,
 });
-/** `group.created` payload type. */
 export type GroupCreatedPayload = z.infer<typeof GroupCreatedPayload>;
 
 /** Payload of `group.updated`. Base currency cannot change (O7). */
@@ -17,7 +16,6 @@ export const GroupUpdatedPayload = z.strictObject({
   name: label(MAX_GROUP_NAME_LENGTH),
   time_zone: TimeZone,
 });
-/** `group.updated` payload type. */
 export type GroupUpdatedPayload = z.infer<typeof GroupUpdatedPayload>;
 
 const entity = z.literal('group');

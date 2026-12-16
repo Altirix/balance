@@ -12,7 +12,6 @@ import {
 export const PushRequest = z.strictObject({
   events: z.array(ClientEvent).max(MAX_PUSH_EVENTS, { abort: true }).min(1),
 });
-/** Push request type. */
 export type PushRequest = z.infer<typeof PushRequest>;
 
 /**
@@ -28,7 +27,6 @@ export const PushStatus = z.enum([
   'quota',
   'aborted',
 ]);
-/** Push status type. */
 export type PushStatus = z.infer<typeof PushStatus>;
 
 /**
@@ -72,7 +70,6 @@ export const PUSH_ERROR_CODES = [
 ] as const;
 /** Push error code schema. */
 export const PushErrorCode = z.enum(PUSH_ERROR_CODES);
-/** Push error code type. */
 export type PushErrorCode = z.infer<typeof PushErrorCode>;
 
 /**
@@ -93,7 +90,6 @@ export const PushResult = z.strictObject({
   /** True when the client timestamp is far ahead of the server clock. The event is stored. */
   clock_ahead: z.boolean(),
 });
-/** Push result type. */
 export type PushResult = z.infer<typeof PushResult>;
 
 /**
@@ -104,7 +100,6 @@ export const PushResponse = z.strictObject({
   results: z.array(PushResult).max(MAX_PUSH_EVENTS, { abort: true }),
   head_seq: z.int().min(0),
 });
-/** Push response type. */
 export type PushResponse = z.infer<typeof PushResponse>;
 
 /**
@@ -142,7 +137,6 @@ export const PushRejectedResponse = z.strictObject({
   results: z.array(PushResult).max(MAX_PUSH_EVENTS, { abort: true }),
   head_seq: z.int().min(0),
 });
-/** Rejected push response type. */
 export type PushRejectedResponse = z.infer<typeof PushRejectedResponse>;
 
 /** Query of `GET /v1/groups/{id}/events?after=<seq>&limit=<n>`. Values arrive as strings. */
@@ -150,7 +144,6 @@ export const PullQuery = z.strictObject({
   after: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(MAX_PULL_LIMIT).default(MAX_PULL_LIMIT),
 });
-/** Pull query type. */
 export type PullQuery = z.infer<typeof PullQuery>;
 
 /**
@@ -165,5 +158,4 @@ export const PullResponse = z.strictObject({
   has_more: z.boolean(),
   head_seq: z.int().min(0),
 });
-/** Pull response type. */
 export type PullResponse = z.infer<typeof PullResponse>;

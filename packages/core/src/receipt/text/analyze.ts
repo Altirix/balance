@@ -14,6 +14,7 @@ import {
   OPERATORS,
   digitCount,
   foldWords,
+  isPunctuation,
   letterCount,
   letterWords,
   splitWords,
@@ -209,10 +210,6 @@ function isNoise(text: string, words: readonly string[], locale: PreparedLocale)
 }
 
 /** True when the word holds no letter and no digit (`...`, `--`, `*`). */
-function isPunctuation(word: string): boolean {
-  return letterCount(word) === 0 && digitCount(word) === 0;
-}
-
 const TRIM_END = new Set(['.', ':', '*', '_', '=', '~', '-', '#', '|']);
 const TRIM_START = new Set([...TRIM_END, '>', '+']);
 

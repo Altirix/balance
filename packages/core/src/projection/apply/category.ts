@@ -1,8 +1,8 @@
 import { isSeedCategory } from '@balance/schema';
 import { categoryParentProblem } from '../category-rules';
 import type { Draft } from '../draft';
-import { ProjectionError } from '../errors';
-import { createdMeta, putRecord, touchedMeta } from '../records';
+import { ProjectionError, throwIfViolations } from '../errors';
+import { createdMeta, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, CategoryRecord, ProjectionState } from '../state';
 import { current } from './common';
 
@@ -29,9 +29,7 @@ export function checkCategoryParent(
     throw new ProjectionError('UNKNOWN_REFERENCE', `unknown category ${data.parent_id}`, event.id);
   }
   const message = `a sub-category has one top-level parent (${problem})`;
-  throw new ProjectionError('INVARIANT_VIOLATION', `I27 ${message}`, event.id, [
-    { invariant: 'I27', message },
-  ]);
+  throwIfViolations([{ invariant: 'I27', message }], event.id);
 }
 
 /**
@@ -41,21 +39,12 @@ export function checkCategoryParent(
 export function applyCategoryEvent(state: Draft, event: CategoryEvent): void {
   if (event.type === 'category.created') {
     if (isSeedCategory(event.entity_id)) {
-      throw new ProjectionError(
-        'INVARIANT_VIOLATION',
-        'I25 a custom category cannot take the ID of a default category',
-        event.id,
-        [
-          {
-            invariant: 'I25',
-            message: 'a custom category cannot take the ID of a default category',
-          },
-        ],
-      );
+      const message = 'a custom category cannot take the ID of a default category';
+      throwIfViolations([{ invariant: 'I25', message }], event.id);
     }
     checkCategoryParent(state, event.entity_id, event.payload, event);
     const record: CategoryRecord = { ...createdMeta(event), data: event.payload, archived: false };
-    return putRecord(state, 'category', record, event.type);
+    return state.put('category', record, event.type);
   }
   const prev = current(state, 'category', event);
   if (event.type === 'category.updated') checkCategoryParent(state, prev.id, event.payload, event);
@@ -64,5 +53,5 @@ export function applyCategoryEvent(state: Draft, event: CategoryEvent): void {
     event.type === 'category.updated'
       ? { ...prev, ...meta, data: event.payload }
       : { ...prev, ...meta, archived: true };
-  return putRecord(state, 'category', record, event.type);
+  return state.put('category', record, event.type);
 }

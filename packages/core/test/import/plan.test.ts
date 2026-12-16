@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { categoryById, ClientEvent } from '@balance/schema';
 import {
-  balancesByCurrency,
   computeBalances,
   parseSplitwiseCsv,
   planSplitwiseImport,
@@ -10,7 +9,16 @@ import {
   type ImportPlan,
   type SplitwiseFile,
 } from '../../src/index';
-import { AUTHOR_ID, columnIds, fixture, idSource, options, readyPlan, startGroup } from './helpers';
+import {
+  AUTHOR_ID,
+  balancesByCurrency,
+  columnIds,
+  fixture,
+  idSource,
+  options,
+  readyPlan,
+  startGroup,
+} from './helpers';
 
 function parsed(name: string): SplitwiseFile {
   const result = parseSplitwiseCsv(fixture(name));

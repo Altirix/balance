@@ -1,4 +1,4 @@
-import type { ExpenseCreatedPayload, ItemId, MemberId } from '@balance/schema';
+import type { ItemId, MemberId } from '@balance/schema';
 import { compareMemberIds } from '../money/allocate';
 import {
   itemSplitPreview,
@@ -115,9 +115,4 @@ export function unassignedReceiptLines(inputs: ItemSplitInputs): UnassignedRecei
     }
   });
   return out;
-}
-
-/** The item split inputs of an expense, or null when it uses another split method. */
-export function expenseReceiptInputs(data: ExpenseCreatedPayload): ItemSplitInputs | null {
-  return data.split.method === 'item' ? data.split.inputs : null;
 }

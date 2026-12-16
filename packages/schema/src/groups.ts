@@ -35,7 +35,6 @@ export const GroupToken = z
   .string()
   .length(GROUP_TOKEN_LENGTH)
   .regex(GROUP_TOKEN_PATTERN, 'Expected a canonical base64url group token');
-/** Group token type. */
 export type GroupToken = z.infer<typeof GroupToken>;
 
 /** True when the value is a canonical encoded group token. Never throws. */
@@ -100,7 +99,6 @@ export const CreateGroupRequest = z
       entityIds.add(e.entity_id);
     });
   });
-/** Create group request type. */
 export type CreateGroupRequest = z.infer<typeof CreateGroupRequest>;
 
 /**
@@ -113,7 +111,6 @@ export const CreateGroupResponse = z.strictObject({
   head_seq: z.int().min(1),
   results: z.array(PushResult).max(1 + MAX_INITIAL_MEMBERS, { abort: true }),
 });
-/** Create group response type. */
 export type CreateGroupResponse = z.infer<typeof CreateGroupResponse>;
 
 /** Hours a member reset waits after the votes it needs (D52). The owner can cancel meanwhile. */
@@ -135,7 +132,6 @@ export const MemberResetInfo = z.strictObject({
   voters: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
   due_at: z.iso.datetime().nullable(),
 });
-/** Member reset info type. */
 export type MemberResetInfo = z.infer<typeof MemberResetInfo>;
 
 /** One linked member, as every link holder sees it. No account ID. */
@@ -146,7 +142,6 @@ export const MemberLinkInfo = z.strictObject({
   /** The reset in progress, or null. Optional, so an older server still parses. */
   reset: MemberResetInfo.nullable().optional(),
 });
-/** Member link info type. */
 export type MemberLinkInfo = z.infer<typeof MemberLinkInfo>;
 
 /** Response body of `GET /v1/groups/{id}`: group metadata. */
@@ -178,7 +173,6 @@ export const GroupResponse = z.strictObject({
   /** Admins of the group: linked members who hand out claim links (D52). Optional. */
   admins: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }).optional(),
 });
-/** Group metadata response type. */
 export type GroupResponse = z.infer<typeof GroupResponse>;
 
 /**
@@ -189,7 +183,6 @@ export const GroupPin = z
   .string()
   .max(MAX_PIN_LENGTH, { abort: true })
   .regex(new RegExp(`^[0-9]{${MIN_PIN_LENGTH},${MAX_PIN_LENGTH}}$`), 'Expected a PIN of digits');
-/** Group PIN type. */
 export type GroupPin = z.infer<typeof GroupPin>;
 
 /** True when the value is a well-formed group PIN. Never throws. */
@@ -204,7 +197,6 @@ export function isGroupPinFormat(value: unknown): value is string {
  * Sent in the `PIN_GRANT_HEADER` header, never in a URL.
  */
 export const PinGrant = GroupToken;
-/** PIN grant type. */
 export type PinGrant = z.infer<typeof PinGrant>;
 
 /** Request header that carries the PIN grant of this device. */
@@ -234,7 +226,6 @@ export const UnlockRequest = z.strictObject({
   grant: PinGrant,
   device_id: MemberDeviceId,
 });
-/** Unlock request type. */
 export type UnlockRequest = z.infer<typeof UnlockRequest>;
 
 /**
@@ -247,14 +238,12 @@ export const SetPinRequest = z.strictObject({
   grant: PinGrant,
   device_id: MemberDeviceId,
 });
-/** Set PIN request type. */
 export type SetPinRequest = z.infer<typeof SetPinRequest>;
 
 /** Body of `POST /v1/groups/{id}/pin/remove`. Every grant is revoked. */
 export const RemovePinRequest = z.strictObject({
   current_pin: GroupPin,
 });
-/** Remove PIN request type. */
 export type RemovePinRequest = z.infer<typeof RemovePinRequest>;
 
 /**
@@ -268,14 +257,12 @@ export const RotateLinkRequest = z.strictObject({
   grant: PinGrant,
   device_id: MemberDeviceId,
 });
-/** Rotate link request type. */
 export type RotateLinkRequest = z.infer<typeof RotateLinkRequest>;
 
 /** Response body of the PIN and link routes. It never holds a token, grant, or PIN. */
 export const GroupSecurityResponse = z.strictObject({
   pin_set: z.boolean(),
 });
-/** Group security response type. */
 export type GroupSecurityResponse = z.infer<typeof GroupSecurityResponse>;
 
 /**
@@ -303,7 +290,6 @@ export const InstanceResponse = z.strictObject({
    */
   accounts: z.boolean().optional(),
 });
-/** Instance response type. */
 export type InstanceResponse = z.infer<typeof InstanceResponse>;
 
 /**
@@ -315,5 +301,4 @@ export const DemoResponse = z.strictObject({
   token: GroupToken,
   ...DemoInfo.shape,
 });
-/** Demo response type. */
 export type DemoResponse = z.infer<typeof DemoResponse>;

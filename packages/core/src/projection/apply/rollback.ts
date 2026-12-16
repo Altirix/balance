@@ -1,7 +1,7 @@
 import type { Draft } from '../draft';
 import type { EntityType } from '@balance/schema';
 import { ProjectionError } from '../errors';
-import { putRecord, touchedMeta } from '../records';
+import { touchedMeta } from '../records';
 import type {
   AppliedEventOf,
   CategoryRecord,
@@ -88,5 +88,5 @@ export function applyEntityRollback(state: Draft, event: EntityRollbackEvent): v
     // sub-categories now (I27).
     checkCategoryParent(state, event.entity_id, (restored as CategoryRecord).data, event);
   }
-  return putRecord<EntityType>(state, event.entity_type, restored, event.type);
+  return state.put<EntityType>(event.entity_type, restored, event.type);
 }

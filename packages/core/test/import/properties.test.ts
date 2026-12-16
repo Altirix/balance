@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
-  balancesByCurrency,
   computeBalances,
   parseSplitwiseCsv,
   planSplitwiseImport,
@@ -11,7 +10,7 @@ import {
   type SplitwiseFile,
 } from '../../src/index';
 import { fcParams } from '../support/fc-config';
-import { AUTHOR_ID, columnIds, idSource, options, startGroup } from './helpers';
+import { AUTHOR_ID, balancesByCurrency, columnIds, idSource, options, startGroup } from './helpers';
 import { ledgerArb, ledgerTotals, renderSplitwiseCsv, type Ledger } from './ledger';
 
 const RATES = fc.record({

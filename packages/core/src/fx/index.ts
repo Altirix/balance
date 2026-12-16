@@ -1,12 +1,5 @@
 export { FxError, type FxErrorCode } from './errors';
-export {
-  FX_LOOKBACK_DAYS,
-  FX_RATE_MAX_LENGTH,
-  FX_RATE_MAX_POWER_OF_TEN,
-  FX_RATE_MIN_POWER_OF_TEN,
-  FX_RATE_SIGNIFICANT_DIGITS,
-  SAME_CURRENCY_RATE,
-} from './limits';
+export { FX_LOOKBACK_DAYS, SAME_CURRENCY_RATE } from './limits';
 export {
   crossRate,
   formatRate,

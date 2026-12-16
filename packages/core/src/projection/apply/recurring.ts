@@ -3,7 +3,7 @@ import type { RecurringCreatedPayload } from '@balance/schema';
 import { isCurrencyCode } from '../../money/currency';
 import { throwIfViolations, type InvariantViolation } from '../errors';
 import { splitMemberIds, validateSplitInvariants } from '../invariants';
-import { createdMeta, putRecord, touchedMeta } from '../records';
+import { createdMeta, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, ProjectionState, RecurringRecord } from '../state';
 import { current, rejectDeleted, requireEntity, requireMembers } from './common';
 
@@ -43,7 +43,7 @@ export function applyRecurringEvent(state: Draft, event: RecurringEvent): void {
       resumeFrom: null,
       deleted: false,
     };
-    return putRecord(state, 'recurring', record, event.type);
+    return state.put('recurring', record, event.type);
   }
   const prev = current(state, 'recurring', event);
   const meta = touchedMeta(event);
@@ -66,5 +66,5 @@ export function applyRecurringEvent(state: Draft, event: RecurringEvent): void {
       record = { ...prev, ...meta, deleted: true };
       break;
   }
-  return putRecord(state, 'recurring', record, event.type);
+  return state.put('recurring', record, event.type);
 }

@@ -10,7 +10,7 @@ import { lockRate, rateIsFinal, type RateTable } from '../fx/lock';
 import { ratesEqual } from '../fx/rate';
 import { MoneyError } from '../money/errors';
 import { REPLACEABLE_RATE_SOURCE } from './constants';
-import type { ExpenseRecord, ProjectionState, SettlementRecord } from './state';
+import type { ExpenseRecord, ProjectionState, RecordMap, SettlementRecord } from './state';
 
 /** Body of an `expense.rate_confirmed` to send. The caller adds the envelope (ID, author). */
 export interface ExpenseRateConfirmationBody {
@@ -158,8 +158,11 @@ function planSettlement(
   };
 }
 
-function byId<T extends { readonly id: string }>(a: T, b: T): number {
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+/** Records that are not deleted and have a provisional rate, sorted by ID. */
+function provisional<T extends ExpenseRecord | SettlementRecord>(records: RecordMap<T>): T[] {
+  return Object.values(records)
+    .filter((r) => !r.deleted && r.data.rate_source === REPLACEABLE_RATE_SOURCE)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /**
@@ -185,32 +188,14 @@ export function planRateConfirmations(
 ): RateConfirmationBody[] {
   const baseCurrency = state.group?.data.base_currency;
   if (baseCurrency === undefined) return [];
-  const out: RateConfirmationBody[] = [];
-  const expenses = Object.values(state.expenses)
-    .filter((r) => !r.deleted && r.data.rate_source === REPLACEABLE_RATE_SOURCE)
-    .sort(byId);
-  for (const record of expenses) {
-    const body = planExpense(record, table, baseCurrency, options);
-    if (body !== null) out.push(body);
-  }
-  const settlements = Object.values(state.settlements)
-    .filter((r) => !r.deleted && r.data.rate_source === REPLACEABLE_RATE_SOURCE)
-    .sort(byId);
-  for (const record of settlements) {
-    const body = planSettlement(record, table, baseCurrency, options);
-    if (body !== null) out.push(body);
-  }
-  return out;
+  const bodies = [
+    ...provisional(state.expenses).map((r) => planExpense(r, table, baseCurrency, options)),
+    ...provisional(state.settlements).map((r) => planSettlement(r, table, baseCurrency, options)),
+  ];
+  return bodies.filter((body) => body !== null);
 }
 
 /** Counts of provisional records in a state, for a notice or a check. */
 export function countProvisionalRates(state: ProjectionState): number {
-  let n = 0;
-  for (const r of Object.values(state.expenses)) {
-    if (!r.deleted && r.data.rate_source === REPLACEABLE_RATE_SOURCE) n += 1;
-  }
-  for (const r of Object.values(state.settlements)) {
-    if (!r.deleted && r.data.rate_source === REPLACEABLE_RATE_SOURCE) n += 1;
-  }
-  return n;
+  return provisional(state.expenses).length + provisional(state.settlements).length;
 }

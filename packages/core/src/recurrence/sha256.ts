@@ -81,3 +81,24 @@ export function sha256(text: string): Uint8Array {
   for (let i = 0; i < 8; i += 1) outView.setUint32(i * 4, (h[i] as number) >>> 0);
   return out;
 }
+
+/**
+ * A valid UUIDv7 (RFC 9562) derived from SHA-256 over `parts` joined by NUL characters: the 48-bit
+ * `unix_ts_ms` is `ms`, version 7 and variant `10` are fixed, and `rand_a` and `rand_b` (74 bits)
+ * are the first bits of the digest. Same inputs give the same ID on every machine.
+ */
+export function derivedUuid(parts: readonly string[], ms: number): string {
+  const digest = sha256(parts.join('\u0000'));
+  const bytes = new Uint8Array(16);
+  let time = ms;
+  for (let i = 5; i >= 0; i -= 1) {
+    bytes[i] = time % 256;
+    time = Math.floor(time / 256);
+  }
+  bytes[6] = 0x70 | ((digest[0] as number) & 0x0f);
+  bytes[7] = digest[1] as number;
+  bytes[8] = 0x80 | ((digest[2] as number) & 0x3f);
+  bytes.set(digest.subarray(3, 10), 9);
+  const h = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}

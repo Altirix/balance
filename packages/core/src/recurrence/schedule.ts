@@ -1,3 +1,4 @@
+import { MAX_RECURRING_CATCH_UP, MAX_YEAR } from '@balance/schema';
 import type { Frequency } from '@balance/schema';
 import {
   addDays,
@@ -9,7 +10,6 @@ import {
   type CalendarDate,
 } from './calendar';
 import { RecurrenceError } from './errors';
-import { RECURRENCE_CATCH_UP_MAX, RECURRENCE_MAX_YEAR } from './limits';
 
 const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
 
@@ -50,7 +50,7 @@ export interface CompiledRule {
   readonly endDate: string | null;
 }
 
-const MAX_DAY_NUMBER = dayNumber({ year: RECURRENCE_MAX_YEAR, month: 12, day: 31 });
+const MAX_DAY_NUMBER = dayNumber({ year: MAX_YEAR, month: 12, day: 31 });
 
 function ruleError(message: string): RecurrenceError {
   return new RecurrenceError('RULE_INVALID', message);
@@ -104,7 +104,7 @@ export function compileRule(rule: RecurrenceRule): CompiledRule {
 }
 
 function clamped(year: number, month: number, targetDay: number): string | null {
-  if (year > RECURRENCE_MAX_YEAR) return null;
+  if (year > MAX_YEAR) return null;
   return formatCalendarDate({ year, month, day: Math.min(targetDay, daysInMonth(year, month)) });
 }
 
@@ -172,10 +172,10 @@ export function firstIndexAfter(c: CompiledRule, date: string): number | null {
 }
 
 export function assertLimit(limit: number): void {
-  if (!Number.isSafeInteger(limit) || limit < 0 || limit > RECURRENCE_CATCH_UP_MAX) {
+  if (!Number.isSafeInteger(limit) || limit < 0 || limit > MAX_RECURRING_CATCH_UP) {
     throw new RecurrenceError(
       'LIMIT_INVALID',
-      `limit ${String(limit)} is not an integer 0 to ${RECURRENCE_CATCH_UP_MAX}`,
+      `limit ${String(limit)} is not an integer 0 to ${MAX_RECURRING_CATCH_UP}`,
     );
   }
 }
@@ -207,7 +207,7 @@ export function isOccurrence(rule: RecurrenceRule, date: string): boolean {
 /**
  * Up to `limit` run dates strictly after `after`, in date order. `after` null starts at the
  * first run. For the form preview ("next 3 dates") and for catch-up.
- * `limit` is 0 to `RECURRENCE_CATCH_UP_MAX`.
+ * `limit` is 0 to `MAX_RECURRING_CATCH_UP`.
  */
 export function nextOccurrences(
   rule: RecurrenceRule,
@@ -251,8 +251,6 @@ export function occurrencePeriod(rule: RecurrenceRule, date: string): Occurrence
   }
   const next = rawRun(c, index + 1);
   const end =
-    next === null
-      ? formatCalendarDate({ year: RECURRENCE_MAX_YEAR, month: 12, day: 31 })
-      : addDays(next, -1);
+    next === null ? formatCalendarDate({ year: MAX_YEAR, month: 12, day: 31 }) : addDays(next, -1);
   return { start: date, end };
 }

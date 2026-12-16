@@ -98,8 +98,3 @@ const TABLES: Readonly<Record<ReceiptTextLocale, ReceiptTextLocaleTable>> = {
 export function localeTable(locale: ReceiptTextLocale): ReceiptTextLocaleTable {
   return Object.prototype.hasOwnProperty.call(TABLES, locale) ? TABLES[locale] : TABLES.en;
 }
-
-/** The locales that have a keyword table, for a language picker. */
-export function receiptTextLocales(): ReceiptTextLocale[] {
-  return Object.keys(TABLES) as ReceiptTextLocale[];
-}

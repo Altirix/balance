@@ -147,3 +147,15 @@ export function digitCount(text: string): number {
   for (const ch of text) if (isDigit(ch)) n += 1;
   return n;
 }
+
+/** True for a word with no letter and no digit. */
+export function isPunctuation(word: string): boolean {
+  return letterCount(word) === 0 && digitCount(word) === 0;
+}
+
+/** The lower of two confidences, where null is unknown. */
+export function lowerConfidence(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.min(a, b);
+}

@@ -42,7 +42,7 @@ import {
  */
 
 /** Width of the straightened paper. A row of about 40 characters: capitals about 30 px high. */
-export const STRAIGHT_PAPER_WIDTH = 900;
+const STRAIGHT_PAPER_WIDTH = 900;
 /** Default band height of the local row slope. */
 const DEFAULT_BAND = 360;
 /** Default threshold after the blur. */

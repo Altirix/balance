@@ -1,12 +1,12 @@
+import {
+  MAX_RATE_LENGTH,
+  MAX_RATE_POWER_OF_TEN,
+  MAX_RATE_SIGNIFICANT_DIGITS,
+  MIN_RATE_POWER_OF_TEN,
+} from '@balance/schema';
 import { divRound } from '../money/rounding';
 import { FxError } from './errors';
 import { pow10 } from './pow10';
-import {
-  FX_RATE_MAX_LENGTH,
-  FX_RATE_MAX_POWER_OF_TEN,
-  FX_RATE_MIN_POWER_OF_TEN,
-  FX_RATE_SIGNIFICANT_DIGITS,
-} from './limits';
 
 /**
  * An exact positive decimal rate: `mantissa / 10^scale` (04 Algorithms section 4.2, G2, G3).
@@ -43,13 +43,13 @@ function canonical(mantissa: bigint, scale: number): DecimalRate {
 function assertRateRange(rate: DecimalRate, what: string): void {
   const { mantissa: m, scale: s } = rate;
   // rate >= 10^MIN  <=>  m * 10^-MIN >= 10^s (MIN is negative).
-  const tooSmall = m * pow10(-FX_RATE_MIN_POWER_OF_TEN) < pow10(s);
+  const tooSmall = m * pow10(-MIN_RATE_POWER_OF_TEN) < pow10(s);
   // rate < 10^MAX  <=>  m < 10^(MAX + s).
-  const tooLarge = m >= pow10(FX_RATE_MAX_POWER_OF_TEN + s);
+  const tooLarge = m >= pow10(MAX_RATE_POWER_OF_TEN + s);
   if (tooSmall || tooLarge) {
     throw new FxError(
       'RATE_OUT_OF_RANGE',
-      `${what} is not from 1e${FX_RATE_MIN_POWER_OF_TEN} to below 1e${FX_RATE_MAX_POWER_OF_TEN}`,
+      `${what} is not from 1e${MIN_RATE_POWER_OF_TEN} to below 1e${MAX_RATE_POWER_OF_TEN}`,
     );
   }
 }
@@ -66,8 +66,8 @@ function significantDigits(rate: DecimalRate): number {
  * `RATE_OUT_OF_RANGE` for an absurd rate (see the schema rate limits).
  */
 export function parseRate(text: string): DecimalRate {
-  if (typeof text !== 'string' || text.length > FX_RATE_MAX_LENGTH) {
-    throw new FxError('RATE_INVALID', `rate is not a string of at most ${FX_RATE_MAX_LENGTH}`);
+  if (typeof text !== 'string' || text.length > MAX_RATE_LENGTH) {
+    throw new FxError('RATE_INVALID', `rate is not a string of at most ${MAX_RATE_LENGTH}`);
   }
   if (!RATE_PATTERN.test(text)) {
     throw new FxError('RATE_INVALID', 'rate is not a plain decimal string');
@@ -79,10 +79,10 @@ export function parseRate(text: string): DecimalRate {
   if (rate.mantissa === 0n) {
     throw new FxError('RATE_INVALID', 'rate must be greater than 0');
   }
-  if (significantDigits(rate) > FX_RATE_SIGNIFICANT_DIGITS) {
+  if (significantDigits(rate) > MAX_RATE_SIGNIFICANT_DIGITS) {
     throw new FxError(
       'RATE_INVALID',
-      `rate has more than ${FX_RATE_SIGNIFICANT_DIGITS} significant digits`,
+      `rate has more than ${MAX_RATE_SIGNIFICANT_DIGITS} significant digits`,
     );
   }
   assertRateRange(rate, 'rate');
@@ -126,7 +126,7 @@ export function roundRate(numerator: bigint, denominator: bigint): DecimalRate {
       'a rate ratio must have a positive numerator and denominator',
     );
   }
-  const digits = FX_RATE_SIGNIFICANT_DIGITS;
+  const digits = MAX_RATE_SIGNIFICANT_DIGITS;
   const low = pow10(digits - 1);
   const high = pow10(digits);
   // Shift k so that floor(n * 10^k / d) has exactly `digits` digits. The first guess is off by

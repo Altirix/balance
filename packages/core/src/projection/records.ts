@@ -1,5 +1,4 @@
-import type { EntityType, EventType } from '@balance/schema';
-import type { Draft } from './draft';
+import type { EntityType } from '@balance/schema';
 import type { AppliedEvent, ProjectionState, RecordByType, RecordMap, RecordMeta } from './state';
 
 /** State key of the record map for each entity type except `group`. */
@@ -60,18 +59,4 @@ export function touchedMeta(
     lastEventId: event.id,
     conflict: event.conflict,
   };
-}
-
-/**
- * Stores a record in the draft and appends it to the entity history. `direct` is false when
- * another entity's event made the version (a `batch.rolled_back`). Amortised O(1).
- */
-export function putRecord<K extends EntityType>(
-  draft: Draft,
-  type: K,
-  record: RecordByType[K],
-  eventType: EventType,
-  direct = true,
-): void {
-  draft.put(type, record, eventType, direct);
 }

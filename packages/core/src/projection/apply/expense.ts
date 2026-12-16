@@ -11,7 +11,7 @@ import {
   type ExpenseInvariantOptions,
   type KnownItemShareOutcome,
 } from '../invariants';
-import { createdMeta, putRecord, touchedMeta } from '../records';
+import { createdMeta, touchedMeta } from '../records';
 import {
   occurrenceKey,
   type AppliedEvent,
@@ -184,7 +184,7 @@ export function applyExpenseEvent(state: Draft, event: ExpenseEvent): void {
     const record: ExpenseRecord = { ...createdMeta(event), data: event.payload, deleted: false };
     checkRefundLinks(state, record, undefined, event);
     if (claim !== null) state.claimOccurrence(claim, event.entity_id);
-    putRecord(state, 'expense', record, event.type);
+    state.put('expense', record, event.type);
     const link = event.payload.refund_of;
     if (link !== undefined) state.linkRefund(link, event.entity_id);
     return;
@@ -211,5 +211,5 @@ export function applyExpenseEvent(state: Draft, event: ExpenseEvent): void {
       break;
   }
   checkRefundLinks(state, record, prev, event);
-  return putRecord(state, 'expense', record, event.type);
+  return state.put('expense', record, event.type);
 }

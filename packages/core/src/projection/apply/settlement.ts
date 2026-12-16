@@ -4,7 +4,7 @@ import { isCurrencyCode } from '../../money/currency';
 import { CONFIRMED_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations, type InvariantViolation } from '../errors';
 import { validateSettlementRate } from '../invariants';
-import { createdMeta, putRecord, touchedMeta } from '../records';
+import { createdMeta, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, ProjectionState, SettlementRecord } from '../state';
 import { baseCurrency, current, rejectDeleted, requireMembers } from './common';
 import { checkConfirmationRateDate, confirmationApplies, withRateDate } from './rate';
@@ -68,7 +68,7 @@ export function applySettlementEvent(state: Draft, event: SettlementEvent): void
   if (event.type === 'settlement.created') {
     checkSettlement(state, event.payload, event);
     const record: SettlementRecord = { ...createdMeta(event), data: event.payload, deleted: false };
-    return putRecord(state, 'settlement', record, event.type);
+    return state.put('settlement', record, event.type);
   }
   const prev = current(state, 'settlement', event);
   const meta = touchedMeta(event);
@@ -89,5 +89,5 @@ export function applySettlementEvent(state: Draft, event: SettlementEvent): void
       record = { ...prev, ...meta, deleted: false };
       break;
   }
-  return putRecord(state, 'settlement', record, event.type);
+  return state.put('settlement', record, event.type);
 }

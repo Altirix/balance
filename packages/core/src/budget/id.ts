@@ -1,4 +1,4 @@
-import { sha256 } from '../recurrence/sha256';
+import { derivedUuid } from '../recurrence/sha256';
 import type { ProjectionState } from '../projection/state';
 
 /** Version label of the derivation. Change it only together with a data migration. */
@@ -6,10 +6,6 @@ const DERIVATION_LABEL = 'balance/budget/v1';
 
 /** Scope key of the group budget in the derivation. Category IDs are UUIDs, so they never match. */
 const GROUP_SCOPE = 'group';
-
-function hex(bytes: Uint8Array): string {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 /**
  * Entity ID of the budget of one scope in one group (F15-A4, I22): the group budget when
@@ -19,14 +15,7 @@ function hex(bytes: Uint8Array): string {
  * 74 bits come from SHA-256 over a versioned label, the group ID and the scope.
  */
 export function budgetEntityId(groupId: string, categoryId: string | null): string {
-  const digest = sha256([DERIVATION_LABEL, groupId, categoryId ?? GROUP_SCOPE].join('\u0000'));
-  const bytes = new Uint8Array(16);
-  bytes[6] = 0x70 | ((digest[0] as number) & 0x0f);
-  bytes[7] = digest[1] as number;
-  bytes[8] = 0x80 | ((digest[2] as number) & 0x3f);
-  bytes.set(digest.subarray(3, 10), 9);
-  const h = hex(bytes);
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  return derivedUuid([DERIVATION_LABEL, groupId, categoryId ?? GROUP_SCOPE], 0);
 }
 
 /**

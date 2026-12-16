@@ -38,18 +38,18 @@ export interface PdfPageFacts {
 export type PdfPageKind = 'text' | 'picture' | 'empty';
 
 /** A text layer needs at least this many characters to be read on its own. */
-export const PDF_TEXT_MIN_CHARS = 20;
+const PDF_TEXT_MIN_CHARS = 20;
 /** And at least this many characters per square inch of page (72 by 72 points). */
-export const PDF_TEXT_MIN_DENSITY = 0.5;
+const PDF_TEXT_MIN_DENSITY = 0.5;
 /** A picture that covers this share of the page makes a page with little text a scanned page. */
-export const PDF_PICTURE_MIN_SHARE = 0.25;
+const PDF_PICTURE_MIN_SHARE = 0.25;
 /** A picture drawn this many page heights tall or more runs over the page: a slid picture. */
 const SLID_MIN_PAGES = 1.5;
 
 const POINTS_PER_INCH = 72;
 
 /** The share of the page that a picture covers (clipped to the page). */
-export function pictureShare(picture: PdfPagePicture, width: number, height: number): number {
+function pictureShare(picture: PdfPagePicture, width: number, height: number): number {
   if (!(width > 0 && height > 0)) return 0;
   const x0 = Math.max(0, Math.min(picture.x, picture.x + picture.width));
   const x1 = Math.min(width, Math.max(picture.x, picture.x + picture.width));
@@ -103,7 +103,7 @@ export function paginatedImage(pages: readonly PdfPageFacts[]): boolean {
 }
 
 /** Pixel formats of the PDF library's decoded pictures. */
-export const PDF_IMAGE_KIND = { grey1: 1, rgb24: 2, rgba32: 3 } as const;
+const PDF_IMAGE_KIND = { grey1: 1, rgb24: 2, rgba32: 3 } as const;
 
 /**
  * RGBA pixels of a picture as the PDF library decodes it: 1 bit grey (rows padded to bytes),

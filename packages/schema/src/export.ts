@@ -21,7 +21,6 @@ export const ExportHeader = z.object({
   format: z.literal(EXPORT_FORMAT),
   version: z.int().min(1),
 });
-/** Export header type. */
 export type ExportHeader = z.infer<typeof ExportHeader>;
 
 /**
@@ -61,7 +60,6 @@ export const ExportEvent = z.intersection(ExportEnvelope, EventBody).superRefine
     });
   }
 });
-/** Exported event type. */
 export type ExportEvent = z.infer<typeof ExportEvent>;
 
 /** Balance of one member in group base currency minor units, as the app showed it at export. */
@@ -69,7 +67,6 @@ export const ExportBalance = z.strictObject({
   member_id: MemberId,
   amount: MinorAmount,
 });
-/** Export balance type. */
 export type ExportBalance = z.infer<typeof ExportBalance>;
 
 /**
@@ -99,5 +96,4 @@ export const ExportFile = z.strictObject({
   balances: z.array(ExportBalance).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
   events: z.array(ExportEvent).min(2).max(MAX_EXPORT_EVENTS, { abort: true }),
 });
-/** Export file type. */
 export type ExportFile = z.infer<typeof ExportFile>;

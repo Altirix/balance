@@ -43,14 +43,12 @@ export const DeleteGroupRequest = z.strictObject({
   // Room for spaces that the rule folds away. The compare rejects anything longer anyway.
   confirm_name: z.string().max(MAX_GROUP_NAME_LENGTH * 2, { abort: true }),
 });
-/** Delete group request type. */
 export type DeleteGroupRequest = z.infer<typeof DeleteGroupRequest>;
 
 /** Response body of a group delete (200). The data is gone or will be gone within one worker tick. */
 export const DeleteGroupResponse = z.strictObject({
   deleted: z.literal(true),
 });
-/** Delete group response type. */
 export type DeleteGroupResponse = z.infer<typeof DeleteGroupResponse>;
 
 /**
@@ -58,7 +56,6 @@ export type DeleteGroupResponse = z.infer<typeof DeleteGroupResponse>;
  * the warning period. Part of `GET /v1/groups/{id}` and of the "Keep group" answer.
  */
 export const DeletionPlannedOn = IsoDate.nullable();
-/** Planned deletion date type. */
 export type DeletionPlannedOn = z.infer<typeof DeletionPlannedOn>;
 
 /**
@@ -68,5 +65,4 @@ export type DeletionPlannedOn = z.infer<typeof DeletionPlannedOn>;
 export const KeepGroupResponse = z.strictObject({
   deletion_planned_on: DeletionPlannedOn,
 });
-/** Keep group response type. */
 export type KeepGroupResponse = z.infer<typeof KeepGroupResponse>;
