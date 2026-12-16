@@ -5,7 +5,6 @@ import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { CategoryRow } from '../../components/CategoryRow';
 import { Card, Rows } from '../../components/Card';
-import { categoryVisual } from '../../features/categories/visual';
 import { FieldProblems, FieldRow, problemsOf } from '../../components/FieldRow';
 import { FIELD_IDS } from './expense-form-model';
 import '../../styles/details-card.css';
@@ -65,7 +64,16 @@ export function DetailsCard(props: DetailsCardProps) {
               onDate={onDate}
             />
           )}
-          <CategoryRow {...props} />
+          <CategoryRow
+            id="expense-category"
+            legend={t.common.category}
+            categoryId={props.categoryId}
+            state={props.state}
+            recent={props.recent}
+            suggested={props.suggested}
+            onCategory={props.onCategory}
+            onCreate={props.onCreate}
+          />
         </Rows>
       </Card>
       <FieldProblems

@@ -492,7 +492,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 4 files: screens/categories, screens/expenses, screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 6 files: screens/categories, screens/expenses, screens/members (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -588,7 +588,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 4 files: screens/categories, screens/expenses, screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 6 files: screens/categories, screens/expenses, screens/members (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
