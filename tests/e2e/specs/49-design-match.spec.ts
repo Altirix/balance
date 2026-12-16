@@ -679,6 +679,8 @@ const REACH: Record<string, Reach> = {
     await openExpense(page, title);
     await page.getByRole('button', { name: 'Delete expense' }).click();
     await page.getByRole('button', { name: 'Yes, delete it' }).click();
+    // The delete steps back from the expense by itself: a goto before it lands is aborted.
+    await expect(page.getByRole('button', { name: 'Delete expense' })).toHaveCount(0);
     await tab(page, 'Activity');
     await page
       .getByRole('link', { name: new RegExp(`^Open .*${title}`) })
