@@ -6,7 +6,7 @@ import { IsoDate, newId, type PresetSplit } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { recentCategories } from '../../features/categories/recent';
+import { recentCategories } from '../../features/categories/history';
 import {
   followDescription,
   isSuggestedCategory,
@@ -81,7 +81,6 @@ import { releaseDrafts } from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { SCAN_ROUTE } from '../../features/scan/constants';
-import { presetIssueMessage } from '../presets/messages';
 
 /** How many recent categories the category sheet offers first. */
 const RECENT_CATEGORIES = 3;
