@@ -61,6 +61,7 @@ describe('scores from a CI log', () => {
   it('reads the one line of JSON after the mark, with the runner prefix', () => {
     const log = [
       '2026-12-16T05:00:00.0000000Z ##[group]Run f=test-results/design-compare/scores.json',
+      `2026-12-16T05:00:00.5000000Z if [ -f "$f" ]; then echo "${SCORES_MARK}$(jq -c . "$f")"; fi`,
       `2026-12-16T05:00:01.0000000Z ${SCORES_MARK}{"add-expense.light":14.1,"expenses.dark":4.8}`,
     ].join('\n');
     expect(scoresFromLog(log)).toEqual({ 'add-expense.light': 14.1, 'expenses.dark': 4.8 });
