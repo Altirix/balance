@@ -72,6 +72,13 @@ export const PROVIDERS: Readonly<Record<PaymentProvider, ProviderConfig>> = {
     host: 'venmo.com',
     path: (p) => withNote(`${p.id}?txn=pay&amount=${encodeStrict(p.decimal)}`, 'note', p.note),
   },
+  uk_bank: {
+    kind: 'copy',
+    // "00-00-00 00000000 Account name", made by ukBankValue.
+    handlePattern: /^\d{2}-\d{2}-\d{2} \d{8} [\p{L}\p{N}][\p{L}\p{N} .,'&/()-]*$/u,
+    currencies: ['GBP'],
+    host: null,
+  },
   iban: {
     kind: 'copy',
     handlePattern: /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/,
@@ -125,6 +132,8 @@ export function normalizeHandle(provider: PaymentProvider, raw: string): HandleR
   if (provider === 'iban') value = value.replace(/ /g, '').toUpperCase();
   else if (provider === 'venmo' || provider === 'paypal') value = value.replace(/^@/, '');
   else if (provider === 'bank') value = value.replace(/ {2,}/g, ' ');
+  // Made by ukBankValue; the pattern checks its form.
+  else if (provider === 'uk_bank') value = value.replace(/\s+/g, ' ');
   if (value === '') return { ok: false, reason: 'empty' };
   if (value.length > MAX_PAYMENT_HANDLE_LENGTH) return { ok: false, reason: 'too_long' };
   if (!PROVIDERS[provider].handlePattern.test(value)) return { ok: false, reason: 'invalid' };
@@ -204,7 +213,7 @@ export type PaymentResult =
       readonly ok: true;
       readonly kind: 'copy';
       readonly provider: PaymentProvider;
-      readonly field: 'iban' | 'details';
+      readonly field: 'iban' | 'uk_bank' | 'details';
       /** The text to copy. An IBAN comes in groups of four. */
       readonly value: string;
       /** The EPC QR text for a euro transfer, else null. */
@@ -232,8 +241,9 @@ export function buildPayment(request: PaymentRequest): PaymentResult {
   const decimal = formatMoney(money(amount, currency));
   const note = cleanNote(request.note);
   const { host, path } = PROVIDERS[provider];
-  if (provider === 'bank') {
-    return { ok: true, kind: 'copy', provider, field: 'details', value: handle.value, epc: null };
+  if (provider === 'bank' || provider === 'uk_bank') {
+    const field = provider === 'bank' ? 'details' : 'uk_bank';
+    return { ok: true, kind: 'copy', provider, field, value: handle.value, epc: null };
   }
   if (provider === 'iban') {
     const name = request.payeeName?.trim() ?? '';

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { PROVIDER_ORDER, paymentOptions, type PaymentResult } from '@balance/core';
+import { PROVIDER_ORDER, paymentOptions, suggestHandle, type PaymentResult } from '@balance/core';
 import { useLiveQuery } from '../../db/live';
 import { useNavigate, useSearchParams } from '../../app/router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { LinkPill } from '../../components/LinkPill';
+import { UkBankWay } from './UkBankWay';
 import { PageHeader } from '../../components/PageHeader';
 import { amountToInputText, formatAmount, formatWithBase } from '../../features/currency/format';
 import { navigateUp } from '../../features/navigation/up';
@@ -92,6 +93,11 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
           note: s.linkNote,
           payeeName: view.nameOf(to),
         });
+  // Several UK accounts show as one way to pay, each a row (the options keep the handles' order).
+  const ukAccounts = handles.filter(
+    (h, i) => h.provider === 'uk_bank' && options?.[i]?.ok === true,
+  );
+  const firstUk = options?.find((o) => o.ok && o.provider === 'uk_bank');
 
   // After a payment app opened, ask "Mark as paid?" when this page is visible again.
   useEffect(() => {
@@ -154,8 +160,18 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
         )}
         {options ? (
           <ul className="pay__ways">
-            {PROVIDER_ORDER.flatMap((p) => options.filter((o) => o.provider === p)).map(
-              (option) => (
+            {PROVIDER_ORDER.flatMap((p) => options.filter((o) => o.provider === p)).map((option) =>
+              option.ok && option.kind === 'copy' && option.field === 'uk_bank' ? (
+                option === firstUk ? (
+                  <li key={option.provider} className="pay__way" data-provider="uk_bank">
+                    <UkBankWay
+                      accounts={ukAccounts}
+                      suggested={suggestHandle(g.state, ukAccounts, from, to)}
+                      iban={handles.find((h) => h.provider === 'iban')?.value}
+                    />
+                  </li>
+                ) : null
+              ) : (
                 <Way
                   key={option.provider}
                   option={option}
