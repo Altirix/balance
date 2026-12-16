@@ -5,7 +5,6 @@ import {
   negate,
   money,
   type InvariantViolation,
-  type ShareLine,
 } from '@balance/core';
 import {
   categoryById,
@@ -81,6 +80,8 @@ export interface ExpenseContext {
    * from `chooseDraftRate` (rate-draft.ts). Base amounts then follow from the rate (section 4.3).
    */
   foreign?: { baseCurrency: string; rate: ReadyRate };
+  /** A scanned receipt: lines nobody has yet save as an open receipt (I21). */
+  openReceipt?: boolean;
 }
 
 /** A new expense: equal split among the given members, paid by `payerId`. */
@@ -198,6 +199,7 @@ export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): Expen
     refund: draft.refund,
     currency: ctx.currency,
     groupMemberIds: ctx.groupMemberIds,
+    ...(ctx.openReceipt === true ? { openReceipt: true } : {}),
   });
   return {
     total,
@@ -360,8 +362,10 @@ export function buildExpensePayload(
     ? evaluation.payers.lines
     : [{ member_id: draft.payerId, amount: total }];
   if (payerLines === null) throw new ExpenseDraftError('The payers are not valid');
-  const shares = split.shares.map((s: ShareLine) => ({ ...s, base_amount: s.amount }));
   const payers = payerLines.map((p) => ({ ...p, base_amount: p.amount }));
+  // An open receipt's shares are its payer lines until every line has a member (I21).
+  const shareLines = split.open === true ? payerLines : split.shares;
+  const shares = shareLines.map((s) => ({ ...s, base_amount: s.amount }));
   const rateFields = foreignRate(ctx, total, payers, shares);
   const candidate: Record<string, unknown> = {
     recurring_bill_id: null,

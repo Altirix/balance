@@ -351,7 +351,7 @@ Where each budget should get to:
 |---|---|---|
 | Start page script | 198.5 kB | 150 kB |
 | Start page styles | 13.9 kB | 10 kB |
-| Receipt scan script | 84.6 kB | 60 kB |
+| Receipt scan script | 85.6 kB | 60 kB |
 | All app scripts, without the PDF and OCR libraries | 493.3 kB | 350 kB |
 | Precache (raw) | 2,179 kB | 1,500 kB |
 
