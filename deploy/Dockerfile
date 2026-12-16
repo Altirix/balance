@@ -111,7 +111,8 @@ ARG CADDY_UPGRADES
 ENV CGO_ENABLED=0
 WORKDIR /src
 COPY deploy/caddy/main.go ./
-# hadolint ignore=SC2086
+# CADDY_UPGRADES is a list (word splitting wanted), each entry pinned with @version.
+# hadolint ignore=SC2086,DL3062
 RUN go mod init balance/caddy \
  && go get "github.com/caddyserver/caddy/v2@${CADDY_VERSION}" ${CADDY_UPGRADES} \
  && go mod tidy \
