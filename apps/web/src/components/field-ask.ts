@@ -1,7 +1,6 @@
 /**
  * An empty required field with an error asks in place (person's pick B, 16 Dec): its placeholder
- * becomes the ask ("Enter a description") in red (the label stays as it is, person 16 Dec), and the
- * error line under it
+ * becomes the ask ("Enter a description") in red, its label turns red, and the error line under it
  * is kept for screen readers only. A field that has text keeps its visible error line, since a
  * placeholder is hidden then.
  */
@@ -10,6 +9,8 @@ export interface FieldAsk {
   placeholder: string | null;
   /** Class for the input: the red placeholder. */
   input: string;
+  /** Class for the label. */
+  label: string;
   /** Class for the error line: visible, or for screen readers only. */
   error: string;
 }
@@ -23,6 +24,7 @@ export function fieldAsk(
   return {
     placeholder: asking ? (ask ?? null) : null,
     input: asking ? 'field-ask' : '',
+    label: asking ? 'field-ask__label' : '',
     error: asking ? 'sr-only' : 'field__error',
   };
 }

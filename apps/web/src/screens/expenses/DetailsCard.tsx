@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { CategoryRow } from '../../components/CategoryRow';
 import { Card, Rows } from '../../components/Card';
+import { categoryVisual } from '../../features/categories/visual';
 import { classes, fieldAsk } from '../../components/field-ask';
 import { FIELD_IDS } from './expense-form-model';
 import '../../styles/details-card.css';
@@ -100,7 +101,7 @@ export function TextRow(props: TextRowProps) {
   return (
     <>
       <li className="split-line details-card__row">
-        <label className="split-line__name" htmlFor={id}>
+        <label className={classes('split-line__name', ask.label)} htmlFor={id}>
           {props.label}
         </label>
         <input

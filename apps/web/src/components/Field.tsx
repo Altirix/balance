@@ -22,7 +22,7 @@ export function Field({ id, label, hint, error, ask, children }: FieldProps) {
   const asking = fieldAsk(ask?.value ?? '', error, ask?.text);
   return (
     <div className={classes('field', asking.input && 'field--ask')}>
-      <label className="field__label" htmlFor={id}>
+      <label className={classes('field__label', asking.label)} htmlFor={id}>
         {label}
       </label>
       {children({
