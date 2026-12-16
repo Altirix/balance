@@ -30,11 +30,11 @@ test('a dinner with two payers syncs and both phones show the same balances', as
   // Ana paid 40.00: Ben takes the rest by himself.
   await a.page.getByLabel('Ana: amount paid').fill('40.00');
   await expect(a.page.getByLabel('Ben: amount paid')).toHaveValue('20.00');
-  // Both pinned and short: Save stays off and the line says what is to go.
+  // Both pinned and short: Save stays off and the problem row says what is still to pay.
   await a.page.getByLabel('Ben: amount paid').fill('10.00');
   await expect(a.page.getByRole('button', { name: /^Save (expense|changes)$/ })).toBeDisabled();
   await expect(a.page.getByRole('status').filter({ hasText: '£50.00 of £60.00' })).toBeVisible();
-  await expect(a.page.getByText('£10.00 to go.', { exact: true })).toBeVisible();
+  await expect(a.page.locator('#payers-problem')).toHaveText(/^Still to pay.*£10\.00$/);
   await a.page.getByLabel('Ben: amount paid').fill('20.00');
   await expect(a.page.getByRole('status').filter({ hasText: '£60.00 of £60.00' })).toBeVisible();
   await a.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();

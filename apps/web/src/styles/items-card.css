@@ -9,13 +9,6 @@
   line-height: 1.45;
 }
 
-.split-line__amount {
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-body);
-  font-weight: 600;
-}
-
 .items-card__open {
   display: flex;
   align-items: center;

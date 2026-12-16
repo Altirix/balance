@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CloseIcon } from '../../components/icons';
+import { AlertCircleIcon, CloseIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
 import { formatAmount } from '../../features/expenses/format';
 import type { MemberOption } from '../../features/expenses/members';
@@ -90,7 +90,9 @@ export function PayersCard(props: PayersCardProps) {
           />
         ))}
       </ul>
-      {several ? <PaidProblem {...props} evaluation={evaluation} /> : null}
+      {several ? (
+        <PaidProblem {...props} evaluation={evaluation} ids={ids} nameOf={nameOf} />
+      ) : null}
       <AddPayers
         candidates={candidates}
         everyone={members.length}
@@ -129,7 +131,6 @@ function PayerRow(
   const { id, value, evaluation, currency } = props;
   const p = t.expenses.form.payers;
   const bad = evaluation?.fieldErrors[id] !== undefined;
-  const errorId = `payer-${id}-error`;
   return (
     <li className="split-line payer-row">
       <Who name={props.name} absent={props.absent} id={id} />
@@ -142,7 +143,7 @@ function PayerRow(
             autoComplete="off"
             aria-label={p.amountLabel(props.name)}
             aria-invalid={bad ? true : undefined}
-            aria-describedby={bad ? errorId : undefined}
+            aria-describedby={bad ? PROBLEM_ID : undefined}
             value={payerAmountText(
               props.editing,
               id,
@@ -171,11 +172,6 @@ function PayerRow(
       >
         <CloseIcon className="icon" />
       </button>
-      {bad ? (
-        <p id={errorId} className="field__error payer-row__error">
-          {p.fieldInvalid}
-        </p>
-      ) : null}
     </li>
   );
 }
@@ -226,22 +222,47 @@ function PaidOf(props: PayersCardProps & { evaluation: PayersEvaluation }) {
 }
 
 /** What is to go, too much, or not valid, under the payers. */
-function PaidProblem(props: PayersCardProps & { evaluation: PayersEvaluation }) {
+const PROBLEM_ID = 'payers-problem';
+
+/**
+ * The problem row under the payer rows, so they never move: "Invalid amount" with the payers whose
+ * amount cannot be read (their boxes are outlined red), else what is still to pay or paid too much,
+ * the amount in the payer amounts' column.
+ */
+function PaidProblem(
+  props: PayersCardProps & {
+    evaluation: PayersEvaluation;
+    ids: readonly string[];
+    nameOf: (id: string) => string;
+  },
+) {
   const { evaluation, total, currency } = props;
-  const common = t.expenses.common;
-  const money = (n: number) => formatAmount(n, currency);
-  // A bad amount shows under its own row (item 11).
-  const rowErrors = Object.keys(evaluation.fieldErrors).length > 0;
-  const problem = rowErrors ? null : payersProblem(evaluation, currency, total !== null);
+  const p = t.expenses.form.payers;
+  const bad = props.ids.filter((id) => evaluation.fieldErrors[id] !== undefined);
   const { kind, gap } = evaluation.balance;
-  const text =
-    kind === 'short'
-      ? common.toGo(money(gap))
-      : kind === 'over'
-        ? common.tooMuch(money(gap))
-        : problem;
-  if (text === null || text === undefined) return null;
-  return <p className="field__error payers-card__problem">{text}</p>;
+  const [label, value] =
+    bad.length > 0
+      ? [p.invalidAmount, p.names(bad.map(props.nameOf))]
+      : kind === 'short'
+        ? [p.stillToPay, formatAmount(gap, currency)]
+        : kind === 'over'
+          ? [p.paidTooMuch, formatAmount(gap, currency)]
+          : [payersProblem(evaluation, currency, total !== null), null];
+  if (label === null) return null;
+  return (
+    <p id={PROBLEM_ID} className="payers-card__problem">
+      <AlertCircleIcon className="icon" />
+      <span>{label}</span>
+      {value === null ? null : <span className="sr-only">: </span>}
+      {value === null ? null : (
+        <span
+          className={bad.length > 0 ? 'payers-card__problem-names' : 'payers-card__problem-money'}
+        >
+          {value}
+        </span>
+      )}
+    </p>
+  );
 }
 
 /**

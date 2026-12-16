@@ -19,6 +19,9 @@
 
 .details-card__input {
   flex: 1;
+  /* A percentage keeps the input's own 20-character width out of the card's min-content, so the
+     card never grows past a narrow phone's column. */
+  width: 100%;
 }
 
 .details-card__input::placeholder {

@@ -497,13 +497,13 @@ describe('category picker', () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
-    // Details card B3: one Category row showing the chosen one with its line icon, and ›.
+    // Details card B3: one Category row showing the chosen one with its coloured tile, and ›.
     const details = within(screen.getByRole('region', { name: e.form.details }));
     expect(details.getByRole('button', { name: pk.trigger(en.common.category, 'Other') })).toBe(
       chosen('Other'),
     );
     expect(screen.queryByRole('radiogroup', { name: en.common.category })).toBeNull();
-    expect(chosen('Other').querySelector('svg.cat-glyph')).not.toBeNull();
+    expect(chosen('Other').querySelector('.cat-tile')).not.toBeNull();
     expect(more()).toHaveAttribute('aria-haspopup', 'dialog');
     expect(more()).toHaveAttribute('aria-expanded', 'false');
     expect(sheet()).toBeNull();

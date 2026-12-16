@@ -154,6 +154,9 @@ export const expenses = {
         `${diff} to go. Add it to a payer, or clear an amount to share the rest.`,
       over: (diff: string) => `${diff} too much. Take it off a payer's amount.`,
       fieldInvalid: 'Enter an amount, for example 12.50.',
+      invalidAmount: 'Invalid amount',
+      stillToPay: 'Still to pay',
+      paidTooMuch: 'Paid too much',
       sheetLead: (n: number) =>
         n === 1 ? '1 member is not paying yet.' : `${n} members are not paying yet.`,
       saveBlocked: (reason: string) => `Save is off. ${reason}`,

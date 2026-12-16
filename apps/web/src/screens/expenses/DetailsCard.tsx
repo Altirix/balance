@@ -4,7 +4,7 @@ import type { ProjectionState } from '@balance/core';
 import { MAX_TITLE_LENGTH } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
-import { CategoryGlyph } from '../../components/CategoryTile';
+import { CategoryTile } from '../../components/CategoryTile';
 import { pathLabel, useCategoryGroups } from '../../components/category-groups';
 import { LazyCategorySheet } from '../../components/lazy-category-sheet';
 import { ChevronRightIcon } from '../../components/icons';
@@ -63,7 +63,14 @@ export function DetailsCard(props: DetailsCardProps) {
           />
         </li>
         <RowError id={FIELD_IDS.title} error={errors.title} />
-        <DateRow {...props} />
+        <DateRow
+          id={FIELD_IDS.date}
+          date={props.date}
+          error={errors.date}
+          today={props.today}
+          state={props.state}
+          onDate={props.onDate}
+        />
         <RowError id={FIELD_IDS.date} error={errors.date} />
         <CategoryRow {...props} />
       </Rows>
@@ -71,7 +78,7 @@ export function DetailsCard(props: DetailsCardProps) {
   );
 }
 
-function RowError({ id, error }: { id: string; error: string | null }) {
+export function RowError({ id, error }: { id: string; error: string | null }) {
   if (!error) return null;
   return (
     <li id={`${id}-error`} className="field__error details-card__error">
@@ -80,20 +87,30 @@ function RowError({ id, error }: { id: string; error: string | null }) {
   );
 }
 
-function DateRow({ date, errors, today, state, onDate }: DetailsCardProps) {
+interface DateRowProps {
+  id: string;
+  date: string;
+  error: string | null;
+  today: string;
+  state: ProjectionState;
+  onDate: (date: string) => void;
+}
+
+/** A Date row: "14 Dec ▾" in mono, opening the date sheet (future days greyed). */
+export function DateRow({ id, date, error, today, state, onDate }: DateRowProps) {
   const [open, setOpen] = useState(false);
   return (
     <li className="split-line details-card__row">
-      <label className="split-line__name" htmlFor={FIELD_IDS.date}>
+      <label className="split-line__name" htmlFor={id}>
         {t.common.date}
       </label>
       <button
-        id={FIELD_IDS.date}
+        id={id}
         type="button"
         className="details-card__value details-card__date"
         aria-haspopup="dialog"
-        aria-invalid={errors.date ? true : undefined}
-        aria-describedby={errors.date ? `${FIELD_IDS.date}-error` : undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         onClick={() => setOpen(true)}
       >
         {date === '' ? '' : formatShortDate(date, today)}
@@ -157,7 +174,9 @@ function CategoryRow({
           </span>
         ) : null}
         <span className="details-card__value">
-          {shown === '' ? null : <CategoryGlyph visual={categoryVisual(state, categoryId)} />}
+          {shown === '' ? null : (
+            <CategoryTile visual={categoryVisual(state, categoryId)} size="chip" />
+          )}
           <span className="details-card__path">{shown}</span>
         </span>
         <ChevronRightIcon className="icon details-card__chevron" />

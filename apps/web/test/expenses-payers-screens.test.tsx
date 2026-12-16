@@ -55,6 +55,7 @@ async function seedPayers(
 
 /** The live "paid so far" line. */
 const status = () => document.getElementById('expense-payers-status') as HTMLElement;
+const problemRow = () => document.getElementById('payers-problem') as HTMLElement;
 
 /** The member's "Add a payer:" chip in the Paid by card. */
 async function addPayer(name: string) {
@@ -255,7 +256,7 @@ describe('add expense with several payers', () => {
     await userEvent.clear(ben);
     await userEvent.type(ben, '10.00');
     expect(status()).toHaveTextContent(/^£50\.00 of £60\.00$/);
-    expect(screen.getByText(e.common.toGo('£10.00'))).toBeVisible();
+    expect(problemRow()).toHaveTextContent(`${p.stillToPay}: £10.00`);
     expect(save).toBeDisabled();
     const reason = screen.getByText(p.saveBlocked(p.short('£10.00')));
     expect(save.getAttribute('aria-describedby')).toBe(reason.id);
@@ -263,7 +264,7 @@ describe('add expense with several payers', () => {
     await userEvent.clear(ben);
     await userEvent.type(ben, '30.00');
     expect(status()).toHaveTextContent(/^£70\.00 of £60\.00$/);
-    expect(screen.getByText(e.common.tooMuch('£10.00'))).toBeVisible();
+    expect(problemRow()).toHaveTextContent(`${p.paidTooMuch}: £10.00`);
     expect(save).toBeDisabled();
 
     await userEvent.clear(ben);
@@ -407,7 +408,7 @@ describe('edit, list, detail and activity with several payers', () => {
     expect(row).toHaveTextContent(en.sheets.split.notInGroup);
   });
 
-  it('says how to write a bad payer amount under its row', async () => {
+  it('outlines a bad payer amount and names its payer in the one line under the rows', async () => {
     await seedWithDan();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
@@ -415,8 +416,14 @@ describe('edit, list, detail and activity with several payers', () => {
     const ben = screen.getByLabelText(p.amountLabel('Ben'));
     await userEvent.clear(ben);
     await userEvent.type(ben, '1-2');
-    expect(ben).toHaveAccessibleDescription(p.fieldInvalid);
-    expect(screen.getAllByText(p.fieldInvalid)).toHaveLength(1);
+    expect(ben).toBeInvalid();
+    expect(ben).toHaveAccessibleDescription(new RegExp(`^${p.invalidAmount}: ?Ben$`));
+    const ana = screen.getByLabelText(p.amountLabel('Ana'));
+    await userEvent.clear(ana);
+    await userEvent.type(ana, '3-0');
+    expect(ana).toHaveAccessibleDescription(new RegExp(`^${p.invalidAmount}: ?Ana and Ben$`));
+    expect(ben).toHaveAccessibleDescription(new RegExp(`^${p.invalidAmount}: ?Ana and Ben$`));
+    expect(screen.getAllByText(p.invalidAmount)).toHaveLength(1);
   });
 
   it('in a big group, offers three payer chips and "All N members…" with an Add a payer sheet', async () => {

@@ -119,6 +119,14 @@
   font-size: var(--text-xs);
 }
 
+/* A worked-out amount at a row's end (Items per person, Money back to). */
+.split-line__amount {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
 /* Not in the group on the date (board AddExpenseExact). */
 .split-line__left {
   color: var(--color-error);

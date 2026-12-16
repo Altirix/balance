@@ -659,7 +659,7 @@
           "name": "Ana: amount paid"
         },
         {
-          "text": "Enter an amount, for example 12.50."
+          "text": "Invalid amount"
         },
         {
           "role": "button",

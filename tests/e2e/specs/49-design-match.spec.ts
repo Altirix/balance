@@ -590,6 +590,14 @@ function describeElement(element: DesignElement): string {
 }
 
 async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
+  // Nothing may push the page wider than the phone: a card's min-content once did (PR 81).
+  const width = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect
+    .soft(width.scroll, `${screen.id}: the page scrolls sideways`)
+    .toBeLessThanOrEqual(width.client);
   const required = (screen.elements ?? []).filter((e) => e.drift === undefined);
   for (const element of required) {
     await expect
