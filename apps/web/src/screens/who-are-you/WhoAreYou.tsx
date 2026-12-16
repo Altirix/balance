@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from '../../app/router';
 import { useLiveQuery } from '../../db/live';
-import { MAX_MEMBER_NAME_LENGTH } from '@balance/schema';
+import { MAX_MEMBER_NAME_LENGTH, stripForbiddenChars } from '@balance/schema';
 import { setSelectedMember } from '../../db/identity';
 import type { GroupRow } from '../../db/schema';
 import { dateInZone, deviceTimeZone } from '../../group/events';
@@ -334,7 +334,7 @@ function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
         className="input add-me__input"
         value={name}
         onChange={(e) => {
-          setName(e.target.value);
+          setName(stripForbiddenChars(e.target.value, false));
           setError(null);
         }}
         maxLength={MAX_MEMBER_NAME_LENGTH}

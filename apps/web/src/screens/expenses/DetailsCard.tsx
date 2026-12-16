@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
-import { MAX_TITLE_LENGTH } from '@balance/schema';
+import { MAX_TITLE_LENGTH, stripForbiddenChars } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { CategoryRow } from '../../components/CategoryRow';
@@ -109,7 +109,7 @@ export function TextRow(props: TextRowProps) {
       inputMode={props.inputMode}
       error={props.error}
       ask={props.ask}
-      onChange={(e) => props.onChange(e.target.value)}
+      onChange={(e) => props.onChange(stripForbiddenChars(e.target.value, false))}
       onBlur={props.onBlur}
     />
   );

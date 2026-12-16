@@ -5,6 +5,7 @@ import {
   MAX_YEAR,
   MIN_YEAR,
   normalizeLabel,
+  stripForbiddenChars,
 } from '@balance/schema';
 import { Field } from '../../components/Field';
 import { lookAlikeMember, type MemberStatus } from '../../features/roster';
@@ -85,7 +86,7 @@ export function NameField(props: NameFieldProps) {
             autoComplete="off"
             readOnly={readOnly}
             autoFocus={autoFocus}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => onChange(stripForbiddenChars(e.target.value, false))}
             {...aria}
             aria-describedby={
               [aria['aria-describedby'], lookAlike === null ? null : warning]

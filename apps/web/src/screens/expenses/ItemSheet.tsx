@@ -1,3 +1,4 @@
+import { stripForbiddenChars } from '@balance/schema';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { ItemTaxGroup } from '@balance/schema';
@@ -245,7 +246,7 @@ function ItemHero(props: {
         aria-label={s.name}
         value={line.name}
         autoComplete="off"
-        onChange={(e) => props.onName(e.target.value)}
+        onChange={(e) => props.onName(stripForbiddenChars(e.target.value, false))}
       />
       {nameError ? (
         <p id={props.errorId} className="field__error">

@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
@@ -67,7 +66,7 @@ describe('error boundary', () => {
 });
 
 describe('create group name errors', () => {
-  it('names the problem when a name has a hidden character', async () => {
+  it('drops hidden characters from the names as they are typed', async () => {
     const s = en.screens.createGroup;
     const router = createMemoryRouter(routes, { initialEntries: ['/new'] });
     render(<App router={router} />);
@@ -75,8 +74,9 @@ describe('create group name errors', () => {
       target: { value: 'Flat‮12' },
     });
     fireEvent.change(screen.getByLabelText(en.common.yourName), { target: { value: 'An\u0000a' } });
-    await userEvent.click(screen.getByRole('button', { name: en.common.createGroup }));
-    expect(screen.getByText(s.errorNameChars)).toBeVisible();
-    expect(screen.getByText(s.errorYourNameChars)).toBeVisible();
+    expect(screen.getByLabelText(en.common.groupName)).toHaveValue('Flat12');
+    expect(screen.getByLabelText(en.common.yourName)).toHaveValue('Ana');
+    expect(screen.queryByText(s.errorNameChars)).not.toBeInTheDocument();
+    expect(screen.queryByText(s.errorYourNameChars)).not.toBeInTheDocument();
   });
 });

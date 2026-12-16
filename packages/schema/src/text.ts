@@ -80,18 +80,34 @@ function allowedFormatChar(cps: readonly number[], i: number): boolean {
  */
 export function hasForbiddenChars(text: string, allowLf: boolean): boolean {
   const cps = Array.from(text, (ch) => ch.codePointAt(0) ?? 0);
+  return cps.some((_, i) => forbiddenAt(cps, i, allowLf));
+}
+
+/** True when the character at `i` is not allowed in display text (see `hasForbiddenChars`). */
+function forbiddenAt(cps: readonly number[], i: number, allowLf: boolean): boolean {
+  const cp = cps[i] ?? 0;
+  if (cp < 0x20) return !(allowLf && cp === 0x0a);
+  if (cp < 0x7f) return false;
+  if (cp <= 0x9f) return true;
+  if (INVISIBLE_LETTERS.has(cp)) return true;
+  return FORMAT_CHAR.test(String.fromCodePoint(cp)) && !allowedFormatChar(cps, i);
+}
+
+/**
+ * The text without the characters `hasForbiddenChars` refuses, and without lone surrogates, so a
+ * field can drop hidden characters as they are typed or pasted instead of asking the person to
+ * find them. Letters, accents, symbols and emoji stay. Tabs and other controls go (a line feed
+ * stays when `allowLf`).
+ */
+export function stripForbiddenChars(text: string, allowLf: boolean): string {
+  const cps = Array.from(text, (ch) => ch.codePointAt(0) ?? 0);
+  let out = '';
   for (let i = 0; i < cps.length; i++) {
     const cp = cps[i] ?? 0;
-    if (cp < 0x20) {
-      if (!(allowLf && cp === 0x0a)) return true;
-      continue;
-    }
-    if (cp < 0x7f) continue;
-    if (cp <= 0x9f) return true;
-    if (INVISIBLE_LETTERS.has(cp)) return true;
-    if (FORMAT_CHAR.test(String.fromCodePoint(cp)) && !allowedFormatChar(cps, i)) return true;
+    if (cp >= 0xd800 && cp <= 0xdfff) continue;
+    if (!forbiddenAt(cps, i, allowLf)) out += String.fromCodePoint(cp);
   }
-  return false;
+  return out;
 }
 
 /**

@@ -180,8 +180,7 @@ export const expenses = {
           : `Amount: use at most ${digits} decimals for ${currency}.`,
       title: 'Description: enter a short description.',
       titleLong: (max: number) => `Description: use ${max} characters or fewer.`,
-      titleChars:
-        'Description: remove hidden or special characters. Use plain letters, numbers, and emoji.',
+      titleChars: 'Description: remove hidden characters.',
       date: 'Date: enter a valid date.',
       payer: 'Paid by: choose who paid.',
     },
@@ -199,8 +198,7 @@ export const expenses = {
     limitReached: (max: number) => `You can add up to ${max} items.`,
     errorName: 'Item name: enter a name.',
     errorNameLong: (max: number) => `Item name: use ${max} characters or fewer.`,
-    errorNameChars:
-      'Item name: remove hidden or special characters. Use plain letters, numbers, and emoji.',
+    errorNameChars: 'Item name: remove hidden characters.',
     errorPrice: 'Price: enter a number. A minus sign makes it a discount line.',
   },
   serviceSplit: {

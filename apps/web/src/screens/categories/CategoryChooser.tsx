@@ -1,7 +1,7 @@
 import { FieldProblems, FieldRow, problemsOf } from '../../components/FieldRow';
 import { useId, useState, type RefObject } from 'react';
 import type { ProjectionState } from '@balance/core';
-import { MAX_CATEGORY_NAME_LENGTH } from '@balance/schema';
+import { MAX_CATEGORY_NAME_LENGTH, stripForbiddenChars } from '@balance/schema';
 import { AddRow, Card, Rows } from '../../components/Card';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CategoryTile } from '../../components/CategoryTile';
@@ -112,7 +112,7 @@ function NameStep(props: { state: ProjectionState; first: string; onAdd: (name: 
             maxLength={MAX_CATEGORY_NAME_LENGTH}
             error={error}
             ask={t.common.ask.name}
-            onChange={(ev) => setName(ev.target.value)}
+            onChange={(ev) => setName(stripForbiddenChars(ev.target.value, false))}
           />
         </Rows>
       </Card>

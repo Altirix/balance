@@ -8,6 +8,7 @@ import {
   MAX_GROUP_NAME_LENGTH,
   MAX_MEMBER_NAME_LENGTH,
   type StoredEvent,
+  stripForbiddenChars,
 } from '@balance/schema';
 import { createGroup } from '../../api/client';
 import {
@@ -280,7 +281,7 @@ export function CreateGroup() {
                   aria-label={s.otherMemberLabel(index + 1)}
                   placeholder={t.common.name}
                   value={other.name}
-                  onChange={(e) => setOther(other.id, e.target.value)}
+                  onChange={(e) => setOther(other.id, stripForbiddenChars(e.target.value, false))}
                   onKeyDown={(e) => onOtherKeyDown(e, index)}
                   maxLength={MAX_MEMBER_NAME_LENGTH}
                   autoComplete="off"
