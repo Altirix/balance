@@ -13,6 +13,7 @@ import {
 import {
   addExpense,
   addPaymentDetail,
+  pasteInto,
   createGroup,
   downloadFile,
   joinAs,
@@ -108,7 +109,7 @@ async function savePaymentDetails(): Promise<void> {
   if (page === undefined || details.length === 0) return;
   await moreLink(page, 'Members');
   await page.getByRole('button', { name: `Manage ${name}` }).click();
-  for (const { kind, value } of details) await addPaymentDetail(page, kind, value);
+  for (const detail of details) await addPaymentDetail(page, detail);
   await expect(pill(page)).toHaveText('Synced');
 }
 
@@ -715,6 +716,15 @@ const REACH: Record<string, Reach> = {
       await page.getByRole('banner').getByRole('link', { name: /^Back/ }).first().click();
       await expect(page.getByRole('heading', { name: 'New expense' })).toBeVisible();
     };
+  },
+  'pay-copy-sheet': async (page) => {
+    await tab(page, 'Balances');
+    await openMember(page, FIXTURE.group.secondPhone);
+    await page
+      .getByRole('link', { name: new RegExp(`^Pay ${FIXTURE.group.secondPhone} `) })
+      .click();
+    await page.getByRole('button', { name: /^Food/ }).click();
+    await page.getByRole('dialog', { name: 'Food' }).waitFor();
   },
   pay: async (page) => {
     // Saved here, after the Activity boards and before the PIN states (which lock that phone out).

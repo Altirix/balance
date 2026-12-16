@@ -613,19 +613,35 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-payment-pick.dark": {
-      "max": 17,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-payment-pick.light": {
-      "max": 18,
+      "max": 9,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "member-payment-uk-bank.dark": {
+      "max": 9,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "member-payment-uk-bank.light": {
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-payment-value.dark": {
-      "max": 19,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-payment-value.light": {
-      "max": 19,
+      "max": 8,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "member-payments-many.dark": {
+      "max": 13,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "member-payments-many.light": {
+      "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member.light": {
@@ -664,12 +680,20 @@
       "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "pay-copy-sheet.dark": {
+      "max": 11,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "pay-copy-sheet.light": {
+      "max": 11,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "pay.dark": {
-      "max": 34,
+      "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "pay.light": {
-      "max": 35,
+      "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "preset-editor.dark": {
@@ -802,11 +826,11 @@
     },
     "scan-scanned.dark": {
       "max": 32,
-      "why": "The app reads two drawn photos (Photos row, delivery fee, \u00a325.76); the board was drawn typed by hand (\u00a322.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
     },
     "scan-scanned.light": {
       "max": 32,
-      "why": "The app reads two drawn photos (Photos row, delivery fee, \u00a325.76); the board was drawn typed by hand (\u00a322.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
     },
     "scan-who-add.dark": {
       "max": 29,
@@ -953,11 +977,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-photo.dark": {
-      "max": 11,
+      "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-photo.light": {
-      "max": 11,
+      "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-pick.dark": {

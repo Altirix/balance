@@ -184,8 +184,11 @@ interface RowTextProps {
   sub?: ReactNode;
   /** A short value before the end mark, such as "GBP" or "None". */
   value?: ReactNode;
-  /** The mark on the left; without it an empty slot keeps the text in line with the rows above. */
-  Icon?: ComponentType<{ className?: string }>;
+  /**
+   * The mark on the left; without it an empty slot keeps the text in line with the rows above.
+   * null: no slot, for a card whose rows have no marks at all.
+   */
+  Icon?: ComponentType<{ className?: string }> | null;
 }
 
 interface NavRowProps extends RowTextProps {
@@ -198,7 +201,7 @@ interface NavRowProps extends RowTextProps {
 function RowText({ label, sub, value, subId, Icon }: RowTextProps & { subId?: string }) {
   return (
     <>
-      {Icon === undefined ? (
+      {Icon === null ? null : Icon === undefined ? (
         <span className="more__row-icon" aria-hidden="true" />
       ) : (
         <Icon className="icon more__row-icon" />

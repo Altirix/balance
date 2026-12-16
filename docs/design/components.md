@@ -116,7 +116,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 29 files: screens/account (4), screens/categories (2), screens/create-group, screens/expenses (5), screens/export, screens/import (4), screens/members (3), screens/presets (2), screens/recurring (3), screens/scan (2), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 31 files: screens/account (4), screens/categories (2), screens/create-group, screens/expenses (5), screens/export, screens/import (4), screens/members (4), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `OpenRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 3 files: screens/import, screens/members, screens/scan.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/import, screens/members, screens/pay, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -207,7 +207,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 14 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (2), screens/presets (2), screens/recurring (2), screens/scan.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 16 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (4), screens/presets (2), screens/recurring (2), screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -249,20 +249,20 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `label` | `ReactNode` |  |
 | `sub?` | `ReactNode` |  |
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
-| `Icon?` | `ComponentType<{ className?: string }>` | The mark on the left; without it an empty slot keeps the text in line with the rows above. |
+| `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
 | `to` | `string` |  |
 | `disabled?` | `boolean` | Shown muted and not a link, such as Open the summary while the period runs backwards. |
 
 ### `ActionRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 8 files: screens/account (4), screens/export, screens/members (2), screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 9 files: screens/account (4), screens/export, screens/members (2), screens/pay, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
 | `label` | `ReactNode` |  |
 | `sub?` | `ReactNode` |  |
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
-| `Icon?` | `ComponentType<{ className?: string }>` | The mark on the left; without it an empty slot keeps the text in line with the rows above. |
+| `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
 | `End?` | `ComponentType<{ className?: string }> \| null` | The mark on the right: › by default, a download arrow for a file, none for a step done here. |
 | `danger?` | `boolean` | Red: a step that removes something, such as Delete account. |
 | `disabled?` | `boolean` |  |
@@ -278,7 +278,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `label` | `ReactNode` |  |
 | `sub?` | `ReactNode` |  |
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
-| `Icon?` | `ComponentType<{ className?: string }>` | The mark on the left; without it an empty slot keeps the text in line with the rows above. |
+| `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
 
 ### `PickRow`
 
@@ -456,7 +456,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `CategoryTile`
 
-[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 10 files: components, screens/categories (5), screens/expenses (3), screens/summary.
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 10 files: components (2), screens/categories (5), screens/expenses (2), screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -492,7 +492,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 2 files: screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 4 files: screens/members (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -587,7 +587,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 2 files: screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 4 files: screens/members (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -623,7 +623,7 @@ Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`.
 
 ### `LinkPill`
 
-[components/LinkPill.tsx](../../apps/web/src/components/LinkPill.tsx). 4 files: screens/create-group, screens/members, screens/pay, screens/security.
+[components/LinkPill.tsx](../../apps/web/src/components/LinkPill.tsx). 3 files: screens/create-group, screens/members, screens/security.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -829,7 +829,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `BottomSheet`
 
-[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 15 files: components (3), screens/balances, screens/categories (2), screens/expenses (5), screens/import, screens/members, screens/security (2).
+[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 16 files: components (3), screens/balances, screens/categories (2), screens/expenses (5), screens/import, screens/members, screens/pay, screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
