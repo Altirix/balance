@@ -1,10 +1,9 @@
 import { AddRow } from '../../components/Card';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
-import { CheckIcon, TrashIcon } from '../../components/icons';
-import { currencySymbol } from '../../features/currency/format';
+import { CheckIcon } from '../../components/icons';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
   addTaxGroup,
@@ -23,13 +22,12 @@ import {
 } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { ALL_TAX, AddExtra, ExtraRows, taxKey, type ExtraKey, type ExtraKind } from './ItemsExtras';
+import { ItemSheet } from './ItemSheet';
 import { amountMessage, itemNameMessage } from './messages';
 import '../../styles/items-view.css';
 
-/** What is open: an item being typed or changed, or a tax, tip, charge or discount row. */
-type Open = { line: string; isNew: boolean; focus?: EditFocus } | { extra: ExtraKey } | null;
-
-type EditFocus = 'name' | 'price';
+/** What is open: an item in its sheet, or a tax, tip, charge or discount row. */
+type Open = { line: string; isNew: boolean } | { extra: ExtraKey } | null;
 
 interface ItemsViewProps {
   items: ItemsDraft;
@@ -68,6 +66,7 @@ export default function ItemsView(props: ItemsViewProps) {
   const setLines = (lines: ItemLineDraft[]) => props.onChange({ ...items, lines });
   const patchLine = (id: string, patch: Partial<ItemLineDraft>) =>
     setLines(items.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const openLine = editing === null ? undefined : items.lines.find((l) => l.id === editing.line);
   const done = () => {
     setOpen(null);
     props.onDone();
@@ -102,18 +101,12 @@ export default function ItemsView(props: ItemsViewProps) {
       <ul aria-labelledby="items-view-whose" className="items-view__lines">
         <ItemRows
           items={items}
-          editing={editing}
           evaluation={evaluation}
           chosenId={chosenId}
           currency={currency}
           nameOf={nameOf}
           tones={props.tones}
-          onPatch={patchLine}
-          onEdit={(id, focus) => setOpen({ line: id, isNew: false, focus })}
-          onRemove={(id) => {
-            setOpenState(null);
-            setLines(items.lines.filter((l) => l.id !== id));
-          }}
+          onEdit={(id) => setOpen({ line: id, isNew: false })}
           onToggle={(id) => {
             const tidied = tidy(items);
             setOpenState(null);
@@ -137,7 +130,6 @@ export default function ItemsView(props: ItemsViewProps) {
           onChange={props.onChange}
         />
       </ul>
-      {editing?.isNew === true ? <p className="items-view__hint">{c.hint}</p> : null}
       <div className="items-view__adds">
         <AddRow label={c.add} disabled={atLimit} onClick={add} />
         <AddExtra items={items} currency={currency} onPick={pick} onMenu={() => setOpen(null)} />
@@ -161,6 +153,21 @@ export default function ItemsView(props: ItemsViewProps) {
           {c.done}
         </button>
       </div>
+      {openLine === undefined || editing === null ? null : (
+        <ItemSheet
+          line={openLine}
+          isNew={editing.isNew}
+          nameError={sheetNameError(openLine, evaluation)}
+          currency={currency}
+          taxGroups={items.taxGroups ?? []}
+          onPatch={(patch) => patchLine(openLine.id, patch)}
+          onDelete={() => {
+            setOpenState(null);
+            setLines(items.lines.filter((l) => l.id !== openLine.id));
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </section>
   );
 }
@@ -217,48 +224,32 @@ function useSums(
   return { mine, receiptSum: evaluation.receiptTotal ?? itemsSum };
 }
 
-/** The items: each one closed, or open to type in or change. */
+/** The items: a tap gives one to the chosen person; its name or price opens its sheet. */
 function ItemRows(props: {
   items: ItemsDraft;
-  editing: { line: string; isNew: boolean; focus?: EditFocus } | null;
   evaluation: SplitEvaluation;
   chosenId: string;
   currency: string;
   nameOf: (id: string) => string;
   tones: ReadonlyMap<string, number>;
-  onPatch: (id: string, patch: Partial<ItemLineDraft>) => void;
-  onEdit: (id: string, focus: EditFocus) => void;
-  onRemove: (id: string) => void;
+  onEdit: (id: string) => void;
   onToggle: (id: string) => void;
 }) {
-  const { editing, currency } = props;
-  const errorsOf = (id: string) => props.evaluation.itemErrors.lines[id];
-  return props.items.lines.map((line) =>
-    line.id === editing?.line ? (
-      <TypingLine
-        key={line.id}
-        line={line}
-        errors={errorsOf(line.id)}
-        currency={currency}
-        focus={editing.isNew ? 'name' : (editing.focus ?? 'name')}
-        onPatch={(patch) => props.onPatch(line.id, patch)}
-        onRemove={editing.isNew ? undefined : () => props.onRemove(line.id)}
-      />
-    ) : (
-      <ItemLine
-        key={line.id}
-        line={line}
-        price={priceOf(line, currency)}
-        errors={errorsOf(line.id)}
-        on={line.assignees.includes(props.chosenId)}
-        currency={currency}
-        nameOf={props.nameOf}
-        tones={props.tones}
-        onEdit={(focus) => props.onEdit(line.id, focus)}
-        onToggle={() => props.onToggle(line.id)}
-      />
-    ),
-  );
+  const { currency } = props;
+  return props.items.lines.map((line) => (
+    <ItemLine
+      key={line.id}
+      line={line}
+      price={priceOf(line, currency)}
+      errors={props.evaluation.itemErrors.lines[line.id]}
+      on={line.assignees.includes(props.chosenId)}
+      currency={currency}
+      nameOf={props.nameOf}
+      tones={props.tones}
+      onEdit={() => props.onEdit(line.id)}
+      onToggle={() => props.onToggle(line.id)}
+    />
+  ));
 }
 
 function priceOf(line: ItemLineDraft, currency: string): number | null {
@@ -385,7 +376,7 @@ function withoutBlank(lines: ItemLineDraft[], typing: string | null): ItemLineDr
 
 /**
  * An item: a tap on the row gives it to the chosen person or takes it back; a tap on its name or
- * price opens it to change (board ScanManualEdit).
+ * price opens its sheet (board ScanItemsSheet).
  */
 function ItemLine(props: {
   line: ItemLineDraft;
@@ -396,14 +387,14 @@ function ItemLine(props: {
   nameOf: (id: string) => string;
   tones: ReadonlyMap<string, number>;
   onToggle: () => void;
-  onEdit: (focus: EditFocus) => void;
+  onEdit: () => void;
 }) {
   const { line } = props;
   const c = t.sheets.items;
   const price = props.price === null ? line.price : formatAmount(props.price, props.currency);
   const who =
     line.assignees.length === 0 ? c.nobody : c.shared(line.assignees.map(props.nameOf).join(', '));
-  const { nameError, priceError } = lineErrors(line, props.errors, false, props.currency);
+  const { nameError, priceError } = lineErrors(line, props.errors, props.currency);
   const error = nameError ?? priceError;
   const errorId = `items-view-error-${line.id}`;
   return (
@@ -424,7 +415,7 @@ function ItemLine(props: {
           type="button"
           className="items-view__name"
           aria-label={c.editName(line.name)}
-          onClick={() => props.onEdit('name')}
+          onClick={props.onEdit}
         >
           {line.name}
         </button>
@@ -437,7 +428,7 @@ function ItemLine(props: {
           type="button"
           className="items-view__price"
           aria-label={c.editPrice(line.name)}
-          onClick={() => props.onEdit('price')}
+          onClick={props.onEdit}
         >
           {props.price === null
             ? line.price
@@ -453,101 +444,24 @@ function ItemLine(props: {
   );
 }
 
-/**
- * An item being typed in or changed: its name and price (board ScanManual). A typed item that is
- * changed also has a remove button and says how to change the others (board ScanManualEdit).
- */
-function TypingLine(props: {
-  line: ItemLineDraft;
-  errors: LineErrors | undefined;
-  currency: string;
-  focus: EditFocus;
-  onPatch: (patch: Partial<ItemLineDraft>) => void;
-  onRemove?: () => void;
-}) {
-  const c = t.sheets.items;
-  const { line, focus } = props;
-  const nameRef = useRef<HTMLInputElement>(null);
-  const priceRef = useRef<HTMLInputElement>(null);
-  useEffect(() => (focus === 'price' ? priceRef : nameRef).current?.focus(), [focus]);
-  const { nameError, priceError } = lineErrors(line, props.errors, true, props.currency);
-  return (
-    <li className="items-view__typing">
-      <input
-        className="items-view__name-input"
-        aria-label={c.name}
-        aria-invalid={nameError === null ? undefined : true}
-        aria-describedby={nameError === null ? undefined : `items-view-name-${line.id}`}
-        placeholder={c.name}
-        autoComplete="off"
-        ref={nameRef}
-        value={line.name}
-        onChange={(e) => props.onPatch({ name: e.target.value })}
-      />
-      <label className="items-view__price-input">
-        <span aria-hidden="true">{currencySymbol(props.currency)}</span>
-        <input
-          ref={priceRef}
-          aria-label={c.price}
-          aria-invalid={priceError === null ? undefined : true}
-          aria-describedby={priceError === null ? undefined : `items-view-price-${line.id}`}
-          inputMode="decimal"
-          placeholder="0.00"
-          autoComplete="off"
-          value={line.price}
-          onChange={(e) => props.onPatch({ price: e.target.value })}
-        />
-      </label>
-      {props.onRemove === undefined ? null : (
-        <button
-          type="button"
-          className="items-view__remove"
-          aria-label={c.remove(line.name)}
-          onClick={props.onRemove}
-        >
-          <TrashIcon className="icon" />
-        </button>
-      )}
-      {nameError === null ? null : (
-        <p id={`items-view-name-${line.id}`} className="field__error">
-          {nameError}
-        </p>
-      )}
-      {priceError === null ? null : (
-        <p id={`items-view-price-${line.id}`} className="field__error">
-          {priceError}
-        </p>
-      )}
-      {props.onRemove === undefined ? null : <p className="items-view__edit-hint">{c.editHint}</p>}
-    </li>
-  );
-}
-
 function priceMessage(error: AmountError, digits: number, currency: string): string {
   return error === 'empty' || error === 'zero' || error === 'invalid' || error === 'negative'
     ? t.expenses.items.errorPrice
     : amountMessage(error, digits, currency);
 }
 
-/**
- * The errors of a line. An open line is being typed in: show only a price that is typed and
- * wrong. A closed line shows every problem, so the person sees what is left to fix.
- */
-function lineErrors(
-  line: ItemLineDraft,
-  errs: LineErrors | undefined,
-  open: boolean,
-  currency: string,
-) {
+/** A name problem in the sheet; an empty name says nothing while it is being typed. */
+function sheetNameError(line: ItemLineDraft, evaluation: SplitEvaluation): string | null {
+  const problem = evaluation.itemErrors.lines[line.id]?.name ?? null;
+  return problem === null || problem === 'empty' ? null : itemNameMessage(problem);
+}
+
+/** The errors of a line, so the person sees what is left to fix. */
+function lineErrors(line: ItemLineDraft, errs: LineErrors | undefined, currency: string) {
   const parsed = parseAmountText(line.price, currency, { allowNegative: true });
   const nameProblem = errs?.name ?? null;
-  const nameError =
-    nameProblem !== null && (!open || nameProblem !== 'empty')
-      ? itemNameMessage(nameProblem)
-      : null;
-  const priceShown = Boolean(errs?.price) && (!open || line.price.trim() !== '');
+  const nameError = nameProblem === null ? null : itemNameMessage(nameProblem);
   const priceError =
-    priceShown && !parsed.ok ? priceMessage(parsed.error, parsed.digits, currency) : null;
-  const priceText = parsed.ok ? formatAmount(parsed.amount, currency) : '';
-  return { nameError, priceError, priceText };
+    Boolean(errs?.price) && !parsed.ok ? priceMessage(parsed.error, parsed.digits, currency) : null;
+  return { nameError, priceError };
 }

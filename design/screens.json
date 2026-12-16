@@ -401,55 +401,62 @@
     {
       "id": "add-expense-items-typing",
       "route": "/group/add",
-      "state": "Add item on the Items tab: Assign items over the form, two items typed in",
+      "state": "Add item on the Items tab: two items typed in, the third opened in its item sheet with its name typed",
       "boards": {
-        "light": "ScanManual"
+        "light": "ScanItemsSheet",
+        "dark": "ScanItemsSheetDark"
       },
       "elements": [
         {
-          "role": "heading",
-          "name": "Assign items"
-        },
-        {
-          "role": "group",
-          "name": "Choosing items for"
+          "role": "dialog",
+          "name": "Item"
         },
         {
           "role": "textbox",
           "name": "Item name"
         },
         {
+          "role": "textbox",
+          "name": "Total"
+        },
+        {
           "role": "button",
-          "name": "Done"
+          "name": "Delete item"
         }
       ]
     },
     {
       "id": "add-expense-items-edit",
       "route": "/group/add",
-      "state": "Assign items: three items, tax and tip, the amount gone over; Vinho verde opened to change",
+      "state": "Assign items: three items, tax and tip; Vinho verde opened in its item sheet",
       "boards": {
-        "light": "ScanManualEdit"
+        "light": "ScanItemsSheet",
+        "dark": "ScanItemsSheetDark"
       },
       "elements": [
+        {
+          "role": "dialog",
+          "name": "Item"
+        },
         {
           "role": "textbox",
           "name": "Item name"
         },
         {
           "role": "button",
-          "name": "Remove Vinho verde"
+          "name": "One more"
+        },
+        {
+          "role": "textbox",
+          "name": "Each"
+        },
+        {
+          "role": "textbox",
+          "name": "Discount"
         },
         {
           "role": "button",
-          "name": "Add item"
-        },
-        {
-          "role": "button",
-          "name": "Add tax, tip or charge"
-        },
-        {
-          "text": "Editing. Tap the name or price of any item to change it; tap the rest of the row to give it to someone."
+          "name": "Delete item"
         }
       ]
     },

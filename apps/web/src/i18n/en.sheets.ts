@@ -100,17 +100,11 @@ export const sheets = {
     toggle: (name: string, price: string, who: string) => `${name}, ${price}, ${who}`,
     nobody: 'no one yet',
     shared: (names: string) => `shared by ${names}`,
-    name: 'Item name',
-    price: 'Price',
-    hint: 'Type the name and price, then tap people to give it to them. A minus price is a discount.',
     done: 'Done',
     summary: 'Items so far',
-    // Changing a typed item (board ScanManualEdit)
-    editHint:
-      'Editing. Tap the name or price of any item to change it; tap the rest of the row to give it to someone.',
+    // The name or price of an item opens its sheet (board ScanItemsSheet)
     editName: (name: string) => `Change ${name}`,
     editPrice: (name: string) => `Change the price of ${name}`,
-    remove: (name: string) => (name === '' ? 'Remove this item' : `Remove ${name}`),
     // Tax, tip, service charge and discount (boards ScanManualTax, ScanManualExtras, ScanManualCharges)
     addExtra: 'Add tax, tip or charge',
     extrasMenu: 'Add to the receipt',
@@ -154,6 +148,27 @@ export const sheets = {
     },
     servicePerson: 'Who pays it',
     extraHint: 'Clear the amount to remove it.',
+  },
+  /** The item sheet (board ScanItemsSheet): one item's name, numbers and tax. */
+  item: {
+    title: 'Item',
+    name: 'Item name',
+    peek: 'Where this line was read on the receipt',
+    each: (quantity: number, each: string) => `${quantity} × ${each} each`,
+    details: 'Details',
+    quantity: 'Quantity',
+    less: 'One fewer',
+    more: 'One more',
+    eachLabel: 'Each',
+    total: 'Total',
+    discount: 'Discount',
+    none: 'None',
+    tax: 'Tax',
+    noTax: 'No tax',
+    taxRate: (rate: string) => `${rate}%`,
+    delete: 'Delete item',
+    invalid: 'Enter an amount, for example 2.75.',
+    discountTooBig: 'The discount is more than the price.',
   },
   settle: {
     summary: 'Records the payment for everyone in the group',

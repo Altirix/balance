@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { App } from '../src/app/App';
@@ -24,11 +24,18 @@ export async function openEmptyItemEditor(user = userEvent.setup()) {
   return { ...g, router };
 }
 
-/** Type an item in: "+ Add item", its name and its price. */
+/** The open item sheet (board ScanItemsSheet). */
+export function itemSheet() {
+  return screen.getByRole('dialog', { name: en.sheets.item.title });
+}
+
+/** Type an item in: "Add item", then its name and total in its sheet, and close the sheet. */
 export async function typeItem(name: string, price: string, user = userEvent.setup()) {
   await user.click(screen.getByRole('button', { name: items.add }));
-  await user.type(screen.getByLabelText(items.name), name);
-  await user.type(screen.getByLabelText(items.price), price);
+  const sheet = within(itemSheet());
+  await user.type(sheet.getByLabelText(en.sheets.item.name), name);
+  await user.type(sheet.getByLabelText(en.sheets.item.total), price);
+  await user.click(sheet.getByRole('button', { name: en.common.done }));
 }
 
 /** The person whose items a tap changes: "You" for Ana. */

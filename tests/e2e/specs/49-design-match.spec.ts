@@ -92,11 +92,17 @@ async function newExpense(page: Page, amount?: string, description?: string): Pr
   if (description !== undefined) await page.getByLabel('Description').fill(description);
 }
 
-/** Types one item on the Items tab; an empty price leaves the price field alone. */
+/**
+ * Types one item on the Items tab in its sheet (board ScanItemsSheet). An empty price leaves the
+ * sheet open with only the name typed.
+ */
 async function typeItem(page: Page, name: string, price: string): Promise<void> {
   await page.getByRole('button', { name: 'Add item' }).click();
-  await page.getByLabel('Item name').fill(name);
-  if (price !== '') await page.getByRole('textbox', { name: 'Price' }).fill(price);
+  const sheet = page.getByRole('dialog', { name: 'Item' });
+  await sheet.getByLabel('Item name').fill(name);
+  if (price === '') return;
+  await sheet.getByRole('textbox', { name: 'Total' }).fill(price);
+  await sheet.getByRole('button', { name: 'Done' }).click();
 }
 
 /** Expenses with this text in the search box. */

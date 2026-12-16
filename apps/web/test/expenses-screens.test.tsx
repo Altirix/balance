@@ -701,7 +701,7 @@ describe('item names', () => {
   async function openItems() {
     await openEmptyItemEditor();
     await userEvent.click(screen.getByRole('button', { name: en.sheets.items.add }));
-    return screen.getByLabelText(en.sheets.items.name);
+    return screen.getByLabelText(en.sheets.item.name);
   }
 
   it('says why a name with a hidden character is refused', async () => {

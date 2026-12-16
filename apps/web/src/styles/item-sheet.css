@@ -1,0 +1,61 @@
+/* The item sheet (board ScanItemsSheet): peek, name, total, Details card, Delete item. */
+.sheet--tall.item-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-5);
+  overflow-y: auto;
+}
+
+.item-sheet .sheet__head {
+  padding: 6px 0 0 var(--space-2);
+}
+
+.item-sheet__peek {
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.item-sheet__hero {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.item-sheet__name {
+  width: 100%;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-bottom: 1px dashed var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-lg);
+  text-align: center;
+}
+
+.item-sheet__name:focus-visible {
+  border-bottom-color: var(--color-primary);
+  outline: none;
+}
+
+.item-sheet__each {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.item-sheet__stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.item-sheet__count {
+  min-width: 2ch;
+  font-weight: 600;
+  text-align: center;
+}

@@ -82,7 +82,10 @@ interface TextRowProps {
   maxLength?: number;
   placeholder: string;
   error: string | null;
+  /** `decimal` for a money row (an item's Each, Total and Discount). */
+  inputMode?: 'decimal';
   onChange: (value: string) => void;
+  onBlur?: () => void;
 }
 
 /** A Details row typed in place (Description, a preset's Name), and its error line. */
@@ -101,9 +104,11 @@ export function TextRow(props: TextRowProps) {
           maxLength={props.maxLength}
           autoComplete="off"
           placeholder={props.placeholder}
+          inputMode={props.inputMode}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           onChange={(e) => props.onChange(e.target.value)}
+          onBlur={props.onBlur}
         />
       </li>
       <RowError id={id} error={error} />
