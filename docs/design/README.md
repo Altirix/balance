@@ -103,8 +103,8 @@ Route `/` · returning: groups on this device · desktop board LandingDesktopRet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturning.png" width="180" alt="Board LandingReturning"></td><td><img src="app/light/mobile/landing-returning.webp" width="180" alt="App, landing-returning, light"></td><td>10.1%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningDark.png" width="180" alt="Board LandingReturningDark"></td><td><img src="app/dark/mobile/landing-returning.webp" width="180" alt="App, landing-returning, dark"></td><td>10.2%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturning.png" width="180" alt="Board LandingReturning"></td><td><img src="app/light/mobile/landing-returning.webp" width="180" alt="App, landing-returning, light"></td><td>10.1%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningDark.png" width="180" alt="Board LandingReturningDark"></td><td><img src="app/dark/mobile/landing-returning.webp" width="180" alt="App, landing-returning, dark"></td><td>10.2%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### landing-closed
@@ -123,8 +123,8 @@ Route `/` · returning, only the operator makes groups
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningClosed.png" width="180" alt="Board LandingReturningClosed"></td><td><img src="app/light/mobile/landing-returning-closed.webp" width="180" alt="App, landing-returning-closed, light"></td><td>8.4%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningClosedDark.png" width="180" alt="Board LandingReturningClosedDark"></td><td><img src="app/dark/mobile/landing-returning-closed.webp" width="180" alt="App, landing-returning-closed, dark"></td><td>8%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningClosed.png" width="180" alt="Board LandingReturningClosed"></td><td><img src="app/light/mobile/landing-returning-closed.webp" width="180" alt="App, landing-returning-closed, light"></td><td>8.4%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningClosedDark.png" width="180" alt="Board LandingReturningClosedDark"></td><td><img src="app/dark/mobile/landing-returning-closed.webp" width="180" alt="App, landing-returning-closed, dark"></td><td>8%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### landing-returning-noname
@@ -133,8 +133,8 @@ Route `/` · returning, a group without a picked name
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningNoName.png" width="180" alt="Board LandingReturningNoName"></td><td><img src="app/light/mobile/landing-returning-noname.webp" width="180" alt="App, landing-returning-noname, light"></td><td>10%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningNoNameDark.png" width="180" alt="Board LandingReturningNoNameDark"></td><td><img src="app/dark/mobile/landing-returning-noname.webp" width="180" alt="App, landing-returning-noname, dark"></td><td>9.7%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningNoName.png" width="180" alt="Board LandingReturningNoName"></td><td><img src="app/light/mobile/landing-returning-noname.webp" width="180" alt="App, landing-returning-noname, light"></td><td>10%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningNoNameDark.png" width="180" alt="Board LandingReturningNoNameDark"></td><td><img src="app/dark/mobile/landing-returning-noname.webp" width="180" alt="App, landing-returning-noname, dark"></td><td>9.7%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Balances
@@ -989,8 +989,8 @@ Route `/who` · adding yourself
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMe.png" width="180" alt="Board JoinAddMe"></td><td><img src="app/light/mobile/who-are-you-add-me.webp" width="180" alt="App, who-are-you-add-me, light"></td><td>18.3%<br>accepted 22%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeDark.png" width="180" alt="Board JoinAddMeDark"></td><td><img src="app/dark/mobile/who-are-you-add-me.webp" width="180" alt="App, who-are-you-add-me, dark"></td><td>15.8%<br>accepted 21%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMe.png" width="180" alt="Board JoinAddMe"></td><td><img src="app/light/mobile/who-are-you-add-me.webp" width="180" alt="App, who-are-you-add-me, light"></td><td>18.3%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeDark.png" width="180" alt="Board JoinAddMeDark"></td><td><img src="app/dark/mobile/who-are-you-add-me.webp" width="180" alt="App, who-are-you-add-me, dark"></td><td>15.8%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### who-are-you-name-taken
@@ -999,8 +999,8 @@ Route `/who` · the typed name is taken
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMeError.png" width="180" alt="Board JoinAddMeError"></td><td><img src="app/light/mobile/who-are-you-name-taken.webp" width="180" alt="App, who-are-you-name-taken, light"></td><td>20.7%<br>accepted 24%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeErrorDark.png" width="180" alt="Board JoinAddMeErrorDark"></td><td><img src="app/dark/mobile/who-are-you-name-taken.webp" width="180" alt="App, who-are-you-name-taken, dark"></td><td>17.7%<br>accepted 23%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMeError.png" width="180" alt="Board JoinAddMeError"></td><td><img src="app/light/mobile/who-are-you-name-taken.webp" width="180" alt="App, who-are-you-name-taken, light"></td><td>20.7%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeErrorDark.png" width="180" alt="Board JoinAddMeErrorDark"></td><td><img src="app/dark/mobile/who-are-you-name-taken.webp" width="180" alt="App, who-are-you-name-taken, dark"></td><td>17.7%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### who-are-you-no-match
@@ -1278,7 +1278,7 @@ Route `/activity/deleted/:entityId`
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/DeletedItem.png" width="180" alt="Board DeletedItem"></td><td><img src="app/light/mobile/deleted-item.webp" width="180" alt="App, deleted-item, light"></td><td>20.4%<br>accepted 21%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/DeletedItemDark.png" width="180" alt="Board DeletedItemDark"></td><td><img src="app/dark/mobile/deleted-item.webp" width="180" alt="App, deleted-item, dark"></td><td>22.1%<br>accepted 23%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/DeletedItemDark.png" width="180" alt="Board DeletedItemDark"></td><td><img src="app/dark/mobile/deleted-item.webp" width="180" alt="App, deleted-item, dark"></td><td>22.1%<br>accepted 20%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Members
