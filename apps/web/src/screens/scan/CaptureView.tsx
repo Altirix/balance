@@ -1,7 +1,7 @@
 import { useRef, type ChangeEvent } from 'react';
 import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
-import { Segments } from '../../components/Segments';
+import { Segments } from '../../components/Card';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/device';
 import type { CameraErrorCode } from '../../features/scan/camera/source';

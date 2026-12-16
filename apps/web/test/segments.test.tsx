@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { Segments } from '../src/components/Segments';
+import { Segments } from '../src/components/Card';
 
 const NAMES = { a: 'On-device OCR', b: 'External LLM' } as const;
 

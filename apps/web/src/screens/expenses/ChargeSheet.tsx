@@ -1,8 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import type { ServiceSplitMode } from '@balance/schema';
 import { BottomSheet } from '../../components/BottomSheet';
-import { Card, Row, Rows } from '../../components/Card';
-import { Segments } from '../../components/Segments';
+import { Card, Row, Rows, Segments } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { CheckIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
