@@ -11,6 +11,11 @@
 
 ARG NODE_IMAGE=node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
 ARG CADDY_IMAGE=caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+# Builds the same Caddy release as CADDY_IMAGE with a patched Go: the official image's binary can
+# lag behind Go security releases, which the release image scan refuses. Keep CADDY_VERSION equal
+# to `caddy version` in CADDY_IMAGE.
+ARG GO_IMAGE=golang:1.27-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d
+ARG CADDY_VERSION=v2.11.9
 
 # ---- pnpm: Node with the pnpm version that package.json pins ("packageManager") ----
 FROM ${NODE_IMAGE} AS pnpm
@@ -36,14 +41,15 @@ COPY tests/eval/package.json tests/eval/
 COPY tools/ci/package.json tools/ci/
 COPY tools/docs/package.json tools/docs/
 
-# ---- dependencies of each app. NODE_ENV is not set here: tsx is a dev dependency ----
+# ---- dependencies of each app: production only for api and worker (tsx is a dependency) ----
+# Dev tools (drizzle-kit and its old esbuild copies) stay out of the images.
 FROM manifests AS deps-api
 RUN --mount=type=cache,target=/pnpm-store \
-    pnpm install --frozen-lockfile --store-dir /pnpm-store --filter "@balance/api..."
+    pnpm install --frozen-lockfile --prod --store-dir /pnpm-store --filter "@balance/api..."
 
 FROM manifests AS deps-worker
 RUN --mount=type=cache,target=/pnpm-store \
-    pnpm install --frozen-lockfile --store-dir /pnpm-store --filter "@balance/worker..."
+    pnpm install --frozen-lockfile --prod --store-dir /pnpm-store --filter "@balance/worker..."
 
 FROM manifests AS deps-web
 RUN --mount=type=cache,target=/pnpm-store \
@@ -61,6 +67,11 @@ RUN pnpm --filter @balance/web build
 # ---- api: no build step, the API runs TypeScript through tsx (see claude/02-architecture.md) ----
 FROM ${NODE_IMAGE} AS api
 ENV NODE_ENV=production
+# Patched Alpine packages, and no package managers at run time: the npm, corepack and yarn of
+# the Node image bring their own dependencies, which the image scan reports.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+    /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 COPY --from=deps-api /app /app
 COPY tsconfig.base.json /app/
 COPY packages/schema /app/packages/schema
@@ -75,6 +86,11 @@ CMD ["node", "--import", "tsx", "src/main.ts"]
 # ---- worker: same approach. It imports the API store entry, so it needs the API source ----
 FROM ${NODE_IMAGE} AS worker
 ENV NODE_ENV=production
+# Patched Alpine packages, and no package managers at run time: the npm, corepack and yarn of
+# the Node image bring their own dependencies, which the image scan reports.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+    /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 COPY --from=deps-worker /app /app
 COPY tsconfig.base.json /app/
 COPY packages/schema /app/packages/schema
@@ -85,9 +101,17 @@ USER node
 WORKDIR /app/apps/worker
 CMD ["node", "--import", "tsx", "src/main.ts"]
 
+# ---- caddy: CADDY_VERSION built with GO_IMAGE's Go, no cgo ----
+FROM ${GO_IMAGE} AS caddy
+ARG CADDY_VERSION
+ENV CGO_ENABLED=0 GOFLAGS=-trimpath
+RUN go install "github.com/caddyserver/caddy/v2/cmd/caddy@${CADDY_VERSION}"
+
 # ---- web: Caddy with the built app, config/Caddyfile and the security headers ----
 FROM ${CADDY_IMAGE} AS web
-RUN addgroup -S -g 10001 balance \
+COPY --from=caddy /go/bin/caddy /usr/bin/caddy
+RUN apk upgrade --no-cache \
+ && addgroup -S -g 10001 balance \
  && adduser -S -u 10001 -G balance -H -s /sbin/nologin balance \
  && mkdir -p /srv/web /data /config \
  && chown balance:balance /data /config
