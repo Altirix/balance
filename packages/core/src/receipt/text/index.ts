@@ -30,6 +30,7 @@ export {
   receiptCrop,
   stackStrips,
   toStoredBox,
+  normaliseBox,
   unionBox,
   type ItemPosition,
   type NormBox,

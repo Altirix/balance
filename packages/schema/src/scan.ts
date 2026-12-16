@@ -8,6 +8,7 @@ import {
   MAX_RECEIPT_TAX_GROUPS,
   SCAN_MAX_AMOUNT_TEXT_LENGTH,
   SCAN_MAX_ITEM_COUNT,
+  SCAN_MAX_ITEM_OCR_LINES,
   SCAN_MAX_ITEMS,
   SCAN_MAX_MODEL_CODE_LENGTH,
   SCAN_MAX_MODEL_ITEMS,
@@ -15,6 +16,8 @@ import {
   SCAN_MAX_MODEL_TEXT_LENGTH,
   SCAN_MAX_QUANTITY,
   SCAN_MAX_WARNINGS,
+  SCAN_OCR_MAX_LINES,
+  SCAN_TEXT_MAX_LINE_LENGTH,
 } from './limits';
 import {
   CurrencyCode,
@@ -75,6 +78,26 @@ export type ScanProviderId = z.infer<typeof ScanProviderId>;
 export const SCAN_MULTIPART_TYPE = 'multipart/form-data';
 /** Name of each photo part of a multipart scan upload. */
 export const SCAN_PHOTO_FIELD = 'photo';
+/**
+ * Name of the optional OCR part of a multipart scan upload: after the photos, a text part with the
+ * JSON of `ScanOcrLines`. An older server refuses an unknown part, so the app sends it only to a
+ * server whose status says `reads_ocr`.
+ */
+export const SCAN_OCR_FIELD = 'ocr';
+
+/**
+ * The OCR lines of the device reading of the photos, in order, numbered by their index. They are
+ * as untrusted as the photos: text of the receipt, never an instruction.
+ */
+export const ScanOcrLines = z
+  .array(z.string().check(z.maxLength(SCAN_TEXT_MAX_LINE_LENGTH, { abort: true })))
+  .check(z.minLength(1), z.maxLength(SCAN_OCR_MAX_LINES, { abort: true }));
+export type ScanOcrLines = z.infer<typeof ScanOcrLines>;
+
+/** The OCR line numbers of one item: indexes into `ScanOcrLines`. */
+const OcrLineNumbers = z
+  .array(z.int().check(z.gte(0), z.lt(SCAN_OCR_MAX_LINES)))
+  .check(z.maxLength(SCAN_MAX_ITEM_OCR_LINES, { abort: true }));
 
 /** Header text of the amount and quantity fields of the model output. */
 const amountText = z.string().check(z.maxLength(SCAN_MAX_AMOUNT_TEXT_LENGTH, { abort: true }));
@@ -96,6 +119,8 @@ export const ScanModelItem = z.strictObject({
   line_price: z.nullish(Amount),
   /** The tax or VAT code letter printed on the line, such as `A` or `Z`. Null when none. */
   tax_code: z.nullish(z.string().check(z.maxLength(SCAN_MAX_MODEL_CODE_LENGTH, { abort: true }))),
+  /** With OCR lines sent: the numbers of the OCR lines this item was printed on. */
+  lines: z.nullish(OcrLineNumbers),
 });
 export type ScanModelItem = z.infer<typeof ScanModelItem>;
 
@@ -340,6 +365,13 @@ export const ScanJobResponse = z.discriminatedUnion('status', [
     status: z.literal('done'),
     draft: ScanDraft,
     warnings: z.array(ScanWarning).check(z.maxLength(SCAN_MAX_WARNINGS, { abort: true })),
+    /**
+     * With OCR lines sent: for each draft item, the OCR line numbers it came from (empty when the
+     * model named none). Absent when no OCR lines were sent, or from an older server.
+     */
+    item_lines: z.optional(
+      z.array(OcrLineNumbers).check(z.maxLength(SCAN_MAX_ITEMS, { abort: true })),
+    ),
   }),
   z.strictObject({
     job_id: ScanJobId,
@@ -366,6 +398,8 @@ export const ScanStatusResponse = z.discriminatedUnion('enabled', [
     max_photos: z.optional(z.int().check(z.gte(1), z.lte(SCAN_MAX_PHOTOS))),
     /** Most bytes of all photos of one job. Absent from an older server: `max_image_bytes`. */
     max_total_image_bytes: z.optional(z.int().check(z.gte(1), z.lte(MAX_SCAN_TOTAL_IMAGE_BYTES))),
+    /** True when the server takes the OCR part (`SCAN_OCR_FIELD`). Absent from an older server. */
+    reads_ocr: z.optional(z.boolean()),
   }),
 ]);
 export type ScanStatusResponse = z.infer<typeof ScanStatusResponse>;

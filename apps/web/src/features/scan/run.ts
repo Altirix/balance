@@ -1,4 +1,10 @@
-import type { ScanDraft, ScanImageMime, ScanStatusResponse, ScanWarning } from '@balance/schema';
+import type {
+  ScanDraft,
+  ScanImageMime,
+  ScanOcrLines,
+  ScanStatusResponse,
+  ScanWarning,
+} from '@balance/schema';
 import { readScanJob, startScan } from '../../api/scan';
 import { ApiError, type GroupAuth } from '../../api/client';
 import { ImageError, prepareImage, type PreparedImage } from '../attachments/image';
@@ -30,6 +36,8 @@ export type ScanOutcome =
       warnings: ScanWarning[];
       /** True when several photos had to be made smaller to fit the limits of the server. */
       shrunk?: boolean;
+      /** With OCR lines sent: for each draft item, the OCR line numbers it came from. */
+      itemLines?: number[][];
     }
   | { kind: 'failed'; failure: ScanFailure }
   | { kind: 'cancelled' };
@@ -60,6 +68,8 @@ export interface ScanRunInput {
   limits: ScanLimits;
   signal: AbortSignal;
   onStage: (stage: ScanStage) => void;
+  /** The OCR lines of this device's reading of the same photos, sent when the server reads them. */
+  ocr?: ScanOcrLines | null;
 }
 
 function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -192,9 +202,11 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
     input.onStage('uploading');
     const body = uploads.length === 1 ? (uploads[0] as SentImage) : uploads;
     const start = deps.start ?? startScan;
+    // Only a server that says it reads them gets the OCR lines: an older one refuses the part.
+    const ocr = limits.reads_ocr === true ? (input.ocr ?? null) : null;
     const started = await step(
       signal,
-      () => start(input.groupId, input.auth, body, signal),
+      () => start(input.groupId, input.auth, body, signal, ocr),
       (error) => sized(apiFailure(error)),
     );
     input.onStage('queued');
@@ -202,7 +214,8 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
     if (job.status === 'failed') return { kind: 'failed', failure: failureFromReason(job.reason) };
     // A draft with no lines is not a receipt.
     if (job.draft.items.length === 0) return { kind: 'failed', failure: { kind: 'not_receipt' } };
-    return { kind: 'done', draft: job.draft, warnings: job.warnings, shrunk };
+    const lines = job.item_lines === undefined ? {} : { itemLines: job.item_lines };
+    return { kind: 'done', draft: job.draft, warnings: job.warnings, shrunk, ...lines };
   } catch (error) {
     if (error instanceof RunEnd) return error.outcome;
     if (isAbort(error) || signal.aborted) return { kind: 'cancelled' };

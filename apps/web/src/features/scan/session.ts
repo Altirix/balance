@@ -30,6 +30,7 @@ import { scanDraftOf, type ScanHandOff } from './hand-off';
 import { carryForm, rebaseForm } from './rebase';
 import type { ScanFailure } from './failure';
 import { deviceReader } from './ocr/device';
+import { placesOfLines } from './ocr-lines';
 import { isPdfFile, planPicked } from './pdf/run';
 import {
   appliedOf,
@@ -141,10 +142,12 @@ interface SideInput {
   photos: PhotoList['photos'] | null;
   env: ScanEnv;
   live: Live;
+  /** The device reading of the same photos, read first: its OCR lines go to the server. */
+  device: Reading | null;
 }
 
 /** One reading of a compare: on this device, or on the server with the photos it takes. */
-async function readSide(path: ScanMode, { files, photos, env, live }: SideInput) {
+async function readSide(path: ScanMode, { files, photos, env, live, device }: SideInput) {
   const key = filesKey(files);
   const { currency } = env.ctx;
   if (path === 'device') {
@@ -172,6 +175,8 @@ async function readSide(path: ScanMode, { files, photos, env, live }: SideInput)
     return out.kind === 'done' ? { kind: out.kind, reading: { ...out, key }, shrunk: false } : out;
   }
   const sent = files.slice(0, env.serverMax);
+  // The device's OCR lines go along only when the server reads all the photos they are of.
+  const ocr = sent.length === files.length ? (device?.ocr ?? null) : null;
   const out = await runScan({
     files: sent,
     groupId: env.ctx.groupId,
@@ -179,9 +184,15 @@ async function readSide(path: ScanMode, { files, photos, env, live }: SideInput)
     limits: env.limits as ScanLimits,
     signal: live.signal,
     onStage: (stage) => live.working(path, { stage, photos: sent.length }),
+    ocr: ocr?.lines ?? null,
   });
   if (out.kind !== 'done') return out;
-  const reading: Reading = { ...out, key: filesKey(sent), serverPhotos: sent.length };
+  const { itemLines, ...done } = out;
+  const places =
+    ocr === null || itemLines === undefined || device?.places === undefined
+      ? {}
+      : { places: { ...device.places, items: placesOfLines(itemLines, ocr) } };
+  const reading: Reading = { ...done, ...places, key: filesKey(sent), serverPhotos: sent.length };
   return { kind: out.kind, reading, shrunk: out.shrunk === true };
 }
 
@@ -595,7 +606,13 @@ export class ScanSession {
           if (path === 'server' && this.env.limits === null) return { kind: 'unavailable' };
           if (path === 'server' && !consented) return { kind: 'consent', have };
           live.working(path);
-          const out = await readSide(path, { files, photos, env: this.env, live });
+          const out = await readSide(path, {
+            files,
+            photos,
+            env: this.env,
+            live,
+            device: have.device,
+          });
           if (out.kind === 'cancelled') return out;
           if (out.kind === 'failed') return { kind: 'failed', failure: out.failure, have };
           notes.push(...sideNotes(path, files.length, out.shrunk, this.env.serverMax));
@@ -729,6 +746,14 @@ export class ScanSession {
 
   tryServer = () => {
     if (!this.canTryServer()) return;
+    // After a reading on this device, the server reads the photos with its OCR lines, and the two
+    // readings are compared: lines where they differ are marked. The tap is the consent.
+    const files = this.filesNow();
+    const have = readingsOf(this.state.readings, files);
+    if (have.device !== null) {
+      this.runCompare(files, have, true);
+      return;
+    }
     // A server that reads several photos keeps the photo in the list, so "Add another photo"
     // works on the new draft.
     if (this.env.serverMax > 1 && this.state.list.photos.length === 1) this.send(this.state.list);
@@ -863,9 +888,13 @@ export class ScanSession {
   };
 }
 
-/** "Try the server instead": one photo picked on this visit, and a server reader. */
+/** "Try the server instead": a server reader, and a device reading or one photo of this visit. */
 function tryServerOffered(snapshot: ScanSnapshot, limits: ScanLimits | null): boolean {
-  return limits !== null && snapshot.lastFile !== null && snapshot.list.photos.length <= 1;
+  if (limits === null) return false;
+  return (
+    snapshot.readings.device !== null ||
+    (snapshot.lastFile !== null && snapshot.list.photos.length <= 1)
+  );
 }
 
 /**

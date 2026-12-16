@@ -183,6 +183,30 @@ describe('the entry on the review', () => {
   });
 });
 
+describe("the server reading with this device's OCR lines", () => {
+  it('sends the OCR lines of the device reading with the photos', async () => {
+    const ocr = {
+      lines: ['LATTE 3.50', 'TOTAL 3.50'],
+      places: [
+        { photo: 0, box: { x0: 0.1, y0: 0.1, x1: 0.9, y1: 0.2 } },
+        { photo: 0, box: { x0: 0.1, y0: 0.3, x1: 0.9, y1: 0.4 } },
+      ],
+    };
+    const read = deviceDone();
+    const sent = serverDone();
+    if (read.kind !== 'done' || sent.kind !== 'done') throw new Error('expected drafts');
+    device.mockResolvedValueOnce({ ...read, ocr });
+    renderScan();
+    await userEvent.upload(await screen.findByTestId('scan-file-input'), [photo()]);
+    await review();
+    scan.mockResolvedValueOnce({ ...sent, itemLines: [[0]] });
+    await userEvent.click(await toServer());
+    await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
+    await screen.findByTestId('compare-view');
+    expect(scan).toHaveBeenCalledWith(expect.objectContaining({ ocr: ocr.lines }));
+  });
+});
+
 describe('before the photos go to the server', () => {
   it('shows the hosted words and sends nothing until the tap', async () => {
     await openDeviceReview();

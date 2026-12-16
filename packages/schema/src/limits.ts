@@ -474,6 +474,19 @@ export const MAX_SCAN_TOTAL_IMAGE_BYTES = 20_000_000;
 export const SCAN_MULTIPART_OVERHEAD_BYTES = 65_536;
 
 /**
+ * Most OCR lines the app sends with the photos of a server scan (the device reading of all its
+ * photos, in order). The server model reads them next to the photos and names, for each item,
+ * the lines it came from, so the item is placed with the exact OCR boxes.
+ */
+export const SCAN_OCR_MAX_LINES = 600;
+
+/** Most bytes of the OCR part of a scan upload (its JSON text). A longer text is not sent. */
+export const SCAN_OCR_MAX_BYTES = 64_000;
+
+/** Most OCR line numbers the model may name for one item (name rows, price row, coupon). */
+export const SCAN_MAX_ITEM_OCR_LINES = 8;
+
+/**
  * Longest side of a photo that the hosted provider takes. A larger `scan.maxImageSide` stops the
  * API at start when that provider is on.
  */

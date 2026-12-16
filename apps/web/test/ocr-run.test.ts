@@ -215,7 +215,8 @@ describe('an on-device scan', () => {
     expect(await run).toEqual({ kind: 'cancelled' });
   });
 
-  it('weak confidence or few items suggests the server', async () => {
+  it('suggests the server only when the items cannot be checked against a printed total', async () => {
+    // Read unsure, but the items add up to the total: no help is needed.
     const weak = await runOnePhoto(
       input(),
       deps({
@@ -226,7 +227,8 @@ describe('an on-device scan', () => {
         ),
       }),
     );
-    expect(weak.kind === 'done' && weak.info.suggestServer).toBe(true);
+    expect(weak.kind === 'done' && weak.info.suggestServer).toBe(false);
+    // No total printed: nothing checks the line.
     const few = await runOnePhoto(
       input(),
       deps({

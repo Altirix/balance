@@ -4,6 +4,7 @@ import {
   SCAN_MAX_PHOTOS,
   type ScanDraft,
   type ScanFailureReason,
+  type ScanOcrLines,
   type ScanWarning,
 } from '@balance/schema';
 import type { LimitsConfig } from '../config';
@@ -40,7 +41,7 @@ export interface ScanRefusal {
 /** What `read` returns for a job of the group. */
 export type ScanJobView =
   | { status: 'queued' | 'running' }
-  | { status: 'done'; draft: ScanDraft; warnings: ScanWarning[] }
+  | { status: 'done'; draft: ScanDraft; warnings: ScanWarning[]; itemLines?: number[][] }
   | { status: 'failed'; reason: ScanFailureReason };
 
 /** Counts for tests and for the operator. They hold no data of any job. */
@@ -119,6 +120,7 @@ export interface ScanService {
     baseCurrency: string,
     images: readonly ScanImage[],
     since: number,
+    ocr?: ScanOcrLines | null,
   ): { ok: true; jobId: string } | ScanRefusal;
   /**
    * The state of a job of this group, or null (no such job, another group's job, or expired). A
@@ -149,8 +151,10 @@ interface Job {
   readonly expiresAt: number;
   state: 'queued' | 'running' | 'done' | 'failed';
   images: readonly ScanImage[] | null;
+  /** The OCR lines sent with the photos. Dropped with the photos. */
+  ocr: ScanOcrLines | null;
   controller: AbortController | null;
-  result: { draft: ScanDraft; warnings: ScanWarning[] } | null;
+  result: { draft: ScanDraft; warnings: ScanWarning[]; itemLines?: number[][] } | null;
   reason: ScanFailureReason | null;
 }
 
@@ -203,6 +207,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       if (list.length === 0) queues.delete(job.ipKey);
     }
     job.images = null;
+    job.ocr = null;
     job.result = null;
     job.controller?.abort();
   }
@@ -311,19 +316,25 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       });
       aborted.catch(() => undefined);
       const built = await Promise.race([
-        reader.read(images, { baseCurrency: job.baseCurrency }, controller.signal),
+        reader.read(images, { baseCurrency: job.baseCurrency, ocr: job.ocr }, controller.signal),
         aborted,
       ]);
       // The whole answer of the job route must pass its schema, or the read-once job would be lost
       // to a parse failure in the app (M5 review, U10). Checked here, before the result is stored.
+      const result = {
+        draft: built.draft,
+        warnings: built.warnings,
+        ...(built.itemLines === undefined ? {} : { itemLines: built.itemLines }),
+      };
       const answerOk = ScanJobResponse.safeParse({
         job_id: job.id,
         status: 'done',
-        draft: built.draft,
-        warnings: built.warnings,
+        draft: result.draft,
+        warnings: result.warnings,
+        ...(result.itemLines === undefined ? {} : { item_lines: result.itemLines }),
       }).success;
       if (!answerOk) finish(job, null, 'bad_output');
-      else finish(job, { draft: built.draft, warnings: built.warnings }, null);
+      else finish(job, result, null);
     } catch (err) {
       const known = err instanceof ScanRuntimeError ? err : null;
       const reason: ScanFailureReason = timedOut ? 'timeout' : (known?.reason ?? 'internal');
@@ -332,6 +343,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       clearTimeout(timer);
       // The photos are dropped as soon as the inference ends, whatever the outcome.
       job.images = null;
+      job.ocr = null;
       job.controller = null;
       running -= 1;
       pump();
@@ -370,7 +382,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
 
     dropMark: () => drops,
 
-    submit(groupId, ipKey, baseCurrency, images, since) {
+    submit(groupId, ipKey, baseCurrency, images, since, ocr = null) {
       if (images.length < 1 || images.length > maxPhotos) {
         throw new RangeError('A scan job takes 1 to maxPhotos() photos');
       }
@@ -395,6 +407,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         expiresAt: now() + limits.jobTtlSeconds * 1000,
         state: 'queued',
         images: [...images],
+        ocr,
         controller: null,
         result: null,
         reason: null,
@@ -416,7 +429,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       // The first read of a finished job takes its data out of memory.
       const view: ScanJobView =
         job.state === 'done' && job.result !== null
-          ? { status: 'done', draft: job.result.draft, warnings: job.result.warnings }
+          ? { status: 'done', ...job.result }
           : { status: 'failed', reason: job.reason ?? 'internal' };
       drop(job);
       return view;

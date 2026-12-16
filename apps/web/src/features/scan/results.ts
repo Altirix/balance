@@ -73,12 +73,14 @@ export function singleResult(
   defaults: ReviewDefaults,
 ): { state: ReviewState; reading: Reading } {
   const places = 'places' in outcome ? outcome.places : undefined;
+  const ocr = 'ocr' in outcome ? outcome.ocr : undefined;
   const reading: Reading = {
     draft: outcome.draft,
     warnings: outcome.warnings,
     key: filesKey([file]),
     ...('info' in outcome ? { info: outcome.info } : {}),
     ...(places === undefined ? {} : { places }),
+    ...(ocr === undefined ? {} : { ocr }),
   };
   const state =
     'info' in outcome
@@ -97,7 +99,7 @@ export function stitchResult(
   old: ReviewState | null,
   defaults: ReviewDefaults,
 ): { state: ReviewState; reading: Reading } {
-  const { places } = outcome;
+  const { places, ocr } = outcome;
   const made = reviewFromScan(outcome.draft, outcome.warnings, defaults, {
     ...outcome.info,
     merge: outcome.merge,
@@ -110,6 +112,7 @@ export function stitchResult(
     merge: outcome.merge,
     key: filesKey(files),
     ...(places === undefined ? {} : { places }),
+    ...(ocr === undefined ? {} : { ocr }),
   };
   return { state: keepExpenseFields(made, old), reading };
 }

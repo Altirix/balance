@@ -18,6 +18,7 @@ import {
 } from '@balance/core';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
 import type { ScanFailure } from '../failure';
+import { ocrOfPhotos, type ScanOcr } from '../ocr-lines';
 import type { ReviewMerge, ReviewNote, ReviewPieces } from '../review';
 import type { PhotoRead } from './photos';
 
@@ -49,7 +50,10 @@ export interface DeviceReviewInfo {
   checkLines: string[];
   /** Parser warnings that have no place in the server warning list. */
   notes: ReviewNote[];
-  /** True when the app should offer the server (low confidence or few items). */
+  /**
+   * True when the reader needs help, so the app offers the server: no printed total, items that do
+   * not add up to it or to the subtotal, or no item line read at all (only the total).
+   */
   suggestServer: boolean;
   /** Reader messages for the whole receipt, such as a derived total. Absent or empty for none. */
   readerNotes?: string[];
@@ -64,6 +68,8 @@ interface DeviceDraft {
   merge?: ReviewMerge;
   /** Where each item was read, by photo of the list. */
   places?: ScanPlaces;
+  /** The OCR lines of the photos, for a server reading. Absent for the parts of a PDF. */
+  ocr?: ScanOcr;
 }
 
 /** Parts of one PDF or one long screenshot: joined in order, with no overlap search. */
@@ -73,12 +79,6 @@ export interface StitchPieces {
 
 export type Assembled = ({ kind: 'done' } & DeviceDraft) | { kind: 'failed'; failure: ScanFailure };
 
-/** The reader offers the server under this mean confidence (0 to 100)... */
-const LOW_MEAN_CONFIDENCE = 70;
-/** ...with fewer items than this... */
-const FEW_ITEMS = 2;
-/** ...or when at least this share of the items (percent) is to check. */
-const CHECK_SHARE_PERCENT = 50;
 /** The review lists at most this many lines to check, each cut at this many characters. */
 const CHECK_LINES_MAX = 8;
 const CHECK_LINE_CHARS = 60;
@@ -130,7 +130,6 @@ function reviewInfo(
   pages: readonly { page: number; layout: ReceiptLayoutPage }[],
   textOf: PageText,
 ): DeviceReviewInfo {
-  const items = built.draft.items.length;
   const checkItems = [...built.check_items];
   const lineText = (page: number, line: number) => textOf(page)?.lines[line]?.text ?? '';
   const itemTexts = checkItems.flatMap((i) =>
@@ -149,8 +148,11 @@ function reviewInfo(
   }
   if (unread.length > 0) notes.push('line_unparsed');
   if (built.subtotal_gap !== null) notes.push('subtotal_mismatch');
-  const mean = built.mean_confidence;
-  const lowShare = (checkItems.length * 100) / Math.max(1, items) >= CHECK_SHARE_PERCENT;
+  // No item line was read: the draft is only the printed total.
+  const totalOnly = built.item_lines.every((lines) => lines.length === 0);
+  const offTotal = built.warnings.some(
+    (w) => w.code === 'total_mismatch' || w.code === 'total_missing',
+  );
   return {
     checkItems,
     checkLines: [...itemTexts, ...unread]
@@ -158,7 +160,8 @@ function reviewInfo(
       .filter((text) => text !== '')
       .slice(0, CHECK_LINES_MAX),
     notes,
-    suggestServer: items < FEW_ITEMS || (mean !== null && mean < LOW_MEAN_CONFIDENCE) || lowShare,
+    // Items that add up to the printed total need no help, even with a line read unsure.
+    suggestServer: offTotal || built.subtotal_gap !== null || totalOnly,
     readerNotes: [],
   };
 }
@@ -344,13 +347,15 @@ export function assembleStitch(
     pieces === null ? photosDraft(readable, photos, currency) : piecesDraft(readable, currency);
   if (made === null) return NOT_RECEIPT;
   const { messages, ...drafted } = made;
-  const reading = { kind: 'done' as const, ...drafted };
+  const ocr = pieces === null ? ocrOfPhotos(readable) : null;
+  const reading = { kind: 'done' as const, ...drafted, ...(ocr === null ? {} : { ocr }) };
   if (single && pieces === null) {
     return { ...reading, info: { ...made.info, readerNotes: messages } };
   }
   return {
     ...reading,
-    info: { ...made.info, suggestServer: false },
+    // The server reads no PDF, so the parts of one get no offer.
+    info: pieces === null ? made.info : { ...made.info, suggestServer: false },
     merge: {
       photos: photos.length,
       unreadable,

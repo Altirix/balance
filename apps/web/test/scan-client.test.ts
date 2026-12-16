@@ -123,6 +123,15 @@ describe('startScan', () => {
     expect(init.headers).toMatchObject({ 'Content-Type': 'image/webp' });
   });
 
+  it('sends the OCR lines after the photos as a part named ocr, even with one photo', async () => {
+    const fetchMock = mockFetch(() => json({ job_id: JOB_ID, status: 'queued' }, 202));
+    await startScan('g', AUTH, upload, undefined, ['MILK 1.20', 'TOTAL 1.20']);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const form = init.body as FormData;
+    expect([...form.keys()]).toEqual(['photo', 'ocr']);
+    expect(JSON.parse(form.get('ocr') as string)).toEqual(['MILK 1.20', 'TOTAL 1.20']);
+  });
+
   it('keeps the code and Retry-After of a quota refusal', async () => {
     mockFetch(() => apiError('scan_quota_exceeded', 429, 7200));
     const error = await failure(() => startScan('g', AUTH, upload));
