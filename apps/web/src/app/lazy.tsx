@@ -160,17 +160,27 @@ export async function preloadScreens(): Promise<void> {
   performance.mark(SCREENS_PRELOADED_MARK);
 }
 
-/** Start `preloadScreens` once the page has loaded and the browser is idle. Skipped on Save-Data. */
+/**
+ * How long after the load event the screens start to download. The first screen is still drawing
+ * its largest text then: fetching some forty chunks at the same time made the start page's largest
+ * paint late on a slow phone (Lighthouse performance 0.66 at release).
+ */
+const PRELOAD_DELAY_MS = 1500;
+
+/** Start `preloadScreens` a little after the page has loaded, when the browser is idle. Skipped on Save-Data. */
 export function preloadScreensWhenIdle(): void {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (connection?.saveData) return;
   const start = () => {
     const run = () => void preloadScreens();
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(run, { timeout: 5000 });
-    } else {
-      setTimeout(run, 1000);
-    }
+    const idle = () => {
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(run, { timeout: 5000 });
+      } else {
+        run();
+      }
+    };
+    setTimeout(idle, PRELOAD_DELAY_MS);
   };
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start, { once: true });
