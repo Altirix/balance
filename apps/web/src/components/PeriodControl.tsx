@@ -1,6 +1,6 @@
 import { RANGE_KEYS, type RangeKey } from '../features/summary';
 import { t } from '../i18n';
-import { Segments } from './Card';
+import { Segments } from './Segments';
 
 interface PeriodControlProps {
   /** The chosen period; null when none is (a month opened from By month). */
