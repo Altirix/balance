@@ -113,13 +113,7 @@ select.input {
   margin-left: 56px;
 }
 
-/* Chips: category choice and member picker */
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
+/* Chips: member pickers and filters. A choice of two or three ways is SegmentedControl. */
 .chip {
   position: relative;
   display: inline-flex;
@@ -135,29 +129,11 @@ select.input {
   cursor: pointer;
 }
 
-.chip[aria-pressed='true'],
-.chip--choice:has(.chip__input:checked) {
+.chip[aria-pressed='true'] {
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font-weight: 700;
-}
-
-.chip__input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  margin: 0;
-  cursor: pointer;
-}
-
-.chip--choice:has(.chip__input:focus-visible) {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.chip__label {
-  pointer-events: none;
 }
 
 .avatar {
@@ -713,33 +689,45 @@ select.input {
   }
 }
 
-/* Several payers */
-.fieldset.payers {
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+/* "Paid by": one member dropdown per payer, then an empty greyed dropdown that adds a payer. */
+.paid-by {
+  display: grid;
+  gap: var(--space-2);
 }
 
-.payers .fieldset__legend {
-  padding: 0 var(--space-1);
+.payer-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.split-row--payer {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
+.payer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: var(--space-2);
 }
 
-.split-row--payer .split-row__input {
-  grid-column: 2;
+.payer-row > .input {
+  grid-column: 1;
 }
 
-.split-row--payer .split-row__share {
-  grid-column: 2;
+.payer-row__amount {
+  width: 8.5rem;
 }
 
-.split-row__who--static {
-  cursor: default;
+.payer-row .payer-remove {
+  grid-column: 3;
+}
+
+/* The empty field is not a payer yet: muted border and text until a person is picked. */
+.input.paid-by__add {
+  border-style: dashed;
+  border-color: var(--color-border);
+  background-color: var(--color-bg);
+  color: var(--color-text-muted);
 }
 
 /* Split editor actions: one group. Save as preset is a secondary line, then Cancel and Apply. */
@@ -1026,4 +1014,11 @@ form:has(:is(input, select, textarea):focus) .form-actions {
 /* Focus and scrolling into view keep clear of the save bar and the navigation under it. */
 html:has(.form-actions) {
   scroll-padding-bottom: calc(var(--size-nav) + 5rem + env(safe-area-inset-bottom));
+}
+
+/* Edit expense and Delete expense: their own area at the end of the detail, set apart by a rule. */
+.detail-actions {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
 }

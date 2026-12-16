@@ -115,8 +115,15 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   const page = a.page;
   await openScan(page);
 
-  // The comparison is a choice on the capture screen and is off by default.
-  await expect(page.getByRole('switch', { name: 'Read both ways and compare' })).not.toBeChecked();
+  // Comparing is both readers on at the capture screen. Only on-device OCR is on by default.
+  await expect(page.getByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: 'External LLM' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 
   // 1. The device reads the drawn receipt with the real engine.
   const png = await drawReceipt(page);
@@ -137,11 +144,11 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   await setScan({ on: true, answer: serverAnswer(names), provider: 'anthropic', maxPhotos: 2 });
 
   // 2. The photos go to the server only after the words and a tap.
-  await page.getByRole('button', { name: 'Compare with the server reading' }).click();
+  await page.getByRole('button', { name: 'Compare with the external LLM' }).click();
   const consent = page.getByTestId('compare-consent');
   await expect(consent).toBeVisible();
   await expect(consent.getByTestId('compare-privacy')).toContainText("Anthropic's Claude API");
-  await expect(consent.getByTestId('compare-privacy')).toContainText('part of a card number');
+  await expect(consent.getByTestId('compare-privacy')).not.toContainText('card number');
   expect(await scanCalls()).toHaveLength(0);
   await consent.getByRole('button', { name: 'Send the photos and compare' }).click();
 
@@ -163,13 +170,13 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   await expect(rows.first()).toContainText('Readers differ');
   await expect(rows.first().locator('[data-field="price"]')).toHaveCount(2);
   await expect(rows.first()).toContainText('≠');
-  await expect(rows.nth(1)).toContainText('Only on the server');
+  await expect(rows.nth(1)).toContainText('Only in the external LLM');
   // The side that balances is chosen to start with.
   await expect(view.getByTestId('compare-footer')).toContainText('They match.');
 
   // 4. Pick the server for the croissant: the footer follows.
   await view
-    .getByRole('radio', { name: new RegExp(`^${second}.*use the server reading$`) })
+    .getByRole('radio', { name: new RegExp(`^${second}.*use the external LLM reading$`) })
     .check();
   await expect(view.getByTestId('compare-footer')).toContainText('The difference is');
   await view.getByRole('button', { name: 'Use this result' }).click();
@@ -186,7 +193,7 @@ test('the two readers are compared: differences shown, sides picked, marks resol
   await page
     .getByRole('button', { name: new RegExp(`^Readers differ: ${second}|^Checked: ${second}`) })
     .click();
-  await page.getByRole('button', { name: 'Use the device reading' }).click();
+  await page.getByRole('button', { name: 'Use the on-device OCR reading' }).click();
   await expect(page.getByLabel('Price', { exact: true }).nth(1)).toHaveValue('2.75');
   await expect(page.getByTestId('scan-totals-bar')).toHaveAttribute('data-state', 'ok');
 

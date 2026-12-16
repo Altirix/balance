@@ -309,8 +309,6 @@ a.app-brand:focus-visible {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .more__list {
@@ -530,6 +528,96 @@ a.app-brand:focus-visible {
   flex-direction: column;
   align-items: flex-end;
   padding-bottom: var(--space-1);
+}
+
+/* Segmented control: a short choice as one row of joined segments, a chosen one filled. Each
+   segment is a 44px target. Single: native radios under the segments, so keys and readers work.
+   Multiple: toggle buttons with aria-pressed. */
+.segmented {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.segmented__legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.segmented__row {
+  display: flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.segmented__option {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-touch);
+  padding: 0 var(--space-3);
+  border-right: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-align: center;
+  cursor: pointer;
+}
+
+.segmented__option:last-child {
+  border-right: 0;
+}
+
+.segmented__option:has(.segmented__input:checked) {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+
+.segmented__option:has(.segmented__input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+/* Toggle segments: buttons with no frame of their own; pressed is filled. */
+.segmented__toggle {
+  margin: 0;
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 0;
+  background: transparent;
+  font: inherit;
+}
+
+.segmented__toggle[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+
+.segmented__toggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.segmented:disabled .segmented__option {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+.segmented__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
 }
 
 .sr-only {

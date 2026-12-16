@@ -1,6 +1,6 @@
 import { budgetEntityId, type ProjectionState } from '@balance/core';
 import { categoryById, newId } from '@balance/schema';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -124,10 +124,12 @@ describe('categories screen', () => {
     await userEvent.type(screen.getByLabelText(c.name), 'Pets');
     await userEvent.click(screen.getByRole('button', { name: c.save }));
     expect(await screen.findByText(c.added('Pets'))).toBeInTheDocument();
-    const list = screen.getByRole('list', { name: c.customList });
-    expect(within(list).getByText(DEFAULT_CUSTOM_ICON)).toBeInTheDocument();
+    // The notice comes when the event is stored; the list follows the group state, which is read
+    // again from IndexedDB a moment later (useLiveQuery). So the list is waited for, not read at once.
+    const list = await screen.findByRole('list', { name: c.customList });
+    expect(await within(list).findByText(DEFAULT_CUSTOM_ICON)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: c.edit('Pets') }));
+    await userEvent.click(await screen.findByRole('button', { name: c.edit('Pets') }));
     await userEvent.clear(screen.getByLabelText(c.name));
     await userEvent.type(screen.getByLabelText(c.name), 'Animals');
     await userEvent.clear(screen.getByLabelText(c.icon));
@@ -144,8 +146,8 @@ describe('categories screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: c.archive('Animals') }));
     await userEvent.click(screen.getByRole('button', { name: c.confirmYes }));
     expect(await screen.findByText(c.archived('Animals'))).toBeInTheDocument();
-    const archived = screen.getByRole('list', { name: c.archivedList });
-    expect(within(archived).getByText(/Animals/)).toBeInTheDocument();
+    const archived = await screen.findByRole('list', { name: c.archivedList });
+    expect(await within(archived).findByText(/Animals/)).toBeInTheDocument();
 
     await router.navigate('/group/add');
     await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
@@ -199,7 +201,10 @@ describe('monthly budget', () => {
 
     await userEvent.click(screen.getByRole('button', { name: b.clear(b.groupName) }));
     expect(await screen.findByText(b.cleared(b.groupName))).toBeInTheDocument();
-    expect(screen.queryByText(b.line('£120.00', '£100.00'))).not.toBeInTheDocument();
+    // The budget line follows the group state, read again a moment after the notice.
+    await waitFor(() =>
+      expect(screen.queryByText(b.line('£120.00', '£100.00'))).not.toBeInTheDocument(),
+    );
 
     await userEvent.click(screen.getByRole('button', { name: en.summary.ranges.all }));
     expect(await screen.findByText(b.needMonth)).toBeInTheDocument();

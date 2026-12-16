@@ -132,7 +132,9 @@ async function openServerReview() {
   status.mockResolvedValue(LOCAL);
   scan.mockResolvedValueOnce(serverDone());
   renderScan();
-  await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+  // External LLM only: turn it on, then turn on-device OCR off.
+  await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+  await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
   await userEvent.upload(screen.getByTestId('scan-file-input'), photo());
   await review();
 }
@@ -443,7 +445,7 @@ describe('the marks on the review', () => {
     expect(count()).toHaveTextContent(c.review.summary(2, false));
     expect(count()).toHaveAttribute('data-count', '2');
     const marks = screen.getAllByRole('button', {
-      name: /^Readers differ: |^Only the server found this line: /,
+      name: /^Readers differ: |^Only the external LLM found this line: /,
     });
     expect(marks).toHaveLength(2);
     expect(
@@ -617,25 +619,70 @@ describe('the totals and the tax table', () => {
   });
 });
 
-describe('read both ways and compare', () => {
-  it('is off by default and shown only when the server scan is on', async () => {
+describe('both readers on: read both ways and compare', () => {
+  const pressed = (name: string) =>
+    screen.getByRole('button', { name }).getAttribute('aria-pressed');
+
+  it('starts with on-device OCR only, and is shown only when the server scan is on', async () => {
     renderScan();
-    const toggle = await screen.findByRole('switch', { name: c.bothWays.label });
-    expect(toggle).not.toBeChecked();
+    await screen.findByRole('button', { name: s.capture.modeServer });
+    expect(pressed(s.capture.modeDevice)).toBe('true');
+    expect(pressed(s.capture.modeServer)).toBe('false');
+    expect(screen.getByRole('group', { name: s.capture.modeLegend })).toBeVisible();
   });
 
   it('is not shown when the server scan is off', async () => {
     status.mockResolvedValue({ enabled: false });
     renderScan();
     await screen.findByTestId('scan-file-input');
-    expect(screen.queryByRole('switch', { name: c.bothWays.label })).toBeNull();
+    expect(screen.queryByRole('button', { name: s.capture.modeServer })).toBeNull();
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeDeviceHint);
+  });
+
+  it('never has no reader: the last one on stays on when pressed', async () => {
+    renderScan();
+    await userEvent.click(await screen.findByRole('button', { name: s.capture.modeDevice }));
+    expect(pressed(s.capture.modeDevice)).toBe('true');
+    expect(pressed(s.capture.modeServer)).toBe('false');
+    // External LLM only: the same holds for it.
+    await userEvent.click(screen.getByRole('button', { name: s.capture.modeServer }));
+    await userEvent.click(screen.getByRole('button', { name: s.capture.modeDevice }));
+    expect(pressed(s.capture.modeServer)).toBe('true');
+    expect(pressed(s.capture.modeDevice)).toBe('false');
+    await userEvent.click(screen.getByRole('button', { name: s.capture.modeServer }));
+    expect(pressed(s.capture.modeServer)).toBe('true');
+    expect(pressed(s.capture.modeDevice)).toBe('false');
+  });
+
+  it('says what happens for each selection in one line', async () => {
+    renderScan();
+    const server = await screen.findByRole('button', { name: s.capture.modeServer });
+    const line = screen.getByTestId('scan-privacy');
+    expect(line).toHaveTextContent(s.capture.modeDeviceHint);
+    await userEvent.click(server);
+    expect(line).toHaveTextContent(s.capture.modeBothHintHosted);
+    await userEvent.click(screen.getByRole('button', { name: s.capture.modeDevice }));
+    expect(line).toHaveTextContent(s.capture.modeServerHintHosted);
+  });
+
+  it('uses the generic words for both on when the server reads the photos itself', async () => {
+    status.mockResolvedValue({
+      enabled: true,
+      max_image_bytes: 2_097_152,
+      max_image_side: 4096,
+      scans_per_group_per_day: 20,
+    });
+    renderScan();
+    await userEvent.click(await screen.findByRole('button', { name: s.capture.modeServer }));
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeBothHint);
+    expect(screen.getByTestId('scan-privacy')).not.toHaveTextContent('Anthropic');
   });
 
   it('reads on the device first, asks after the same words, then opens the compare view', async () => {
     device.mockResolvedValueOnce(deviceDone());
     scan.mockResolvedValueOnce(serverDone());
     renderScan();
-    await userEvent.click(await screen.findByRole('switch', { name: c.bothWays.label }));
+    await userEvent.click(await screen.findByRole('button', { name: s.capture.modeServer }));
     await userEvent.upload(screen.getByTestId('scan-file-input'), photo());
     const consent = await screen.findByTestId('compare-consent');
     expect(device).toHaveBeenCalledTimes(1);
@@ -651,7 +698,7 @@ describe('read both ways and compare', () => {
   it('keeps the device reading when the member says not now', async () => {
     device.mockResolvedValueOnce(deviceDone());
     renderScan();
-    await userEvent.click(await screen.findByRole('switch', { name: c.bothWays.label }));
+    await userEvent.click(await screen.findByRole('button', { name: s.capture.modeServer }));
     await userEvent.upload(screen.getByTestId('scan-file-input'), photo());
     await userEvent.click(await screen.findByRole('button', { name: c.consent.cancel }));
     await review();

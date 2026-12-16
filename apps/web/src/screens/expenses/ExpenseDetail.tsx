@@ -189,54 +189,57 @@ export function ExpenseDetail() {
         ownerId={record.id}
       />
 
-      {confirming ? (
-        <div
-          role="alertdialog"
-          aria-labelledby="confirm-title"
-          aria-describedby="confirm-body"
-          className="confirm"
-        >
-          <h2 id="confirm-title">{d.confirmTitle}</h2>
-          <p id="confirm-body">{d.confirmBody}</p>
-          {failed ? (
-            <Notice tone="error" role="alert">
-              {d.deleteFailed}
-            </Notice>
-          ) : null}
+      {/* Actions on the whole expense: their own area at the end, apart from the photos. */}
+      <div className="detail-actions" role="group" aria-label={d.actions}>
+        {confirming ? (
+          <div
+            role="alertdialog"
+            aria-labelledby="confirm-title"
+            aria-describedby="confirm-body"
+            className="confirm"
+          >
+            <h2 id="confirm-title">{d.confirmTitle}</h2>
+            <p id="confirm-body">{d.confirmBody}</p>
+            {failed ? (
+              <Notice tone="error" role="alert">
+                {d.deleteFailed}
+              </Notice>
+            ) : null}
+            <div className="button-row">
+              <button
+                type="button"
+                className="button button--danger"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                {d.confirmYes}
+              </button>
+              <button
+                type="button"
+                className="button button--secondary"
+                ref={keepRef}
+                autoFocus
+                onClick={() => setConfirming(false)}
+              >
+                {d.confirmNo}
+              </button>
+            </div>
+          </div>
+        ) : (
           <div className="button-row">
+            <Link className="button" to={`/expenses/${record.id}/edit`}>
+              {d.edit}
+            </Link>
             <button
               type="button"
               className="button button--danger"
-              disabled={busy}
-              onClick={() => void remove()}
+              onClick={() => setConfirming(true)}
             >
-              {d.confirmYes}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              ref={keepRef}
-              autoFocus
-              onClick={() => setConfirming(false)}
-            >
-              {d.confirmNo}
+              {d.delete}
             </button>
           </div>
-        </div>
-      ) : (
-        <div className="button-row">
-          <Link className="button" to={`/expenses/${record.id}/edit`}>
-            {d.edit}
-          </Link>
-          <button
-            type="button"
-            className="button button--danger"
-            onClick={() => setConfirming(true)}
-          >
-            {d.delete}
-          </button>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

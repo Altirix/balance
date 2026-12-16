@@ -98,7 +98,9 @@ const failedWith = (failure: ScanFailure): ScanOutcome => ({ kind: 'failed', fai
 async function pickPhoto(file = photo(), via: 'server' | 'device' = 'server') {
   const input = await screen.findByTestId('scan-file-input');
   if (via === 'server') {
-    await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+    // External LLM only: turn it on, then turn on-device OCR off.
+    await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+    await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
   }
   await userEvent.upload(input, file);
 }
@@ -204,16 +206,19 @@ describe('capture and progress', () => {
     expect(gallery).toHaveAttribute('accept', 'image/*,application/pdf');
     expect(gallery).not.toHaveAttribute('capture');
     // With the server scan on, the member chooses. The device reader is the default.
-    expect(await screen.findByRole('radio', { name: /^Read on this device/ })).toBeChecked();
-    expect(screen.getByText(s.capture.privacyDevice)).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByText(s.capture.modeDeviceHint)).toBeVisible();
   });
 
   it('asks the server status once for the session', async () => {
     const first = renderAt('/group/scan');
-    await screen.findByRole('radio', { name: /^Read on the server/ });
+    await screen.findByRole('button', { name: 'External LLM' });
     await first.navigate('/group/add');
     await first.navigate('/group/scan');
-    await screen.findByRole('radio', { name: /^Read on the server/ });
+    await screen.findByRole('button', { name: 'External LLM' });
     expect(status).toHaveBeenCalledTimes(1);
   });
 
@@ -263,7 +268,7 @@ describe('capture and progress', () => {
     renderAt('/group/scan');
     expect(await screen.findByTestId('scan-file-input')).toBeInTheDocument();
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.getByText(s.capture.privacyDevice)).toBeVisible();
+    expect(screen.getByText(s.capture.modeDeviceHint)).toBeVisible();
     await waitFor(() =>
       expect(screen.getByTestId('scan-reader-state')).toHaveTextContent(
         /^Getting the reader ready, about \d+ MB, once\.$/,
@@ -371,6 +376,8 @@ describe('the reader on the device', () => {
     await pickPhoto(photo(), 'device');
     expect(await screen.findByRole('alert')).toHaveTextContent(s.failure.reader_no_text.body);
     expect(screen.getByRole('button', { name: s.failure.tryServer })).toBeVisible();
+    // Where the photo goes, said once at the choice, with no reassurance.
+    expect(screen.getByTestId('scan-server-hint')).toHaveTextContent(s.failure.tryServerHint);
   });
 
   it('cancel aborts the run and ends the worker', async () => {
@@ -737,12 +744,9 @@ describe('the review screen', () => {
     const router = await openReview();
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(r.description), 'Cafe');
-    await user.click(screen.getByRole('switch', { name: en.expenses.form.payers.several }));
-    const fields = await screen.findAllByLabelText(/paid/i);
-    expect(fields.length).toBeGreaterThan(0);
-    await user.click(
-      screen.getByRole('checkbox', { name: en.expenses.form.payers.include('Ben') }),
-    );
+    // The same "Paid by" field as the expense form: pick Ben in the empty field to add him.
+    await user.selectOptions(screen.getByLabelText(en.expenses.form.payers.addPayer), 'Ben');
+    expect(screen.getByLabelText(en.expenses.form.payers.payerN(2))).toHaveValue(world.ben);
     const ana = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ben'));
     await user.type(ana, '3.40');
     const own = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ana'));

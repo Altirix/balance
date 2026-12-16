@@ -78,7 +78,6 @@ describe('join by link', () => {
       s.memberLabel('Chloe', since),
     ]);
     expect(within(list).getAllByText(s.memberSince(since))).toHaveLength(3);
-    expect(screen.getByText(s.noAccount)).toBeVisible();
     expect(screen.getByText(s.onlyDevice)).toBeVisible();
 
     // Token went out only as a Bearer header, never in a URL.

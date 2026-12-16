@@ -71,12 +71,17 @@ test('several photos go to the server in one multipart request, with the hosted 
   await openScan(a.page);
 
   // The device reader is the default. Choosing the server shows where the photos go, before any send.
-  await expect(a.page.getByRole('radio', { name: /^Read on this device/ })).toBeChecked();
-  await a.page.getByRole('radio', { name: /^Read on the server/ }).check();
+  await expect(a.page.getByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // External LLM only: turn it on, then turn on-device OCR off.
+  await a.page.getByRole('button', { name: 'External LLM' }).click();
+  await a.page.getByRole('button', { name: 'On-device OCR' }).click();
   const privacy = a.page.getByTestId('scan-privacy');
   await expect(privacy).toContainText("Anthropic's Claude API");
-  await expect(privacy).toContainText('part of a card number');
-  await expect(privacy).toContainText('Reading on this device keeps the photos on your phone');
+  await expect(privacy).toContainText('Uploaded to this server');
+  await expect(privacy).not.toContainText('card number');
   await expect(a.page.getByTestId('scan-stitch-tip')).toContainText('up to 4 photos');
   await expect(a.page.getByTestId('scan-file-input')).toHaveAttribute('multiple', '');
   expect(posts).toEqual([]);
@@ -130,7 +135,9 @@ test('photos over the limit of the server are named, never dropped in silence', 
   await setScan({ on: true, answer: MODEL_ANSWER, provider: 'example', maxPhotos: 2 });
   const { a } = await startFlat(newDevice, watch);
   await openScan(a.page);
-  await a.page.getByRole('radio', { name: /^Read on the server/ }).check();
+  // External LLM only: turn it on, then turn on-device OCR off.
+  await a.page.getByRole('button', { name: 'External LLM' }).click();
+  await a.page.getByRole('button', { name: 'On-device OCR' }).click();
   // Another provider keeps the generic words: no third party is named.
   await expect(a.page.getByTestId('scan-privacy')).not.toContainText('Anthropic');
   await a.page.getByTestId('scan-file-input').setInputFiles([SHOP, DINER, CAFE]);
@@ -157,9 +164,11 @@ test('a server that reads one photo keeps the one photo path and its message', a
     await route.fallback();
   });
   await openScan(a.page);
-  await a.page.getByRole('radio', { name: /^Read on the server/ }).check();
+  // External LLM only: turn it on, then turn on-device OCR off.
+  await a.page.getByRole('button', { name: 'External LLM' }).click();
+  await a.page.getByRole('button', { name: 'On-device OCR' }).click();
   await expect(a.page.getByTestId('scan-stitch-tip')).toContainText(
-    'Reading on the server takes one photo.',
+    'The external LLM on this server reads one photo.',
   );
   await expect(a.page.getByTestId('scan-file-input')).not.toHaveAttribute('multiple', '');
   await a.page.getByTestId('scan-file-input').setInputFiles(CAFE);

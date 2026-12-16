@@ -76,7 +76,7 @@ export function LineMark({
         onClick={onToggle}
       >
         <span className="compare-mark__icon" aria-hidden="true">
-          {info.resolved ? '✓' : '⚠'}
+          {info.resolved ? '✓' : '!'}
         </span>
         <span className="compare-mark__text">{text}</span>
         <span className="compare-mark__caret" aria-hidden="true">
@@ -224,7 +224,7 @@ export function TotalsMark({ marks, open, onToggle, onPick, onSettle }: TotalsMa
         onClick={onToggle}
       >
         <span className="compare-mark__icon" aria-hidden="true">
-          {totals.resolved ? '✓' : '⚠'}
+          {totals.resolved ? '✓' : '!'}
         </span>
         <span className="compare-mark__text">{text}</span>
         <span className="compare-mark__caret" aria-hidden="true">
@@ -280,7 +280,7 @@ export function CompareSummary({ marks, onNext, onCompareAll }: SummaryProps) {
         data-count={marks.unresolvedLines}
       >
         <span className="compare-mark__icon" aria-hidden="true">
-          {done ? '✓' : '⚠'}
+          {done ? '✓' : '!'}
         </span>{' '}
         {done ? r.allChecked : r.summary(marks.unresolvedLines, totalsOpen)}
       </p>

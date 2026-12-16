@@ -11,11 +11,16 @@ import {
   type ExpenseDraft,
 } from '../src/features/expenses/expense-draft';
 import {
-  enterSeveral,
+  addPayer,
   evaluatePayers,
   leadPayer,
-  selectEntry,
-  shareRest,
+  newPayersDraft,
+  payerIdsOf,
+  pinnedOf,
+  removePayer,
+  replacePayer,
+  setPayerAmount,
+  startSeveral,
   type PayersDraft,
 } from '../src/features/expenses/payers-draft';
 import { loadState } from '../src/group/local';
@@ -46,8 +51,9 @@ function draftOf(g: Seeded, patch: Partial<ExpenseDraft>, payers: Partial<Payers
   };
 }
 
+/** Ana and Ben pay, both pinned to a typed amount. */
 const exact = (g: Seeded, ana: string, ben: string): Partial<PayersDraft> => ({
-  entry: 'exact',
+  included: [g.ana, g.ben],
   amounts: { [g.ana]: ana, [g.ben]: ben },
 });
 
@@ -84,7 +90,7 @@ describe('several payers: paid equally uses core rounding', () => {
   it('100.00 among three payers equals core splitAmongPayers', async () => {
     const g = await seedWithDan();
     const ids = [g.ana, g.ben, g.chloe];
-    const draft = draftOf(g, { amount: '100.00' }, { entry: 'equal', included: ids });
+    const draft = draftOf(g, { amount: '100.00' }, { included: ids });
     const evaluation = evaluateExpense(draft, ctxOf(g));
     const core = splitAmongPayers(
       10000,
@@ -99,15 +105,50 @@ describe('several payers: paid equally uses core rounding', () => {
     );
   });
 
-  it('switching from exact to equal keeps the people who paid', async () => {
+  it('one pinned payer keeps the typed amount, the others share the rest with core rounding', async () => {
     const g = await seedWithDan();
-    const payers = draftOf(g, {}, exact(g, '40.00', '20.00')).payers;
+    const ctx = { total: 10001, currency: 'GBP', groupMemberIds: ctxOf(g).groupMemberIds };
+    const payers: PayersDraft = {
+      several: true,
+      included: [g.ana, g.ben, g.chloe],
+      amounts: { [g.ana]: '40.00' },
+    };
+    const evaluation = evaluatePayers(payers, ctx);
+    const rest = splitAmongPayers(6001, [MemberId.parse(g.ben), MemberId.parse(g.chloe)], {
+      memberIds: ctx.groupMemberIds,
+    });
+    const part = (id: string) => rest.find((l) => l.member_id === id)?.amount ?? 0;
+    expect(evaluation.amounts).toEqual({
+      [g.ana]: 4000,
+      [g.ben]: part(g.ben),
+      [g.chloe]: part(g.chloe),
+    });
+    expect(evaluation.balance).toEqual({ kind: 'balanced', gap: 0 });
+    expect(evaluation.valid).toBe(true);
+    // Clearing the typed amount unpins it: all three share equally again.
+    const cleared = setPayerAmount(payers, g.ana, '');
+    expect(pinnedOf(cleared)).toEqual([]);
+    expect(evaluatePayers(cleared, ctx).lines).toEqual(
+      splitAmongPayers(
+        10001,
+        [g.ana, g.ben, g.chloe].map((id) => MemberId.parse(id)),
+        {
+          memberIds: ctx.groupMemberIds,
+        },
+      ),
+    );
+  });
+
+  it('a pinned amount over the total leaves the others at 0 and says how much too much', async () => {
+    const g = await seedWithDan();
     const ctx = { total: 6000, currency: 'GBP', groupMemberIds: ctxOf(g).groupMemberIds };
-    const equal = selectEntry(payers, 'equal', ctx);
-    expect(equal.included.sort()).toEqual([g.ana, g.ben].sort());
-    expect(Object.values(evaluatePayers(equal, ctx).amounts)).toEqual([3000, 3000]);
-    const back = selectEntry(equal, 'exact', ctx);
-    expect(back.amounts).toEqual({ [g.ana]: '30.00', [g.ben]: '30.00' });
+    const evaluation = evaluatePayers(
+      { several: true, included: [g.ana, g.ben], amounts: { [g.ana]: '70.00' } },
+      ctx,
+    );
+    expect(evaluation.amounts).toEqual({ [g.ana]: 7000, [g.ben]: 0 });
+    expect(evaluation.balance).toEqual({ kind: 'over', gap: 1000 });
+    expect(evaluation.valid).toBe(false);
   });
 });
 
@@ -132,7 +173,7 @@ describe('several payers: save is blocked until the lines add up', () => {
     expect(bad.payers?.fieldErrors[g.ana]).toBe(true);
     expect(bad.valid).toBe(false);
 
-    const none = evaluateExpense(draftOf(g, {}, { entry: 'equal', included: [] }), ctxOf(g));
+    const none = evaluateExpense(draftOf(g, {}, { included: [] }), ctxOf(g));
     expect(none.payers?.error).toBe('NO_PAYERS');
   });
 
@@ -150,34 +191,32 @@ describe('several payers: save is blocked until the lines add up', () => {
     expect(draft.payers.amounts).toEqual({ [g.ana]: '40.00', [g.ben]: '20.00' });
     expect(evaluation.payers?.balance).toEqual({ kind: 'short', gap: 3000 });
   });
-
-  it('"Share the rest equally" adds the rest to the people who paid, using core rounding', async () => {
-    const g = await seedWithDan();
-    const draft = draftOf(g, { amount: '90.01' }, exact(g, '40.00', '20.00'));
-    const ctx = { total: 9001, currency: 'GBP', groupMemberIds: ctxOf(g).groupMemberIds };
-    const next = shareRest(draft.payers, ctx);
-    const rest = splitAmongPayers(3001, [MemberId.parse(g.ana), MemberId.parse(g.ben)], {
-      memberIds: ctx.groupMemberIds,
-    });
-    const part = (id: string) => rest.find((l) => l.member_id === id)?.amount ?? 0;
-    expect(evaluatePayers(next, ctx).valid).toBe(true);
-    expect(evaluatePayers(next, ctx).amounts).toEqual({
-      [g.ana]: 4000 + part(g.ana),
-      [g.ben]: 2000 + part(g.ben),
-    });
-    // Nothing to share when the lines already add up.
-    expect(shareRest(next, ctx)).toBe(next);
-  });
 });
 
 describe('several payers: editing and switching back', () => {
-  it('opens a saved expense with all payer lines intact', async () => {
+  it('opens a saved exact expense with every amount pinned and all payer lines intact', async () => {
     const g = await seedWithDan();
     const saved = buildExpensePayload(draftOf(g, {}, exact(g, '40.00', '20.00')), ctxOf(g));
     const draft = draftFromExpense(saved, 'GBP');
     expect(draft.payers.several).toBe(true);
     expect(draft.payers.amounts).toEqual({ [g.ana]: '40.00', [g.ben]: '20.00' });
+    expect(pinnedOf(draft.payers)).toEqual([g.ana, g.ben]);
     expect(buildExpensePayload(draft, ctxOf(g), saved).payers).toEqual(saved.payers);
+  });
+
+  it('opens a saved equal expense unpinned, and it shares again when the total changes', async () => {
+    const g = await seedWithDan();
+    const ids = [g.ana, g.ben, g.chloe];
+    const saved = buildExpensePayload(
+      draftOf(g, { amount: '100.00' }, { included: ids }),
+      ctxOf(g),
+    );
+    const draft = draftFromExpense(saved, 'GBP');
+    expect(draft.payers.several).toBe(true);
+    expect(pinnedOf(draft.payers)).toEqual([]);
+    expect(buildExpensePayload(draft, ctxOf(g), saved).payers).toEqual(saved.payers);
+    const more = buildExpensePayload({ ...draft, amount: '90.00' }, ctxOf(g), saved);
+    expect(more.payers.map((p) => p.amount)).toEqual([3000, 3000, 3000]);
   });
 
   it('opens a one-payer expense in the single control', async () => {
@@ -199,7 +238,7 @@ describe('several payers: editing and switching back', () => {
   it('going back to one payer gives that payer the whole amount', async () => {
     const g = await seedWithDan();
     const several = draftOf(g, {}, exact(g, '15.00', '45.00'));
-    const lead = leadPayer(several.payers, 'GBP');
+    const lead = leadPayer(buildExpensePayload(several, ctxOf(g)).payers);
     expect(lead).toBe(g.ben);
     const single: ExpenseDraft = {
       ...several,
@@ -209,10 +248,10 @@ describe('several payers: editing and switching back', () => {
     expect(buildExpensePayload(single, ctxOf(g)).payers).toEqual([
       { member_id: g.ben, amount: 6000, base_amount: 6000 },
     ]);
-    expect(enterSeveral(g.ben, 6000, 'GBP').amounts).toEqual({ [g.ben]: '60.00' });
+    expect(startSeveral(g.ben)).toEqual({ several: true, included: [g.ben], amounts: {} });
     // On a tie the first member in ID order stays.
-    const tie = draftOf(g, {}, exact(g, '30.00', '30.00')).payers;
-    expect(leadPayer(tie, 'GBP')).toBe([g.ana, g.ben].sort()[0]);
+    const tie = buildExpensePayload(draftOf(g, {}, exact(g, '30.00', '30.00')), ctxOf(g)).payers;
+    expect(leadPayer(tie)).toBe([g.ana, g.ben].sort()[0]);
   });
 });
 
@@ -234,9 +273,51 @@ describe('several payers: refunds', () => {
   it('paid equally on a refund mirrors the sign with core rounding', async () => {
     const g = await seedWithDan();
     const ids = [g.ana, g.ben, g.chloe];
-    const draft = draftOf(g, { refund: true, amount: '100.00' }, { entry: 'equal', included: ids });
+    const draft = draftOf(g, { refund: true, amount: '100.00' }, { included: ids });
     const lines = evaluateExpense(draft, ctxOf(g)).payers?.lines ?? [];
     expect(lines.every((l) => l.amount < 0)).toBe(true);
     expect(lines.reduce((s, l) => s + l.amount, 0)).toBe(-10000);
+  });
+});
+
+describe('"Paid by" payer fields: add, swap in place, remove', () => {
+  const order = ['a', 'b', 'c', 'd'];
+  const one = { payerId: 'a', payers: newPayersDraft() };
+
+  it('adds through the empty field: nobody is pinned, so they share equally', () => {
+    const two = addPayer(one, 'c', order);
+    expect(payerIdsOf(two, order)).toEqual(['a', 'c']);
+    expect(two.payers).toEqual({ several: true, included: ['a', 'c'], amounts: {} });
+    // A member who already pays is not added twice.
+    expect(addPayer(two, 'a', order)).toBe(two);
+  });
+
+  it('swaps the one payer in place, and a pinned payer in the list keeps the typed amount', () => {
+    expect(replacePayer(one, 'a', 'b', order)).toEqual({ payerId: 'b', payers: newPayersDraft() });
+    const two = addPayer(one, 'c', order);
+    const pinned = { ...two, payers: setPayerAmount(two.payers, 'a', '40.00') };
+    const swapped = replacePayer(pinned, 'a', 'd', order);
+    expect(payerIdsOf(swapped, order)).toEqual(['c', 'd']);
+    expect(swapped.payers.amounts).toEqual({ d: '40.00' });
+    // Never onto a member who pays in another field.
+    expect(replacePayer(two, 'a', 'c', order)).toBe(two);
+  });
+
+  it('removes down to one: the plain single payer, who pays the whole amount', () => {
+    const three = addPayer(addPayer(one, 'b', order), 'c', order);
+    const two = removePayer(three, 'b', order);
+    expect(payerIdsOf(two, order)).toEqual(['a', 'c']);
+    expect(two.payers.several).toBe(true);
+    const back = removePayer(two, 'a', order);
+    expect(back).toEqual({ payerId: 'c', payers: newPayersDraft() });
+    // The only payer has no x and cannot be removed.
+    expect(removePayer(back, 'c', order)).toBe(back);
+  });
+
+  it('typing pins a payer, and clearing the field unpins them', () => {
+    const draft = addPayer(one, 'b', order).payers;
+    const pinned = setPayerAmount(draft, 'b', '12');
+    expect(pinnedOf(pinned)).toEqual(['b']);
+    expect(pinnedOf(setPayerAmount(pinned, 'b', ' '))).toEqual([]);
   });
 });

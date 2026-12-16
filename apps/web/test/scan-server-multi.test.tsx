@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getScanStatus } from '../src/api/scan';
+import { uploadAttachment } from '../src/api/attachments';
+import { getDb } from '../src/db/schema';
 import { prepareImage } from '../src/features/attachments/image';
 import { loadReviewDraft, saveReviewDraft } from '../src/features/scan/draft-store';
 import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
@@ -13,7 +15,7 @@ import { runScan, type ScanLimits, type ScanOutcome } from '../src/features/scan
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { fakePrepared } from './attachments-support';
-import { seedWithDan } from './expenses-support';
+import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { gbpDraft } from './scan-support';
 
@@ -27,6 +29,10 @@ vi.mock('../src/api/scan', () => ({
   getScanStatus: vi.fn(),
   startScan: vi.fn(),
   readScanJob: vi.fn(),
+}));
+vi.mock('../src/api/attachments', () => ({
+  uploadAttachment: vi.fn(),
+  downloadAttachment: vi.fn(),
 }));
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
@@ -75,6 +81,7 @@ beforeEach(async () => {
   status.mockReset().mockResolvedValue(HOSTED);
   scan.mockReset();
   device.mockReset();
+  vi.mocked(uploadAttachment).mockReset().mockResolvedValue(undefined);
   vi.mocked(prepareImage)
     .mockReset()
     .mockImplementation(() => fakePrepared());
@@ -101,7 +108,9 @@ const done = (over: Partial<Extract<ScanOutcome, { kind: 'done' }>> = {}): ScanO
 const names = (call: number) => scan.mock.calls[call]?.[0].files.map((f) => (f as File).name);
 
 async function chooseServer() {
-  await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
+  // External LLM only: turn it on, then turn on-device OCR off.
+  await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
+  await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
 }
 
 async function openServerReview(files = ['a.jpg', 'b.jpg', 'c.jpg']) {
@@ -115,21 +124,23 @@ async function openServerReview(files = ['a.jpg', 'b.jpg', 'c.jpg']) {
 describe('words for each provider, before anything is sent', () => {
   it('keeps the device reader the default, with its own words', async () => {
     renderScan();
-    expect(await screen.findByRole('radio', { name: /^Read on this device/ })).toBeChecked();
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.privacyDevice);
+    expect(await screen.findByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeDeviceHint);
   });
 
   it('says plainly that the photos go on to the Claude API when the provider is anthropic', async () => {
     renderScan();
     await chooseServer();
     const text = screen.getByTestId('scan-privacy').textContent ?? '';
-    expect(text).toBe(s.capture.privacyHosted);
-    expect(text).toMatch(/server of this group/);
+    expect(text).toBe(s.capture.modeServerHintHosted);
+    expect(text).toMatch(/Uploaded to this server/);
     expect(text).toMatch(/Anthropic's Claude API/);
-    expect(text).toMatch(/personal details, such as part of a card number/);
-    expect(text).toMatch(/on this device keeps the photos on your phone/);
-    expect(screen.getByText(s.capture.modeServerHintHosted)).toBeVisible();
-    expect(screen.queryByText(s.capture.modeServerHint)).toBeNull();
+    // The statement says what happens, once: no reassurance, and not repeated in the choice.
+    expect(text).not.toMatch(/personal details|does not keep/);
+    expect(screen.getAllByText(/Anthropic's Claude API/)).toHaveLength(1);
     // No model is named in the text of the screen.
     expect(document.body.textContent).not.toMatch(/haiku|sonnet|opus/i);
   });
@@ -138,8 +149,8 @@ describe('words for each provider, before anything is sent', () => {
     status.mockResolvedValue({ ...BASE, provider: 'example', max_photos: 1 });
     renderScan();
     await chooseServer();
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.privacy);
-    expect(screen.getByText(s.capture.modeServerHint)).toBeVisible();
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeServerHint);
+    expect(screen.getAllByText(/Uploaded to this server/)).toHaveLength(1);
     expect(screen.queryByText(/Anthropic/)).toBeNull();
   });
 
@@ -147,7 +158,7 @@ describe('words for each provider, before anything is sent', () => {
     status.mockResolvedValue(BASE);
     renderScan();
     await chooseServer();
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.privacy);
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeServerHint);
   });
 
   it('repeats the warning next to "Try the server instead" after a weak device read', async () => {
@@ -165,12 +176,13 @@ describe('words for each provider, before anything is sent', () => {
     expect(screen.getByTestId('scan-try-server-hint').textContent).toMatch(/Anthropic/);
   });
 
-  it('says on the progress screen that the photos go on, for the hosted provider', async () => {
+  it('does not repeat where the photos go on the progress screen', async () => {
     scan.mockImplementation(() => new Promise(() => undefined));
     renderScan();
     await chooseServer();
     await userEvent.upload(screen.getByTestId('scan-file-input'), [photo('a.jpg'), photo('b.jpg')]);
-    expect(await screen.findByText(s.progress.noteHosted)).toBeVisible();
+    expect(await screen.findByText(s.progress.note)).toBeVisible();
+    expect(screen.queryByText(/Anthropic/)).toBeNull();
   });
 });
 
@@ -221,7 +233,7 @@ describe('several photos on the server', () => {
     await chooseServer();
     expect(screen.getByTestId('scan-file-input')).toHaveAttribute('multiple');
     expect(screen.getByTestId('scan-stitch-tip')).toHaveTextContent(st.serverMany(3));
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.privacy);
+    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeServerHint);
   });
 
   it('sends all picked photos in one scan in order, and shows "3 photos"', async () => {
@@ -307,6 +319,43 @@ describe('several photos on the server', () => {
     expect(names(0)).toEqual(['a.jpg']);
     expect(screen.getByLabelText(r.keepPhoto)).toBeVisible();
     expect(screen.queryByTestId('scan-server-photos')).toBeNull();
+  });
+
+  it('keeps several photos read by the server with the expense when the member asks', async () => {
+    const router = await (async () => {
+      scan.mockResolvedValueOnce(done());
+      const made = renderScan();
+      await chooseServer();
+      await userEvent.upload(
+        screen.getByTestId('scan-file-input'),
+        ['a.jpg', 'b.jpg', 'c.jpg'].map(photo),
+      );
+      await screen.findByRole('heading', { level: 1, name: r.heading });
+      return made;
+    })();
+    const keep = screen.getByRole('switch', { name: r.keepPhoto });
+    // Optional and off by default, with the one statement of where the photos go.
+    expect(keep).not.toBeChecked();
+    expect(screen.getByTestId('scan-keep')).toHaveTextContent(r.keepPhotoHint);
+    await userEvent.click(keep);
+    await userEvent.type(screen.getByLabelText(r.description), 'Shop');
+    await userEvent.click(screen.getByRole('button', { name: r.save }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
+    const expenseId = (await outboxEvents()).find((e) => e.type === 'expense.created')?.entity_id;
+    await waitFor(async () => {
+      const rows = await getDb().attachments.toArray();
+      expect(rows).toHaveLength(3);
+      expect(rows.every((row) => row.owner_id === expenseId)).toBe(true);
+    });
+  });
+
+  it('keeps no photo of a server reading when the switch stays off', async () => {
+    await openServerReview();
+    expect(screen.getByRole('switch', { name: r.keepPhoto })).not.toBeChecked();
+    await userEvent.type(screen.getByLabelText(r.description), 'Shop');
+    await userEvent.click(screen.getByRole('button', { name: r.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    expect(await getDb().attachments.count()).toBe(0);
   });
 });
 

@@ -15,7 +15,7 @@ import { Avatar, MoneyField } from './fields';
 import { MemberTools, filterMembers, needsMemberTools } from './MemberTools';
 import { ItemEditor } from './ItemEditor';
 import { SavePresetBox } from '../presets/SavePresetBox';
-import { itemNameMessage, splitProblem } from './messages';
+import { itemNameMessage, splitProblem, splitProgress } from './messages';
 import '../../styles/split.css';
 
 interface SplitEditorProps {
@@ -133,17 +133,20 @@ export function SplitEditor(props: SplitEditorProps) {
       ? props.payerName
       : s.context(formatAmount(total, currency), props.payerName);
 
+  const line = idle || isItem ? null : splitProgress(evaluation.balance, total, currency);
+  const gapKind = evaluation.balance.kind === 'short' || evaluation.balance.kind === 'over';
   const statusText = idle
     ? s.itemStart
-    : (problem ??
-      (evaluation.balance.unit === 'percent'
-        ? s.balancedPercent
-        : evaluation.method === 'exact' && total !== null
-          ? s.balancedExact(formatAmount(total, currency))
-          : evaluation.method === 'equal'
-            ? s.balancedEqual(draft.included.length)
-            : evaluation.method === 'item' && evaluation.receiptTotal !== null
-              ? t.expenses.items.receiptBalanced
+    : gapKind && line !== null
+      ? line
+      : (problem ??
+        line ??
+        (evaluation.method === 'equal'
+          ? s.balancedEqual(draft.included.length)
+          : evaluation.method === 'item' && evaluation.receiptTotal !== null
+            ? t.expenses.items.receiptBalanced
+            : evaluation.balance.unit === 'percent'
+              ? s.balancedPercent
               : s.balancedWeight));
   const balanced = problem === null && !idle;
 
@@ -308,10 +311,7 @@ export function SplitEditor(props: SplitEditorProps) {
           <span className="totals-bar__icon" aria-hidden="true">
             {idle ? 'i' : balanced ? '✓' : '!'}
           </span>
-          <span>
-            {balanced ? `${s.balanced}. ` : ''}
-            {statusText}
-          </span>
+          <span>{statusText}</span>
         </div>
 
         <div className="split-actions__main">
