@@ -1,15 +1,14 @@
 import { computeShares } from '@balance/core';
-import { ClientEvent, newId } from '@balance/schema';
+import { categoryById, ClientEvent, newId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addExpense, deleteExpense, updateExpense } from '../src/features/expenses/actions';
-import { categoryIdOf } from '../src/features/expenses/categories';
 import {
   buildExpensePayload,
   evaluateExpense,
   newExpenseDraft,
   type ExpenseDraft,
 } from '../src/features/expenses/expense-draft';
-import { activeMembersOn } from '../src/features/expenses/members';
+import { defaultParticipantIds } from '../src/features/expenses/members';
 import {
   evaluateSplit,
   newItemLine,
@@ -38,17 +37,10 @@ describe('default participants (D15)', () => {
   it('lists only members active on the expense date', async () => {
     const g = await seedWithDan();
     const state = await loadState(g.groupId);
-    expect(activeMembersOn(state, '2025-10-14').map((m) => m.name)).toEqual([
-      'Ana',
-      'Ben',
-      'Chloe',
-    ]);
-    expect(activeMembersOn(state, '2025-10-15').map((m) => m.name)).toEqual([
-      'Ana',
-      'Ben',
-      'Chloe',
-      'Dan',
-    ]);
+    const names = (date: string) =>
+      defaultParticipantIds(state, date).map((id) => state.members[id]?.data.name);
+    expect(names('2025-10-14')).toEqual(['Ana', 'Ben', 'Chloe']);
+    expect(names('2025-10-15')).toEqual(['Ana', 'Ben', 'Chloe', 'Dan']);
   });
 });
 
@@ -318,7 +310,11 @@ describe('save, edit, delete write events to the outbox', () => {
     expect(record?.version).toBe(1);
 
     const edited = buildExpensePayload(
-      base(ids, g.ben, { title: 'Weekly shop', amount: '60.00', categoryId: categoryIdOf('food') }),
+      base(ids, g.ben, {
+        title: 'Weekly shop',
+        amount: '60.00',
+        categoryId: categoryById('food').entityId,
+      }),
       CTX(ids),
       record?.data,
     );

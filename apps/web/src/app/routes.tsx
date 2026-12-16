@@ -16,9 +16,14 @@ import {
   Members,
   More,
   NotFound,
+  PresetEditor,
+  Presets,
+  Recurring,
+  RecurringEditor,
   Settings,
   SettleUp,
   Summaries,
+  Unlock,
   WhoAreYou,
 } from '../screens';
 
@@ -35,6 +40,8 @@ export const routes: RouteObject[] = [
       { path: '/new', element: <CreateGroup /> },
       { path: '/g', element: <JoinLink /> },
       { path: '/who', element: <WhoAreYou /> },
+      // Enter the group PIN again after a PIN change (D03).
+      { path: '/unlock', element: <Unlock /> },
     ],
   },
   {
@@ -56,6 +63,10 @@ export const routes: RouteObject[] = [
           { path: '/summaries', element: <Summaries /> },
           { path: '/more', element: <More /> },
           { path: '/more/members', element: <Members /> },
+          { path: '/more/presets', element: <Presets /> },
+          { path: '/more/presets/:presetId', element: <PresetEditor /> },
+          { path: '/more/recurring', element: <Recurring /> },
+          { path: '/more/recurring/:billId', element: <RecurringEditor /> },
           { path: '/more/settings', element: <Settings /> },
         ],
       },

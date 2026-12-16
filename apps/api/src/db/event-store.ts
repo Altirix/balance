@@ -19,6 +19,16 @@ import type { InstanceGuard } from '../security/instance';
 import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
 import type { GroupStateLoader, LoadedGroupState } from '../sync/state-loader';
 import type { Database, Transaction } from './client';
+import {
+  claimKey,
+  occurrenceClaim,
+  OCCURRENCE_EXISTS_REASON,
+  recordOccurrences,
+  syncRecurringBills,
+  takenOccurrences,
+  type OccurrenceClaim,
+} from './recurring';
+import { assertCredentials, type RequestCredentials } from './group-security';
 import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
 
@@ -42,12 +52,24 @@ export interface AppendResult {
   event: EventRow | null;
 }
 
-/** Dependencies and switches of an append. */
-export interface AppendOptions {
+/**
+ * Who asks for an append (M2-14 R2). Required, so no caller skips the credential check by leaving
+ * something out.
+ *
+ * | Kind | Used by | Under the group row lock |
+ * |---|---|---|
+ * | `client` | a push or a group create | the token hash and, when the group has a PIN, the grant are checked again |
+ * | `server` | the recurring worker, store tests | no client credential to check |
+ */
+export type AppendCaller = { kind: 'client'; credentials: RequestCredentials } | { kind: 'server' };
+
+/** The caller of server work: the recurring worker (D18). */
+export const SERVER_CALLER = Object.freeze({ kind: 'server' } as const);
+
+/** Dependencies of an append that do not depend on the caller. */
+interface AppendBase {
   /** Source of the current group state for semantic validation. */
   loader: GroupStateLoader;
-  /** Accept `author_kind: system` events. Only a worker path may set it (D18, D29). */
-  allowSystemAuthor?: boolean;
   /**
    * Group quota (D25), enforced after the group row lock, so it cannot be raced. Throws
    * `QuotaExceededError` and the transaction rolls back. Left out, nothing is limited.
@@ -60,6 +82,19 @@ export interface AppendOptions {
    */
   instance?: InstanceGuard;
 }
+
+/**
+ * Dependencies and switches of an append. A client caller can never allow system authors: only
+ * the server caller may set `allowSystemAuthor` (D18, D29).
+ */
+export type AppendOptions = AppendBase &
+  (
+    | { caller: Extract<AppendCaller, { kind: 'client' }>; allowSystemAuthor?: false }
+    | { caller: Extract<AppendCaller, { kind: 'server' }>; allowSystemAuthor?: boolean }
+  );
+
+/** Options of a group create: the caller is the client whose token makes the group. */
+export type CreateGroupOptions = AppendBase;
 
 /** Outcome of an append that stored every new event. */
 export interface AppendOutcome {
@@ -257,11 +292,21 @@ export async function appendInTransaction(
   // The row lock serialises appends for one group: head_seq + 1 is gapless (I02), and the state
   // loaded below stays current until commit.
   const [group] = await tx
-    .select({ headSeq: groups.headSeq, storageBytes: groups.storageBytes })
+    .select({
+      headSeq: groups.headSeq,
+      storageBytes: groups.storageBytes,
+      tokenHash: groups.tokenHash,
+      pinHash: groups.pinHash,
+    })
     .from(groups)
     .where(eq(groups.id, groupId))
     .for('update');
   if (group === undefined) throw new GroupNotFoundError();
+  // A push whose headers passed auth before a rotation or a PIN change committed must not store
+  // anything after it (M2-14 R2): the body can arrive long after `groupAuth` ran.
+  if (options.caller.kind === 'client') {
+    await assertCredentials(tx, groupId, group, options.caller.credentials);
+  }
 
   const ids = [...new Set(clientEvents.map((e) => e.id))];
   const known = new Map<string, EventRow>();
@@ -271,6 +316,13 @@ export async function appendInTransaction(
     }
   }
 
+  // Run dates of recurring bills that already have an expense (I13).
+  const taken = await takenOccurrences(
+    tx,
+    groupId,
+    clientEvents.flatMap((e) => (known.has(e.id) ? [] : (occurrenceClaim(e) ?? []))),
+  );
+
   const loaded = await options.loader.load(tx, groupId, group.headSeq);
   // One working copy for the whole push (security review F2): `applyEvent` per event would copy
   // the state's maps once per event.
@@ -278,6 +330,7 @@ export async function appendInTransaction(
   let head = group.headSeq;
   const serverTs = new Date().toISOString();
   const planned = new Map<string, { hash: Uint8Array; seq: number; conflict: boolean }>();
+  const claims = new Map<string, OccurrenceClaim>();
   const toInsert: { event: ClientEvent; hash: Uint8Array; version: number; conflict: boolean }[] =
     [];
   let results: AppendResult[] = [];
@@ -321,6 +374,13 @@ export async function appendInTransaction(
       results.push(problem);
       continue;
     }
+    const claim = occurrenceClaim(e);
+    const key = claim === null ? null : claimKey(claim.billId, claim.occurrenceDate);
+    if (key !== null && (taken.has(key) || claims.has(key))) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'INVARIANT_VIOLATION', OCCURRENCE_EXISTS_REASON));
+      continue;
+    }
     const stored = stampEvent(builder.state, e, { seq: head + 1, serverTs });
     try {
       builder.apply(stored);
@@ -331,6 +391,7 @@ export async function appendInTransaction(
       continue;
     }
     head = stored.seq;
+    if (claim !== null && key !== null) claims.set(key, claim);
     planned.set(e.id, { hash, seq: stored.seq, conflict: stored.conflict });
     toInsert.push({ event: e, hash, version: stored.entity_version, conflict: stored.conflict });
     results.push({
@@ -409,18 +470,25 @@ export async function appendInTransaction(
   }
   results = results.map((r) => ({ ...r, event: r.event ?? rows.get(r.id) ?? null }));
 
+  const state = builder.finish();
   if (head !== group.headSeq) {
+    // Worker tables (D18): the run dates of posted bills, then the bills this push changed.
+    await recordOccurrences(tx, groupId, [...claims.values()]);
+    await syncRecurringBills(tx, groupId, loaded.state, state);
+    // Only member events count as activity for the inactive group rule (O3): recurring posts
+    // by the worker must not keep an abandoned group alive.
+    const memberActivity = toInsert.some((i) => i.event.author_kind === 'member');
     await tx
       .update(groups)
       .set({
         headSeq: head,
         storageBytes: group.storageBytes + newBytes,
-        lastActivityAt: sql`now()`,
+        ...(memberActivity ? { lastActivityAt: sql`now()` } : {}),
       })
       .where(eq(groups.id, groupId));
   }
   const headEventId = toInsert.at(-1)?.event.id ?? loaded.headEventId;
-  return { results, headSeq: head, loaded: { state: builder.finish(), headEventId }, newBytes };
+  return { results, headSeq: head, loaded: { state, headEventId }, newBytes };
 }
 
 /**
@@ -485,7 +553,7 @@ export class GroupExistsError extends Error {
 export async function createGroupWithEvents(
   db: Database,
   input: CreateGroupInput,
-  options: AppendOptions,
+  options: CreateGroupOptions,
 ): Promise<AppendResult[]> {
   const { event, tokenHash, followUp = [], device } = input;
   if (event.type !== 'group.created')
@@ -514,7 +582,11 @@ export async function createGroupWithEvents(
       .onConflictDoNothing()
       .returning({ id: groups.id });
     if (created.length === 0) throw new GroupExistsError();
-    const appended = await appendInTransaction(tx, event.group_id, [event, ...followUp], options);
+    // The group row was made with this token hash just now and has no PIN yet.
+    const appended = await appendInTransaction(tx, event.group_id, [event, ...followUp], {
+      ...options,
+      caller: { kind: 'client', credentials: { tokenHash, grantHash: null } },
+    });
     if (appended.results.some((r) => r.status !== 'inserted')) {
       throw new EventsRejectedError(appended.results, 0);
     }
@@ -538,7 +610,7 @@ export async function createGroupWithEvents(
 export async function createGroup(
   db: Database,
   input: CreateGroupInput,
-  options: AppendOptions,
+  options: CreateGroupOptions,
 ): Promise<AppendResult> {
   const [result] = await createGroupWithEvents(db, input, options);
   if (result === undefined) throw new Error('Group event was not appended');

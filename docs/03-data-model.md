@@ -27,6 +27,8 @@ erDiagram
   groups ||--o{ attachments : stores
   groups ||--o{ categories : adds
   groups ||--o{ devices : sees
+  groups ||--o{ pin_grants : unlocks
+  groups ||--o{ recurring_occurrences : posted
   members ||--o{ member_periods : active_in
   expenses ||--|{ expense_payers : paid_by
   expenses ||--|{ shares : split_into
@@ -43,7 +45,7 @@ erDiagram
     text name
     char3 base_currency
     text time_zone "IANA name"
-    text pin_hash "Argon2id, nullable"
+    text pin_hash "scrypt with salt, nullable"
     bigint head_seq
     bigint storage_bytes
     timestamptz created_at
@@ -203,6 +205,20 @@ erDiagram
     date first_seen
     date last_seen
   }
+  recurring_occurrences {
+    uuid group_id PK, FK
+    uuid recurring_bill_id PK
+    date occurrence_date PK
+    uuid expense_id
+    uuid event_id
+  }
+  pin_grants {
+    uuid group_id PK, FK
+    bytea grant_hash PK "SHA-256 of grant"
+    text device_id "information only"
+    date created_on
+    bigint id "order only, oldest first"
+  }
 ```
 
 | Index or constraint | Purpose |
@@ -213,7 +229,12 @@ erDiagram
 | `events (group_id, batch_id)` | Batch rollback |
 | `expenses (recurring_bill_id, occurrence_date)` unique | No double post by worker (D18) |
 | `groups (token_hash)` unique | Auth lookup (D01) |
+| `pin_grants (group_id, grant_hash)` primary key | Grant lookup. An unlock adds its own grant and never replaces another device's grant. |
+| `pin_grants (group_id, id)` | Drop the oldest grant at `maxPinGrantsPerGroup` |
 | `recurring_bills (next_due)` where not paused and not deleted | Worker due query |
+| `recurring_occurrences (group_id, recurring_bill_id, occurrence_date)` primary key | I13 on the server, which keeps no `expenses` table yet |
+
+Server tables in M2. The server keeps only the worker columns of `recurring_bills`: `group_id`, `id` (primary key together), `next_due`, `paused`, `deleted`. The bill itself is in the log and the folded state. The append path writes the row whenever a bill record changes, in the same transaction as the event. `next_due` is never later than the first run not posted yet. Null means nothing to post: paused, deleted, or ended. `recurring_occurrences` holds one row for each stored `expense.created` with a bill and run date. The append path refuses a second one (I13). Its latest date for a bill is the last posted run. Worker posts do not change `groups.last_activity_at`, so a bill cannot keep an abandoned group alive (O3).
 
 `devices` stores dates only, not times or user agents. See [07 Privacy](07-privacy.md).
 

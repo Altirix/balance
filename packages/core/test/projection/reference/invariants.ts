@@ -1,5 +1,6 @@
 import type { ExpenseCreatedPayload, MemberPeriod, Payer, Share, Split } from '@balance/schema';
 import { isCurrencyCode } from '../../../src/money/currency';
+import { validateBaseMatchesRate } from '../../../src/projection/invariants';
 import { computeShares } from '../../../src/split/compute';
 import { SplitError } from '../../../src/split/errors';
 import { PERCENT_SPLIT_TOTAL } from './constants';
@@ -136,6 +137,9 @@ export function validateExpenseInvariants(
     if (expense.base_amount !== expense.amount || lines.some((l) => l.base_amount !== l.amount)) {
       out.push({ invariant: 'I12', message: 'base amounts differ from amounts in base currency' });
     }
+  }
+  if (options.baseCurrency !== undefined) {
+    out.push(...validateBaseMatchesRate(expense, options.baseCurrency));
   }
   const splitViolations = validateSplitInvariants(expense.split, expense.amount);
   out.push(...splitViolations);

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { MAX_ITEM_LABEL_LENGTH, MAX_RECEIPT_ITEMS } from '@balance/schema';
+import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
-import { amountMessage } from './messages';
+import { amountMessage, itemNameMessage } from './messages';
 import { parseAmountText, type AmountError } from '../../features/expenses/money-input';
 import {
   newItemLine,
@@ -110,7 +110,11 @@ export function ItemEditor(props: ItemEditorProps) {
           const pressed = selected !== undefined && line.assignees.includes(selected);
           // An open line is being typed in: show only a price that is typed and wrong.
           // A closed line shows every problem, so the person sees what is left to fix.
-          const nameError = errs?.name && !open ? s.errorName : null;
+          const nameProblem = errs?.name ?? null;
+          const nameError =
+            nameProblem !== null && (!open || nameProblem !== 'empty')
+              ? itemNameMessage(nameProblem)
+              : null;
           const priceError =
             errs?.price && (!open || line.price.trim() !== '')
               ? priceParsed.ok
@@ -153,7 +157,7 @@ export function ItemEditor(props: ItemEditorProps) {
                   {open ? '✓' : '✎'}
                 </button>
               </div>
-              {!open && (nameError || priceError) ? (
+              {!open && (nameError ?? priceError) ? (
                 <p className="field__error item-line__error">{nameError ?? priceError}</p>
               ) : null}
               {open ? (
@@ -166,9 +170,17 @@ export function ItemEditor(props: ItemEditorProps) {
                       id={`item-name-${line.id}`}
                       className="input"
                       value={line.name}
-                      maxLength={MAX_ITEM_LABEL_LENGTH}
+                      aria-invalid={nameError !== null}
+                      aria-describedby={
+                        nameError === null ? undefined : `item-name-error-${line.id}`
+                      }
                       onChange={(e) => patchLine(line.id, { name: e.target.value })}
                     />
+                    {nameError === null ? null : (
+                      <p id={`item-name-error-${line.id}`} className="field__error">
+                        {nameError}
+                      </p>
+                    )}
                   </div>
                   <MoneyField
                     id={`item-price-${line.id}`}

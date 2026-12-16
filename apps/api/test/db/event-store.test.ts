@@ -11,8 +11,10 @@ import {
   readEvents,
   rowToStoredEvent,
   toStoredEventJson,
+  SERVER_CALLER,
 } from '../../src/db/event-store';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
+import { CredentialsChangedError, GrantRevokedError } from '../../src/db/group-security';
 import { events, groups } from '../../src/db/schema/index';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 import {
@@ -39,7 +41,7 @@ afterEach(async () => {
 });
 
 const append = (groupId: string, batch: readonly ClientEvent[]) =>
-  appendEvents(t.db, groupId, batch, { loader });
+  appendEvents(t.db, groupId, batch, { loader, caller: SERVER_CALLER });
 
 /** Awaits a failing query and returns the database message. Drizzle puts it on `cause`. */
 async function dbError(op: PromiseLike<unknown>): Promise<string> {
@@ -71,7 +73,14 @@ describe('migrations', () => {
     const tables = await t.client.query<{ table_name: string }>(
       `select table_name from information_schema.tables where table_schema = 'public' order by 1`,
     );
-    expect(tables.rows.map((r) => r.table_name)).toEqual(['devices', 'events', 'groups']);
+    expect(tables.rows.map((r) => r.table_name)).toEqual([
+      'devices',
+      'events',
+      'groups',
+      'pin_grants',
+      'recurring_bills',
+      'recurring_occurrences',
+    ]);
     const triggers = await t.client.query<{ tgname: string }>(
       `select tgname from pg_trigger where tgrelid = 'events'::regclass and not tgisinternal order by 1`,
     );
@@ -97,6 +106,30 @@ describe('migrations', () => {
 });
 
 describe('appendEvents', () => {
+  it('R2: a client caller is checked under the row lock; the server caller needs no credential', async () => {
+    const g = await seedGroup(t.db, loader);
+    const [row] = await t.db.select().from(groups).where(eq(groups.id, g));
+    if (row === undefined) throw new Error('no group');
+    const client = (tokenHash: Uint8Array) => ({
+      loader,
+      caller: { kind: 'client' as const, credentials: { tokenHash, grantHash: null } },
+    });
+    await expect(
+      appendEvents(t.db, g, [memberAdded(g, 'Ben')], client(hashGroupToken(newGroupToken()))),
+    ).rejects.toBeInstanceOf(CredentialsChangedError);
+    expect(await seqs(g)).toEqual([1, 2]);
+    expect(
+      (await appendEvents(t.db, g, [memberAdded(g, 'Ben')], client(row.tokenHash))).accepted,
+    ).toBe(true);
+    expect((await append(g, [memberAdded(g, 'Cy')])).accepted).toBe(true);
+    // A group with a PIN needs a stored grant from a client caller.
+    await t.db.update(groups).set({ pinHash: 'scrypt$x' }).where(eq(groups.id, g));
+    await expect(
+      appendEvents(t.db, g, [memberAdded(g, 'Dee')], client(row.tokenHash)),
+    ).rejects.toBeInstanceOf(GrantRevokedError);
+    expect((await append(g, [memberAdded(g, 'Dee')])).accepted).toBe(true);
+  });
+
   it('assigns gapless seq per group, independently across two groups', async () => {
     const a = await seedGroup(t.db, loader);
     const b = await seedGroup(t.db, loader);

@@ -40,9 +40,21 @@ async function main(): Promise<void> {
     // Log the error name and SQLSTATE only: messages of database errors can hold query parameters.
     onUnhandledError: (err) => log('error', `unhandled error: ${safeErrorLabel(err)}`),
   });
-  const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
-    log('info', `listening on port ${info.port}`);
-  });
+  const server = serve(
+    {
+      fetch: app.fetch,
+      port: config.port,
+      hostname: config.host,
+      // A slow body cannot hold a request open for long after its headers passed auth (R2).
+      serverOptions: {
+        requestTimeout: config.requestTimeoutMs,
+        headersTimeout: config.headersTimeoutMs,
+      },
+    },
+    (info) => {
+      log('info', `listening on port ${info.port}`);
+    },
+  );
 
   let closing = false;
   const shutdown = (signal: string): void => {

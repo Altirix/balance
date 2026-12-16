@@ -10,7 +10,15 @@ import {
   type ShareLine,
   type SplitErrorCode,
 } from '@balance/core';
-import { ItemId, MemberId, Split, newId, type SplitMethod } from '@balance/schema';
+import {
+  ItemId,
+  MAX_ITEM_LABEL_LENGTH,
+  MemberId,
+  Split,
+  newId,
+  type SplitMethod,
+} from '@balance/schema';
+import { nameProblem, type NameProblem } from '../../group/name-check';
 import { amountToInputText } from './format';
 import { formatScaled, parseAmountText, parseScaled } from './money-input';
 
@@ -82,8 +90,13 @@ export interface SplitBalance {
   gap: number;
 }
 
+/** Why a receipt line name is not accepted, or null. */
+export function itemNameProblem(name: string): NameProblem | null {
+  return nameProblem(name, MAX_ITEM_LABEL_LENGTH);
+}
+
 export interface ItemFieldErrors {
-  lines: Record<string, { name: boolean; price: boolean }>;
+  lines: Record<string, { name: NameProblem | null; price: boolean }>;
   discount: boolean;
   tax: boolean;
   tip: boolean;
@@ -245,7 +258,10 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
   for (const line of lines) {
     const price = parseAmountText(line.price, ctx.currency);
     if (price.ok) prices[line.id] = price.amount;
-    itemErrors.lines[line.id] = { name: line.name.trim() === '', price: !price.ok };
+    itemErrors.lines[line.id] = {
+      name: itemNameProblem(line.name),
+      price: !price.ok,
+    };
   }
   const discount = optionalAmount(draft.items.discount, ctx.currency);
   const tax = optionalAmount(draft.items.tax, ctx.currency);
@@ -296,7 +312,7 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
 
   let shares: ShareLine[] | null = null;
   let split: Split | null = null;
-  const namesOk = lines.every((l) => l.name.trim() !== '');
+  const namesOk = lines.every((l) => itemNameProblem(l.name) === null);
   if (error === null) {
     const parsed = Split.safeParse({ method: 'item', inputs });
     split = parsed.success ? parsed.data : null;

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { newId } from '@balance/schema';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveGroupId } from '../../src/db/identity';
 import { getDb } from '../../src/db/schema';
@@ -81,7 +82,12 @@ describe('startSync (app runtime)', () => {
   it('a refused token shows "link no longer valid" and the error pill', async () => {
     w.server.token = 'BBBBBBBBBBBBBBBBBBBBBA';
     stop = startSync(getDb(), { lockMode: 'lease' });
-    render(<SyncNotices />);
+    // The banner holds a form and a link, so it lives inside a router like in the app.
+    render(
+      <MemoryRouter>
+        <SyncNotices />
+      </MemoryRouter>,
+    );
     expect(await screen.findByText(en.syncNotices.linkInvalid)).toBeVisible();
     expect(getSyncStatus()).toEqual({ kind: 'error' });
     const requests = w.server.requests.length;

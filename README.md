@@ -52,6 +52,7 @@ mindmap
 | 05 | [User flows](docs/05-user-flows.md) | What does the user see and do? |
 | 06 | [Roadmap](docs/06-roadmap.md) | In which order do we build, and who builds what? |
 | 07 | [Privacy](docs/07-privacy.md) | What do we promise, and how do we enforce it? |
+| 08 | [Orchestrator handoff](docs/08-handoff.md) | Where is the work, and how does a new orchestrator continue? |
 
 ## Phases
 

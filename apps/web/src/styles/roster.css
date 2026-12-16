@@ -1,0 +1,80 @@
+/* Members and presets screens (F06, F07). Layout only. Colours come from tokens.css. */
+.member-list,
+.preset-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member-row,
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.member-row__main,
+.preset-row__main {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.member-row__name,
+.preset-row__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.member-row__status {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.preset-row {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.preset-row__rows {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.preset-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex: 1 1 100%;
+}
+
+.notice--warn {
+  border-width: 2px;
+  border-color: var(--color-primary);
+  font-weight: 700;
+}
+
+.preset-notes {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.save-preset {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}

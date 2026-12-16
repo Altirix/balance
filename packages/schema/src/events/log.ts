@@ -22,8 +22,16 @@ export const BatchRolledBackPayload = z.strictObject({ target_batch_id: BatchId 
 /** `batch.rolled_back` payload type. */
 export type BatchRolledBackPayload = z.infer<typeof BatchRolledBackPayload>;
 
-/** Entity types that `entity.rolled_back` can target: all except `batch`. */
-export const RollbackEntityType = z.enum(ENTITY_TYPES).exclude(['batch']);
+/**
+ * Entity types that `entity.rolled_back` cannot target (D05, D30). A batch has its own undo,
+ * `batch.rolled_back`, which archives members and deletes the other entities of the batch.
+ */
+export const NON_ROLLBACK_ENTITY_TYPES = ['batch'] as const;
+
+/** Entity types that `entity.rolled_back` can target: all except `NON_ROLLBACK_ENTITY_TYPES`. */
+export const RollbackEntityType = z.enum(ENTITY_TYPES).exclude(NON_ROLLBACK_ENTITY_TYPES);
+/** Rollback entity type. */
+export type RollbackEntityType = z.infer<typeof RollbackEntityType>;
 
 /** Event bodies for import and rollback events. */
 export const logEventBodies = [

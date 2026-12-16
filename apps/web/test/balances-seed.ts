@@ -7,6 +7,8 @@ import { TOKEN } from './helpers';
 export interface SeedExpense {
   title: string;
   date?: string;
+  /** Custom category ID from `SeedOptions.categories`. Default: an unknown category. */
+  categoryId?: string;
   /** Who paid, in minor units. */
   payers: Record<string, number>;
   /** Who owes, in minor units. Must add up to the payers. */
@@ -25,6 +27,8 @@ export interface SeedOptions {
   names: readonly string[];
   /** Name of the member this device is. Default: the first. */
   me?: string;
+  /** Custom categories to create before the expenses. */
+  categories?: readonly { id: string; name: string; icon: string }[];
   expenses?: readonly SeedExpense[];
   settlements?: readonly SeedSettlement[];
 }
@@ -75,6 +79,17 @@ export async function seedBalancesGroup(options: SeedOptions): Promise<Seeded> {
   const author = built.creatorId;
   const events: ClientEvent[] = [...built.events];
 
+  for (const c of options.categories ?? []) {
+    events.push(
+      ClientEvent.parse({
+        ...envelope(built.groupId, author, c.id),
+        type: 'category.created',
+        entity_type: 'category',
+        payload: { name: c.name, icon: c.icon },
+      }),
+    );
+  }
+
   for (const x of options.expenses ?? []) {
     const total = Object.values(x.payers).reduce((a, b) => a + b, 0);
     const line = ([name, amount]: [string, number]) => ({
@@ -90,7 +105,7 @@ export async function seedBalancesGroup(options: SeedOptions): Promise<Seeded> {
         payload: {
           title: x.title,
           expense_date: x.date ?? '2025-09-02',
-          category_id: CATEGORY_ID,
+          category_id: x.categoryId ?? CATEGORY_ID,
           amount: total,
           currency: 'GBP',
           rate: '1',

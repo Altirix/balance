@@ -55,12 +55,16 @@ export function Expenses() {
                     <span className="expense-row__main" aria-hidden="true">
                       <span className="expense-row__title">{row.title}</span>
                       <span className="expense-row__meta">
-                        {date} · {paidText(row.payerNames)}
+                        {row.category.icon} {row.category.label} · {date} ·{' '}
+                        {paidText(row.payerNames)}
                       </span>
-                      {row.refund || row.pending ? (
+                      {row.refund || row.pending || row.recurringBillId !== null ? (
                         <span className="expense-row__badges">
                           {row.refund ? (
                             <span className="badge">{t.expenses.common.refundBadge}</span>
+                          ) : null}
+                          {row.recurringBillId !== null ? (
+                            <span className="badge">{t.recurring.mark}</span>
                           ) : null}
                           {row.pending ? (
                             <span className="badge">{t.expenses.common.pendingBadge}</span>

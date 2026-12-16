@@ -287,15 +287,15 @@ Day 31 moves to the last day of shorter months (D18). Posted expenses show the a
 sequenceDiagram
   actor A as Ana
   participant App
-  A->>App: Members, Chloe, Move out, 15 Nov
-  App-->>A: Chloe is inactive from 15 Nov
+  A->>App: Members, Chloe, Last day, 15 Nov
+  App-->>A: Chloe is inactive after 15 Nov
   A->>App: Add member Dan, Move in, 16 Nov
   A->>App: Add expense dated 20 Nov
   App-->>A: Default participants: Ana, Ben, Dan
   Note over App: Chloe stays in history. Her balance stays until settled.
 ```
 
-No member is deleted (D14). Expenses before 15 Nov keep Chloe in the default participants.
+No member is deleted (D14). Expenses up to 15 Nov keep Chloe in the default participants.
 
 ### j. View activity log, see a change diff, rollback (F08)
 

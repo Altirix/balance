@@ -1,0 +1,93 @@
+import { writeFile } from 'node:fs/promises';
+import { safeErrorLabel } from '@balance/api/store';
+import type { Log } from './log';
+import { runTick, type TickDeps, type TickReport } from './tick';
+
+/** Settings of the tick loop. */
+export interface WorkerOptions extends Omit<TickDeps, 'shouldStop'> {
+  /** Milliseconds from the end of one tick to the start of the next. */
+  intervalMs: number;
+  /** The clock. The only source of "now" for the ticks. */
+  now: () => Date;
+  /** Called after each tick that completed, with its report: the health signal. */
+  onTick?: (report: TickReport, at: Date) => void | Promise<void>;
+  log: Log;
+}
+
+/** A running tick loop. */
+export interface Worker {
+  /** Starts the loop: a first tick at once, then one every interval. */
+  start(): void;
+  /** Runs one tick now, unless one is running (then waits for it). For tests and start up. */
+  tick(): Promise<TickReport | null>;
+  /**
+   * Stops the loop. A running tick ends after the bill it is on; each bill posts in its own
+   * transactions, so nothing is left half done. Resolves when no tick runs.
+   */
+  stop(): Promise<void>;
+}
+
+/** Builds the tick loop. Ticks never overlap in one process. */
+export function createWorker(options: WorkerOptions): Worker {
+  const { intervalMs, log } = options;
+  let stopping = false;
+  let timer: NodeJS.Timeout | null = null;
+  let running: Promise<TickReport | null> | null = null;
+
+  const once = async (): Promise<TickReport | null> => {
+    const at = options.now();
+    try {
+      const report = await runTick({ ...options, shouldStop: () => stopping }, at);
+      log(
+        report.failures.length > 0 ? 'warn' : 'info',
+        `tick done: ${report.bills} bills, ${report.posted} posted, ${report.skipped} skipped, ` +
+          `${report.busy} busy, ${report.failures.length} failed`,
+      );
+      if (!report.stopped) await options.onTick?.(report, at);
+      return report;
+    } catch (err) {
+      log('error', `tick failed: ${safeErrorLabel(err)}`);
+      return null;
+    }
+  };
+
+  const tick = (): Promise<TickReport | null> => {
+    running ??= once().finally(() => {
+      running = null;
+    });
+    return running;
+  };
+
+  const schedule = (): void => {
+    if (stopping) return;
+    timer = setTimeout(() => {
+      timer = null;
+      void tick().then(schedule);
+    }, intervalMs);
+  };
+
+  return {
+    start() {
+      stopping = false;
+      void tick().then(schedule);
+    },
+    tick,
+    async stop() {
+      stopping = true;
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      await running;
+    },
+  };
+}
+
+/**
+ * Health signal for the container health check: writes the time of the last completed tick to
+ * `path`. The check reads the file age (deploy/compose.yaml). A worker that cannot reach the
+ * database stops writing, so the container turns unhealthy.
+ */
+export function heartbeatFile(path: string): (report: TickReport, at: Date) => Promise<void> {
+  return async (_report, at) => {
+    await writeFile(path, `${at.toISOString()}\n`, 'utf8');
+  };
+}

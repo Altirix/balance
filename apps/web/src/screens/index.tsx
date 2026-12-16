@@ -16,7 +16,7 @@ export { GroupHome, SettleUp } from './balances';
 
 export { AddExpense, EditExpense, ExpenseDetail, Expenses } from './expenses';
 export { Activity, DeletedView } from './activity';
-export const Summaries = () => <Placeholder title={t.screens.summaries.title} />;
+export { Summary as Summaries } from './summary';
 
 export const More = () => (
   <Placeholder title={t.screens.more.title}>
@@ -25,16 +25,25 @@ export const More = () => (
         <Link to="/more/members">{t.screens.more.members}</Link>
       </li>
       <li>
+        <Link to="/more/presets">{t.presets.title}</Link>
+      </li>
+      <li>
+        <Link to="/more/recurring">{t.recurring.title}</Link>
+      </li>
+      <li>
         <Link to="/more/settings">{t.screens.more.settings}</Link>
       </li>
     </ul>
   </Placeholder>
 );
 
-export const Members = () => <Placeholder title={t.screens.members.title} />;
+export { Members } from './members';
+export { PresetEditor, Presets } from './presets';
+export { Recurring, RecurringEditor } from './recurring';
 export { Settings } from './settings';
 
 export { JoinLink } from './join';
+export { Unlock } from './security';
 
 export function NotFound() {
   return (

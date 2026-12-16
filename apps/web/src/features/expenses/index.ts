@@ -1,5 +1,4 @@
 export * from './actions';
-export * from './categories';
 export * from './events';
 export * from './expense-draft';
 export * from './format';

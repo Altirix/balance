@@ -6,6 +6,7 @@ import {
   type ShareLine,
 } from '@balance/core';
 import {
+  categoryById,
   ExpenseCreatedPayload,
   IsoDate,
   ItemId,
@@ -15,7 +16,6 @@ import {
 } from '@balance/schema';
 import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
-import { DEFAULT_CATEGORY_KEY, categoryIdOf } from './categories';
 import { amountToInputText } from './format';
 import {
   evaluatePayers,
@@ -33,6 +33,9 @@ import {
   type SplitEvaluation,
 } from './split-draft';
 
+/** Category that a new expense starts with. */
+const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
+
 /** The add and edit form as the person sees it: text fields and choices. */
 export interface ExpenseDraft {
   /** Amount text, always positive. The Refund switch makes it negative (D31). */
@@ -49,6 +52,10 @@ export interface ExpenseDraft {
   split: SplitDraft;
   /** False while the split is the default. A date change then recomputes the participants. */
   splitTouched: boolean;
+  /** The preset the split came from (F07), or null. Saved as `preset_id`. */
+  presetId: string | null;
+  /** True once the person changed the split by hand. The form then stops re-applying the preset. */
+  presetEdited: boolean;
 }
 
 export interface ExpenseContext {
@@ -70,9 +77,11 @@ export function newExpenseDraft(input: {
     payerId: input.payerId,
     payers: newPayersDraft(),
     date: input.date,
-    categoryId: categoryIdOf(DEFAULT_CATEGORY_KEY),
+    categoryId: DEFAULT_CATEGORY_ID,
     split: newSplitDraft(input.participantIds),
     splitTouched: false,
+    presetId: null,
+    presetEdited: false,
   };
 }
 
@@ -106,6 +115,9 @@ export function draftFromExpense(data: ExpenseCreatedPayload, currency: string):
     categoryId: data.category_id,
     split: draftFromSplit(data.split, currency, labels),
     splitTouched: true,
+    presetId: data.preset_id,
+    // A saved split is never replaced by the preset on its own.
+    presetEdited: true,
   };
 }
 
@@ -201,7 +213,7 @@ export class ExpenseDraftError extends Error {}
 /**
  * Build the full expense state for `expense.created` or `expense.updated`.
  * Same-currency expense: rate 1, base amounts equal amounts (I12). `base` is the saved expense
- * when editing, so fields this form does not edit (preset, note, recurring link) stay.
+ * when editing, so fields this form does not edit (note, recurring link) stay.
  * Throws `ExpenseDraftError` when the draft is not valid or breaks an invariant.
  */
 export function buildExpensePayload(
@@ -220,11 +232,11 @@ export function buildExpensePayload(
   if (payerLines === null) throw new ExpenseDraftError('The payers are not valid');
   const shares = split.shares.map((s: ShareLine) => ({ ...s, base_amount: s.amount }));
   const candidate = {
-    preset_id: null,
     recurring_bill_id: null,
     occurrence_date: null,
     note: null,
     ...base,
+    preset_id: draft.presetId,
     title: draft.title.trim(),
     expense_date: draft.date,
     category_id: draft.categoryId,

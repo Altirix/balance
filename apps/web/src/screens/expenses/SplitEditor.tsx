@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { SPLIT_METHODS, type SplitMethod } from '@balance/schema';
+import { SPLIT_METHODS, type PresetSplit, type SplitMethod } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, type MemberOption } from '../../features/expenses/members';
 import {
   evaluateSplit,
+  itemNameProblem,
   selectMethod,
   toggleIncluded,
   type SplitDraft,
 } from '../../features/expenses/split-draft';
 import { Avatar, MoneyField } from './fields';
 import { ItemEditor } from './ItemEditor';
-import { splitProblem } from './messages';
+import { SavePresetBox } from '../presets/SavePresetBox';
+import { itemNameMessage, splitProblem } from './messages';
 
 interface SplitEditorProps {
   initial: SplitDraft;
@@ -24,9 +26,18 @@ interface SplitEditorProps {
   members: MemberOption[];
   dateLabel: string;
   payerName: string;
+  /** Methods to offer, in tab order. Default: all of them. A recurring bill has no Item. */
+  methods?: readonly SplitMethod[];
+  /** Replaces the heading above the member rows. Default: members active on `dateLabel`. */
+  membersHeading?: string;
   /** Apply the split. `receiptTotal` is set for the Item method: it becomes the amount. */
   onApply: (draft: SplitDraft, receiptTotal: number | null) => void;
   onCancel: () => void;
+  /**
+   * Save the current Percent or Weight split as a preset (F07). Returns an error message, or
+   * null when saved. Without it, the editor offers no preset button.
+   */
+  onSavePreset?: (name: string, split: PresetSplit) => Promise<string | null>;
 }
 
 /**
@@ -41,6 +52,7 @@ export function SplitEditor(props: SplitEditorProps) {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const memberOrder = useMemo(() => members.map((m) => m.id), [members]);
   const isItem = draft.method === 'item';
+  const methods = props.methods ?? SPLIT_METHODS;
 
   useEffect(() => headingRef.current?.focus(), []);
 
@@ -56,10 +68,12 @@ export function SplitEditor(props: SplitEditorProps) {
   );
 
   const needAmount = !isItem && total === null;
-  const blankName = isItem && draft.items.lines.some((l) => l.name.trim() === '');
+  const badName = isItem
+    ? draft.items.lines.map((l) => itemNameProblem(l.name)).find((p) => p !== null)
+    : undefined;
   const problem = needAmount
     ? s.needAmount
-    : (splitProblem(evaluation, currency) ?? (blankName ? t.expenses.items.errorName : null));
+    : (splitProblem(evaluation, currency) ?? (badName ? itemNameMessage(badName) : null));
   const canApply = evaluation.valid && problem === null;
 
   const chooseMethod = (method: SplitMethod) => {
@@ -67,7 +81,7 @@ export function SplitEditor(props: SplitEditorProps) {
   };
 
   const onTabKey = (event: KeyboardEvent, index: number) => {
-    const last = SPLIT_METHODS.length - 1;
+    const last = methods.length - 1;
     const targets: Record<string, number> = {
       ArrowRight: index === last ? 0 : index + 1,
       ArrowLeft: index === 0 ? last : index - 1,
@@ -77,7 +91,7 @@ export function SplitEditor(props: SplitEditorProps) {
     const target = targets[event.key];
     if (target === undefined) return;
     event.preventDefault();
-    const method = SPLIT_METHODS[target] as SplitMethod;
+    const method = methods[target] as SplitMethod;
     chooseMethod(method);
     tabRefs.current[method]?.focus();
   };
@@ -129,7 +143,7 @@ export function SplitEditor(props: SplitEditorProps) {
       <p className="screen__lead">{context}</p>
 
       <div role="tablist" aria-label={s.methodTabs} className="tabs">
-        {SPLIT_METHODS.map((method, index) => (
+        {methods.map((method, index) => (
           <button
             key={method}
             id={`split-tab-${method}`}
@@ -167,7 +181,9 @@ export function SplitEditor(props: SplitEditorProps) {
           />
         ) : (
           <>
-            <h2 className="split-editor__subheading">{s.membersHeading(props.dateLabel)}</h2>
+            <h2 className="split-editor__subheading">
+              {props.membersHeading ?? s.membersHeading(props.dateLabel)}
+            </h2>
             <ul className="split-rows" aria-label={s.membersList}>
               {members.map((m) => {
                 const included = draft.included.includes(m.id);
@@ -247,6 +263,20 @@ export function SplitEditor(props: SplitEditorProps) {
       </div>
 
       <p className="field__hint">{s.rounding}</p>
+
+      {props.onSavePreset !== undefined &&
+      (draft.method === 'percent' || draft.method === 'weight') ? (
+        <SavePresetBox
+          canSave={canApply}
+          onSave={(name) => {
+            const split = evaluation.split;
+            if (split?.method !== 'percent' && split?.method !== 'weight') {
+              return Promise.resolve(t.presets.saveAs.unavailable);
+            }
+            return props.onSavePreset?.(name, split) ?? Promise.resolve(null);
+          }}
+        />
+      ) : null}
 
       <div className="button-row button-row--end">
         <button type="button" className="button button--secondary" onClick={props.onCancel}>

@@ -40,6 +40,12 @@ export const MAX_EXPENSE_ITEM_ROWS = MAX_RECEIPT_ITEMS + 3;
 /** Largest number of active periods of one member (D14). A chosen guard. */
 export const MAX_MEMBER_PERIODS = 50;
 
+/**
+ * Largest number of occurrences of one recurring bill that the worker posts in one tick
+ * (02 Architecture section 5f). The rest post on the next tick.
+ */
+export const MAX_RECURRING_CATCH_UP = 400;
+
 /** Largest length of a group name. */
 export const MAX_GROUP_NAME_LENGTH = 100;
 
@@ -73,6 +79,27 @@ export const MAX_TIME_ZONE_LENGTH = 64;
 /** Largest length of a rate decimal string. */
 export const MAX_RATE_LENGTH = 32;
 
+/**
+ * Smallest usable exchange rate is 10 to this power (04 Algorithms section 4.2). A chosen guard
+ * against absurd rates: it matches the smallest step of the `numeric(20,10)` rate column.
+ * Checked in core (`parseRate`), not by the `Rate` schema.
+ */
+export const MIN_RATE_POWER_OF_TEN = -10;
+
+/**
+ * Every usable exchange rate is below 10 to this power (04 Algorithms section 4.2). A chosen guard
+ * against absurd rates: it matches the 10 integer digits of the `numeric(20,10)` rate column.
+ * Checked in core (`parseRate`), not by the `Rate` schema.
+ */
+export const MAX_RATE_POWER_OF_TEN = 10;
+
+/**
+ * Most calendar days that a rate lock looks back from the expense date for a published rate
+ * (D12: weekends and holidays). A chosen guard: the longest ECB gap (Good Friday to Easter
+ * Monday) is 4 days.
+ */
+export const MAX_RATE_LOOKBACK_DAYS = 7;
+
 /** Largest length of a device ID. */
 export const MAX_DEVICE_ID_LENGTH = 64;
 
@@ -96,3 +123,12 @@ export const MIN_YEAR = 2000;
 
 /** Last year a calendar date or timestamp may have (F6). */
 export const MAX_YEAR = 2100;
+
+/**
+ * Shortest group PIN (D03). D03 sets no length, so this is a chosen guard: 6 digits give one
+ * million values, which the per-group attempt budget (config/limits.json) makes slow to guess.
+ */
+export const MIN_PIN_LENGTH = 6;
+
+/** Longest group PIN (D03). Long enough for a passphrase of digits, short enough to type. */
+export const MAX_PIN_LENGTH = 12;

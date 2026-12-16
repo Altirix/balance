@@ -1,5 +1,6 @@
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
-import { ENV_API_URL, ENV_BASE_URL } from '../harness/paths.ts';
+import type { TickResult } from '../harness/control-server.ts';
+import { ENV_API_URL, ENV_BASE_URL, ENV_CONTROL_URL } from '../harness/paths.ts';
 
 /** Phone viewport of every device. */
 export const PHONE = { width: 390, height: 844 } as const;
@@ -34,6 +35,12 @@ interface Fixtures {
   appUrl: string;
   /** URL of the API port itself, for direct reads of the server log. */
   apiUrl: string;
+  /**
+   * Runs one tick of the recurring worker against the harness database, with `now` as the clock
+   * (an ISO time). The tick posts the runs that are due at that time. Test-only: the control
+   * server exists only in the harness process, not in apps/api.
+   */
+  runWorkerTick: (now: string) => Promise<TickResult>;
 }
 
 function required(name: string): string {
@@ -58,6 +65,18 @@ export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern
   apiUrl: async ({}, use) => {
     await use(required(ENV_API_URL));
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  runWorkerTick: async ({}, use) => {
+    const control = required(ENV_CONTROL_URL);
+    await use(async (now) => {
+      const response = await fetch(`${control}/tick?now=${encodeURIComponent(now)}`, {
+        method: 'POST',
+      });
+      if (!response.ok) throw new Error(`worker tick failed with status ${response.status}`);
+      return (await response.json()) as TickResult;
+    });
   },
 
   watch: [

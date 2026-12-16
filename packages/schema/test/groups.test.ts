@@ -134,8 +134,12 @@ describe('group responses', () => {
       base_currency: 'EUR',
       time_zone: 'Europe/Berlin',
       head_seq: 2,
+      pin_set: false,
     };
     expect(GroupResponse.safeParse(meta).success).toBe(true);
+    // The PIN flag is required; the PIN itself or its hash is never a field.
+    expect(GroupResponse.safeParse({ ...meta, pin_set: undefined }).success).toBe(false);
+    expect(GroupResponse.safeParse({ ...meta, pin_hash: 'x' }).success).toBe(false);
     expect(GroupResponse.safeParse({ ...meta, head_seq: -1 }).success).toBe(false);
   });
 });

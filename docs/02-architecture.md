@@ -70,8 +70,8 @@ flowchart TB
 | `packages/core` | Pure functions. No I/O, no clock, no random. Inputs give outputs. |
 | Projection reducer | Lives in `packages/core`. Client and server use the same reducer (D17). |
 | `packages/schema` | Types only plus Zod. `core` imports its types. |
-| Apps | Apps never import other apps. |
-| Worker and API | They share the database. They do not call each other. |
+| Apps | Apps never import other apps. One exception: the worker imports the store entry of the API (`@balance/api/store`, database and append path only, no HTTP code). |
+| Worker and API | They share the database and one append path. They do not call each other. |
 
 ## 3. Client internal structure
 
@@ -134,6 +134,76 @@ Choice: the token is in the URL fragment. Format: `https://host/g#t=<token>&g=<g
 | 6 | The "Share link" button rebuilds the full group link from IndexedDB. |
 
 A 128-bit random token needs no slow hash. SHA-256 gives a direct index lookup.
+
+### 4a. Group PIN and link rotation (D03, D26)
+
+| Secret | Made by | On the device | On the server | Sent as |
+|---|---|---|---|---|
+| Group token | Device (128 bits) | `groups.token` in IndexedDB | SHA-256 in `groups.token_hash` | `Authorization: Bearer` |
+| Group PIN | Member (6 to 12 digits) | Never stored | scrypt with salt in `groups.pin_hash` | JSON body of PIN calls only |
+| PIN grant | Device (128 bits) | `groups.grant` in IndexedDB | SHA-256 in `pin_grants`, keyed by group and grant hash. The device ID is information only. | `X-Pin-Grant` header |
+
+| Event | Effect |
+|---|---|
+| PIN set or changed | Every grant is revoked. The device that made the change keeps a new grant. |
+| PIN removed | Every grant is revoked. The token alone opens the group. |
+| Link rotated | The token hash is replaced in one transaction. The old token gets 401 at once. Every grant is revoked. The rotating device keeps a new grant. The group PIN budgets are refilled. |
+| Right PIN on unlock | The grant of the request is added. It never replaces another grant, whatever device ID is sent. At `maxPinGrantsPerGroup` the oldest grant is dropped. |
+| Any PIN check | One token from the PIN check budget of the IP and of the group. Nothing gives it back. |
+| Wrong PIN | Also one token from the wrong-PIN budget of the IP and of the group. A right PIN gives this token back. |
+| Push in flight during a rotation or PIN change | The push checks the token hash and the grant again under the group row lock. It gets 401 or `pin_required` and stores nothing. |
+
+Limits of PIN requests. Values are in `config/limits.json`.
+
+| Step, in order | Limit | Over it |
+|---|---|---|
+| 1 | `pushPerIp` and `pushPerGroup`. For `POST /unlock` the group part is an unlock bucket of its own. | 429 |
+| 2 | A hash slot: `pinHashSlots.running` hashes at once, `pinHashSlots.queued` may wait | 429 at once, no budget used |
+| 3 | `pinCheckPerIp`, `pinCheckPerGroup`: every request that runs scrypt | 429 |
+| 4 | `pinAttemptPerIp`, `pinAttemptPerGroup`: wrong PINs | 429 |
+
+The unlock bucket is not the push bucket of the group. So a stranger with the link cannot stop the sync of members (F3). The four PIN budgets fail closed. They never forget a bucket in use. When `maxTrackedKeys` buckets are in use, a new key gets 429.
+
+| Setting in `config/api.env` | Default | Node server option |
+|---|---|---|
+| `API_REQUEST_TIMEOUT_SECONDS` | 30 | `requestTimeout` |
+| `API_HEADERS_TIMEOUT_SECONDS` | 30 | `headersTimeout` |
+
+The recurring worker writes through the same append path with an explicit server caller. It has no client credential to check.
+
+A device makes a new token or grant before the call. It saves it in `next_token` or `next_grant`, with `next_call_until`. A lost answer cannot lose the key. On the next 401 or 403 the device tries the saved pair. It keeps the pair when the server accepts it. A refusal drops the pair only in two cases:
+
+| Case | Why it is safe |
+|---|---|
+| The check was sent after the server answered the call | The change has committed or never will. |
+| The check was sent after `next_call_until` (60 s) | The call cannot still run. |
+
+A check sent earlier may reach the server before the change commits. A rotation retry with the new token as Bearer is a no-op success.
+
+"Leave group on this device" deletes the group row, log, outbox, projections, and conflicts. It also deletes attachments and files by `group_id` (client schema version 3) and the sync lock row.
+
+```mermaid
+sequenceDiagram
+  actor A as Member on device A
+  participant DA as Device A
+  participant API as API
+  participant DB as Postgres
+  participant DBB as Device B
+  A->>DA: Get a new link
+  DA->>DA: Make token N and grant G, save as next pair
+  DA->>API: POST /groups/{id}/link, Bearer old token, grant, body N and G
+  API->>DB: Lock group row, check token and grant, set token hash, delete grants, store G
+  API-->>DA: 200 pin_set
+  DA->>DA: Use N and G, outbox unchanged
+  DBB->>API: Push with old token
+  API-->>DBB: 401
+  DBB->>DBB: Held, show paste field
+  DBB->>API: Paste new link, GET /groups/{id} with N
+  API-->>DBB: 403 pin_required
+  DBB->>API: POST /groups/{id}/unlock, PIN and new grant
+  API-->>DBB: 200
+  DBB->>API: Push held outbox with N and grant
+```
 
 ## 5. Sequence diagrams
 
@@ -280,13 +350,13 @@ sequenceDiagram
   participant API as API
   participant D as Devices
   loop Every tick, default 15 minutes
-    W->>PG: Select due bills FOR UPDATE SKIP LOCKED
+    W->>PG: Select due bills from the partial index, page by page
     loop Each bill
       W->>W: core lists occurrence dates from next_due to today in group time zone
       loop Each missed occurrence date
         W->>W: core finds active members on date, computes shares
-        W->>PG: Insert expense.created, author system, with bill id and occurrence date
-        Note over PG: Unique bill id and occurrence date blocks a double post
+        W->>PG: Append expense.created by the push path, author system, with bill id and occurrence date
+        Note over PG: Event ID and unique bill id and occurrence date block a double post
       end
       W->>PG: Set next_due to next date, commit
     end
@@ -301,6 +371,11 @@ sequenceDiagram
 | Day 31 | Clamps to month end. See [04 Algorithms](04-algorithms.md). |
 | Paused bill | No posts. No catch-up for the paused interval. |
 | Foreign currency bill | Uses the stored rate for the occurrence date. |
+| Event | `expense.created`, ID and expense ID derived from group, bill, and run date. `client_ts` is the run date at 00:00 UTC, so a retry makes the same event. |
+| Lock | A worker takes an advisory lock for each bill, then the group row lock of the push path. Two workers never post the same bill at once. |
+| Already posted | A stored event ID (same or edited bill, I03) or a stored run date (I13) means skip. |
+| Failure | A core error stops that bill at that run. It is logged by code only. Other bills and groups go on. |
+| Settings | `config/worker.env`: tick interval, batch size, health file. |
 
 ### 5g. Attachment upload with offline blob queue (D19)
 
@@ -378,7 +453,7 @@ stateDiagram-v2
   Sending --> Pending : network error, backoff
   Sending --> Rejected : validation error 4xx
   Sending --> Held : auth error 401 or 403
-  Held --> Pending : token valid again
+  Held --> Pending : new link pasted or PIN entered
   Rejected --> Discarded : member discards
   Rejected --> Pending : member fixes, new event replaces it
   Confirmed --> [*] : moved to log
@@ -389,7 +464,7 @@ stateDiagram-v2
 |---|---|---|
 | Pending, Sending, Blocked | Yes | Offline or syncing |
 | Rejected | No | Error with reason |
-| Held | Yes | Link not valid |
+| Held | Yes | Link not valid, or PIN needed |
 | Confirmed | Yes, from log | None |
 
 A conflict is not a rejection. The server accepts it and sets the conflict flag.
@@ -442,6 +517,10 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | POST | `/scan` | Receipt image to scan job. Returns 202 and a job ID. Image not stored. | Group token, scan quota |
 | GET | `/scan/{job}` | Job status. Returns the draft when done. Draft is deleted after the first read. | Group token |
 | GET | `/export?format=json\|csv` | Full log as JSON or projection as CSV. PDF is built on the client. | Group token |
+| POST | `/groups/{id}/unlock` | Body: PIN, new grant, device ID. A right PIN stores the grant. | Group token, PIN budget |
+| POST | `/groups/{id}/pin` | Set or change the PIN. Body: current PIN (when set), new PIN, new grant, device ID. Revokes all grants. | Group token and grant, PIN budget |
+| POST | `/groups/{id}/pin/remove` | Remove the PIN. Body: current PIN. Revokes all grants. | Group token and grant, PIN budget |
+| POST | `/groups/{id}/link` | Rotate the link (D26). Body: new token, new grant, device ID. Revokes all grants. | Group token and grant |
 | GET | `/healthz` | Liveness. | None |
 
 | Push result status | Meaning | Client action |
@@ -462,7 +541,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Group link leak (chat forward, screenshot) | PIN option (D03). Immutable log and rollback undo damage (D05). Activity log shows device IDs. A member can rotate the link (D26). |
 | Token leak by URL path, query, or Referer | Token only in the fragment. `Referrer-Policy: no-referrer`. Fragment removed after load. API reads token only from header. Logs redact `Authorization`. |
 | Token brute force | 128-bit random token. Rate limit on failed auth for each IP. Same 401 for all failures. |
-| PIN brute force | Attempt limit for each group and device. Exponential backoff. PIN hash with Argon2id. |
+| PIN brute force and hash load | Only a token holder can try a PIN. Wrong PINs use a budget for each group and each IP. Every PIN check also uses a budget that is never given back, and a few hashes run at once (`config/limits.json`, section 4a). The PIN budgets fail closed. A device with a grant never needs them, so a stranger cannot lock it out. Rotation refills the group budgets. PIN hash with scrypt and a salt, off the main thread. Constant-time compares. |
 | Upload abuse | Max 2 MB for each file. Magic byte check for WebP and JPEG. Group storage quota (D25). `X-Content-Type-Options: nosniff`. Files served with `Content-Disposition: attachment` unless image. |
 | XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Cells that start with `=`, `+`, `-`, `@` get a leading quote. |
@@ -472,7 +551,7 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
 | Quota exhaustion and DoS | Rate limits for events, scans, and uploads for each group and IP. Body size limits. Page limit 500. SSE connection limit for each group. |
 | Payment deep link tampering | Links built from fixed templates for each provider. Handles validated by pattern. |
-| Lost or stolen device | "Leave group on this device" clears IndexedDB data for that group. |
+| Lost or stolen device | "Leave group on this device" clears the token, grant, and data of that group in IndexedDB. Another member can rotate the link. |
 | Server data exposure | Only token hashes stored. TLS everywhere. Data is not end-to-end encrypted (O4). |
 | Third-party tracking | No third-party scripts. CSP `default-src 'self'` (D24). |
 
@@ -517,7 +596,7 @@ flowchart LR
 | `config/Caddyfile` | Site, TLS, static files, `/v1` proxy, SSE flush. |
 | `config/security-headers.caddy` | CSP, Referrer-Policy, HSTS, nosniff. Imported by Caddyfile. |
 | `config/api.env` | Port, database URL, object storage endpoint, log level. |
-| `config/worker.env` | Tick interval, catch-up limit, orphan purge age. |
+| `config/worker.env` | Tick interval, batch size, health file. The catch-up limit is fixed in `packages/schema`. |
 | `config/postgres.env` | Database name, user, password. |
 | `config/minio.env` | Root user, password, bucket name. |
 | `config/limits.json` | Rate limits, storage quota, scan quota, body sizes. |

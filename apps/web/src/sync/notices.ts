@@ -1,4 +1,4 @@
-import { getRecord, type ProjectionState } from '@balance/core';
+import { getRecord, rollbackBlockReason, undoTarget, type ProjectionState } from '@balance/core';
 import type { ClientEvent, EntityType, StoredEvent } from '@balance/schema';
 import type { BalanceDb } from '../db/schema';
 import { loadState } from '../group/local';
@@ -19,6 +19,8 @@ export interface ConflictItem {
   author: string | null;
   /** Member who made the change before it. */
   previousAuthor: string | null;
+  /** True when "Restore other version" can restore the replaced version (a rollback, D07). */
+  canRestore: boolean;
 }
 
 /** One rejected outbox event, kept for the member to see (02 Architecture 6a). */
@@ -58,6 +60,11 @@ function memberName(state: ProjectionState, id: string | null): string | null {
   return state.members[id]?.data.name ?? null;
 }
 
+function canRestoreOther(state: ProjectionState, entityId: string): boolean {
+  const target = undoTarget(state, entityId);
+  return target !== null && rollbackBlockReason(state, target) === null;
+}
+
 /** Reads unseen conflict notices and rejected events of a group. */
 export async function loadSyncNotices(db: BalanceDb, groupId: string): Promise<SyncNoticesData> {
   const [rows, outbox, deviceId] = await Promise.all([
@@ -93,6 +100,7 @@ export async function loadSyncNotices(db: BalanceDb, groupId: string): Promise<S
       title: titleOf(state, event.entity_type, event.entity_id, event.payload),
       author: memberName(state, event.author_member_id),
       previousAuthor: memberName(state, previous?.author_member_id ?? null),
+      canRestore: canRestoreOther(state, event.entity_id),
     });
   }
 

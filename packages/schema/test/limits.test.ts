@@ -126,6 +126,7 @@ describe('every string has a length bound that aborts first', () => {
         base_currency: 'EUR',
         time_zone: 'UTC',
         head_seq: 0,
+        pin_set: false,
       },
       ['name'],
     );

@@ -182,6 +182,7 @@ export function groupRoutes(
       base_currency: group.baseCurrency,
       time_zone: group.timeZone,
       head_seq: group.headSeq,
+      pin_set: group.pinSet,
     };
     return c.json(body);
   });

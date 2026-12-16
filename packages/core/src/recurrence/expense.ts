@@ -1,0 +1,356 @@
+import {
+  ExpenseCreatedPayload,
+  MAX_WEIGHT_THOUSANDTHS,
+  type PresetSplit,
+  type RecurringCreatedPayload,
+  type Split,
+} from '@balance/schema';
+import { FxError } from '../fx/errors';
+import { convertExpenseLines } from '../fx/lines';
+import type { LockedRate } from '../fx/lock';
+import { SAME_CURRENCY_RATE } from '../fx/limits';
+import { allocate, compareMemberIds } from '../money/allocate';
+import { MoneyError } from '../money/errors';
+import { applyPresetSplit } from '../preset/apply';
+import { splitMemberIds, validateExpenseInvariants } from '../projection/invariants';
+import { computeShares } from '../split/compute';
+import { SplitError } from '../split/errors';
+import { RecurrenceError } from './errors';
+import { isOccurrence } from './schedule';
+
+/** Roster facts for one run. The roster module computes them; this module only reads them. */
+export interface OccurrenceRoster {
+  /** Members active on the run date (D15, section 6.1). */
+  readonly activeMemberIds: ReadonlySet<string> | readonly string[];
+  /**
+   * Pro-rata bills only: active days of each member in the billing period of the run
+   * (section 6.4, see `occurrencePeriod`). A member that is not in the map has 0 days.
+   */
+  readonly activeDays?: ReadonlyMap<string, number>;
+}
+
+/** Inputs of `buildOccurrenceExpense`. */
+export interface OccurrenceExpenseInput {
+  /** ID of the recurring bill. */
+  readonly billId: string;
+  /** Current bill state (`RecurringRecord.data`). */
+  readonly bill: RecurringCreatedPayload;
+  /** The run date. It becomes the expense date and the occurrence date (section 8.1). */
+  readonly occurrenceDate: string;
+  /** Base currency of the group. */
+  readonly baseCurrency: string;
+  /** Split of the preset that `bill.preset_id` names. Required when it is set. */
+  readonly preset?: PresetSplit | null;
+  readonly roster: OccurrenceRoster;
+  /**
+   * Locked rate of the run date for a bill in another currency than the base currency (D11):
+   * the result of `lockRate` or `chooseRate`. Ignored for a bill in the base currency. Without
+   * it a foreign currency bill throws `CURRENCY_CONVERSION_UNSUPPORTED`.
+   */
+  readonly rate?: Pick<LockedRate, 'rate' | 'source'> | null;
+}
+
+/** The expense for one run, with notes for the activity log. */
+export interface OccurrenceExpense {
+  /** Payload for `expense.created`, parsed by the schema and checked against the invariants. */
+  readonly payload: ExpenseCreatedPayload;
+  /** Template members left out because they are not active (or have 0 active days). */
+  readonly droppedMemberIds: readonly string[];
+  /** True when no template member could take a share and the section 6.2 fallback was used. */
+  readonly fallbackEqual: boolean;
+}
+
+interface ResolvedSplit {
+  readonly split: Split;
+  readonly dropped: string[];
+  readonly fallbackEqual: boolean;
+  /** Shares already computed by the shared preset logic, when it made the split. */
+  readonly shares?: readonly { member_id: string; amount: number }[];
+}
+
+function sortedIds(ids: Iterable<string>): string[] {
+  return [...new Set(ids)].sort(compareMemberIds);
+}
+
+function equalSplit(memberIds: readonly string[]): Split {
+  return {
+    method: 'equal',
+    inputs: { participants: memberIds.map((member_id) => ({ member_id })) },
+  } as Split;
+}
+
+function weightSplit(rows: readonly { member_id: string; weight: number }[]): Split {
+  return {
+    method: 'weight',
+    inputs: { participants: rows.map((r) => ({ member_id: r.member_id, thousandths: r.weight })) },
+  } as Split;
+}
+
+/** Base weight of each template row (section 6.4): 1 for equal, else the percent or weight. */
+function baseWeights(split: Split): { member_id: string; weight: number }[] | null {
+  switch (split.method) {
+    case 'equal':
+      return split.inputs.participants.map((p) => ({ member_id: p.member_id, weight: 1 }));
+    case 'percent':
+      return split.inputs.participants.map((p) => ({
+        member_id: p.member_id,
+        weight: p.basis_points,
+      }));
+    case 'weight':
+      return split.inputs.participants.map((p) => ({
+        member_id: p.member_id,
+        weight: p.thousandths,
+      }));
+    case 'exact':
+    case 'item':
+      return null;
+  }
+}
+
+function noActiveMembers(date: string): RecurrenceError {
+  return new RecurrenceError('NO_ACTIVE_MEMBERS', `no member is active on ${date}`);
+}
+
+/**
+ * Sections 6.2 and 6.3 for a percent or weight template without pro-rata. It calls the shared
+ * preset logic (`applyPresetSplit`), so a recurring run and a manual expense with the same
+ * preset and roster get the same split and the same shares. Percent stays percent.
+ */
+function resolveWeighted(
+  template: PresetSplit,
+  amount: number,
+  currency: string,
+  active: ReadonlySet<string>,
+  date: string,
+): ResolvedSplit {
+  const result = applyPresetSplit(template, amount, currency, active);
+  if (!result.ok) {
+    if (result.error.code === 'NO_ACTIVE_MEMBERS') throw noActiveMembers(date);
+    throw invalid(`${result.error.code}: ${result.error.message}`);
+  }
+  const dropped = sortedIds(
+    result.warnings.flatMap((w) =>
+      w.code === 'MEMBER_DROPPED' && w.memberId !== null ? [w.memberId] : [],
+    ),
+  );
+  const fallbackEqual = result.warnings.some((w) => w.code === 'FALLBACK_EQUAL');
+  return { split: result.split, dropped, fallbackEqual, shares: result.shares };
+}
+
+/**
+ * Sections 6.2 and 6.3 for a run without pro-rata. All template members active: the template
+ * is used unchanged. Percent and weight templates go through the shared preset logic. Equal
+ * drops the inactive members. Exact amounts cannot fit fewer members. No usable member left:
+ * equal among the active members.
+ */
+function resolvePlain(
+  template: Split,
+  amount: number,
+  currency: string,
+  active: ReadonlySet<string>,
+  date: string,
+): ResolvedSplit {
+  if (template.method === 'percent' || template.method === 'weight') {
+    return resolveWeighted(template, amount, currency, active, date);
+  }
+  const ids = splitMemberIds(template);
+  const dropped = sortedIds(ids.filter((id) => !active.has(id)));
+  if (dropped.length === 0) return { split: template, dropped, fallbackEqual: false };
+  if (template.method === 'equal') {
+    const kept = ids.filter((id) => active.has(id));
+    if (kept.length > 0) return { split: equalSplit(kept), dropped, fallbackEqual: false };
+  }
+  const everyone = sortedIds(active);
+  if (everyone.length === 0) throw noActiveMembers(date);
+  return { split: equalSplit(everyone), dropped, fallbackEqual: true };
+}
+
+function gcd(a: number, b: number): number {
+  let x = a;
+  let y = b;
+  while (y !== 0) [x, y] = [y, x % y];
+  return x;
+}
+
+/**
+ * Weight rows as a split that reproduces their allocation. Weights above the schema weight
+ * limit are divided by their common divisor; if they are still too large, the allocated
+ * shares are stored as an exact split, so the shares still match the split (I18).
+ */
+function proRataSplit(amount: number, rows: readonly { member_id: string; weight: number }[]) {
+  const divisor = rows.reduce((acc, r) => gcd(acc, r.weight), 0);
+  const reduced = rows.map((r) => ({ member_id: r.member_id, weight: r.weight / divisor }));
+  if (reduced.every((r) => r.weight <= MAX_WEIGHT_THOUSANDTHS)) return weightSplit(reduced);
+  const shares = allocate(
+    amount,
+    reduced.map((r) => r.member_id),
+    reduced.map((r) => r.weight),
+  );
+  return {
+    method: 'exact',
+    inputs: {
+      participants: reduced.map((r, i) => ({ member_id: r.member_id, amount: shares[i] })),
+    },
+  } as Split;
+}
+
+function assertActiveDays(days: ReadonlyMap<string, number>): void {
+  for (const [memberId, value] of days) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RecurrenceError(
+        'ROSTER_INVALID',
+        `active days ${String(value)} of ${memberId} is not an integer 0 or more`,
+      );
+    }
+  }
+}
+
+/**
+ * Section 6.4: each base weight is multiplied by the member's active days in the billing
+ * period. Members with 0 days get weight 0 and share 0. When every product is 0, all members
+ * with active days share by their days (section 6.2 fallback).
+ */
+function resolveProRata(
+  template: Split,
+  amount: number,
+  days: ReadonlyMap<string, number>,
+  date: string,
+): ResolvedSplit {
+  assertActiveDays(days);
+  const rows = baseWeights(template);
+  if (rows === null) {
+    throw new RecurrenceError(
+      'SPLIT_UNSUPPORTED',
+      `pro-rata needs an equal, percent or weight split, not ${template.method}`,
+    );
+  }
+  const daysOf = (id: string): number => days.get(id) ?? 0;
+  const dropped = sortedIds(rows.filter((r) => daysOf(r.member_id) === 0).map((r) => r.member_id));
+  const weighted = rows.map((r) => ({
+    member_id: r.member_id,
+    weight: r.weight * daysOf(r.member_id),
+  }));
+  if (weighted.some((r) => r.weight > 0)) {
+    return { split: proRataSplit(amount, weighted), dropped, fallbackEqual: false };
+  }
+  const everyone = sortedIds([...days.keys()].filter((id) => daysOf(id) > 0));
+  if (everyone.length === 0) throw noActiveMembers(date);
+  const fallback = everyone.map((id) => ({ member_id: id, weight: daysOf(id) }));
+  return { split: proRataSplit(amount, fallback), dropped, fallbackEqual: true };
+}
+
+function templateOf(input: OccurrenceExpenseInput): Split {
+  const { bill } = input;
+  if (bill.split !== null) return bill.split;
+  if (input.preset === undefined || input.preset === null) {
+    throw new RecurrenceError('PRESET_MISSING', `the split of preset ${bill.preset_id} is missing`);
+  }
+  return input.preset as Split;
+}
+
+function invalid(message: string): RecurrenceError {
+  return new RecurrenceError('EXPENSE_INVALID', message);
+}
+
+/**
+ * Builds the `expense.created` payload for one run of a recurring bill (D18, sections 6 and 8).
+ * - Expense date and occurrence date are the run date; `recurring_bill_id` is the bill ID.
+ * - The payer pays the full amount. Participants follow the roster of the run date (D15,
+ *   F05-A5), or the active days of its billing period when `pro_rata` is set (section 6.4).
+ * - Without pro-rata, percent and weight splits (a preset or the bill's own) use the shared
+ *   preset rule `applyPresetSplit` (section 6.3), so shares equal those of a manual expense.
+ * - Same currency: rate 1 and base amounts equal amounts (I12). A foreign currency bill uses
+ *   `input.rate` (section 4.3: total converted once, lines allocated); without it, it throws
+ *   `CURRENCY_CONVERSION_UNSUPPORTED`.
+ * The result passes the schema and `validateExpenseInvariants`. Throws `RecurrenceError`:
+ * `NOT_AN_OCCURRENCE`, `PRESET_MISSING`, `ROSTER_INVALID`, `NO_ACTIVE_MEMBERS`,
+ * `SPLIT_UNSUPPORTED` (item splits, and exact splits with pro-rata), `EXPENSE_INVALID`.
+ */
+export function buildOccurrenceExpense(input: OccurrenceExpenseInput): OccurrenceExpense {
+  const { bill, occurrenceDate: date } = input;
+  if (!isOccurrence(bill, date)) {
+    throw new RecurrenceError('NOT_AN_OCCURRENCE', `${date} is not a run date of the bill`);
+  }
+  const foreign = bill.currency !== input.baseCurrency;
+  if (foreign && (input.rate === undefined || input.rate === null)) {
+    throw new RecurrenceError(
+      'CURRENCY_CONVERSION_UNSUPPORTED',
+      `bill currency ${bill.currency} differs from base currency ${input.baseCurrency} and no rate is given`,
+    );
+  }
+  const template = templateOf(input);
+  if (template.method === 'item') {
+    throw new RecurrenceError('SPLIT_UNSUPPORTED', 'a recurring bill cannot use an item split');
+  }
+  let resolved: ResolvedSplit;
+  if (bill.pro_rata) {
+    const days = input.roster.activeDays;
+    if (days === undefined) {
+      throw new RecurrenceError('ROSTER_INVALID', 'a pro-rata bill needs active days');
+    }
+    resolved = resolveProRata(template, bill.amount, days, date);
+  } else {
+    resolved = resolvePlain(
+      template,
+      bill.amount,
+      bill.currency,
+      new Set(input.roster.activeMemberIds),
+      date,
+    );
+  }
+  let shares = resolved.shares;
+  if (shares === undefined) {
+    try {
+      shares = computeShares(bill.amount, resolved.split, {
+        memberIds: splitMemberIds(resolved.split),
+      });
+    } catch (error) {
+      if (error instanceof SplitError) throw invalid(error.message);
+      throw error;
+    }
+  }
+  const rate =
+    foreign && input.rate ? input.rate : { rate: SAME_CURRENCY_RATE, source: 'provider' };
+  let converted;
+  try {
+    converted = convertExpenseLines({
+      amount: bill.amount,
+      currency: bill.currency,
+      baseCurrency: input.baseCurrency,
+      rate: rate.rate,
+      payers: [{ member_id: bill.payer_member_id, amount: bill.amount }],
+      shares: shares.map((s) => ({ member_id: s.member_id, amount: s.amount })),
+    });
+  } catch (error) {
+    if (error instanceof FxError || error instanceof MoneyError) throw invalid(error.message);
+    throw error;
+  }
+  const candidate = {
+    title: bill.title,
+    expense_date: date,
+    category_id: bill.category_id,
+    amount: bill.amount,
+    currency: bill.currency,
+    rate: rate.rate,
+    rate_source: rate.source,
+    base_amount: converted.base_amount,
+    payers: converted.payers,
+    split: resolved.split,
+    shares: converted.shares,
+    items: [],
+    preset_id: bill.preset_id,
+    recurring_bill_id: input.billId,
+    occurrence_date: date,
+    note: null,
+  };
+  const parsed = ExpenseCreatedPayload.safeParse(candidate);
+  if (!parsed.success) throw invalid(parsed.error.message);
+  const violations = validateExpenseInvariants(parsed.data, { baseCurrency: input.baseCurrency });
+  const first = violations[0];
+  if (first !== undefined) throw invalid(`${first.invariant}: ${first.message}`);
+  return {
+    payload: parsed.data,
+    droppedMemberIds: resolved.dropped,
+    fallbackEqual: resolved.fallbackEqual,
+  };
+}

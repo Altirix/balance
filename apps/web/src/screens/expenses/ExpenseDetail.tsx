@@ -7,7 +7,8 @@ import { deleteExpense } from '../../features/expenses/actions';
 import { formatAmount, formatDeduction } from '../../features/expenses/format';
 import { initialOf, memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { categoryLabel, payerNamesOf } from '../../features/expenses/view';
+import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
+import { billOfExpense } from '../../features/recurring';
 import { Avatar, Notice } from './fields';
 import { NotFound } from './NotFound';
 
@@ -28,11 +29,11 @@ export function ExpenseDetail() {
   const { data } = record;
   const { state } = ctx;
   const today = dateInZone(ctx.timeZone);
-  const category = categoryLabel(state, data.category_id);
-  const categoryText = 'key' in category ? t.expenses.categories[category.key] : category.name;
+  const category = categoryDisplay(state, data.category_id);
   const money = (n: number) => formatAmount(n, data.currency);
   const payerNames = payerNamesOf(state, data.payers);
   const severalPayers = data.payers.length > 1;
+  const bill = billOfExpense(state, record);
   const itemInputs = data.split.method === 'item' ? data.split.inputs : null;
 
   async function remove() {
@@ -83,8 +84,23 @@ export function ExpenseDetail() {
         </div>
         <div>
           <dt>{d.category}</dt>
-          <dd>{categoryText}</dd>
+          <dd>
+            <span aria-hidden="true">{category.icon}</span> {category.label}
+          </dd>
         </div>
+        {bill !== null ? (
+          <div>
+            <dt>{t.recurring.detailLabel}</dt>
+            <dd>
+              <span className="badge">{t.recurring.mark}</span>{' '}
+              {bill.title !== null ? (
+                <Link to={`/more/recurring/${bill.id}`}>{t.recurring.detailLink(bill.title)}</Link>
+              ) : (
+                t.recurring.markDeleted
+              )}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>{d.method}</dt>
           <dd>{t.expenses.methods[data.split.method]}</dd>
