@@ -10,10 +10,11 @@ type PaneProps = ComponentProps<typeof ReceiptPane>;
 /**
  * What a wide window adds to the scan's lists (boards ScanItemsDesk, ScanItemsDeskItem): the
  * column the open item shows in, the item under the pointer, and which place of the open item
- * the photo pane shows. On a phone `desk` and `places` are undefined and nothing changes.
+ * the photo pane shows. On a phone (or with `on` false) `desk` and `places` are undefined and
+ * nothing changes.
  */
-export function useDesk(openId: string | null) {
-  const wide = useWide();
+export function useDesk(openId: string | null, on = true) {
+  const wide = useWide() && on;
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [place, setPlace] = useState({ id: openId, at: 0 });

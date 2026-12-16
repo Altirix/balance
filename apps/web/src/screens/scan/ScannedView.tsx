@@ -38,6 +38,7 @@ import {
   type ReviewPictures,
   type ScanFlowState,
 } from './scan-flow';
+import type { ScanDesk } from '../expenses/scan-step';
 import { DeskFrame, useDesk } from './ScanDesk';
 import { TotalCheck } from './TotalCheck';
 import type { usePhotoThumbs } from './usePhotoThumbs';
@@ -384,11 +385,6 @@ function ScanReceiptCard({
   );
 }
 
-/** The line whose places hold the place `placeId`, after a change: the sheet follows it. */
-function lineHolding(items: ItemsDraft, placeId: string): string | null {
-  return items.lines.find((l) => partsOf(l).some((p) => p.id === placeId))?.id ?? null;
-}
-
 function lineSlots({
   form,
   review,
@@ -452,20 +448,17 @@ function lineSlots({
       </>
     );
   };
-  const peekOfPlace = linePeek(form, review, pictures);
-  const placesOf = (line: ItemLineDraft) => (
-    <ItemPlaces
-      key={line.id}
-      line={line}
-      peekOf={peekOfPlace}
-      onSplitOff={(place) => {
-        const rest = partsOf(line).find((p) => p.id !== place.id);
-        setItems(splitOff(items, line.id, place.id, currency), rest?.id);
-      }}
-      onSplitAll={() => setItems(splitAll(items, line.id), partsOf(line)[0]?.id)}
-      {...(desk.places === undefined ? {} : { desk: desk.places })}
-    />
-  );
+  const placesWith = itemPlaces(form, review, pictures);
+  const placesOf = (line: ItemLineDraft) =>
+    placesWith(
+      line,
+      items,
+      (next, openId) => {
+        setItems(next);
+        setOpenId(openId);
+      },
+      desk.places,
+    );
   const combineOf = (line: ItemLineDraft) => (
     <CombineRows
       line={line}
@@ -477,6 +470,59 @@ function lineSlots({
     />
   );
   return { flagsOf, ghostsAfter, readsOf, placesOf, combineOf };
+}
+
+/**
+ * The places of an item in its sheet ("1 of 3", "Not a X", "Split all"); after a split the sheet
+ * stays on the line `openId` that holds the rest. `at` switches places with ‹ › on a wide window.
+ */
+function itemPlaces(form: ScanHandOff, review: ReviewState, pictures: ReviewPictures | null) {
+  const peekOfPlace = linePeek(form, review, pictures);
+  const { currency } = form;
+  return (
+    line: ItemLineDraft,
+    items: ItemsDraft,
+    onItems: (next: ItemsDraft, openId: string | null) => void,
+    at?: { at: number; onAt: (index: number) => void },
+  ) => (
+    <ItemPlaces
+      key={line.id}
+      line={line}
+      peekOf={peekOfPlace}
+      onSplitOff={(place) => {
+        const rest = partsOf(line).find((p) => p.id !== place.id);
+        const next = splitOff(items, line.id, place.id, currency);
+        onItems(next, rest === undefined ? null : lineHolding(next, rest.id));
+      }}
+      onSplitAll={() => {
+        const next = splitAll(items, line.id);
+        const first = partsOf(line)[0];
+        onItems(next, first === undefined ? null : lineHolding(next, first.id));
+      }}
+      {...(at === undefined ? {} : { desk: at })}
+    />
+  );
+}
+
+/** Assign items on a wide window (board ScanItemsDeskAssign): the receipt pane and places. */
+export function scanDesk(
+  form: ScanHandOff,
+  review: ReviewState,
+  pictures: ReviewPictures | null,
+): ScanDesk {
+  const viewer = pictures?.viewer ?? null;
+  return {
+    pane: (lines) =>
+      viewer === null || viewer.kind === 'server'
+        ? null
+        : { ...viewer, lines: viewerLinesOf(lines, form.lineKeys, review) },
+    places: itemPlaces(form, review, pictures),
+  };
+}
+
+/** The line whose places hold the place `placeId`, after a change: the sheet follows it. */
+function lineHolding(items: ItemsDraft, placeId: string): string | null {
+  return items.lines.find((l) => partsOf(l).some((p) => p.id === placeId))?.id ?? null;
 }
 
 /** The cut-out of the receipt where a line was read, for its item sheet; null when unknown. */

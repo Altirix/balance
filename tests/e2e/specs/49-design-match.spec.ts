@@ -335,6 +335,10 @@ const REACH: Record<string, Reach> = {
     await expect(page.getByLabel('Description')).toHaveValue('Corner Cafe');
   },
   'scan-assign': scannedAssign,
+  'scan-desk-assign': async (page) => {
+    await scannedAssign(page);
+    await page.getByRole('button', { name: 'Change Croissant' }).click();
+  },
   'scan-who': async (page) => {
     await openWho(page, 'Croissant');
   },

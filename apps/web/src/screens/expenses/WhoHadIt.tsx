@@ -78,40 +78,43 @@ export function WhoHadIt(props: WhoHadItProps) {
           />
         </PresetDropdown>
       ) : null}
-      <Rows label={w.rows}>
-        {on.map((m) => (
-          <Row
-            key={m.id}
-            className="who-row"
-            label={
-              <>
-                <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
-                {m.name}
-              </>
-            }
-          >
-            {counting ? (
-              <CountStepper
-                count={countOf(line, m.id)}
-                label={w.count(m.name)}
-                lessLabel={w.less(m.name)}
-                moreLabel={w.more(m.name)}
-                min={0}
-                onChange={(n) => props.onPatch(withCount(line, m.id, n))}
-              />
-            ) : (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={w.remove(m.name)}
-                onClick={() => props.onPatch(withoutPerson(line, m.id))}
-              >
-                <CloseIcon className="icon" />
-              </button>
-            )}
-          </Row>
-        ))}
-      </Rows>
+      {/* With nobody yet the card is just "Add a person", with no line over it. */}
+      {on.length === 0 ? null : (
+        <Rows label={w.rows}>
+          {on.map((m) => (
+            <Row
+              key={m.id}
+              className="who-row"
+              label={
+                <>
+                  <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
+                  {m.name}
+                </>
+              }
+            >
+              {counting ? (
+                <CountStepper
+                  count={countOf(line, m.id)}
+                  label={w.count(m.name)}
+                  lessLabel={w.less(m.name)}
+                  moreLabel={w.more(m.name)}
+                  min={0}
+                  onChange={(n) => props.onPatch(withCount(line, m.id, n))}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={w.remove(m.name)}
+                  onClick={() => props.onPatch(withoutPerson(line, m.id))}
+                >
+                  <CloseIcon className="icon" />
+                </button>
+              )}
+            </Row>
+          ))}
+        </Rows>
+      )}
       <AddPeople
         addable={addable}
         everyone={members.length}

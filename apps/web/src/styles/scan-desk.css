@@ -1,6 +1,7 @@
 /*
- * The scan's lists on a wide window (boards ScanItemsDesk, ScanItemsDeskItem): the list, the open
- * item in a column beside it, and the whole receipt. The page is wider than the sheet column.
+ * The scan's lists on a wide window (boards ScanItemsDesk, ScanItemsDeskItem, ScanItemsDeskAssign):
+ * the list, the open item in a column beside it, and the whole receipt. The page is wider than the
+ * sheet column.
  */
 .app-main:has(.scan-desk) {
   max-width: 1280px;
@@ -46,14 +47,16 @@
 
 /* The open item's row in the list, and the row under the pointer: tinted across the card (the
    shadows carry the tint over the card's padding without moving the row). */
-.scan-desk .scanned__row--open {
+.scan-desk .scanned__row--open,
+.scan-desk .items-view__item--open {
   background: var(--color-accent-tint);
   box-shadow:
     calc(-1 * var(--space-4)) 0 0 var(--color-accent-tint),
     var(--space-4) 0 0 var(--color-accent-tint);
 }
 
-.scan-desk .scanned__row--hover {
+.scan-desk .scanned__row--hover,
+.scan-desk .items-view__item--hover {
   background: var(--color-sunken);
   box-shadow:
     calc(-1 * var(--space-4)) 0 0 var(--color-sunken),

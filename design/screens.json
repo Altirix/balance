@@ -2014,6 +2014,27 @@
       ]
     },
     {
+      "id": "scan-desk-assign",
+      "route": "/group/scan",
+      "state": "Assign items on a desktop window: the open item beside the list, the receipt on the right",
+      "wide": true,
+      "boards": {
+        "light": "ScanItemsDeskAssign",
+        "dark": "ScanItemsDeskAssignDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "Assign items" },
+        { "role": "region", "name": "Item" },
+        { "role": "region", "name": "Who had it" },
+        { "role": "button", "name": "Done" },
+        {
+          "role": "group",
+          "name": "All processed pictures joined in receipt order",
+          "drift": "Typed by hand: no photo, so no receipt column."
+        }
+      ]
+    },
+    {
       "id": "scan-who",
       "route": "/group/scan",
       "state": "Croissant's item sheet scrolled to Who had it: Ana and Ben, − n + each",

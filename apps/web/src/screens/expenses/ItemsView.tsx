@@ -36,6 +36,8 @@ import {
   type ExtraKind,
 } from './ItemsExtras';
 import type { StoredSource } from '../receipt-pictures/StoredPictures';
+import { DeskFrame, useDesk } from '../scan/ScanDesk';
+import type { ScanDesk } from './scan-step';
 import { ItemSheet } from './ItemSheet';
 import { WhoHadIt } from './WhoHadIt';
 import { amountMessage, itemNameMessage } from './messages';
@@ -62,6 +64,8 @@ interface ItemsViewProps {
   stored?: Omit<StoredSource, 'pictures'>;
   /** The group's presets, to share one item as a preset splits. */
   presets: readonly PresetRecord[];
+  /** A scan's form: on a wide window the receipt shows beside the list (ScanItemsDeskAssign). */
+  desk?: ScanDesk | undefined;
 }
 
 /**
@@ -87,6 +91,8 @@ export default function ItemsView(props: ItemsViewProps) {
   const patchLine = (id: string, patch: Partial<ItemLineDraft>) =>
     setLines(items.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const openLine = editing === null ? undefined : items.lines.find((l) => l.id === editing.line);
+  const desk = useDesk(openLine?.id ?? null, props.desk !== undefined);
+  const pane = props.desk?.pane(items.lines) ?? null;
   const done = () => {
     setOpen(null);
     props.onDone();
@@ -104,92 +110,139 @@ export default function ItemsView(props: ItemsViewProps) {
         onBack={done}
         action={<span className="items-view__count">{c.count(items.lines.length)}</span>}
       />
-      <People
-        members={members}
-        tones={props.tones}
-        meId={props.meId}
-        chosenId={chosenId}
-        onChoose={setChosenId}
-      />
-      <Card
-        id="items-view-whose"
-        title={whose}
-        action={<ItemsSum sum={receiptSum} gap={gap} total={total} currency={currency} />}
+      <DeskFrame
+        desk={desk}
+        openId={openLine?.id ?? null}
+        pane={
+          pane === null ? null : { ...pane, onLine: (id) => setOpen({ line: id, isNew: false }) }
+        }
       >
-        <ul aria-labelledby="items-view-whose" className="split-card__rows">
-          <ItemRows
-            items={items}
-            evaluation={evaluation}
-            chosenId={chosenId}
-            currency={currency}
-            nameOf={nameOf}
-            tones={props.tones}
-            onEdit={(id) => setOpen({ line: id, isNew: false })}
-            onToggle={(id) => {
-              setOpenState(null);
-              props.onChange(toggled(tidy(items), id, chosenId, members));
-            }}
-          />
-          <li>
-            <AddRow label={c.add} disabled={atLimit} onClick={add} />
-          </li>
-        </ul>
-      </Card>
-      <ChargesCard
-        {...props}
-        open={extra}
-        onOpen={(key, from) => setOpen(key === null ? null : { extra: key }, from)}
-        onPick={pick}
-        onMenu={() => setOpen(null)}
-      />
-      {atLimit ? (
-        <p className="field__hint" role="status">
-          {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
-        </p>
-      ) : null}
-      <div className="form-actions">
-        <p role="status" aria-label={c.summary} className="form-actions__summary">
-          {whose} <strong>{formatAmount(mine, currency)}</strong>
-          <GapText gap={gap} currency={currency} />
-        </p>
-        <button
-          type="button"
-          className="button button--block"
-          disabled={gap.kind === 'over'}
-          onClick={done}
+        <People
+          members={members}
+          tones={props.tones}
+          meId={props.meId}
+          chosenId={chosenId}
+          onChoose={setChosenId}
+        />
+        <Card
+          id="items-view-whose"
+          title={whose}
+          action={<ItemsSum sum={receiptSum} gap={gap} total={total} currency={currency} />}
         >
-          {c.done}
-        </button>
-      </div>
+          <ul aria-labelledby="items-view-whose" className="split-card__rows">
+            <ItemRows
+              items={items}
+              evaluation={evaluation}
+              chosenId={chosenId}
+              currency={currency}
+              nameOf={nameOf}
+              tones={props.tones}
+              openId={openLine?.id ?? null}
+              desk={desk.desk}
+              onEdit={(id) => setOpen({ line: id, isNew: false })}
+              onToggle={(id) => {
+                setOpenState(null);
+                props.onChange(toggled(tidy(items), id, chosenId, members));
+              }}
+            />
+            <li>
+              <AddRow label={c.add} disabled={atLimit} onClick={add} />
+            </li>
+          </ul>
+        </Card>
+        <ChargesCard
+          {...props}
+          open={extra}
+          onOpen={(key, from) => setOpen(key === null ? null : { extra: key }, from)}
+          onPick={pick}
+          onMenu={() => setOpen(null)}
+        />
+        {atLimit ? (
+          <p className="field__hint" role="status">
+            {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
+          </p>
+        ) : null}
+        <div className="form-actions">
+          <p role="status" aria-label={c.summary} className="form-actions__summary">
+            {whose} <strong>{formatAmount(mine, currency)}</strong>
+            <GapText gap={gap} currency={currency} />
+          </p>
+          <button
+            type="button"
+            className="button button--block"
+            disabled={gap.kind === 'over'}
+            onClick={done}
+          >
+            {c.done}
+          </button>
+        </div>
+      </DeskFrame>
       {openLine === undefined || editing === null ? null : (
-        <ItemSheet
+        <OpenItem
+          {...props}
           line={openLine}
           isNew={editing.isNew}
-          nameError={sheetNameError(openLine, evaluation)}
-          currency={currency}
-          taxGroups={items.taxGroups ?? []}
-          peek={props.peekOf?.(openLine)}
-          places={props.peekOf === undefined ? storedPlaces(props, openLine) : undefined}
-          who={
-            <WhoHadIt
-              id="item-who-title"
-              line={openLine}
-              quantity={itemNumbers(openLine, currency).quantity}
-              members={members}
-              tones={props.tones}
-              presets={props.presets}
-              onPatch={(patch) => patchLine(openLine.id, patch)}
-            />
-          }
+          desk={desk}
+          scanDesk={props.desk}
+          onOpen={(id, from) => setOpen(id === null ? null : { line: id, isNew: false }, from)}
           onPatch={(patch) => patchLine(openLine.id, patch)}
           onDelete={() => {
             setOpenState(null);
             setLines(items.lines.filter((l) => l.id !== openLine.id));
           }}
-          onClose={() => setOpen(null)}
         />
       )}
     </section>
+  );
+}
+
+/**
+ * The open item: a sheet on a phone, or the column beside the list on a wide window, where its
+ * places switch with ‹ › and the receipt pane shows the one chosen (ScanItemsDeskAssign).
+ */
+function OpenItem(
+  props: Omit<ItemsViewProps, 'desk'> & {
+    line: ItemLineDraft;
+    isNew: boolean;
+    desk: ReturnType<typeof useDesk>;
+    scanDesk: ScanDesk | undefined;
+    onOpen: (id: string | null, from?: ItemsDraft) => void;
+    onPatch: (patch: Partial<ItemLineDraft>) => void;
+    onDelete: () => void;
+  },
+) {
+  const { line, currency, items, desk } = props;
+  const places =
+    props.scanDesk === undefined || desk.places === undefined
+      ? undefined
+      : props.scanDesk.places(line, items, (next, id) => props.onOpen(id, next), desk.places);
+  const saved =
+    props.peekOf === undefined ? storedPlaces(props.items, props.stored, line) : undefined;
+  return (
+    <ItemSheet
+      line={line}
+      isNew={props.isNew}
+      nameError={sheetNameError(line, props.evaluation)}
+      currency={currency}
+      taxGroups={items.taxGroups ?? []}
+      peek={places === undefined ? props.peekOf?.(line) : undefined}
+      places={places ?? saved}
+      panelTarget={desk.desk?.panel}
+      who={
+        <WhoHadIt
+          id="item-who-title"
+          line={line}
+          quantity={itemNumbers(line, currency).quantity}
+          members={props.members}
+          tones={props.tones}
+          presets={props.presets}
+          onPatch={props.onPatch}
+        />
+      }
+      onPatch={props.onPatch}
+      onDelete={props.onDelete}
+      onClose={() => props.onOpen(null)}
+    />
   );
 }
 
@@ -236,12 +289,16 @@ const StoredPlaces = lazy(() =>
 );
 
 /** The kept places of a saved line, when the expense kept receipt pictures. */
-function storedPlaces(props: ItemsViewProps, line: ItemLineDraft): ReactNode {
-  const pictures = props.items.receiptPictures;
-  if (props.stored === undefined || pictures === undefined) return undefined;
+function storedPlaces(
+  items: ItemsDraft,
+  stored: ItemsViewProps['stored'],
+  line: ItemLineDraft,
+): ReactNode {
+  const pictures = items.receiptPictures;
+  if (stored === undefined || pictures === undefined) return undefined;
   return (
     <Suspense fallback={null}>
-      <StoredPlaces source={{ ...props.stored, pictures }} line={line} />
+      <StoredPlaces source={{ ...stored, pictures }} line={line} />
     </Suspense>
   );
 }
@@ -310,10 +367,13 @@ function ItemRows(props: {
   currency: string;
   nameOf: (id: string) => string;
   tones: ReadonlyMap<string, number>;
+  /** On a wide window: the item open beside the list, and the one under the pointer. */
+  openId: string | null;
+  desk: { hoverId: string | null; onHover: (id: string | null) => void } | undefined;
   onEdit: (id: string) => void;
   onToggle: (id: string) => void;
 }) {
-  const { currency } = props;
+  const { currency, desk } = props;
   return props.items.lines.map((line) => (
     <ItemLine
       key={line.id}
@@ -324,11 +384,24 @@ function ItemRows(props: {
       currency={currency}
       nameOf={props.nameOf}
       tones={props.tones}
+      mark={desk === undefined ? null : markOf(line.id, props.openId, desk.hoverId)}
+      onHover={desk === undefined ? undefined : (on) => desk.onHover(on ? line.id : null)}
       onEdit={() => props.onEdit(line.id)}
       onToggle={() => props.onToggle(line.id)}
     />
   ));
 }
+
+/** How a row shows on a wide window: open beside the list, or under the pointer. */
+function markOf(id: string, openId: string | null, hoverId: string | null) {
+  if (id === openId) return 'open';
+  return id === hoverId ? 'hover' : null;
+}
+
+const ITEM_CLASS = {
+  open: 'items-view__item items-view__item--open',
+  hover: 'items-view__item items-view__item--hover',
+} as const;
 
 function priceOf(line: ItemLineDraft, currency: string): number | null {
   const parsed = parseAmountText(line.price, currency, { allowNegative: true });
@@ -435,6 +508,8 @@ function ItemLine(props: {
   currency: string;
   nameOf: (id: string) => string;
   tones: ReadonlyMap<string, number>;
+  mark: 'open' | 'hover' | null;
+  onHover: ((on: boolean) => void) | undefined;
   onToggle: () => void;
   onEdit: () => void;
 }) {
@@ -447,8 +522,12 @@ function ItemLine(props: {
   const error = nameError ?? priceError;
   const errorId = `items-view-error-${line.id}`;
   return (
-    <li>
-      <div className="items-view__item">
+    <li aria-current={props.mark === 'open' ? 'true' : undefined}>
+      <div
+        className={props.mark === null ? 'items-view__item' : ITEM_CLASS[props.mark]}
+        onPointerEnter={() => props.onHover?.(true)}
+        onPointerLeave={() => props.onHover?.(false)}
+      >
         <button
           type="button"
           className="items-view__line"
