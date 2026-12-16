@@ -15,6 +15,7 @@ import {
   openTab,
   startFlat,
 } from '../support/app.ts';
+import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
 
@@ -30,13 +31,13 @@ import { installImageFixtures } from '../support/image-fixtures.ts';
 
 type Reach = (page: Page) => Promise<void>;
 
-/** Opens a tab, first coming back into the group from a page outside it (the start page). */
 /** More, then Categories, from wherever the last state left the page. */
 async function openCategories(page: Page): Promise<void> {
   await tab(page, 'More');
   await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
 }
 
+/** Opens a tab, first coming back into the group from a page outside it (the start page). */
 async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<void> {
   // A sheet that an earlier state opened closes first.
   const open = async () =>

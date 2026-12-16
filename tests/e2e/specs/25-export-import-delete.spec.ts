@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
+  activityEntry,
   addDays,
   addExpense,
   downloadFile,
@@ -105,6 +106,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
     Chloe: (source.Chloe ?? 0) - 18000,
   });
   await openTab(a.page, 'Activity');
+  await activityEntry(a.page, /^You imported .+ from Splitwise$/).click();
   await a.page.getByRole('button', { name: /^Undo import/ }).click();
   const dialog = a.page.getByRole('dialog', { name: 'Undo this import?' });
   await dialog.getByRole('button', { name: 'Undo import' }).click();

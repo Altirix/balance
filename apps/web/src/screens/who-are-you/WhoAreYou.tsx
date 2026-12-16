@@ -85,6 +85,8 @@ function MemberPicker({ group, changing, current }: PickerProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  // A member linked to another account is not for this device (D52): it could not write as it.
+  const links = useMemberLinks(group);
   const done = () => void navigate(changing ? SETTINGS_PATH : '/group', { replace: true });
 
   async function choose(memberId: string) {
@@ -111,6 +113,13 @@ function MemberPicker({ group, changing, current }: PickerProps) {
         groupName={group.name}
         me={me?.name ?? null}
         count={searching ? members.length : null}
+      />
+
+      <AccountPrompts
+        group={group}
+        members={members}
+        anyLinked={links.member_links.length > 0}
+        onClaimed={(id) => void choose(id)}
       />
 
       {searching ? (
@@ -142,6 +151,7 @@ function MemberPicker({ group, changing, current }: PickerProps) {
                   member={m}
                   since={formatShortDate(m.since, list.today)}
                   current={m.id === current}
+                  locked={lockedForMe(links, m.id)}
                   disabled={busy}
                   onChoose={() => void choose(m.id)}
                 />
@@ -219,23 +229,25 @@ interface MemberRowProps {
   since: string;
   /** The member this device is now (opened from Settings). */
   current: boolean;
+  /** Linked to another account (D52): this device cannot write as it. */
+  locked: boolean;
   disabled: boolean;
   onChoose: () => void;
 }
 
-function MemberRow({ member, since, current, disabled, onChoose }: MemberRowProps) {
+function MemberRow({ member, since, current, locked, disabled, onChoose }: MemberRowProps) {
   return (
     <button
       type="button"
       className="who-row"
-      disabled={disabled}
-      aria-label={s.memberLabel(member.name, since)}
+      disabled={disabled || locked}
+      aria-label={locked ? s.memberLocked(member.name) : s.memberLabel(member.name, since)}
       onClick={onChoose}
     >
       <MemberAvatar name={member.name} index={member.tone} />
       <span className="who-row__text">
         <span className="who-row__name">{member.name}</span>
-        <span className="who-row__sub">{s.memberSince(since)}</span>
+        <span className="who-row__sub">{locked ? s.lockedHint : s.memberSince(since)}</span>
       </span>
       {current ? (
         <span className="who-row__tag">{s.thisDevice}</span>
@@ -364,42 +376,6 @@ function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
   );
 }
 
-interface MemberChoiceButtonProps {
-  member: MemberChoice;
-  today: string;
-  /** Linked to another account (D52): this device cannot write as it. */
-  locked: boolean;
-  busy: boolean;
-  onChoose: () => void;
-}
-
-function MemberChoiceButton({ member, today, locked, busy, onChoose }: MemberChoiceButtonProps) {
-  const s = t.screens.whoAreYou;
-  const since = formatShortDate(member.since, today);
-  return (
-    <li>
-      <button
-        type="button"
-        className="member-button"
-        disabled={busy || locked}
-        aria-label={locked ? s.memberLocked(member.name) : s.memberLabel(member.name, since)}
-        onClick={onChoose}
-      >
-        <span className="member-button__avatar" aria-hidden="true">
-          {[...member.name][0]?.toUpperCase()}
-        </span>
-        <span className="member-button__text" aria-hidden="true">
-          <span className="member-button__name">{member.name}</span>
-          <span className="member-button__since">
-            {locked ? s.lockedHint : s.memberSince(since)}
-          </span>
-        </span>
-        <ChevronRightIcon className="member-button__chevron" />
-      </button>
-    </li>
-  );
-}
-
 interface AccountPromptsProps {
   group: GroupRow;
   members: MemberChoice[];
@@ -408,7 +384,10 @@ interface AccountPromptsProps {
   onClaimed: (memberId: string) => void;
 }
 
-/** A claim link opened on this device, and a way to sign in to pick a linked member (D52). */
+/**
+ * A claim link opened on this device, and a way to sign in to pick a linked member (D52). No board
+ * draws these yet: they keep the look they had on main.
+ */
 function AccountPrompts({ group, members, anyLinked, onClaimed }: AccountPromptsProps) {
   const isSignedIn = signedIn.use();
   return (

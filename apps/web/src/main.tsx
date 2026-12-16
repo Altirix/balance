@@ -17,7 +17,7 @@ import './styles/theme.css';
 
 // Light or dark before the first paint: the member's pick, else the system's.
 startTheme();
-// Strip the group token from the address bar before anything renders.
+// Strip the group token and any pairing code from the address bar before anything renders.
 void consumeLinkToken();
 void consumePairCode().finally(() => loadPending());
 registerServiceWorker();

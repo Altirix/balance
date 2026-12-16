@@ -118,6 +118,10 @@
   --shadow-sheet: 0 -8px 30px rgb(0 0 0 / 12%);
   /* The chosen segment of a segmented track. */
   --shadow-thumb: 0 1px 2px rgb(20 18 30 / 12%);
+  /* A menu that opens over a card (Items "+ Tax, tip or charge"). */
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 12%);
+  /* The page behind the category picker (board CategoryPicker): darker than a filter sheet's. */
+  --color-picker-scrim: rgb(20 18 30 / 45%);
 
   /* Category tiles: one tone per chart colour token (category icon spec, gap 53). */
   --cat-red-bg: #fae3e3;

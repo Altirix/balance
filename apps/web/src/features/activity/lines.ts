@@ -316,7 +316,6 @@ function rateSourceName(source: string): string {
 function moneyLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] {
   const out: string[] = [];
   const l = a.diff.labels;
-  if (b.title !== e.title) out.push(change(ctx, l.title, b.title, e.title));
   const amountChanged = b.amount !== e.amount || b.currency !== e.currency;
   if (amountChanged) {
     out.push(
@@ -351,11 +350,11 @@ function moneyLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] 
 }
 
 /** The split method, or what changed in its inputs (tax data on its own lines). */
-function splitLines(b: ExpenseData, e: ExpenseData): string[] {
+function splitLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] {
   const l = a.diff.labels;
   if (b.split.method !== e.split.method) {
     return [
-      change(l.split, t.expenses.methods[b.split.method], t.expenses.methods[e.split.method]),
+      change(ctx, l.split, t.expenses.methods[b.split.method], t.expenses.methods[e.split.method]),
     ];
   }
   const taxLines = taxDiffLines(b, e);
@@ -376,6 +375,7 @@ function shareLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] 
     if (was !== undefined && now !== undefined) {
       return [
         change(
+          ctx,
           a.diff.shareLabel(who(ctx, id)),
           formatAmount(was.amount, b.currency),
           formatAmount(now.amount, e.currency),
@@ -396,7 +396,7 @@ function presetText(id: string | null): string {
 function expenseDiff(b: ExpenseData, e: ExpenseData, ctx: LineContext) {
   const out: string[] = [];
   const l = a.diff.labels;
-  if (b.title !== e.title) out.push(change(l.title, b.title, e.title));
+  if (b.title !== e.title) out.push(change(ctx, l.title, b.title, e.title));
   out.push(...moneyLines(b, e, ctx));
   if (b.expense_date !== e.expense_date) {
     out.push(change(ctx, l.date, date(ctx, b.expense_date), date(ctx, e.expense_date)));
@@ -409,49 +409,10 @@ function expenseDiff(b: ExpenseData, e: ExpenseData, ctx: LineContext) {
   const wasPayers = payersText(ctx, b);
   const nowPayers = payersText(ctx, e);
   if (wasPayers !== nowPayers) out.push(change(ctx, l.paidBy, wasPayers, nowPayers));
-  if (b.split.method !== e.split.method) {
-    out.push(
-      change(ctx, l.split, t.expenses.methods[b.split.method], t.expenses.methods[e.split.method]),
-    );
-  } else {
-    const taxLines = taxDiffLines(b, e);
-    const inputsDiffer = !same(b.split.inputs, e.split.inputs);
-    const otherDiffers = !same(withoutTaxData(b), withoutTaxData(e));
-    if (same(b.shares, e.shares) && (otherDiffers || (inputsDiffer && taxLines.length === 0))) {
-      out.push(a.diff.splitInputs);
-    }
-    out.push(...taxLines);
-  }
-  const ids = [...new Set([...b.shares, ...e.shares].map((s) => s.member_id))];
-  for (const id of ids) {
-    const was = b.shares.find((s) => s.member_id === id);
-    const now = e.shares.find((s) => s.member_id === id);
-    if (was?.amount === now?.amount) continue;
-    if (was !== undefined && now !== undefined) {
-      out.push(
-        change(
-          ctx,
-          a.diff.shareLabel(who(ctx, id)),
-          formatAmount(was.amount, b.currency),
-          formatAmount(now.amount, e.currency),
-        ),
-      );
-    } else if (now !== undefined) {
-      out.push(a.diff.shareAdded(who(ctx, id), formatAmount(now.amount, e.currency)));
-    } else {
-      out.push(a.diff.shareRemoved(who(ctx, id)));
-    }
-  }
+  out.push(...splitLines(b, e, ctx), ...shareLines(b, e, ctx));
   if (!same(b.items, e.items)) out.push(a.diff.items);
   if (b.preset_id !== e.preset_id) {
-    out.push(
-      change(
-        ctx,
-        l.preset,
-        b.preset_id === null ? a.facts.none : a.diff.presetSet,
-        e.preset_id === null ? a.facts.none : a.diff.presetSet,
-      ),
-    );
+    out.push(change(ctx, l.preset, presetText(b.preset_id), presetText(e.preset_id)));
   }
   if (b.note !== e.note)
     out.push(change(ctx, l.note, b.note ?? a.facts.none, e.note ?? a.facts.none));

@@ -4,6 +4,7 @@ import { billSchedule, liveBills } from '../features/recurring';
 import { dateInZone } from '../group/events';
 import { activeMembers } from '../group/local';
 import type { ProjectionState } from '@balance/core';
+import { useAccountsAvailable } from '../features/instance';
 import { t } from '../i18n';
 import { PageHeader } from '../components/PageHeader';
 import { ChildLink } from '../components/ChildLink';
@@ -80,25 +81,29 @@ function sections(
     {
       id: 'settings',
       heading: m.settingsHeading,
-      rows: [{ to: '/more/settings', label: m.settings, sub: m.settingsSub, Icon: ShieldIcon }],
+      rows: [
+        ...(accounts ? [ACCOUNT_ROW] : []),
+        { to: '/more/settings', label: m.settings, sub: m.settingsSub, Icon: ShieldIcon },
+      ],
     },
   ];
 }
 
 /**
  * The More tab (board More): a card with the group's people, then grouped rows. The whole row is
- * the link. "Your account" joins Settings once member accounts ship (gap answer 39).
+ * the link. "Your account" leads Settings when the server offers accounts (gap answer 39).
  */
 export function More() {
   const ctx = useExpenseScreenContext();
   const today = ctx ? dateInZone(ctx.timeZone) : null;
   const recurring = ctx && today ? recurringLine(ctx.state, today) : undefined;
+  const accounts = useAccountsAvailable();
 
   return (
     <section aria-labelledby="screen-title" className="more">
       <PageHeader title={m.title} />
       {ctx && today ? <GroupCard state={ctx.state} memberId={ctx.memberId} today={today} /> : null}
-      {sections(recurring).map((section) => (
+      {sections(recurring, accounts).map((section) => (
         <section key={section.id} className="more__section" aria-labelledby={`more-${section.id}`}>
           <h2 id={`more-${section.id}`} className="more__heading">
             {section.heading}

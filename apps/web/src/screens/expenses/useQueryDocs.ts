@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import type { ProjectionState } from '@balance/core';
 import {
   parseSearch,
@@ -18,10 +18,10 @@ export function useQueryDocs(
   const built = useRef<{ rows: readonly ExpenseRow[]; docs: ReadonlyMap<string, QueryDoc> } | null>(
     null,
   );
-  return () => {
+  return useCallback(() => {
     if (built.current?.rows !== rows) built.current = { rows, docs: queryDocs(state, rows) };
     return built.current.docs;
-  };
+  }, [state, rows]);
 }
 
 /** The rows a query shows. */

@@ -10,7 +10,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(20 18 30 / 45%);
+  background: var(--color-picker-scrim);
 }
 
 .cat-sheet {

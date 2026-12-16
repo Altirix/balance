@@ -182,6 +182,18 @@ function expenseCreatedSentence(
   return a.sentences.expenseAdded(who, title);
 }
 
+/** An undone import, or a cancelled one: a batch that never committed was closed before it showed. */
+function batchRolledBackSentence(
+  e: Extract<Known, { type: 'batch.rolled_back' }>,
+  ctx: LineContext,
+  who: string,
+): string {
+  const target = ctx.state.batches[e.payload.target_batch_id];
+  return target !== undefined && target.data === null
+    ? a.sentences.batchCancelled(who)
+    : a.sentences.batchRolledBack(who);
+}
+
 function describe(
   e: Known,
   located: Located | undefined,
@@ -219,15 +231,7 @@ function describe(
     case 'member.updated': {
       const lines = diff();
       const own = e.author_member_id !== null && String(e.author_member_id) === String(e.entity_id);
-      // Only the payment details changed: say so, and say whose they are (security relevant).
-      if (lines.length === 1 && lines[0] === a.diff.handles) {
-        return own
-          ? out(s.paymentDetailsOwn(who), lines)
-          : out(s.paymentDetailsOther(who, labelOf()), lines, labelOf());
-      }
-      return own
-        ? out(s.memberUpdatedOwn(who), lines)
-        : out(s.memberUpdated(who, labelOf()), lines, labelOf());
+      return out(memberUpdatedSentence(e, lines, who, labelOf), lines, own ? null : labelOf());
     }
     case 'member.period_changed':
       return out(s.memberPeriod(who, labelOf()), diff(), labelOf());
@@ -235,16 +239,8 @@ function describe(
       return out(s.memberArchived(who, labelOf()), diff(), labelOf());
     case 'member.restored':
       return out(s.memberRestored(who, labelOf()), diff(), labelOf());
-    case 'expense.created': {
-      const title = e.payload.title;
-      const sentence =
-        e.author_kind === 'system'
-          ? s.expensePosted(who, title)
-          : e.payload.refund_of !== undefined
-            ? t.refunds.activity(who, title)
-            : s.expenseAdded(who, title);
-      return out(sentence, created(), title);
-    }
+    case 'expense.created':
+      return out(expenseCreatedSentence(e, who), created(), e.payload.title);
     case 'expense.updated':
       return out(s.expenseEdited(who, labelOf()), diff(), labelOf());
     case 'expense.rate_confirmed':
@@ -313,16 +309,8 @@ function describe(
         diff(),
         labelOf(),
       );
-    case 'batch.rolled_back': {
-      // A batch that never committed was closed before it showed: a cancelled import.
-      const target = ctx.state.batches[e.payload.target_batch_id];
-      return out(
-        target !== undefined && target.data === null
-          ? s.batchCancelled(who)
-          : s.batchRolledBack(who),
-        [],
-      );
-    }
+    case 'batch.rolled_back':
+      return out(batchRolledBackSentence(e, ctx, who), []);
   }
 }
 
@@ -831,12 +819,12 @@ function sessionsOf(items: readonly Item[]): Map<string, Item[]> {
 interface GroupEnv {
   index: Map<string, Located>;
   ctx: LineContext;
-  times: TimeIndex;
+  feed: FeedIndex;
   zone: string;
 }
 
 const singleOf = (item: Item, env: GroupEnv) =>
-  single(item, env.index, env.ctx, env.times, env.zone);
+  single(item, env.index, env.ctx, env.feed, env.zone);
 
 /**
  * The entry of an import batch, at its last event. A batch shows as imported only once its
@@ -851,15 +839,7 @@ function batchEntry(
 ): ActivityEntry | null {
   const committed = ctx.state.batches[batch]?.data != null;
   if (!committed || group.last !== at) return null;
-  const first = group.items[0] as Item;
-  const author = authorOf(first.event, ctx.state);
-  return merged(
-    group.items,
-    author,
-    a.sentences.importCommitted(author, ctx.state.batches[batch]?.data?.source),
-    importLines(group.items),
-    batchUndo(ctx.state, batch),
-  );
+  return importEntry(group.items, batch, ctx);
 }
 
 /** A group created with its first members: one entry that names them. */
@@ -871,13 +851,14 @@ function groupCreateEntry(run: readonly Item[], env: GroupEnv): ActivityEntry {
     .map((r) => (r.event.payload as { name?: string }).name ?? '')
     .filter((n) => n !== '');
   const name = (item.event.payload as { name?: string }).name ?? '';
-  const author = authorOf(item.event, env.ctx.state);
-  return merged(
-    [...run],
+  const author = authorOf(item.event, env.ctx);
+  const text = {
     author,
-    a.sentences.groupCreated(author, name),
-    names.length > 0 ? [a.facts.members(names.join(', '))] : [],
-  );
+    sentence: a.sentences.groupCreated(author, name),
+    subject: name === '' ? null : name,
+    lines: names.length > 0 ? [a.facts.members(names.join(', '))] : [],
+  };
+  return merged(run, text, env.ctx.meId);
 }
 
 /**
@@ -892,7 +873,7 @@ function groupItems(
   feed: FeedIndex,
   zone: string,
 ) {
-  const env: GroupEnv = { index, ctx, times, zone };
+  const env: GroupEnv = { index, ctx, feed, zone };
   const entries: ActivityEntry[] = [];
   const batches = batchesOf(items);
   const sessionOf = sessionsOf(items);
@@ -905,40 +886,16 @@ function groupItems(
     const session = sessionOf.get(e.id);
     let entry: ActivityEntry | null;
     if (session !== undefined) {
-      if (session[session.length - 1]?.event.id === e.id) {
-        const entry = sessionEntry(session, index, ctx);
-        entries.push(entry ?? single(item, index, ctx, feed, zone));
-      }
+      // A session shows where its last tap is.
+      const last = session[session.length - 1]?.event.id === e.id;
+      entry = last ? (sessionEntry(session, index, ctx) ?? singleOf(item, env)) : null;
     } else if (batch !== null) {
-      const group = batches.get(batch) as { items: Item[]; last: number };
-      // A batch shows as imported only once its `import.committed` is in the state. Until then
-      // (or after a cancel) its events stay out of the feed.
-      const committed = ctx.state.batches[batch]?.data != null;
-      if (committed && group.last === i) {
-        entries.push(importEntry(group.items, batch, ctx));
-      }
+      entry = batchEntry(batch, batches.get(batch) as Batch, i, ctx);
     } else if (e.type === 'group.created') {
       while (end < items.length && continuesGroupCreate(e, (items[end] as Item).event)) end += 1;
-      const run = items.slice(i, end);
-      if (run.length === 1) {
-        entries.push(single(item, index, ctx, feed, zone));
-      } else {
-        const names = run
-          .slice(1)
-          .map((r) => (r.event.payload as { name?: string }).name ?? '')
-          .filter((n) => n !== '');
-        const name = (e.payload as { name?: string }).name ?? '';
-        const author = authorOf(e, ctx);
-        const text = {
-          author,
-          sentence: a.sentences.groupCreated(author, name),
-          subject: name === '' ? null : name,
-          lines: names.length > 0 ? [a.facts.members(names.join(', '))] : [],
-        };
-        entries.push(merged(run, text, ctx.meId));
-      }
+      entry = groupCreateEntry(items.slice(i, end), env);
     } else {
-      entries.push(single(item, index, ctx, feed, zone));
+      entry = singleOf(item, env);
     }
     if (entry !== null) entries.push(entry);
     i = end;

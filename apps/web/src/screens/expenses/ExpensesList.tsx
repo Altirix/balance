@@ -84,8 +84,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const docsOf = useQueryDocs(ctx.state, rows);
   const filtered = useMemo(
     () => (parsed.terms.length === 0 ? rows : filterRows(rows, queryMatcher(docsOf(), parsed))),
-    // docsOf follows `rows`.
-    [rows, parsed],
+    [rows, parsed, docsOf],
   );
   const shownCount = Math.min(limit, filtered.length);
   const days = useMemo(

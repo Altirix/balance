@@ -13,6 +13,8 @@ export const whoAreYou = {
   people: (n: number) => `${n} people in this group.`,
   youAreNow: (name: string) => `You are ${name} on this device. Tap another name to switch.`,
   memberSince: (date: string) => `Member since ${date}`,
+  lockedHint: 'Linked to an account. Sign in to use it.',
+  memberLocked: (name: string) => `${name}, linked to an account`,
   memberLabel: (name: string, date: string) => `${name}, member since ${date}`,
   thisDevice: 'This device',
   listLabel: 'Members',
