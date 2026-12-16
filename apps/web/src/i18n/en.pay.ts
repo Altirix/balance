@@ -5,47 +5,9 @@ const providers = {
   revolut: 'Revolut',
   paypal: 'PayPal',
   venmo: 'Venmo',
+  uk_bank: 'UK bank transfer',
   iban: 'IBAN',
   bank: 'Bank details',
-} as const;
-
-/** The section of the member screen where a member saves payment details. */
-const handles = {
-  heading: 'Payment details',
-  hint: 'Monzo, Revolut, PayPal, Venmo, IBAN or other bank details. Everyone in the group can see them.',
-  add: 'Add a payment detail',
-  pickHint: 'Other members use it to pay this member.',
-  fields: {
-    monzo: 'Monzo.me name',
-    revolut: 'Revolut.me tag',
-    paypal: 'PayPal.me name',
-    venmo: 'Venmo username',
-    iban: 'IBAN',
-    bank: 'Other bank details',
-  },
-  examples: {
-    monzo: 'Example: anna-lee',
-    revolut: 'Example: annalee',
-    paypal: 'Example: AnnaLee',
-    venmo: 'Example: anna-lee. Venmo takes US dollars only.',
-    iban: 'Example: GB29 NWBK 6016 1331 9268 19',
-    bank: 'Example: Sort code 12-34-56, account 12345678',
-  },
-  errors: {
-    empty: 'Enter a value.',
-    too_long: (max: number) => `Use at most ${max} characters.`,
-    invalid: 'This is not a valid value. Enter the name only, not a link.',
-    iban: 'This IBAN is not valid. Check the digits.',
-  },
-  /** Shown when a member edits the details of another member (security review T2). */
-  otherWarning: (name: string) => `You are changing the payment details of ${name}.`,
-  otherHint: 'Money is sent to these details. Only change them if this member asked you to.',
-  otherQuestion: (name: string) => `Save these changes to the payment details of ${name}?`,
-  otherConfirm: 'Yes, change them',
-  save: 'Save payment detail',
-  saved: 'Payment details saved.',
-  noneLocked: 'No payment details yet.',
-  saveFailed: 'The details were not saved. Try again.',
 } as const;
 
 /** The Pay screen. */
@@ -95,6 +57,5 @@ const screen = {
 
 export const pay = {
   providers,
-  handles,
   screen,
 } as const;

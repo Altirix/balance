@@ -616,19 +616,53 @@ export async function pickFormDate(page: Page, day: string, label = 'Date'): Pro
   await pickInSheet(page, label, day);
 }
 
+/** A payment detail as the fixture names it: the kind's row on the sheet, the value, and its extras. */
+export interface PaymentDetailInput {
+  kind: string;
+  /** For a UK bank account, the text a bank app shares: it is pasted and fills every box. */
+  value: string;
+  /** The nickname ("Called"). */
+  called?: string;
+  /** The category on "Use for". */
+  useFor?: string;
+}
+
 /**
  * Adds a payment detail on an opened member (board MemberDetail): the add row, the kind on the
  * sheet, the value, Save. The member is this device's own, so no confirm step.
  */
-export async function addPaymentDetail(page: Page, kind: string, value: string): Promise<void> {
+export async function addPaymentDetail(
+  page: Page,
+  kind: string | PaymentDetailInput,
+  value = '',
+): Promise<void> {
+  const input = typeof kind === 'string' ? { kind, value } : kind;
   await page.getByRole('button', { name: 'Add a payment detail' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add a payment detail' });
-  await sheet.getByRole('button', { name: kind }).click();
+  await sheet.getByRole('button', { name: input.kind }).click();
   // The sheet takes the kind's name once it is picked.
-  const detail = page.getByRole('dialog', { name: kind });
-  await detail.getByLabel(kind, { exact: true }).fill(value);
+  const detail = page.getByRole('dialog', { name: input.kind });
+  if (input.kind === 'UK bank account')
+    await pasteInto(detail.getByLabel('Sort code'), input.value);
+  else await detail.getByLabel(input.kind, { exact: true }).fill(input.value);
+  if (input.called !== undefined) await detail.getByLabel('Called').fill(input.called);
+  if (input.useFor !== undefined) {
+    await detail.getByRole('button', { name: /^Use for/ }).click();
+    await page.getByRole('option', { name: input.useFor, exact: true }).click();
+  }
   await detail.getByRole('button', { name: 'Save payment detail' }).click();
   await expect(page.getByText('Payment details saved.')).toBeVisible();
+}
+
+/** Pastes `text` into a box as the clipboard would: the box's paste handler reads it. */
+export async function pasteInto(box: Locator, text: string): Promise<void> {
+  await box.evaluate((el, value) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', value);
+    el.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, text);
 }
 
 /** Picks a day on the open date sheet titled `title` (Resume from opens one directly). */

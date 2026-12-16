@@ -137,6 +137,15 @@ export const MAX_CUSTOM_CATEGORIES = 30;
 /** Largest length of a stored payment handle value. */
 export const MAX_PAYMENT_HANDLE_LENGTH = 200;
 
+/** Largest length of the name a member gives one of several accounts, such as "Energy". */
+export const MAX_PAYMENT_HANDLE_LABEL_LENGTH = 40;
+
+/**
+ * Most payment details one member keeps (F11). A member may keep several bank accounts, each
+ * with its own name. A chosen guard.
+ */
+export const MAX_PAYMENT_HANDLES = 12;
+
 /** Largest length, in characters, of the note that a payment link carries (F11). A chosen guard. */
 export const MAX_PAYMENT_LINK_NOTE_LENGTH = 60;
 

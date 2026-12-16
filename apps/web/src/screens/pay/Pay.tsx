@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { PROVIDER_ORDER, paymentOptions, type PaymentResult } from '@balance/core';
+import { formatIban, paymentOptions, suggestHandle } from '@balance/core';
 import { useLiveQuery } from '../../db/live';
 import { useNavigate, useSearchParams } from '../../app/router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { LinkPill } from '../../components/LinkPill';
+import { PayWays } from './PayWays';
 import { PageHeader } from '../../components/PageHeader';
 import { amountToInputText, formatAmount, formatWithBase } from '../../features/currency/format';
 import { navigateUp } from '../../features/navigation/up';
@@ -92,6 +92,20 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
           note: s.linkNote,
           payeeName: view.nameOf(to),
         });
+  // Every way to pay, the suggested one first: the detail whose "Use for" category holds most
+  // of what is owed (options keep the handles' order).
+  const items = options?.map((option, i) => ({ option, handle: handles[i]! })) ?? [];
+  const pick = suggestHandle(
+    g.state,
+    items.filter((x) => x.option.ok).map((x) => x.handle),
+    from,
+    to,
+  );
+  const ordered =
+    pick === null
+      ? items
+      : [...items.filter((x) => x.handle === pick), ...items.filter((x) => x.handle !== pick)];
+  const iban = handles.find((h) => h.provider === 'iban' && h.label === undefined);
 
   // After a payment app opened, ask "Mark as paid?" when this page is visible again.
   useEffect(() => {
@@ -153,18 +167,13 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
           <p className="notice">{s.noHandles(view.nameOf(to))}</p>
         )}
         {options ? (
-          <ul className="pay__ways">
-            {PROVIDER_ORDER.flatMap((p) => options.filter((o) => o.provider === p)).map(
-              (option) => (
-                <Way
-                  key={option.provider}
-                  option={option}
-                  currency={form.currency}
-                  onOpen={() => setOpened(true)}
-                />
-              ),
-            )}
-          </ul>
+          <PayWays
+            items={ordered}
+            suggested={pick}
+            currency={form.currency}
+            iban={iban === undefined ? undefined : formatIban(iban.value)}
+            onOpen={() => setOpened(true)}
+          />
         ) : null}
         {opened ? <p className="field__hint">{s.afterOpen}</p> : null}
       </section>
@@ -273,91 +282,5 @@ function ChangeNotice(props: { g: GroupView; payeeId: string; history: History |
       <strong>{s.handlesChangedLabel}</strong>{' '}
       <span>{s.handlesChanged(author, date, g.view.nameOf(props.payeeId))}</span>
     </div>
-  );
-}
-
-/** One way to pay: a link that opens the app, details to copy, or why it cannot take this. */
-function Way({
-  option,
-  currency,
-  onOpen,
-}: {
-  option: PaymentResult;
-  currency: string;
-  onOpen: () => void;
-}) {
-  const s = t.pay.screen;
-  const name = t.pay.providers[option.provider];
-  const [copied, setCopied] = useState<string>('');
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(s.copied);
-    } catch {
-      setCopied(s.copyFailed);
-    }
-  }
-  let body;
-  if (!option.ok) {
-    const r = s.refusal;
-    const reason = option.reason;
-    body = (
-      <p className="field__hint">
-        {reason === 'currency_not_supported'
-          ? r.currency_not_supported(name, currency)
-          : reason === 'handle_invalid'
-            ? r.handle_invalid(name)
-            : r[reason]}
-      </p>
-    );
-  } else if (option.kind === 'link') {
-    body = (
-      <>
-        <a
-          className="button button--block"
-          href={option.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={onOpen}
-        >
-          {s.open(name)}
-        </a>
-        <p className="field__hint">{s.openHint(name)}</p>
-      </>
-    );
-  } else {
-    const { epc } = option;
-    body = (
-      <>
-        <LinkPill
-          link={option.value}
-          label={name}
-          copyLabel={option.field === 'iban' ? s.copyIban : s.copyDetails}
-          copied={s.copied}
-          copyFailed={s.copyFailed}
-          tapHint={s.tapToCopy}
-        />
-        {epc === null ? null : (
-          <>
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => void copy(epc)}
-            >
-              {s.copyEpc}
-            </button>
-            <p role="status" className="field__hint">
-              {copied}
-            </p>
-          </>
-        )}
-        {epc === null ? null : <p className="field__hint">{s.epcHint}</p>}
-      </>
-    );
-  }
-  return (
-    <li className="pay__way" data-provider={option.provider}>
-      {body}
-    </li>
   );
 }

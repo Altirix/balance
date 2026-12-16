@@ -272,7 +272,7 @@ describe('member account card (D52)', () => {
     server.admins.push(seeded.ids.Ben as string);
     const card = await openMember('Ana');
     expect(await within(card).findByText(a.member.status.other[1])).toBeInTheDocument();
-    expect(screen.getByText(en.pay.handles.noneLocked)).toBeInTheDocument();
+    expect(screen.getByText(en.members.handles.noneLocked)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: en.members.detail.saveName })).toBeNull();
 
     await userEvent.click(within(card).getByRole('button', { name: a.member.makeAdmin }));

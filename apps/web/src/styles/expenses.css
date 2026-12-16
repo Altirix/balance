@@ -214,6 +214,13 @@ select.input {
   font-weight: 400;
 }
 
+/* A tag that recommends, such as the suggested account on Pay. */
+.badge--accent {
+  border-color: var(--color-accent-soft-border);
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
+}
+
 /* Totals bar: a notice (info, success or error) with a mark at the start. */
 .totals-bar {
   display: flex;

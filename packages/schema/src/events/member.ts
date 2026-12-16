@@ -1,24 +1,46 @@
 import { z } from 'zod/mini';
-import { MAX_MEMBER_NAME_LENGTH, MAX_MEMBER_PERIODS, MAX_PAYMENT_HANDLE_LENGTH } from '../limits';
+import {
+  MAX_MEMBER_NAME_LENGTH,
+  MAX_MEMBER_PERIODS,
+  MAX_PAYMENT_HANDLE_LABEL_LENGTH,
+  MAX_PAYMENT_HANDLE_LENGTH,
+  MAX_PAYMENT_HANDLES,
+} from '../limits';
+import { CategoryId } from '../ids';
 import { IsoDate, label } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
 
 /** Payment handle providers and copy-only bank fields (F11, D22). */
-export const PaymentProvider = z.enum(['monzo', 'revolut', 'paypal', 'venmo', 'iban', 'bank']);
+export const PaymentProvider = z.enum([
+  'monzo',
+  'revolut',
+  'paypal',
+  'venmo',
+  'uk_bank',
+  'iban',
+  'bank',
+]);
 export type PaymentProvider = z.infer<typeof PaymentProvider>;
 
-/** One stored payment handle. Provider-specific patterns are checked where links are built. */
+/**
+ * One stored payment handle. Provider-specific patterns are checked where links are built. A
+ * `label` names one of several of the same kind, such as a bank account kept for energy bills,
+ * and `use_for` ties it to a category.
+ */
 export const PaymentHandle = z.strictObject({
   provider: PaymentProvider,
   value: label(MAX_PAYMENT_HANDLE_LENGTH),
+  label: z.optional(label(MAX_PAYMENT_HANDLE_LABEL_LENGTH)),
+  /** The category this account is for: Pay suggests it when that is most of what is owed. */
+  use_for: z.optional(CategoryId),
 });
 export type PaymentHandle = z.infer<typeof PaymentHandle>;
 
-/** List of payment handles with at most one for each provider (F11-A1). */
+/** List of payment handles with at most one for each provider and label (F11-A1). */
 export const PaymentHandles = z.array(PaymentHandle).check(
-  z.maxLength(PaymentProvider.options.length, { abort: true }),
+  z.maxLength(MAX_PAYMENT_HANDLES, { abort: true }),
   z.refine(
-    (rows) => new Set(rows.map((r) => r.provider)).size === rows.length,
+    (rows) => new Set(rows.map((r) => `${r.provider}:${r.label ?? ''}`)).size === rows.length,
     'Duplicate provider',
   ),
 );

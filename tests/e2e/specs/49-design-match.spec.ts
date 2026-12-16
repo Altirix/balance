@@ -13,6 +13,7 @@ import {
 import {
   addExpense,
   addPaymentDetail,
+  pasteInto,
   createGroup,
   downloadFile,
   joinAs,
@@ -108,7 +109,7 @@ async function savePaymentDetails(): Promise<void> {
   if (page === undefined || details.length === 0) return;
   await moreLink(page, 'Members');
   await page.getByRole('button', { name: `Manage ${name}` }).click();
-  for (const { kind, value } of details) await addPaymentDetail(page, kind, value);
+  for (const detail of details) await addPaymentDetail(page, detail);
   await expect(pill(page)).toHaveText('Synced');
 }
 
@@ -713,6 +714,15 @@ const REACH: Record<string, Reach> = {
       await expect(page.getByRole('heading', { name: 'New expense' })).toBeVisible();
     };
   },
+  'pay-copy-sheet': async (page) => {
+    await tab(page, 'Balances');
+    await openMember(page, FIXTURE.group.secondPhone);
+    await page
+      .getByRole('link', { name: new RegExp(`^Pay ${FIXTURE.group.secondPhone} `) })
+      .click();
+    await page.getByRole('button', { name: /^Food/ }).click();
+    await page.getByRole('dialog', { name: 'Food' }).waitFor();
+  },
   pay: async (page) => {
     // Saved here, after the Activity boards and before the PIN states (which lock that phone out).
     await savePaymentDetails();
@@ -822,7 +832,32 @@ const REACH: Record<string, Reach> = {
   },
   'member-payment-value': async (page) => {
     await REACH['member-payment-pick']!(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Monzo.me name' }).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('button', { name: 'Monzo.me name' }).click();
+    await sheet.getByLabel('Monzo.me name', { exact: true }).fill('ana-lee');
+    await sheet.getByLabel('Called').fill('Food shop');
+    await sheet.getByRole('button', { name: /^Use for/ }).click();
+    await page.getByRole('option', { name: 'Food', exact: true }).click();
+    await sheet.getByLabel('Monzo.me name', { exact: true }).focus();
+  },
+  'member-payment-uk-bank': async (page) => {
+    await REACH['member-payment-pick']!(page);
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('button', { name: 'UK bank account' }).click();
+    await sheet.getByLabel('Called').fill('Bills');
+    await pasteInto(
+      sheet.getByLabel('Sort code'),
+      'Here are my account details:\nAna Lee\nSort code: 00-00-00\nAccount number: 11223344',
+    );
+    await sheet.getByRole('button', { name: /^Use for/ }).click();
+    await page.getByRole('option', { name: 'Utilities', exact: true }).click();
+    await sheet.getByLabel('Called').focus();
+  },
+  // After pay, which saved the second phone's payment details.
+  'member-payments-many': async (page) => {
+    await moreLink(page, 'Members');
+    await page.getByRole('button', { name: `Manage ${FIXTURE.group.secondPhone}` }).click();
+    await page.getByRole('heading', { name: 'Payment details' }).scrollIntoViewIfNeeded();
   },
   'create-group': async (page) => {
     await page.goto('/new');

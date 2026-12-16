@@ -11,6 +11,8 @@ export * from './budget/index';
 export * from './fx';
 export * from './import/index';
 export * from './payment';
+export * from './uk-bank';
+export * from './pay-suggest';
 export * from './receipt/index';
 export * from './refund/index';
 export * from './suggest/index';

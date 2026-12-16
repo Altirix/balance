@@ -66,6 +66,7 @@ export function MemberDetail(props: MemberDetailProps) {
       ) : null}
       {open ? (
         <PaymentHandles
+          state={ctx.state}
           groupId={ctx.groupId}
           authorId={ctx.memberId}
           member={member}

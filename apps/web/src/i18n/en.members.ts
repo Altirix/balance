@@ -1,7 +1,78 @@
 import type { RosterErrorCode } from '@balance/core';
 
+/** The section of the member screen where a member saves payment details. */
+const handles = {
+  heading: 'Payment details',
+  hint: 'Monzo, Revolut, PayPal, Venmo, a UK bank account, IBAN or other bank details. Everyone in the group can see them.',
+  add: 'Add a payment detail',
+  pickHint: 'Other members use it to pay this member.',
+  fields: {
+    monzo: 'Monzo.me name',
+    revolut: 'Revolut.me tag',
+    paypal: 'PayPal.me name',
+    venmo: 'Venmo username',
+    uk_bank: 'UK bank account',
+    iban: 'IBAN',
+    bank: 'Other bank details',
+  },
+  examples: {
+    monzo: 'Example: anna-lee',
+    revolut: 'Example: annalee',
+    paypal: 'Example: AnnaLee',
+    venmo: 'Example: anna-lee. Venmo takes US dollars only.',
+    uk_bank: '',
+    iban: 'Example: GB29 NWBK 6016 1331 9268 19',
+    bank: 'Example: Sort code 12-34-56, account 12345678',
+  },
+  errors: {
+    empty: 'Enter a value.',
+    too_long: (max: number) => `Use at most ${max} characters.`,
+    invalid: 'This is not a valid value. Enter the name only, not a link.',
+    iban: 'This IBAN is not valid. Check the digits.',
+  },
+  /** Shown when a member edits the details of another member (security review T2). */
+  otherWarning: (name: string) => `You are changing the payment details of ${name}.`,
+  otherHint: 'Money is sent to these details. Only change them if this member asked you to.',
+  otherQuestion: (name: string) => `Save these changes to the payment details of ${name}?`,
+  otherConfirm: 'Yes, change them',
+  save: 'Save payment detail',
+  saved: 'Payment details saved.',
+  noneLocked: 'No payment details yet.',
+  saveFailed: 'The details were not saved. Try again.',
+  label: 'Called',
+  labelHint: 'Optional, for example Energy',
+  labelTaken: 'Another one of this kind has this name. Give this one its own, such as Food.',
+  useFor: 'Use for',
+  useForNone: 'Any payment',
+  clearUseFor: 'Use for any payment',
+} as const;
+
 /** Strings of the Members screen (F06). Merged into `en` as `members`. */
 export const members = {
+  handles,
+  /** A UK bank account: the member's sheet and the copy sheet of the Pay screen (F11). */
+  ukBank: {
+    name: 'Account name',
+    sortCode: 'Sort code',
+    account: 'Account number',
+    paste: 'Paste details from your bank app',
+    pasteHint: 'Fills every box from the details your bank app shares.',
+    pasteNone: 'No bank details found. Copy them in your bank app first, or type them.',
+    pasteDenied: 'Could not read the clipboard. Paste into any box instead.',
+    ibanToo: 'The IBAN from the pasted details is saved too.',
+    errors: {
+      name: 'Enter the name on the account.',
+      sortCode: 'Enter the 6-digit sort code, for example 00-00-00.',
+      account: 'Enter the 8-digit account number.',
+    },
+    /** Pay: the copy sheet of one account. */
+    open: (name: string) => `Copy the details of ${name}`,
+    copyAll: 'Copy all details',
+    copyRow: (label: string) => `Copy the ${label.toLowerCase()}`,
+    copied: 'Copied.',
+    tapToCopy: 'Tap a line to copy it.',
+    copyFailed: 'Could not copy. Select the text and copy it.',
+  },
   loading: 'Loading members.',
   listLabel: 'Members of this group',
   linkedBadge: 'locked',

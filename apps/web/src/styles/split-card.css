@@ -161,6 +161,11 @@
   white-space: nowrap;
 }
 
+/* What kind a named row is, after its name ("Energy · UK bank account"). */
+.split-line__kind {
+  color: var(--color-text-muted);
+}
+
 /* A short second line under a row's label. */
 .split-line__sub {
   color: var(--color-text-muted);
@@ -471,6 +476,7 @@ li:not(:first-child) > .add-row {
 .open-row {
   display: flex;
   flex: 1;
+  min-width: 0;
   align-items: center;
   gap: var(--space-3);
   align-self: stretch;

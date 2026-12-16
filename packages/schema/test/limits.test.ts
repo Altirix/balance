@@ -19,6 +19,7 @@ import {
   MAX_INITIAL_MEMBERS,
   MAX_ITEM_ASSIGNMENTS_PER_EVENT,
   MAX_MEMBER_PERIODS,
+  MAX_PAYMENT_HANDLES,
   MAX_MEMBERS_PER_GROUP,
   MAX_NOTE_LENGTH,
   MAX_PULL_LIMIT,
@@ -229,7 +230,11 @@ describe('every list has an item bound that aborts before items are parsed', () 
     );
     expectOnlyTooBig(
       PaymentHandles,
-      Array.from({ length: 7 }, () => ({ provider: 'monzo', value: 'x' })),
+      Array.from({ length: MAX_PAYMENT_HANDLES + 1 }, (_, i) => ({
+        provider: 'monzo',
+        value: 'x',
+        label: `a${i}`,
+      })),
     );
     expect(
       MemberAddedPayload.safeParse({ name: 'Ana', periods: [period], payment_handles: [] }).success,

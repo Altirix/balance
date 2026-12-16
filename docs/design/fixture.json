@@ -52,6 +52,16 @@
         "value": "BenKerr"
       },
       {
+        "kind": "UK bank account",
+        "value": "Account name: Ben Kerr\nSort code: 00-00-00\nAccount number: 12345678"
+      },
+      {
+        "kind": "UK bank account",
+        "value": "Account name: Ben Kerr\nSort code: 00-00-00\nAccount number: 87654321",
+        "called": "Food",
+        "useFor": "Food"
+      },
+      {
         "kind": "IBAN",
         "value": "GB29 NWBK 6016 1331 9268 19"
       }
