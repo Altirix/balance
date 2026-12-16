@@ -1,7 +1,8 @@
-import { and, asc, count, eq, inArray, lt } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { Database, Transaction } from './client';
 import {
   accountChallenges,
+  accountDeviceCodes,
   accountPasskeys,
   accountSessions,
   accounts,
@@ -11,78 +12,55 @@ import { sqlState } from './storable';
 import { tokenHashesEqual } from '../auth/token';
 
 /**
- * Store functions of accounts (D52). No function here takes or returns a raw session, pairing
- * code, or recovery code: only their SHA-256 hashes. A passkey keeps its public key and counter.
+ * Store of accounts (D52). Only SHA-256 hashes of sessions, pairing codes, device codes and
+ * recovery codes come in or go out; a passkey keeps its public key and counter.
  */
 
-/** Most sessions (signed-in devices) of one account. The oldest goes first at the cap. */
+/** Most sessions (signed-in devices) and most passkeys of one account. */
 const MAX_SESSIONS_PER_ACCOUNT = 20;
-
-/** Most passkeys of one account. */
 const MAX_PASSKEYS_PER_ACCOUNT = 20;
+
+/** Why the store refused a change. The account routes turn each into a fixed error response. */
+export type AccountRefusalReason = 'in_use' | 'passkey_limit' | 'last_passkey';
+
+export class AccountRefusal extends Error {
+  constructor(readonly reason: AccountRefusalReason) {
+    super(`Account change refused: ${reason}`);
+    this.name = 'AccountRefusal';
+  }
+}
+
+/** Runs an insert or update; a unique violation (a hash or passkey stored already) is `in_use`. */
+async function unique<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (err) {
+    if (sqlState(err) === '23505') throw new AccountRefusal('in_use');
+    throw err;
+  }
+}
 
 /** Kinds of one-use secrets in `account_challenges`. */
 export type ChallengeKind = 'register' | 'sign_in' | 'add_passkey' | 'pair';
 
-/** A recovery code hash that is stored already: the device makes another code. */
-export class RecoveryInUseError extends Error {
-  constructor() {
-    super('Recovery code hash in use');
-    this.name = 'RecoveryInUseError';
-  }
-}
-
-/** The passkey of the answer is registered already. */
-export class PasskeyInUseError extends Error {
-  constructor() {
-    super('Passkey in use');
-    this.name = 'PasskeyInUseError';
-  }
-}
-
-/** The account has `MAX_PASSKEYS_PER_ACCOUNT` passkeys, or the passkey to remove is its last. */
-export class PasskeyLimitError extends Error {
-  constructor(readonly reason: 'full' | 'last') {
-    super(`Passkey limit: ${reason}`);
-    this.name = 'PasskeyLimitError';
-  }
-}
-
-/** SQLSTATE of a unique violation. */
-const UNIQUE_VIOLATION = '23505';
-
-function isUniqueViolation(err: unknown): boolean {
-  return sqlState(err) === UNIQUE_VIOLATION;
-}
-
-/** A challenge or pairing code to store. */
-export interface NewChallenge {
-  id: string;
-  kind: ChallengeKind;
-  /** The challenge in clear, or the SHA-256 hex of a pairing code. */
-  secret: string;
-  accountId: string | null;
-  expiresAt: Date;
-}
-
-/** Stores a one-use secret and drops the expired ones. */
+/** Stores a one-use secret (a passkey challenge, or the SHA-256 hex of a pairing code). */
 export async function putChallenge(
   db: Database,
-  challenge: NewChallenge,
+  challenge: { id: string; kind: ChallengeKind; secret: string; accountId: string | null },
+  expiresAt: Date,
   now: Date,
 ): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx.delete(accountChallenges).where(lt(accountChallenges.expiresAt, now));
-    await tx.insert(accountChallenges).values(challenge);
-  });
+  await unique(() =>
+    db.transaction(async (tx) => {
+      await tx.delete(accountChallenges).where(lt(accountChallenges.expiresAt, now));
+      await tx.insert(accountChallenges).values({ ...challenge, expiresAt });
+    }),
+  );
 }
 
-/**
- * Takes a challenge for one use: deletes it and returns its secret and account, when it is of this
- * kind and has not expired. Null otherwise. A second take of the same ID finds nothing.
- */
+/** Deletes a challenge of this kind and returns it, unless it ran out. A second take finds nothing. */
 export async function takeChallenge(
-  db: Database | Transaction,
+  db: Database,
   id: string,
   kind: Exclude<ChallengeKind, 'pair'>,
   now: Date,
@@ -90,16 +68,11 @@ export async function takeChallenge(
   const [row] = await db
     .delete(accountChallenges)
     .where(and(eq(accountChallenges.id, id), eq(accountChallenges.kind, kind)))
-    .returning({
-      secret: accountChallenges.secret,
-      accountId: accountChallenges.accountId,
-      expiresAt: accountChallenges.expiresAt,
-    });
-  if (row === undefined || row.expiresAt.getTime() <= now.getTime()) return null;
-  return { secret: row.secret, accountId: row.accountId };
+    .returning();
+  return row === undefined || row.expiresAt <= now ? null : row;
 }
 
-/** A passkey to store, from a checked registration. */
+/** A passkey from a checked registration. */
 export interface NewPasskey {
   credentialId: string;
   publicKey: Uint8Array;
@@ -108,49 +81,30 @@ export interface NewPasskey {
   label: string;
 }
 
-async function insertPasskey(
-  tx: Transaction,
-  accountId: string,
-  passkey: NewPasskey,
-  date: string,
-): Promise<void> {
-  try {
-    await tx.insert(accountPasskeys).values({
-      accountId,
-      credentialId: passkey.credentialId,
-      publicKey: passkey.publicKey,
-      counter: passkey.counter,
-      transports: passkey.transports.join(','),
-      label: passkey.label,
-      createdOn: date,
-      lastUsedOn: date,
-    });
-  } catch (err) {
-    if (isUniqueViolation(err)) throw new PasskeyInUseError();
-    throw err;
-  }
+async function insertPasskey(tx: Transaction, accountId: string, key: NewPasskey, date: string) {
+  const transports = key.transports.join(',');
+  await unique(() =>
+    tx
+      .insert(accountPasskeys)
+      .values({ ...key, accountId, transports, createdOn: date, lastUsedOn: date }),
+  );
 }
 
-/**
- * Stores a session for an account. Sessions are keyed by their hash, so a request only adds its
- * own. At the cap the oldest sessions of the account go.
- */
-export async function putSession(
+/** Stores the session of a device. At the cap the oldest sessions of the account go. */
+async function putSession(
   tx: Transaction,
   accountId: string,
   sessionHash: Uint8Array,
   date: string,
-): Promise<void> {
-  const [held] = await tx
-    .select({ n: count() })
-    .from(accountSessions)
-    .where(eq(accountSessions.accountId, accountId));
+) {
+  const ofAccount = eq(accountSessions.accountId, accountId);
+  const [held] = await tx.select({ n: count() }).from(accountSessions).where(ofAccount);
   const over = (held?.n ?? 0) - MAX_SESSIONS_PER_ACCOUNT + 1;
   if (over > 0) {
     const oldest = tx
       .select({ id: accountSessions.id })
       .from(accountSessions)
-      .where(eq(accountSessions.accountId, accountId))
+      .where(ofAccount)
       .orderBy(asc(accountSessions.id))
       .limit(over);
     await tx.delete(accountSessions).where(inArray(accountSessions.id, oldest));
@@ -161,27 +115,24 @@ export async function putSession(
     .onConflictDoNothing();
 }
 
-export interface CreateAccountInput {
-  accountId: string;
-  recoveryHash: Uint8Array;
-  passkey: NewPasskey;
-  sessionHash: Uint8Array;
-  date: string;
-}
-
 /** Creates an account with its first passkey and the session of the device. */
-export async function createAccount(db: Database, input: CreateAccountInput): Promise<void> {
+export async function createAccount(
+  db: Database,
+  input: {
+    accountId: string;
+    recoveryHash: Uint8Array;
+    passkey: NewPasskey;
+    sessionHash: Uint8Array;
+    date: string;
+  },
+): Promise<void> {
+  const { accountId, recoveryHash, date } = input;
   await db.transaction(async (tx) => {
-    try {
-      await tx
-        .insert(accounts)
-        .values({ id: input.accountId, recoveryHash: input.recoveryHash, createdOn: input.date });
-    } catch (err) {
-      if (isUniqueViolation(err)) throw new RecoveryInUseError();
-      throw err;
-    }
-    await insertPasskey(tx, input.accountId, input.passkey, input.date);
-    await putSession(tx, input.accountId, input.sessionHash, input.date);
+    await unique(() =>
+      tx.insert(accounts).values({ id: accountId, recoveryHash, createdOn: date }),
+    );
+    await insertPasskey(tx, accountId, input.passkey, date);
+    await putSession(tx, accountId, input.sessionHash, date);
   });
 }
 
@@ -203,36 +154,23 @@ export async function findPasskey(
   const [row] = await db
     .select()
     .from(accountPasskeys)
-    .where(eq(accountPasskeys.credentialId, credentialId))
-    .limit(1);
+    .where(eq(accountPasskeys.credentialId, credentialId));
   if (row === undefined) return null;
-  return {
-    id: row.id,
-    accountId: row.accountId,
-    credentialId: row.credentialId,
-    publicKey: row.publicKey,
-    counter: row.counter,
-    transports: row.transports === '' ? [] : row.transports.split(','),
-  };
+  return { ...row, transports: row.transports === '' ? [] : row.transports.split(',') };
 }
 
 /** Records a checked sign-in: the new counter of the passkey, and the session of the device. */
 export async function storeSignIn(
   db: Database,
-  input: {
-    passkeyId: number;
-    accountId: string;
-    counter: number;
-    sessionHash: Uint8Array;
-    date: string;
-  },
+  key: StoredPasskey,
+  input: { counter: number; sessionHash: Uint8Array; date: string },
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await tx
       .update(accountPasskeys)
       .set({ counter: input.counter, lastUsedOn: input.date })
-      .where(eq(accountPasskeys.id, input.passkeyId));
-    await putSession(tx, input.accountId, input.sessionHash, input.date);
+      .where(eq(accountPasskeys.id, key.id));
+    await putSession(tx, key.accountId, input.sessionHash, input.date);
   });
 }
 
@@ -242,27 +180,28 @@ export async function findSession(
   sessionHash: Uint8Array,
 ): Promise<string | null> {
   const [row] = await db
-    .select({ hash: accountSessions.sessionHash, accountId: accountSessions.accountId })
+    .select()
     .from(accountSessions)
-    .where(eq(accountSessions.sessionHash, sessionHash))
-    .limit(1);
-  return row !== undefined && tokenHashesEqual(row.hash, sessionHash) ? row.accountId : null;
+    .where(eq(accountSessions.sessionHash, sessionHash));
+  return row !== undefined && tokenHashesEqual(row.sessionHash, sessionHash) ? row.accountId : null;
 }
 
 /** What the owner sees of an account. */
 export interface AccountInfo {
-  accountId: string;
   createdOn: string;
-  passkeys: { id: number; label: string; createdOn: string; lastUsedOn: string }[];
+  passkeys: {
+    id: number;
+    label: string;
+    createdOn: string;
+    lastUsedOn: string;
+    credentialId: string;
+  }[];
   sessions: number;
 }
 
-/** Reads the account of a session for its owner. Null when it is gone. */
+/** Reads an account for its owner. Null when it is gone. */
 export async function readAccount(db: Database, accountId: string): Promise<AccountInfo | null> {
-  const [account] = await db
-    .select({ createdOn: accounts.createdOn })
-    .from(accounts)
-    .where(eq(accounts.id, accountId));
+  const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId));
   if (account === undefined) return null;
   const passkeys = await db
     .select({
@@ -270,6 +209,7 @@ export async function readAccount(db: Database, accountId: string): Promise<Acco
       label: accountPasskeys.label,
       createdOn: accountPasskeys.createdOn,
       lastUsedOn: accountPasskeys.lastUsedOn,
+      credentialId: accountPasskeys.credentialId,
     })
     .from(accountPasskeys)
     .where(eq(accountPasskeys.accountId, accountId))
@@ -278,70 +218,41 @@ export async function readAccount(db: Database, accountId: string): Promise<Acco
     .select({ n: count() })
     .from(accountSessions)
     .where(eq(accountSessions.accountId, accountId));
-  return { accountId, createdOn: account.createdOn, passkeys, sessions: sessions?.n ?? 0 };
+  return { createdOn: account.createdOn, passkeys, sessions: sessions?.n ?? 0 };
 }
 
-/** The credential IDs of an account, so a device does not register one passkey twice. */
-export async function credentialIdsOf(db: Database, accountId: string): Promise<string[]> {
-  const rows = await db
-    .select({ id: accountPasskeys.credentialId })
-    .from(accountPasskeys)
-    .where(eq(accountPasskeys.accountId, accountId));
-  return rows.map((r) => r.id);
-}
-
-/** Adds a passkey to an account, under `MAX_PASSKEYS_PER_ACCOUNT`. */
-export async function addPasskey(
+/**
+ * Changes the passkeys of an account with its row locked, so two changes do not race: adds one
+ * under the cap, or removes one but never the last. False when there is no such passkey.
+ */
+export async function changePasskeys(
   db: Database,
   accountId: string,
-  passkey: NewPasskey,
-  date: string,
-): Promise<void> {
-  await db.transaction(async (tx) => {
-    await lockAccount(tx, accountId);
-    const [held] = await tx
-      .select({ n: count() })
-      .from(accountPasskeys)
-      .where(eq(accountPasskeys.accountId, accountId));
-    if ((held?.n ?? 0) >= MAX_PASSKEYS_PER_ACCOUNT) throw new PasskeyLimitError('full');
-    await insertPasskey(tx, accountId, passkey, date);
-  });
-}
-
-/** Removes one passkey of an account. Never its last one. False when there is no such passkey. */
-export async function removePasskey(
-  db: Database,
-  accountId: string,
-  passkeyId: number,
+  change: { add: NewPasskey; date: string } | { remove: number },
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
-    await lockAccount(tx, accountId);
-    const [held] = await tx
-      .select({ n: count() })
-      .from(accountPasskeys)
-      .where(eq(accountPasskeys.accountId, accountId));
+    await tx.select().from(accounts).where(eq(accounts.id, accountId)).for('update');
+    const ofAccount = eq(accountPasskeys.accountId, accountId);
+    const [held] = await tx.select({ n: count() }).from(accountPasskeys).where(ofAccount);
+    const n = held?.n ?? 0;
+    if ('add' in change) {
+      if (n >= MAX_PASSKEYS_PER_ACCOUNT) throw new AccountRefusal('passkey_limit');
+      await insertPasskey(tx, accountId, change.add, change.date);
+      return true;
+    }
     const removed = await tx
       .delete(accountPasskeys)
-      .where(and(eq(accountPasskeys.accountId, accountId), eq(accountPasskeys.id, passkeyId)))
-      .returning({ id: accountPasskeys.id });
+      .where(and(ofAccount, eq(accountPasskeys.id, change.remove)))
+      .returning();
     if (removed.length === 0) return false;
-    if ((held?.n ?? 0) <= 1) throw new PasskeyLimitError('last');
+    if (n <= 1) throw new AccountRefusal('last_passkey');
     return true;
   });
 }
 
-/** Locks the account row, so two passkey changes of one account do not race. */
-async function lockAccount(tx: Transaction, accountId: string): Promise<void> {
-  await tx
-    .select({ id: accounts.id })
-    .from(accounts)
-    .where(eq(accounts.id, accountId))
-    .for('update');
-}
-
 /**
- * Signs a device in with the recovery code (a lost passkey). Every other session of the account
- * ends, and the code is replaced. Returns the account, or null when no account has this code.
+ * Signs a device in with the recovery code: the code is replaced and every other session ends.
+ * Returns the account, or null when no account has this code.
  */
 export async function recoverAccount(
   db: Database,
@@ -354,44 +265,28 @@ export async function recoverAccount(
 ): Promise<string | null> {
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ id: accounts.id, hash: accounts.recoveryHash })
+      .select()
       .from(accounts)
       .where(eq(accounts.recoveryHash, input.recoveryHash))
       .for('update');
-    if (row === undefined || !tokenHashesEqual(row.hash, input.recoveryHash)) return null;
-    try {
-      await tx
-        .update(accounts)
-        .set({ recoveryHash: input.newRecoveryHash })
-        .where(eq(accounts.id, row.id));
-    } catch (err) {
-      if (isUniqueViolation(err)) throw new RecoveryInUseError();
-      throw err;
-    }
+    if (row === undefined || !tokenHashesEqual(row.recoveryHash, input.recoveryHash)) return null;
+    await replaceRecovery(tx, row.id, input.newRecoveryHash);
     await tx.delete(accountSessions).where(eq(accountSessions.accountId, row.id));
     await putSession(tx, row.id, input.sessionHash, input.date);
     return row.id;
   });
 }
 
-/** Replaces the recovery code of a signed-in account. */
+/** Replaces the recovery code of an account. */
 export async function replaceRecovery(
-  db: Database,
+  db: Database | Transaction,
   accountId: string,
   recoveryHash: Uint8Array,
 ): Promise<void> {
-  try {
-    await db.update(accounts).set({ recoveryHash }).where(eq(accounts.id, accountId));
-  } catch (err) {
-    if (isUniqueViolation(err)) throw new RecoveryInUseError();
-    throw err;
-  }
+  await unique(() => db.update(accounts).set({ recoveryHash }).where(eq(accounts.id, accountId)));
 }
 
-/**
- * Uses a pairing code: deletes it, and signs the new device in to its account when the code was
- * good. Returns the account, or null.
- */
+/** Uses a pairing code once and signs the device in to its account. Null when it was not good. */
 export async function claimPair(
   db: Database,
   input: { codeHashHex: string; sessionHash: Uint8Array; date: string; now: Date },
@@ -402,11 +297,8 @@ export async function claimPair(
       .where(
         and(eq(accountChallenges.kind, 'pair'), eq(accountChallenges.secret, input.codeHashHex)),
       )
-      .returning({
-        accountId: accountChallenges.accountId,
-        expiresAt: accountChallenges.expiresAt,
-      });
-    if (row?.accountId == null || row.expiresAt.getTime() <= input.now.getTime()) return null;
+      .returning();
+    if (row?.accountId == null || row.expiresAt <= input.now) return null;
     await putSession(tx, row.accountId, input.sessionHash, input.date);
     return row.accountId;
   });
@@ -418,23 +310,90 @@ export async function endSession(db: Database, sessionHash: Uint8Array): Promise
 }
 
 /**
- * Deletes an account with its passkeys, sessions, codes, and member links, in one transaction. The
- * members it was linked to stay in their groups, unlinked: `onUnlinked` runs for each, in the same
- * transaction, to log it and keep the admin rule. Returns the groups that had a linked member.
+ * Deletes an account with its passkeys, sessions, codes and member links. Its members stay in
+ * their groups, unlinked: `onUnlinked` runs for each in the same transaction.
  */
 export async function deleteAccount(
   db: Database,
   accountId: string,
   onUnlinked: (tx: Transaction, link: { groupId: string; memberId: string }) => Promise<void>,
-): Promise<string[]> {
-  return db.transaction(async (tx) => {
+): Promise<void> {
+  await db.transaction(async (tx) => {
     const links = await tx
       .delete(memberLinks)
       .where(eq(memberLinks.accountId, accountId))
       .returning({ groupId: memberLinks.groupId, memberId: memberLinks.memberId });
     await tx.delete(accounts).where(eq(accounts.id, accountId));
     for (const link of links) await onUnlinked(tx, link);
-    return [...new Set(links.map((l) => l.groupId))];
+  });
+}
+
+/** A device code (D52) that waits for approval: not approved and not run out. */
+const waitingCode = (codeHash: Uint8Array, now: Date) =>
+  and(
+    eq(accountDeviceCodes.codeHash, codeHash),
+    isNull(accountDeviceCodes.accountId),
+    gt(accountDeviceCodes.expiresAt, now),
+  );
+
+/** Stores the code a new device offers, and drops the ones that ran out. */
+export async function putDeviceCode(
+  db: Database,
+  input: { codeHash: Uint8Array; secretHash: Uint8Array; label: string; expiresAt: Date },
+  now: Date,
+): Promise<void> {
+  await unique(() =>
+    db.transaction(async (tx) => {
+      await tx.delete(accountDeviceCodes).where(lt(accountDeviceCodes.expiresAt, now));
+      await tx.insert(accountDeviceCodes).values(input);
+    }),
+  );
+}
+
+/** The label of a waiting code, or null. */
+export async function peekDeviceCode(db: Database, codeHash: Uint8Array, now: Date) {
+  const [row] = await db.select().from(accountDeviceCodes).where(waitingCode(codeHash, now));
+  return row?.label ?? null;
+}
+
+/** Approves a waiting code for an account. False when no such code waits. */
+export async function approveDeviceCode(
+  db: Database,
+  codeHash: Uint8Array,
+  accountId: string,
+  now: Date,
+): Promise<boolean> {
+  const rows = await db
+    .update(accountDeviceCodes)
+    .set({ accountId })
+    .where(waitingCode(codeHash, now))
+    .returning();
+  return rows.length > 0;
+}
+
+/**
+ * Collects the session of an approved code with the secret the new device kept: the code goes and
+ * the session is stored. A waiting code stays; a wrong secret changes nothing.
+ */
+export async function claimDeviceCode(
+  db: Database,
+  input: {
+    codeHash: Uint8Array;
+    secretHash: Uint8Array;
+    sessionHash: Uint8Array;
+    date: string;
+    now: Date;
+  },
+): Promise<{ accountId: string } | 'waiting' | 'wrong' | 'gone'> {
+  return db.transaction(async (tx) => {
+    const byCode = eq(accountDeviceCodes.codeHash, input.codeHash);
+    const [row] = await tx.select().from(accountDeviceCodes).where(byCode).for('update');
+    if (row === undefined || row.expiresAt <= input.now) return 'gone';
+    if (!tokenHashesEqual(row.secretHash, input.secretHash)) return 'wrong';
+    if (row.accountId === null) return 'waiting';
+    await tx.delete(accountDeviceCodes).where(byCode);
+    await putSession(tx, row.accountId, input.sessionHash, input.date);
+    return { accountId: row.accountId };
   });
 }
 

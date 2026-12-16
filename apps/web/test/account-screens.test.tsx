@@ -6,14 +6,13 @@ import { formatRecoveryCode } from '@balance/schema';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/schema';
-import { buildApproveLink } from '../src/features/account/device-code';
+import { keepClaim, pendingApprove, pendingPair } from '../src/features/account/pending';
 import {
-  buildPairLink,
-  keepClaim,
-  pendingApprove,
-  pendingPair,
-} from '../src/features/account/pending';
-import { keepSession, loadAccountSession, signedIn } from '../src/features/account/session';
+  codeLink,
+  keepSession,
+  loadAccountSession,
+  signedIn,
+} from '../src/features/account/account';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
@@ -21,10 +20,10 @@ import { resetAll } from './helpers';
 
 const getPasskey = vi.fn(async () => ({ id: 'credential' }));
 
-vi.mock('../src/features/account/passkey', () => ({
-  passkeysSupported: () => true,
-  makePasskey: async () => ({ id: 'credential' }),
-  getPasskey: () => getPasskey(),
+vi.mock('@simplewebauthn/browser', () => ({
+  browserSupportsWebAuthn: () => true,
+  startRegistration: async () => ({ id: 'credential' }),
+  startAuthentication: () => getPasskey(),
 }));
 
 const a = en.account;
@@ -167,7 +166,7 @@ describe('account screen (D52)', () => {
     await userEvent.click(screen.getByRole('button', { name: en.common.useThisLink }));
     expect(await screen.findByText(a.scan.wrongLink)).toBeInTheDocument();
     await userEvent.clear(field);
-    await userEvent.type(field, buildPairLink(SESSION, 'https://balance.test'));
+    await userEvent.type(field, codeLink('pair', SESSION, 'https://balance.test'));
     await userEvent.click(screen.getByRole('button', { name: en.common.useThisLink }));
     expect(await screen.findByRole('heading', { name: a.passkeys.heading })).toBeInTheDocument();
   });
@@ -181,7 +180,7 @@ describe('account screen (D52)', () => {
     );
     await userEvent.type(
       await screen.findByLabelText(a.scan.paste),
-      buildApproveLink(SESSION, 'https://balance.test'),
+      codeLink('approve', SESSION, 'https://balance.test'),
     );
     await userEvent.click(screen.getByRole('button', { name: en.common.useThisLink }));
     expect(await screen.findByText('Firefox on Linux')).toBeInTheDocument();

@@ -1,0 +1,331 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { encode } from 'uqr';
+import { Field } from '../../components/Field';
+import { LinkPill } from '../../components/LinkPill';
+import {
+  accountProblem,
+  approveDeviceCode,
+  matchCode,
+  peekDeviceCode,
+  type OfferedCode,
+} from '../../features/account/account';
+import { t } from '../../i18n';
+import { Problem, problemText } from './parts';
+
+interface ShowCodeProps {
+  /** Offers a new code: a pairing code (signed in) or a device code (signed out). */
+  make: () => Promise<OfferedCode>;
+  hint: string;
+  /** Under the card, and the button that switches to scanning. */
+  after?: string;
+  switchLabel: string;
+  onSwitch: () => void;
+}
+
+/**
+ * "Show a code" (D52): a one-use code as a QR code and a link, with the time left. A device code
+ * also shows its match code and waits until a signed-in device approves it; then this device is
+ * signed in and the account screen turns to the signed-in view.
+ */
+export function ShowCode({ make, hint, after, switchLabel, onSwitch }: ShowCodeProps) {
+  const d = t.account.device;
+  const [offered, setOffered] = useState<OfferedCode | null>(null);
+  const [round, setRound] = useState(0);
+  const [busy, setBusy] = useState(true);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    const stop = new AbortController();
+    setBusy(true);
+    setProblem(null);
+    void (async () => {
+      try {
+        const next = await make();
+        if (stop.signal.aborted) return;
+        setOffered(next);
+        setBusy(false);
+        await next.wait?.(stop.signal);
+      } catch (error) {
+        if (stop.signal.aborted) return;
+        setProblem(problemText(accountProblem(error)));
+        setBusy(false);
+      }
+    })();
+    return () => stop.abort();
+  }, [make, round]);
+
+  const left = useSecondsLeft(offered?.until ?? null);
+  return (
+    <>
+      <Problem text={problem} />
+      {offered === null ? null : (
+        <section className="member-card account-code" aria-label={d.qrLabel}>
+          <p className="field__hint">{hint}</p>
+          {left > 0 ? <QrCode value={offered.link} label={d.qrLabel} /> : null}
+          {offered.match === undefined ? null : (
+            <>
+              <p className="account-match">
+                <span className="field__hint">{d.matchCode}</span>{' '}
+                <strong className="account-match__code" translate="no">
+                  {offered.match}
+                </strong>
+              </p>
+              <p className="field__hint">{d.waiting}</p>
+            </>
+          )}
+          <p role="status" className="field__hint account-code__left">
+            {left > 0
+              ? d.left(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`)
+              : d.expired}
+          </p>
+          {left > 0 ? (
+            <LinkPill
+              link={offered.link}
+              label={t.common.addADevice}
+              copyLabel={d.copy}
+              copied={t.common.linkCopied}
+              copyFailed={t.account.copyFailed}
+            />
+          ) : null}
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={busy}
+            onClick={() => setRound((r) => r + 1)}
+          >
+            {d.newCode}
+          </button>
+        </section>
+      )}
+      {after === undefined ? null : <p className="field__hint">{after}</p>}
+      <button type="button" className="button button--secondary" onClick={onSwitch}>
+        {switchLabel}
+      </button>
+    </>
+  );
+}
+
+/** Seconds left until `until` (ms since epoch), updated each second. 0 once it has passed. */
+function useSecondsLeft(until: number | null): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (until === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [until]);
+  return until === null ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
+}
+
+/**
+ * A QR code as one SVG path. Made on this device: the link never goes to a QR service. Dark
+ * modules on a light square, whatever the theme, so every camera can read it.
+ */
+function QrCode({ value, label }: { value: string; label: string }) {
+  const { size, path } = useMemo(() => {
+    const qr = encode(value, { ecc: 'M', border: 2 });
+    const modules = qr.data.flatMap((row, y) =>
+      row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')),
+    );
+    return { size: qr.size, path: modules.join('') };
+  }, [value]);
+  return (
+    <svg
+      className="qr-code"
+      role="img"
+      aria-label={label}
+      viewBox={`0 0 ${size} ${size}`}
+      shapeRendering="crispEdges"
+    >
+      <rect width={size} height={size} fill="#fff" />
+      <path d={path} fill="#000" />
+    </svg>
+  );
+}
+
+interface ScanCodeProps {
+  /** Reads a scanned or pasted text. Returns false when it is not a link for this screen. */
+  onLink: (text: string) => boolean;
+  onShowInstead: () => void;
+}
+
+/** "Scan a code" (D52): the camera where the browser can read QR codes, or a pasted link. */
+export function ScanCode({ onLink, onShowInstead }: ScanCodeProps) {
+  const s = t.account.scan;
+  const [text, setText] = useState('');
+  const [wrong, setWrong] = useState(false);
+  const found = useCallback((value: string) => setWrong(!onLink(value)), [onLink]);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    found(text);
+  }
+
+  return (
+    <>
+      <p className="field__hint">{s.hint}</p>
+      <CameraScanner onFound={found} />
+      <form className="stack" onSubmit={submit} noValidate>
+        <Field id="scan-link" label={s.paste} error={wrong ? s.wrongLink : null}>
+          {(aria) => (
+            <input
+              id="scan-link"
+              className="input"
+              value={text}
+              placeholder={s.pastePlaceholder}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setText(e.target.value)}
+              {...aria}
+            />
+          )}
+        </Field>
+        <button type="submit" className="button">
+          {t.common.useThisLink}
+        </button>
+      </form>
+      <button type="button" className="button button--secondary" onClick={onShowInstead}>
+        {t.account.device.showInstead}
+      </button>
+    </>
+  );
+}
+
+/** The part of the browser's BarcodeDetector that the scanner uses. Not in every browser. */
+type DetectorClass = new (options: { formats: string[] }) => {
+  detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>;
+};
+
+/** Milliseconds between two looks at the camera picture. */
+const SCAN_EVERY_MS = 400;
+
+function detectorClass(): DetectorClass | null {
+  const found = (globalThis as { BarcodeDetector?: DetectorClass }).BarcodeDetector;
+  return found !== undefined && navigator.mediaDevices?.getUserMedia !== undefined ? found : null;
+}
+
+/**
+ * Reads a QR code with the camera, where the browser offers BarcodeDetector. The picture stays on
+ * this device. Elsewhere it says so, and the person uses the camera app or pastes.
+ */
+function CameraScanner({ onFound }: { onFound: (text: string) => void }) {
+  const s = t.account.scan;
+  const video = useRef<HTMLVideoElement>(null);
+  const [failed, setFailed] = useState(() => detectorClass() === null);
+
+  useEffect(() => {
+    const Found = detectorClass();
+    if (Found === null) return;
+    let stream: MediaStream | null = null;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let stopped = false;
+    const detector = new Found({ formats: ['qr_code'] });
+    const look = (el: HTMLVideoElement) =>
+      void detector
+        .detect(el)
+        .then((codes) => {
+          if (codes[0] !== undefined && !stopped) onFound(codes[0].rawValue);
+        })
+        .catch(() => undefined);
+    void navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(async (media) => {
+        stream = media;
+        if (stopped || video.current === null) return;
+        video.current.srcObject = media;
+        await video.current.play();
+        timer = setInterval(() => video.current !== null && look(video.current), SCAN_EVERY_MS);
+      })
+      .catch(() => setFailed(true));
+    return () => {
+      stopped = true;
+      if (timer !== null) clearInterval(timer);
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, [onFound]);
+
+  if (failed) return <p className="notice notice--info">{s.noCamera}</p>;
+  return (
+    <div className="account-camera">
+      <video ref={video} className="account-camera__video" muted playsInline />
+      <p className="account-camera__status">{s.looking}</p>
+    </div>
+  );
+}
+
+/** A wrong or used code reads as gone: the new device makes another. */
+function approveError(err: unknown): string {
+  const problem = accountProblem(err);
+  return problem === 'code' ? t.account.approve.gone : problemText(problem);
+}
+
+interface ApproveDeviceProps {
+  code: string;
+  /** Approved, refused, or gone: back to the account. `message` says what happened. */
+  onDone: (message: string | null) => void;
+}
+
+/**
+ * A signed-in device approves a new device (D52). It shows the match code and the name the new
+ * device gave, so the person checks it is the device in their hand.
+ */
+export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
+  const a = t.account.approve;
+  const [label, setLabel] = useState<string | null>(null);
+  const [match, setMatch] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const failed = (err: unknown) => setError(approveError(err));
+
+  useEffect(() => {
+    void matchCode(code).then(setMatch);
+    peekDeviceCode(code)
+      .then((info) => setLabel(info.label))
+      .catch((err: unknown) => setError(approveError(err)));
+  }, [code]);
+
+  async function approve() {
+    setBusy(true);
+    setError(null);
+    try {
+      await approveDeviceCode(code);
+      onDone(a.done(label ?? ''));
+    } catch (err) {
+      failed(err);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h2>{a.heading}</h2>
+      <p className="field__hint">{a.hint}</p>
+      <dl className="member-card card__rows">
+        <div className="card__row account-approve__row">
+          <dt>{t.account.device.matchCode}</dt>
+          <dd className="account-match__code" translate="no">
+            {match}
+          </dd>
+        </div>
+        <div className="card__row account-approve__row">
+          <dt>{a.device}</dt>
+          <dd>{label}</dd>
+        </div>
+      </dl>
+      <p className="field__hint">{a.check}</p>
+      <Problem text={error} />
+      <div className="stack">
+        <button
+          type="button"
+          className="button"
+          disabled={busy || label === null}
+          onClick={() => void approve()}
+        >
+          {a.yes}
+        </button>
+        <button type="button" className="button button--secondary" onClick={() => onDone(null)}>
+          {a.no}
+        </button>
+      </div>
+    </>
+  );
+}

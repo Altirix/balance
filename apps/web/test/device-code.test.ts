@@ -1,36 +1,40 @@
-import { describe, expect, it, vi } from 'vitest';
-import { DEVICE_CODE_WAITING } from '@balance/schema';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  buildApproveLink,
+  codeInLink,
+  codeLink,
   deviceLabel,
   matchCode,
-  parseApproveLink,
-  waitForApproval,
-} from '../src/features/account/device-code';
-import { buildPairLink, parsePairLink } from '../src/features/account/pending';
-
-const claim = vi.fn();
-const keep = vi.fn(async () => undefined);
-
-vi.mock('../src/api/accounts', () => ({
-  claimDeviceCodeCall: (input: unknown) => claim(input),
-  startDeviceCodeCall: async () => ({}),
-}));
-vi.mock('../src/features/account/session', () => ({ keepSession: () => keep() }));
+  offerDeviceCode,
+  signedIn,
+} from '../src/features/account/account';
+import { AccountServer } from './account-fake-server';
+import { resetAll } from './helpers';
 
 const CODE = 'AAAAAAAAAAAAAAAAAAAAAA';
 const ORIGIN = 'https://balance.test';
+let server: AccountServer;
+
+beforeEach(async () => {
+  await resetAll();
+  server = new AccountServer('group');
+  vi.stubGlobal('fetch', server.fetch);
+});
+
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await resetAll();
+});
 
 describe('device codes (D52)', () => {
-  it('reads a code from a link or bare, and nothing else', () => {
-    expect(parseApproveLink(buildApproveLink(CODE, ORIGIN))).toBe(CODE);
-    expect(parseApproveLink(` ${CODE} `)).toBe(CODE);
-    expect(parseApproveLink(buildPairLink(CODE, ORIGIN))).toBeNull();
-    expect(parseApproveLink('hello')).toBeNull();
-    expect(parsePairLink(buildPairLink(CODE, ORIGIN))).toBe(CODE);
-    expect(parsePairLink(CODE)).toBe(CODE);
-    expect(parsePairLink(buildApproveLink(CODE, ORIGIN))).toBeNull();
-    expect(parsePairLink('hello')).toBeNull();
+  it('reads a code from its own kind of link or bare, and nothing else', () => {
+    expect(codeInLink('approve', codeLink('approve', CODE, ORIGIN))).toBe(CODE);
+    expect(codeInLink('approve', ` ${CODE} `)).toBe(CODE);
+    expect(codeInLink('approve', codeLink('pair', CODE, ORIGIN))).toBeNull();
+    expect(codeInLink('approve', 'hello')).toBeNull();
+    expect(codeInLink('pair', codeLink('pair', CODE, ORIGIN))).toBe(CODE);
+    expect(codeInLink('pair', CODE)).toBe(CODE);
+    expect(codeInLink('pair', codeLink('approve', CODE, ORIGIN))).toBeNull();
+    expect(codeInLink('pair', 'hello')).toBeNull();
   });
 
   it('derives a stable 4-symbol match code', async () => {
@@ -54,28 +58,24 @@ describe('device codes (D52)', () => {
   });
 
   it('waits until the code is approved, then keeps the session', async () => {
-    claim.mockReset();
-    keep.mockClear();
-    claim.mockResolvedValueOnce(DEVICE_CODE_WAITING).mockResolvedValueOnce({ account_id: 'x' });
-    const sleep = vi.fn(async () => undefined);
-    const offered = { code: CODE, secret: CODE, until: Date.now() + 60_000 };
-    const signal = new AbortController().signal;
-    expect(await waitForApproval(offered, { signal, sleep })).toEqual({ account_id: 'x' });
+    const sleep = vi.fn(async () => {
+      if (server.deviceCode !== null) server.deviceCode.approved = true;
+    });
+    const offered = await offerDeviceCode(sleep);
+    expect(offered.link).toContain(`#approve=${server.deviceCode?.code ?? ''}`);
+    expect(offered.match).toBe(await matchCode(server.deviceCode?.code ?? ''));
+    await offered.wait?.(new AbortController().signal);
     expect(sleep).toHaveBeenCalledTimes(1);
-    expect(keep).toHaveBeenCalledTimes(1);
+    expect(signedIn.get()).toBe(true);
   });
 
   it('stops when the code runs out', async () => {
-    claim.mockReset();
-    claim.mockResolvedValue(DEVICE_CODE_WAITING);
-    let now = 0;
-    const offered = { code: CODE, secret: CODE, until: 10_000 };
-    const result = await waitForApproval(offered, {
-      signal: new AbortController().signal,
-      now: () => now,
-      sleep: async (ms) => void (now += ms),
-    });
-    expect(result).toBeNull();
-    expect(claim).toHaveBeenCalledTimes(4);
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const offered = await offerDeviceCode(async (ms) => void (now += ms));
+    await offered.wait?.(new AbortController().signal);
+    vi.restoreAllMocks();
+    expect(signedIn.get()).toBe(false);
+    expect(server.calls.filter((c) => c.endsWith('/device-code/claim'))).toHaveLength(100);
   });
 });

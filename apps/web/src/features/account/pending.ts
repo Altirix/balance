@@ -1,5 +1,4 @@
 import { GroupToken, isUuidV7 } from '@balance/schema';
-import { PUBLIC_ORIGIN } from '../../config';
 import { buildGroupLink } from '../../group/link';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { createStore } from '../../state/create-store';
@@ -110,14 +109,6 @@ export async function clearClaim(db: BalanceDb = getDb()): Promise<void> {
   pendingClaim.set(null);
 }
 
-/** The pairing link that a signed-in device shows as a QR code. */
-export function buildPairLink(
-  code: string,
-  origin: string = PUBLIC_ORIGIN || window.location.origin,
-): string {
-  return `${origin}/account#${new URLSearchParams({ pair: code }).toString()}`;
-}
-
 /** The claim link for one member: the group link plus the claim code and the member. */
 export function buildClaimLink(
   input: { groupId: string; token: string; memberId: string; code: string },
@@ -125,15 +116,4 @@ export function buildClaimLink(
 ): string {
   const link = buildGroupLink(input.groupId, input.token, origin);
   return `${link}&${new URLSearchParams({ c: input.code, m: input.memberId }).toString()}`;
-}
-
-/** The pairing code in a pasted or scanned link, or a bare code. Null when there is none. */
-export function parsePairLink(text: string): string | null {
-  const trimmed = text.trim();
-  const bare = GroupToken.safeParse(trimmed);
-  if (bare.success) return bare.data;
-  const at = trimmed.indexOf('#');
-  if (at < 0) return null;
-  const code = GroupToken.safeParse(params(trimmed.slice(at)).get('pair'));
-  return code.success ? code.data : null;
 }

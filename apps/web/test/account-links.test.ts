@@ -3,12 +3,12 @@ import { MemberLinksResponse } from '@balance/schema';
 import { lockedForMe, memberAccountView } from '../src/features/account/links';
 import {
   buildClaimLink,
-  buildPairLink,
   consumePairCode,
   parseClaim,
   pendingPair,
   PENDING_PAIR_KEY,
 } from '../src/features/account/pending';
+import { codeLink } from '../src/features/account/account';
 import { parseGroupLink } from '../src/app/link-token';
 import { getDb } from '../src/db/schema';
 
@@ -85,7 +85,7 @@ describe('claim and pairing links (D52)', () => {
   });
 
   it('keeps a pairing code and strips it from the address bar', async () => {
-    const link = buildPairLink(CODE, 'https://balance.test');
+    const link = codeLink('pair', CODE, 'https://balance.test');
     window.history.replaceState(null, '', `/account${new URL(link).hash}`);
     await consumePairCode();
     expect(window.location.hash).toBe('');

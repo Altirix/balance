@@ -1,41 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { MAX_PASSKEY_LABEL_LENGTH } from '@balance/schema';
-import {
-  accountProblem,
-  claimPair,
-  createAccount,
-  recover,
-  signIn,
-  type AccountProblem,
-} from '../../features/account/flows';
+import { claimPair, createAccount, recover, signIn } from '../../features/account/account';
 import { clearPair, pendingPair } from '../../features/account/pending';
 import { t } from '../../i18n';
-import { AccountRow } from './AccountRow';
-import { problemText } from './problem';
-import type { AccountView } from './views';
+import { AccountRows, useStep, type AccountView } from './parts';
 
 interface SignedOutProps {
   /** A new recovery code was made: show it once. */
   onCode: (code: string) => void;
   onView: (view: AccountView) => void;
-}
-
-/** Runs one step, and keeps its problem for the screen. */
-export function useStep() {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<AccountProblem | null>(null);
-  async function run(step: () => Promise<void>) {
-    setBusy(true);
-    setProblem(null);
-    try {
-      await step();
-    } catch (error) {
-      setProblem(accountProblem(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { busy, problem, run };
 }
 
 /** Signs in with a pairing code, which works once: used or refused, it is gone. */
@@ -52,22 +25,16 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
   const a = t.account;
   const pair = pendingPair.use();
   const [label, setLabel] = useState<string>(t.common.thisDevice);
-  const { busy, problem, run } = useStep();
+  const { busy, run, alert } = useStep(pair === null ? null : a.pair.expired);
 
   const create = (event: FormEvent) => {
     event.preventDefault();
-    const name = label.trim() || t.common.thisDevice;
-    void run(async () => onCode((await createAccount(name)).recoveryCode));
+    void run(async () => onCode(await createAccount(label.trim() || t.common.thisDevice)));
   };
 
   return (
     <>
-      {problem === null ? null : (
-        <p role="alert" className="notice notice--error">
-          {problem === 'code' && pair !== null ? a.pair.expired : problemText(problem)}
-        </p>
-      )}
-
+      {alert}
       {pair === null ? null : (
         <section className="member-card" aria-labelledby="pair-title">
           <h2 id="pair-title">{a.pair.heading}</h2>
@@ -121,29 +88,26 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
         <h2 id="sign-in-title" className="more__heading">
           {a.signIn.heading}
         </h2>
-        <ul className="account-rows">
-          <AccountRow
-            label={a.signIn.submit}
-            hint={a.signIn.hint}
-            disabled={busy}
-            onClick={() => void run(async () => void (await signIn()))}
-          />
-          <AccountRow
-            label={t.common.scanACode}
-            hint={a.device.scanHintSignedOut}
-            onClick={() => onView({ kind: 'scan' })}
-          />
-          <AccountRow
-            label={a.device.show}
-            hint={a.device.showHintSignedOut}
-            onClick={() => onView({ kind: 'show' })}
-          />
-          <AccountRow
-            label={t.common.useYourRecoveryCode}
-            hint={a.recover.openHint}
-            onClick={() => onView({ kind: 'recover' })}
-          />
-        </ul>
+        <AccountRows
+          rows={[
+            { label: a.signIn.submit, hint: a.signIn.hint, onClick: () => void run(signIn) },
+            {
+              label: t.common.scanACode,
+              hint: a.device.scanHintSignedOut,
+              onClick: () => onView({ kind: 'scan' }),
+            },
+            {
+              label: a.device.show,
+              hint: a.device.showHintSignedOut,
+              onClick: () => onView({ kind: 'show' }),
+            },
+            {
+              label: t.common.useYourRecoveryCode,
+              hint: a.recover.openHint,
+              onClick: () => onView({ kind: 'recover' }),
+            },
+          ].map((row, i) => ({ ...row, disabled: i === 0 && busy }))}
+        />
       </section>
     </>
   );
@@ -153,23 +117,15 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
 export function RecoverForm({ onCode }: { onCode: (code: string) => void }) {
   const a = t.account;
   const [code, setCode] = useState('');
-  const { busy, problem, run } = useStep();
+  const { busy, run, alert } = useStep();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => onCode(await recover(code)));
+  };
   return (
-    <form
-      className="member-card"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void run(async () => onCode((await recover(code)).recoveryCode));
-      }}
-      noValidate
-      aria-labelledby="recover-title"
-    >
+    <form className="member-card" onSubmit={submit} noValidate aria-labelledby="recover-title">
       <h2 id="recover-title">{t.common.useYourRecoveryCode}</h2>
-      {problem === null ? null : (
-        <p role="alert" className="notice notice--error">
-          {problemText(problem)}
-        </p>
-      )}
+      {alert}
       <div className="field">
         <label className="field__label" htmlFor="recovery-field">
           {t.common.recoveryCode}
