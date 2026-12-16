@@ -98,6 +98,13 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
     (h, i) => h.provider === 'uk_bank' && options?.[i]?.ok === true,
   );
   const firstUk = options?.find((o) => o.ok && o.provider === 'uk_bank');
+  // The detail whose "Use for" category holds most of what is owed; its way comes first.
+  const usable = handles.filter((_, i) => options?.[i]?.ok === true);
+  const pick = suggestHandle(g.state, usable, from, to);
+  const order =
+    pick === null
+      ? PROVIDER_ORDER
+      : [pick.provider, ...PROVIDER_ORDER.filter((p) => p !== pick.provider)];
 
   // After a payment app opened, ask "Mark as paid?" when this page is visible again.
   useEffect(() => {
@@ -160,26 +167,29 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
         )}
         {options ? (
           <ul className="pay__ways">
-            {PROVIDER_ORDER.flatMap((p) => options.filter((o) => o.provider === p)).map((option) =>
-              option.ok && option.kind === 'copy' && option.field === 'uk_bank' ? (
-                option === firstUk ? (
-                  <li key={option.provider} className="pay__way" data-provider="uk_bank">
-                    <UkBankWay
-                      accounts={ukAccounts}
-                      suggested={suggestHandle(g.state, ukAccounts, from, to)}
-                      iban={handles.find((h) => h.provider === 'iban')?.value}
-                    />
-                  </li>
-                ) : null
-              ) : (
-                <Way
-                  key={option.provider}
-                  option={option}
-                  currency={form.currency}
-                  onOpen={() => setOpened(true)}
-                />
-              ),
-            )}
+            {order
+              .flatMap((p) => options.filter((o) => o.provider === p))
+              .map((option) =>
+                option.ok && option.kind === 'copy' && option.field === 'uk_bank' ? (
+                  option === firstUk ? (
+                    <li key={option.provider} className="pay__way" data-provider="uk_bank">
+                      <UkBankWay
+                        accounts={ukAccounts}
+                        suggested={pick?.provider === 'uk_bank' ? pick : null}
+                        iban={handles.find((h) => h.provider === 'iban')?.value}
+                      />
+                    </li>
+                  ) : null
+                ) : (
+                  <Way
+                    key={option.provider}
+                    option={option}
+                    suggested={pick?.provider === option.provider}
+                    currency={form.currency}
+                    onOpen={() => setOpened(true)}
+                  />
+                ),
+              )}
           </ul>
         ) : null}
         {opened ? <p className="field__hint">{s.afterOpen}</p> : null}
@@ -296,9 +306,12 @@ function ChangeNotice(props: { g: GroupView; payeeId: string; history: History |
 function Way({
   option,
   currency,
+  suggested,
   onOpen,
 }: {
   option: PaymentResult;
+  /** Tagged: its "Use for" category holds most of what is owed. */
+  suggested: boolean;
   currency: string;
   onOpen: () => void;
 }) {
@@ -373,6 +386,11 @@ function Way({
   }
   return (
     <li className="pay__way" data-provider={option.provider}>
+      {suggested ? (
+        <p className="field__label">
+          {name} <span className="badge badge--accent">{t.common.suggested}</span>
+        </p>
+      ) : null}
       {body}
     </li>
   );

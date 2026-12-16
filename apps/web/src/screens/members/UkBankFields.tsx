@@ -9,11 +9,10 @@ import {
   type UkBankDetails,
 } from '@balance/core';
 import { AddRow, Rows } from '../../components/Card';
-import { CategoryRow } from '../../components/CategoryRow';
 import { FieldRow } from '../../components/FieldRow';
-import { CloseIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { PasteIcon } from './icons';
+import { UseForRows } from './UseForRows';
 
 /** The boxes of the sheet: the account, its own name and the category it is for. */
 export interface BankForm extends UkBankDetails {
@@ -103,23 +102,12 @@ export function UkBankFields(props: UkBankFieldsProps) {
               onChange={(e) => onChange({ ...form, [key]: e.target.value })}
             />
           ))}
-          <CategoryRow
+          <UseForRows
             id={`${id}-use-for`}
-            legend={u.useFor}
-            categoryId={form.useFor}
+            value={form.useFor}
             state={props.state}
-            empty={u.useForNone}
-            onCategory={(useFor) => onChange({ ...form, useFor })}
+            onChange={(useFor) => onChange({ ...form, useFor })}
           />
-          {form.useFor === '' ? null : (
-            <li className="split-line">
-              <AddRow
-                Icon={CloseIcon}
-                label={u.clearUseFor}
-                onClick={() => onChange({ ...form, useFor: '' })}
-              />
-            </li>
-          )}
           <li className="split-line">
             <AddRow Icon={PasteIcon} label={u.paste} onClick={() => void pasteButton()} />
           </li>

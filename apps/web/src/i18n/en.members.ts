@@ -39,6 +39,9 @@ const handles = {
   saved: 'Payment details saved.',
   noneLocked: 'No payment details yet.',
   saveFailed: 'The details were not saved. Try again.',
+  useFor: 'Use for',
+  useForNone: 'Any payment',
+  clearUseFor: 'Use for any payment',
 } as const;
 
 /** Strings of the Members screen (F06). Merged into `en` as `members`. */
@@ -51,9 +54,6 @@ export const members = {
     account: 'Account number',
     label: 'Called',
     labelHint: 'Optional, for example Energy',
-    useFor: 'Use for',
-    useForNone: 'Any payment',
-    clearUseFor: 'Use for any payment',
     paste: 'Paste details from your bank app',
     pasteHint: 'Fills every box from the details your bank app shares.',
     pasteNone: 'No bank details found. Copy them in your bank app first, or type them.',

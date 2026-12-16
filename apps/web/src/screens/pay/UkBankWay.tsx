@@ -18,25 +18,30 @@ interface Props {
 }
 
 /**
- * The payee's UK bank accounts, each a row like on the member screen, the suggested one tagged.
+ * The payee's UK bank accounts, each a row like on the member screen, the suggested one first and
+ * tagged.
  * A row opens a sheet to copy the account name, sort code or account number one at a time, or
  * all of them in the form banking apps read.
  */
 export function UkBankWay({ accounts, suggested, iban }: Props) {
   const [open, setOpen] = useState<PaymentHandle | null>(null);
   const details = open === null ? null : readUkBank(open.value);
+  // The suggested account comes first.
+  const shown =
+    suggested === null ? accounts : [suggested, ...accounts.filter((a) => a !== suggested)];
   return (
     <>
       <p className="field__label">{t.pay.providers.uk_bank}</p>
       <div className="split-card">
         <Rows>
-          {accounts.map((account) => (
+          {shown.map((account) => (
             <OpenRow
               key={handleKey(account)}
               label={
                 account === suggested ? (
                   <>
-                    {handleTitle(account)} <span className="badge">{t.common.suggested}</span>
+                    {handleTitle(account)}{' '}
+                    <span className="badge badge--accent">{t.common.suggested}</span>
                   </>
                 ) : (
                   handleTitle(account)

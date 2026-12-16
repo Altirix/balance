@@ -12,12 +12,13 @@ import {
   type PaymentProvider,
 } from '@balance/schema';
 import { BottomSheet } from '../../components/BottomSheet';
+import { HandleLabel } from '../../components/HandleLabel';
 import { AddRow, Card, OpenRow, Row, Rows } from '../../components/Card';
 import { WarningIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { saveHandles } from '../../features/settlements/actions';
-import { handleKey, handleTitle, shownValue } from '../../features/settlements/handle-text';
+import { handleKey, shownValue } from '../../features/settlements/handle-text';
 import { t } from '../../i18n';
 import '../../styles/details-card.css';
 import {
@@ -27,6 +28,7 @@ import {
   type BankForm,
   type BankProblem,
 } from './UkBankFields';
+import { UseForRows } from './UseForRows';
 
 /** The message under the field, or null when the typed value is fine. */
 function problemOf(provider: PaymentProvider, raw: string): string | null {
@@ -112,7 +114,7 @@ export function PaymentHandles(props: PaymentHandlesProps) {
         <Rows>
           {saved.map((x, i) =>
             fixed ? (
-              <Row key={handleKey(x)} label={handleTitle(x)}>
+              <Row key={handleKey(x)} label={<HandleLabel handle={x} />}>
                 <span className="details-card__value" translate="no">
                   {shownValue(x)}
                 </span>
@@ -120,7 +122,7 @@ export function PaymentHandles(props: PaymentHandlesProps) {
             ) : (
               <OpenRow
                 key={handleKey(x)}
-                label={handleTitle(x)}
+                label={<HandleLabel handle={x} />}
                 sub={<span translate="no">{shownValue(x)}</span>}
                 onClick={() => setEditing(i)}
               />
@@ -185,6 +187,7 @@ function HandleSheet(props: HandleSheetProps) {
   const [bankProblem, setBankProblem] = useState<BankProblem | null>(null);
   const [pastedIban, setPastedIban] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [useFor, setUseFor] = useState<string>(savedHandle?.use_for ?? '');
   // Another member's details: the step waiting for "Yes, change them".
   const [confirming, setConfirming] = useState<'save' | 'remove' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -211,7 +214,9 @@ function HandleSheet(props: HandleSheetProps) {
       document.getElementById(field)?.focus();
       return null;
     }
-    return { next: { provider: provider!, value: result.value } };
+    const next: PaymentHandle = { provider: provider!, value: result.value };
+    if (useFor !== '') next.use_for = useFor as PaymentHandle['use_for'];
+    return { next };
   }
 
   async function submit(remove: boolean) {
@@ -289,6 +294,21 @@ function HandleSheet(props: HandleSheetProps) {
                 setConfirming(null);
               }}
             />
+          )}
+          {provider === 'uk_bank' ? null : (
+            <div className="split-card">
+              <Rows>
+                <UseForRows
+                  id={`${field}-use-for`}
+                  value={useFor}
+                  state={props.state}
+                  onChange={(next) => {
+                    setUseFor(next);
+                    setConfirming(null);
+                  }}
+                />
+              </Rows>
+            </div>
           )}
           {confirming === null ? null : <p role="alert">{h.otherQuestion(member.data.name)}</p>}
           <SheetButtons

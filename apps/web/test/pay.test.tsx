@@ -407,12 +407,39 @@ describe('Pay screen', () => {
     renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
     const energy = await screen.findByRole('button', { name: /^Energy/ });
     expect(energy).toHaveTextContent(en.common.suggested);
+    // The suggested account comes first, though it was saved second.
+    const rows = within(energy.closest('ul')!).getAllByRole('button');
+    expect(rows[0]).toBe(energy);
     const main = screen.getByRole('button', { name: /^UK bank account/ });
     expect(main).not.toHaveTextContent(en.common.suggested);
     await user.click(energy);
     const sheet = await screen.findByRole('dialog', { name: 'Energy' });
     await user.click(within(sheet).getByRole('button', { name: u.copyRow(u.account) }));
     expect(await navigator.clipboard.readText()).toBe('00000002');
+  });
+
+  it('suggests any kind of detail by its "Use for" category and puts it first', async () => {
+    const food = categoryById('food').entityId as PaymentHandle['use_for'];
+    const seeded = await seedBalancesGroup({
+      ...flat([
+        { provider: 'monzo', value: 'anna-lee' },
+        { provider: 'paypal', value: 'AnnaLee', use_for: food },
+      ]),
+      expenses: [
+        {
+          title: 'Groceries',
+          categoryId: categoryById('food').entityId,
+          payers: { Ana: 12000 },
+          shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
+        },
+      ],
+    });
+    renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
+    await screen.findByRole('link', { name: s.open(p.providers.paypal) });
+    const ways = document.querySelectorAll('.pay__way');
+    expect(ways[0]).toHaveAttribute('data-provider', 'paypal');
+    expect(ways[0]).toHaveTextContent(en.common.suggested);
+    expect(ways[1]).not.toHaveTextContent(en.common.suggested);
   });
 
   it('shows a notice when the payee has no details, and still lets you mark as paid', async () => {
