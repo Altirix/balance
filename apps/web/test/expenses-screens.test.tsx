@@ -570,7 +570,10 @@ describe('category picker', () => {
     await userEvent.click(screen.getByRole('button', { name: pk.create('Boats') }));
     expect(sheet()).toBeNull();
     await expectHeading({ level: 1, name: en.common.newCategory });
-    expect(screen.getByRole('textbox', { name: en.common.name })).toHaveValue('Boats');
+    // The search text names a new top-level category on the Category card (sheet 17).
+    expect(screen.getByRole('button', { name: /^Boats/ })).toHaveTextContent(
+      en.categories.editor.newMeta,
+    );
 
     // Back returns to the form as it was.
     await userEvent.click(screen.getByRole('button', { name: en.common.back }));

@@ -15,7 +15,6 @@ import {
   categoryName,
   isHiddenCategory,
   liveCategories,
-  parentChoices,
   subcategoryCount,
 } from '.';
 
@@ -197,29 +196,4 @@ export function deletedMeta(row: DeletedRow, day: string | null): string {
     ...(row.expenses > 0 ? [p.onExpenses(row.expenses)] : []),
   ];
   return parts.join(' · ');
-}
-
-/** How many parent chips the editor shows before More… (board CategoryEdit). */
-const PARENT_CHIPS = 3;
-
-/**
- * The parents the editor offers as chips (gap 101): the current one first, then the parents with
- * the most expenses, three in all. The rest are under More….
- */
-export function parentChips(state: State, current: string, ownId: string | null): string[] {
-  const choices = parentChoices(state, ownId).map((o) => o.id);
-  const used = new Map<string, number>();
-  for (const expense of Object.values(state.expenses)) {
-    if (expense.deleted) continue;
-    const info = resolveCategory(state, expense.data.category_id);
-    const top = (info.parent ?? info).categoryId;
-    used.set(top, (used.get(top) ?? 0) + 1);
-  }
-  const uses = (id: string) => used.get(resolveCategory(state, id).categoryId) ?? 0;
-  const ranked = choices
-    .filter((id) => id !== current)
-    .map((id, order) => ({ id, order, n: uses(id) }))
-    .sort((a, b) => b.n - a.n || a.order - b.order)
-    .map((r) => r.id);
-  return [...(current === '' ? [] : [current]), ...ranked].slice(0, PARENT_CHIPS);
 }

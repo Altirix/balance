@@ -8,8 +8,8 @@ import { LINE_ICONS, type LineIconKey } from './line-icons';
  * Lucide line icon. Line art only (user, gap 96): an emoji that an older group stored is not shown.
  */
 export interface CategoryVisual {
-  /** Chart colour token: the category's own, or the parent's for a sub-category. */
-  tone: CategoryColor;
+  /** Chart colour token: the category's own, or the parent's for a sub-category; `group` is the accent. */
+  tone: CategoryColor | 'group';
   icon: LineIconKey;
 }
 
@@ -75,6 +75,9 @@ export const PICKER_ICONS: readonly LineIconKey[] = [
   'wifi',
   'zap',
 ];
+
+/** The editor's tile before a category is chosen (card-reuse sheet 17). */
+export const UNCHOSEN_VISUAL: CategoryVisual = { tone: 'group', icon: 'tag' };
 
 /** The icon for a category when none is stored. */
 const FALLBACK_ICON: LineIconKey = 'tag';

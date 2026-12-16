@@ -3,7 +3,6 @@ export const categories = {
   loading: 'Loading categories.',
   addSub: 'Add a sub-category',
   addSubTo: (parent: string) => `Add a sub-category to ${parent}`,
-  parentLocked: 'This category has sub-categories, so it stays a top-level category.',
   /** A sub-category with its parent, for lists, the activity log, and budgets (D37). */
   path: (parent: string, name: string) => `${parent} › ${name}`,
   icon: 'Icon',
@@ -64,15 +63,27 @@ export const categories = {
   },
   /** The category editor (gaps 99–102, boards CategoryEdit, CategoryNew). */
   editor: {
-    namePlaceholder: 'e.g. Day trips',
-    inside: 'Inside',
+    /** The Category card and its sheet (card-reuse sheet 17). */
+    category: 'Category',
+    categories: 'Categories',
+    choose: 'Choose a category',
+    chooseHint: 'Pick one, or add a new one',
+    chooseError: 'Choose a category, or add a new one.',
+    newMeta: 'New · colour picked for you',
+    colourOf: (name: string) => `${name}’s colour`,
+    subName: 'Sub-category',
     topLevel: 'Top level',
-    moreLabel: 'More parents',
-    headNewTop: 'top level · colour picked for you',
-    headNewIn: (parent: string) => `in ${parent} · ${parent}’s colour`,
-    headTop: 'top level · yours',
-    headIn: (path: string) => `${path} · yours`,
+    topLevelMeta: 'Tap to put it inside another',
+    subPlaceholder: 'Optional, e.g. Takeaway',
+    namePlaceholder: 'e.g. Day trips',
+    search: 'Search',
+    addNew: 'Add new category',
+    details: 'Details',
+    add: 'Add',
+    addHint: 'You can add a sub-category inside it next.',
     create: 'Create category',
+    createSub: 'Create sub-category',
+    createBoth: 'Create both',
     deleteLabel: (name: string) => `Delete ${name}`,
     confirmDelete: (name: string) =>
       `Delete ${name}? Past expenses keep it, and you can restore it from Deleted.`,
@@ -95,6 +106,7 @@ export const categories = {
     save: 'Save budget',
   },
   /** Category field and its list of categories in a sheet. */
+  parentLocked: 'Has sub-categories, so it stays top level',
   picker: {
     /** Name of the field's button: "Category: Utilities › Electricity, change". */
     trigger: (legend: string, name: string) => `${legend}: ${name}, change`,

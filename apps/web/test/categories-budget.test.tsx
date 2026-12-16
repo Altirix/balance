@@ -87,17 +87,19 @@ describe('categories screen', () => {
     const router = renderAt('/more/categories');
     expect(await screen.findByText(c.pages.noOwn)).toBeInTheDocument();
 
-    // New opens the editor page (gap 99): empty name, Top level, no Delete, Create category.
+    // New opens the editor page (sheet 17): no category yet, no Delete, Create category.
     await userEvent.click(screen.getByRole('link', { name: en.common.newCategory }));
-    const name = await screen.findByLabelText(en.common.name);
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(e.choose) }));
+    await userEvent.click(screen.getByRole('button', { name: e.addNew }));
+    const name = screen.getByLabelText(en.common.name);
     expect(name).toHaveValue('');
-    expect(screen.getByRole('radio', { name: e.topLevel })).toBeChecked();
-    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
-    expect(screen.getByText(e.headNewTop)).toBeInTheDocument();
     await userEvent.type(name, 'Food');
     expect(screen.getByText(c.errorDuplicate)).toBeInTheDocument();
     await userEvent.clear(name);
     await userEvent.type(name, 'Pets');
+    await userEvent.click(screen.getByRole('button', { name: e.add }));
+    expect(screen.getByText(e.newMeta)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: e.create }));
     expect(await screen.findByText(c.added('Pets'))).toBeInTheDocument();
     // The notice comes when the event is stored; the list follows the group state, which is read

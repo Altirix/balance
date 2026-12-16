@@ -1867,23 +1867,19 @@
     {
       "id": "category-new",
       "route": "/more/categories/:categoryId",
-      "state": "New category (gap 99)",
+      "state": "New category (gap 99, card-reuse sheet 17)",
       "boards": {
         "light": "CategoryNew",
         "dark": "CategoryNewDark"
       },
       "elements": [
         {
-          "role": "textbox",
-          "name": "Name"
-        },
-        {
-          "role": "radio",
-          "name": "Top level"
-        },
-        {
           "role": "button",
-          "name": "More parents"
+          "name": "/^Choose a category/"
+        },
+        {
+          "role": "textbox",
+          "name": "Sub-category"
         },
         {
           "role": "radiogroup",
@@ -1910,11 +1906,11 @@
       "elements": [
         {
           "role": "textbox",
-          "name": "Name"
+          "name": "Sub-category"
         },
         {
-          "role": "radio",
-          "name": "Entertainment"
+          "role": "button",
+          "name": "/^Entertainment/"
         },
         {
           "role": "radio",
