@@ -1,7 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { and, asc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { ClientEvent, newId } from '@balance/schema';
 import {
   appendEvents,
@@ -10,7 +9,7 @@ import {
   dbSchema,
   events,
   hashGroupToken,
-  MIGRATIONS_FOLDER,
+  migrateConnection,
   newGroupToken,
   recurringBills,
   type Database,
@@ -30,7 +29,7 @@ export interface TestDb {
 export async function openTestDb(): Promise<TestDb> {
   const client = new PGlite();
   const db = drizzle(client, { schema: dbSchema });
-  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  await migrateConnection(client);
   return { client, db };
 }
 

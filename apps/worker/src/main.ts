@@ -5,8 +5,9 @@ import {
   createFoldingStateLoader,
   createInstanceGuard,
   loadLimits,
+  logMigrationReport,
+  migrationErrorLabel,
   runMigrations,
-  safeErrorLabel,
 } from '@balance/api/store';
 import { createAttachmentGc } from './attachments/gc';
 import { loadWorkerConfig } from './config';
@@ -39,9 +40,8 @@ async function main(): Promise<void> {
 
   const log = makeLog(config.logLevel);
   const dbClient = createDbClient(config, WORKER_DB_CONNECTIONS);
-  // Same migrations as the API, idempotent: the worker can start before the API.
-  await runMigrations(dbClient.db);
-  log('info', 'migrations applied');
+  // Same migrations as the API, under the same lock: the worker can start before the API.
+  logMigrationReport(await runMigrations(dbClient.pool), log, 'applied');
 
   const gc = config.attachmentGc;
   const retention = limits.retention.enabled ? config.retention : null;
@@ -128,6 +128,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  console.error(JSON.stringify({ level: 'error', msg: `startup failed: ${safeErrorLabel(err)}` }));
+  console.error(
+    JSON.stringify({ level: 'error', msg: `startup failed: ${migrationErrorLabel(err)}` }),
+  );
   process.exit(1);
 });

@@ -60,6 +60,7 @@ export const events = pgTable(
       'events_author',
       sql`(${t.authorKind} = 'member' and ${t.authorMemberId} is not null) or (${t.authorKind} = 'system' and ${t.authorMemberId} is null and ${t.deviceId} = 'system')`,
     ),
+    check('events_device_id_len', sql`length(${t.deviceId}) between 1 and 64`),
     check('events_payload_hash_len', sql`octet_length(${t.payloadHash}) = 32`),
   ],
 );

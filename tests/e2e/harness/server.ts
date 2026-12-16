@@ -13,14 +13,13 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import {
   createApp,
   createScanService,
   createSourceHeadListener,
   createStreamHub,
   dbSchema,
-  MIGRATIONS_FOLDER,
+  migrateConnection,
   parseLimits,
   readerFromAnswers,
   SCAN_MAX_PHOTOS,
@@ -111,7 +110,7 @@ function createFakeScan() {
 async function main(): Promise<void> {
   const client = new PGlite();
   const pg = drizzle(client, { schema: dbSchema });
-  await migrate(pg, { migrationsFolder: MIGRATIONS_FOLDER });
+  await migrateConnection(client);
 
   const limits = parseLimits(readFileSync(LIMITS_FILE, 'utf8'));
   // Live update streams hear new heads through LISTEN on the same PGlite database, as the API

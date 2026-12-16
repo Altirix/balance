@@ -41,6 +41,16 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # A schema change with no migration would reach a server as a missing column.
+      - name: Migrations match the schema
+        run: |
+          pnpm --filter @balance/api exec drizzle-kit generate
+          if [ -n "$(git status --porcelain -- apps/api/drizzle)" ]; then
+            git status --porcelain -- apps/api/drizzle
+            echo 'The schema has changes with no migration. Run: pnpm --filter @balance/api db:generate' >&2
+            exit 1
+          fi
+
       - name: Unit tests
         run: pnpm test
 
@@ -49,6 +59,91 @@ jobs:
 
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
+
+  # Migrations on real Postgres servers, one job for each supported major version.
+  postgres:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['17', '19']
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Migration tests
+        run: pnpm vitest run --project @balance/api apps/api/test/db/migrations
+        env:
+          BALANCE_TEST_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/postgres
+
+  # A database migrated on the old major moves to the new one by dump and restore
+  # (deploy/README.md, "Postgres major upgrades"). The new server uses the locale of
+  # config/postgres.env.example.
+  postgres-upgrade:
+    runs-on: ubuntu-latest
+    services:
+      pgold:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: balance
+        ports:
+          - 5417:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+      pgnew:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: balance
+          POSTGRES_INITDB_ARGS: --locale-provider=builtin --locale=C.UTF-8
+        ports:
+          - 5419:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Dump on 17, restore on 19, migrate
+        run: tools/ci/pg-major-upgrade.sh
+        env:
+          OLD_CONTAINER: ${{ job.services.pgold.id }}
+          NEW_CONTAINER: ${{ job.services.pgnew.id }}
+          OLD_HOST: pgold
+          OLD_URL: postgres://postgres:postgres@localhost:5417/balance
+          NEW_URL: postgres://postgres:postgres@localhost:5419/balance
+          PGPASSWORD: postgres
 
   docs:
     runs-on: ubuntu-latest

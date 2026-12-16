@@ -1,4 +1,5 @@
-import { date, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, date, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 import { groups } from './groups';
 
 /**
@@ -16,7 +17,10 @@ export const devices = pgTable(
     firstSeen: date('first_seen', { mode: 'string' }).notNull(),
     lastSeen: date('last_seen', { mode: 'string' }).notNull(),
   },
-  (t) => [primaryKey({ name: 'devices_pkey', columns: [t.groupId, t.deviceId] })],
+  (t) => [
+    primaryKey({ name: 'devices_pkey', columns: [t.groupId, t.deviceId] }),
+    check('devices_device_id_len', sql`length(${t.deviceId}) between 1 and 64`),
+  ],
 );
 
 /** Row read from `devices`. */

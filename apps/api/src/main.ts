@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { ConfigError, loadConfig, loadLimits, LOG_LEVELS, type LogLevel } from './config';
 import { createDbClient } from './db/client';
-import { runMigrations } from './db/migrate';
+import { logMigrationReport, migrationErrorLabel, runMigrations } from './db/migrate';
 import { scanLimitIssues, scanProviderOf } from './scan/config';
 import { createScanService } from './scan/service';
 import { safeErrorLabel } from './security/safe-error';
@@ -38,9 +38,9 @@ async function main(): Promise<void> {
 
   const log = makeLog(config.logLevel);
   const dbClient = createDbClient(config);
-  // Migrations are idempotent; applying them at start keeps the schema in step with the code.
-  await runMigrations(dbClient.db);
-  log('info', 'migrations applied');
+  // Migrations run under a lock and are idempotent; applying them at start keeps the schema in
+  // step with the code. A database that a newer release migrated stops the start.
+  logMigrationReport(await runMigrations(dbClient.pool), log, 'applied');
   log('info', `group creation: ${config.groupCreation}`);
   log('info', `demo group: ${config.demoGroup ? 'on' : 'off'}`);
   // The object store for attachment files. For S3 this also makes the bucket when it is missing.
@@ -132,6 +132,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  console.error(JSON.stringify({ level: 'error', msg: `startup failed: ${safeErrorLabel(err)}` }));
+  console.error(
+    JSON.stringify({ level: 'error', msg: `startup failed: ${migrationErrorLabel(err)}` }),
+  );
   process.exit(1);
 });

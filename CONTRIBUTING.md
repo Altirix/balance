@@ -27,6 +27,8 @@ CI runs these. Run them before you open a pull request:
 | Types                                | `pnpm typecheck`                                                                                              |
 | Unit tests, privacy guards, layering | `pnpm test`                                                                                                   |
 | Docs                                 | `pnpm --filter @balance/tools-docs lint:docs`                                                                 |
+| Migrations match the schema          | `pnpm --filter @balance/api db:generate` writes no new file                                                   |
+| Migrations on real Postgres          | See the [developer guide](docs/developer-guide.md#93-tests-that-guard-upgrades), section 9.3                  |
 | End-to-end tests                     | `pnpm --filter @balance/e2e exec playwright test --trace off`                                                 |
 | Third-party requests                 | `pnpm --filter @balance/web build`, then `pnpm --filter @balance/tools-ci audit:requests --dir apps/web/dist` |
 
@@ -43,6 +45,8 @@ Run one package with `pnpm vitest run --project @balance/core`.
 | Docs: short plain sentences, no em dashes, valid Mermaid      | `tools/docs/docs-lint.config.json`                                       |
 
 A new event field or event type needs a schema change in `packages/schema` and a test. Old events must still fold.
+
+A database change needs a new migration. Never edit one that is on `main`. Read the rules in the [developer guide](docs/developer-guide.md#9-changing-the-database-schema), section 9.
 
 ## Licence
 
