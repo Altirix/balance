@@ -1,4 +1,4 @@
-import { computeBalances, type ProjectionState } from '@balance/core';
+import { computeBalances, refundOriginal, type ProjectionState } from '@balance/core';
 import { categoryDisplay } from '../expenses/view';
 import { t } from '../../i18n';
 import { plainDecimal } from './amounts';
@@ -24,6 +24,8 @@ interface LedgerEntry {
   readonly base: number;
   readonly paidBy: string;
   readonly note: string;
+  /** A linked refund (D39): the date and description of its original. Empty for any other row. */
+  readonly refundOf: string;
   /** Net effect on each member in base minor units: + is owed, - owes. Sums to 0. */
   readonly net: ReadonlyMap<string, number>;
 }
@@ -43,6 +45,7 @@ function ledgerEntries(state: ProjectionState): LedgerEntry[] {
   for (const record of Object.values(state.expenses)) {
     if (record.deleted) continue;
     const e = record.data;
+    const original = refundOriginal(state, record)?.data;
     const net = new Map<string, number>();
     for (const payer of e.payers) addNet(net, payer.member_id, payer.base_amount);
     for (const share of e.shares) addNet(net, share.member_id, -share.base_amount);
@@ -58,6 +61,7 @@ function ledgerEntries(state: ProjectionState): LedgerEntry[] {
       base: e.base_amount,
       paidBy: e.payers.map((p) => nameOf(state, p.member_id)).join(PAYER_SEPARATOR),
       note: e.note ?? '',
+      refundOf: original === undefined ? '' : s.refundOf(original.expense_date, original.title),
       net,
     });
   }
@@ -82,6 +86,7 @@ function ledgerEntries(state: ProjectionState): LedgerEntry[] {
       base: p.base_amount,
       paidBy: nameOf(state, p.from_member_id),
       note: p.note ?? '',
+      refundOf: '',
       net,
     });
   }
@@ -101,8 +106,10 @@ export interface CsvResult {
  * deleted, oldest first. Columns: date, type, description, category (the top-level category),
  * sub-category (empty for an expense filed under a top-level category, D37), original amount with
  * its currency, base amount, payers, note, then one column for each member with the net effect in
- * base currency (+ is owed to the member, - means the member owes). The last row holds the
- * balances, so the file ties out with the app. Amounts come from minor units with no float.
+ * base currency (+ is owed to the member, - means the member owes), and last "Refund of": the date
+ * and description of the expense a linked refund gives money back for (D39), so the columns before
+ * it keep their places. The last row holds the balances, so the file ties out with the app.
+ * Amounts come from minor units with no float.
  */
 export function buildExpensesCsv(state: ProjectionState): CsvResult {
   const baseCurrency = state.group?.data.base_currency ?? '';
@@ -125,6 +132,7 @@ export function buildExpensesCsv(state: ProjectionState): CsvResult {
     s.columns.paidBy,
     s.columns.note,
     ...members.map((m) => m.header),
+    s.columns.refundOf,
   ];
   const rows: CsvCell[][] = [header];
   for (const entry of entries) {
@@ -139,6 +147,7 @@ export function buildExpensesCsv(state: ProjectionState): CsvResult {
       entry.paidBy,
       entry.note,
       ...members.map((m) => csvNumber(plainDecimal(entry.net.get(m.id) ?? 0, baseCurrency))),
+      entry.refundOf,
     ]);
   }
   rows.push([
@@ -152,6 +161,7 @@ export function buildExpensesCsv(state: ProjectionState): CsvResult {
     '',
     '',
     ...members.map((m) => csvNumber(plainDecimal(balances.get(m.id) ?? 0, baseCurrency))),
+    '',
   ]);
   return { text: buildCsv(rows), rowCount: entries.length };
 }

@@ -155,6 +155,58 @@ function assignItems(
 }
 
 /**
+ * I29 written out plainly: every rule scans all expenses of the state instead of reading the
+ * refund index. `next` is the record the event stores, `prev` the one it replaces.
+ */
+export function checkRefundRules(
+  state: ProjectionState,
+  next: ExpenseRecord,
+  prev: ExpenseRecord | undefined,
+  event: AppliedEvent,
+): void {
+  const fail = (message: string) => throwIfViolations([{ invariant: 'I29', message }], event.id);
+  if (prev !== undefined && prev.data.refund_of !== next.data.refund_of) {
+    return fail('a refund link never changes');
+  }
+  const liveOf = (id: string) => {
+    const others = Object.values(state.expenses).filter(
+      (e) => e.id !== next.id && e.data.refund_of === id && !e.deleted,
+    );
+    return next.data.refund_of === id && !next.deleted ? [...others, next] : others;
+  };
+  const caps = (original: ExpenseRecord, refunds: ExpenseRecord[]) => {
+    if (refunds.some((r) => r.data.currency !== original.data.currency)) {
+      return fail('a refund in another currency');
+    }
+    let total = 0;
+    for (const r of refunds) total -= r.data.amount;
+    if (total > original.data.amount) return fail('refunds above the amount');
+    for (const member of new Set(refunds.flatMap((r) => r.data.shares.map((s) => s.member_id)))) {
+      let back = 0;
+      for (const r of refunds) {
+        for (const s of r.data.shares) if (s.member_id === member) back -= s.amount;
+      }
+      const share = original.data.shares.find((s) => s.member_id === member)?.amount ?? 0;
+      if (back > share) return fail('a member gets back more than the share');
+    }
+  };
+  const link = next.data.refund_of;
+  if (link !== undefined) {
+    if (next.deleted) return;
+    const original = link === next.id ? undefined : state.expenses[link];
+    if (original === undefined || original.deleted) return fail('the refunded expense is gone');
+    if (original.data.refund_of !== undefined || original.data.amount < 1) {
+      return fail('a refund of a refund');
+    }
+    return caps(original, liveOf(link));
+  }
+  const refunds = liveOf(next.id);
+  if (refunds.length === 0) return;
+  if (next.deleted || next.data.amount < 1) return fail('an expense with refunds must stay');
+  caps(next, refunds);
+}
+
+/**
  * Applies expense events. `expense.updated` on a deleted expense changes the fields and keeps
  * `deleted` true (data model section 4). Delete and restore are idempotent.
  */
@@ -176,7 +228,13 @@ export function applyExpenseEvent(state: ProjectionState, event: ExpenseEvent): 
     }
     checkExpense(state, event.payload, event);
     const record: ExpenseRecord = { ...createdMeta(event), data: event.payload, deleted: false };
-    const next = putRecord(state, 'expense', record, event.type);
+    checkRefundRules(state, record, undefined, event);
+    let next = putRecord(state, 'expense', record, event.type);
+    const link = event.payload.refund_of;
+    if (link !== undefined) {
+      const refunds = { ...next.refunds, [link]: [...(next.refunds[link] ?? []), event.entity_id] };
+      next = { ...next, refunds };
+    }
     if (key === null) return next;
     return { ...next, occurrences: { ...state.occurrences, [key]: event.entity_id } };
   }
@@ -201,5 +259,6 @@ export function applyExpenseEvent(state: ProjectionState, event: ExpenseEvent): 
       record = { ...prev, ...meta, data: assignItems(state, prev, event) };
       break;
   }
+  checkRefundRules(state, record, prev, event);
   return putRecord(state, 'expense', record, event.type);
 }

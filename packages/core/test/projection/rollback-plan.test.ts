@@ -336,7 +336,7 @@ describe('rollback equals a fresh fold (F08-A4)', () => {
         const target = { id: ev.id, entity_type: ev.entity_type, entity_id: id };
         const reason = rollbackBlockReason(log.state, target);
         if (reason !== null) {
-          expect(['NO_CHANGE', 'NOT_ROLLBACKABLE']).toContain(reason);
+          expect(['NO_CHANGE', 'NOT_ROLLBACKABLE', 'REFUND_RULES']).toContain(reason);
           return;
         }
         const before = computeBalances(log.state);

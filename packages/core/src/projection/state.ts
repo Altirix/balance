@@ -204,6 +204,12 @@ export interface ProjectionState {
    * table, a delete, an edit, or a rollback of that expense keeps the claim.
    */
   readonly occurrences: Readonly<Record<string, string>>;
+  /**
+   * Refund IDs for each expense that an `expense.created` with `refund_of` named (I29, D39), in
+   * log order. A refund's link is fixed when it is created, so the list never shrinks: a deleted
+   * refund stays in it and counts again once restored.
+   */
+  readonly refunds: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Returns the state before any event. Give `groupId` to reject events of other groups. */
@@ -226,6 +232,7 @@ export function emptyState(groupId: string | null = null): ProjectionState {
     conflicts: [],
     pendingEventIds: [],
     occurrences: {},
+    refunds: {},
   };
 }
 

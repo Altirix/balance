@@ -6,6 +6,7 @@ import {
   type RollbackEntityType,
 } from '@balance/schema';
 import { toBalances } from '../balance/validate';
+import { refundLinkViolations } from '../refund/rules';
 import type { Balances } from '../balance/types';
 import { applyResolved } from './apply/index';
 import { findRollbackTarget } from './apply/rollback';
@@ -41,9 +42,11 @@ export interface RollbackTarget {
  *   another entity's event, a version that a `batch.rolled_back` made, an event of an
  *   uncommitted batch, or a pending event that is not layered on this state.
  * - `NO_CHANGE`: the entity already has the content of the target version.
+ * - `REFUND_RULES`: the target version of an expense breaks the refund rules (I29) now, for
+ *   example it brings back a refund over what is left, or deletes an expense with refunds.
  */
 export type RollbackBlockReason =
-  'NOT_ROLLBACKABLE' | 'UNKNOWN_ENTITY' | 'TARGET_NOT_FOUND' | 'NO_CHANGE';
+  'NOT_ROLLBACKABLE' | 'UNKNOWN_ENTITY' | 'TARGET_NOT_FOUND' | 'NO_CHANGE' | 'REFUND_RULES';
 
 /** Body of the `entity.rolled_back` event to send. The outbox adds the envelope (ID, author). */
 export interface RollbackEventBody {
@@ -131,6 +134,13 @@ function locate(
   if (revision === undefined) return { ok: false, reason: 'TARGET_NOT_FOUND' };
   if (sameValue(recordContent(record), recordContent(revision.record))) {
     return { ok: false, reason: 'NO_CHANGE' };
+  }
+  if (
+    type === 'expense' &&
+    refundLinkViolations(state, revision.record as ExpenseRecord, record as ExpenseRecord).length >
+      0
+  ) {
+    return { ok: false, reason: 'REFUND_RULES' };
   }
   return { ok: true, type, record, revision };
 }

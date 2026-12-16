@@ -283,13 +283,22 @@ describe('add expense with several payers', () => {
     ]);
   });
 
-  it('a refund takes positive payer amounts', async () => {
-    await seedWithDan();
-    renderAt('/group/add');
-    await userEvent.type(await screen.findByLabelText(e.form.amount), '60.00');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Return');
-    await openMoreOptions();
-    await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
+  it('a stored refund keeps its sign and takes positive payer amounts', async () => {
+    const g = await seedWithDan();
+    const ids = [g.ana, g.ben, g.chloe];
+    const draft = {
+      ...newExpenseDraft({ date: '2025-11-01', payerId: g.ana, participantIds: ids }),
+      title: 'Return',
+      amount: '60.00',
+      refund: true,
+    };
+    const payload = buildExpensePayload(draft, {
+      currency: 'GBP',
+      groupMemberIds: [...ids, g.dan],
+    });
+    const created = await addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
+    renderAt(`/expenses/${created.entity_id}/edit`);
+    expect(await screen.findByText(en.refunds.formNote)).toBeVisible();
     await addPayer('Ben');
     const ana = screen.getByLabelText(p.amountLabel('Ana'));
     await userEvent.clear(ana);
@@ -297,19 +306,13 @@ describe('add expense with several payers', () => {
     // Ben takes the rest by himself.
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('20.00');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
-    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
-    const [event] = await outboxEvents();
-    if (event?.type !== 'expense.created') throw new Error('wrong type');
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
+    const [, event] = await outboxEvents();
+    if (event?.type !== 'expense.updated') throw new Error('wrong type');
     expect(event.payload.amount).toBe(-6000);
     expect(event.payload.payers.map((x) => x.amount)).toEqual([-4000, -2000]);
   });
 });
-
-/** Opens the "More options" row when it is closed. */
-async function openMoreOptions() {
-  const toggle = await screen.findByRole('button', { name: /More options/ });
-  if (toggle.getAttribute('aria-expanded') === 'false') await userEvent.click(toggle);
-}
 
 describe('edit, list, detail and activity with several payers', () => {
   it('opens a saved equal expense unpinned: the parts follow a new total', async () => {

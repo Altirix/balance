@@ -4,6 +4,10 @@ import {
   allocate,
   budgetIdFor,
   categoryParentProblem,
+  liveRefunds,
+  planRefund,
+  refundLinkViolations,
+  refundStatus,
   type CategoryRecord,
   type ProjectionState,
 } from '../../src/index';
@@ -34,7 +38,7 @@ export interface Step {
 export function steps(max = 30): fc.Arbitrary<Step[]> {
   return fc.array(
     fc.record({
-      op: fc.nat({ max: 19 }),
+      op: fc.nat({ max: 21 }),
       a: fc.nat({ max: 1000 }),
       b: fc.nat({ max: 1000 }),
       amount: fc.integer({ min: -50_000, max: 50_000 }),
@@ -199,7 +203,10 @@ export function runProgram(
   for (const s of program) {
     const st = log.state;
     const members = Object.keys(st.members);
-    const expenses = Object.keys(st.expenses);
+    // Refunds and expenses with live refunds (I29) only change through the refund steps (20, 21).
+    const linked = (id: string) =>
+      st.expenses[id]?.data.refund_of !== undefined || liveRefunds(st, id).length > 0;
+    const expenses = Object.keys(st.expenses).filter((id) => !linked(id));
     const settlements = Object.keys(st.settlements);
     const amount = s.amount === 0 ? 1 : s.amount;
     const payer = pick(members, s.a) ?? '';
@@ -292,6 +299,7 @@ export function runProgram(
         const budgets = Object.keys(st.budgets);
         const categories = Object.keys(st.categories);
         const ids = [...expenses, ...settlements, ...members, ...budgets, ...categories];
+        // An expense with refunds is left out above, so its rollback never breaks I29.
         const id = pick(ids, s.b);
         if (id === undefined) break;
         const type = st.expenses[id]
@@ -492,6 +500,34 @@ export function runProgram(
         else {
           const value = Math.abs(amount);
           add(id, body('budget.set', { category_id: scope, amount: value }), old);
+        }
+        break;
+      }
+      case 20: {
+        // A refund of a live expense in the group currency: part of what is left, or all of it.
+        const originals = Object.keys(st.expenses).filter((id) => {
+          const r = refundStatus(st, id);
+          return r !== null && r.remaining > 0 && st.expenses[id]?.data.currency === 'EUR';
+        });
+        const o = pick(originals, s.b);
+        const left = o === undefined ? 0 : (refundStatus(st, o)?.remaining ?? 0);
+        if (o === undefined || left === 0) break;
+        const value = s.flag ? left : 1 + (Math.abs(amount) % left);
+        const payload = planRefund(st, o, { amount: value, date: '2026-01-12', note: null });
+        add(fresh(KIND.entity), body('expense.created', payload));
+        break;
+      }
+      case 21: {
+        // Delete a refund, or restore one when the link rules allow it.
+        const refunds = Object.keys(st.expenses).filter(
+          (id) => st.expenses[id]?.data.refund_of !== undefined,
+        );
+        const r = pick(refunds, s.b);
+        const rec = r === undefined ? undefined : st.expenses[r];
+        if (r === undefined || rec === undefined) break;
+        if (!rec.deleted) add(r, body('expense.deleted'));
+        else if (refundLinkViolations(st, { ...rec, deleted: false }, rec).length === 0) {
+          add(r, body('expense.restored'));
         }
         break;
       }

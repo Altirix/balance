@@ -185,6 +185,8 @@ flowchart LR
 | F03-A4 | The app rejects a percent split when the percents do not sum to 100. |
 | F03-A5 | An item split gives each member the sum of their items. |
 | F03-A6 | All amounts use integer minor units. No floating point appears. |
+| F03-A7 | A saved expense can be refunded in full or in part from its detail. The refund is a new entry linked to it; the expense itself does not change (D39). |
+| F03-A8 | Refunds of one expense never give back more than its amount, or more than a member's share. A full refund brings every balance back. |
 
 ### F04 Multi-currency with automatic rates
 

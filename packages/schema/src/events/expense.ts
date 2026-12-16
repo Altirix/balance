@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MAX_ITEM_ASSIGNMENTS_PER_EVENT, MAX_TITLE_LENGTH } from '../limits';
-import { CategoryId, ItemId, MemberId, PresetId, RecurringBillId } from '../ids';
+import { CategoryId, ExpenseId, ItemId, MemberId, PresetId, RecurringBillId } from '../ids';
 import {
   CurrencyCode,
   IsoDate,
@@ -22,8 +22,12 @@ import { EmptyPayload, eventBody } from './common';
  * Full expense state, carried by `expense.created` and `expense.updated`.
  * Amount is a non-zero integer. A negative amount is a refund (04 Algorithms section 2.6).
  * Sum rules I04, I05, I14 are checked in core.
+ * `refund_of` (optional) links a refund to the expense it gives money back for (I29, D39). Absent
+ * on every event from before the link existed and on a refund entered on its own, so
+ * `schema_version` is unchanged. Rules that need the group state are checked in core.
  * Checks (structural cross-field): every payer and share amount has the sign of the expense
- * amount or is 0 (no mixed signs); `recurring_bill_id` and `occurrence_date` go together.
+ * amount or is 0 (no mixed signs); `recurring_bill_id` and `occurrence_date` go together; an
+ * expense with `refund_of` has a negative amount and no recurring bill.
  */
 export const ExpenseStatePayload = z
   .strictObject({
@@ -49,6 +53,7 @@ export const ExpenseStatePayload = z
     recurring_bill_id: RecurringBillId.nullable(),
     occurrence_date: IsoDate.nullable(),
     note: Note,
+    refund_of: ExpenseId.optional(),
   })
   .refine(
     (e) =>
@@ -63,6 +68,10 @@ export const ExpenseStatePayload = z
   .refine((e) => (e.recurring_bill_id === null) === (e.occurrence_date === null), {
     message: 'recurring_bill_id and occurrence_date go together',
     path: ['occurrence_date'],
+  })
+  .refine((e) => e.refund_of === undefined || (e.amount < 0 && e.recurring_bill_id === null), {
+    message: 'A linked refund has a negative amount and no recurring bill',
+    path: ['refund_of'],
   });
 
 /** Payload of `expense.created`. */
