@@ -1,6 +1,8 @@
 # Weekly update pull requests for every kind of dependency (F9). Nothing is merged on its own.
-# GitHub Actions are pinned by commit SHA once the SHAs can be read (see deploy/README.md), and
-# Dependabot then keeps the SHA and the version comment current.
+# GitHub Actions are pinned by commit SHA, and Dependabot keeps the SHA and the version comment
+# current. A new version waits 7 days (cooldown) before its pull request opens, so one that is
+# pulled or hijacked soon after publishing never reaches one. pnpm's minimumReleaseAge
+# (pnpm-workspace.yaml) is shorter, so these pull requests install.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,6 +10,8 @@ updates:
     directories: ['/', '/.github/actions/*']
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']
@@ -16,14 +20,46 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
 
   - package-ecosystem: docker
     directory: /deploy
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
 
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+
+  # The audit tools of CI (tools/ci/audit/README.md): Go tools by module checksum, Python tools by
+  # hash, images by digest.
+  - package-ecosystem: gomod
+    directory: /tools/ci/audit
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      go-tools:
+        patterns: ['*']
+
+  - package-ecosystem: pip
+    directory: /tools/ci/audit
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: docker-compose
+    directory: /tools/ci/audit
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

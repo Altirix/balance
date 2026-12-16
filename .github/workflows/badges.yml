@@ -7,7 +7,8 @@ name: Badges
 # skipped: it reads only the artifacts of runs on main or of a tag, which run reviewed code.
 
 on:
-  workflow_run:
+  # Safe here: the job runs only for CI and Release runs of main or a tag, never of a pull request.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI, Release]
     types: [completed]
 
@@ -33,13 +34,15 @@ jobs:
       RUN_ID: ${{ github.event.workflow_run.id }}
       FROM_CI: ${{ github.event.workflow_run.name == 'CI' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
       - name: Download the coverage report
         if: ${{ env.FROM_CI == 'true' }}
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage
           path: artifacts/coverage
@@ -50,7 +53,7 @@ jobs:
       - name: Download the mutation reports
         if: ${{ env.FROM_CI != 'true' }}
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: mutation-*
           merge-multiple: true
@@ -61,7 +64,7 @@ jobs:
       - name: Download the Lighthouse reports
         if: ${{ env.FROM_CI != 'true' }}
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: lighthouse
           path: artifacts/lighthouse
