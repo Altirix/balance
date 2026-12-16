@@ -57,12 +57,16 @@ describe('the item list on a split that is not by items', () => {
   });
 
   it('opens again on the Items tab with the same lines, and saves the same rows', () => {
-    const payload = buildExpensePayload(scannedEqual({ discount: '0.50' }), ctx);
+    const voucher = { ...newItemLine('Voucher'), price: '-1.00' };
+    const scanned = scannedEqual({ discount: '0.50' });
+    scanned.split.items.lines.push(voucher);
+    const payload = buildExpensePayload(scanned, ctx);
     const draft = draftFromExpense(payload, 'GBP');
     expect(draft.split.method).toBe('equal');
     expect(draft.split.items.lines.map((l) => [l.name, l.price, l.assignees])).toEqual([
       ['Bread', '3.50', []],
       ['Cheese', '15.00', []],
+      ['Voucher', '-1.00', []],
     ]);
     expect(draft.split.items).toMatchObject({ discount: '0.50', tax: '2.00', tip: '1.50' });
     const again = buildExpensePayload(draft, ctx);

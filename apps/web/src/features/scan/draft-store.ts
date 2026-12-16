@@ -1,8 +1,16 @@
-import { ScanWarning } from '@balance/schema';
+import {
+  ItemTaxGroup,
+  ReceiptLinePosition,
+  ReceiptPicture,
+  ScanWarning,
+  ServiceSplit,
+  SplitMethod,
+} from '@balance/schema';
 import { z } from 'zod/mini';
 import { restoreServiceSplit } from '../expenses/service-split';
 import { SCAN_DRAFT_VERSION } from './constants';
 import { storedReviewDraft } from './draft-slot';
+import type { ScanHandOff } from './hand-off';
 import {
   LINE_WARNINGS,
   REVIEW_NOTES,
@@ -153,7 +161,70 @@ const StoredReview = z.pipe(
   })),
 );
 
-const StoredDraft = z.object({ v: z.literal(SCAN_DRAFT_VERSION), state: StoredReview });
+/** Typed text by member ID. */
+const texts = z.record(z.string(), z.string());
+
+const StoredFormLine = z.object({
+  id: z.string(),
+  name: z.string(),
+  price: z.string(),
+  assignees: z.array(z.string()),
+  weights: z.optional(z.record(z.string(), whole)),
+  quantity: z.optional(whole),
+  taxCode: z.optional(z.string()),
+  coupon: z.optional(whole),
+  position: z.optional(ReceiptLinePosition),
+  apart: z.optional(z.boolean()),
+});
+const StoredItemLine = z.extend(StoredFormLine, { parts: z.optional(z.array(StoredFormLine)) });
+
+const StoredSplit = z.object({
+  method: SplitMethod,
+  included: z.array(z.string()),
+  exact: texts,
+  percent: texts,
+  weight: texts,
+  items: z.object({
+    lines: z.array(StoredItemLine),
+    discount: z.string(),
+    tax: z.string(),
+    taxIncluded: z.boolean(),
+    tip: z.string(),
+    service: z.optional(z.string()),
+    serviceSplit: z.optional(ServiceSplit),
+    taxGroups: z.optional(z.array(ItemTaxGroup)),
+    receiptPictures: z.optional(z.array(ReceiptPicture)),
+  }),
+  fromPercent: z.optional(texts),
+});
+
+/** The expense form's draft of the reading, as the person edited it (Scan into Items). */
+const StoredForm = z.object({
+  draft: z.object({
+    amount: z.string(),
+    refund: z.boolean(),
+    title: z.string(),
+    payerId: z.string(),
+    payers: StoredPayers,
+    date: z.string(),
+    categoryId: z.string(),
+    categoryTouched: z.boolean(),
+    split: StoredSplit,
+    splitTouched: z.boolean(),
+    presetId: z.nullable(z.string()),
+    presetEdited: z.boolean(),
+  }),
+  currency: z.string(),
+  printedTotal: z.nullable(z.int()),
+  lineKeys: texts,
+});
+
+const StoredDraft = z.object({
+  v: z.literal(SCAN_DRAFT_VERSION),
+  state: StoredReview,
+  // A draft kept before Scan into Items has no form: the session makes it from the review.
+  form: z.catch(z.optional(z.nullable(StoredForm)), undefined),
+});
 
 /** The kept review of a group, or null when there is none or it is not of this version. */
 export function loadReviewDraft(groupId: string): ReviewState | null {
@@ -161,6 +232,17 @@ export function loadReviewDraft(groupId: string): ReviewState | null {
   if (raw === null) return null;
   try {
     return StoredDraft.safeParse(JSON.parse(raw)).data?.state ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The kept form draft of a group's scan, or null when there is none or it does not read. */
+export function loadScanForm(groupId: string): ScanHandOff | null {
+  const raw = storedReviewDraft(groupId);
+  if (raw === null) return null;
+  try {
+    return StoredDraft.safeParse(JSON.parse(raw)).data?.form ?? null;
   } catch {
     return null;
   }

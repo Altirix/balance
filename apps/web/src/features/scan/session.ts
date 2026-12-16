@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
+import type { ExpenseDraft } from '../expenses/expense-draft';
 import type { ExpenseScreenContext } from '../expenses/state';
 import { useIsDemoGroup } from '../demo';
 import { t } from '../../i18n';
@@ -24,7 +25,8 @@ import {
 } from './compare';
 import { SCAN_MAX_PHOTOS } from './constants';
 import { clearReviewDraft, saveReviewDraft } from './draft-slot';
-import { loadReviewDraft } from './draft-store';
+import { loadReviewDraft, loadScanForm } from './draft-store';
+import { scanDraftOf, type ScanHandOff } from './hand-off';
 import type { ScanFailure } from './failure';
 import { deviceReader } from './ocr/device';
 import { isPdfFile, planPicked } from './pdf/run';
@@ -85,6 +87,11 @@ type Progress = Partial<Omit<Extract<ScanPhase, { kind: 'working' }>, 'kind' | '
 export interface ScanSnapshot {
   phase: ScanPhase;
   review: ReviewState | null;
+  /**
+   * The expense form's draft of the review (Scan into Items): made again from the review each
+   * time the review changes (a reading, a compare choice), edited through `editDraft` between.
+   */
+  form: ScanHandOff | null;
   /** The photos of the receipt. Each keeps the text its read left, so a photo is read once. */
   list: PhotoList;
   /** Set when the list holds the parts of one PDF or one long screenshot (13.6), not photos. */
@@ -222,6 +229,10 @@ export class ScanSession {
     this.state = {
       phase: this.restoredDraft === null ? { kind: 'capture' } : { kind: 'review' },
       review: this.restoredDraft,
+      form:
+        this.restoredDraft === null
+          ? null
+          : (loadScanForm(env.ctx.groupId) ?? this.formOf(this.restoredDraft)),
       list: emptyPhotoList,
       pieces: null,
       readings: noReadings,
@@ -234,7 +245,9 @@ export class ScanSession {
     };
     this.snapshot = this.snapshotOf();
     // The kept draft is written again as it reads now.
-    if (this.restoredDraft !== null) saveReviewDraft(env.ctx.groupId, this.restoredDraft);
+    if (this.restoredDraft !== null) {
+      saveReviewDraft(env.ctx.groupId, this.restoredDraft, this.state.form);
+    }
   }
 
   private snapshotOf = (): ScanSnapshot => ({
@@ -247,14 +260,21 @@ export class ScanSession {
       photosGone(this.state.review, this.state.list),
   });
 
+  private formOf = (review: ReviewState): ScanHandOff =>
+    scanDraftOf(review, { groupMemberIds: Object.keys(this.env.ctx.state.members) });
+
   private set = (patch: Partial<SessionState>) => {
     const was = this.state;
     this.state = { ...this.state, ...patch };
+    // A new review makes the form's draft again, unless the patch brings its own.
+    if (this.state.review !== was.review && patch.form === undefined) {
+      this.state.form = this.state.review === null ? null : this.formOf(this.state.review);
+    }
     // A draft that waits in the tab session is kept up to date while the member edits it.
-    const { review, phase } = this.state;
+    const { review, form, phase } = this.state;
     if (phase.kind === 'review' && review !== null) {
-      if (review !== was.review || was.phase.kind !== 'review') {
-        saveReviewDraft(this.env.ctx.groupId, review);
+      if (review !== was.review || form !== was.form || was.phase.kind !== 'review') {
+        saveReviewDraft(this.env.ctx.groupId, review, form);
       }
     }
     this.snapshot = this.snapshotOf();
@@ -758,6 +778,15 @@ export class ScanSession {
         : { review: next, compare: syncAfterEdit(applied, review, next) },
     );
   };
+
+  /** The one way the form changes between readings (a total fix sets the printed total aside). */
+  editForm = (update: (form: ScanHandOff) => ScanHandOff) => {
+    const { form } = this.state;
+    if (form !== null) this.set({ form: update(form) });
+  };
+
+  editDraft = (update: (draft: ExpenseDraft) => ExpenseDraft) =>
+    this.editForm((form) => ({ ...form, draft: update(form.draft) }));
 
   /** What the review can do with the marks of an applied compare, or undefined. */
   compareActions = () => {
