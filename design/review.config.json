@@ -1,0 +1,18 @@
+{
+  "$comment": "Settings of `pnpm design:review` (tools/ci/src/design-review). See design/README.md.",
+  "base": "origin/main",
+  "themes": ["light", "dark"],
+  "boardDirs": ["/mnt/project-files/balance-design/build/boards"],
+  "outDir": "test-results/design-review",
+  "cacheDir": "test-results/design-review-cache",
+  "sheet": { "panelWidth": 390, "scale": 1, "highlight": "#ff2d7a" },
+  "diff": { "cell": 6, "threshold": 40, "merge": 18, "minCells": 2 },
+  "docs": {
+    "page": "docs/design/README.md",
+    "appDir": "docs/design/app",
+    "quality": 0.9,
+    "width": 180,
+    "keepBelow": 0.003,
+    "maxAppBytes": 6000000
+  }
+}

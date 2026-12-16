@@ -4,8 +4,6 @@ import { parseArgs } from 'node:util';
 import { composeSheets, type Sheet } from './compose.js';
 import { fromRoot, loadReviewConfig } from './config.js';
 import { designDocs } from './docs.js';
-import { designDrift, designDriftFromLog } from './drift.js';
-import { designParts } from './parts.js';
 import { designReview, type Notes } from './run.js';
 
 const USAGE = `usage:
@@ -17,14 +15,7 @@ const USAGE = `usage:
   pnpm design:docs [--shots <dir>] [--page-only]
       The Board vs app page (docs/design/README.md), with new app pictures, those in <dir>,
       or (--page-only) the committed ones.
-  pnpm design:drift --shots <dir> | --log <file> [--accept]
-      Drift scores of every app picture against its board (spec 49 writes <dir>/scores.json;
-      a CI e2e job log carries them too), worst first; --accept writes failing ones into
-      docs/design/drift.json for review. CI is the gate: accept from its log.
-  pnpm design:parts [--page-only]
-      The shared parts page (docs/design/components.md): pictures and spacing of every part from
-      the parts gallery (apps/web/parts.html), or (--page-only) the committed ones.
-Settings: docs/design/review.config.json. More: docs/design/design-map.md.`;
+Settings: design/review.config.json. More: design/README.md.`;
 
 const OPTIONS = {
   screens: { type: 'string' },
@@ -33,9 +24,7 @@ const OPTIONS = {
   notes: { type: 'string' },
   out: { type: 'string' },
   shots: { type: 'string' },
-  log: { type: 'string' },
   'page-only': { type: 'boolean', default: false },
-  accept: { type: 'boolean', default: false },
   'no-before': { type: 'boolean', default: false },
   'reuse-after': { type: 'boolean', default: false },
   help: { type: 'boolean', default: false },
@@ -103,14 +92,6 @@ async function main(): Promise<void> {
       },
       config,
     );
-    return;
-  }
-  if (positionals[0] === 'drift' && positionals.length === 1) {
-    drift(values.shots, values.log, values.accept);
-    return;
-  }
-  if (positionals[0] === 'parts' && positionals.length === 1) {
-    console.log(await designParts({ pageOnly: values['page-only'] }, config));
     return;
   }
   if (positionals.length > 0) throw new Error(USAGE);

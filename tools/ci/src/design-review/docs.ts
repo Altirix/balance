@@ -9,11 +9,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, posix, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { REPO_ROOT } from '../config.js';
-import { driftKey, loadDriftList } from '../design-drift.js';
-import { BOARDS_DIR, PICTURE_FOLDERS, loadDesignMap, type DesignScreen } from '../design-map.js';
+import { BOARDS_DIR, loadDesignMap } from '../design-map.js';
 import { chromiumLaunchOptions } from '../chromium.js';
 import { fromRoot, type ReviewConfig } from './config.js';
 import { docsPage, shotName, SHOT_EXT, type Theme } from './docs-page.js';
@@ -27,7 +26,7 @@ import { takeShots } from './run.js';
  * 2. Each picture is stored as WebP at `docs.quality`, about a third of the PNG's size. A committed picture
  *    is kept when fewer than `docs.keepBelow` of its pixels differ, so clock times and random
  *    codes do not grow the repository on every run.
- * 3. The page is written from docs/design/screens.json, the boards in docs/design/boards and these pictures.
+ * 3. The page is written from design/screens.json, the boards in design/boards and these pictures.
  */
 
 const THEMES: Theme[] = ['light', 'dark'];
@@ -40,7 +39,7 @@ export interface DocsOptions {
 }
 
 /** In the browser: the new PNG as WebP, or null when it matches the old picture. */
-export async function encode(
+async function encode(
   page: Page,
   png: Buffer,
   old: Buffer | undefined,
@@ -90,76 +89,28 @@ export async function encode(
   return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 }
 
-/** The file's bytes, or undefined when there is none (one read, no check-then-read race). */
-export function readIfThere(path: string): Buffer | undefined {
-  try {
-    return readFileSync(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw error;
-  }
-}
-
-/** Paths (with `/`) of the pictures in the sorted folders of `root` (PICTURE_FOLDERS). */
-function picturesIn(root: string, ext: string): string[] {
-  return PICTURE_FOLDERS.flatMap((folder) =>
-    existsSync(join(root, folder))
-      ? readdirSync(join(root, folder))
-          .filter((f) => f.endsWith(`.${ext}`))
-          .map((f) => `${folder}/${f}`)
-      : [],
-  );
-}
-
-function folderBytes(root: string): number {
-  return picturesIn(root, SHOT_EXT).reduce((sum, f) => sum + statSync(join(root, f)).size, 0);
+function folderBytes(dir: string): number {
+  return readdirSync(dir).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0);
 }
 
 /** The page as it should read for the design map, the boards and the committed app pictures. */
 export function expectedDocsPage(config: ReviewConfig): string {
   const appDir = fromRoot(config.docs.appDir);
   const pageDir = dirname(fromRoot(config.docs.page));
+  const names = (dir: string, ext: string) =>
+    existsSync(dir)
+      ? readdirSync(dir)
+          .filter((f) => f.endsWith(`.${ext}`))
+          .map((f) => f.slice(0, -`.${ext}`.length))
+      : [];
   return docsPage({
     screens: loadDesignMap().screens,
-    boards: new Map(
-      picturesIn(BOARDS_DIR, 'png').map((path) => [posix.basename(path, '.png'), path]),
-    ),
-    shots: new Set(picturesIn(appDir, SHOT_EXT)),
-    scores: readScores(appDir),
-    accepted: loadDriftList().accepted,
+    boards: new Set(names(BOARDS_DIR, 'png')),
+    shots: new Set(names(appDir, SHOT_EXT)),
     boardsPath: relative(pageDir, BOARDS_DIR),
     appPath: relative(pageDir, appDir),
     width: config.docs.width,
   });
-}
-
-const SCORES_FILE = 'scores.json';
-
-function readScores(appDir: string): Record<string, number> {
-  const raw = readIfThere(join(appDir, SCORES_FILE));
-  return raw === undefined ? {} : (JSON.parse(raw.toString('utf8')) as Record<string, number>);
-}
-
-/** A new score replaces the old one with its picture, so the page's number fits the picture. */
-function takeScore(
-  scores: Record<string, number>,
-  taken: Record<string, number>,
-  key: string,
-  newPicture: boolean,
-): void {
-  const score = taken[key];
-  if (score !== undefined && (newPicture || scores[key] === undefined)) scores[key] = score;
-}
-
-/** The scores of the screens still in the design map, sorted. */
-function writeScores(appDir: string, scores: Record<string, number>, screens: DesignScreen[]) {
-  const keys = new Set(screens.flatMap((s) => THEMES.map((t) => driftKey(s.id, t))));
-  const kept = Object.fromEntries(
-    Object.entries(scores)
-      .filter(([key]) => keys.has(key))
-      .sort(([a], [b]) => a.localeCompare(b)),
-  );
-  writeFileSync(join(appDir, SCORES_FILE), `${JSON.stringify(kept, null, 2)}\n`);
 }
 
 /** Takes or reads the pictures, updates the app folder and writes the page; returns its path. */
@@ -175,10 +126,8 @@ export async function designDocs(options: DocsOptions, config: ReviewConfig): Pr
   if (options.shots === undefined) takeShots(REPO_ROOT, shots, { themes: THEMES }, config);
   if (!existsSync(shots)) throw new Error(`no pictures in ${shots}`);
 
-  for (const folder of PICTURE_FOLDERS) mkdirSync(join(appDir, folder), { recursive: true });
-  const wanted = new Set(map.screens.flatMap((s) => THEMES.map((t) => shotName(s, t))));
-  const taken = readScores(shots);
-  const scores = readScores(appDir);
+  mkdirSync(appDir, { recursive: true });
+  const wanted = new Set(map.screens.flatMap((s) => THEMES.map((t) => shotName(s.id, t))));
   const browser = await chromium.launch(chromiumLaunchOptions());
   let written = 0;
   let kept = 0;
@@ -188,11 +137,11 @@ export async function designDocs(options: DocsOptions, config: ReviewConfig): Pr
     await page.evaluate('globalThis.__name = (f) => f');
     for (const screen of map.screens) {
       for (const theme of THEMES) {
-        const png = readIfThere(join(shots, `${screen.id}.${theme}.png`));
-        if (png === undefined) continue;
-        const out = join(appDir, shotName(screen, theme));
-        const webp = await encode(page, png, readIfThere(out), config);
-        takeScore(scores, taken, driftKey(screen.id, theme), webp !== null);
+        const png = join(shots, `${screen.id}.${theme}.png`);
+        if (!existsSync(png)) continue;
+        const out = join(appDir, shotName(screen.id, theme));
+        const old = existsSync(out) ? readFileSync(out) : undefined;
+        const webp = await encode(page, readFileSync(png), old, config);
         if (webp === null) kept++;
         else {
           writeFileSync(out, webp);
@@ -204,13 +153,12 @@ export async function designDocs(options: DocsOptions, config: ReviewConfig): Pr
     await browser.close();
   }
   // A screen that left the design map takes its pictures with it.
-  for (const file of picturesIn(appDir, SHOT_EXT)) {
+  for (const file of readdirSync(appDir)) {
     if (!wanted.has(file)) rmSync(join(appDir, file));
   }
-  writeScores(appDir, scores, map.screens);
 
   writeFileSync(pagePath, expectedDocsPage(config));
-  const present = picturesIn(appDir, SHOT_EXT).length;
+  const present = readdirSync(appDir).length;
 
   const bytes = folderBytes(appDir);
   console.log(
@@ -218,7 +166,7 @@ export async function designDocs(options: DocsOptions, config: ReviewConfig): Pr
   );
   if (bytes > config.docs.maxAppBytes) {
     throw new Error(
-      `app pictures are ${bytes} bytes, over docs.maxAppBytes (${config.docs.maxAppBytes}) in docs/design/review.config.json`,
+      `app pictures are ${bytes} bytes, over docs.maxAppBytes (${config.docs.maxAppBytes}) in design/review.config.json`,
     );
   }
   return pagePath;

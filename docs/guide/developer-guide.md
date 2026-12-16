@@ -152,17 +152,17 @@ pnpm --filter @balance/tools-docs lint:docs
 
 | To understand | Read | Then the code |
 |---|---|---|
-| What each feature does | [User guide](README.md) | `apps/web/src/screens` |
+| What each feature does | [User guide](guide/README.md) | `apps/web/src/screens` |
 | How the parts fit | Section 1 above | `apps/api/src/main.ts`, `apps/worker/src/main.ts`, `apps/web/src/sync` |
 | The events | The schemas, with their tests | `packages/schema/src/events` |
 | The money maths | The core package, with its unit and property tests | `packages/core/src/split`, `packages/core/src/balance` |
-| What the screens show | [Design map](../design/design-map.md) and [board vs app](../design/README.md) | `apps/web/src/i18n` holds every text |
+| What the screens show | [Design map](../design/README.md) and [board vs app](design/README.md) | `apps/web/src/i18n` holds every text |
 | What is stored 
 ## 6. The reference documents
 
 | Document | Question it answers |
 |---|---|
-| [Contributing](../../CONTRIBUTING.md) | What does a change need before review? |
+| [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
 
 ## 7. Tech stack
 

@@ -1,6 +1,6 @@
 # 02 Architecture
 
-> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](../docs/guide/developer-guide.md). To use the app, read the [user guide](../docs/guide/README.md).
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](../docs/developer-guide.md). To use the app, read the [user guide](../docs/guide/README.md).
 
 This document describes the Balance application as it is built. It is for a developer or an operator who is new to the project.
 [00 Decisions](00-decisions.md) gives the reason for each choice. Terms are in its glossary.
@@ -321,7 +321,7 @@ sequenceDiagram
 
 ### 5.4 Database tables
 
-Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to `0010` are in `apps/api/drizzle`. The [developer guide](../docs/guide/developer-guide.md#9-changing-the-database-schema) says how they run and how to add one.
+Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to `0010` are in `apps/api/drizzle`. The [developer guide](../docs/developer-guide.md#9-changing-the-database-schema) says how they run and how to add one.
 
 | Table | Role | Migration |
 |---|---|---|
@@ -1288,7 +1288,7 @@ A reader is one module behind two interfaces in `features/scan/ocr/device.ts`:
 | `OcrEngine` | A started reader: `id`, `reading` (the preparation of core it wants, `ReceiptReadingOptions`), `recognize(image, options)` that returns an `OcrPage`, `terminate()` and `alive`. It throws `OcrError` with a code: `load` and `memory` (cannot run here), `timeout`, `aborted`, `failed`. |
 | Loading | `createDeviceReader` in `device.ts` is the one place that loads the reader, PaddleOCR (`paddleReader`), with a lazy `import()` so a page that never scans costs no bundle bytes. The screens and the scan runs use `deviceReader` from there, never a reader module. |
 
-Everything after recognition depends only on `OcrPage`, so the parsers of core are the same for any reader. PaddleOCR goes through exactly this path (`paddle-engine.ts`). Adding a reader: [Developer guide](../docs/guide/developer-guide.md), "Adding a receipt reader".
+Everything after recognition depends only on `OcrPage`, so the parsers of core are the same for any reader. PaddleOCR goes through exactly this path (`paddle-engine.ts`). Adding a reader: [Developer guide](../docs/developer-guide.md), "Adding a receipt reader".
 
 The OCR page goes to the one receipt reader of core: `readReceiptLayout`, then `mergeReceiptPages` for photos or `stackReceiptPages` for pages, then `layoutScanDraft`. `parseReceiptText` runs the same steps for one page ([04 Algorithms](04-algorithms.md) section 3.10).
 
@@ -1490,7 +1490,7 @@ A server provider is one module that exports a `ScanProvider` (`apps/api/src/sca
 | `limitIssues(limits)` | Its own checks of the `scan` limits, after the shared one (each photo budget at least `maxPhotos`) |
 | `open(config)` | Returns a `ScanReader`: `maxPhotos` and `read(images, options, signal)`, which returns the draft and its warnings, or throws `ScanRuntimeError` with a reason code |
 
-These come from the registry: `SCAN_PROVIDERS`, the error text of `SCAN_PROVIDER`, and the keys checked with the scan off. A provider whose model writes the JSON of the scan schema wraps its call in `readerFromAnswers`. It parses and builds the draft as the Claude API provider does. Adding a provider: [Developer guide](../docs/guide/developer-guide.md), "Adding a receipt reader".
+These come from the registry: `SCAN_PROVIDERS`, the error text of `SCAN_PROVIDER`, and the keys checked with the scan off. A provider whose model writes the JSON of the scan schema wraps its call in `readerFromAnswers`. It parses and builds the draft as the Claude API provider does. Adding a provider: [Developer guide](../docs/developer-guide.md), "Adding a receipt reader".
 
 Item assignment after the scan uses `expense.items_assigned` ([03 Data model](03-data-model.md) section 4b).
 

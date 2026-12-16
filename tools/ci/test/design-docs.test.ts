@@ -24,10 +24,7 @@ describe('Board vs app page', () => {
 
   it('keeps the app pictures within their size budget', () => {
     const dir = fromRoot(config.docs.appDir);
-    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) =>
-      f.endsWith('.webp'),
-    );
-    const bytes = files.reduce((sum, f) => sum + statSync(join(dir, f)).size, 0);
+    const bytes = readdirSync(dir).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0);
     expect(bytes).toBeLessThanOrEqual(config.docs.maxAppBytes);
   });
 
@@ -41,22 +38,18 @@ describe('Board vs app page', () => {
           boards: { light: 'Pay', dark: 'PayDark' },
         },
       ],
-      boards: new Map([['Pay', 'light/mobile/Pay.png']]),
-      shots: new Set(['light/mobile/pay-now.webp']),
-      scores: { 'pay-now.light': 12.5 },
-      accepted: { 'pay-now.light': { max: 13, why: 'amount 8px lower' } },
+      boards: new Set(['Pay']),
+      shots: new Set(['pay-now.light']),
       boardsPath: '../b',
       appPath: 'app',
       width: 100,
     });
     expect(page).toContain('## Pay\n\n### pay-now\n\nRoute `/pay` · nothing owed');
-    expect(page).toContain('<img src="../b/light/mobile/Pay.png" width="100" alt="Board Pay">');
+    expect(page).toContain('<img src="../b/Pay.png" width="100" alt="Board Pay">');
     expect(page).toContain(
-      '<img src="app/light/mobile/pay-now.webp" width="100" alt="App, pay-now, light">',
+      '<img src="app/pay-now.light.webp" width="100" alt="App, pay-now, light">',
     );
     expect(page).toContain('<em>No picture of PayDark</em>');
     expect(page).toContain('<em>Not captured by spec 49</em>');
-    expect(page).toContain('<td>12.5%<br>accepted 13%:<br><em>amount 8px lower</em></td>');
-    expect(page).toContain('| [pay-now](#pay-now) | light | 12.5% |');
   });
 });

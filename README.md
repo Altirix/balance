@@ -17,7 +17,72 @@ A web app for splitting shared costs in a group. Source-available under PolyForm
   <img src="docs/img/screens/04-settle-up.png" width="190" alt="Settle up with the balances after this payment">
 </p>
 
-Make a group, share its link, and add what each person paid. Balance works out who owes whom with the fewest payments. It installs as a phone app and works offline.
+Balance is a web app for sharing costs with friends, family, and flatmates. You make a group, share one link, and everyone adds what they paid. Balance shows who owes whom, with the fewest payments. It installs on a phone like an app and keeps working with no signal.
+
+Balance is free software. You run it on your own server, or use a server that someone you trust runs.
+
+## Use it
+
+Someone sent you a group link? Open it on your phone. Then:
+
+1. Tap your name on "Who are you?".
+2. Tap "Add expense", enter the amount and a description, and tap "Save expense".
+3. Open the Balances tab to see where you stand and who you pay.
+4. Tap "Settle up" when someone pays, then "Mark as paid".
+
+The [user guide](docs/guide/README.md) covers the rest: splits, receipt scans, recurring bills, currencies, offline use, and moving your data.
+
+## Run it
+
+You can host Balance for your own groups. With Docker Compose, copy each `config/*.env.example` file to `config/*.env` and set real passwords. Then build and start the stack:
+
+```bash
+docker compose -f deploy/compose.yaml build
+docker compose -f deploy/compose.yaml up -d
+```
+
+Create the first group. The tool prints the join link once:
+
+```bash
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups create --name "Flat 3" --currency GBP --member Ana --member Ben --base-url https://balance.example.org
+```
+
+On NixOS, use the module in [Altirix/nix-packages](https://github.com/Altirix/nix-packages). There the same command is `sudo balance-admin groups create ...`.
+
+The [operator guide](deploy/README.md) has the full quick start, the group commands, and the reference.
+
+## Build on it
+
+The [developer guide](docs/developer-guide.md) explains how Balance is built. It shows the repository layout, how to run it locally, and how to run the tests. Then it points to the reference documents. Read [Contributing](CONTRIBUTING.md) before you send a change.
+
+### Checks on every change
+
+Each pull request must pass these checks before it merges. The badges at the top show the latest results on `main`.
+
+| Check | What it guards |
+|---|---|
+| Unit tests with coverage | At least 92% of lines must run, and 80% of the lines a change touches. |
+| Mutation testing | Changed money code is altered on purpose, and the tests must catch it. |
+| End-to-end tests | The main screens run in a real browser, with an accessibility check in light and dark. |
+| Lint and types | Strict TypeScript, a complexity limit, and rules for hooks and promises. |
+| Dead code and copies | No unused files or packages, and under 1% copied lines. |
+| Module graph | No import cycles, and each package uses only the layers it may. |
+| Database | Migrations run on Postgres 17 and 19, and a 17 to 19 upgrade works. |
+| Privacy and size | The built app contacts no third party, and stays inside its size budget. |
+| Security scan | CodeQL looks for security problems on each change and every week. |
+
+A release also runs mutation testing on all the money code, and Lighthouse on the main pages. [Code quality checks](docs/developer-guide.md#10-code-quality-checks) has the commands and the limits.
+
+The [documentation index](docs/README.md) lists every document in these three parts.
+
+## Why Balance
+
+| | |
+|---|---|
+| **No sign up** | The group link is the key. Open it, pick your name, and you are in. No email, no password, no sign up. An optional passkey account locks your payment details. |
+| **Works offline** | Add expenses on a train or on a plane. They sit safely on your phone and sync when the signal returns. |
+| **No ads, no trackers** | The app loads no third-party script and sends no analytics. A build check fails if one slips in. |
+| **Exact money maths** | Every amount is a whole number of cents. Shares always add up to the total, down to the last cent. |
 
 ## Features
 
@@ -84,10 +149,23 @@ Make a group, share its link, and add what each person paid. Balance works out w
 
 ## Docs
 
-- [User guide](docs/guide/README.md): join a group, add expenses, scan receipts, settle up.
-- [Operator guide](deploy/README.md): host Balance with Docker Compose or NixOS.
-- [Developer guide](docs/guide/developer-guide.md): layout, local setup, tests and releases. Read [Contributing](CONTRIBUTING.md) before you send a change.
-- [Security](SECURITY.md): report a problem privately.
+### Good to know
+
+| Topic | What to expect |
+|---|---|
+| Receipt reading | The default reader, "On-device OCR", runs on your phone, so the photos are processed on the device. It reads English only. The first scan downloads the reader once, about 21 MB. A weak phone uses a smaller, less exact reader of about 7 MB. A long receipt can take tens of seconds a photo. |
+| Server reading | The person who runs your server can turn on an optional server reader, "External LLM": the hosted Claude API of Anthropic. Then the photos are uploaded to the server and sent on to Anthropic. You choose it for each scan. |
+| Keeping photos | Optional. "Keep the photos with the expense" uploads them and stores them on the server with the expense, where the group can view them later. |
+| Docker deploy | The Docker files have not yet been built or run by the project. Expect to fix small things on the first build. See the [operator guide](deploy/README.md). |
+| Encryption | Group data is not end-to-end encrypted. The server holds it so that phones can sync. Members and the person who runs the server can read it. |
+
+## How it works
+
+Every change is an event, and events are never edited or deleted. Balances come from replaying the log, on the phone and on the server. The same log gives the activity log with undo, offline sync, and correct history when people move in or out. The [developer guide](docs/developer-guide.md) explains it with a diagram, and lists the tech stack.
+
+## Security and contributing
+
+Report a security problem privately, as [SECURITY.md](SECURITY.md) says. For changes, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

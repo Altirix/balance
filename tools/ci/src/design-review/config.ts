@@ -20,8 +20,21 @@ export interface ReviewConfig {
   diff: { cell: number; threshold: number; merge: number; minCells: number };
   /** `pnpm design:docs`: the Board vs app page. */
   docs: DocsConfig;
-  /** `pnpm design:parts`: the shared parts page. */
-  parts: PartsConfig;
+}
+
+export interface DocsConfig {
+  /** The page, relative to the repository root. */
+  page: string;
+  /** Folder of the app pictures (WebP). */
+  appDir: string;
+  /** WebP quality, 0 to 1. At 0.9 text looks the same as the PNG at a third of the size. */
+  quality: number;
+  /** Width of each picture on the page. */
+  width: number;
+  /** Share of pixels that must differ before a committed app picture is replaced. */
+  keepBelow: number;
+  /** Largest total size of the app pictures, in bytes. */
+  maxAppBytes: number;
 }
 
 export interface PartsConfig {
