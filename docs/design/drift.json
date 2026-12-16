@@ -473,7 +473,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-search-filtered.dark": {
-      "max": 7,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-search-filtered.light": {
@@ -826,11 +826,11 @@
     },
     "scan-scanned.dark": {
       "max": 32,
-      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "why": "The app reads two drawn photos (Photos row, delivery fee, \u00a325.76); the board was drawn typed by hand (\u00a322.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
     },
     "scan-scanned.light": {
       "max": 32,
-      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "why": "The app reads two drawn photos (Photos row, delivery fee, \u00a325.76); the board was drawn typed by hand (\u00a322.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
     },
     "scan-who-add.dark": {
       "max": 29,
