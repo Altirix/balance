@@ -81,7 +81,7 @@ Tap **"Share link"** on the Balances tab, or on the Members screen. Send it only
 ## 2. Add an expense
 
 <p align="center">
-  <img src="../img/screens/02-add-expense.png" width="240" alt="The Add expense form">
+  <img src="../design/app/light/mobile/add-expense.webp" width="240" alt="The Add expense form">
 </p>
 
 To add an expense:
@@ -134,7 +134,7 @@ If a word looks like a filter, the app offers **"Filter instead?"**. One tap tur
 ## 3. Choose how to split
 
 <p align="center">
-  <img src="../img/screens/03-split-editor.png" width="240" alt="The split card on Shares">
+  <img src="../design/app/light/mobile/add-expense-shares.webp" width="240" alt="The split card on Shares">
 </p>
 
 The **Split** card on the expense form shows who shares the cost and what each person pays. Pick a tab at the top of the card:
@@ -280,7 +280,7 @@ The demo group keeps no photos, and says so in place of the switch.
 ## 6. Say who had what
 
 <p align="center">
-  <img src="../img/screens/07-receipt-assign.png" width="240" alt="Assigning receipt items to members">
+  <img src="../design/app/light/mobile/scan-assign.webp" width="240" alt="Assigning receipt items to members">
 </p>
 
 After a scan, or after you enter the items by hand, you say who had each item. On Add expense, the **Items** tab of the split card shows who had what so far.
@@ -309,8 +309,8 @@ Until every item has someone, the expense shows **"Open receipt"** and does not 
 ## 7. Balances and settling up
 
 <p align="center">
-  <img src="../img/screens/01-group-home.png" width="240" alt="Your balance, your transfers, and the balance of each member">
-  <img src="../img/screens/04-settle-up.png" width="240" alt="Settle up with the balances after this payment">
+  <img src="../design/app/light/mobile/balances.webp" width="240" alt="Your balance, your transfers, and the balance of each member">
+  <img src="../design/app/light/mobile/settle-up.webp" width="240" alt="Settle up with the balances after this payment">
   <img src="../img/screens/08-pay.png" width="240" alt="The Pay screen with a PayPal link and an IBAN">
 </p>
 
@@ -378,8 +378,8 @@ To stop it for a while, tap **"Pause"**. Tap **"Resume"** to start it again. **"
 ## 10. Categories, summaries, and budgets
 
 <p align="center">
-  <img src="../img/screens/06-summaries.png" width="240" alt="Spending by category with budget bars">
-  <img src="../img/screens/13-budget.png" width="240" alt="The Categories page with the group budget">
+  <img src="../design/app/light/mobile/summaries.webp" width="240" alt="Spending by category with budget bars">
+  <img src="../design/app/light/mobile/categories-group-budget.webp" width="240" alt="The Categories page with the group budget">
 </p>
 
 **Categories.** Open **More**, then **Categories**. The page has three parts: **Group budget**, **Your categories**, and **Built in**. Tap any category to open its page, with its spending this month, its budget, and its sub-categories. Built-in categories cannot be renamed, but you can give them a budget and sub-categories.
@@ -417,7 +417,7 @@ You can also record a payment in another currency. In Settle up, open **Choose a
 ## 12. Activity and undo
 
 <p align="center">
-  <img src="../img/screens/05-activity.png" width="240" alt="The activity log with undo">
+  <img src="../design/app/light/mobile/activity-undo.webp" width="240" alt="The activity log with undo">
 </p>
 
 The **Activity** tab shows who changed what, and when. Filter it by **Expenses**, **Payments**, or **Edits**. **"Mine"** shows only your own changes. Your own entries say "You".
