@@ -1,0 +1,6 @@
+# zizmor checks the workflows for security mistakes (docs/guide/developer-guide.md, 10.8).
+# A single finding is waived where it is, with a `# zizmor: ignore[<audit>]` comment and its reason.
+rules:
+  # The `$/` self-repository syntax is new, and actionlint refuses it. Local actions stay `./`.
+  self-repository:
+    disable: true

@@ -680,9 +680,12 @@ const REACH: Record<string, Reach> = {
     await openExpense(page, title);
     await page.getByRole('button', { name: 'Delete expense' }).click();
     await page.getByRole('button', { name: 'Yes, delete it' }).click();
+    // The delete steps back from the expense by itself: a goto before it lands is aborted.
+    await expect(page.getByRole('button', { name: 'Delete expense' })).toHaveCount(0);
     await tab(page, 'Activity');
+    // Every row of the expense links to its deleted page once it is gone.
     await page
-      .getByRole('link', { name: new RegExp(`^Open .*${title}`) })
+      .getByRole('link', { name: `View deleted ${title}` })
       .first()
       .click();
     await page.getByRole('heading', { level: 1 }).waitFor();
@@ -1470,6 +1473,14 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
   test.setTimeout(600_000);
   const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
   secondPhone = b.page;
+  // The boards show no provider rates (docs/design/fixture.json has none). The API's rate table
+  // is shared by every spec of the run, so rates another spec seeded are dropped here: the
+  // screens then look the same whichever specs ran before, in one run or in shards.
+  await a.page.context().route('**/v1/rates?**', async (route) => {
+    const response = await route.fetch();
+    const reply = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...reply, rates: {} } });
+  });
   // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
   const page = a.page;

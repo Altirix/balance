@@ -93,6 +93,7 @@ RUN addgroup -S -g 10001 balance \
  && chown balance:balance /data /config
 COPY --from=build-web /app/apps/web/dist /srv/web
 COPY config/Caddyfile config/security-headers.caddy /etc/caddy/
-USER balance
+# Numeric, so a host or orchestrator can tell it is not root without reading /etc/passwd.
+USER 10001:10001
 EXPOSE 8080 8443 8443/udp
 CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

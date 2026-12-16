@@ -36,14 +36,17 @@ jobs:
             echo release=false >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$'; then
+          pattern='^v[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$'
+          if ! [[ "$TAG" =~ $pattern ]]; then
             echo "Tag '$TAG' is not like v0.2, v0.2.0 or v0.2.0-rc.1." >&2
             exit 1
           fi
           VERSION="${TAG#v}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo release=true >> "$GITHUB_OUTPUT"
-          case "$VERSION" in *-*) echo prerelease=true ;; *) echo prerelease=false ;; esac >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$VERSION"
+            echo release=true
+            case "$VERSION" in *-*) echo prerelease=true ;; *) echo prerelease=false ;; esac
+          } >> "$GITHUB_OUTPUT"
 
   ci:
     needs: version
@@ -64,15 +67,18 @@ jobs:
       matrix:
         shard: [split-balance, fx-payment-budget, recurrence-suggest, projection]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
       - name: Restore the incremental results
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/stryker-incremental-${{ matrix.shard }}.json
-          key: stryker-${{ matrix.shard }}-${{ github.sha }}
+          # Only release runs write these keys, and a pull request's caches are never read here.
+          key: stryker-${{ matrix.shard }}-${{ github.sha }} # zizmor: ignore[cache-poisoning]
           restore-keys: stryker-${{ matrix.shard }}-
 
       - name: Mutation testing
@@ -84,7 +90,7 @@ jobs:
 
       - name: Upload the mutation report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-${{ matrix.shard }}
           path: reports/mutation
@@ -94,7 +100,9 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
@@ -108,7 +116,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
 
       - name: Upload the web app
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-static
           path: balance-web-static-*.tar.gz
@@ -122,7 +130,7 @@ jobs:
 
       - name: Upload the Lighthouse reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse
           path: reports/lighthouse
@@ -138,12 +146,14 @@ jobs:
       matrix:
         target: [api, worker, web]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build balance-${{ matrix.target }}
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: deploy/Dockerfile
@@ -154,6 +164,28 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
 
+      # Fails on a high or critical vulnerability that has a fix. The SBOM lists every package of
+      # the image, and a release attaches it. Trivy is pinned in tools/ci/audit/compose.yaml.
+      - name: Scan the image (Trivy)
+        run: |
+          trivy() { docker compose -f tools/ci/audit/compose.yaml run --rm trivy "$@"; }
+          trivy image --input "balance-${TARGET}.tar" --scanners vuln --severity HIGH,CRITICAL \
+            --ignore-unfixed --exit-code 1 --no-progress
+          trivy image --input "balance-${TARGET}.tar" --format cyclonedx \
+            --output "balance-${TARGET}-${VERSION}.sbom.cdx.json"
+        env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ needs.version.outputs.version }}
+
+      - name: Upload the SBOM
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.target }}
+          path: balance-${{ matrix.target }}-*.sbom.cdx.json
+          retention-days: 30
+          if-no-files-found: ignore
+
       - name: Compress the image
         if: ${{ needs.version.outputs.release == 'true' }}
         run: gzip -9 --stdout "balance-${TARGET}.tar" > "balance-${TARGET}-${VERSION}.docker.tar.gz"
@@ -163,27 +195,71 @@ jobs:
 
       - name: Upload the image
         if: ${{ needs.version.outputs.release == 'true' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-${{ matrix.target }}
           path: balance-${{ matrix.target }}-*.docker.tar.gz
           compression-level: 0
           retention-days: 30
 
+  # Secrets in every commit, not only the files of the release (.gitleaks.toml).
+  secrets-history:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # No build cache in a release: it could carry what an earlier run left behind.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/ci/audit/go.mod
+          cache: false
+
+      - name: Secrets in the history (gitleaks)
+        run: |
+          go -C tools/ci/audit build -o "$RUNNER_TEMP/" github.com/zricethezav/gitleaks/v8
+          "$RUNNER_TEMP/gitleaks" git . --no-banner --redact
+
+  # Links in the docs that no longer open. A warning only: outside sites go down for a while, so
+  # this job does not hold up a release. The list is in the job summary.
+  links:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --no-progress --max-concurrency 8 --exclude-all-private
+            README.md CONTRIBUTING.md SECURITY.md docs deploy/README.md
+          fail: false
+          jobSummary: true
+
   # Publishes the release of the pushed tag once every check passed. The notes are
   # docs/releases/<version>.md when it exists, then the list of merged pull requests since the
-  # last release. The files: the three images, the built web app and the slow check reports.
+  # last release. The files: the three images and their SBOMs, the built web app, the slow check
+  # reports and the licence report. Each file gets a signed build provenance attestation.
   release:
-    needs: [version, ci, mutation, lighthouse, images]
+    needs: [version, ci, mutation, lighthouse, images, secrets-history]
     if: ${{ needs.version.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Download the built files and reports
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
 
@@ -191,12 +267,20 @@ jobs:
         run: |
           mkdir -p assets
           mv artifacts/image-*/*.docker.tar.gz artifacts/web-static/*.tar.gz assets/
+          mv artifacts/sbom-*/*.sbom.cdx.json assets/
+          mv artifacts/licences/licences.md "assets/licences-${VERSION}.md"
           (cd artifacts && zip -qr "../assets/mutation-reports-${VERSION}.zip" mutation-*)
           (cd artifacts/lighthouse && zip -qr "../../assets/lighthouse-reports-${VERSION}.zip" .)
-          (cd assets && sha256sum * > "SHA256SUMS-${VERSION}.txt")
+          (cd assets && sha256sum -- * > "SHA256SUMS-${VERSION}.txt")
           ls -l assets
         env:
           VERSION: ${{ needs.version.outputs.version }}
+
+      # `gh attestation verify <file> --repo Altirix/balance` checks a file (deploy/README.md).
+      - name: Attest where the files were built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: assets/*
 
       - name: Publish the release
         env:
@@ -225,9 +309,10 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      # The token stays in the checkout: the last step pushes the screenshots branch with it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: main # zizmor: ignore[artipacked]
 
       - uses: ./.github/actions/setup
 

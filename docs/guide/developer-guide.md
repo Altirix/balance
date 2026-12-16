@@ -299,8 +299,17 @@ Each pull request runs these checks in CI. Each one has a command, so you can ru
 | Security scan | CodeQL (section 10.6) | CodeQL finds a security problem. |
 | Bundle size | `pnpm --filter @balance/web size`, then `pnpm --filter @balance/tools-ci precache-size --dir apps/web/dist` | A script or style file is over its budget (`apps/web/.size-limit.json`), or the files the service worker downloads on install are over their raw limit (`tools/ci/precache-size.config.json`). Build first. |
 | Accessibility | e2e spec `48-accessibility.spec.ts` | axe finds a WCAG 2.2 AA problem on a main screen, in light or dark. |
+| Workflows | `actionlint` (section 10.8) | A workflow has a syntax or expression error, or shellcheck finds a problem in a `run:` script. |
+| Workflow security | `zizmor .github/` | An action is not pinned by SHA, a checkout keeps its token, or a trigger or cache is unsafe (`.github/zizmor.yml`). |
+| Shell scripts | `git ls-files -z '*.sh' \| xargs -0 shellcheck` | shellcheck finds a problem in a script. |
+| Secrets | `gitleaks dir .` | A file holds something that looks like a key or token (`.gitleaks.toml`). |
+| Dockerfile | `docker compose -f tools/ci/audit/compose.yaml run --rm hadolint` | hadolint finds a warning or error in `deploy/Dockerfile` (`.hadolint.yaml`). |
+| Known vulnerabilities | `pnpm audit --prod` | A production dependency has a moderate or worse advisory. Dev dependencies only warn. |
+| New dependency | dependency-review (pull requests only) | The pull request adds a production dependency with a moderate or worse advisory. |
+| Workspace manifests | `pnpm exec sherif` | Two packages ask for different versions of one dependency, or a manifest breaks another sherif rule. |
+| Licences | `pnpm --filter @balance/tools-ci licences` | A production dependency has a licence outside `tools/ci/licences.config.json`. |
 
-The release workflow runs two slower checks: mutation testing of the whole money logic (section 10.4) and Lighthouse (section 11).
+The release workflow runs the slower checks. These are mutation testing of the whole money logic (section 10.4) and Lighthouse (section 11). It also scans the three images and runs gitleaks over every commit (section 10.8).
 
 ### 10.1 Coverage
 
@@ -434,6 +443,25 @@ pnpm --filter @balance/tools-ci badges "$PWD/badges" --coverage "$PWD/coverage/c
 
 The `badges` branch holds only these files. Do not merge it into `main`.
 
+### 10.8 Supply chain and workflow audits
+
+The `audit` job of CI checks the workflows, the secrets, the dependencies, their licences and the Dockerfile. It takes about a minute, beside the other jobs. The tools are pinned in `tools/ci/audit`, which also says how to run them locally ([tools/ci/audit/README.md](../../tools/ci/audit/README.md)).
+
+| Tool | Settings | A finding that is not a problem |
+|---|---|---|
+| actionlint, with shellcheck | none | Fix it. shellcheck takes `# shellcheck disable=SCxxxx` with a reason on the line before. |
+| zizmor | `.github/zizmor.yml` | `# zizmor: ignore[<audit>]` on the flagged line, with the reason in a comment above. |
+| gitleaks | `.gitleaks.toml` | A made-up test value: add it to an allow-list there, with its path. A real secret: revoke it first, then remove it. |
+| hadolint | `.hadolint.yaml` | `# hadolint ignore=DLxxxx` on the line before, with a reason. |
+| pnpm audit | none | Update the package. When no fixed version exists, add `pnpm.auditConfig.ignoreGhsas` to `package.json` with the reason. |
+| Licence check | `tools/ci/licences.config.json` | Add the licence to `allowed` once it is known to be fit to ship under PolyForm Noncommercial 1.0.0, or the package to `packages` with the reason. |
+
+Actions in the workflows are pinned by commit SHA, with the version in a comment. Dependabot updates the SHA and the comment, and waits 7 days after a version is published (`.github/dependabot.yml`).
+
+pnpm does not install a version published less than a day ago (`minimumReleaseAge`). It also refuses a version published with less trust than an earlier one (`trustPolicy: no-downgrade`). Both are set in `pnpm-workspace.yaml`. When a dependency update fails with `ERR_PNPM_TRUST_DOWNGRADE`, check the package's recent releases before you add it to `trustPolicyExclude`.
+
+At release, Trivy scans the three images and fails on a high or critical vulnerability that has a fix. It also writes an SBOM of each image. gitleaks reads every commit, and lychee checks the links of the docs (a warning only, in the job summary).
+
 ## 11. Making a release
 
 A release is a version tag. Write the notes in `docs/releases/<version>.md` first, for example `docs/releases/0.2.md` for the tag `v0.2`, and merge them. Then tag the commit on `main` and push the tag:
@@ -452,8 +480,10 @@ The tag starts the Release workflow. Its name is `v` and then a version such as 
 | `ci` | Runs every job of the CI workflow. |
 | `mutation` | Runs the four mutation shards of section 10.4 at the same time. |
 | `lighthouse` | Builds the web app and packs it. Runs Lighthouse three times on the start page and on Create group. Budgets are in `lighthouserc.json`. |
-| `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile` and saves each one as a file. Nothing is pushed to a registry. |
-| `release` | Publishes the GitHub release of the tag, once every check passed. |
+| `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile` and saves each one as a file. Nothing is pushed to a registry. Scans each image with Trivy and writes its SBOM (section 10.8). |
+| `secrets-history` | Runs gitleaks over every commit. |
+| `links` | Checks the links of the docs. A broken link is a warning in the job summary and does not stop the release. |
+| `release` | Publishes the GitHub release of the tag, once every check passed. Attests where each file was built. |
 
 The release notes are `docs/releases/<version>.md`, then the list of pull requests merged since the last release. The release holds these files:
 
@@ -462,7 +492,11 @@ The release notes are `docs/releases/<version>.md`, then the list of pull reques
 | `balance-api-<version>.docker.tar.gz`, `balance-worker-...`, `balance-web-...` | The three images. `docker load` reads them, see [deploy/README.md](../../deploy/README.md#use-the-release-images). |
 | `balance-web-static-<version>.tar.gz` | The built web app, for any static server. |
 | `mutation-reports-<version>.zip`, `lighthouse-reports-<version>.zip` | The reports of the slow checks. |
+| `balance-api-<version>.sbom.cdx.json`, `balance-worker-...`, `balance-web-...` | A CycloneDX SBOM of each image: every package in it. |
+| `licences-<version>.md` | The licence of each production dependency. |
 | `SHA256SUMS-<version>.txt` | The checksum of each file. |
+
+Each file also has a signed build provenance attestation. `gh attestation verify <file> --repo Altirix/balance` shows that the Release workflow of this repository built it.
 
 After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
 

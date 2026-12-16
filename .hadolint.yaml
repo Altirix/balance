@@ -1,0 +1,2 @@
+# hadolint settings for deploy/Dockerfile (CI audit job). Info-level hints are shown but do not fail.
+failure-threshold: warning

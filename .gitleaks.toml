@@ -1,0 +1,9 @@
+# gitleaks settings (CI audit job: the files on pull requests, all history at release).
+# The default rules apply. Allow only values known to be fake, each with where it lives and why.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up device link token of the web tests"
+paths = ['''^apps/web/test/''']
+regexes = ['''k3Jx9Qw2_Lm-Zt8Rb4VnYp7A''']
