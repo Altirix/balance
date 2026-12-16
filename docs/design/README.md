@@ -58,7 +58,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Summary](#summary) (7)
 - [Edit](#edit) (6)
 - [Expense](#expense) (4)
-- [Member](#member) (5)
+- [Member](#member) (7)
 - [Assign](#assign) (2)
 - [Summaries](#summaries) (1)
 - [More](#more) (1)
@@ -69,7 +69,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Group](#group) (1)
 - [Restore](#restore) (2)
 - [Scan](#scan) (14)
-- [Pay](#pay) (1)
+- [Pay](#pay) (2)
 - [Refund](#refund) (1)
 - [Deleted](#deleted) (1)
 - [Members](#members) (2)
@@ -887,12 +887,32 @@ Route `/more/members` · Ana opened, Add a payment detail: pick the kind
 
 ### member-payment-value
 
-Route `/more/members` · Ana opened, Monzo picked
+Route `/more/members` · Ana opened, Monzo picked, called Food shop, Use for Food
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentValue.png" width="180" alt="Board MemberPaymentValue"></td><td><img src="app/light/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, light"></td><td>16.6%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentValueDark.png" width="180" alt="Board MemberPaymentValueDark"></td><td><img src="app/dark/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, dark"></td><td>17%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+### member-payment-uk-bank
+
+Route `/more/members` · Ana opened, UK bank account called Bills, pasted, Use for Utilities
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentUkBank.png" width="180" alt="Board MemberPaymentUkBank"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentUkBankDark.png" width="180" alt="Board MemberPaymentUkBankDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
+### member-payments-many
+
+Route `/more/members` · Ben opened after saving the fixture's payment details
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentsMany.png" width="180" alt="Board MemberPaymentsMany"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentsManyDark.png" width="180" alt="Board MemberPaymentsManyDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ### member-account
@@ -1219,12 +1239,22 @@ Route `/group/scan` · All N members… opened: everyone who did not have the it
 
 ### pay
 
-Route `/group/pay`
+Route `/group/pay` · Ben's Revolut, PayPal, two UK accounts (Food, Use for Food) and IBAN; Food suggested for Groceries
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/Pay.png" width="180" alt="Board Pay"></td><td><img src="app/light/mobile/pay.webp" width="180" alt="App, pay, light"></td><td>34.6%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/PayDark.png" width="180" alt="Board PayDark"></td><td><img src="app/dark/mobile/pay.webp" width="180" alt="App, pay, dark"></td><td>33.9%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+### pay-copy-sheet
+
+Route `/group/pay` · Ben's Food account opened
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PayCopySheet.png" width="180" alt="Board PayCopySheet"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PayCopySheetDark.png" width="180" alt="Board PayCopySheetDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ## Refund

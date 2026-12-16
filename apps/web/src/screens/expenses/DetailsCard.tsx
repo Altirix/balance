@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { CategoryRow } from '../../components/CategoryRow';
 import { Card, Rows } from '../../components/Card';
+import { classes, fieldAsk } from '../../components/field-ask';
 import { FIELD_IDS } from './expense-form-model';
 import '../../styles/details-card.css';
 

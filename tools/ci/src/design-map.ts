@@ -102,8 +102,15 @@ export interface DesignFixture {
   expenses: { title: string; amount: string; paidBy: string }[];
   /** Members added later, for the states that need a bigger group or one who moved in earlier. */
   laterMembers: { name: string; movedInDaysAgo?: number }[];
-  /** Payment details a member saves on their own phone (the Pay screen shows them), by name. */
-  paymentDetails: Record<string, { kind: string; value: string }[]>;
+  /**
+   * Payment details a member saves on their own phone (the Pay screen shows them), by name. A UK
+   * bank account's value is the text a bank app shares, pasted in; `called` is its nickname and
+   * `useFor` the category it is for.
+   */
+  paymentDetails: Record<
+    string,
+    { kind: string; value: string; called?: string; useFor?: string }[]
+  >;
   /** The file the "Import from another app" boards read (path from the repository root), and the rates typed for it. */
   importFile: { path: string; rates: Record<string, string> };
   /** An expense added while the phone is offline, so the header shows it waiting to sync. */

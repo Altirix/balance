@@ -2109,7 +2109,7 @@
     {
       "id": "pay",
       "route": "/group/pay",
-      "state": "Ana has Monzo, Revolut, PayPal, two UK accounts (Energy for Utilities) and an IBAN",
+      "state": "Ben's Revolut, PayPal, two UK accounts (Food, Use for Food) and IBAN; Food suggested for Groceries",
       "boards": {
         "light": "Pay",
         "dark": "PayDark"
@@ -2118,7 +2118,7 @@
     {
       "id": "pay-copy-sheet",
       "route": "/group/pay",
-      "state": "Energy account opened, Copy all details tapped",
+      "state": "Ben's Food account opened",
       "boards": {
         "light": "PayCopySheet",
         "dark": "PayCopySheetDark"
@@ -2294,7 +2294,7 @@
     {
       "id": "member-payment-value",
       "route": "/more/members",
-      "state": "Ana opened, Monzo picked, nickname and Use for filled",
+      "state": "Ana opened, Monzo picked, called Food shop, Use for Food",
       "boards": {
         "light": "MemberPaymentValue",
         "dark": "MemberPaymentValueDark"
@@ -2328,7 +2328,7 @@
     {
       "id": "member-payment-uk-bank",
       "route": "/more/members",
-      "state": "Ana opened, UK bank account called Energy, Use for Utilities",
+      "state": "Ana opened, UK bank account called Bills, pasted, Use for Utilities",
       "boards": {
         "light": "MemberPaymentUkBank",
         "dark": "MemberPaymentUkBankDark"
@@ -2337,7 +2337,7 @@
     {
       "id": "member-payments-many",
       "route": "/more/members",
-      "state": "Ana with Monzo (Food shop), Revolut, PayPal, two UK accounts and an IBAN",
+      "state": "Ben opened after saving the fixture's payment details",
       "boards": {
         "light": "MemberPaymentsMany",
         "dark": "MemberPaymentsManyDark"
