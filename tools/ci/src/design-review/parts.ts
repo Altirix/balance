@@ -82,8 +82,11 @@ async function startGallery(webDir: string): Promise<{ url: string; stop: () => 
   return { url, stop: () => child.kill() };
 }
 
+/** Backdrop kept round each part's frame in its picture (the gallery pads its column by as much). */
+const ASSET_MARGIN = 16;
+
 async function openGallery(page: Page, url: string, theme: string): Promise<void> {
-  await page.goto(`${url}?theme=${theme}`);
+  await page.goto(`${url}?theme=${theme}&asset=1`);
   await page.waitForSelector('[data-part]');
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(0, 0);
@@ -130,8 +133,9 @@ export async function designParts(
   const browser = await chromium.launch(chromiumLaunchOptions());
   let written = 0;
   try {
-    // The gallery is one 390px phone column (apps/web/src/design/parts/parts.css).
-    const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
+    // The gallery in asset mode: each part framed on a backdrop, its content the 390px phone
+    // column's width (apps/web/src/design/parts/parts.css).
+    const page = await browser.newPage({ viewport: { width: 424, height: 900 } });
     const encoder = await browser.newPage();
     await encoder.evaluate('globalThis.__name = (f) => f');
     for (const theme of THEMES) {
@@ -152,7 +156,17 @@ export async function designParts(
             el.querySelector<HTMLElement>('[data-focus-within] :is(a, button, input, select)');
           target?.focus({ focusVisible: true } as FocusOptions);
         });
-        const png = await section.screenshot({ animations: 'disabled' });
+        // The frame and a margin of backdrop round it, so each picture stands on its own.
+        const clip = await section.evaluate((el, pad) => {
+          const box = el.getBoundingClientRect();
+          return {
+            x: box.left + scrollX - pad,
+            y: box.top + scrollY - pad,
+            width: box.width + 2 * pad,
+            height: box.height + 2 * pad,
+          };
+        }, ASSET_MARGIN);
+        const png = await page.screenshot({ clip, fullPage: true, animations: 'disabled' });
         const out = join(dir, pictureName(part.id, theme));
         const webp = await encode(encoder, png, readIfThere(out), config);
         if (webp !== null) {
