@@ -1887,6 +1887,15 @@
       }
     },
     {
+      "id": "members-alone",
+      "route": "/more/members",
+      "state": "the only member of the group",
+      "boards": {
+        "light": "MembersAlone",
+        "dark": "MembersAloneDark"
+      }
+    },
+    {
       "id": "presets",
       "route": "/more/presets",
       "boards": {
