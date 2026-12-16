@@ -53,7 +53,7 @@ export type LineWarningCode = keyof typeof LINE_WARNING_FIELDS;
 export const LINE_WARNINGS = Object.keys(LINE_WARNING_FIELDS) as LineWarningCode[];
 
 /** Which path made the draft: the reader on the device, the server, or typing by hand. */
-export type ReviewSource = 'device' | 'server' | 'hand';
+type ReviewSource = 'device' | 'server' | 'hand';
 
 /** Parser warnings of the on-device reader that are not item or field warnings. */
 export const REVIEW_NOTES = [
@@ -364,7 +364,7 @@ export function nextTaxCode(state: ReviewState, current: string): string {
   return (at < 0 ? codes[0] : codes[at + 1]) ?? '';
 }
 
-export function canAddTaxGroup(state: ReviewState): boolean {
+function canAddTaxGroup(state: ReviewState): boolean {
   return state.taxGroups.length < MAX_RECEIPT_TAX_GROUPS;
 }
 
@@ -436,7 +436,7 @@ export function canAddLine(state: ReviewState): boolean {
 }
 
 /** A parsed amount field problem. */
-export interface FieldIssue {
+interface FieldIssue {
   error: AmountError;
   digits: number;
 }

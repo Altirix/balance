@@ -1,15 +1,16 @@
 import { findRepeatedRuns, type RepeatLine } from '@balance/core';
 import { parseAmountText } from '../expenses/money-input';
-import { evaluateReview, type ReviewContext, type ReviewState } from './review';
+import type { ItemLineDraft } from '../expenses/split-draft';
+import { partsOf, withParts } from './combine';
+import type { ScanHandOff } from './hand-off';
+import type { ReviewState } from './review';
 
 /*
- * The duplicate check of the review. A long receipt
- * read from several photos can list a stretch of lines twice. Core finds runs of two or more
- * lines that repeat an earlier run line for line (`findRepeatedRuns`); one repeated line is not
- * marked, as the same item is often bought twice. The review marks each copy and offers to
- * remove it, with the receipt's own facts (the printed total and item count) before and after,
- * so the member sees which list agrees. Nothing is removed without a tap. It works the same for
- * camera photos and photos from the gallery: it looks only at the lines.
+ * The duplicate check of a reading. A long receipt read from several photos can list a stretch of
+ * lines twice. Core finds runs of two or more lines that repeat an earlier run line for line
+ * (`findRepeatedRuns`); one repeated line is not marked, as the same item is often bought twice.
+ * The form flags each copy as read twice (scan/flags); nothing is removed without a tap. It works
+ * the same for camera photos and photos from the gallery: it looks only at the lines.
  */
 
 /** A run of lines that looks like a second copy of an earlier run. */
@@ -24,19 +25,8 @@ export interface DuplicateGroup {
   readonly copyAt: number;
 }
 
-/** The receipt's own facts about a list of lines. */
-export interface ListFacts {
-  /** The lines against the printed total: agree, differ, or no total to check. */
-  readonly total: 'agrees' | 'differs' | 'none';
-  /** Lines total minus printed total (minor units), when they differ. */
-  readonly difference: number | null;
-  /** Items on the list, and the printed count (null when none was read). */
-  readonly items: number | null;
-  readonly printedItems: number | null;
-}
-
 /** The runs of the review's lines that repeat an earlier run. */
-export function duplicateGroups(state: ReviewState): DuplicateGroup[] {
+function duplicateGroups(state: ReviewState): DuplicateGroup[] {
   const lines = state.lines.map((line, i): RepeatLine => {
     const price = parseAmountText(line.price, state.currency);
     // A line with no amount matches nothing.
@@ -56,39 +46,80 @@ export function duplicateGroups(state: ReviewState): DuplicateGroup[] {
   });
 }
 
-export function withoutLines(state: ReviewState, keys: readonly string[]): ReviewState {
-  const gone = new Set(keys);
-  return { ...state, lines: state.lines.filter((l) => !gone.has(l.key)) };
+/** What removing a copied run changes, for the person to judge which list is right. */
+export interface CopyFacts {
+  /** Items on the list (the sum of quantities), before and after. */
+  itemsBefore: number;
+  itemsAfter: number;
+  /** What the items add up to, before and after, in minor units. */
+  totalBefore: number;
+  totalAfter: number;
+  /** The receipt's own figures: the printed item count and total, or null when none was read. */
+  printedItems: number | null;
+  printedTotal: number | null;
 }
 
-/** The facts of a list now, or null while the list cannot be checked (a field has a problem). */
-export function listFacts(state: ReviewState, ctx: ReviewContext): ListFacts | null {
-  const e = evaluateReview(state, ctx);
-  if (e.totals === null) return null;
-  const check = e.check;
-  return {
-    total:
-      check === null || check.kind === 'no_stated_total'
-        ? 'none'
-        : check.kind === 'match'
-          ? 'agrees'
-          : 'differs',
-    difference: check?.kind === 'mismatch' ? check.difference : null,
-    items: e.totals.itemCount,
-    printedItems: state.printedItemCount,
-  };
+/** The runs of the reading that repeat an earlier run, without those the person kept. */
+export function copyRuns(form: ScanHandOff, review: ReviewState): DuplicateGroup[] {
+  const kept = new Set(form.keptCopies);
+  return duplicateGroups(review).filter((g) => !kept.has(g.id));
+}
+
+/** The form's places of the copy of `run`. */
+function copyPlaceIds(form: ScanHandOff, run: DuplicateGroup): Set<string> {
+  const keys = new Set(run.copyKeys);
+  const places = form.draft.split.items.lines.flatMap(partsOf);
+  return new Set(places.filter((p) => keys.has(form.lineKeys[p.id] ?? '')).map((p) => p.id));
+}
+
+/** "Remove the copy": the places of the copied run leave the form, and their quantities go. */
+export function removeCopy(form: ScanHandOff, run: DuplicateGroup): ScanHandOff {
+  const gone = copyPlaceIds(form, run);
+  const { items } = form.draft.split;
+  const lines = items.lines.flatMap((line) => {
+    const made = withParts(
+      line,
+      partsOf(line).filter((p) => !gone.has(p.id)),
+      form.currency,
+    );
+    return made === null ? [] : [made];
+  });
+  const split = { ...form.draft.split, items: { ...items, lines } };
+  return { ...form, draft: { ...form.draft, split } };
+}
+
+/** "Keep both": the copy stays and is not flagged again. */
+export function keepBoth(form: ScanHandOff, run: DuplicateGroup): ScanHandOff {
+  return { ...form, keptCopies: [...(form.keptCopies ?? []), run.id] };
 }
 
 /**
- * True when the facts back the list: the total agrees, and the item count where one was
- * printed. False when a fact disagrees. Null when there is no fact to judge by.
+ * The item count and total before and after "Remove the copy". `receiptTotal` is what the items
+ * add up to now (the form's split evaluation); the copy's prices come off it. Null while it or a
+ * price of the copy does not read.
  */
-export function factsAgree(facts: ListFacts | null): boolean | null {
-  if (facts === null) return null;
-  const parts: boolean[] = [];
-  if (facts.total !== 'none') parts.push(facts.total === 'agrees');
-  if (facts.printedItems !== null && facts.items !== null) {
-    parts.push(facts.items === facts.printedItems);
+export function copyFacts(
+  form: ScanHandOff,
+  review: ReviewState,
+  run: DuplicateGroup,
+  receiptTotal: number | null,
+): CopyFacts | null {
+  if (receiptTotal === null) return null;
+  const gone = copyPlaceIds(form, run);
+  const places = form.draft.split.items.lines.flatMap(partsOf);
+  const count = (list: readonly ItemLineDraft[]) => list.reduce((n, p) => n + (p.quantity ?? 1), 0);
+  let off = 0;
+  for (const place of places.filter((p) => gone.has(p.id))) {
+    const price = parseAmountText(place.price, form.currency, { allowNegative: true });
+    if (!price.ok) return null;
+    off += price.amount;
   }
-  return parts.length === 0 ? null : parts.every(Boolean);
+  return {
+    itemsBefore: count(places),
+    itemsAfter: count(places.filter((p) => !gone.has(p.id))),
+    totalBefore: receiptTotal,
+    totalAfter: receiptTotal - off,
+    printedItems: review.printedItemCount,
+    printedTotal: form.printedTotal,
+  };
 }

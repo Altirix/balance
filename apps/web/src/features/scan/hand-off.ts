@@ -27,6 +27,8 @@ export interface ScanHandOff {
   lineKeys: Record<string, string>;
   /** What the save keeps of the photos: the switches of the receipt card. */
   keep: KeepChoices;
+  /** Copied runs the person kept with "Keep both" (`DuplicateGroup.id`): not flagged again. */
+  keptCopies?: string[];
 }
 
 /** "Keep the photos with the expense", "Keep the whole receipt", "Keep the original photos". */

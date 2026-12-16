@@ -41,6 +41,3 @@ export const SCAN_DRAFT_STORAGE_PREFIX = 'balance:scan-review:';
 
 /** Version of the stored review draft. A draft of another version is dropped. */
 export const SCAN_DRAFT_VERSION = 1;
-
-/** Longest text of a quantity field. */
-export const SCAN_QUANTITY_TEXT_LENGTH = 4;

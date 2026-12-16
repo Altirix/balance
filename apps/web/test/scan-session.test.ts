@@ -132,6 +132,8 @@ describe('scan session', () => {
     // The keep switches live on the form: a new reading leaves them as set, and so does a reload.
     expect(session.get().form?.keep).toEqual(keep);
     expect(loadScanForm(GROUP)?.keep).toEqual(keep);
+    session.editForm((form) => ({ ...form, keptCopies: ['l3'] }));
+    expect(loadScanForm(GROUP)?.keptCopies).toEqual(['l3']);
     session.startOver();
     expect(session.get().form).toBeNull();
     expect(loadScanForm(GROUP)).toBeNull();

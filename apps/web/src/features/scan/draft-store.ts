@@ -217,6 +217,7 @@ const StoredForm = z.object({
   currency: z.string(),
   printedTotal: z.nullable(z.int()),
   lineKeys: texts,
+  keptCopies: z.optional(z.array(z.string())),
   // As in the review: after a reload no original photo is left to keep.
   keep: z.object({
     keepPicture: notFalse,
