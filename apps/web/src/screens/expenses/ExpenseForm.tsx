@@ -540,7 +540,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 
         {inactiveNames.length > 0 ? (
           <Notice role="status" id="inactive-warning">
-            {t.members.inactiveWarning(
+            {t.expenses.inactiveWarning(
               joinNames(inactiveNames),
               inactiveNames.length,
               formatShortDate(draft.date, today),
@@ -622,10 +622,10 @@ function ScanEntry({
         onClick={onPark}
       >
         <ScanIcon className="icon" />
-        {t.scan.entry.pill}
+        {t.expenses.scanEntry.pill}
       </Link>
       <span id="scan-entry-hint" className="sr-only">
-        {t.scan.entry.hint}
+        {t.expenses.scanEntry.hint}
       </span>
     </>
   );

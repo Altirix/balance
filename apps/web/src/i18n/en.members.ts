@@ -101,10 +101,4 @@ export const members = {
     NO_CLOSED_PERIOD: 'This member has no last day to change.',
     ALREADY_ACTIVE: 'This member is already active.',
   } satisfies Record<RosterErrorCode, string | ((max: number) => string)>,
-  /** Soft warning in the expense form: allowed, but worth a look. */
-  inactiveWarning: (names: string, count: number, date: string) =>
-    `${names} ${count === 1 ? 'is' : 'are'} not active on ${date}. You can still save this expense.`,
-  /** Soft warning on a saved expense, for example after a leave date came from another device. */
-  inactiveOnExpense: (names: string, count: number, date: string) =>
-    `${names} ${count === 1 ? 'is' : 'are'} not active on ${date}. The expense still counts.`,
 } as const;

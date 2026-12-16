@@ -150,7 +150,7 @@ function InactiveNotice(props: {
   if (names.length === 0) return null;
   return (
     <Notice role="status">
-      {t.members.inactiveOnExpense(
+      {t.expenses.inactiveOnExpense(
         joinNames(names),
         names.length,
         formatShortDate(props.date, props.today),

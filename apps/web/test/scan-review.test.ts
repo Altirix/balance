@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ExpenseCreatedPayload, newId } from '@balance/schema';
 import { loadState } from '../src/group/local';
-import {
-  clearReviewDraft,
-  loadReviewDraft,
-  saveReviewDraft,
-} from '../src/features/scan/draft-store';
+import { clearReviewDraft, saveReviewDraft } from '../src/features/scan/draft-slot';
+import { loadReviewDraft } from '../src/features/scan/draft-store';
 import {
   applyTotalFix,
   canAddLine,

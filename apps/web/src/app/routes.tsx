@@ -2,25 +2,20 @@ import type { RouteObject } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { CrashScreen } from './ErrorBoundary';
 import { RequireMember } from './guards';
-import {
-  AddExpense,
-  EditExpense,
-  Expenses,
-  GroupHome,
-  JoinLink,
-  Landing,
-  MemberBalance,
-  More,
-  NotFound,
-} from '../screens';
+import { AddExpense, EditExpense, Expenses, GroupHome, MemberBalance, NotFound } from '../screens';
 import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
 import { lazyScreen } from './lazy';
 
 /*
  * Rarely used screens load on first use. Each import() below becomes its own chunk, and
  * every chunk is in the service worker precache, so a screen never opened online still
- * opens offline. Home, balances, and the expense screens stay in the first load.
+ * opens offline. Only balances and the expense screens stay in the first load.
  */
+const Landing = lazyScreen(() =>
+  import('../screens/landing').then((m) => ({ default: m.Landing })),
+);
+const JoinLink = lazyScreen(() => import('../screens/join').then((m) => ({ default: m.JoinLink })));
+const More = lazyScreen(() => import('../screens/More').then((m) => ({ default: m.More })));
 const Account = lazyScreen(() =>
   import('../screens/account').then((m) => ({ default: m.Account })),
 );

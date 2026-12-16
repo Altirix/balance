@@ -7,7 +7,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { t } from '../i18n';
+import { loadLazyCopy, t } from '../i18n';
 
 /** Wait before showing the loading text, so a fast chunk load does not flash it. */
 export const LOADING_DELAY_MS = 150;
@@ -101,7 +101,10 @@ export function preloaded<T>(load: () => Promise<T>): () => Promise<T> {
  * A screen that is fetched on first use. It needs no props from the route table.
  * Every lazy chunk is in the service worker precache, so this also works offline.
  */
-export function lazyScreen(load: Loader): ComponentType {
+export function lazyScreen(loadScreen: Loader): ComponentType {
+  // The copy of the screens that load on first use (i18n/en.lazy.ts) comes first: some of their
+  // modules read it as they load.
+  const load = () => loadLazyCopy().then(loadScreen);
   loaders.push(load);
   const make = () =>
     lazy(() =>

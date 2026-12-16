@@ -6,11 +6,6 @@ import { pdf } from './en.scan-pdf';
 export const scan = {
   compare,
   pdf,
-  entry: {
-    /** The pill in the New expense header (board AddExpense). */
-    pill: 'Scan',
-    hint: 'Take a photo and we read the items for you.',
-  },
   capture: {
     intro: 'Lay the receipt flat in good light. Take a photo of the whole receipt.',
     take: 'Take a photo',

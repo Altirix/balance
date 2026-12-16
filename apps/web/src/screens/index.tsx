@@ -9,14 +9,8 @@ import { PageHeader } from '../components/PageHeader';
  * Rarely used screens are not here: app/routes.tsx loads them on first use (app/lazy.tsx).
  */
 
-export { Landing } from './landing';
-
 export { GroupHome, MemberBalance } from './balances';
 export { AddExpense, EditExpense, Expenses } from './expenses';
-
-export { More } from './More';
-
-export { JoinLink } from './join';
 
 export function NotFound() {
   return (

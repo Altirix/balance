@@ -141,7 +141,7 @@ describe('add expense form', () => {
     expect(hint).toHaveClass('sr-only');
     // Scan receipt is a link whose description is the hint.
     expect(screen.getByRole('link', { name: en.common.scanReceipt })).toHaveAccessibleDescription(
-      en.scan.entry.hint,
+      en.expenses.scanEntry.hint,
     );
     // No "More options" row and no Refund switch: a refund starts from a saved expense (D39).
     expect(screen.queryByRole('button', { name: /More options/ })).toBeNull();
