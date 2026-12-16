@@ -57,7 +57,7 @@
   outline: none;
 }
 
-.split-line:has(.details-card__input:focus-visible) {
+.split-line:has(> .details-card__input:focus-visible) {
   box-shadow: inset 0 -2px 0 var(--color-focus);
 }
 
