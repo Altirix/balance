@@ -323,11 +323,6 @@
           "label": "Error line",
           "selector": "#part-fields .details-card__error",
           "props": ["font-size", "color"]
-        },
-        {
-          "label": "Focus",
-          "selector": "#part-fields .details-card__row:has(:focus-visible)",
-          "props": ["box-shadow"]
         }
       ]
     },

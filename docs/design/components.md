@@ -10,7 +10,7 @@ and open `/parts.html`), which draws each part with the real components and CSS.
 
 New screen work uses these parts. `pnpm style:check` fails when a screen stylesheet restyles a part or adds
 its own chip, pill, tabs, avatar, notice or footer; the known ones are the follow-ups below
-(45 now). Screens: [Board vs app](README.md).
+(46 now). Screens: [Board vs app](README.md).
 
 - [Card and section label](#part-card) · 7 follow-ups
 - [Text rows](#part-rows) · 2 follow-ups
@@ -20,7 +20,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Chips](#part-chips) · 3 follow-ups
 - [Member avatars and category tiles](#part-avatars) · 8 follow-ups
 - [Text field](#part-fields) · 2 follow-ups
-- [Amount field and amount hero](#part-amounts) · 1 follow-up
+- [Amount field and amount hero](#part-amounts) · 2 follow-ups
 - [Copy pill](#part-pills)
 - [Notices and errors](#part-notices) · 4 follow-ups
 - [Empty state](#part-empty) · 1 follow-up
@@ -99,7 +99,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 Label on the left, value or control on the right, an optional muted second line. Rows in a text card are divided by a line; there is no line above the first row. AddRow is an action as a row: a round tile, then the words.
 
-Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open-row`, `.link-row`, `.pick-row`, `.details-card`, `.add-row`, `.switch`, `.stepper`.
+Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open-row`, `.link-row`, `.pick-row`, `.add-row`, `.switch`, `.stepper`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/rows.light.webp" width="300" alt="Text rows, light"></td><td><img src="parts/rows.dark.webp" width="300" alt="Text rows, dark"></td></tr></table>
@@ -190,15 +190,6 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | `accept` | `string` |  |
 | `disabled?` | `boolean` |  |
 | `onFile` | `(file: File) => void` |  |
-
-### `FieldRow`
-
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 2 files: screens/security, screens/settings.
-
-| Prop | Type | |
-| --- | --- | --- |
-| `id` | `string` |  |
-| `label` | `ReactNode` |  |
 
 ### `SwitchRow`
 
@@ -484,18 +475,28 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 <a id="part-fields"></a>
 
-Label above, a pill input, a muted hint under it, the error in red under the hint. Error also outlines the input red.
+Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. An error sits inside the row: the label turns red, an empty field shows its ask in red where the value goes, and a typed value that is wrong gets a red line under it, wrapping when long. The pill Field (label above a box) is being retired: screens move onto FieldRow.
 
-Canvas board: **PartFields** (page "Shared parts"). Classes: `.field`, `.input`, `.fieldset`.
+Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.field`, `.input`, `.fieldset`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/fields.light.webp" width="300" alt="Text field, light"></td><td><img src="parts/fields.dark.webp" width="300" alt="Text field, dark"></td></tr></table>
 
 | Spacing | Measured in the app |
 | --- | --- |
-| Input | min-height 48px · padding 8px 16px · border-radius 24px · border-width 1px |
-| Label | font-size 14px · margin-bottom 0px |
-| Focus | outline-width 3px · outline-offset 0px · border-color rgb(227, 225, 219) |
+| Row | min-height 46px · padding 0px |
+| Error line | font-size 12px · color rgb(179, 64, 44) |
+
+### `FieldRow`
+
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 2 files: screens/security, screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `ReactNode` |  |
+| `unit?` | `string` | A unit after the value, such as a currency code or "%". |
+| `error?` | `string \| null` | What is wrong, inside the row (Shared parts, 16 Dec): the label turns red and the error sits on its own line under the value, wrapping when long. An empty field shows its ask as the placeholder instead, in red. |
 
 ### `Field`
 
@@ -518,9 +519,9 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.field`, `.input`,
 
 <a id="part-amounts"></a>
 
-Money typed in: one size-40 mono amount for the hero of Add expense, Refund and Settle up; a pill money field in forms. The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.
+Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors inside the row as for text. The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.
 
-Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.money-hero`, `.amount-field`, `.amount-hero`, `.amount-hero-text`.
+Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.money-hero`, `.amount-hero`, `.amount-hero-text`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/amounts.light.webp" width="300" alt="Amount field and amount hero, light"></td><td><img src="parts/amounts.dark.webp" width="300" alt="Amount field and amount hero, dark"></td></tr></table>
@@ -528,8 +529,6 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | Spacing | Measured in the app |
 | --- | --- |
 | Hero amount | font-size 40px · line-height 48px |
-| Money field | min-height 48px · border-radius 24px |
-| Amount field | min-height auto · border-radius 0px |
 
 ### `MoneyField`
 
@@ -554,21 +553,6 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `onFocus?` | `(input: HTMLInputElement) => void` |  |
 | `onBlur?` | `() => void` |  |
 
-### `AmountField`
-
-[screens/balances/shared.tsx](../../apps/web/src/screens/balances/shared.tsx). 2 files: screens/balances, screens/pay.
-
-| Prop | Type | |
-| --- | --- | --- |
-| `id` | `string` |  |
-| `label` | `string` |  |
-| `value` | `string` |  |
-| `currency` | `string` |  |
-| `onChange` | `(value: string) => void` |  |
-| `error?` | `string \| null` |  |
-| `hint?` | `string` |  |
-| `inputRef?` | `Ref<HTMLInputElement>` |  |
-
 ### `AmountHero`
 
 [components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 4 files: screens/balances (2), screens/expenses, screens/summary.
@@ -589,6 +573,17 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | --- | --- | --- |
 | `text` | `string` |  |
 
+### `FieldRow`
+
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 2 files: screens/security, screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `ReactNode` |  |
+| `unit?` | `string` | A unit after the value, such as a currency code or "%". |
+| `error?` | `string \| null` | What is wrong, inside the row (Shared parts, 16 Dec): the label turns red and the error sits on its own line under the value, wrapping when long. An empty field shows its ask as the placeholder instead, in red. |
+
 **Variants** (part of the design):
 
 - `styles/money-hero.css` `.money-field`: The typed hero amount shares AmountHero sizes (sweep 02b).
@@ -597,6 +592,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
 - [ ] `styles/settle-up.css` `.amount-hero`: Adds a hint line inside the hero: use AmountHero sub.
+- [ ] `styles/balances.css` `.amount-field`: Pay and payment amount box ("£ 16.00 edit", AmountField): make it an Amount FieldRow in a card.
 
 ## Copy pill
 
@@ -777,7 +773,7 @@ Canvas board: **PartDayList** (page "Shared parts"). Classes: `.day-head`, `.day
 
 <a id="part-footer"></a>
 
-The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted summary line, then the block button. A problem replaces the summary line.
+The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec).
 
 Canvas board: **PartFooter** (page "Shared parts"). Classes: `.form-actions`.
 
