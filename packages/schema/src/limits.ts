@@ -66,6 +66,9 @@ export const MAX_RECEIPT_ASSIGNEE_ENTRIES = 2_000;
  */
 export const MAX_RECEIPT_TAX_GROUPS = 8;
 
+/** Most named fees (delivery, service, booking) on one receipt. A chosen guard. */
+export const MAX_RECEIPT_FEES = 5;
+
 /**
  * Scale of a stored receipt position (02 Architecture 13.5): a box on a kept receipt picture is
  * normalised to the picture (0 to 1) and stored as whole ten-thousandths (0 to 10,000), so it

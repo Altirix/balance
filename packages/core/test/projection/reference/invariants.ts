@@ -110,7 +110,8 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
         const { items, discount, tax, tax_included, tip } = split.inputs;
         const receipt =
           total(items.map((i) => i.price)) - BigInt(discount) + BigInt(tax_included ? 0 : tax);
-        const sum = receipt + BigInt(split.inputs.service ?? 0) + BigInt(tip);
+        const fees = split.inputs.fees?.map((f) => f.amount) ?? [split.inputs.service ?? 0];
+        const sum = receipt + total(fees) + BigInt(tip);
         const expected = BigInt(Math.abs(amount));
         if (sum !== expected) {
           out.push({ invariant: 'I14', message: `receipt total ${sum} is not ${expected}` });
@@ -280,13 +281,13 @@ export function validateMemberPeriods(periods: readonly MemberPeriod[]): Invaria
   return out;
 }
 
-/** Member IDs that a split names: participants, or item assignees and the service payer. */
+/** Member IDs that a split names: participants, or item assignees and each fee payer. */
 export function splitMemberIds(split: Split): string[] {
   if (split.method === 'item') {
-    const rule = split.inputs.service_split;
+    const rules = split.inputs.fees?.map((f) => f.split) ?? [split.inputs.service_split];
     return [
       ...split.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id)),
-      ...(rule?.mode === 'member' ? [rule.member_id] : []),
+      ...rules.flatMap((rule) => (rule?.mode === 'member' ? [rule.member_id] : [])),
     ];
   }
   return split.inputs.participants.map((p) => p.member_id);

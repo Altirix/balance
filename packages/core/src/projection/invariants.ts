@@ -15,7 +15,12 @@ import { formatRate, parseRate, type DecimalRate } from '../fx';
 import { isCurrencyCode } from '../money/currency';
 import { computeShares, itemShareOutcome, type ItemShareOutcome } from '../split/compute';
 import { SplitError, type SplitErrorCode } from '../split/errors';
-import { itemAssignmentIssue, itemSplitMemberIds, openReceiptError } from '../split/item';
+import {
+  itemAssignmentIssue,
+  itemSplitMemberIds,
+  openReceiptError,
+  receiptFees,
+} from '../split/item';
 import { PERCENT_SPLIT_TOTAL } from './constants';
 import type { InvariantViolation } from './errors';
 
@@ -88,7 +93,8 @@ function itemViolations(inputs: SplitInputs<'item'>, amount?: number): Invariant
   const { items, discount, tax, tax_included, tip } = inputs;
   const receipt =
     total(items.map((i) => i.price)) - BigInt(discount) + BigInt(tax_included ? 0 : tax);
-  const sum = receipt + BigInt(inputs.service ?? 0) + BigInt(tip);
+  const fees = total(receiptFees(inputs).map((fee) => fee.amount));
+  const sum = receipt + fees + BigInt(tip);
   const expected = BigInt(Math.abs(amount));
   if (sum !== expected) {
     out.push({ invariant: 'I14', message: `receipt total ${sum} is not ${expected}` });

@@ -11,6 +11,7 @@ import {
   MAX_NOTE_LENGTH,
   MAX_RATE_LENGTH,
   MAX_RECEIPT_ITEMS,
+  MAX_RECEIPT_FEES,
   MAX_RECEIPT_TAX_GROUPS,
   MAX_TAX_CODE_LENGTH,
   MAX_TAX_RATE_LENGTH,
@@ -418,9 +419,31 @@ export const ServiceSplit = z.discriminatedUnion('mode', [
 export type ServiceSplit = z.infer<typeof ServiceSplit>;
 
 /**
+ * One named fee of a receipt, such as a delivery fee or a service charge: its amount, split by its
+ * own rule like the single service charge (I26). The name is for display only.
+ */
+export const ItemFee = z.strictObject({
+  name: z.optional(label(MAX_ITEM_LABEL_LENGTH)),
+  amount: PositiveMinorAmount,
+  split: ServiceSplit,
+});
+export type ItemFee = z.infer<typeof ItemFee>;
+
+/** An item split carries the single `service` (with `service_split`) or `fees`, not both. */
+function oneFeeForm(inputs: {
+  service?: number | undefined;
+  service_split?: unknown;
+  fees?: readonly unknown[] | undefined;
+}): boolean {
+  return inputs.fees === undefined || ((inputs.service ?? 0) === 0 && !inputs.service_split);
+}
+
+/**
  * Item split input: receipt lines plus receipt-level discount, tax, service charge, and tip
  * (04 section 3). `service` is optional, so events from before the service field existed stay valid; absent means 0.
  * `service_split` (optional) says how the service is split (I26). Absent: in proportion, as before.
+ * `fees` (optional, 1 to `MAX_RECEIPT_FEES`) are named fees, each split by its own rule; a receipt
+ * with `fees` has no `service` above 0 and no `service_split`.
  * `tax` is the whole tax of the receipt. `tax_groups` (optional, at most
  * `MAX_RECEIPT_TAX_GROUPS`, each code once) says which part of it belongs to the lines of each tax
  * code. The rest is untyped tax, shared as before. Absent or empty: the receipt folds exactly as
@@ -447,6 +470,9 @@ export const ItemSplitInputs = z
     ),
     service: z.optional(NonNegativeMinorAmount),
     service_split: z.optional(ServiceSplit),
+    fees: z.optional(
+      z.array(ItemFee).check(z.maxLength(MAX_RECEIPT_FEES, { abort: true }), z.minLength(1)),
+    ),
     tip: NonNegativeMinorAmount,
     receipt_pictures: z.optional(
       z.array(ReceiptPicture).check(
@@ -462,6 +488,10 @@ export const ItemSplitInputs = z
     z.refine(positionsNamePictures, {
       message: 'A line position names no receipt picture',
       path: ['items'],
+    }),
+    z.refine(oneFeeForm, {
+      message: 'A receipt has a service charge or named fees, not both',
+      path: ['fees'],
     }),
   );
 

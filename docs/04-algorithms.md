@@ -257,6 +257,7 @@ flowchart TD
 | Coupon of a line | Integer > 0, optional | Display only. Already taken off the price. List price = price + coupon. |
 | Service | Integer >= 0, optional | Service charge, or a delivery or booking fee. Spread in proportion to `s(m)` unless the service split says otherwise (section 3.16). Absent in events from before the service field existed means 0. |
 | Service split | Optional | `proportional`, `equal`, or `member` with a member ID (section 3.16). Absent means `proportional`. |
+| Fees | Optional, 1 to 5 | Named fees (`fees`): each has an optional name, an amount above 0, and its own split rule (section 3.16). A receipt has `fees` or the single service, not both. |
 | Tip | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
 | Total | Integer > 0 | `sum(prices) - discount + tax + service + tip` (tax term is 0 if tax included) (I14). |
 
@@ -806,7 +807,7 @@ Tests: `capture-trigger.test.ts` runs made up looks. They show a hand that is ne
 
 ### 3.16 Service charge: in proportion, equally, or one person
 
-A receipt has one service amount (`service`): a service charge, a delivery fee, or a booking fee. The scan readers put such a fee there (rule D2 of the PDF reader). Several fees on one receipt are added into this one amount, so the rule covers them together. The tip is a separate amount and stays in proportion. Each receipt can say how the service is split (`service_split`, I26). Discount, tax, and tip are not changed by it: they stay in proportion. Code: `serviceParts` in `packages/core/src/split/item.ts`. Tests: `packages/core/test/split/service-split.test.ts` and `packages/core/test/projection/service-split.test.ts`.
+A receipt has its fees as a list of named fees (`fees`), such as a delivery fee and a service charge, each with its own amount and split rule. Each fee is shared on its own, in list order, and a member's fee part is the sum of their parts. A receipt from before named fees has one unnamed service amount (`service`, with `service_split`), which reads as one fee and folds exactly as before (`receiptFees`). The scan readers put a fee in the single service amount (rule D2 of the PDF reader). The tip is a separate amount and stays in proportion. Each receipt can say how the service is split (`service_split`, I26). Discount, tax, and tip are not changed by it: they stay in proportion. Code: `serviceParts` and `receiptFees` in `packages/core/src/split/item.ts`. Tests: `packages/core/test/split/service-split.test.ts`, `packages/core/test/split/fees.test.ts` and `packages/core/test/projection/service-split.test.ts`.
 
 | Rule | Who pays the service |
 |---|---|
