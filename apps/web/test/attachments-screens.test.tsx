@@ -44,6 +44,8 @@ beforeEach(async () => {
   prepare.mockReset();
   upload.mockReset();
   download.mockReset();
+  // A test that does not expect a download gets no signal, not an undefined file.
+  download.mockRejectedValue(new ApiError('network', 0, 'network'));
   urls = 0;
   URL.createObjectURL = vi.fn(() => `blob:test/${++urls}`);
   URL.revokeObjectURL = vi.fn();

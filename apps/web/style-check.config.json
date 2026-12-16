@@ -12,7 +12,6 @@
     "--shadow-sheet": "Black shadow above a sheet; shadows stay black in dark.",
     "--shadow-thumb": "Black shadow under the chosen segment; shadows stay black in dark.",
     "--shadow-menu": "Black shadow under a menu; shadows stay black in dark.",
-    "--cat-*-bar": "Summary bars use the category's CATEGORY_PALETTE colour (@balance/schema), the same in both themes.",
     "--color-budget-near": "Amber budget bar: no dark value drawn on the Tokens board yet; reads on both card backgrounds."
   },
   "maskProps": ["mask", "mask-image", "-webkit-mask", "-webkit-mask-image"],
