@@ -6,7 +6,6 @@ import {
   type Log,
 } from '@balance/api/store';
 
-/** Settings of the orphan attachment clean up. */
 export interface AttachmentGcOptions {
   db: Database;
   /**
@@ -26,9 +25,7 @@ export interface AttachmentGcOptions {
 
 /** What one run did. Counts and a code only. */
 interface AttachmentGcReport {
-  /** Calls of `collectOrphanAttachments`. */
   batches: number;
-  /** Ledger rows deleted. */
   deleted: number;
   /** Rows deleted whose object could not be deleted (space is lost until the group is deleted). */
   failed: number;

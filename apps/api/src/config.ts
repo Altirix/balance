@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs';
 import {
-  DEFAULT_DEMO_MAX_EVENTS_PER_GROUP,
-  DEFAULT_DEMO_MAX_GROUP_STORAGE_BYTES,
   DEFAULT_DEMO_RESET_HOURS,
   DEMO_GROUP_MODES,
   GROUP_CREATION_MODES,
@@ -9,64 +7,26 @@ import {
   MIN_DEMO_RESET_HOURS,
   type GroupCreationMode,
   DEFAULT_MAX_BATCH_BYTES,
-  DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES,
   DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
-  MAX_RATE_MAX_DAILY_MOVE_FACTOR,
-  MIN_RATE_MAX_DAILY_MOVE_FACTOR,
   DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
   DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
   DEFAULT_OPEN_BATCH_MAX_AGE_DAYS,
   DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT,
   DEFAULT_RETENTION_INACTIVE_MONTHS,
-  DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
   DEFAULT_RETENTION_WARNING_DAYS,
-  DEFAULT_SCAN_API_IMAGES_PER_GROUP_MAX,
-  DEFAULT_SCAN_API_IMAGES_PER_IP_MAX,
-  DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
-  DEFAULT_SCAN_BODY_DEADLINE_SECONDS,
-  DEFAULT_SCAN_BUSY_RETRY_SECONDS,
-  DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP,
-  DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP,
-  DEFAULT_SCAN_JOB_TTL_SECONDS,
   DEFAULT_SCAN_MAX_IMAGE_BYTES,
-  DEFAULT_SCAN_MAX_IMAGE_PIXELS,
-  DEFAULT_SCAN_MAX_IMAGE_SIDE,
-  DEFAULT_SCAN_MAX_IN_FLIGHT,
-  DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP,
-  DEFAULT_SCAN_MAX_RETAINED_JOBS,
-  DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES,
-  DEFAULT_SCAN_PER_GROUP_PER_DAY,
-  DEFAULT_SCAN_PER_IP_MAX,
-  DEFAULT_SCAN_PER_IP_WINDOW_SECONDS,
-  DEFAULT_SCAN_QUEUE_RETRY_SECONDS,
-  DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS,
-  DEFAULT_UPLOAD_BUSY_RETRY_SECONDS,
-  DEFAULT_UPLOAD_MAX_IN_FLIGHT,
-  DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
   MAX_IMPORT_BATCH_EVENTS,
   MAX_RECEIPT_ASSIGNEE_ENTRIES,
   MAX_OPEN_BATCH_MAX_AGE_DAYS,
-  MAX_OPEN_BATCHES_PER_GROUP,
   MAX_PUSH_EVENTS,
-  MAX_UPLOAD_BODY_DEADLINE_SECONDS,
-  MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   MAX_RETENTION_MAX_DELETES_PER_TICK,
   MAX_RETENTION_WARNING_DAYS,
-  MAX_SCAN_ACTIVE_JOBS,
   MAX_SCAN_IMAGE_BYTES,
-  MAX_SCAN_IMAGE_PIXELS,
-  MAX_SCAN_IMAGE_SIDE,
-  MAX_SCAN_JOB_TTL_SECONDS,
-  MAX_SCAN_PER_GROUP_PER_DAY,
-  MAX_SCAN_RETAINED_JOBS,
-  MAX_SCAN_RETRY_SECONDS,
   MAX_SCAN_TOTAL_IMAGE_BYTES,
   SCAN_MAX_PHOTOS,
-  MAX_UPLOAD_BUSY_RETRY_SECONDS,
   MIN_RETENTION_INACTIVE_MONTHS,
   MIN_RETENTION_WARNING_DAYS,
-  MIN_SCAN_JOB_TTL_SECONDS,
 } from '@balance/schema';
 import { z } from 'zod';
 import {
@@ -91,7 +51,6 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
 const APP_ENVS = ['development', 'production'] as const;
-/** Run mode type. */
 type AppEnv = (typeof APP_ENVS)[number];
 
 /** Most proxy hops the API accepts. A larger value is almost surely a typing mistake. */
@@ -414,14 +373,12 @@ const LimitsSchema = z.strictObject({
     maxInstanceGroups: positiveInt.default(100_000),
     // 10 GiB of counted event bytes.
     maxInstanceStorageBytes: positiveInt.default(10_737_418_240),
-    maxInstanceAttachmentBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES),
+    maxInstanceAttachmentBytes: positiveInt.default(10_737_418_240),
     maxPinGrantsPerGroup: positiveInt.default(500),
     maxAttachmentsPerGroup: positiveInt.default(500),
     // 50 MiB of attachment files in one group.
     maxAttachmentBytesPerGroup: positiveInt.default(52_428_800),
-    maxOpenBatchesPerGroup: positiveInt
-      .max(MAX_OPEN_BATCHES_PER_GROUP)
-      .default(DEFAULT_MAX_OPEN_BATCHES_PER_GROUP),
+    maxOpenBatchesPerGroup: positiveInt.max(20).default(DEFAULT_MAX_OPEN_BATCHES_PER_GROUP),
     openBatchMaxAgeDays: positiveInt
       .max(MAX_OPEN_BATCH_MAX_AGE_DAYS)
       .default(DEFAULT_OPEN_BATCH_MAX_AGE_DAYS),
@@ -454,14 +411,10 @@ const LimitsSchema = z.strictObject({
   /** Slots for attachment bodies in flight and the body deadline (M3 security review, S1). */
   upload: z
     .strictObject({
-      maxInFlight: positiveInt.default(DEFAULT_UPLOAD_MAX_IN_FLIGHT),
-      maxInFlightPerIp: positiveInt.default(DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP),
-      bodyDeadlineSeconds: positiveInt
-        .max(MAX_UPLOAD_BODY_DEADLINE_SECONDS)
-        .default(DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS),
-      busyRetrySeconds: positiveInt
-        .max(MAX_UPLOAD_BUSY_RETRY_SECONDS)
-        .default(DEFAULT_UPLOAD_BUSY_RETRY_SECONDS),
+      maxInFlight: positiveInt.default(8),
+      maxInFlightPerIp: positiveInt.default(2),
+      bodyDeadlineSeconds: positiveInt.max(300).default(20),
+      busyRetrySeconds: positiveInt.max(3_600).default(3),
     })
     .prefault({}),
   /** The inactive group rule of the worker and the warning date of the API (decision O3). */
@@ -478,9 +431,7 @@ const LimitsSchema = z.strictObject({
       maxDeletesPerTick: positiveInt
         .max(MAX_RETENTION_MAX_DELETES_PER_TICK)
         .default(DEFAULT_RETENTION_MAX_DELETES_PER_TICK),
-      maxClockSkewSeconds: positiveInt
-        .max(MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS)
-        .default(DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS),
+      maxClockSkewSeconds: positiveInt.max(86_400).default(300),
       maxDueSharePercent: positiveInt.max(100).default(DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT),
     })
     .refine((r) => r.warningDays < r.inactiveMonths * 28, {
@@ -493,49 +444,24 @@ const LimitsSchema = z.strictObject({
    */
   scan: z
     .strictObject({
-      perGroupPerDay: positiveInt
-        .max(MAX_SCAN_PER_GROUP_PER_DAY)
-        .default(DEFAULT_SCAN_PER_GROUP_PER_DAY),
-      perIp: budget(DEFAULT_SCAN_PER_IP_MAX, DEFAULT_SCAN_PER_IP_WINDOW_SECONDS),
+      perGroupPerDay: positiveInt.max(10_000).default(20),
+      perIp: budget(20, 3_600),
       maxImageBytes: positiveInt.max(MAX_SCAN_IMAGE_BYTES).default(DEFAULT_SCAN_MAX_IMAGE_BYTES),
-      maxImageSide: positiveInt.max(MAX_SCAN_IMAGE_SIDE).default(DEFAULT_SCAN_MAX_IMAGE_SIDE),
-      maxImagePixels: positiveInt.max(MAX_SCAN_IMAGE_PIXELS).default(DEFAULT_SCAN_MAX_IMAGE_PIXELS),
-      maxInFlight: positiveInt.default(DEFAULT_SCAN_MAX_IN_FLIGHT),
-      maxInFlightPerIp: positiveInt.default(DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP),
-      bodyDeadlineSeconds: positiveInt
-        .max(MAX_UPLOAD_BODY_DEADLINE_SECONDS)
-        .default(DEFAULT_SCAN_BODY_DEADLINE_SECONDS),
-      busyRetrySeconds: positiveInt
-        .max(MAX_SCAN_RETRY_SECONDS)
-        .default(DEFAULT_SCAN_BUSY_RETRY_SECONDS),
-      queueRetrySeconds: positiveInt
-        .max(MAX_SCAN_RETRY_SECONDS)
-        .default(DEFAULT_SCAN_QUEUE_RETRY_SECONDS),
-      jobTtlSeconds: positiveInt
-        .min(MIN_SCAN_JOB_TTL_SECONDS)
-        .max(MAX_SCAN_JOB_TTL_SECONDS)
-        .default(DEFAULT_SCAN_JOB_TTL_SECONDS),
-      maxRetainedJobs: positiveInt
-        .max(MAX_SCAN_RETAINED_JOBS)
-        .default(DEFAULT_SCAN_MAX_RETAINED_JOBS),
-      maxActiveJobsPerIp: positiveInt
-        .max(MAX_SCAN_ACTIVE_JOBS)
-        .default(DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP),
-      maxActiveJobsPerGroup: positiveInt
-        .max(MAX_SCAN_ACTIVE_JOBS)
-        .default(DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP),
+      maxImageSide: positiveInt.max(16_384).default(4_096),
+      maxImagePixels: positiveInt.max(50_000_000).default(8_000_000),
+      maxInFlight: positiveInt.default(4),
+      maxInFlightPerIp: positiveInt.default(1),
+      bodyDeadlineSeconds: positiveInt.max(300).default(20),
+      busyRetrySeconds: positiveInt.max(3_600).default(5),
+      queueRetrySeconds: positiveInt.max(3_600).default(15),
+      jobTtlSeconds: positiveInt.min(30).max(3_600).default(600),
+      maxRetainedJobs: positiveInt.max(10_000).default(200),
+      maxActiveJobsPerIp: positiveInt.max(100).default(1),
+      maxActiveJobsPerGroup: positiveInt.max(100).default(2),
       maxPhotos: positiveInt.max(SCAN_MAX_PHOTOS).default(SCAN_MAX_PHOTOS),
-      maxTotalImageBytes: positiveInt
-        .max(MAX_SCAN_TOTAL_IMAGE_BYTES)
-        .default(DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES),
-      apiImagesPerIp: budget(
-        DEFAULT_SCAN_API_IMAGES_PER_IP_MAX,
-        DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
-      ),
-      apiImagesPerGroup: budget(
-        DEFAULT_SCAN_API_IMAGES_PER_GROUP_MAX,
-        DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS,
-      ),
+      maxTotalImageBytes: positiveInt.max(MAX_SCAN_TOTAL_IMAGE_BYTES).default(12_000_000),
+      apiImagesPerIp: budget(60, 3_600),
+      apiImagesPerGroup: budget(120, 3_600),
     })
     .prefault({}),
   /** Settings of the worker rate job (M3 security review, S12). A ratio above 1, never money. */
@@ -543,8 +469,8 @@ const LimitsSchema = z.strictObject({
     .strictObject({
       maxDailyMoveFactor: z
         .number()
-        .gt(MIN_RATE_MAX_DAILY_MOVE_FACTOR)
-        .max(MAX_RATE_MAX_DAILY_MOVE_FACTOR)
+        .gt(1)
+        .max(1_000_000)
         .default(DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR),
     })
     .prefault({}),
@@ -555,13 +481,12 @@ const LimitsSchema = z.strictObject({
         .min(MIN_DEMO_RESET_HOURS)
         .max(MAX_DEMO_RESET_HOURS)
         .default(DEFAULT_DEMO_RESET_HOURS),
-      maxEventsPerGroup: positiveInt.default(DEFAULT_DEMO_MAX_EVENTS_PER_GROUP),
-      maxGroupStorageBytes: positiveInt.default(DEFAULT_DEMO_MAX_GROUP_STORAGE_BYTES),
+      maxEventsPerGroup: positiveInt.default(5_000),
+      maxGroupStorageBytes: positiveInt.default(5 * 1024 * 1024),
     })
     .prefault({}),
 });
 
-/** Validated limits. */
 export type LimitsConfig = z.infer<typeof LimitsSchema>;
 /** One rate budget: `max` requests for each `windowSeconds`. */
 export type RateBudget = LimitsConfig['rate']['groupCreate'];

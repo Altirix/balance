@@ -9,14 +9,12 @@ import {
 /** Most member resets one run finishes. The rest wait for the next tick. */
 const RESETS_PER_RUN = 50;
 
-/** Options of `createResetJob`. */
 export interface ResetJobOptions {
   db: Database;
   loader: GroupStateLoader;
   log: Log;
 }
 
-/** The member reset job (D52). */
 export interface ResetJob {
   /** Finishes the resets that are due at `at`. Never throws. */
   run(at: Date): Promise<void>;

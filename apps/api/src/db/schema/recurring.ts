@@ -31,7 +31,6 @@ export const recurringBills = pgTable(
   ],
 );
 
-/** Row read from `recurring_bills`. */
 export type RecurringBillRow = typeof recurringBills.$inferSelect;
 
 /**
@@ -60,5 +59,4 @@ export const recurringOccurrences = pgTable(
   ],
 );
 
-/** Row read from `recurring_occurrences`. */
 export type RecurringOccurrenceRow = typeof recurringOccurrences.$inferSelect;

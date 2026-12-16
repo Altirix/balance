@@ -2,7 +2,6 @@
  * Reads a request body up to a byte limit. Shared by the attachment upload and the receipt scan.
  */
 
-/** How a capped body read ended. */
 export type BodyRead =
   | { kind: 'ok'; bytes: Uint8Array }
   /** More than `max` bytes arrived. */

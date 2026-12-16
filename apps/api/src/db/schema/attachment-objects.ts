@@ -46,5 +46,4 @@ export const attachmentObjects = pgTable(
   ],
 );
 
-/** Row read from `attachment_objects`. */
 export type AttachmentObjectRow = typeof attachmentObjects.$inferSelect;

@@ -27,7 +27,6 @@ export function uriEncode(value: string): string {
   );
 }
 
-/** Input of `signRequest`. */
 export interface SignInput {
   method: string;
   url: URL;

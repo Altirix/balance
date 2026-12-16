@@ -26,5 +26,4 @@ export const demoGroup = pgTable(
   (t) => [check('demo_group_single_row', sql`${t.id} = 1`)],
 );
 
-/** Row read from `demo_group`. */
 export type DemoGroupRow = typeof demoGroup.$inferSelect;

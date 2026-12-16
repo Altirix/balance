@@ -11,13 +11,11 @@ export const HEAD_NOTIFY_CHANNEL = 'balance_group_head';
 
 const NOTICE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):(\d{1,15})$/;
 
-/** One parsed notice. */
 export interface HeadNotice {
   groupId: string;
   seq: number;
 }
 
-/** Builds the payload of a notice. */
 function headNoticePayload(groupId: string, seq: number): string {
   return `${groupId}:${seq}`;
 }

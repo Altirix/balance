@@ -17,7 +17,6 @@ import {
 /** Settings of the retention job: the `retention` section of config/limits.json. */
 export type RetentionSettings = LimitsConfig['retention'];
 
-/** Options of `createRetentionJob`. */
 export interface RetentionJobOptions {
   db: Database;
   /**
@@ -56,7 +55,6 @@ export interface RetentionJob {
   run(now: Date): Promise<RetentionReport>;
 }
 
-/** Reads the database clock. */
 async function databaseNow(db: Database): Promise<Date> {
   const result = (await db.execute(sql`select now() as now`)) as unknown as {
     rows: { now: Date | string }[];

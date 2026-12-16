@@ -65,7 +65,6 @@ export interface AnthropicScanConfig extends ScanConfig {
 /** API version header of the Messages API that this adapter was written for. */
 export const ANTHROPIC_API_VERSION = '2026-10-21';
 
-/** Path of the Messages API under the base URL. */
 const ANTHROPIC_MESSAGES_PATH = '/v1/messages';
 
 /** Wait before the one retry when the provider sends no usable `retry-after`. */
@@ -114,7 +113,6 @@ export function anthropicOutputSchema(): Record<string, unknown> {
   return stripSchema(scanModelJsonSchema()) as Record<string, unknown>;
 }
 
-/** Options of `createAnthropicRuntime`. */
 export interface AnthropicRuntimeOptions {
   config: Pick<
     AnthropicScanConfig,
@@ -443,7 +441,6 @@ function limitIssues(limits: LimitsConfig['scan']): string[] {
     : [];
 }
 
-/** The provider. */
 export const anthropicProvider: ScanProvider = {
   id: 'anthropic',
   envKeys: ANTHROPIC_KEYS,

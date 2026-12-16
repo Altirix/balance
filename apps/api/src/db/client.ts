@@ -4,10 +4,8 @@ import pg from 'pg';
 import type { ApiConfig } from '../config';
 import * as schema from './schema/index';
 
-/** Table definitions bound to the Drizzle instance. */
 export const dbSchema = schema;
 
-/** Schema type of the API database. */
 type DbSchema = typeof schema;
 
 /**
@@ -16,7 +14,6 @@ type DbSchema = typeof schema;
  */
 export type Database = PgDatabase<PgQueryResultHKT, DbSchema>;
 
-/** Transaction handle passed to `Database.transaction` callbacks. */
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** Pool and Drizzle instance for production. Call `close()` on shutdown. */

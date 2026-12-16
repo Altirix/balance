@@ -55,7 +55,6 @@ interface StreamCredentials {
   grantHash: Uint8Array | null;
 }
 
-/** What `open` needs. */
 interface StreamOpenInput {
   groupId: string;
   /** Rate limit key of the client IP. Used as a map key only. */
@@ -70,11 +69,9 @@ interface StreamOpenInput {
 /** Why `open` refused. `ip` covers both the IP cap and the cap of one IP key in one group. */
 type StreamRefusal = 'instance' | 'ip' | 'group' | 'closing';
 
-/** Result of `open`. */
 type StreamOpenResult =
   { ok: true; body: ReadableStream<Uint8Array> } | { ok: false; reason: StreamRefusal };
 
-/** Counts for tests and health checks. */
 interface StreamHubStats {
   streams: number;
   groups: number;
@@ -85,7 +82,6 @@ interface StreamHubStats {
   listening: boolean;
 }
 
-/** The stream hub of one API process. */
 export interface StreamHub {
   /** Opens a stream, or refuses when a cap is reached. */
   open(input: StreamOpenInput): StreamOpenResult;
@@ -101,7 +97,6 @@ export interface StreamHub {
   close(): Promise<void>;
 }
 
-/** Options of `createStreamHub`. */
 export interface StreamHubOptions {
   db: Database;
   settings: StreamSettings;
@@ -117,7 +112,6 @@ interface Subscriber {
   ipKey: string;
   tokenHash: Uint8Array;
   grantHash: Uint8Array | null;
-  /** Last head seq sent. */
   sent: number;
   /** Time after which the stream is closed (max lifetime). */
   until: number;
@@ -165,7 +159,6 @@ interface GroupEntry {
   /** Highest head seq known for the group. */
   head: number;
   seen: SeenCredentials | null;
-  /** A check runs now. */
   busy: boolean;
   /** Another notice came during the check: check once more. */
   again: boolean;
@@ -200,7 +193,6 @@ function grantMark() {
   >`(select max(g.id)::text from pin_grants g where g.group_id = "groups"."id")`;
 }
 
-/** Builds the hub. Call `close()` on shutdown. */
 export function createStreamHub(options: StreamHubOptions): StreamHub {
   const { db, settings } = options;
   const now = options.now ?? (() => Date.now());

@@ -26,5 +26,4 @@ export const deletedGroups = pgTable(
   ],
 );
 
-/** Row read from `deleted_groups`. */
 export type DeletedGroupRow = typeof deletedGroups.$inferSelect;

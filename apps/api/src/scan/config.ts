@@ -24,7 +24,6 @@ const MAX_SCAN_CONCURRENCY = 8;
 const DEFAULT_SCAN_QUEUE_LENGTH = 8;
 const MAX_SCAN_QUEUE_LENGTH = 100;
 
-/** Keys of every provider. */
 const SHARED_KEYS = [
   'SCAN_TIMEOUT_SECONDS',
   'SCAN_CONCURRENCY',
@@ -114,7 +113,6 @@ export function parseScanConfig(
   return issues.length > 0 ? null : config;
 }
 
-/** The provider of a config. */
 export function scanProviderOf(
   config: Pick<ScanConfig, 'provider'>,
   registry: ScanProviderRegistry = SCAN_PROVIDER_REGISTRY,

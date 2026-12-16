@@ -2,7 +2,6 @@ import pg from 'pg';
 import { HEAD_NOTIFY_CHANNEL, parseHeadNotice } from '../db/head-notify';
 import { safeErrorLabel } from '../security/safe-error';
 
-/** What a head listener calls. */
 interface HeadListenerHandlers {
   /** A group has a new head, or its credentials changed. */
   onNotice(groupId: string, seq: number): void;
@@ -27,12 +26,10 @@ export interface HeadListener {
 const LISTEN_RETRY_MIN_MS = 1_000;
 const LISTEN_RETRY_MAX_MS = 30_000;
 
-/** Options of `createPgHeadListener`. */
 export interface PgHeadListenerOptions {
   connectionString: string;
   /** Called with a safe label only (error class and SQLSTATE), never a message. */
   onError?: (label: string) => void;
-  /** Builds the client. For tests. */
   makeClient?: (connectionString: string) => pg.Client;
 }
 

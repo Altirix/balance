@@ -6,7 +6,6 @@ import {
   type Log,
 } from '@balance/api/store';
 
-/** Options of `createDemoJob`. */
 export interface DemoJobOptions extends Omit<DemoResetDeps, 'now'> {
   log: Log;
 }
@@ -23,7 +22,6 @@ interface DemoJobReport {
   failure: string | null;
 }
 
-/** The job: call `run(now)` on each worker tick. Never throws. */
 export interface DemoJob {
   run(now: Date): Promise<DemoJobReport>;
 }

@@ -6,7 +6,6 @@ import type { LimitsConfig, RateBudget } from '../config';
 import { errorBody } from '../http/errors';
 import { createWorkGate } from './work-gate';
 
-/** Error code of every 429 response. */
 const RATE_LIMITED_CODE = 'rate_limited';
 
 /** Result of a take: allowed, or the seconds until the next request fits. */
@@ -15,7 +14,6 @@ export interface TakeResult {
   retryAfterSeconds: number;
 }
 
-/** One token bucket for each key, kept in memory only. */
 export interface RateLimiter {
   /** Uses `cost` tokens (default 1). Not allowed when the bucket holds fewer. */
   take(key: string, cost?: number): TakeResult;
@@ -210,7 +208,6 @@ export function tooManyRequests(c: Context, retryAfterSeconds: number): Response
   return c.json(errorBody(RATE_LIMITED_CODE, 'Too many requests. Try again later.'), 429);
 }
 
-/** Options of `createRateLimits`. */
 export interface RateLimitsOptions {
   limits: LimitsConfig['rate'];
   /** Reverse proxy hops in front of the API. 0 reads the socket address. */
@@ -234,7 +231,6 @@ export type CreateOutcome =
 
 /** A hold on the group creation budgets, made before the work and settled after it. */
 interface CreateReservation {
-  /** Settles the hold. Call once. */
   settle(outcome: CreateOutcome): void;
 }
 

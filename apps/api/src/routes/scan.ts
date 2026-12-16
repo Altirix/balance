@@ -35,24 +35,17 @@ import {
 } from '../security/rate-limit';
 import { createUploadSlots } from '../security/upload-slots';
 
-/** Path of the scan job collection of one group, under the API prefix. */
 export const SCAN_PATH = '/groups/:id/scan';
 
-/** Path of one scan job. */
 const SCAN_JOB_PATH = '/groups/:id/scan/:jobId';
 
-/** Path of the public capability read. */
 const SCAN_STATUS_PATH = '/scan/status';
 
-/** Options of `scanRoutes`. */
 export interface ScanRoutesOptions {
-  /** Proxy hops in front of the API, for the client IP key. */
   trustedProxyHops: number;
-  /** The `scan` section of the limits. */
   limits: LimitsConfig['scan'];
   /** Cap of keys in the per IP limiter (`rate.maxTrackedKeys`). */
   maxTrackedKeys: number;
-  /** Clock in milliseconds. For tests. */
   now?: () => number;
 }
 

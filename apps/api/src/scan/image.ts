@@ -9,7 +9,6 @@ import { inspectImage, mimeOf, sniffImage } from '../attachments/image';
  * end is refused, like an attachment: the web app strips them before it uploads.
  */
 
-/** Result of `inspectScanImage`. */
 export interface ScanImageReport {
   mime: ScanImageMime;
   /** Declared size in pixels. 0 when the file has none that can be read. */
@@ -66,7 +65,6 @@ function chunkName(bytes: Uint8Array, at: number): string {
   return name;
 }
 
-/** What a walk over the PNG chunks found so far. */
 interface PngWalk {
   metadata: string[];
   malformed: boolean;

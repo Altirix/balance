@@ -8,10 +8,8 @@ import type { ScanProvider } from './provider';
  */
 const PROVIDERS: readonly ScanProvider[] = [anthropicProvider];
 
-/** The providers by id. */
 export const SCAN_PROVIDER_REGISTRY: ReadonlyMap<string, ScanProvider> = new Map(
   PROVIDERS.map((p) => [p.id, p]),
 );
 
-/** The values `SCAN_PROVIDER` takes. */
 export const SCAN_PROVIDERS: readonly string[] = [...SCAN_PROVIDER_REGISTRY.keys()];

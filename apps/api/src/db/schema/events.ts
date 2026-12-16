@@ -65,7 +65,5 @@ export const events = pgTable(
   ],
 );
 
-/** Row read from `events`. */
 export type EventRow = typeof events.$inferSelect;
-/** Row written to `events`. */
 export type NewEventRow = typeof events.$inferInsert;

@@ -60,7 +60,6 @@ export class RefusedCommits {
     this.entries.set(key, { headSeq, code: verdict.code, reason: verdict.reason });
   }
 
-  /** Number of keys held now. Never above the cap. */
   size(): number {
     return this.entries.size;
   }

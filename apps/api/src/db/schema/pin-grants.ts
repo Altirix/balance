@@ -31,5 +31,4 @@ export const pinGrants = pgTable(
   ],
 );
 
-/** Row read from `pin_grants`. */
 export type PinGrantRow = typeof pinGrants.$inferSelect;

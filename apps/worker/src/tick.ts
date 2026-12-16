@@ -54,9 +54,7 @@ interface BillFailure {
 
 /** What one tick did. Counts and failures, for the log, the health signal, and tests. */
 export interface TickReport {
-  /** Due bills the tick looked at. */
   bills: number;
-  /** Runs posted as new events. */
   posted: number;
   /** Due runs found already posted (event stored, or the bill and date have an expense). */
   skipped: number;
@@ -72,16 +70,13 @@ export interface TickReport {
   stopped: boolean;
 }
 
-/** Dependencies of a tick. */
 export interface TickDeps {
   db: Database;
   /** Projected group state, the same loader type as the API push path. */
   loader: GroupStateLoader;
   /** Group quota (D25). Posts that would pass it are refused like a client push. */
   quota?: GroupQuota;
-  /** Instance caps (F5). */
   instance?: InstanceGuard;
-  /** Due bills read by one query. */
   batchSize: number;
   log: Log;
   /** Checked between bills: true ends the tick early (graceful shutdown). */
@@ -93,14 +88,12 @@ export interface TickDeps {
   afterAppend?: (bill: DueBill) => void | Promise<void>;
 }
 
-/** One row of the due query. */
 interface DueBill {
   groupId: string;
   billId: string;
   nextDue: string;
 }
 
-/** One run ready to post. */
 interface Run {
   date: string;
   event: ClientEvent;

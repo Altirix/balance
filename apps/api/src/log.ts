@@ -6,7 +6,6 @@ import { LOG_LEVELS, type LogLevel } from './config';
  */
 export type Log = (at: LogLevel, message: string) => void;
 
-/** JSON line logger with a minimum level. */
 export function makeLog(level: LogLevel, write: (line: string) => void = console.log): Log {
   const min = LOG_LEVELS.indexOf(level);
   return (at, message) => {
@@ -16,5 +15,4 @@ export function makeLog(level: LogLevel, write: (line: string) => void = console
   };
 }
 
-/** A logger that drops everything. */
 export const silentLog: Log = () => undefined;

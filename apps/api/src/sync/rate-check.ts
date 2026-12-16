@@ -99,7 +99,6 @@ export class RateQuoteDirectory {
   }
 }
 
-/** Options of a `ServerRateCheck`. */
 export interface RateCheckOptions {
   /** Most window reads for one push (`sync.maxRateLookupsPerPush`). */
   maxLookups: number;

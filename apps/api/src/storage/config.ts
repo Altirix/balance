@@ -3,7 +3,6 @@ import { createMemoryStorage } from './memory';
 import { createS3Storage, type S3Storage } from './s3';
 import type { ObjectStorage } from './types';
 
-/** Drivers of the object storage port. */
 const STORAGE_DRIVERS = ['s3', 'filesystem', 'memory'] as const;
 
 /** Default bucket and region. MinIO ignores the region but SigV4 needs one value. */

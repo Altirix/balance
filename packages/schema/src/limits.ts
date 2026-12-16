@@ -238,9 +238,6 @@ export const MAX_IMPORT_BATCH_EVENTS = MAX_IMPORT_ROWS + MAX_MEMBERS_PER_GROUP;
  */
 export const DEFAULT_MAX_OPEN_BATCHES_PER_GROUP = 2;
 
-/** Largest allowed `quota.maxOpenBatchesPerGroup`. A guard against a typing mistake. */
-export const MAX_OPEN_BATCHES_PER_GROUP = 20;
-
 /**
  * Default of `quota.openBatchMaxAgeDays` (M4 security review, T3): an open import batch whose
  * newest event is older than this many days no longer counts toward
@@ -308,15 +305,6 @@ export const RATE_FINAL_SEARCH_DAYS = 14;
 export const RATE_QUOTES_REFRESH_SECONDS = 600;
 
 /**
- * Default of `quota.maxInstanceAttachmentBytes` (M3 security review, S2): most attachment file
- * bytes on the whole instance, 10 GiB. It is a cap of its own, apart from
- * `quota.maxInstanceStorageBytes` (event bytes). A full file store then refuses only new uploads
- * (413 `instance_full`), and every push of events still works. Set the two caps below the disk
- * size together.
- */
-export const DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES = 10_737_418_240;
-
-/**
  * Most photos (`attachment.added` events that are not removed) that one expense or settlement may
  * hold. The server refuses an `attachment.added` over it with the push code `ATTACHMENT_LIMIT`.
  * The web app stops its picker at the same number, but still holds its own copy of the value
@@ -332,40 +320,6 @@ export const MAX_ATTACHMENTS_PER_OWNER = 5;
  * provider error or a redenomination that an operator must look at.
  */
 export const DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR = 1.5;
-
-/** Smallest (exclusive) and largest `rateFetch.maxDailyMoveFactor`. The largest turns the band off. */
-export const MIN_RATE_MAX_DAILY_MOVE_FACTOR = 1;
-export const MAX_RATE_MAX_DAILY_MOVE_FACTOR = 1_000_000;
-
-/**
- * Default of `upload.maxInFlight` in config/limits.json (M3 security review, S1): attachment
- * bodies that one API process reads and holds at once. Each holds up to `MAX_ATTACHMENT_BYTES`,
- * so the default caps upload memory at about 16 MiB. Over it the upload gets 429 before any body
- * byte is read.
- */
-export const DEFAULT_UPLOAD_MAX_IN_FLIGHT = 8;
-
-/**
- * Default of `upload.maxInFlightPerIp` (S1): attachment bodies that one client IP key (an IPv4
- * address or an IPv6 /64) may have in flight at once. The web client uploads one file at a time.
- */
-export const DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP = 2;
-
-/**
- * Default of `upload.bodyDeadlineSeconds` (S1): most seconds to receive one attachment body after
- * its slot was given. A slower body is cancelled and gets 408. Below the 30 second request
- * timeout of the server, so the API answers first.
- */
-export const DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS = 20;
-
-/** Largest allowed `upload.bodyDeadlineSeconds`. A chosen guard against a typing mistake. */
-export const MAX_UPLOAD_BODY_DEADLINE_SECONDS = 300;
-
-/** Default of `upload.busyRetrySeconds` (S1): `Retry-After` of a 429 for a full upload slot. */
-export const DEFAULT_UPLOAD_BUSY_RETRY_SECONDS = 3;
-
-/** Largest allowed `upload.busyRetrySeconds`. */
-export const MAX_UPLOAD_BUSY_RETRY_SECONDS = 3_600;
 
 /**
  * Months with no accepted member event after which the worker deletes a group (decision O3: 24
@@ -393,15 +347,6 @@ export const DEFAULT_RETENTION_MAX_DELETES_PER_TICK = 20;
 
 /** Largest `retention.maxDeletesPerTick`. */
 export const MAX_RETENTION_MAX_DELETES_PER_TICK = 1000;
-
-/**
- * Default of `retention.maxClockSkewSeconds`: when the database clock and the worker clock differ
- * by more than this, the retention job does nothing in that tick (a clock error).
- */
-export const DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS = 300;
-
-/** Largest `retention.maxClockSkewSeconds`. */
-export const MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS = 86_400;
 
 /**
  * Default of `retention.maxDueSharePercent` (M4 security review, T8): when more than this
@@ -435,16 +380,6 @@ export const MIN_DEMO_RESET_HOURS = 1;
  * could look idle.
  */
 export const MAX_DEMO_RESET_HOURS = 168;
-
-/**
- * Default of `demo.maxEventsPerGroup`: the event quota of a demo group. The demo is public and
- * writable by anyone, so its quota is far below `quota.maxEventsPerGroup`. A full demo refuses
- * pushes with 413 `quota_exceeded` until the next reset. It never touches another group.
- */
-export const DEFAULT_DEMO_MAX_EVENTS_PER_GROUP = 5_000;
-
-/** Default of `demo.maxGroupStorageBytes`: the counted event bytes of a demo group, 5 MiB. */
-export const DEFAULT_DEMO_MAX_GROUP_STORAGE_BYTES = 5 * 1024 * 1024;
 
 /**
  * Largest JSON export file that the client reads for a re-import (F13): 64 MiB. A group at
@@ -515,38 +450,8 @@ export const SCAN_MAX_RESPONSE_BYTES = 262_144;
 /** Largest allowed `scan.maxImageBytes`: below the 3 MB body limit of the Caddyfile. */
 export const MAX_SCAN_IMAGE_BYTES = 3_000_000;
 
-/** Largest allowed `scan.maxImageSide`. */
-export const MAX_SCAN_IMAGE_SIDE = 16_384;
-
-/** Largest allowed `scan.maxImagePixels` (50 megapixels). */
-export const MAX_SCAN_IMAGE_PIXELS = 50_000_000;
-
-/** Defaults of the `scan` section of config/limits.json. */
-export const DEFAULT_SCAN_PER_GROUP_PER_DAY = 20;
-export const DEFAULT_SCAN_PER_IP_MAX = 20;
-export const DEFAULT_SCAN_PER_IP_WINDOW_SECONDS = 3_600;
 /** Same as `MAX_ATTACHMENT_BYTES`: the web app resizes a photo to this size before it uploads. */
 export const DEFAULT_SCAN_MAX_IMAGE_BYTES = 2_097_152;
-export const DEFAULT_SCAN_MAX_IMAGE_SIDE = 4_096;
-export const DEFAULT_SCAN_MAX_IMAGE_PIXELS = 8_000_000;
-export const DEFAULT_SCAN_MAX_IN_FLIGHT = 4;
-export const DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP = 1;
-export const DEFAULT_SCAN_BODY_DEADLINE_SECONDS = 20;
-export const DEFAULT_SCAN_BUSY_RETRY_SECONDS = 5;
-export const DEFAULT_SCAN_QUEUE_RETRY_SECONDS = 15;
-export const DEFAULT_SCAN_JOB_TTL_SECONDS = 600;
-export const DEFAULT_SCAN_MAX_RETAINED_JOBS = 200;
-/** Jobs that wait or run for each client IP key, and for each group (M5 review, U2). */
-export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP = 1;
-export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP = 2;
-
-/** Largest allowed values of the `scan` section, against a typing mistake. */
-export const MAX_SCAN_PER_GROUP_PER_DAY = 10_000;
-export const MAX_SCAN_RETRY_SECONDS = 3_600;
-export const MIN_SCAN_JOB_TTL_SECONDS = 30;
-export const MAX_SCAN_JOB_TTL_SECONDS = 3_600;
-export const MAX_SCAN_RETAINED_JOBS = 10_000;
-export const MAX_SCAN_ACTIVE_JOBS = 100;
 
 /**
  * Most photos of one receipt in one server scan job. The same number as the on-device stitch
@@ -570,18 +475,6 @@ export const SCAN_MULTIPART_OVERHEAD_BYTES = 65_536;
  * API at start when that provider is on.
  */
 export const SCAN_HOSTED_MAX_IMAGE_SIDE = 8_000;
-
-/** Default of `scan.maxTotalImageBytes`. */
-export const DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES = 12_000_000;
-
-/**
- * Photos sent to the scan provider for each client IP key and for each group in one window
- * (`scan.apiImagesPerIp`, `scan.apiImagesPerGroup`). The provider bills each photo. A job takes
- * one token for each of its photos.
- */
-export const DEFAULT_SCAN_API_IMAGES_PER_IP_MAX = 60;
-export const DEFAULT_SCAN_API_IMAGES_PER_GROUP_MAX = 120;
-export const DEFAULT_SCAN_API_IMAGES_WINDOW_SECONDS = 3_600;
 
 /*
  * Receipt text parser (on-device scan, D33). The OCR text of a photo is untrusted: it can be the

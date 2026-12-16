@@ -65,7 +65,6 @@ type ScanResponseFormat = (typeof SCAN_RESPONSE_FORMATS)[number];
 export interface ScanSharedSettings {
   /** Most milliseconds for one job, from the start of the run to the full answer. */
   timeoutMs: number;
-  /** Jobs that run at once. */
   concurrency: number;
   /** Jobs that may wait for a free place. A new scan over it gets 503 `scan_busy`. */
   queueLength: number;
@@ -78,7 +77,6 @@ export interface ScanSharedSettings {
  * own fields (such as a key: never log it).
  */
 export interface ScanConfig extends ScanSharedSettings {
-  /** The id of the provider (`SCAN_PROVIDER`). */
   provider: string;
   /** The model or service name, for the start log. Never a key. */
   model: string;
@@ -88,7 +86,6 @@ export interface ScanConfig extends ScanSharedSettings {
 
 /** A started provider: it reads the photos of one receipt into a draft. */
 export interface ScanReader {
-  /** Most photos of one job. */
   readonly maxPhotos: number;
   /**
    * Reads the photos of one receipt, in order from the top. Throws `ScanRuntimeError` for a
@@ -128,7 +125,6 @@ export interface ScanProvider {
  * failure, and rethrows an abort of `signal` as it is.
  */
 export interface ScanRuntime {
-  /** Most photos that one call takes. */
   readonly maxPhotos: number;
   infer(images: readonly ScanImage[], signal: AbortSignal): Promise<string>;
 }

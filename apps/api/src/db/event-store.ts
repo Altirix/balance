@@ -170,7 +170,6 @@ export type CreateGroupOptions = AppendBase;
 /** Outcome of an append that stored every new event. */
 export interface AppendOutcome {
   results: AppendResult[];
-  /** Group head seq after the append. */
   headSeq: number;
   /** Projected state after the append, for the loader cache once the transaction commits. */
   loaded: LoadedGroupState;
@@ -192,7 +191,6 @@ export interface ReadEventsPage {
   headSeq: number;
 }
 
-/** Thrown when the group row does not exist. */
 export class GroupNotFoundError extends Error {
   constructor() {
     super('Group not found');

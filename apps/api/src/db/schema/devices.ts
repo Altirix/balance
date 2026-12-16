@@ -23,5 +23,4 @@ export const devices = pgTable(
   ],
 );
 
-/** Row read from `devices`. */
 export type DeviceRow = typeof devices.$inferSelect;

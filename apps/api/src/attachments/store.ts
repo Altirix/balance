@@ -160,21 +160,16 @@ export async function findAttachment(
   return row ?? null;
 }
 
-/** Settings of `collectOrphanAttachments`. */
 export interface CollectOptions {
   /** A file younger than this many seconds is never an orphan: its event may still be queued. */
   graceSeconds: number;
   /** Most files handled in one call. Call again while `deleted` equals this. */
   batchSize: number;
-  /** Clock, for tests. */
   now?: Date;
 }
 
-/** What `collectOrphanAttachments` did. */
 export interface CollectResult {
-  /** Orphans found in this call. */
   checked: number;
-  /** Ledger rows deleted. */
   deleted: number;
   /** Rows deleted whose object could not be deleted. The object stays until the group is deleted. */
   failed: number;
