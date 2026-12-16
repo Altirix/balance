@@ -831,12 +831,14 @@ Images are pinned by digest. This is the state:
 |---|---|---|---|
 | `node:22-alpine` | `deploy/Dockerfile` (`NODE_IMAGE`) | tag and digest | `sha256:4e5e4d77...` read on 2026-12-05 |
 | `caddy:2-alpine` | `deploy/Dockerfile` (`CADDY_IMAGE`) | tag and digest | `sha256:003a9780...` read on 2026-12-05 |
+| `golang:1.27-alpine` | `deploy/Dockerfile` (`GO_IMAGE`), builds Caddy `CADDY_VERSION` from `deploy/caddy/main.go` with `CADDY_UPGRADES` | tag and digest | `sha256:5f450166...` read on 2026-12-16 |
 | `postgres:19-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:cac45fb4...` read on 2026-12-13 |
 | `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`, `minio-init`) | exact release tag only | Open. Could not be read. |
 | GitHub Actions | `.github/workflows/ci.yml` | tag only (`actions/checkout@v7` and others) | Open. Not yet pinned to commit SHAs. |
 
 Notes:
 
+- The web image runs a Caddy built from source, not the binary of `caddy:2-alpine`: the release image scan refuses that binary when Caddy's Go or dependencies lag behind security fixes. When you move `CADDY_IMAGE`, set `CADDY_VERSION` to its `caddy version`, and drop each entry of `CADDY_UPGRADES` that Caddy's own `go.mod` already requires.
 - The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
 - The tags `22-alpine`, `2-alpine`, `19-alpine` move to new minor versions. The digest does not. Docker uses the digest.
 - The MinIO tag and the registry `quay.io` have not been checked against the registry. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.

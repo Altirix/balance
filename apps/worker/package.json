@@ -15,10 +15,10 @@
     "@balance/api": "workspace:*",
     "@balance/core": "workspace:*",
     "@balance/schema": "workspace:*",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.3",
-    "tsx": "^4.23.15"
+    "@electric-sql/pglite": "^0.6.3"
   }
 }
