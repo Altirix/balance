@@ -6,9 +6,8 @@ interface FieldRowProps extends InputHTMLAttributes<HTMLInputElement> {
   /** A unit after the value, such as a currency code or "%". */
   unit?: string;
   /**
-   * What is wrong, inside the row (Shared parts, 16 Dec): the label turns red and the error sits on
-   * its own line under the value, wrapping when long. An empty field shows its ask as the
-   * placeholder instead, in red.
+   * What is wrong, inside the row (Shared parts, 16 Dec): only the input turns red; an empty field shows
+   * it as its placeholder, in red; a typed value gets it on a line under the value.
    */
   error?: string | null;
 }
@@ -18,17 +17,9 @@ interface FieldRowProps extends InputHTMLAttributes<HTMLInputElement> {
  * optional unit after it, and its error inside the row.
  */
 export function FieldRow({ id, label, unit, error, ...input }: FieldRowProps) {
-  const invalid = error !== undefined && error !== null && error !== '';
-  const empty = input.value === undefined || input.value === '';
-  const errorId = `${id}-error`;
+  const empty = !input.value;
   return (
-    <li
-      className={
-        invalid
-          ? 'split-line details-card__row details-card__row--error'
-          : 'split-line details-card__row'
-      }
-    >
+    <li className={`split-line details-card__row${error ? ' details-card__row--error' : ''}`}>
       <label className="split-line__name" htmlFor={id}>
         {label}
       </label>
@@ -36,25 +27,18 @@ export function FieldRow({ id, label, unit, error, ...input }: FieldRowProps) {
         <input
           id={id}
           className="details-card__input"
-          aria-invalid={invalid ? true : undefined}
-          aria-describedby={invalid ? errorId : undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           {...input}
-          placeholder={invalid && empty ? error : input.placeholder}
+          placeholder={error && empty ? error : input.placeholder}
         />
-        {unit === undefined ? null : (
-          <span className="details-card__unit" aria-hidden="true">
-            {unit}
-          </span>
-        )}
+        {unit && <span className="details-card__unit">{unit}</span>}
       </span>
-      {invalid ? (
-        <span
-          id={errorId}
-          className={empty ? 'details-card__error sr-only' : 'details-card__error'}
-        >
+      {error && (
+        <span id={`${id}-error`} className={`details-card__error${empty ? ' sr-only' : ''}`}>
           {error}
         </span>
-      ) : null}
+      )}
     </li>
   );
 }

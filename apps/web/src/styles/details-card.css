@@ -136,7 +136,7 @@
   row-gap: 2px;
 }
 
-.details-card__row--error > .split-line__name,
+.details-card__row--error .details-card__input,
 .details-card__row--error .details-card__input::placeholder {
   color: var(--color-error);
 }

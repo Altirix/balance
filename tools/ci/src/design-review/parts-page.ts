@@ -58,7 +58,7 @@ export function loadPartsManifest(config: PartsConfig): PartsManifest {
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
-const cellText = (text: string) => oneLine(text).replace(/\|/g, '\\|');
+const cellText = (text: string) => oneLine(text).replace(/[\\|]/g, (c) => `\\${c}`);
 
 function docOf(node: ts.Node): string {
   return ts
