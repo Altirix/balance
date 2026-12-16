@@ -272,9 +272,9 @@ function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: strin
         currency={props.currency}
         onAmount={(text) => props.onChange({ ...items, [field]: text })}
       />
-      <Card id={`${uid}-split`} title={c().splitIt}>
+      <Card id={`${uid}-details`} title={t.sheets.item.details}>
         <Rows>
-          <Row label={c().serviceModes.proportional} />
+          <SplitByValue />
         </Rows>
       </Card>
       <DeleteCharge
