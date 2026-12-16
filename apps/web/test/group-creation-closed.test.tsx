@@ -47,7 +47,7 @@ afterEach(() => {
 
 async function fillAndSubmit() {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText(create.groupName), 'Flat 12');
+  await user.type(await screen.findByLabelText(create.groupName), 'Flat 12');
   await user.type(screen.getByLabelText(create.yourName), 'Ana');
   await user.click(screen.getByRole('button', { name: create.submit }));
 }
@@ -73,6 +73,7 @@ describe('group creation closed', () => {
     stub(() => json({ group_creation: 'operator' }));
     renderAt('/');
     expect(await screen.findByText(landing.creationClosed)).toBeVisible();
+    expect(screen.getByText(landing.closedTitle)).toBeVisible();
     expect(screen.queryByRole('link', { name: landing.create })).toBeNull();
     expect(screen.queryByRole('link', { name: en.splitwise.landing.restore })).toBeNull();
   });

@@ -24,11 +24,76 @@
           "name": "Restore from a file"
         },
         {
+          "text": "Scan a receipt, split it by item"
+        },
+        {
+          "text": "Have a group link? Open it in this browser."
+        },
+        {
           "role": "button",
-          "name": "/theme/i",
-          "drift": "The board has a light/dark toggle in the header; the app has none."
+          "name": "Switch theme"
+        }
+      ],
+      "state": "first visit: no group on this device"
+    },
+    {
+      "id": "landing-returning",
+      "route": "/",
+      "state": "returning: groups on this device",
+      "boards": {
+        "light": "LandingReturning",
+        "dark": "LandingReturningDark",
+        "desktop": "LandingDesktopReturning"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Welcome back"
+        },
+        {
+          "text": "/^YOUR GROUPS · \\d+$/"
+        },
+        {
+          "role": "link",
+          "name": "Create group"
+        },
+        {
+          "role": "link",
+          "name": "Restore from a file"
+        },
+        {
+          "role": "button",
+          "name": "Switch theme"
         }
       ]
+    },
+    {
+      "id": "landing-closed",
+      "route": "/",
+      "state": "first visit, only the operator makes groups",
+      "boards": {
+        "light": "LandingClosed",
+        "dark": "LandingClosedDark"
+      }
+    },
+    {
+      "id": "landing-returning-closed",
+      "route": "/",
+      "state": "returning, only the operator makes groups",
+      "boards": {
+        "light": "LandingReturningClosed",
+        "dark": "LandingReturningClosedDark"
+      }
+    },
+    {
+      "id": "landing-returning-noname",
+      "route": "/",
+      "state": "returning, a group without a picked name",
+      "boards": {
+        "light": "LandingReturningNoName",
+        "dark": "LandingReturningNoNameDark"
+      }
     },
     {
       "id": "balances",
@@ -49,26 +114,43 @@
         },
         {
           "role": "button",
-          "name": "Share link"
-        },
-        {
-          "role": "region",
-          "name": "/^Balances in /"
-        },
-        {
-          "role": "navigation",
-          "name": "Main"
+          "name": "Share group link"
         },
         {
           "role": "heading",
-          "name": "/^Hi, /",
-          "drift": "The board greets you by name with your total in large type; the app opens on a 'Balances' title."
+          "level": 1,
+          "name": "/^Hi, /"
         },
         {
-          "text": "/^You pay · \\d+ transfers?$/",
-          "drift": "The board groups your transfers in one 'You pay' card with an 'Others' line; the app lists every suggested transfer."
+          "role": "region",
+          "name": "Your transfers"
+        },
+        {
+          "text": "/^You pay · \\d+ transfers?$/"
+        },
+        {
+          "role": "navigation",
+          "name": "Group"
         }
       ]
+    },
+    {
+      "id": "balances-owed",
+      "route": "/group",
+      "state": "the group owes you",
+      "boards": {
+        "light": "BalancesOwed",
+        "dark": "BalancesOwedDark"
+      }
+    },
+    {
+      "id": "balances-square",
+      "route": "/group",
+      "state": "you are square, others are not",
+      "boards": {
+        "light": "BalancesSquare",
+        "dark": "BalancesSquareDark"
+      }
     },
     {
       "id": "balances-empty",
@@ -130,8 +212,24 @@
           "name": "Paid by"
         },
         {
-          "role": "textbox",
+          "role": "heading",
+          "name": "/^Paid by · 1 person/"
+        },
+        {
+          "role": "group",
+          "name": "Add a payer"
+        },
+        {
+          "role": "button",
           "name": "Date"
+        },
+        {
+          "role": "radiogroup",
+          "name": "Category"
+        },
+        {
+          "role": "button",
+          "name": "More categories"
         },
         {
           "role": "button",
@@ -140,18 +238,349 @@
         {
           "role": "heading",
           "level": 1,
-          "name": "New expense",
-          "drift": "The board titles the sheet 'New expense'; the app says 'Add expense'."
-        },
-        {
-          "role": "radio",
-          "name": "Equal",
-          "drift": "The board shows the split open: Equal, Shares, Exact and one row per person. The app hides it behind Edit."
+          "name": "New expense"
         },
         {
           "role": "button",
-          "name": "Add a person",
-          "drift": "The board lists only the people in the split, with x to remove and 'Add a person' to bring others in."
+          "name": "/^Preset:/"
+        },
+        {
+          "role": "tab",
+          "name": "Equal"
+        },
+        {
+          "role": "list",
+          "name": "People in the split"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-shares",
+      "route": "/group/add",
+      "state": "an amount typed, the Shares tab",
+      "boards": {
+        "light": "AddExpenseShares",
+        "dark": "AddExpenseSharesDark"
+      },
+      "elements": [
+        {
+          "role": "tab",
+          "name": "Shares"
+        },
+        {
+          "role": "button",
+          "name": "/^One share more for/"
+        },
+        {
+          "role": "tab",
+          "name": "Items"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-more",
+      "route": "/group/add",
+      "state": "a preset saved and chosen, the Preset menu open",
+      "boards": {
+        "light": "AddExpenseMore",
+        "dark": "AddExpenseMoreDark"
+      },
+      "elements": [
+        {
+          "role": "group",
+          "name": "Presets"
+        },
+        {
+          "role": "button",
+          "name": "+ Save this split as a preset…"
+        },
+        {
+          "role": "heading",
+          "name": "/^Paid by · 2 people/"
+        },
+        {
+          "role": "group",
+          "name": "Add a payer"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-payers",
+      "route": "/group/add",
+      "state": "a second payer added with the chips: Date on its own row, then the Paid by card",
+      "boards": {
+        "light": "AddExpensePayers"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "/^Paid by · 2 people/"
+        },
+        {
+          "role": "textbox",
+          "name": "/: amount paid$/"
+        },
+        {
+          "role": "group",
+          "name": "Add a payer"
+        },
+        {
+          "text": "/^£38\\.00 of £38\\.00$/"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-rate-own",
+      "route": "/group/add",
+      "state": "another currency with an own rate",
+      "boards": {
+        "light": "AddExpenseRateOwn",
+        "dark": "AddExpenseRateOwnDark"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "My rate: 1 GBP = how many USD"
+        },
+        {
+          "text": "My rate: 1 GBP ="
+        }
+      ]
+    },
+    {
+      "id": "add-expense-date",
+      "route": "/group/add",
+      "state": "the form's Date sheet open",
+      "boards": {
+        "light": "AddExpenseDate",
+        "dark": "AddExpenseDateDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "role": "group",
+          "name": "Quick picks"
+        },
+        {
+          "role": "button",
+          "name": "Yesterday"
+        },
+        {
+          "role": "button",
+          "name": "/^Use /"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items",
+      "route": "/group/add",
+      "state": "an amount typed, the Items tab with no items yet",
+      "boards": {
+        "light": "AddExpenseItemsNew"
+      },
+      "elements": [
+        {
+          "role": "tab",
+          "name": "Items"
+        },
+        {
+          "role": "button",
+          "name": "Add item"
+        },
+        {
+          "role": "link",
+          "name": "Scan the receipt"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items-typing",
+      "route": "/group/add",
+      "state": "Add item on the Items tab: Assign items over the form, two items typed in",
+      "boards": {
+        "light": "ScanManual"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Assign items"
+        },
+        {
+          "role": "group",
+          "name": "Choosing items for"
+        },
+        {
+          "role": "textbox",
+          "name": "Item name"
+        },
+        {
+          "role": "button",
+          "name": "Done"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items-edit",
+      "route": "/group/add",
+      "state": "Assign items: three items, tax and tip, the amount gone over; Vinho verde opened to change",
+      "boards": {
+        "light": "ScanManualEdit"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Item name"
+        },
+        {
+          "role": "button",
+          "name": "Remove Vinho verde"
+        },
+        {
+          "role": "button",
+          "name": "Add item"
+        },
+        {
+          "role": "button",
+          "name": "+ Tax, tip or charge"
+        },
+        {
+          "text": "Editing. Tap the name or price of any item to change it; tap the rest of the row to give it to someone."
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items-tax",
+      "route": "/group/add",
+      "state": "Assign items: the tax line opened, Some items, Vinho verde ticked",
+      "boards": {
+        "light": "ScanManualTax"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Tax rate"
+        },
+        {
+          "role": "textbox",
+          "name": "Tax amount"
+        },
+        {
+          "role": "group",
+          "name": "Applies to"
+        },
+        {
+          "role": "checkbox",
+          "name": "Vinho verde"
+        },
+        {
+          "text": "Type a rate or an amount; the other fills in. Shared by the value of the ticked items."
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items-extras",
+      "route": "/group/add",
+      "state": "Assign items: the menu of + Tax, tip or charge, the tip already added",
+      "boards": {
+        "light": "ScanManualExtras"
+      },
+      "elements": [
+        {
+          "role": "group",
+          "name": "Add to the receipt"
+        },
+        {
+          "role": "button",
+          "name": "Tax"
+        },
+        {
+          "role": "button",
+          "name": "Service charge"
+        },
+        {
+          "role": "button",
+          "name": "Discount"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-items-charges",
+      "route": "/group/add",
+      "state": "Assign items: service charge opened, split equally; discount and tip",
+      "boards": {
+        "light": "ScanManualCharges"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Service charge rate"
+        },
+        {
+          "role": "textbox",
+          "name": "Service charge amount"
+        },
+        {
+          "role": "group",
+          "name": "Split it"
+        },
+        {
+          "text": "taken off like the items, by item value"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-add-member",
+      "route": "/group/add",
+      "state": "one person taken out, Add a member open",
+      "boards": {
+        "light": "AddExpenseAddPerson"
+      },
+      "elements": [
+        {
+          "role": "group",
+          "name": "Add a member"
+        },
+        {
+          "role": "button",
+          "name": "/^Add .* to the split$/"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-category",
+      "route": "/group/add",
+      "state": "More… on the category chips: the category sheet",
+      "boards": {
+        "light": "CategoryPicker",
+        "dark": "CategoryPickerDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Category"
+        },
+        {
+          "role": "searchbox",
+          "name": "Search categories"
+        },
+        {
+          "role": "group",
+          "name": "Suggested"
+        },
+        {
+          "role": "listbox",
+          "name": "Category: choose one"
+        },
+        {
+          "role": "group",
+          "name": "Utilities"
+        },
+        {
+          "role": "button",
+          "name": "New category"
         }
       ]
     },
@@ -159,10 +588,110 @@
       "id": "edit-expense",
       "route": "/expenses/:expenseId/edit",
       "boards": {
-        "light": "AddExpense",
-        "dark": "AddExpenseDark"
+        "light": "EditExpense",
+        "dark": "EditExpenseDark"
       },
-      "note": "The same form as Add expense."
+      "note": "The Add expense form with a trash button in the header and Save changes.",
+      "elements": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Edit expense"
+        },
+        {
+          "role": "button",
+          "name": "Delete expense"
+        },
+        {
+          "role": "button",
+          "name": "Save changes"
+        }
+      ]
+    },
+    {
+      "id": "edit-expense-fix-errors",
+      "route": "/expenses/:expenseId/edit",
+      "state": "Save changes with an empty description",
+      "boards": {
+        "light": "EditExpenseFixErrors",
+        "dark": "EditExpenseFixErrorsDark"
+      },
+      "elements": [
+        {
+          "text": "Fix the marked fields, then save again."
+        },
+        {
+          "role": "button",
+          "name": "Save changes"
+        }
+      ]
+    },
+    {
+      "id": "expense-detail-delete",
+      "route": "/expenses/:expenseId",
+      "state": "Delete at the foot: the delete sheet over the detail",
+      "boards": {
+        "light": "ExpenseDetailDelete",
+        "dark": "ExpenseDetailDeleteDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Delete this expense?"
+        },
+        {
+          "role": "button",
+          "name": "Yes, delete it"
+        }
+      ]
+    },
+    {
+      "id": "add-expense-payer-invalid",
+      "route": "/group/add",
+      "state": "two payers, one amount that is not a number",
+      "boards": {
+        "light": "AddExpensePayerInvalid",
+        "dark": "AddExpensePayerInvalidDark"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Ana: amount paid"
+        },
+        {
+          "text": "Enter an amount, for example 12.50."
+        },
+        {
+          "role": "button",
+          "name": "Remove Ben as payer"
+        }
+      ]
+    },
+    {
+      "id": "edit-expense-delete",
+      "route": "/expenses/:expenseId/edit",
+      "state": "the trash in the header: the delete sheet over the form",
+      "boards": {
+        "light": "EditExpenseDelete",
+        "dark": "EditExpenseDeleteDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Delete this expense?"
+        },
+        {
+          "role": "button",
+          "name": "Close, keep the expense"
+        },
+        {
+          "role": "button",
+          "name": "Yes, delete it"
+        },
+        {
+          "text": "/You can undo this from Activity\\.$/"
+        }
+      ]
     },
     {
       "id": "settle-up",
@@ -190,9 +719,137 @@
           "name": "Mark as paid"
         },
         {
-          "role": "table",
-          "name": "After this payment",
-          "drift": "The board shows old and new balances in a table with the old value struck through; the app shows plain lines."
+          "role": "button",
+          "name": "/^Choose a payment, now 1 of /"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-partial",
+      "route": "/group/settle",
+      "state": "less than the transfer typed: a part payment",
+      "boards": {
+        "light": "SettleUpPartial"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "pay it all"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-over",
+      "route": "/group/settle",
+      "state": "more than owed typed: the amber line",
+      "boards": {
+        "light": "SettleUpOver",
+        "dark": "SettleUpOverDark"
+      },
+      "elements": [
+        {
+          "text": "/ This is .* more\\.$/"
+        },
+        {
+          "role": "button",
+          "name": "Mark as paid"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-over-confirm",
+      "route": "/group/settle",
+      "state": "Mark as paid on more than owed: the sheet",
+      "boards": {
+        "light": "SettleUpOverConfirm",
+        "dark": "SettleUpOverConfirmDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Pay more than owed?"
+        },
+        {
+          "role": "button",
+          "name": "/^Yes, record /"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-currency",
+      "route": "/group/settle",
+      "state": "paid in another currency: the rate card",
+      "boards": {
+        "light": "SettleUpCurrency",
+        "dark": "SettleUpCurrencyDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^Currency: /"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-photo",
+      "route": "/group/settle",
+      "state": "a photo picked for the payment",
+      "boards": {
+        "light": "SettleUpPhoto",
+        "dark": "SettleUpPhotoDark"
+      },
+      "elements": [
+        {
+          "text": "Photo added"
+        },
+        {
+          "role": "button",
+          "name": "Remove photo 1"
+        }
+      ]
+    },
+    {
+      "id": "settle-up-no-amount",
+      "route": "/group/settle",
+      "state": "0.00 typed: Mark as paid is off",
+      "boards": {
+        "light": "SettleUpNoAmount",
+        "dark": "SettleUpNoAmountDark"
+      },
+      "elements": [
+        {
+          "text": "Enter an amount above 0."
+        },
+        {
+          "text": "Enter an amount to see the balances after it."
+        }
+      ]
+    },
+    {
+      "id": "settle-up-pick",
+      "route": "/group/settle",
+      "state": "1 of N tapped: Choose a payment",
+      "boards": {
+        "light": "SettleUpPick",
+        "dark": "SettleUpPickDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Choose a payment"
+        },
+        {
+          "role": "radiogroup",
+          "name": "Suggested · fewest transfers"
+        },
+        {
+          "role": "button",
+          "name": "/^Add a photo/"
+        },
+        {
+          "role": "button",
+          "name": "Use this payment"
         }
       ]
     },
@@ -200,8 +857,7 @@
       "id": "member",
       "route": "/group/member/:memberId",
       "boards": {
-        "light": "Person",
-        "dark": "PersonDark"
+        "light": "PersonSeveral"
       },
       "elements": [
         {
@@ -210,13 +866,22 @@
         },
         {
           "role": "region",
-          "name": "In the fewest transfers"
+          "name": "/^Transfers with /"
+        },
+        {
+          "role": "link",
+          "name": "/^Pay /"
+        },
+        {
+          "role": "link",
+          "name": "/· not yours to pay$/"
         },
         {
           "role": "region",
           "name": "/^Shared with /"
         }
-      ]
+      ],
+      "state": "two transfers with the member, one of them yours"
     },
     {
       "id": "assign-items",
@@ -258,13 +923,12 @@
         },
         {
           "role": "heading",
-          "level": 3,
+          "level": 2,
           "name": "/^(Today|Yesterday|[A-Z][a-z]{2} \\d{1,2} [A-Z][a-z]{2})/"
         },
         {
           "role": "button",
-          "name": "Filters",
-          "drift": "The board has a Filters button inside the search field."
+          "name": "Filters"
         }
       ]
     },
@@ -281,9 +945,294 @@
           "name": "Search expenses"
         },
         {
+          "role": "group",
+          "name": "Filter expenses"
+        },
+        {
           "role": "button",
-          "name": "Mine",
-          "drift": "The board opens Mine, Category, Paid by and Date chips when search has focus; the app shows chips only past 30 expenses."
+          "name": "Mine"
+        },
+        {
+          "role": "button",
+          "name": "Category"
+        },
+        {
+          "role": "button",
+          "name": "Paid by"
+        }
+      ]
+    },
+    {
+      "id": "expenses-search-filtered",
+      "route": "/expenses",
+      "state": "operators typed, shown as chips",
+      "boards": {
+        "light": "ExpensesSearchFiltered"
+      },
+      "elements": [
+        {
+          "role": "group",
+          "name": "Active filters"
+        },
+        {
+          "role": "button",
+          "name": "Remove filter Paid by me"
+        },
+        {
+          "role": "button",
+          "name": "+ Filter"
+        }
+      ]
+    },
+    {
+      "id": "expenses-filter-category",
+      "route": "/expenses",
+      "state": "the Category sheet, a category ticked",
+      "boards": {
+        "light": "ExpensesFilterCategory",
+        "dark": "ExpensesFilterCategoryDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Category"
+        },
+        {
+          "role": "searchbox",
+          "name": "Search categories"
+        },
+        {
+          "role": "checkbox",
+          "name": "/^Food/"
+        },
+        {
+          "role": "button",
+          "name": "Clear"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker",
+      "route": "/expenses",
+      "state": "the Date sheet, a range picked",
+      "boards": {
+        "light": "ExpensesDatePicker",
+        "dark": "ExpensesDatePickerDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "role": "group",
+          "name": "Pick"
+        },
+        {
+          "role": "button",
+          "name": "This month"
+        },
+        {
+          "role": "button",
+          "name": "Previous month"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker-day",
+      "route": "/expenses",
+      "state": "the Date sheet in Day mode, today picked",
+      "boards": {
+        "light": "ExpensesDatePickerDay",
+        "dark": "ExpensesDatePickerDayDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "role": "button",
+          "name": "Yesterday"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker-after",
+      "route": "/expenses",
+      "state": "the Date sheet in After mode, the days after shaded",
+      "boards": {
+        "light": "ExpensesDatePickerAfter",
+        "dark": "ExpensesDatePickerAfterDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "text": "/^After /"
+        },
+        {
+          "text": "/^after:/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker-half",
+      "route": "/expenses",
+      "state": "the Date sheet, only the first day of a range tapped",
+      "boards": {
+        "light": "ExpensesDatePickerHalf",
+        "dark": "ExpensesDatePickerHalfDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "text": "/ – tap the last day$/"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker-months",
+      "route": "/expenses",
+      "state": "the Date sheet, a range that starts in the month before",
+      "boards": {
+        "light": "ExpensesDatePickerMonths",
+        "dark": "ExpensesDatePickerMonthsDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "text": "/^← starts /"
+        }
+      ]
+    },
+    {
+      "id": "expenses-date-picker-none",
+      "route": "/expenses",
+      "state": "the Date sheet, a range with no expenses",
+      "boards": {
+        "light": "ExpensesDatePickerNone",
+        "dark": "ExpensesDatePickerNoneDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Date"
+        },
+        {
+          "text": "No expenses"
+        },
+        {
+          "role": "button",
+          "name": "No expenses on these days"
+        }
+      ]
+    },
+    {
+      "id": "expenses-filter-paid-by",
+      "route": "/expenses",
+      "state": "the Paid by sheet, me and one other ticked",
+      "boards": {
+        "light": "ExpensesFilterPaidBy",
+        "dark": "ExpensesFilterPaidByDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Paid by"
+        },
+        {
+          "role": "checkbox",
+          "name": "/^Me \\(/"
+        },
+        {
+          "role": "button",
+          "name": "Clear"
+        },
+        {
+          "role": "button",
+          "name": "/^Show \\d+ expenses?$/"
+        }
+      ]
+    },
+    {
+      "id": "expenses-search-suggest",
+      "route": "/expenses",
+      "state": "a phrase that looks like a filter",
+      "boards": {
+        "light": "SearchB",
+        "dark": "SearchBDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Use"
+        }
+      ]
+    },
+    {
+      "id": "expenses-search-mistakes",
+      "route": "/expenses",
+      "state": "a name the group lacks and a missing bracket",
+      "boards": {
+        "light": "ExpensesSearchMistakes",
+        "dark": "ExpensesSearchMistakesDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Remove filter No member Bob"
+        },
+        {
+          "role": "button",
+          "name": "Remove filter (taxi OR uber)"
+        },
+        {
+          "role": "button",
+          "name": "Clear the search"
+        }
+      ]
+    },
+    {
+      "id": "expenses-no-results",
+      "route": "/expenses",
+      "state": "plain filters that match nothing",
+      "boards": {
+        "light": "ExpensesNoResults",
+        "dark": "ExpensesNoResultsDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Remove filter Over £200"
+        },
+        {
+          "role": "button",
+          "name": "Clear the search"
         }
       ]
     },
@@ -309,14 +1258,51 @@
           "name": "Expenses"
         },
         {
+          "role": "button",
+          "name": "Payments"
+        },
+        {
+          "role": "button",
+          "name": "Edits"
+        },
+        {
+          "role": "button",
+          "name": "Mine"
+        },
+        {
           "role": "heading",
           "level": 2,
           "name": "Today"
         },
         {
           "role": "button",
-          "name": "Payments",
-          "drift": "The board's filters are All, Expenses, Payments, Mine; the app has All, Expenses, Settlements, Edits."
+          "name": "You added Groceries"
+        }
+      ]
+    },
+    {
+      "id": "activity-undo",
+      "route": "/activity",
+      "state": "an edited expense with its change panel open",
+      "boards": {
+        "light": "ActivityUndo",
+        "dark": "ActivityUndoDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^You edited Groceries$/"
+        },
+        {
+          "text": "/^Amount £48\\.00 → £52\\.00$/"
+        },
+        {
+          "role": "button",
+          "name": "/^Undo this change: You edited Groceries$/"
+        },
+        {
+          "role": "link",
+          "name": "/^Open expense: Groceries$/"
         }
       ]
     },
@@ -334,6 +1320,13 @@
           "name": "Summaries"
         },
         {
+          "text": "/^Spent together$/"
+        },
+        {
+          "role": "button",
+          "name": "This month"
+        },
+        {
           "role": "region",
           "name": "By day"
         },
@@ -342,8 +1335,143 @@
           "name": "By category"
         },
         {
-          "text": "/^Spent together$/i",
-          "drift": "The board leads with the total spent together and ranks categories as bars; the app shows a donut and a table."
+          "role": "region",
+          "name": "By member"
+        }
+      ]
+    },
+    {
+      "id": "summary-year",
+      "route": "/summaries",
+      "state": "This year picked: months as bars",
+      "boards": {
+        "light": "SummaryYear",
+        "dark": "SummaryYearDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "This year"
+        },
+        {
+          "role": "region",
+          "name": "By month"
+        },
+        {
+          "role": "region",
+          "name": "By category"
+        }
+      ]
+    },
+    {
+      "id": "summary-month-opened",
+      "route": "/summaries",
+      "state": "a month opened from By month",
+      "boards": {
+        "light": "SummaryMonthOpened",
+        "dark": "SummaryMonthOpenedDark"
+      },
+      "elements": [
+        {
+          "role": "navigation",
+          "name": "Where you are"
+        },
+        {
+          "role": "button",
+          "name": "Close, back to periods"
+        },
+        {
+          "role": "region",
+          "name": "By day"
+        },
+        {
+          "role": "region",
+          "name": "By category"
+        }
+      ]
+    },
+    {
+      "id": "summary-week-opened",
+      "route": "/summaries",
+      "state": "a week opened from the Week column",
+      "boards": {
+        "light": "SummaryWeekOpened",
+        "dark": "SummaryWeekOpenedDark"
+      },
+      "elements": [
+        {
+          "role": "navigation",
+          "name": "Where you are"
+        },
+        {
+          "role": "button",
+          "name": "Close, back to periods"
+        },
+        {
+          "role": "region",
+          "name": "By day"
+        },
+        {
+          "role": "region",
+          "name": "By category"
+        }
+      ]
+    },
+    {
+      "id": "summary-day-opened",
+      "route": "/summaries",
+      "state": "a day opened from the day grid",
+      "boards": {
+        "light": "SummaryDayOpened",
+        "dark": "SummaryDayOpenedDark"
+      },
+      "elements": [
+        {
+          "role": "navigation",
+          "name": "Where you are"
+        },
+        {
+          "role": "button",
+          "name": "Close, back to periods"
+        },
+        {
+          "role": "region",
+          "name": "Expenses"
+        },
+        {
+          "role": "link",
+          "name": "See in Expenses"
+        },
+        {
+          "role": "region",
+          "name": "By member"
+        }
+      ]
+    },
+    {
+      "id": "summary-custom",
+      "route": "/summaries",
+      "state": "Custom picked: From and To",
+      "boards": {
+        "light": "SummaryCustom",
+        "dark": "SummaryCustomDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Custom"
+        },
+        {
+          "role": "textbox",
+          "name": "From"
+        },
+        {
+          "role": "region",
+          "name": "By day"
+        },
+        {
+          "role": "region",
+          "name": "By category"
         }
       ]
     },
@@ -374,20 +1502,26 @@
         },
         {
           "role": "link",
+          "name": "/^Recurring bills/"
+        },
+        {
+          "role": "link",
           "name": "Export and import"
         },
         {
           "role": "link",
-          "name": "Import from another app"
+          "name": "/^Import from another app Splitwise or Settle Up CSV$/"
         },
         {
           "role": "link",
-          "name": "Settings and privacy"
+          "name": "/^Settings and privacy Theme, this device$/"
+        },
+        {
+          "text": "/^\\d+ members · [A-Z]{3} · you are /"
         },
         {
           "role": "link",
-          "name": "Recurring expenses",
-          "drift": "The board says 'Recurring expenses'; the app says 'Recurring bills'."
+          "name": "/^Your account/"
         }
       ]
     },
@@ -401,6 +1535,7 @@
       "elements": [
         {
           "role": "heading",
+          "level": 1,
           "name": "Who are you?"
         },
         {
@@ -408,11 +1543,49 @@
           "name": "/, member since/"
         },
         {
-          "role": "searchbox",
-          "name": "Find your name",
-          "drift": "The board has a name search above the members."
+          "role": "button",
+          "name": "I am not listed. Add me to the group"
+        },
+        {
+          "text": "Only this device stores your choice. You can change it in Settings."
         }
       ]
+    },
+    {
+      "id": "who-are-you-add-me",
+      "route": "/who",
+      "state": "adding yourself",
+      "boards": {
+        "light": "JoinAddMe",
+        "dark": "JoinAddMeDark"
+      }
+    },
+    {
+      "id": "who-are-you-name-taken",
+      "route": "/who",
+      "state": "the typed name is taken",
+      "boards": {
+        "light": "JoinAddMeError",
+        "dark": "JoinAddMeErrorDark"
+      }
+    },
+    {
+      "id": "who-are-you-no-match",
+      "route": "/who",
+      "state": "search found no one (more than 12 members)",
+      "boards": {
+        "light": "JoinNoMatch",
+        "dark": "JoinNoMatchDark"
+      }
+    },
+    {
+      "id": "who-are-you-from-settings",
+      "route": "/who",
+      "state": "opened from Settings to switch",
+      "boards": {
+        "light": "JoinFromSettings",
+        "dark": "JoinFromSettingsDark"
+      }
     },
     {
       "id": "create-group",
@@ -476,7 +1649,29 @@
       "boards": {
         "light": "ExpenseDetail",
         "dark": "ExpenseDetailDark"
-      }
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "Edit expense"
+        },
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Groceries"
+        },
+        {
+          "text": "/^Equal · \\d+ people$/"
+        },
+        {
+          "role": "heading",
+          "name": "Shares"
+        },
+        {
+          "role": "button",
+          "name": "Delete expense"
+        }
+      ]
     },
     {
       "id": "refund",
@@ -524,6 +1719,226 @@
       "boards": {
         "light": "Categories",
         "dark": "CategoriesDark"
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "New category"
+        },
+        {
+          "role": "heading",
+          "name": "Group budget"
+        },
+        {
+          "role": "button",
+          "name": "/^Whole group/"
+        },
+        {
+          "role": "heading",
+          "name": "Built in"
+        },
+        {
+          "role": "link",
+          "name": "/^Transport/"
+        }
+      ]
+    },
+    {
+      "id": "category-detail",
+      "route": "/more/categories/:categoryId",
+      "state": "a built-in category",
+      "boards": {
+        "light": "CategoryDetail",
+        "dark": "CategoryDetailDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Budget"
+        },
+        {
+          "role": "button",
+          "name": "/^Monthly budget/"
+        },
+        {
+          "role": "heading",
+          "name": "Sub-categories"
+        },
+        {
+          "role": "link",
+          "name": "Add a sub-category to Transport"
+        }
+      ]
+    },
+    {
+      "id": "category-budget",
+      "route": "/more/categories/:categoryId",
+      "state": "the Monthly budget sheet",
+      "boards": {
+        "light": "CategoryBudget",
+        "dark": "CategoryBudgetDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Transport budget"
+        },
+        {
+          "role": "textbox",
+          "name": "Amount"
+        },
+        {
+          "role": "button",
+          "name": "Save budget"
+        }
+      ]
+    },
+    {
+      "id": "categories-group-budget",
+      "route": "/more/categories",
+      "state": "the Group budget sheet",
+      "boards": {
+        "light": "CategoriesGroupBudget",
+        "dark": "CategoriesGroupBudgetDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Group budget"
+        },
+        {
+          "role": "textbox",
+          "name": "Amount"
+        },
+        {
+          "role": "button",
+          "name": "Save budget"
+        }
+      ]
+    },
+    {
+      "id": "category-new",
+      "route": "/more/categories/:categoryId",
+      "state": "New category (gap 99)",
+      "boards": {
+        "light": "CategoryNew",
+        "dark": "CategoryNewDark"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Name"
+        },
+        {
+          "role": "radio",
+          "name": "Top level"
+        },
+        {
+          "role": "button",
+          "name": "More parents"
+        },
+        {
+          "role": "radiogroup",
+          "name": "Icon"
+        },
+        {
+          "role": "button",
+          "name": "/^Monthly budget/"
+        },
+        {
+          "role": "button",
+          "name": "Create category"
+        }
+      ]
+    },
+    {
+      "id": "category-edit",
+      "route": "/more/categories/:categoryId/edit",
+      "state": "one of yours, a sub-category (gaps 100, 101)",
+      "boards": {
+        "light": "CategoryEdit",
+        "dark": "CategoryEditDark"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Name"
+        },
+        {
+          "role": "radio",
+          "name": "Entertainment"
+        },
+        {
+          "role": "radio",
+          "name": "waves"
+        },
+        {
+          "role": "button",
+          "name": "Delete Surf"
+        },
+        {
+          "role": "button",
+          "name": "Save"
+        }
+      ]
+    },
+    {
+      "id": "category-detail-yours",
+      "route": "/more/categories/:categoryId",
+      "state": "one of yours, top level (gap 102)",
+      "boards": {
+        "light": "CategoryDetailYours",
+        "dark": "CategoryDetailYoursDark"
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "Edit Day trips"
+        },
+        {
+          "role": "heading",
+          "name": "Budget"
+        },
+        {
+          "role": "heading",
+          "name": "Sub-categories"
+        },
+        {
+          "role": "link",
+          "name": "/^Museums/"
+        },
+        {
+          "role": "link",
+          "name": "Add a sub-category to Day trips"
+        }
+      ]
+    },
+    {
+      "id": "categories-deleted",
+      "route": "/more/categories",
+      "state": "a deleted category (gap 103)",
+      "boards": {
+        "light": "CategoriesDeleted",
+        "dark": "CategoriesDeletedDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Deleted · 1"
+        },
+        {
+          "role": "button",
+          "name": "Restore Surf"
+        }
+      ]
+    },
+    {
+      "id": "categories-limit",
+      "route": "/more/categories",
+      "state": "50 of your own (gap 104); checked by unit tests, too many to make here",
+      "boards": {
+        "light": "CategoriesLimit",
+        "dark": "CategoriesLimitDark"
       }
     },
     {

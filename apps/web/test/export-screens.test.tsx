@@ -213,7 +213,8 @@ describe('print view', () => {
     });
     await seedLog(log, a);
     renderAt('/more/export/print');
-    expect(await screen.findByText('<script>x</script>')).toBeVisible();
+    // The group name is the title in the header pill and the printed title.
+    expect((await screen.findAllByText('<script>x</script>'))[0]).toBeVisible();
     expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeVisible();
     expect(document.querySelector('img, script')).toBeNull();
     expect(document.querySelector('[style]')).toBeNull();

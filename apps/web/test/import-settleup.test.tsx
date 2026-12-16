@@ -23,6 +23,7 @@ import {
 } from '../src/features/import';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
+import { openEntry } from './activity-support';
 import { resetAll } from './helpers';
 import {
   fixtureBytes,
@@ -253,10 +254,9 @@ describe('Settle Up in the wizard', () => {
     });
 
     await userEvent.click(screen.getByRole('link', { name: s.done.openActivity }));
-    expect(await screen.findByText('Ana imported from Settle Up')).toBeVisible();
-    await userEvent.click(
-      screen.getByRole('button', { name: s.undo.actionLabel('Ana imported from Settle Up') }),
-    );
+    const sentence = 'You imported 2 expenses from Settle Up';
+    const row = await openEntry(sentence);
+    await userEvent.click(within(row).getByRole('button', { name: s.undo.actionLabel(sentence) }));
     const dialog = await screen.findByRole('dialog', { name: s.undo.dialogTitle });
     await userEvent.click(within(dialog).getByRole('button', { name: s.undo.confirm }));
     expect(await screen.findByText(en.activity.undo.alreadyUndone)).toBeVisible();

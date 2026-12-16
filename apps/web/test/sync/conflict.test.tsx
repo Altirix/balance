@@ -115,14 +115,20 @@ describe('conflict notice (D07, flow l)', () => {
     });
 
     renderBanner();
-    const text = en.syncNotices.ownWins('Ben', 'Dinner');
+    const text = en.syncNotices.wonTitle('Ben', 'Dinner');
     expect(await screen.findByText(text)).toBeVisible();
-    // The winner sees both versions only on request.
+    // The winner sees both versions only on request, in a sheet (board ExpenseDetailConflictBoth).
     expect(screen.queryByRole('table')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: en.syncNotices.seeBoth }));
+    const sheet = await screen.findByRole('dialog', { name: en.syncNotices.sheetTitle });
     expect(
-      screen.getByRole('table', { name: en.syncNotices.versionsCaption('Dinner') }),
+      within(sheet).getByRole('table', { name: en.syncNotices.versionsCaption('Dinner') }),
     ).toBeVisible();
+    // Nothing of mine was replaced: Keep shown only.
+    expect(
+      within(sheet).queryByRole('button', { name: en.syncNotices.useMineLabel('Dinner') }),
+    ).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: en.syncNotices.close }));
     await userEvent.click(screen.getByRole('button', { name: en.syncNotices.okLabel('Dinner') }));
     await waitFor(() => expect(screen.queryByText(text)).toBeNull());
     expect((await loadSyncNotices(a.db, w.groupId)).conflicts).toEqual([]);
@@ -136,13 +142,15 @@ describe('conflict notice (D07, flow l)', () => {
     await syncAll(a, b, a);
 
     renderBanner();
-    const notice = await screen.findByText(en.syncNotices.theirsAfterYou('Ben', 'Dinner'));
+    const notice = await screen.findByText(en.syncNotices.lostTitle('Ben', 'Dinner'));
     const item = notice.closest('li') as HTMLElement;
-    const table = within(item).getByRole('table');
+    await userEvent.click(within(item).getByRole('button', { name: en.syncNotices.seeBoth }));
+    const sheet = await screen.findByRole('dialog', { name: en.syncNotices.sheetTitle });
+    const table = within(sheet).getByRole('table');
     expect(within(table).getByText('Supper')).toBeVisible();
     expect(within(table).getByText('£64.00')).toBeVisible();
     await userEvent.click(
-      within(item).getByRole('button', { name: en.activity.undo.restoreOtherLabel('Dinner') }),
+      within(sheet).getByRole('button', { name: en.syncNotices.useMineLabel('Dinner') }),
     );
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(
@@ -165,7 +173,7 @@ describe('conflict notice (D07, flow l)', () => {
     expect([...computeBalances(server).values()].reduce((x, y) => x + y, 0)).toBe(0);
   });
 
-  it('"Keep this version" closes the notice for good; an unseen notice survives a reload', async () => {
+  it('OK closes the notice for good; an unseen notice survives a reload', async () => {
     await twoDevices();
     await queue(a.db, editDinner(a, w.ana, 6400));
     await queue(b.db, editDinner(b, w.ben, 6200));
@@ -180,7 +188,7 @@ describe('conflict notice (D07, flow l)', () => {
 
     renderBanner();
     await userEvent.click(
-      await screen.findByRole('button', { name: en.syncNotices.keepThisLabel('Dinner') }),
+      await screen.findByRole('button', { name: en.syncNotices.okLabel('Dinner') }),
     );
     await waitFor(async () =>
       expect((await loadSyncNotices(a.db, w.groupId)).conflicts).toEqual([]),
@@ -285,7 +293,7 @@ describe('conflict notice (D07, flow l)', () => {
     await syncAll(a, b);
     renderBanner();
     expect(await screen.findByText(en.syncNotices.moreConflicts(2))).toBeVisible();
-    expect(screen.getAllByText(en.syncNotices.theirsAfterYou('Ben', 'Lunch'))).toHaveLength(
+    expect(screen.getAllByText(en.syncNotices.lostTitle('Ben', 'Lunch'))).toHaveLength(
       CONFLICT_NOTICES_VISIBLE,
     );
     await userEvent.click(screen.getByRole('button', { name: en.syncNotices.dismissAll }));

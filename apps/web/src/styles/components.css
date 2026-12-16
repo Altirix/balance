@@ -42,13 +42,14 @@
 
 .app-header__inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   max-width: calc(var(--size-content-max) - 2 * var(--size-header-gap));
   min-height: var(--size-header);
   padding-block: 5px;
-  padding-inline: 18px 5px;
+  padding-inline: 5px;
   border: 1px solid var(--color-border);
   border-radius: calc(var(--size-header) / 2);
   background: var(--color-header-bg);
@@ -98,10 +99,6 @@ a.app-brand:hover {
   height: var(--size-mark);
 }
 
-.brand-mark__tile {
-  fill: var(--color-brand);
-}
-
 .app-main {
   flex: 1;
   padding-block: var(--space-5) var(--space-4);
@@ -123,8 +120,8 @@ a.app-brand:hover {
 }
 
 /* Tab bar: a floating full pill, inset from the screen edges, a translucent surface with a
-   blur and a soft two-layer shadow. The active tab is an accent-tint pill with a heavier icon
-   stroke; the label keeps its weight (no dot, no bold). */
+   blur and a soft two-layer shadow. The active tab has the accent colour and a heavier icon
+   stroke, no fill behind it (board "Tab bar"); the label keeps its weight. */
 .bottom-nav {
   position: fixed;
   left: var(--size-nav-gap);
@@ -195,7 +192,6 @@ a.app-brand:hover {
 }
 
 .bottom-nav__link[aria-current='page'] {
-  background: var(--color-accent-tint);
   color: var(--color-accent-strong);
 }
 
@@ -346,34 +342,87 @@ a.app-brand:hover {
   height: 24px;
 }
 
-/* Page header: back button, title, optional trailing action. Wraps under large text. */
-.page-header {
+/* The screen's bar in the header pill (components/HeaderSlot.tsx): back button, title in Maple
+   Mono 500 16, optional action. A title that is the first thing in the pill sits 18px from its
+   edge (5 of pill padding + 13), as the boards draw it. */
+.screen-bar {
   display: flex;
-  flex-wrap: wrap;
+  /* Never squeezed to nothing: a wide sync pill (an error with its reason) wraps under it. */
+  flex: 1 1 12rem;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: 10px;
+  min-width: 0;
+}
+
+.screen-bar[hidden] {
+  display: none;
+}
+
+/* A bar outside the shell (a unit test, a view that is not a route) stands in the page. */
+.screen-bar--inline {
   margin-bottom: var(--space-4);
 }
 
 .page-header__title {
-  font-size: var(--text-xl);
-  font-weight: 400;
-  flex: 1 1 8rem;
+  flex: 1;
   min-width: 0;
   margin: 0;
-  overflow-wrap: break-word;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* In a grid that already spaces its children, the gap is the space under the header. */
-.stack > .page-header,
-.balances > .page-header,
-.settle > .page-header {
-  margin-bottom: 0;
+.screen-bar > .page-header__title:first-child,
+.app-brand {
+  padding-inline-start: 13px;
+}
+
+/* The group name in a screen's own bar (Balances) takes the room before its buttons. */
+.screen-bar > .app-brand {
+  flex: 1;
+}
+
+/* The round "+" at the end of a screen's bar (board Expenses: Add expense). */
+.screen-bar__add {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  border-radius: 22px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.screen-bar__add:hover {
+  background: var(--color-primary-hover);
+  color: var(--color-on-primary);
+}
+
+.screen-bar__add .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* A dot in the accent colour before the group name. */
+.group-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-primary);
 }
 
 .page-header__action {
   flex: none;
-  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* A compact button in the header row (Scan receipt). */
@@ -383,27 +432,82 @@ a.app-brand:hover {
   font-size: var(--text-sm);
 }
 
-/* More screen */
-.more__group {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
+/* More screen (board More): the group card, then eyebrow sections of rows. */
+.more-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  /* 16px under the pill, as drawn; the main column already starts 24px down. */
+  margin-top: calc(var(--space-4) - var(--space-5));
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
-.more__group-name {
-  margin: 0 0 var(--space-4);
+.more-group__avatars {
+  display: flex;
+  flex: none;
+}
+
+.more-group__ring {
+  margin-right: -8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--color-surface);
+}
+
+.more-group__ring--more {
+  margin-right: 0;
+}
+
+.more-group__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 17px;
+  background: var(--color-surface);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.member-avatar.more-group__avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 0.8125rem;
+}
+
+.more-group__text {
+  min-width: 0;
+  margin-left: var(--space-2);
+}
+
+.more-group__name {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
   overflow-wrap: break-word;
 }
 
+.more-group__line {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
 .more__section {
-  margin: 0 0 var(--space-5);
+  margin: 0;
 }
 
 /* Section labels are eyebrows: Maple Mono 12, caps, wide tracking. */
 .more__heading {
-  margin: 0 0 var(--space-1);
+  margin: 0;
+  padding: 20px 0 var(--space-1);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -412,27 +516,20 @@ a.app-brand:hover {
   text-transform: uppercase;
 }
 
-/* Rows with rules between them, no box. */
 .more__list {
-  list-style: none;
-  margin: 0;
+  margin: 0 calc(-1 * var(--space-2));
   padding: 0;
-}
-
-.more__list li + li {
-  border-top: 1px solid var(--color-border);
+  list-style: none;
 }
 
 .more__row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 56px;
-  margin-inline: calc(-1 * var(--space-2));
-  padding: var(--space-2);
-  border-radius: var(--radius-row);
+  min-height: 54px;
+  padding: 0 var(--space-2);
+  border-radius: 14px;
   color: var(--color-text);
-  font-weight: 500;
   text-decoration: none;
 }
 
@@ -441,28 +538,40 @@ a.app-brand:hover {
   color: var(--color-text);
 }
 
-.more__row-label {
+.more__row-text {
   flex: 1;
   min-width: 0;
-  overflow-wrap: break-word;
+  padding: var(--space-2) 0;
 }
 
-/* The icon sits in a round sunken tile. */
+.more__row-label {
+  display: block;
+  overflow-wrap: break-word;
+  /* A row with a sub line stays 54px, as on board More. */
+  line-height: 1.3;
+}
+
+.more__row-sub {
+  display: block;
+  margin-top: 1px;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
 .more__row-icon {
-  box-sizing: content-box;
   width: 19px;
   height: 19px;
-  padding: 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-sunken);
-  color: var(--color-text);
+  margin-inline: 2.5px;
+  color: var(--color-accent-text);
   stroke-width: 1.8;
 }
 
 .more__row-chevron {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   color: var(--color-text-muted);
+  stroke-width: 2.2;
 }
 
 /* Loading skeleton: grey rows that pulse. Still when the member asks for less motion. */
@@ -627,6 +736,13 @@ a.app-brand:hover {
   padding-inline-end: var(--space-2);
 }
 
+/* Synced: only words for screen readers. Out of the row, so the header's own button sits flush
+   at the pill's right end (gap 92). */
+.sync-pill-wrap[data-sync-state='synced'] {
+  position: absolute;
+  padding: 0;
+}
+
 /* Segmented control: a short choice as one pill track, the chosen segment an inner pill. Each
    segment is a 44px target. Single: native radios under the segments, so keys and readers work.
    Multiple: toggle buttons with aria-pressed. Concentric: the track is a pill with a 1px border
@@ -764,30 +880,6 @@ a.app-brand:hover {
   display: none;
 }
 
-/* Entry screens: a soft wash under the bar and a faint dot grid that fades out. Static, painted
-   once, and only behind the short entry screens, never behind the dense group screens. */
-.app-shell--entry {
-  position: relative;
-  isolation: isolate;
-  background:
-    radial-gradient(120% 520px at 50% 0, var(--color-backdrop-glow), transparent 100%),
-    var(--color-bg);
-}
-
-.app-shell--entry::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: 640px;
-  background-image: radial-gradient(circle, var(--color-backdrop-dot) 1px, transparent 1.6px);
-  background-position: 50% 0;
-  background-size: 20px 20px;
-  -webkit-mask-image: radial-gradient(75% 100% at 50% 0, #000 20%, transparent 100%);
-  mask-image: radial-gradient(75% 100% at 50% 0, #000 20%, transparent 100%);
-  pointer-events: none;
-}
-
 /* Empty list or screen: a short title line, an optional hint, an optional action. */
 .empty-state {
   display: grid;
@@ -906,4 +998,63 @@ details[open] > summary::after {
   content: '';
   flex: 1;
   border-top: 1px dashed var(--color-border-strong);
+}
+
+/* Member avatar (components/MemberAvatar.tsx): the initial on one of four tones. */
+.member-avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-avatar-0-bg);
+  color: var(--color-avatar-0-text);
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.member-avatar[data-tone='1'] {
+  background: var(--color-avatar-1-bg);
+  color: var(--color-avatar-1-text);
+}
+
+.member-avatar[data-tone='2'] {
+  background: var(--color-avatar-2-bg);
+  color: var(--color-avatar-2-text);
+}
+
+.member-avatar[data-tone='3'] {
+  background: var(--color-avatar-3-bg);
+  color: var(--color-avatar-3-text);
+}
+
+/* A pill at the end of the header (boards AddExpense "Scan", Categories "+ New",
+   CategoryDetailYours "Edit"): panel colours, an icon and a short word. */
+.page-header__pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--size-touch);
+  padding: 0 14px;
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: 22px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.page-header__pill .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.page-header__pill[data-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

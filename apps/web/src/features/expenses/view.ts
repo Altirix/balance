@@ -1,3 +1,4 @@
+import { categoryVisual, type CategoryVisual } from '../categories/visual';
 import {
   categoryParentId,
   isOpenReceipt,
@@ -35,6 +36,8 @@ export interface ExpenseRow {
   yourShare: number | null;
   /** Icon and name of the category. */
   category: CategoryDisplay;
+  /** The category tile: tone and line icon (gap 53). */
+  tile: CategoryVisual;
   /** True while the last change waits in the outbox. */
   pending: boolean;
   /** The recurring bill that made this expense, or null for a manual expense. */
@@ -43,6 +46,19 @@ export interface ExpenseRow {
   openReceipt: boolean;
   /** Linked refunds of this expense (D39): `full`, `partial`, or null when there is none. */
   refunded: 'full' | 'partial' | null;
+  /** Receipt lines of an item split (gap 65): all, those you are on, those nobody is on. */
+  items: { total: number; mine: number; unassigned: number } | null;
+}
+
+/** Lines of an item split: a line you share counts as yours (gap 65). Null for other splits. */
+function itemCounts(split: ExpenseRecord['data']['split'], memberId: string): ExpenseRow['items'] {
+  if (split.method !== 'item') return null;
+  const lines = split.inputs.items;
+  return {
+    total: lines.length,
+    mine: lines.filter((l) => l.assignees.some((a) => a.member_id === memberId)).length,
+    unassigned: lines.filter((l) => l.assignees.length === 0).length,
+  };
 }
 
 /** Payer names, the largest amount first. Same amount: the order of the saved lines. */
@@ -89,11 +105,13 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     categoryId: data.category_id,
     categoryParentId: categoryParentId(state, data.category_id),
     category: categoryDisplay(state, data.category_id),
+    tile: categoryVisual(state, data.category_id),
     yourShare: mine === undefined || mine.amount === 0 ? null : mine.amount,
     pending: record.lastSeq === null,
     recurringBillId: data.recurring_bill_id,
     openReceipt: isOpenReceipt(data.split),
     refunded: refundedKind(state, record.id),
+    items: itemCounts(data.split, memberId),
   };
 }
 

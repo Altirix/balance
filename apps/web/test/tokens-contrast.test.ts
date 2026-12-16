@@ -13,9 +13,9 @@ const css = readFileSync(resolve(__dirname, '../src/styles/tokens.css'), 'utf8')
 
 type Theme = Record<string, string>;
 
-/** The custom properties of the first `:root { ... }` block after `from` in the text. */
-function rootBlock(text: string, from: number): Theme {
-  const start = text.indexOf(':root {', from);
+/** The custom properties of the first block opened by `opener` (`:root {`) after `from`. */
+function rootBlock(text: string, from: number, opener = ':root {'): Theme {
+  const start = text.indexOf(opener, from);
   if (start < 0) throw new Error('no :root block');
   const end = text.indexOf('}', start);
   const body = text.slice(start, end).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -28,8 +28,7 @@ function rootBlock(text: string, from: number): Theme {
 }
 
 const light = rootBlock(css, 0);
-const darkAt = css.indexOf('@media (prefers-color-scheme: dark)');
-const dark: Theme = { ...light, ...rootBlock(css, darkAt) };
+const dark: Theme = { ...light, ...rootBlock(css, 0, ":root[data-theme='dark'] {") };
 
 /** The colour of a token, following `var(--other)` references. Hex only. */
 function hex(theme: Theme, name: string): string {
@@ -89,10 +88,35 @@ const TEXT_PAIRS: [string, string[]][] = [
   ['color-on-error', ['color-error']],
   ['color-success', ['color-bg', 'color-surface', 'color-sunken', 'color-success-bg']],
   ['color-warning', ['color-bg', 'color-surface', 'color-warning-bg']],
+  ['color-conflict-text', ['color-bg', 'color-surface']],
   ['color-info', ['color-bg', 'color-surface', 'color-info-bg']],
   ['color-disabled-text', ['color-disabled-bg']],
   ['color-on-brand', ['color-brand']],
+  // Search (boards Expenses, SearchB, ExpensesSearchMistakes).
+  ['color-chip-text', ['color-accent-tint']],
+  ['color-accent-text', ['color-accent-tint', 'color-offer-bg']],
+  ['color-chip-error-text', ['color-chip-error-bg']],
+  ['cat-red-fg', ['cat-red-bg']],
+  ['cat-orange-fg', ['cat-orange-bg']],
+  ['cat-amber-fg', ['cat-amber-bg']],
+  ['cat-lime-fg', ['cat-lime-bg']],
+  ['cat-green-fg', ['cat-green-bg']],
+  ['cat-teal-fg', ['cat-teal-bg']],
+  ['cat-cyan-fg', ['cat-cyan-bg']],
+  ['cat-sky-fg', ['cat-sky-bg']],
+  ['cat-blue-fg', ['cat-blue-bg']],
+  ['cat-indigo-fg', ['cat-indigo-bg']],
+  ['cat-violet-fg', ['cat-violet-bg']],
+  ['cat-purple-fg', ['cat-purple-bg']],
+  ['cat-fuchsia-fg', ['cat-fuchsia-bg']],
+  ['cat-pink-fg', ['cat-pink-bg']],
+  ['cat-brown-fg', ['cat-brown-bg']],
+  ['cat-slate-fg', ['cat-slate-bg']],
   ...[0, 1, 2, 3, 4].map((i): [string, string[]] => [`color-heat-ink-${i}`, [`color-heat-${i}`]]),
+  ...[0, 1, 2, 3].map((i): [string, string[]] => [
+    `color-avatar-${i}-text`,
+    [`color-avatar-${i}-bg`],
+  ]),
 ];
 
 const MARK_PAIRS: [string, string[]][] = [

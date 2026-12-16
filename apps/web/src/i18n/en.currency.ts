@@ -22,17 +22,21 @@ export const currency = {
     loading: 'Finding the exchange rate',
     /** "1 EUR = 0.8612 GBP". */
     pair: (from: string, rate: string, to: string) => `1 ${from} = ${rate} ${to}`,
-    providerLine: (pair: string, date: string) => `${pair}, rate of ${date}, from the provider`,
-    providerLineNoDate: (pair: string) => `${pair}, from the provider`,
-    provisionalLine: (pair: string) => `${pair}, last rate saved on this device`,
-    provisionalNote: 'Provisional rate. It will be replaced after sync.',
-    manualLine: (pair: string) => `${pair}, your own rate`,
     converted: (amount: string) => `In the group currency: ${amount}`,
-    convertedLabel: 'In the group currency',
+    // The rate card (boards AddExpenseRate, AddExpenseRateOwn, AddExpenseRateProvisional,
+    // SettleUpCurrency).
+    inCurrency: (name: string) => `In ${name}`,
+    pairDated: (pair: string, date: string) => `${pair} · ${date} rate`,
+    pairProvisional: (pair: string) => `${pair} · last rate on this device`,
+    pairProvider: (pair: string) => `${pair} · from the provider`,
+    ownShort: 'Own rate',
+    /** Name of the tappable rate pair: what it reads, then what a tap does. */
+    flip: (line: string) => `${line}. Show the rate the other way round`,
+    ownRateLead: (from: string) => `My rate: 1 ${from} =`,
+    provisionalPill: (date: string) => `Provisional: replaced by the ${date} rate after sync.`,
     ownRate: 'Enter my own rate',
     useAutomatic: 'Use the automatic rate',
     ownRateLabel: (from: string, to: string) => `My rate: 1 ${from} = how many ${to}`,
-    ownRateHint: 'Numbers only. Use a dot or a comma. At most 10 digits.',
     needsManual: 'No rate is saved on this device for this currency. Enter the rate.',
     saveBlocked: 'Enter a valid exchange rate to save.',
     errors: {

@@ -9,11 +9,12 @@ export {
   formatAmount,
 } from '../currency/format';
 
-/** "+£45.00" or "-£30.00" for a balance. Zero has no sign. */
+/** "+£45.00" or "−£30.00" for a balance, with a real minus sign (U+2212), as the boards draw it.
+ * Zero has no sign. */
 export function formatSigned(minor: number, currency: string): string {
   const body = formatAmount(Math.abs(minor), currency);
   if (minor > 0) return `+${body}`;
-  if (minor < 0) return `-${body}`;
+  if (minor < 0) return `\u2212${body}`;
   return body;
 }
 

@@ -5,9 +5,19 @@ import {
   type DesignElement,
   type DesignScreen,
 } from '@balance/tools-ci/design-map';
-import { addExpense, leaveSheet, openMember, openTab, startFlat } from '../support/app.ts';
+import {
+  addExpense,
+  addReceiptExtra,
+  chooseItemsFor,
+  expenseRow,
+  leaveSheet,
+  openMember,
+  openTab,
+  startFlat,
+} from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
+import { installImageFixtures } from '../support/image-fixtures.ts';
 
 /*
  * Each board in design/screens.json lists what it shows. This spec opens the screen in the app
@@ -21,15 +31,76 @@ import { expect, test, type Device } from '../support/fixtures.ts';
 
 type Reach = (page: Page) => Promise<void>;
 
+/** More, then Categories, from wherever the last state left the page. */
+async function openCategories(page: Page): Promise<void> {
+  await tab(page, 'More');
+  await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
+}
+
 /** Opens a tab, first coming back into the group from a page outside it (the start page). */
 async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<void> {
-  if ((await page.getByRole('navigation', { name: 'Main' }).count()) === 0)
+  // A sheet that an earlier state opened closes first.
+  const open = async () =>
+    (await page.getByRole('dialog').count()) + (await page.getByRole('alertdialog').count());
+  if ((await open()) > 0) await page.keyboard.press('Escape');
+  // Escape reaches a sheet only while focus is in it; else leave the page.
+  if ((await open()) > 0) await page.goto('/group');
+  if ((await page.getByRole('navigation', { name: 'Group' }).count()) === 0)
     await page.goto('/group');
   await openTab(page, name);
 }
 
+/** The Summary tab with its period control: an opened view closes first (gap 98). */
+async function summaryPeriods(page: Page): Promise<void> {
+  await tab(page, 'Summary');
+  const close = page.getByRole('button', { name: 'Close, back to periods' });
+  if ((await close.count()) > 0) await close.click();
+}
+
+/**
+ * Assign items with the boards' receipt (ScanManualEdit and on): Bacalhau 2x for you and Ben,
+ * Vinho verde, Sardinhas, and a tax of 2.60 and a tip of 6.00 on an amount of 38.00.
+ */
+async function threeItems(page: Page, extras = true): Promise<void> {
+  await tab(page, 'Balances');
+  await page.getByRole('link', { name: 'Add expense' }).first().click();
+  await page.getByLabel('Amount', { exact: true }).fill('38.00');
+  await page.getByRole('tab', { name: 'Items' }).click();
+  await page.getByRole('button', { name: 'Add item' }).click();
+  const typeIn = async (name: string, price: string) => {
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByLabel('Item name').fill(name);
+    await page.getByRole('textbox', { name: 'Price' }).fill(price);
+  };
+  await typeIn('Bacalhau 2x', '12.40');
+  await typeIn('Vinho verde', '6.90');
+  await typeIn('Sardinhas', '18.50');
+  const bacalhau = page.getByRole('button', { name: /^Bacalhau 2x, / });
+  await bacalhau.click();
+  await chooseItemsFor(page, 'Ben');
+  await bacalhau.click();
+  await chooseItemsFor(page, 'Ana');
+  if (!extras) return;
+  await addReceiptExtra(page, 'Tax', '2.60');
+  await addReceiptExtra(page, 'Tip', '6.00');
+}
+
+/** Expenses with an empty search and the Date sheet open. */
+async function openDateSheet(page: Page) {
+  await tab(page, 'Expenses');
+  await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+  await page.getByRole('button', { name: 'Date', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Date' });
+}
+
+/** Balances, then Settle up. */
+async function openSettleUp(page: Page) {
+  await tab(page, 'Balances');
+  await page.getByRole('link', { name: 'Settle up' }).click();
+}
+
 const REACH: Record<string, Reach> = {
-  landing: async (page) => {
+  'landing-returning': async (page) => {
     await page.goto('/');
   },
   balances: async (page) => {
@@ -39,9 +110,175 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Add expense' }).first().click();
   },
+  'add-expense-shares': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByRole('tab', { name: 'Shares' }).click();
+    await page
+      .getByRole('button', { name: /^One share more for/ })
+      .first()
+      .click();
+  },
+  'add-expense-more': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('32.40');
+    const pill = page.getByRole('button', { name: /^Preset:/ });
+    await pill.click();
+    await page.getByRole('button', { name: '+ Save this split as a preset…' }).click();
+    await page.getByLabel('Preset name').fill('Everyone equally');
+    await page.getByRole('button', { name: 'Save preset' }).click();
+    await page.getByRole('button', { name: 'Everyone equally' }).click();
+    await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
+    await page.getByLabel('Ana: amount paid').fill('25.58');
+    await pill.click();
+  },
+  'add-expense-rate-own': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByRole('button', { name: /^Currency: / }).click();
+    await page.getByRole('combobox', { name: 'Search currencies' }).fill('USD');
+    await page.getByRole('option', { name: /USD,/ }).click();
+    await page.getByLabel('Amount', { exact: true }).fill('41.20');
+    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    // CI's rate stub may already give a rate: then the field sits behind "Own rate".
+    const own = page.getByLabel('My rate: 1 GBP = how many USD');
+    const open = page.getByRole('button', { name: 'Enter my own rate' });
+    await expect(own.or(open)).toBeVisible();
+    if (!(await own.isVisible())) await open.click();
+    await own.fill('1.085');
+  },
+  'add-expense-date': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    await page.getByLabel('Date', { exact: true }).click();
+  },
+  'add-expense-payers': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
+    await page.getByLabel('Ana: amount paid').fill('30.00');
+    await page.getByLabel('Ana: amount paid').blur();
+  },
+  'add-expense-items': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByRole('tab', { name: 'Items' }).click();
+    await page.getByRole('button', { name: 'Add item' }).waitFor();
+  },
+  'add-expense-items-typing': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByRole('tab', { name: 'Items' }).click();
+    await page.getByRole('button', { name: 'Add item' }).click();
+    const typeIn = async (name: string, price: string) => {
+      await page.getByRole('button', { name: 'Add item' }).click();
+      await page.getByLabel('Item name').fill(name);
+      if (price !== '') await page.getByRole('textbox', { name: 'Price' }).fill(price);
+    };
+    await typeIn('Bacalhau 2x', '12.40');
+    await typeIn('Vinho verde', '6.90');
+    for (const item of ['Bacalhau 2x', 'Vinho verde']) {
+      await page.getByRole('button', { name: new RegExp(`^${item}, `) }).click();
+    }
+    await typeIn('Sardinhas', '');
+  },
+  'add-expense-items-edit': async (page) => {
+    await threeItems(page);
+    await page.getByRole('button', { name: 'Change Vinho verde' }).click();
+  },
+  'add-expense-items-tax': async (page) => {
+    await threeItems(page);
+    await page.getByRole('button', { name: /^Tax / }).click();
+    await page.getByRole('button', { name: 'Some items' }).click();
+    await page.getByRole('checkbox', { name: 'Vinho verde' }).check();
+    await page.getByLabel('Tax rate').fill('23');
+  },
+  'add-expense-items-extras': async (page) => {
+    await threeItems(page);
+    await page.getByRole('button', { name: '+ Tax, tip or charge' }).click();
+  },
+  'add-expense-items-charges': async (page) => {
+    await threeItems(page, false);
+    await addReceiptExtra(page, 'Discount', '2.00');
+    await addReceiptExtra(page, 'Tip', '6.00');
+    await addReceiptExtra(page, 'Service charge', '3.78');
+    await page
+      .getByRole('group', { name: 'Split it' })
+      .getByRole('button', { name: 'Equally' })
+      .click();
+  },
+  'add-expense-add-member': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page
+      .getByRole('button', { name: /^Remove .* from the split$/ })
+      .last()
+      .click();
+    await page.getByRole('button', { name: 'Add a member' }).click();
+  },
+  'add-expense-category': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByRole('button', { name: 'More categories' }).click();
+  },
   'settle-up': async (page) => {
     await tab(page, 'Balances');
     await page.getByRole('link', { name: 'Settle up' }).click();
+  },
+  'settle-up-partial': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Settle up' }).click();
+    await page.getByLabel('Amount to pay').fill('10.00');
+  },
+  'settle-up-over': async (page) => {
+    await openSettleUp(page);
+    await page.getByLabel('Amount to pay').fill('1000.00');
+  },
+  'settle-up-over-confirm': async (page) => {
+    await openSettleUp(page);
+    await page.getByLabel('Amount to pay').fill('1000.00');
+    await page.getByRole('button', { name: 'Mark as paid' }).click();
+  },
+  'settle-up-currency': async (page) => {
+    await openSettleUp(page);
+    await page.getByRole('button', { name: /^Currency: / }).click();
+    await page.getByRole('combobox', { name: 'Search currencies' }).fill('USD');
+    await page.getByRole('option', { name: /USD,/ }).click();
+    await page.getByLabel('Amount to pay').fill('20.00');
+  },
+  'settle-up-photo': async (page) => {
+    await openSettleUp(page);
+    // Photos are picked on Choose a payment (board SettleUpPick), then shown on Settle up.
+    await page.getByRole('button', { name: /^Choose a payment/ }).click();
+    await page.getByRole('button', { name: /^Add a photo/ }).click();
+    await page.evaluate(installImageFixtures);
+    const bytes = await page.evaluate(async () =>
+      Array.from(await window.imageFixtures.jpeg({ width: 800, height: 600, orientation: 1 })),
+    );
+    await page
+      .getByTestId('photo-file-input')
+      .setInputFiles({ name: 'bank.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes) });
+    await page.getByRole('button', { name: 'Open photo 1 of 1' }).waitFor();
+    await page.getByRole('button', { name: 'Use this payment' }).click();
+    await page.getByText('Photo added').waitFor();
+  },
+  'settle-up-no-amount': async (page) => {
+    await openSettleUp(page);
+    await page.getByLabel('Amount to pay').fill('0.00');
+  },
+  'settle-up-pick': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Settle up' }).click();
+    await page.getByRole('button', { name: /^Choose a payment/ }).click();
   },
   member: async (page) => {
     await tab(page, 'Balances');
@@ -54,19 +291,243 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Expenses');
     await page.getByRole('searchbox', { name: 'Search expenses' }).focus();
   },
+  'expenses-search-filtered': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('paid:me >1');
+  },
+  'expenses-filter-category': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+    await expect(page.getByText(/^1 expense,/)).toBeVisible();
+    await page.getByRole('button', { name: 'Category', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Category' });
+    await sheet.getByRole('checkbox', { name: /^Food/ }).click();
+  },
+  'expenses-date-picker': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: 'This week' }).click();
+  },
+  'expenses-date-picker-day': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: 'Day', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Today', exact: true }).click();
+  },
+  'expenses-date-picker-after': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: 'After', exact: true }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 3 / }).click();
+  },
+  'expenses-date-picker-half': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: /^\w{3} 3 / }).click();
+  },
+  'expenses-date-picker-months': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: 'Previous month' }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 28 / }).click();
+    await sheet.getByRole('button', { name: 'Next month' }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 3 / }).click();
+  },
+  'expenses-date-picker-none': async (page) => {
+    const sheet = await openDateSheet(page);
+    await sheet.getByRole('button', { name: 'Previous month' }).click();
+    await sheet.getByRole('button', { name: 'Previous month' }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 22 / }).click();
+    await sheet.getByRole('button', { name: /^\w{3} 26 / }).click();
+  },
+  'expenses-filter-paid-by': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('');
+    await expect(page.getByText(/^1 expense,/)).toBeVisible();
+    await page.getByRole('button', { name: 'Paid by', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Paid by' });
+    await sheet.getByRole('checkbox', { name: /^Me \(/ }).click();
+    await sheet.getByRole('checkbox', { name: /^Ben/ }).click();
+  },
+  'expenses-search-mistakes': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('paid:bob (taxi OR uber');
+  },
+  'expenses-no-results': async (page) => {
+    await tab(page, 'Expenses');
+    await page
+      .getByRole('searchbox', { name: 'Search expenses' })
+      .fill('in:food OR in:transport >200');
+  },
+  'expenses-search-suggest': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).fill('dinner over 30');
+  },
   activity: async (page) => {
     await tab(page, 'Activity');
   },
+  'activity-undo': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByLabel('Amount', { exact: true }).fill('52.00');
+    await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
+    await tab(page, 'Activity');
+    await page.getByRole('button', { name: 'You edited Groceries' }).click();
+  },
   summaries: async (page) => {
-    await tab(page, 'Summaries');
+    await tab(page, 'Summary');
+  },
+  'summary-year': async (page) => {
+    await tab(page, 'Summary');
+    await page.getByRole('button', { name: 'This year' }).click();
+  },
+  'summary-month-opened': async (page) => {
+    await summaryPeriods(page);
+    await page.getByRole('button', { name: 'This year' }).click();
+    await page
+      .getByRole('button', { name: /Show its days$/ })
+      .last()
+      .click();
+  },
+  'summary-week-opened': async (page) => {
+    // × Jun › 1 – 7 Jun: a week opened from This month (gap 98).
+    await summaryPeriods(page);
+    await page.getByRole('button', { name: 'This month' }).click();
+    await page
+      .getByRole('button', { name: /^Week of / })
+      .first()
+      .click();
+  },
+  'summary-day-opened': async (page) => {
+    // × 2026 › Jun › week › day: the path of board SummaryDayOpened.
+    await summaryPeriods(page);
+    await page.getByRole('button', { name: 'This year' }).click();
+    await page
+      .getByRole('button', { name: /Show its days$/ })
+      .last()
+      .click();
+    await page
+      .getByRole('button', { name: /^Week of / })
+      .last()
+      .click();
+    await page
+      .getByRole('region', { name: 'By day' })
+      .getByRole('button', { name: /Show its expenses$/ })
+      .first()
+      .click();
+  },
+  'summary-custom': async (page) => {
+    await summaryPeriods(page);
+    await page.getByRole('button', { name: 'Custom' }).click();
   },
   more: async (page) => {
+    // Board More is drawn for a server with accounts on (D52): the instance answer says so, and
+    // the app is reloaded to read it.
+    await page.route('**/v1/instance', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), accounts: true } });
+    });
+    await page.goto('/group');
     await tab(page, 'More');
+  },
+  categories: async (page) => {
+    await openCategories(page);
+  },
+  'category-detail': async (page) => {
+    await openCategories(page);
+    await page.getByRole('link', { name: /^Transport/ }).click();
+  },
+  'category-budget': async (page) => {
+    await openCategories(page);
+    await page.getByRole('link', { name: /^Transport/ }).click();
+    await page.getByRole('button', { name: /^Monthly budget/ }).click();
+  },
+  'categories-group-budget': async (page) => {
+    await openCategories(page);
+    await page.getByRole('button', { name: /^Whole group/ }).click();
+  },
+  'category-new': async (page) => {
+    await openCategories(page);
+    await page.getByRole('link', { name: 'New category' }).click();
+  },
+  'expense-detail': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('heading', { level: 1, name: 'Groceries' }).waitFor();
+  },
+  'edit-expense': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).waitFor();
+  },
+  'edit-expense-fix-errors': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByLabel('Description').fill('');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByRole('heading', { name: 'Edit expense' }).click();
+  },
+  'expense-detail-delete': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('button', { name: 'Delete expense' }).click();
+    await page.getByRole('alertdialog', { name: 'Delete this expense?' }).waitFor();
+  },
+  'add-expense-payer-invalid': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: 'Add expense' }).first().click();
+    await page.getByLabel('Amount', { exact: true }).fill('38.00');
+    await page.getByLabel('Description').fill('Cocktails in Bairro Alto');
+    await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
+    // A typing slip the field cannot read (the board shows "30.0.0", which the field tidies).
+    await page.getByLabel('Ana: amount paid').fill('30-0');
+    await page.getByLabel('Ben: amount paid').fill('8.00');
+    await page.getByLabel('Ana: amount paid').blur();
+  },
+  'edit-expense-delete': async (page) => {
+    await tab(page, 'Expenses');
+    await expenseRow(page, 'Groceries').click();
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByRole('button', { name: 'Delete expense' }).click();
+    await page.getByRole('alertdialog', { name: 'Delete this expense?' }).waitFor();
+  },
+  'category-edit': async (page) => {
+    // Surf, inside Entertainment (picked from More…), with the waves icon: board CategoryEdit.
+    await openCategories(page);
+    await page.getByRole('link', { name: 'New category' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Surf');
+    await page.getByRole('button', { name: 'More parents' }).click();
+    await page.getByRole('dialog').getByRole('option', { name: 'Entertainment' }).click();
+    await page.getByRole('radio', { name: 'waves' }).click();
+    await page.getByRole('button', { name: 'Create category' }).click();
+    await page.getByRole('link', { name: /^Surf/ }).click();
+    await expect(page.getByRole('button', { name: 'Delete Surf' })).toBeVisible();
+  },
+  'category-detail-yours': async (page) => {
+    // Day trips, with a sub-category Museums: board CategoryDetailYours.
+    await openCategories(page);
+    await page.getByRole('link', { name: 'New category' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Day trips');
+    await page.getByRole('button', { name: 'Create category' }).click();
+    await page.getByRole('link', { name: /^Day trips/ }).click();
+    await page.getByRole('link', { name: 'Add a sub-category to Day trips' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Museums');
+    await page.getByRole('button', { name: 'Create category' }).click();
+    await expect(page.getByRole('link', { name: /^Museums/ })).toBeVisible();
+  },
+  'categories-deleted': async (page) => {
+    await openCategories(page);
+    await page.getByRole('link', { name: /^Surf/ }).click();
+    await page.getByRole('button', { name: 'Delete Surf' }).click();
+    await page.getByRole('button', { name: 'Delete category' }).click();
+    await page.getByRole('heading', { name: 'Deleted · 1' }).scrollIntoViewIfNeeded();
   },
 };
 
-/** Screens reached on a phone that has not joined yet. */
+/** Screens reached on a phone that has opened the group link but not picked a name. */
 const FRESH_PHONE = new Set(['who-are-you']);
+
+/** Screens of a device that has no group at all: the first visit. */
+const NO_GROUP = new Set(['landing']);
 
 function locate(page: Page, element: DesignElement): Locator {
   if (element.text !== undefined) return page.getByText(matcher(element.text));
@@ -113,7 +574,7 @@ const checked = loadDesignMap().screens.filter((s) => (s.elements ?? []).length 
 test('every board with elements has a way to reach its screen', () => {
   const unreachable = checked
     .map((s) => s.id)
-    .filter((id) => REACH[id] === undefined && !FRESH_PHONE.has(id));
+    .filter((id) => REACH[id] === undefined && !FRESH_PHONE.has(id) && !NO_GROUP.has(id));
   expect(unreachable, 'add a REACH entry in specs/49-design-match.spec.ts').toEqual([]);
 });
 
@@ -131,7 +592,19 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
       await reach(page);
       await checkScreen(page, screen);
       await sideBySide(browser, page, screen);
+      const sheets =
+        (await page.getByRole('dialog').count()) + (await page.getByRole('alertdialog').count());
+      if (sheets > 0) await page.keyboard.press('Escape');
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
+    });
+  }
+
+  const empty: Device = await newDevice('D');
+  await empty.page.goto('/');
+  for (const screen of checked.filter((s) => NO_GROUP.has(s.id))) {
+    await test.step(screen.id, async () => {
+      await checkScreen(empty.page, screen);
+      await sideBySide(browser, empty.page, screen);
     });
   }
 

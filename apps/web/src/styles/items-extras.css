@@ -1,0 +1,282 @@
+/* Tax, tip, service charge and discount under the items of Assign items (boards ScanManualTax,
+   ScanManualExtras, ScanManualCharges): grey rows that open in place, and the menu of
+   "+ Tax, tip or charge" above its button. */
+.items-extra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-sunken);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.items-extra__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.items-extra__label {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.items-extra__sub {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.items-extra__amount {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.items-extra--open {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 12px;
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+  cursor: auto;
+}
+
+.items-extra__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.items-extra__top .items-extra__label {
+  flex: 1;
+  padding-inline-start: 2px;
+}
+
+.items-extra__fields {
+  display: flex;
+  gap: 8px;
+}
+
+.items-extra__field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 92px;
+  height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.items-extra__field:focus-within {
+  border-color: var(--color-primary);
+}
+
+.items-extra__field input:focus {
+  outline: none;
+}
+
+.items-extra__field--rate {
+  width: 74px;
+}
+
+.items-extra__field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  text-align: end;
+}
+
+.items-extra__choice {
+  display: grid;
+  gap: 6px;
+}
+
+.items-extra__choice-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.items-extra__segments {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--color-sunken);
+}
+
+.items-extra__segments button {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 2px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.items-extra__segments button[aria-pressed='true'] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-thumb);
+  color: var(--color-text);
+}
+
+.items-extra__segments button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.items-extra__ticks {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.items-extra__ticks li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.items-extra__tick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.items-extra__tick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.items-extra__box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 5px;
+  background: var(--color-surface);
+  color: transparent;
+}
+
+.items-extra__tick input:checked + .items-extra__box {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.items-extra__tick input:focus-visible + .items-extra__box {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.items-extra__box .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.items-extra__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.items-extra__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.items-extras-add {
+  position: relative;
+}
+
+.items-extras-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: min(250px, 80vw);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-menu);
+}
+
+.items-extras-menu__head {
+  margin: 0;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.items-extras-menu__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.items-extras-menu__item + .items-extras-menu__item {
+  border-top: 1px solid var(--color-border);
+}
+
+.items-extras-menu__item:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.items-extras-menu__label {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.items-extras-menu__note {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}

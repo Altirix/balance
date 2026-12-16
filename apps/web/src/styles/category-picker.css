@@ -1,7 +1,6 @@
 /*
- * Category field and its sheet (D37). The field is a button that looks like the other inputs. The
- * sheet comes up from the bottom like the rollback dialog: a title, a search, and one list where
- * the sub-categories sit indented under their parent.
+ * Category field (D37) and the Add expense chips (board AddExpense). The field is a button that
+ * looks like the other inputs; the sheet both open is in category-sheet.css.
  */
 .cat-field__button {
   display: flex;
@@ -40,121 +39,56 @@
   outline-offset: 2px;
 }
 
-.cat-sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
+/* Add expense chips (board AddExpense): the chosen one filled, "More…" dashed. */
+.cat-chips__row {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgb(27 31 36 / 60%);
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.cat-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  width: 100%;
-  max-width: var(--size-content-max);
-  /* A fixed height, so the sheet does not jump while a search shortens the list. */
-  height: 85vh;
-  height: 85dvh;
-  padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 17px;
   background: var(--color-surface);
   color: var(--color-text);
-}
-
-.cat-sheet__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.cat-sheet__title {
-  margin: 0;
-  font-size: var(--text-lg);
-}
-
-.cat-sheet__empty {
-  margin: var(--space-3) 0;
-}
-
-.cat-list {
-  flex: 1 1 auto;
-  min-height: 0;
-  margin: 0 calc(-1 * var(--space-2));
-  padding: 0 var(--space-2);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.cat-list:focus {
-  outline: none;
-}
-
-.cat-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--size-touch);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 
-.cat-item--sub {
-  padding-inline-start: calc(var(--space-2) + 2rem);
+.cat-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.cat-item__icon {
+.cat-chip .cat-glyph {
   flex: none;
-  width: 1.5rem;
-  text-align: center;
 }
 
-.cat-item__name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.cat-chip[aria-checked='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
-.cat-item__tick {
-  flex: none;
-  width: 1.5rem;
+.cat-chip--more {
+  padding: 0 14px;
+  border-color: var(--color-accent-soft-border);
+  border-style: dashed;
+  background: transparent;
   color: var(--color-accent-text);
-  font-weight: 700;
-  text-align: center;
 }
 
-.cat-item[aria-selected='true'] {
-  background: var(--color-info-bg);
-  font-weight: 700;
-}
-
-@media (hover: hover) {
-  .cat-item:hover {
-    background: var(--color-bg);
-  }
-
-  .cat-item[aria-selected='true']:hover {
-    background: var(--color-info-bg);
-  }
-}
-
-.cat-list:focus-visible .cat-item--active {
+.cat-chip:focus-visible {
   outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-}
-
-@media (min-width: 640px) {
-  .cat-sheet-backdrop {
-    align-items: center;
-  }
-
-  .cat-sheet {
-    height: min(85vh, 40rem);
-    border-radius: var(--radius-md);
-  }
+  outline-offset: 2px;
 }

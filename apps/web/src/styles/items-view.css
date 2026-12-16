@@ -1,0 +1,320 @@
+/*
+ * Assign items over the expense form (board ScanManual): the people to choose from, the items as
+ * cards that a tap gives to the chosen person, the item being typed in, and "+ Add item".
+ */
+.items-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.items-view__count {
+  padding-inline-end: 8px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.items-view__choosing {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.items-view__people {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.items-view__person {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px 0 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.items-view__person .member-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 11px;
+}
+
+.items-view__person[aria-pressed='true'] {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-surface);
+}
+
+.items-view__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.items-view__whose {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.items-view__sum {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.items-view__sum strong {
+  color: var(--color-text);
+}
+
+.items-view__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An item row: the row itself is a button that gives the item to the chosen person; its name and
+   price are buttons of their own, over it, that open the item to change (board ScanManualEdit). */
+.items-view__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 50px;
+  padding: 0 14px 0 12px;
+}
+
+.items-view__line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.items-view__line[aria-pressed='true'] {
+  border-color: var(--color-accent-soft-border);
+  background: var(--color-accent-tint);
+}
+
+.items-view__item > :not(.items-view__line) {
+  position: relative;
+}
+
+.items-view__check,
+.items-view__avatars {
+  pointer-events: none;
+}
+
+/* The tick shows only on the chosen person's items (board ScanManualEdit). */
+.items-view__line[aria-pressed='false'] + .items-view__check {
+  visibility: hidden;
+}
+
+.items-view__check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+
+.items-view__line[aria-pressed='true'] + .items-view__check {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.items-view__check .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.items-view__name,
+.items-view__price {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: text;
+}
+
+.items-view__name {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 15px;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.items-view__avatars {
+  display: flex;
+}
+
+.items-view__avatars .member-avatar {
+  width: 22px;
+  height: 22px;
+  margin-inline-start: -5px;
+  border: 1.5px solid var(--color-surface);
+  font-size: 9px;
+}
+
+.items-view__price {
+  min-width: 52px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: end;
+}
+
+.items-view__typing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-primary);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.items-view__name-input,
+.items-view__price-input {
+  height: 42px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+}
+
+.items-view__name-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.items-view__price-input {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  width: 92px;
+  padding: 0 10px;
+  color: var(--color-text-muted);
+}
+
+.items-view__price-input input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  text-align: end;
+}
+
+.items-view__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.items-view__adds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.items-view__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 52px;
+  border: 1px dashed var(--color-border-dashed);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.items-view__add .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.items-view__gap {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.items-view__typing .field__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.items-view__sum .items-view__over {
+  color: var(--color-error);
+}
+
+.items-view__remove {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--color-chip-error-border);
+  border-radius: 10px;
+  background: var(--color-chip-error-bg);
+  color: var(--color-chip-error-text);
+  cursor: pointer;
+}
+
+.items-view__remove .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.items-view__edit-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}

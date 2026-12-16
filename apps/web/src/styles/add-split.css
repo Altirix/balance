@@ -1,0 +1,64 @@
+/* "Add to the split" (board AddExpenseMembers). */
+.add-split__lead {
+  margin: 0 24px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.add-split__list {
+  margin-top: 0;
+}
+
+.add-split__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  padding: 0 14px;
+  border-top: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.add-split__row:first-child {
+  border-top: 0;
+}
+
+.add-split__row--all {
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
+  font-weight: 600;
+}
+
+.add-split__name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.add-split__sub {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.add-split__count {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.add-split__row input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.add-split__foot {
+  text-align: center;
+}
+
+.add-split__actions {
+  padding: 10px 24px calc(16px + env(safe-area-inset-bottom));
+}

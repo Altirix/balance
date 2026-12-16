@@ -39,7 +39,17 @@ export function applyPresetToExpense(
   if (!result.ok) return { ok: false, error: result.error };
   return {
     ok: true,
-    split: draftFromSplit(result.split, input.currency, {}),
+    split: equalWhenEven(draftFromSplit(result.split, input.currency, {})),
     warnings: result.warnings,
   };
+}
+
+/**
+ * One share each is an Equal split, and opens on the Equal tab (board AddExpenseMore: "Everyone
+ * equally · Equal · all members").
+ */
+function equalWhenEven(split: SplitDraft): SplitDraft {
+  if (split.method !== 'weight') return split;
+  const values = split.included.map((id) => split.weight[id]);
+  return values.every((v) => v === values[0]) ? { ...split, method: 'equal' } : split;
 }

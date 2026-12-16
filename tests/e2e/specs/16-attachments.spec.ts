@@ -40,7 +40,7 @@ async function startExpense(page: Page, title: string, amount: string): Promise<
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
   await page.getByLabel('Amount', { exact: true }).fill(amount);
   await page.getByLabel('Description').fill(title);
 }
@@ -72,7 +72,7 @@ test('a photo added with an expense reaches the other phone, with no metadata an
   await expect(img).toHaveJSProperty('complete', true);
   await expect(a.page.getByText('Saves with the expense')).toBeVisible();
 
-  await a.page.getByRole('button', { name: 'Save expense' }).click();
+  await a.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
 
@@ -134,7 +134,7 @@ test('a photo added offline uploads after the signal returns, then the other pho
   const photo = await makePhoto(a.page);
   await openTab(a.page, 'Expenses');
   await startExpense(a.page, 'Taxi', '20.00');
-  await a.page.getByRole('button', { name: 'Save expense' }).click();
+  await a.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(expenseRow(a.page, 'Taxi')).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
 

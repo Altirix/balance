@@ -81,17 +81,19 @@ describe('member screen', () => {
     const shared = screen.getByRole('region', { name: m.sharedTitle('Ana', 1) });
     const row = within(shared).getByRole('link', { name: /^Groceries/ });
     expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
-    expect(row).toHaveTextContent('-£40.00');
+    expect(row).toHaveTextContent('\u2212£40.00');
     // The taxi did not involve Ana.
     expect(within(shared).queryByRole('link', { name: /^Taxi/ })).not.toBeInTheDocument();
     expect(screen.getByText(m.note)).toBeInTheDocument();
   });
 
-  it('has no Pay when the member saved no payment details', async () => {
+  it('opens Settle up, not Pay, when the member saved no payment details (gap 70)', async () => {
     const seeded = await seedBalancesGroup({ ...GROUP, handles: {} });
     renderAt(`/group/member/${seeded.ids.Ana}`);
     await screen.findByRole('heading', { level: 1, name: 'Ana' });
-    expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
+    for (const link of screen.queryAllByRole('link', { name: /^Pay / })) {
+      expect(link.getAttribute('href')).toMatch(/^\/group\/settle\?/);
+    }
   });
 
   it('says so for an unknown member', async () => {

@@ -30,7 +30,7 @@ test('a full session makes no third-party request, no CSP violation, and no toke
   await addExpense(a.page, { title: 'Walk', amount: '12.00', paidBy: 'Ana' });
   await a.page.getByRole('link', { name: /^Walk, / }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Walk' })).toBeVisible();
-  for (const tab of ['Activity', 'Summaries', 'More', 'Balances'] as const) {
+  for (const tab of ['Activity', 'Summary', 'More', 'Balances'] as const) {
     await openTab(a.page, tab);
   }
   await a.page.getByRole('link', { name: 'Settle up' }).click();

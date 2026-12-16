@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
+import { pickFormDate } from './date-sheet-support';
 import { resetAll } from './helpers';
 
 afterEach(resetAll);
@@ -33,7 +34,9 @@ async function seedFlat(): Promise<Seeded & { who: { groupId: string; memberId: 
 async function choosePreset(name: string) {
   await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
   await userEvent.click(
-    within(screen.getByRole('group', { name: p.picker.group })).getByRole('button', { name }),
+    within(await screen.findByRole('group', { name: p.picker.group })).getByRole('button', {
+      name,
+    }),
   );
 }
 
@@ -61,8 +64,7 @@ async function chloeLeaves(g: Awaited<ReturnType<typeof seedFlat>>) {
   await changeMemberPeriods(g.who, chloe, [{ join_date: '2025-09-01', leave_date: '2025-11-15' }]);
 }
 
-const setDate = (value: string) =>
-  fireEvent.change(screen.getByLabelText(e.form.date), { target: { value } });
+const setDate = pickFormDate;
 
 describe('preset screens', () => {
   it('shows the empty state with a link to the expense form', async () => {
@@ -180,25 +182,25 @@ describe('preset in the expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '48.00');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Rent');
-    setDate('2025-11-20');
+    await setDate('2025-11-20');
     await choosePreset('Rent 50/30/20');
 
     const notes = screen.getByRole('status', { name: p.picker.warningsLabel });
     expect(notes).toHaveTextContent(/Chloe is not active on 20 Nov.* left out of the split/);
     expect(notes).toHaveTextContent(p.picker.percentRescaled);
-    const shares = screen.getByRole('list', { name: e.form.sharesLabel });
+    const shares = screen.getByRole('list', { name: en.sheets.split.rows });
     expect(shares).toHaveTextContent('Ana');
     expect(shares).toHaveTextContent('£30.00');
     expect(shares).toHaveTextContent('£18.00');
     expect(shares).not.toHaveTextContent('Chloe');
 
     // The date moves back to a day when Chloe was active: the preset applies without notes.
-    setDate('2025-11-10');
+    await setDate('2025-11-10');
     await waitFor(() =>
       expect(screen.queryByRole('status', { name: p.picker.warningsLabel })).toBeNull(),
     );
-    expect(screen.getByRole('list', { name: e.form.sharesLabel })).toHaveTextContent('£9.60');
-    setDate('2025-11-20');
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£9.60');
+    await setDate('2025-11-20');
 
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(3));
@@ -227,12 +229,12 @@ describe('preset in the expense form', () => {
     await chloeLeaves(g);
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '10.00');
-    setDate('2025-11-20');
+    await setDate('2025-11-20');
     await choosePreset('Chloe only');
     expect(screen.getByRole('status', { name: p.picker.warningsLabel })).toHaveTextContent(
       p.picker.fallbackEqual,
     );
-    expect(screen.getByRole('list', { name: e.form.sharesLabel })).toHaveTextContent('£5.00');
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£5.00');
   });
 
   it('lets the person edit the split from the preset, and then stops re-applying it', async () => {
@@ -241,8 +243,7 @@ describe('preset in the expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
     await choosePreset('Rent 50/30/20');
-    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
-    // The percent preset opens as Shares with the same numbers (D50).
+    // The percent preset shows as Shares with the same numbers (D50), on the form's split card.
     expect(screen.getByRole('tab', { name: e.methods.weight })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -254,11 +255,10 @@ describe('preset in the expense form', () => {
     const chloe = screen.getByLabelText(e.split.weightLabel('Chloe'));
     await userEvent.clear(chloe);
     await userEvent.type(chloe, '30');
-    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
 
     expect(screen.getByText(p.picker.editedNote('Rent 50/30/20'))).toBeVisible();
-    setDate('2025-10-01');
-    expect(screen.getByRole('list', { name: e.form.sharesLabel })).toHaveTextContent('£40.00');
+    await setDate('2025-10-01');
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£40.00');
   });
 
   it('warns softly when a payer is not active on the date, and still saves', async () => {
@@ -267,7 +267,7 @@ describe('preset in the expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '9.00');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Late bill');
-    setDate('2025-11-20');
+    await setDate('2025-11-20');
     // The default split leaves Chloe out, so there is no warning yet.
     expect(screen.queryByText(/not active on 20 Nov/)).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText(e.form.paidBy), 'Chloe');
@@ -276,16 +276,22 @@ describe('preset in the expense form', () => {
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
   });
 
-  it('saves a Shares split as a preset from the split editor, and only Shares', async () => {
+  it('saves a Shares split as a preset from the Preset menu, and only Shares', async () => {
     await seedFlat();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
-    await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
-    expect(screen.queryByRole('button', { name: p.saveAs.button })).toBeNull();
-
-    await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
+    const pill = () => screen.getByRole('button', { name: /^Preset:/ });
+    const saveSplit = p.picker.saveSplit;
+    // Board AddExpenseMore: "Preset ▾" opens the menu over the card; Equal and Shares can be
+    // saved, Exact cannot.
+    await userEvent.click(pill());
+    expect(await screen.findByRole('button', { name: saveSplit })).toBeEnabled();
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toBeVisible();
+    await userEvent.click(pill());
     await userEvent.click(screen.getByRole('tab', { name: e.methods.exact }));
-    expect(screen.queryByRole('button', { name: p.saveAs.button })).toBeNull();
+    await userEvent.click(pill());
+    expect(screen.queryByRole('button', { name: saveSplit })).toBeNull();
+    await userEvent.click(pill());
     await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
 
     for (const [name, value] of [
@@ -297,7 +303,8 @@ describe('preset in the expense form', () => {
       await userEvent.clear(field);
       await userEvent.type(field, value);
     }
-    await userEvent.click(screen.getByRole('button', { name: p.saveAs.button }));
+    await userEvent.click(pill());
+    await userEvent.click(screen.getByRole('button', { name: saveSplit }));
     await userEvent.type(screen.getByLabelText(p.saveAs.nameLabel), 'Flat split');
     await userEvent.click(screen.getByRole('button', { name: p.saveAs.save }));
 
@@ -307,11 +314,44 @@ describe('preset in the expense form', () => {
       type: 'preset.created',
       payload: { name: 'Flat split', split: { method: 'weight' } },
     });
-    await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
+    const saved = await screen.findByRole('button', { name: 'Flat split' });
+    expect(saved).toHaveAttribute('aria-pressed', 'false');
+    expect(saved).toHaveAccessibleDescription(p.picker.lineRatio(['50', '30', '20']));
+  });
+
+  it('saves an Equal split as one share each, and says how each preset splits', async () => {
+    const g = await seedFlat();
+    await savePercentPreset(g, 'Ana and Ben');
+    renderAt('/group/add');
+    await userEvent.type(await screen.findByLabelText(e.form.amount), '30.00');
     await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
-    expect(screen.getByRole('button', { name: 'Flat split' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
+    await userEvent.click(await screen.findByRole('button', { name: p.picker.saveSplit }));
+    await userEvent.type(screen.getByLabelText(p.saveAs.nameLabel), 'Everyone');
+    await userEvent.click(screen.getByRole('button', { name: p.saveAs.save }));
+    expect(await screen.findByRole('button', { name: 'Everyone' })).toHaveAccessibleDescription(
+      p.picker.lineEqualAll,
+    );
+    expect((await outboxEvents()).at(-1)).toMatchObject({
+      type: 'preset.created',
+      payload: {
+        split: {
+          method: 'weight',
+          inputs: {
+            participants: [{ thousandths: 1000 }, { thousandths: 1000 }, { thousandths: 1000 }],
+          },
+        },
+      },
+    });
+    // Escape closes the menu and gives focus back to the pill.
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: p.picker.group })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Preset:/ })).toHaveFocus();
+    // One share each opens on the Equal tab.
+    await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
+    await choosePreset('Everyone');
+    expect(screen.getByRole('tab', { name: e.methods.equal })).toHaveAttribute(
+      'aria-selected',
+      'true',
     );
   });
 });

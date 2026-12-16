@@ -3,7 +3,8 @@ import { t } from '../i18n';
 import { ActivityIcon, ChartIcon, MoreIcon, ReceiptIcon, ScalesIcon } from './icons';
 
 export const NAV_ITEMS = [
-  { to: '/group', Icon: ScalesIcon, label: t.nav.balances, end: true },
+  // A person's page and the sheets under /group belong to Balances (board Person: Balances lit).
+  { to: '/group', Icon: ScalesIcon, label: t.nav.balances, end: false },
   { to: '/expenses', Icon: ReceiptIcon, label: t.nav.expenses, end: false },
   { to: '/activity', Icon: ActivityIcon, label: t.nav.activity, end: false },
   { to: '/summaries', Icon: ChartIcon, label: t.nav.summaries, end: false },

@@ -80,47 +80,82 @@ describe('category helpers', () => {
 });
 
 describe('categories screen', () => {
-  it('adds, renames, and archives a custom category; the expense form follows', async () => {
+  it('adds, renames, deletes and restores a custom category; the expense form follows', async () => {
+    const e = c.editor;
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     const router = renderAt('/more/categories');
-    expect(await screen.findByText(c.customEmpty)).toBeInTheDocument();
+    expect(await screen.findByText(c.pages.noOwn)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: c.add }));
-    await userEvent.type(screen.getByLabelText(c.name), 'Food');
+    // New opens the editor page (gap 99): empty name, Top level, no Delete, Create category.
+    await userEvent.click(screen.getByRole('link', { name: c.pages.newLabel }));
+    const name = await screen.findByLabelText(c.name);
+    expect(name).toHaveValue('');
+    expect(screen.getByRole('radio', { name: e.topLevel })).toBeChecked();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
+    expect(screen.getByText(e.headNewTop)).toBeInTheDocument();
+    await userEvent.type(name, 'Food');
     expect(screen.getByText(c.errorDuplicate)).toBeInTheDocument();
-    await userEvent.clear(screen.getByLabelText(c.name));
-    await userEvent.type(screen.getByLabelText(c.name), 'Pets');
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Pets');
+    await userEvent.click(screen.getByRole('button', { name: e.create }));
     expect(await screen.findByText(c.added('Pets'))).toBeInTheDocument();
     // The notice comes when the event is stored; the list follows the group state, which is read
     // again from IndexedDB a moment later (useLiveQuery). So the list is waited for, not read at once.
-    const list = await screen.findByRole('list', { name: c.customList });
-    expect(await within(list).findByText(DEFAULT_CUSTOM_ICON)).toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: c.pages.yourCategories });
+    // Line art only (gap 96): no icon picked shows the tag.
+    expect(await within(list).findByText('Pets')).toBeInTheDocument();
+    expect(within(list).queryByText(DEFAULT_CUSTOM_ICON)).toBeNull();
+    expect(within(list).getByText('yours · no budget')).toBeInTheDocument();
 
-    await userEvent.click(await screen.findByRole('button', { name: c.edit('Pets') }));
-    await userEvent.clear(screen.getByLabelText(c.name));
+    // Yours open their page, with Edit in the header (gap 102).
+    await userEvent.click(within(list).getByRole('link', { name: /^Pets/ }));
+    await userEvent.click(await screen.findByRole('link', { name: c.pages.editLabel('Pets') }));
+    await userEvent.clear(await screen.findByLabelText(c.name));
     await userEvent.type(screen.getByLabelText(c.name), 'Animals');
-    await userEvent.clear(screen.getByLabelText(c.icon));
-    await userEvent.type(screen.getByLabelText(c.icon), '🐾');
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    // The icon grid (board CategoryIcons): one radio per line icon, 32 in all (gap 100).
+    const icons = screen.getByRole('radiogroup', { name: c.icon });
+    expect(within(icons).getAllByRole('radio')).toHaveLength(32);
+    expect(within(icons).getByRole('radio', { name: 'waves' })).toBeInTheDocument();
+    await userEvent.click(within(icons).getByRole('radio', { name: 'paw print' }));
+    expect(within(icons).getByRole('radio', { name: 'paw print' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: e.save }));
     expect(await screen.findByText(c.saved('Animals'))).toBeInTheDocument();
 
     await router.navigate('/group/add');
-    await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: en.categories.picker.moreLabel }),
+    );
     expect(await screen.findByRole('option', { name: 'Animals' })).toBeInTheDocument();
 
+    // Delete, asked once (gap 103): it moves to Deleted, and Restore brings it back.
     await router.navigate('/more/categories');
-    await userEvent.click(await screen.findByRole('button', { name: c.edit('Animals') }));
-    await userEvent.click(await screen.findByRole('button', { name: c.archive('Animals') }));
-    await userEvent.click(screen.getByRole('button', { name: c.confirmYes }));
-    expect(await screen.findByText(c.archived('Animals'))).toBeInTheDocument();
-    const archived = await screen.findByRole('list', { name: c.archivedList });
-    expect(await within(archived).findByText(/Animals/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('link', { name: /^Animals/ }));
+    await userEvent.click(await screen.findByRole('link', { name: c.pages.editLabel('Animals') }));
+    await userEvent.click(await screen.findByRole('button', { name: e.deleteLabel('Animals') }));
+    expect(screen.getByText(e.confirmDelete('Animals'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: e.confirmYes }));
+    expect(await screen.findByText(e.deletedNotice('Animals'))).toBeInTheDocument();
+    const deleted = await screen.findByRole('list', { name: c.pages.deletedHeading(1) });
+    expect(await within(deleted).findByText('Animals')).toBeInTheDocument();
+    expect(within(deleted).getByText(/^deleted/)).toBeInTheDocument();
 
     await router.navigate('/group/add');
-    await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: en.categories.picker.moreLabel }),
+    );
     await screen.findByRole('option', { name: 'Food' });
     expect(screen.queryByRole('option', { name: 'Animals' })).not.toBeInTheDocument();
+
+    await router.navigate('/more/categories');
+    await userEvent.click(
+      await screen.findByRole('button', { name: c.pages.restoreLabel('Animals') }),
+    );
+    expect(await screen.findByText(c.pages.restored('Animals'))).toBeInTheDocument();
+    const mine = await screen.findByRole('list', { name: c.pages.yourCategories });
+    expect(await within(mine).findByText('Animals')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('list', { name: /^Deleted/ })).not.toBeInTheDocument(),
+    );
   });
 });
 
@@ -142,41 +177,60 @@ describe('monthly budget', () => {
       ],
     });
 
-  it('sets a group budget and a category budget, states over budget in words, and clears', async () => {
+  it('budgets set on the category pages show in By category on Summary, and clear', async () => {
     await seed();
-    renderAt('/summaries');
-    await screen.findByText('£120.00', { selector: 'p' });
-    expect(screen.getByText(b.none)).toBeInTheDocument();
+    const router = renderAt('/more/categories');
+    const sh = c.budgetSheet;
+    // The group budget, from the list (board CategoriesGroupBudget).
+    await userEvent.click(await screen.findByRole('button', { name: /^Whole group/ }));
+    let sheet = screen.getByRole('dialog', { name: sh.groupTitle });
+    await userEvent.type(within(sheet).getByLabelText(sh.amount), '100');
+    await userEvent.click(within(sheet).getByRole('button', { name: sh.save }));
+    expect(await screen.findByText(b.saved(b.groupName))).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: b.set }));
-    await userEvent.click(screen.getByRole('button', { name: b.save }));
-    expect(screen.getByText(b.errorAmount)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(b.amount), '100');
-    await userEvent.click(screen.getByRole('button', { name: b.save }));
-    expect(await screen.findByText(b.line('£120.00', '£100.00'))).toBeInTheDocument();
-    expect(screen.getByText(/Over budget by £20\.00/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('img', { name: b.barLabel(b.groupName, '£120.00', '£100.00') }),
-    ).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: b.set }));
-    await userEvent.selectOptions(screen.getByLabelText(b.scope), PETS);
-    await userEvent.type(screen.getByLabelText(b.amount), '200');
-    await userEvent.click(screen.getByRole('button', { name: b.save }));
-    expect(await screen.findByText(b.line('£90.00', '£200.00'))).toBeInTheDocument();
-    expect(screen.getByText(/£110\.00 left/)).toBeInTheDocument();
-    expect(document.querySelector('[style]')).toBeNull();
-
-    await userEvent.click(screen.getByRole('button', { name: b.clear(b.groupName) }));
-    expect(await screen.findByText(b.cleared(b.groupName))).toBeInTheDocument();
-    // The budget line follows the group state, read again a moment after the notice.
-    await waitFor(() =>
-      expect(screen.queryByText(b.line('£120.00', '£100.00'))).not.toBeInTheDocument(),
+    // By category leads with the group budget, over it in red words (gaps 83, 85).
+    await router.navigate('/summaries');
+    const byCategory = await screen.findByRole('region', { name: en.summary.byCategory });
+    const groupRow = within(byCategory).getAllByRole('listitem')[0];
+    expect(groupRow).toHaveTextContent(
+      `${en.summary.wholeGroup}£120.00 of £100Budget £100 this month · £20.00 over`,
+    );
+    expect(groupRow).toHaveAttribute('data-budget', 'over');
+    // The old Budget section is gone: budgets are set on the category pages (gap 97).
+    expect(document.querySelector('details.budget')).toBeNull();
+    // This year counts 12 × the monthly budget (user, 13 Dec).
+    await userEvent.click(screen.getByRole('button', { name: en.summary.ranges.thisYear }));
+    const yearRow = within(
+      await screen.findByRole('region', { name: en.summary.byCategory }),
+    ).getAllByRole('listitem')[0];
+    expect(yearRow).toHaveTextContent(
+      `${en.summary.wholeGroup}£120 of £1,200Budget £100 a month × 12 · £1,080 left`,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: en.summary.ranges.all }));
-    expect(await screen.findByText(b.needMonth)).toBeInTheDocument();
-    expect(screen.queryByText(b.line('£90.00', '£200.00'))).not.toBeInTheDocument();
+    // A category budget, from its page (board CategoryBudget).
+    await router.navigate(`/more/categories/${PETS}`);
+    await userEvent.click(await screen.findByRole('button', { name: /^Monthly budget/ }));
+    sheet = screen.getByRole('dialog', { name: sh.title('Pets') });
+    await userEvent.type(within(sheet).getByLabelText(sh.amount), '200');
+    await userEvent.click(within(sheet).getByRole('button', { name: sh.save }));
+    expect(await screen.findByText(b.saved('Pets'))).toBeInTheDocument();
+    await router.navigate('/summaries');
+    expect(
+      await within(await screen.findByRole('region', { name: en.summary.byCategory })).findByText(
+        /£110\.00 left/,
+      ),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[style]')).toBeNull();
+
+    // Removing the group budget takes its row away.
+    await router.navigate('/more/categories');
+    await userEvent.click(await screen.findByRole('button', { name: /^Whole group/ }));
+    sheet = screen.getByRole('dialog', { name: sh.groupTitle });
+    await userEvent.click(within(sheet).getByRole('button', { name: sh.remove }));
+    expect(await screen.findByText(b.cleared(b.groupName))).toBeInTheDocument();
+    await router.navigate('/summaries');
+    const after = await screen.findByRole('region', { name: en.summary.byCategory });
+    await waitFor(() => expect(within(after).queryByText(en.summary.wholeGroup)).toBeNull());
   });
 
   it('shows budget events in the activity log', () => {

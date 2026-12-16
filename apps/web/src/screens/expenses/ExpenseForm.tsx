@@ -1,22 +1,26 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { navigateUp, originState } from '../../features/navigation/up';
-import { refundStatus, type ExpenseRecord } from '@balance/core';
+import type { ExpenseRecord } from '@balance/core';
 import { IsoDate, newId, type PresetSplit } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { CategoryPicker } from '../../components/CategoryPicker';
+import { CategoryChips, CHIP_COUNT } from '../../components/CategoryChips';
+import { recentCategories } from '../../features/categories/recent';
 import {
   followDescription,
   isSuggestedCategory,
   useCategoryHistory,
 } from '../../features/categories/suggest';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { ScanIcon } from '../../components/icons';
+import { currencySymbol } from '../../features/currency/format';
 import { loadLastCurrency, saveLastCurrency } from '../../features/currency/last';
 import { rateBlocks } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
 import { dateInZone } from '../../group/events';
+import { memberTones } from '../../group/local';
 import { formatShortDate } from '../../group/format';
 import { addExpense, updateExpense } from '../../features/expenses/actions';
 import {
@@ -26,18 +30,16 @@ import {
   newExpenseDraft,
   type ExpenseDraft,
 } from '../../features/expenses/expense-draft';
-import { amountToInputText, formatAmount } from '../../features/expenses/format';
+import { amountToInputText } from '../../features/expenses/format';
 import {
   defaultParticipantIds,
   membersForSplit,
-  memberName,
   selectableMembers,
 } from '../../features/expenses/members';
-import type { PaidBy } from '../../features/expenses/payers-draft';
+import { payerIdsOf, type PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { namesByAmount } from '../../features/expenses/view';
 import { MoneyField, Notice } from './fields';
-import { RateSection } from './RateSection';
+import { RateCard } from './RateCard';
 import {
   FIELD_IDS,
   expenseErrors,
@@ -47,11 +49,22 @@ import {
   payerOptionsOf,
   presetNameMessage,
   savedManualRate,
-  splitNote,
 } from './expense-form-model';
-import { DateField, SaveFooter, SplitCard, TitleField } from './ExpenseFormParts';
-import { PaidByField } from './PaidByField';
-import { SplitEditor } from './SplitEditor';
+import { DateField, RefundedNote, SaveFooter, TitleField } from './ExpenseFormParts';
+import { DeleteAction } from './DeleteAction';
+import { PayersCard } from './PayersCard';
+import { absentOn } from './absent';
+import { SplitSection } from './SplitSection';
+import { splitFooter } from './split-card-model';
+
+// The full split editor (behind "Add a person" and an item split's Edit) loads when first opened.
+// Assign items (board ScanManual) loads when first opened.
+const ItemsView = lazy(() => import('./ItemsView'));
+
+// "Create …" in the category sheet opens the New category page; its editor loads when first used.
+const NewCategoryView = lazy(() =>
+  import('./NewCategoryView').then((m) => ({ default: m.NewCategoryView })),
+);
 import { NotFound } from './NotFound';
 import { newSplitDraft, type SplitDraft } from '../../features/expenses/split-draft';
 import {
@@ -63,7 +76,6 @@ import {
   type PresetApplication,
 } from '../../features/presets';
 import { joinNames } from '../../features/roster';
-import { PresetPicker } from '../presets/PresetPicker';
 import { releaseDrafts } from '../../features/attachments/local';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
@@ -136,7 +148,7 @@ function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): Expen
   });
 }
 
-/** Add or edit expense (wireframe wf-add-expense). The split editor is a second view. */
+/** Add or edit expense (board AddExpense). Assign items is a second view. */
 function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -147,7 +159,9 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const [draft, setDraft] = useState<ExpenseDraft>(
     () => parked?.draft ?? initialDraft(ctx, expense),
   );
-  const [view, setView] = useState<'form' | 'split'>('form');
+  const [view, setView] = useState<'form' | 'items'>('form');
+  // The name "Create …" opened the New category page with; null while the form shows.
+  const [creating, setCreating] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -178,8 +192,11 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     [draft, currency, groupMemberIds],
   );
   const today = dateInZone(ctx.timeZone);
-  // What linked refunds gave back (D39): an edit must still cover it (I29).
-  const refundedSoFar = expense ? (refundStatus(state, expense.id)?.refunded ?? 0) : 0;
+  const tones = useMemo(() => memberTones(state), [state]);
+  const payersAbsent = useMemo(() => {
+    const ids = payerIdsOf({ payerId: draft.payerId, payers: draft.payers }, []);
+    return absentOn(state, draft.date, ids, today);
+  }, [state, draft.date, draft.payerId, draft.payers, today]);
   // A saved rate stays while the date and the currency stay the same.
   const kept = useMemo(() => keptRateOf(expense, baseCurrency), [expense, baseCurrency]);
   const rate = useDraftRate({ date: draft.date, currency, baseCurrency, manual, kept });
@@ -187,6 +204,10 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const rateBlocked = rateBlocks(currency, baseCurrency, rateReady, evaluation.total);
 
   const categoryHistory = useCategoryHistory(state);
+  const recentCategoryIds = useMemo(
+    () => recentCategories(categoryHistory, CHIP_COUNT),
+    [categoryHistory],
+  );
   const presets = useMemo(() => livePresets(state), [state]);
   const chosenPreset = draft.presetId === null ? undefined : state.presets[draft.presetId];
   const livePreset = chosenPreset !== undefined && !chosenPreset.deleted ? chosenPreset : undefined;
@@ -205,10 +226,10 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   );
 
   // Members named by the expense who are not active on its date: allowed, with a soft warning.
-  const sharesNow = evaluation.split.shares;
   const inactiveNames = useMemo(
-    () => inactiveNamesOf(state, draft, sharesNow),
-    [state, draft, sharesNow],
+    // Payers only: the split card marks the people in the split itself (board AddExpenseExact).
+    () => inactiveNamesOf(state, draft, []),
+    [state, draft],
   );
 
   const savePreset = async (name: string, split: PresetSplit): Promise<string | null> => {
@@ -284,19 +305,18 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     });
   };
 
-  const applySplit = (split: SplitDraft, receiptTotal: number | null) => {
+  // A change in the split card or in Assign items.
+  const changeSplit = (split: SplitDraft) =>
     setDraft((d) => ({
       ...d,
       split,
       splitTouched: true,
-      // A change of the split by hand stops the preset from filling it again.
       presetEdited: d.presetEdited || JSON.stringify(split) !== JSON.stringify(d.split),
-      // The Item method sets the amount to the receipt total (I14).
-      ...(receiptTotal === null
-        ? {}
-        : { amount: amountToInputText(receiptTotal, currency), refund: false }),
     }));
-    setView('form');
+
+  // Scan keeps the form as typed, to come back to (ScanEntry).
+  const park = () => {
+    parkedAdd = { key: location.key, groupId: ctx.groupId, draft, currency, manual, photoOwnerId };
   };
 
   const errors = expenseErrors(draft, evaluation, attempted, currency);
@@ -335,30 +355,61 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     }
   }
 
-  if (view === 'split') {
-    const alsoIds = draft.split.included;
+  if (creating !== null) {
     return (
-      <SplitEditor
-        initial={draft.split}
-        total={evaluation.total}
-        refund={draft.refund}
-        currency={currency}
-        groupMemberIds={groupMemberIds}
-        members={membersForSplit(state, draft.date, alsoIds)}
-        dateLabel={formatShortDate(draft.date, today)}
-        payerName={
-          payersEvaluation === null
-            ? memberName(state, draft.payerId)
-            : f.payers.names(namesByAmount(state, payersEvaluation.amounts))
-        }
-        onApply={applySplit}
-        onCancel={() => setView('form')}
-        onSavePreset={savePreset}
-      />
+      <Suspense fallback={null}>
+        <NewCategoryView
+          ctx={ctx}
+          name={creating}
+          onBack={() => setCreating(null)}
+          onCreated={(categoryId) => {
+            setCreating(null);
+            patch({ categoryId, categoryTouched: true });
+          }}
+        />
+      </Suspense>
     );
   }
 
-  const shares = evaluation.split.shares;
+  // The items total becomes the amount when none is typed, and on a saved receipt, whose amount is
+  // its items (I14). A typed amount waits for the items to reach it (board ScanManual).
+  const amountFollowsItems = draft.amount.trim() === '' || expense?.data.split.method === 'item';
+  if (view === 'items') {
+    return (
+      <Suspense fallback={null}>
+        <ItemsView
+          items={draft.split.items}
+          members={membersForSplit(state, draft.date, [
+            ...draft.split.included,
+            ...draft.split.items.lines.flatMap((l) => l.assignees),
+          ])}
+          tones={tones}
+          meId={ctx.memberId}
+          evaluation={evaluation.split}
+          total={amountFollowsItems ? null : evaluation.total}
+          currency={currency}
+          onChange={(items) => changeSplit({ ...draft.split, method: 'item', items })}
+          onDone={() => {
+            setView('form');
+            const receipt = evaluation.split.receiptTotal;
+            if (amountFollowsItems && receipt !== null && receipt > 0) {
+              patch({ amount: amountToInputText(receipt, currency) });
+            }
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  // The line above Save. Exact amounts that do not add up say so there and in the card, not again
+  // as an error under the card (board AddExpenseExact).
+  const footer = splitFooter(
+    draft.split,
+    evaluation.split,
+    evaluation.total,
+    currency,
+    draft.amount.trim() === '',
+  );
   return (
     <section aria-labelledby="screen-title">
       <PageHeader
@@ -366,50 +417,58 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         backLabel={t.expenses.common.back}
         backTo={expense ? `/expenses/${expense.id}` : '/expenses'}
         action={
-          expense ? undefined : (
-            <ScanEntry
-              location={location}
-              onPark={() => {
-                parkedAdd = {
-                  key: location.key,
-                  groupId: ctx.groupId,
-                  draft,
-                  currency,
-                  manual,
-                  photoOwnerId,
-                };
-              }}
+          expense ? (
+            <DeleteAction
+              groupId={ctx.groupId}
+              memberId={ctx.memberId}
+              state={state}
+              record={expense}
+              today={today}
             />
+          ) : (
+            <ScanEntry location={location} onPark={park} />
           )
         }
       />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
-        <div className="amount-row">
-          <div className="amount-row__amount">
-            <MoneyField
-              id={FIELD_IDS.amount}
-              large
-              label={f.amount}
-              unit=""
-              hint={f.amountHint}
-              hintWhen="focus"
-              value={draft.amount}
-              onChange={(amount) => patch({ amount })}
-              error={errors.amount}
-            />
-          </div>
-          <div className="amount-row__currency">
-            <CurrencyPicker
-              id={FIELD_IDS.currency}
-              label={f.currency}
-              value={currency}
-              onChange={changeCurrency}
-            />
-          </div>
+        {expense === undefined ? null : (
+          <RefundedNote state={state} expense={expense} today={today} />
+        )}
+        {/* The amount leads, big and centred, with the currency as a pill under it (board AddExpense). */}
+        <div className="amount-hero">
+          <MoneyField
+            id={FIELD_IDS.amount}
+            hero
+            label={f.amount}
+            unit=""
+            prefix={currencySymbol(currency)}
+            placeholder="0.00"
+            hint={f.amountHint}
+            hintWhen="focus"
+            value={draft.amount}
+            onChange={(amount) => patch({ amount })}
+            error={errors.amount}
+          />
+          <CurrencyPicker id={FIELD_IDS.currency} pill value={currency} onChange={changeCurrency} />
         </div>
 
-        <RateSection
+        <TitleField
+          value={draft.title}
+          error={errors.title}
+          onChange={(title) => patch({ title })}
+        />
+
+        {/* Date on its own row, then the Paid by card (boards AddExpense, AddExpenseMore). */}
+        <DateField
+          value={draft.date}
+          error={errors.date}
+          onChange={changeDate}
+          today={today}
+          state={state}
+        />
+
+        <RateCard
           id={FIELD_IDS.rate}
           currency={currency}
           baseCurrency={baseCurrency}
@@ -420,71 +479,54 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           manualOpen={manualOpen}
           onManualOpen={setManualOpen}
           today={today}
+          date={draft.date}
           attempted={attempted}
         />
-
-        <TitleField
-          value={draft.title}
-          error={errors.title}
-          onChange={(title) => patch({ title })}
-        />
-
-        <DateField value={draft.date} error={errors.date} onChange={changeDate} />
-
-        <PaidByField
+        <PayersCard
           value={{ payerId: draft.payerId, payers: draft.payers }}
           evaluation={payersEvaluation}
           total={evaluation.total}
           currency={currency}
-          groupMemberIds={groupMemberIds}
           members={payerOptions}
           addable={payers}
           pickerId={FIELD_IDS.payer}
           error={errors.payer}
+          absent={payersAbsent}
+          tones={tones}
           onChange={(next: PaidBy) => patch({ payerId: next.payerId, payers: next.payers })}
         />
 
         {/* A refund entered on its own before linked refunds (D39) keeps its sign: shown, not
             changed here. New refunds start from Refund on a saved expense. */}
         {draft.refund ? <p className="field__hint">{t.refunds.formNote}</p> : null}
-        {refundedSoFar > 0 ? (
-          <Notice role="status">
-            {t.refunds.formHasRefunds(
-              formatAmount(refundedSoFar, expense?.data.currency ?? currency),
-            )}
-          </Notice>
-        ) : null}
 
-        <CategoryPicker
+        <CategoryChips
           legend={f.category}
           name="expense-category"
+          recent={recentCategoryIds}
           state={state}
           value={draft.categoryId}
           suggested={isSuggestedCategory(draft)}
           onChange={(categoryId) => patch({ categoryId, categoryTouched: true })}
+          onCreate={setCreating}
         />
 
-        {presets.length > 0 ? (
-          <PresetPicker
-            presets={presets}
-            chosenId={livePreset?.id ?? null}
-            edited={draft.presetEdited}
-            application={application}
-            dateLabel={formatShortDate(draft.date, today)}
-            memberName={(id) => memberName(state, id)}
-            onChoose={choosePreset}
-          />
-        ) : null}
-
-        <SplitCard
+        <SplitSection
+          draft={draft}
+          evaluation={evaluation}
           state={state}
-          method={draft.split.method}
-          shares={shares}
-          needsAmount={evaluation.total === null && draft.split.method !== 'item'}
+          meId={ctx.memberId}
           currency={currency}
-          note={splitNote(draft, livePreset, today)}
-          error={errors.split}
-          onEdit={() => setView('split')}
+          today={today}
+          presets={presets}
+          livePreset={livePreset}
+          application={application}
+          error={footer.blocked ? null : errors.split}
+          onChange={changeSplit}
+          onChoosePreset={choosePreset}
+          onSavePreset={savePreset}
+          onOpenItems={() => setView('items')}
+          scan={expense ? null : <ScanEntry location={location} row onPark={park} />}
         />
 
         <PhotoSection
@@ -513,9 +555,8 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           rateBlocked={rateBlocked}
           busy={busy}
           errors={errors}
-          total={evaluation.total}
-          shares={shares}
-          currency={currency}
+          footer={footer}
+          editing={expense !== undefined}
         />
       </form>
     </section>
@@ -544,23 +585,44 @@ async function storeExpense(
 }
 
 /** "Scan receipt" in the header of Add expense. The form is parked first, to come back to. */
+/**
+ * Scan from the form: the "Scan" pill in the header, or the "Scan the receipt" row on the Items
+ * tab (board AddExpenseItemsNew). Both keep the form as typed.
+ */
 function ScanEntry({
   location,
+  row = false,
   onPark,
 }: {
   location: ReturnType<typeof useLocation>;
+  row?: boolean;
   onPark: () => void;
 }) {
+  if (row) {
+    return (
+      <Link
+        className="items-card__action"
+        to={SCAN_ROUTE}
+        state={originState(location)}
+        onClick={onPark}
+      >
+        <ScanIcon className="icon" />
+        {t.sheets.items.scan}
+      </Link>
+    );
+  }
   return (
     <>
       <Link
-        className="button button--secondary page-header__button"
+        className="page-header__pill"
         to={SCAN_ROUTE}
         state={originState(location)}
+        aria-label={t.scan.entry.button}
         aria-describedby="scan-entry-hint"
         onClick={onPark}
       >
-        {t.scan.entry.button}
+        <ScanIcon className="icon" />
+        {t.scan.entry.pill}
       </Link>
       <span id="scan-entry-hint" className="sr-only">
         {t.scan.entry.hint}

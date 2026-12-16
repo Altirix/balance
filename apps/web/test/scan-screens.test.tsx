@@ -739,8 +739,8 @@ describe('the review screen', () => {
     await user.type(screen.getByLabelText(r.description), 'Dinner');
     await user.click(screen.getByRole('button', { name: r.save }));
     expect(await outboxEvents()).toHaveLength(0);
-    const own = screen.getByLabelText(en.currency.rate.ownRateLabel('USD', 'GBP'));
-    await user.type(own, '0.8');
+    const own = screen.getByLabelText(en.currency.rate.ownRateLabel('GBP', 'USD'));
+    await user.type(own, '1.25');
     await user.click(screen.getByRole('button', { name: r.save }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
     const payload = ExpenseCreatedPayload.parse((await outboxEvents())[0]?.payload);

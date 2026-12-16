@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test } from '../support/fixtures.ts';
 import {
+  activityEntry,
   expectBalances,
   openTab,
   pill,
@@ -62,7 +63,9 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
 
   // Undo from the activity log, as one row, and both phones are back to zero.
   await openTab(a.page, 'Activity');
-  await expect(a.page.getByText('Ana imported from Settle Up')).toHaveCount(1);
+  const row = activityEntry(a.page, /^You imported .+ from Settle Up$/);
+  await expect(row).toHaveCount(1);
+  await row.click();
   await a.page.getByRole('button', { name: /^Undo import/ }).click();
   const dialog = a.page.getByRole('dialog', { name: 'Undo this import?' });
   await dialog.getByRole('button', { name: 'Undo import' }).click();
@@ -70,6 +73,9 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
   await expect(pill(a.page)).toHaveText('Synced');
 
   await syncByReload(b.page);
-  await expectBalances(a.page, {});
-  await expectBalances(b.page, {});
+  // With no expenses left, Balances lists everyone at £0.00 (board NewGroup).
+  await openTab(a.page, 'Balances');
+  const zero = { Ana: 0, Ben: 0, Chloe: 0 };
+  await expectBalances(a.page, zero);
+  await expectBalances(b.page, zero);
 });

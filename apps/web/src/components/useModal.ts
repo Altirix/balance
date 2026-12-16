@@ -34,7 +34,7 @@ export function useModal<T extends HTMLElement = HTMLButtonElement>(
     const back = returnRef?.current ?? opener;
     const root = document.documentElement;
     root.classList.add(OPEN_CLASS);
-    keepRef.current?.focus();
+    keepRef.current?.focus({ preventScroll: true });
     return () => {
       root.classList.remove(OPEN_CLASS);
       if (back !== null && back.isConnected) back.focus();

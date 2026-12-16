@@ -1,0 +1,383 @@
+/*
+ * Settle up and Choose a payment (boards SettleUp, SettleUpPartial, SettleUpPick): the pair with
+ * both avatars, the big amount, the After this payment card, and the picker of payments.
+ */
+.settle__position {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.settle__position:hover {
+  background: var(--color-sunken);
+}
+
+.settle__pair-head {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.settle__avatars {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settle__avatars .member-avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 1.125rem;
+}
+
+/* A dashed line ending in an arrow head, from payer to receiver. */
+.settle__arrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 92px;
+  color: var(--color-primary);
+}
+
+/* Short dashes, then a separate → glyph (board SettleUp). */
+.settle__arrow::before {
+  flex: 1;
+  height: 1.5px;
+  background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px);
+  content: '';
+}
+
+.settle__arrow::after {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  line-height: 1;
+  content: '→';
+}
+
+.settle h2.settle__pays {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.settle__pays-word {
+  color: var(--color-accent-text);
+}
+
+.settle__amount-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.settle__amount-hint strong {
+  color: var(--color-text);
+}
+
+.settle__pay-all {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* After this payment */
+.settle-after {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.settle h2.settle-after__title {
+  margin: 0 0 6px;
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settle-after__people,
+.settle-after__transfers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settle-after__person {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 15px;
+}
+
+.settle-after__name {
+  flex: 1;
+}
+
+.settle-after__before {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.settle-after__after {
+  min-width: 84px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-align: end;
+}
+
+.settle-after__after[data-sign='-1'] {
+  color: var(--color-error);
+}
+
+.settle-after__after[data-sign='1'] {
+  color: var(--color-success);
+}
+
+.settle-after__left {
+  margin: 12px 0 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.settle-after__transfer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.settle-after__transfer--rest {
+  color: var(--color-accent-text);
+}
+
+/* Choose a payment */
+.settle h2.settle-pick__head {
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.settle-pick__card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.settle-pick__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.settle-pick__card > :first-child {
+  border-top: 0;
+}
+
+.settle-pick__row input[type='radio'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.settle-pick__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.settle-pick__sub {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.settle-pick__amount {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.settle-pick__row .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-accent-text);
+}
+
+.settle-pick__photos {
+  padding: 0 16px 12px;
+}
+
+.settle-pick__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+/* Settle up and Choose a payment stay mounted; only one shows. */
+.settle[hidden] {
+  display: none;
+}
+
+/* Choose a payment fills the screen, so "Use this payment" sits at the bottom as drawn. */
+.settle-pick:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: calc(100dvh - 120px);
+}
+
+.settle-pick > .form-actions {
+  margin-top: auto;
+}
+
+.settle-pick .field__hint {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* More than owed: an amber pill under the amount (board SettleUpOver). */
+.settle__over {
+  justify-self: center;
+  margin: 0 auto;
+  padding: 4px 12px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: 13px;
+  text-align: center;
+}
+
+.settle__sheet-pair {
+  font-family: var(--font-mono);
+}
+
+/* No amount yet (board SettleUpNoAmount). */
+.settle-after__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* Everyone is settled (board SettleUpSettled). */
+.settled-hero {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 24px 0 8px;
+  text-align: center;
+}
+
+.settled-hero__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  background: var(--color-accent-tint);
+  color: var(--color-primary);
+}
+
+.settled-hero__icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.settled-hero__title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 20px;
+}
+
+.settled-hero__body {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.settled-last {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.settle h2.settled-last__title {
+  margin: 0 0 10px;
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settled-last__row {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.settled-last__amount {
+  font-weight: 600;
+}
+
+/* Settle up fills the screen, so its foot sits at the bottom edge as drawn (boards SettleUp,
+   SettleUpSettled), however short the content. */
+.app-main:has(> .settle--screen:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.app-main > .settle--screen:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.settle__form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.settle__form > .form-actions,
+.settle--screen > .form-actions {
+  margin-top: auto;
+}

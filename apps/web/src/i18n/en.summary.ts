@@ -8,41 +8,63 @@ export const summary = {
     thisMonth: 'This month',
     lastMonth: 'Last month',
     thisYear: 'This year',
-    all: 'All time',
+    all: 'All',
     custom: 'Custom',
+    /** The period in the header pill for All. */
+    allTime: 'All time',
   },
+  /** Eyebrow over the total (board Summaries). */
+  spentTogether: 'Spent together',
+  overDays: (count: string, days: number) =>
+    `${count} over ${days === 1 ? '1 day' : `${days} days`}`,
+  overMonths: (count: string, months: number) =>
+    `${count} over ${months === 1 ? '1 month' : `${months} months`}`,
+  /** After the daily average: "€72 a day". */
+  aDay: 'a day',
+  budget: {
+    of: (spent: string, budget: string) => `${spent} of ${budget}`,
+    note: (budget: string, period: string, rest: string) => `Budget ${budget} ${period} · ${rest}`,
+    /** The year view (board SummaryYear): "Budget €125 a month × 12 · €320 left". */
+    yearNote: (monthly: string, months: number, rest: string) =>
+      `Budget ${monthly} a month × ${months} · ${rest}`,
+    left: (amount: string) => `${amount} left`,
+    over: (amount: string) => `${amount} over`,
+    thisMonth: 'this month',
+    /** An opened month that is not the current one: "in May". */
+    inMonth: (month: string) => `in ${month}`,
+    /** This year: 12 × the monthly budget. */
+    aYear: 'a year',
+  },
+  allCategories: (n: number) => `All ${n} categories`,
+  topCategories: 'Show the top 5',
+  paid: (amount: string) => `paid ${amount}`,
+  shareNote: 'Share = what each person used.',
   customFrom: 'From',
   customTo: 'To',
   customBackwards: 'The start date must be before the end date.',
   total: (amount: string, currency: string) => `${amount} spent in ${currency}`,
-  totalLine: 'Total spent',
   expenseCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
   emptyTitle: 'No spending in this range.',
-  emptyPreviousMonth: 'Previous month',
+  emptyThisYear: 'See this year',
   emptyAll: 'Show all time',
-  noPositive: 'Refunds cancel all spending in this range, so there is no chart.',
   byCategory: 'By category',
-  otherSlice: 'Other categories',
-  categoryChart: (total: string) => `Spending by category. Total ${total}.`,
-  categoryTable: 'Spending by category',
-  columnCategory: 'Category',
-  columnAmount: 'Amount',
-  columnShare: 'Share',
-  /** Breakdown of a category by sub-category (D37). */
+  /** The group budget's row at the top of By category (gap 83). */
+  wholeGroup: 'Whole group',
+  /** Under By month (gap 86). */
+  monthHint: 'Tap a month to see its days.',
+  /** Shows the months before the recent six (gap 94). */
+  showMonths: (first: string, last: string) =>
+    first === last ? `Show ${first}` : `Show ${first} – ${last}`,
+  showLess: 'Show less',
+  openMonth: (month: string, amount: string) => `${month}, ${amount}. Show its days`,
+  /** The breadcrumb of an opened month, week or day (gap 98): "× 2026 › Jun › Mon 8". */
+  crumbs: 'Where you are',
+  crumbsClose: 'Close, back to periods',
+  backTo: (period: string) => `Back to ${period}`,
   showBreakdown: (name: string) => `Show the sub-categories of ${name}`,
   hideBreakdown: (name: string) => `Hide the sub-categories of ${name}`,
   remainder: (name: string) => `Other ${name}`,
-  /** Read after the share of a sub-category, so it is clear what it is a share of. */
-  breakdownOf: (name: string) => ` of ${name}`,
   byMonth: 'By month',
-  monthCaption: 'Spending by month',
-  monthScrollLabel: 'Chart of spending by month',
-  monthPicked: (month: string, amount: string) => `${month}: ${amount}`,
-  monthBar: (month: string, amount: string) => `${month}, ${amount}`,
-  monthChart: (first: string, last: string) => `Spending by month, ${first} to ${last}.`,
-  monthTable: 'Spending by month',
-  columnMonth: 'Month',
-  monthsShown: (shown: number, total: number) => `Showing the newest ${shown} of ${total} months.`,
   byDay: 'By day',
   /** Accessible name of the heat grid. */
   dayGrid: 'Spending by day. Use the arrow keys to move between days.',
@@ -54,15 +76,22 @@ export const summary = {
   /** The line under the grid for the chosen day: "Sat 8 Jun · €148.00 · 4 expenses". */
   dayReadout: (day: string, amount: string | null, count: string) =>
     amount === null ? `${day} · nothing spent` : `${day} · ${amount} · ${count}`,
+  /** The last column of the day grid: each week's total (gap 95). */
+  weekColumn: 'Week',
+  /** An opened week's days (board SummaryWeekOpened). */
+  dayHint: 'Tap a day to see its expenses.',
+  openDay: (day: string, amount: string) => `${day}, ${amount}. Show its expenses`,
+  /** An opened day (board SummaryDayOpened). */
+  expensesCard: 'Expenses',
+  seeInExpenses: 'See in Expenses',
+  weekCell: (first: string, amount: string) => `Week of ${first}, ${amount}`,
   heatLess: 'less',
   heatMore: 'more',
-  heatPeak: (day: string, amount: string) => `Peak: ${day}, ${amount}`,
+  heatPeak: (day: string, amount: string) => `peak: ${day}, ${amount}`,
   heatCapped: (weeks: number) => `Showing the last ${weeks} weeks with spending.`,
   byMember: 'By member',
-  byBudget: 'Budgets',
   memberTable: 'Share and payments by member',
   columnMember: 'Member',
   columnShareOwed: 'Share',
   columnPaid: 'Paid',
-  memberHint: 'Share is what the spending cost the member. Paid is what the member paid out.',
 } as const;

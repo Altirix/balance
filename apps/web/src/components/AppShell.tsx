@@ -10,6 +10,7 @@ import { DemoNotice } from '../features/demo/DemoNotice';
 import { RetentionBanner } from '../features/retention/RetentionBanner';
 import { SyncNotices } from '../sync/SyncNotices';
 import { UpdateBanner } from './UpdateBanner';
+import { HeaderSlotProvider, useHeaderSlotState } from './HeaderSlot';
 
 /** Path of "Who are you", the one entry screen that belongs to a group. */
 const WHO_PATH = '/who';
@@ -18,7 +19,12 @@ const WHO_PATH = '/who';
  * Screens that open as full-screen sheets: no tab bar, and the main action pinned in a footer
  * with a one-line summary (`.form-actions`). Back or the action closes them.
  */
-const SHEET_PATHS = ['/group/add', '/expenses/:expenseId/edit', '/group/settle'] as const;
+const SHEET_PATHS = [
+  '/group/add',
+  '/expenses/:expenseId',
+  '/expenses/:expenseId/edit',
+  '/group/settle',
+] as const;
 
 export function isSheetPath(pathname: string): boolean {
   return SHEET_PATHS.some((pattern) => matchPath(pattern, pathname) !== null);
@@ -43,9 +49,12 @@ export function AppShell({ withNav }: AppShellProps) {
   const sheet = withNav && isSheetPath(pathname);
   // The history trail that Back uses to tell "pop" from "replace" (features/navigation/up.ts).
   useRecordTrail();
-  // Group screens show the group name; entry screens show the app name and no sync pill.
+  const header = useHeaderSlotState();
+  const who = pathname === WHO_PATH;
+  // Group screens and "Who are you" show the group name; entry screens show the app name and no
+  // sync pill. A screen that draws its own bar (ScreenBar) replaces this default.
   const groupName =
-    withNav && (session.status === 'ready' || session.status === 'no-member')
+    (withNav || who) && (session.status === 'ready' || session.status === 'no-member')
       ? session.group.name
       : null;
 
@@ -59,51 +68,64 @@ export function AppShell({ withNav }: AppShellProps) {
   }, [pathname]);
 
   return (
-    <div
-      className={
-        withNav
-          ? sheet
-            ? 'app-shell app-shell--sheet'
-            : 'app-shell'
-          : 'app-shell app-shell--entry'
-      }
-    >
-      <a className="skip-link" href="#main">
-        {t.app.skipToContent}
-      </a>
-      <header className="app-header">
-        <div className="app-header__inner app-column">
-          {groupName === null ? (
-            <NavLink to="/" end className="app-brand">
-              <BrandMark className="app-brand__mark" />
-              <span className="app-brand__name">{t.app.name}</span>
-            </NavLink>
-          ) : (
-            <p className="app-brand">
-              <BrandMark className="app-brand__mark" />
-              <span className="app-brand__name">{groupName}</span>
-            </p>
-          )}
-          {withNav ? <SyncPill /> : null}
-        </div>
-      </header>
-      {/* Banners sit in the page flow above the content, so they never cover an action. */}
-      <div className="app-notices app-column">
-        <SyncNotices />
-        <UpdateBanner />
-        {/* "Who are you" is the first screen of a group too. */}
-        {withNav || pathname === WHO_PATH ? <DemoNotice /> : null}
-        {withNav ? <RetentionBanner /> : null}
-      </div>
-      <main
-        id="main"
-        className={withNav ? 'app-main app-column' : 'app-main app-main--bare app-column'}
-        ref={mainRef}
-        tabIndex={-1}
+    <HeaderSlotProvider slot={header.slot}>
+      <div
+        className={
+          withNav
+            ? sheet
+              ? 'app-shell app-shell--sheet'
+              : 'app-shell'
+            : 'app-shell app-shell--entry'
+        }
       >
-        <Outlet />
-      </main>
-      {withNav && !sheet ? <BottomNav /> : null}
-    </div>
+        <a className="skip-link" href="#main">
+          {t.app.skipToContent}
+        </a>
+        <header className="app-header">
+          <div className="app-header__inner app-column">
+            <div className="screen-bar" ref={header.setTarget} hidden={!header.claimed} />
+            {header.claimed ? null : <DefaultBar groupName={groupName} dot={!who} />}
+            {withNav ? <SyncPill /> : null}
+          </div>
+        </header>
+        {/* Banners sit in the page flow above the content, so they never cover an action. */}
+        <div className="app-notices app-column">
+          <SyncNotices />
+          <UpdateBanner />
+          {/* "Who are you" is the first screen of a group too. */}
+          {withNav || pathname === WHO_PATH ? <DemoNotice /> : null}
+          {withNav ? <RetentionBanner /> : null}
+        </div>
+        <main
+          id="main"
+          className={withNav ? 'app-main app-column' : 'app-main app-main--bare app-column'}
+          ref={mainRef}
+          tabIndex={-1}
+        >
+          <Outlet />
+        </main>
+        {withNav && !sheet ? <BottomNav /> : null}
+      </div>
+    </HeaderSlotProvider>
+  );
+}
+
+/**
+ * The header when the screen draws no bar of its own: the brand (a home link) on entry screens,
+ * else the group name, after an accent dot on group screens (boards Main, Join).
+ */
+function DefaultBar({ groupName, dot }: { groupName: string | null; dot: boolean }) {
+  if (groupName === null)
+    return (
+      <NavLink to="/" end className="app-brand">
+        <BrandMark className="app-brand__mark" />
+        <span className="app-brand__name">{t.app.name}</span>
+      </NavLink>
+    );
+  return (
+    <p className="app-brand">
+      {dot ? <span className="group-dot" aria-hidden="true" /> : null}
+      <span className="app-brand__name">{groupName}</span>
+    </p>
   );
 }

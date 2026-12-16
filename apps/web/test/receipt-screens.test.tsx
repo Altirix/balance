@@ -30,7 +30,10 @@ describe('expense list', () => {
     const router = renderAt('/expenses');
     const row = await screen.findByRole('link', { name: /^Dinner, / });
     expect(row).toHaveAccessibleName(expect.stringContaining(r.openBadge));
-    expect(within(row).getByText(r.openBadge)).toBeVisible();
+    // The row's line says how many lines wait for a person, in the accent (gap 65).
+    expect(row.querySelector('.expense-row__meta[data-assign="true"]')).toHaveTextContent(
+      /items? to assign$/,
+    );
     expect(row).toHaveAttribute('href', `/group/expenses/${g.expenseId}/assign`);
     await userEvent.click(row);
     expect(router.state.location.pathname).toBe(`/group/expenses/${g.expenseId}/assign`);

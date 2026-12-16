@@ -38,6 +38,12 @@ describe('heat model', () => {
     expect(level('2026-06-05')).toBe(0);
   });
 
+  it('stops the current month at the Sunday of this week', () => {
+    const weeks = heatModel(TRIP, JUNE, '2026-06-03')?.weeks ?? [];
+    expect(weeks).toHaveLength(1);
+    expect(weeks[0]?.[6]?.date).toBe('2026-06-07');
+  });
+
   it('pads an open range to whole weeks around the spending', () => {
     const weeks = heatModel(TRIP, { from: null, to: null })?.weeks ?? [];
     expect(weeks).toHaveLength(1);
@@ -67,12 +73,20 @@ describe('day heat grid', () => {
     expect(peak).toHaveAttribute('aria-pressed', 'true');
     expect(peak).toHaveAttribute('tabindex', '0');
     expect(screen.getByText('Thu 4 Jun · €148.00 · 4 expenses')).toBeInTheDocument();
-    expect(screen.getByText('Peak: Thu 4 Jun, €148.00')).toBeInTheDocument();
+    expect(screen.getByText('peak: Thu 4, €148')).toBeInTheDocument();
 
     const empty = screen.getByRole('button', { name: `${formatDayLong('2026-06-05')}, nothing` });
     await userEvent.click(empty);
     expect(empty).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Fri 5 Jun · nothing spent')).toBeInTheDocument();
+  });
+
+  it('picks today first when the grid shows it', () => {
+    render(<DayHeat byDay={TRIP} range={JUNE} currency="EUR" today="2026-06-03" />);
+    expect(screen.getByRole('button', { name: /^Wed 3 June/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('moves between days with the arrow keys', async () => {

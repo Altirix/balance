@@ -1,9 +1,12 @@
 import type { Page } from '@playwright/test';
 import {
+  activityEntry,
   enterReceiptByHand,
   escapeRegExp,
   expectBalances,
   expenseRow,
+  addReceiptExtra,
+  chooseItemsFor,
   openSplitOf,
   openTab,
   pill,
@@ -32,16 +35,16 @@ function line(page: Page, name: string) {
   return page.getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, `) });
 }
 
-/** Creates the dinner by hand (D50), then puts every line on Ana in the split editor. */
+/** Creates the dinner by hand, then puts every line on Ana in Assign items over the form. */
 async function createDinner(page: Page): Promise<void> {
   await enterReceiptByHand(page, 'Dinner', 'Ana', LINES);
   await openSplitOf(page, 'Dinner');
-  await page.getByRole('group', { name: 'Assign to' }).getByRole('button', { name: 'Ana' }).click();
+  await chooseItemsFor(page, 'Ana');
   for (const { name } of LINES) await line(page, name).click();
-  await page.getByLabel('Tip or service').fill('2.00');
-  await page.getByRole('button', { name: 'Apply split' }).click();
+  await addReceiptExtra(page, 'Tip', '2.00');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('31.00');
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   // Saving an edit goes back to the expense.
   await expect(page.getByRole('heading', { level: 1, name: 'Dinner' })).toBeVisible();
   await openTab(page, 'Expenses');
@@ -135,7 +138,7 @@ test('two phones assign items at the same time, and the receipt goes from open t
 
   // The activity log shows one row for Ben's taps, not one for each tap.
   await openTab(b.page, 'Activity');
-  await expect(b.page.getByText('Ben chose 3 items on Dinner')).toHaveCount(1);
+  await expect(activityEntry(b.page, 'You chose 3 items on Dinner')).toHaveCount(1);
 
   // The server took every tap as a plain event: no conflict flag.
   const taps = (await serverLog(apiUrl, link)).filter((e) => e.type === 'expense.items_assigned');

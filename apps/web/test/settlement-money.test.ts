@@ -50,7 +50,7 @@ describe('amount input', () => {
 
   it('formats amounts with a symbol and sign', () => {
     expect(formatAmount(3000, 'GBP')).toBe('£30.00');
-    expect(formatSigned(-3000, 'GBP')).toBe('-£30.00');
+    expect(formatSigned(-3000, 'GBP')).toBe('\u2212£30.00');
     expect(formatSigned(4500, 'GBP')).toBe('+£45.00');
     expect(formatSigned(0, 'GBP')).toBe('£0.00');
     expect(formatAmount(1500, 'JPY')).toBe('¥1,500');

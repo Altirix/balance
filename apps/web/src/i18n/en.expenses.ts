@@ -93,26 +93,30 @@ export const expenses = {
     empty: 'No expenses yet.',
     emptyAction: 'Add the first expense',
     add: 'Add expense',
-    paidBy: (names: string) => `Paid by ${names}`,
     /** Two or more payers, the one who paid most first: "Ana and Ben paid", "Ana and 2 others paid". */
     severalPaid: (names: readonly string[]) => `${namesPhrase(names)} paid`,
-    yourShare: (amount: string) => `Your share ${amount}`,
-    notInSplit: 'Not in this split',
-    openLabel: (title: string, amount: string, date: string) => `${title}, ${amount}, ${date}`,
+    /** The row's second line (board Expenses): "Marta paid · your share €9.50". */
+    rowShare: (amount: string) => `your share ${amount}`,
+    rowNotInSplit: 'not in the split',
+    /** Who paid, on the row (gap 66): "Marta paid", "Marta +1 paid". */
+    rowPaid: (first: string, others: number) =>
+      others === 0 ? `${first} paid` : `${first} +${others} paid`,
+    /** Who a refund went to (row states board): "To Ines", "To Ines +1". */
+    rowTo: (first: string, others: number) =>
+      others === 0 ? `To ${first}` : `To ${first} +${others}`,
+    /** An item split (gap 65). */
+    rowToAssign: (n: number) => (n === 1 ? '1 item to assign' : `${n} items to assign`),
+    rowItemsYours: (mine: number, total: number) => `${mine} of ${total} items yours`,
+    /** A refund row's title (row states board). */
+    rowRefundTitle: (title: string) => (/^refund\b/i.test(title) ? title : `Refund: ${title}`),
+    rowRefunded: 'refunded',
+    rowPartRefunded: 'part refunded',
+    /** The group-currency amount under a provisional rate (gap 62). */
+    rowApprox: (amount: string) => `≈ ${amount}`,
+    /** The link name: title, amount, who paid, date. */
+    rowLabel: (title: string, amount: string, paid: string, date: string) =>
+      `${title}, ${amount}, ${paid}, ${date}`,
     search: 'Search expenses',
-    searchHint: 'Search',
-    /** The one hint under the search field. */
-    searchExamples: 'For example: taxi, 12.50, over 50, march, last week',
-    clearSearch: 'Clear search',
-    noSearchMatches: (query: string) => `No expenses match "${query}".`,
-    filtersLabel: 'Filter expenses',
-    mine: 'Mine',
-    allCategories: 'All categories',
-    anyPayer: 'Any payer',
-    categoryFilter: 'Category',
-    payerFilter: 'Paid by',
-    noMatches: 'No expenses match.',
-    clearFilters: 'Clear filters',
     /** Shown count of the filtered list. */
     resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
     /** Count and total of the filtered list: "7 expenses, £212.40". */
@@ -128,7 +132,7 @@ export const expenses = {
         : `${n} changes waiting, they send when you are online`,
   },
   form: {
-    titleAdd: 'Add expense',
+    titleAdd: 'New expense',
     titleEdit: 'Edit expense',
     amount: 'Amount',
     amountHint: 'Numbers only. Use a dot or a comma for decimals.',
@@ -141,6 +145,10 @@ export const expenses = {
       names: (names: readonly string[]) => (names.length === 0 ? 'nobody yet' : namesPhrase(names)),
       addPerson: 'Add a person',
       addPayer: 'Add a payer',
+      // The Paid by card (boards AddExpense, AddExpenseMore)
+      cardTotal: (paid: string, total: string) => `${paid} of ${total}`,
+      addAsPayer: (name: string) => `Add ${name} as a payer`,
+      addPayerLabel: 'Add a payer:',
       payerN: (n: number) => `Payer ${n}`,
       remove: (name: string) => `Remove ${name} as payer`,
       amountLabel: (name: string) => `${name}: amount paid`,
@@ -150,10 +158,24 @@ export const expenses = {
       over: (diff: string) => `${diff} too much. Take it off a payer's amount.`,
       needAmount: 'Enter the amount first.',
       fieldInvalid: 'Enter an amount, for example 12.50.',
+      /** "All N members…" opens this sheet in a big group (item 13). */
+      sheetTitle: 'Add a payer',
+      sheetLead: (n: number) =>
+        n === 1 ? '1 member is not paying yet.' : `${n} members are not paying yet.`,
       saveBlocked: (reason: string) => `Save is off. ${reason}`,
       errors: payerErrors,
     },
     date: 'Date',
+    /** The form's Date sheet (board AddExpenseDate). */
+    dateSheet: {
+      close: 'Close, keep the date',
+      quickLabel: 'Quick picks',
+      today: 'Today',
+      yesterday: 'Yesterday',
+      ago: (n: number) =>
+        n === 0 ? 'today' : n === 1 ? 'yesterday' : n > 0 ? `${n} days ago` : `in ${-n} days`,
+      use: (day: string) => `Use ${day}`,
+    },
     category: 'Category',
     split: 'Split',
     splitSummary: (method: string) => `Split: ${method}`,
@@ -164,9 +186,11 @@ export const expenses = {
     sharesLabel: 'Shares',
     shareRow: (name: string, amount: string) => `${name} ${amount}`,
     save: 'Save expense',
+    saveChanges: 'Save changes',
     saving: 'Saving',
     saveFailed: 'The expense was not saved. Try again. Your entries are still here.',
     fixErrors: 'Fix the marked fields, then save again.',
+    tryAgain: 'Try again',
     errors: {
       amountEmpty: 'Amount: enter a number above 0.',
       amountInvalid: 'Amount: enter a number above 0.',
@@ -302,6 +326,13 @@ export const expenses = {
     category: 'Category',
     method: 'Split method',
     shares: 'Shares',
+    /** The Split row (board ExpenseDetail): "Equal · 4 people". */
+    split: 'Split',
+    splitLine: (method: string, people: number) =>
+      people === 1 ? `${method} · 1 person` : `${method} · ${people} people`,
+    /** Me in the shares: "Marta (you)". */
+    you: (name: string) => `${name} (you)`,
+    deleteShort: 'Delete',
     receiptItems: 'Receipt items',
     taxLine: 'Tax',
     tipLine: 'Tip or service',
@@ -314,6 +345,13 @@ export const expenses = {
     confirmBody: 'Balances change. The activity log keeps the history.',
     confirmYes: 'Yes, delete it',
     confirmNo: 'Keep expense',
+    // The delete sheet of Edit expense (board EditExpenseDelete)
+    sheetClose: 'Close, keep the expense',
+    sheetMeta: (date: string, paid: string, ways: number) =>
+      ways === 1 ? `${date} · ${paid}` : `${date} · ${paid} · split ${ways} ways`,
+    sheetBalances: (names: string) => `Balances change for ${names}.`,
+    sheetRefunds: (n: number) => (n === 1 ? 'Its 1 refund goes too.' : `Its ${n} refunds go too.`),
+    sheetUndo: 'You can undo this from Activity.',
     deleteFailed: 'The expense was not deleted. Try again.',
     sharedBy: (names: string) => `Shared by ${names}`,
   },

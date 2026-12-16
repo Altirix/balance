@@ -15,10 +15,18 @@ export function pill(page: Page): Locator {
 /** Opens one of the five bottom tabs. */
 export async function openTab(
   page: Page,
-  tab: 'Balances' | 'Expenses' | 'Activity' | 'Summaries' | 'More',
+  tab: 'Balances' | 'Expenses' | 'Activity' | 'Summary' | 'More',
 ): Promise<void> {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: tab }).click();
-  await expect(page.getByRole('heading', { level: 1, name: tab })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Group' });
+  // The expense detail is a full-screen sheet too (board ExpenseDetail): Back first.
+  if ((await nav.count()) === 0 && page.url().match(/\/expenses\/[^/]+$/) !== null) {
+    await leaveSheet(page);
+  }
+  const link = nav.getByRole('link', { name: tab });
+  await link.click();
+  // Not every tab titles itself with its name (Balances greets you; Summary shows the group).
+  await expect(link).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
 /**
@@ -26,18 +34,39 @@ export async function openTab(
  * Sheets have no tab bar, so a test leaves one before it opens a tab.
  */
 export async function leaveSheet(page: Page): Promise<void> {
-  const main = page.getByRole('main');
-  await main
+  // Back sits in the header pill (the banner landmark), beside the screen title.
+  const bar = page.getByRole('banner');
+  const back = bar
     .getByRole('link', { name: /^Back/ })
-    .or(main.getByRole('button', { name: /^Back/ }))
-    .first()
-    .click();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+    .or(bar.getByRole('button', { name: /^Back/ }));
+  const nav = page.getByRole('navigation', { name: 'Group' });
+  await back.first().click();
+  // Edit expense goes back to the expense detail, itself a sheet (board ExpenseDetail): once more.
+  await page.waitForURL((url) => !/\/expenses\/[^/]+\/edit$/.test(url.pathname));
+  if (/^\/expenses\/[^/]+$/.test(new URL(page.url()).pathname)) await back.first().click();
+  await expect(nav).toBeVisible();
+}
+
+/**
+ * The category chosen now: the checked chip on the expense form (board AddExpense), or the
+ * one-line field of the other forms ("Category: Food, change").
+ */
+export function chosenCategory(page: Page, name: string): Locator {
+  return page
+    .getByRole('radio', { name, exact: true, checked: true })
+    .or(page.getByRole('button', { name: `Category: ${name}, change` }));
+}
+
+/** What opens the category sheet: "More…" on the chip row, or the one-line field. */
+export function categorySheetOpener(page: Page): Locator {
+  return page
+    .getByRole('button', { name: 'More categories' })
+    .or(page.getByRole('button', { name: /^Category: .*, change$/ }));
 }
 
 /** Opens the sheet of the Category field and returns it. */
 export async function openCategorySheet(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /^Category: .*, change$/ }).click();
+  await categorySheetOpener(page).click();
   const sheet = page.getByRole('dialog', { name: 'Category' });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -48,7 +77,7 @@ export async function pickCategory(page: Page, name: string): Promise<void> {
   const sheet = await openCategorySheet(page);
   await sheet.getByRole('option', { name, exact: true }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole('button', { name: `Category: ${name}, change` })).toBeVisible();
+  await expect(chosenCategory(page, name)).toBeVisible();
 }
 
 /** Chooses a sub-category, listed under its parent in the sheet (D37). */
@@ -59,9 +88,7 @@ export async function pickSubcategory(page: Page, parent: string, sub: string): 
     .getByRole('option', { name: sub, exact: true })
     .click();
   await expect(sheet).toBeHidden();
-  await expect(
-    page.getByRole('button', { name: `Category: ${parent} › ${sub}, change` }),
-  ).toBeVisible();
+  await expect(chosenCategory(page, `${parent} › ${sub}`)).toBeVisible();
 }
 
 /**
@@ -117,7 +144,7 @@ export async function createGroup(
   watch.secrets.add(link.token);
 
   await page.getByRole('button', { name: 'Continue to group' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   return link;
 }
 
@@ -129,7 +156,7 @@ export async function joinAs(device: Device, link: GroupLink, member: string): P
   await page
     .getByRole('button', { name: new RegExp(`^${escapeRegExp(member)}, member since`) })
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 }
 
 /**
@@ -144,7 +171,7 @@ export async function becomeOfflineReady(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 }
 
 /** Name of the mark that the app sets when it has fetched its screens (`SCREENS_PRELOADED_MARK`). */
@@ -181,7 +208,7 @@ async function clickAddExpense(page: Page): Promise<void> {
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
 }
 
 /** Opens Add expense, fills the form, saves, and waits for the Expenses list. */
@@ -192,14 +219,13 @@ export async function addExpense(page: Page, input: ExpenseInput): Promise<void>
   if (input.paidBy !== undefined)
     await page.getByLabel('Paid by').selectOption({ label: input.paidBy });
   if (input.shares !== undefined) {
-    await page.getByRole('button', { name: 'Edit split' }).click();
+    // The split card on the form (board AddExpenseShares): no Apply step.
     await page.getByRole('tab', { name: 'Shares' }).click();
     for (const [member, value] of Object.entries(input.shares)) {
       await page.getByLabel(`${member}: shares`).fill(value);
     }
-    await page.getByRole('button', { name: 'Apply split' }).click();
   }
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(expenseRow(page, input.title)).toBeVisible();
 }
@@ -236,7 +262,10 @@ export async function enterReceiptByHand(
   await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
 }
 
-/** From Assign items (after `enterReceiptByHand`), opens the expense editor and its split editor. */
+/**
+ * From Assign items (after `enterReceiptByHand`), opens the expense editor and, from the Items tab
+ * of its split card, Assign items over the form (board ScanManual).
+ */
 export async function openSplitOf(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: 'Back to expense' }).click();
   const edit = page.getByRole('link', { name: 'Edit expense' });
@@ -250,7 +279,47 @@ export async function openSplitOf(page: Page, title: string): Promise<void> {
     await expenseRow(page, title).click();
   }
   await edit.click();
-  await page.getByRole('button', { name: 'Edit split' }).click();
+  await page.getByRole('button', { name: 'Open items' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
+}
+
+/** In Assign items over the form: the person a tap gives items to. Ana is you on device a. */
+export async function chooseItemsFor(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('group', { name: 'Choosing items for' })
+    .getByRole('button', { name: name === 'Ana' ? 'You' : name, exact: true })
+    .click();
+}
+
+/**
+ * In Assign items: "+ Tax, tip or charge", one of its menu, and its amount (boards
+ * ScanManualExtras, ScanManualCharges).
+ */
+export async function addReceiptExtra(
+  page: Page,
+  label: 'Tax' | 'Tip' | 'Service charge' | 'Discount',
+  amount: string,
+): Promise<void> {
+  await page.getByRole('button', { name: '+ Tax, tip or charge' }).click();
+  await page.getByRole('button', { name: label, exact: true }).click();
+  await page.getByLabel(`${label} amount`).fill(amount);
+}
+
+/** The split card's Items tab after Done: one row per person with their amount. */
+export function whoHadWhat(page: Page): Locator {
+  return page.getByRole('list', { name: 'Who had what' });
+}
+
+/**
+ * The Activity row whose sentence reads `sentence`, whole although its names are in bold. A string
+ * must be the whole sentence; a RegExp is matched as given. A click on the row opens its panel.
+ */
+export function activityEntry(page: Page, sentence: string | RegExp): Locator {
+  const whole = typeof sentence === 'string' ? new RegExp(`^${escapeRegExp(sentence)}$`) : sentence;
+  return page
+    .getByRole('list', { name: 'Activity, newest first' })
+    .locator('li.activity-row')
+    .filter({ has: page.locator('.activity-row__sentence').filter({ hasText: whole }) });
 }
 
 /** The link of one expense in the Expenses list (name: "Title, amount, date"). */
@@ -258,12 +327,12 @@ export function expenseRow(page: Page, title: string): Locator {
   return page.getByRole('link', { name: new RegExp(`^${escapeRegExp(title)}, `) });
 }
 
-/** Parses "+£32.00" or "-£16.00" to minor units. */
+/** Parses "+£32.00" or "−£16.00" (a minus sign or a hyphen) to minor units. */
 function toMinor(text: string): number {
-  const match = /([+-])?£(\d+)\.(\d{2})/.exec(text);
+  const match = /([+\u2212-])?£(\d+)\.(\d{2})/.exec(text);
   if (match === null) throw new Error(`Not an amount: ${text}`);
   const value = Number(match[2]) * 100 + Number(match[3]);
-  return match[1] === '-' ? -value : value;
+  return match[1] === '-' || match[1] === '\u2212' ? -value : value;
 }
 
 /** Members of the test group, in the order the rows may show them. */
@@ -271,12 +340,12 @@ const MEMBERS = ['Ana', 'Ben', 'Chloe'];
 
 /** Reads every member balance from the Balances tab, in minor units. */
 export async function readBalances(page: Page): Promise<Record<string, number>> {
-  const rows = page.getByRole('region', { name: 'Balances in GBP' }).getByRole('listitem');
+  const rows = page.getByRole('region', { name: 'Balances', exact: true }).getByRole('listitem');
   const texts = await rows.allTextContents();
   const result: Record<string, number> = {};
   for (const text of texts) {
-    // Text of a row: avatar letter, name, "(you)", state words, signed amount, with no spaces.
-    const name = MEMBERS.find((m) => text.slice(1).startsWith(m));
+    // Text of a row: name, "(you)", state words, signed amount, with no spaces.
+    const name = MEMBERS.find((m) => text.startsWith(m));
     if (name === undefined) throw new Error(`Unreadable balance row: ${text}`);
     result[name] = toMinor(text);
   }
@@ -286,7 +355,7 @@ export async function readBalances(page: Page): Promise<Record<string, number>> 
 /** Opens the member screen (D46) from the member's balance row on the Balances tab. */
 export async function openMember(page: Page, name: string): Promise<void> {
   await page
-    .getByRole('region', { name: /^Balances in / })
+    .getByRole('region', { name: 'Balances', exact: true })
     .getByRole('link', { name: new RegExp(`\\b${name}\\b`) })
     .click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
@@ -297,19 +366,33 @@ export async function expectBalances(page: Page, expected: Record<string, number
   await expect.poll(() => readBalances(page), { message: 'balances' }).toEqual(expected);
 }
 
-/** Suggested transfers as "Ben pays Ana £6.00" lines. */
+/**
+ * Suggested transfers as "Ben pays Ana £6.00" lines, read from the "Your transfers" card of the
+ * Balances tab: "You → Ben £6.00" rows (with the name from "Hi, <name>") and "Others: …" lines.
+ * The test groups have three members, so the card lists every transfer.
+ */
 export async function readTransfers(page: Page): Promise<string[]> {
-  const list = page.getByRole('region', { name: /^Suggested transfers/ }).getByRole('listitem');
-  return (await list.allTextContents()).map((t) =>
-    t.replace(/£/, ' £').replace(/\s+/g, ' ').trim(),
+  const card = page.getByRole('region', { name: 'Your transfers' });
+  if ((await card.count()) === 0) return [];
+  const me = ((await page.getByRole('heading', { level: 1 }).textContent()) ?? '').replace(
+    /^Hi, /,
+    '',
   );
+  const lines: string[] = [];
+  for (const row of await card.getByRole('link').all()) {
+    const text = ((await row.textContent()) ?? '').replace(/£/, ' £').replace(/\s+/g, ' ').trim();
+    const m = /^(?:Others: )?(.+?) → (.+?) (£[\d,.]+)$/.exec(text);
+    if (m === null) continue;
+    const from = m[1] === 'You' ? me : (m[1] ?? '');
+    const to = m[2] === 'You' ? me : (m[2] ?? '');
+    lines.push(`${from} pays ${to} ${m[3] ?? ''}`);
+  }
+  return lines;
 }
 
-/** The heading count in "Suggested transfers (n)". */
+/** How many transfers the Balances tab suggests. */
 export async function transferCount(page: Page): Promise<number> {
-  const heading = page.getByRole('heading', { name: /^Suggested transfers \(\d+\)$/ });
-  const text = (await heading.textContent()) ?? '';
-  return Number(/\((\d+)\)/.exec(text)?.[1] ?? Number.NaN);
+  return (await readTransfers(page)).length;
 }
 
 /** Names in the "Paid by" list of Add expense: the members this device sees. */
@@ -405,7 +488,7 @@ export async function fillForeignExpense(
 
 /** Saves the open expense form and waits for the Expenses list to show `title`. */
 export async function saveExpense(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(expenseRow(page, title)).toBeVisible();
 }
@@ -429,4 +512,34 @@ export async function downloadFile(
   ]);
   const path = await file.path();
   return { name: file.suggestedFilename(), text: await readFile(path, 'utf8') };
+}
+
+const SHEET_MONTH = new Intl.DateTimeFormat('en-GB', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const SHEET_DAY = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+/** Picks a past day (YYYY-MM-DD) on the expense form's Date sheet (board AddExpenseDate). */
+export async function pickFormDate(page: Page, day: string): Promise<void> {
+  await page.getByLabel('Date', { exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Date' });
+  const at = new Date(`${day}T00:00:00Z`);
+  const want = SHEET_MONTH.format(at);
+  const title = sheet.getByRole('heading', { level: 3 });
+  for (let i = 0; i < 36 && (await title.textContent()) !== want; i++) {
+    const shown = Date.parse(`1 ${await title.textContent()}`);
+    const nav = shown < Date.parse(`1 ${want}`) ? 'Next month' : 'Previous month';
+    await sheet.getByRole('button', { name: nav }).click();
+  }
+  const days = sheet.getByRole('table');
+  await days.getByRole('button', { name: SHEET_DAY.format(at).replace(',', '') }).click();
+  await sheet.getByRole('button', { name: /^Use / }).click();
+  await expect(sheet).toBeHidden();
 }

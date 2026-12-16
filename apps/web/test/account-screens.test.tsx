@@ -374,7 +374,9 @@ describe('members list, claims, and Who are you (D52)', () => {
 
   it('shows More > Your account when the server offers accounts', async () => {
     renderAt('/more');
-    expect(await screen.findByRole('link', { name: a.moreLink })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: new RegExp(`^${a.moreLink}`) }),
+    ).toBeInTheDocument();
   });
 
   it('blocks picking a member of another account on Who are you', async () => {

@@ -1,11 +1,10 @@
-import type { ExpenseRecord, PresetRecord, ProjectionState } from '@balance/core';
+import type { ExpenseRecord, ProjectionState } from '@balance/core';
 import { MAX_PRESET_NAME_LENGTH } from '@balance/schema';
 import type { KeptRate } from '../../features/currency/use-rate';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseDraft, ExpenseEvaluation } from '../../features/expenses/expense-draft';
 import { inactiveOnDate, memberName, type MemberOption } from '../../features/expenses/members';
 import type { presetNameProblem } from '../../features/presets';
-import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { payersProblem, shownAmountMessage, splitProblem, titleMessage } from './messages';
 
@@ -128,21 +127,6 @@ export function firstProblemId(evaluation: ExpenseEvaluation): string {
     [evaluation.payerError, FIELD_IDS.payer],
   ];
   return order.find(([problem]) => problem)?.[1] ?? FIELD_IDS.split;
-}
-
-/** The note under the split: changed by hand, filled by a preset, or the default. */
-export function splitNote(
-  draft: ExpenseDraft,
-  livePreset: PresetRecord | undefined,
-  today: string,
-): string {
-  const presetFills = livePreset !== undefined && !draft.presetEdited;
-  const date = formatShortDate(draft.date, today);
-  if (draft.splitTouched && !presetFills) return f.splitCustomNote;
-  if (livePreset !== undefined && presetFills) {
-    return t.presets.picker.appliedNote(livePreset.data.name, date);
-  }
-  return f.splitDefaultNote(date);
 }
 
 /** The line above Save: the total, how many people share it, and each share when all are equal. */

@@ -46,6 +46,8 @@ export const attachments = {
   },
   retry: 'Try again',
   removeN: (n: number) => `Remove photo ${n}`,
+  /** A photo picked for a payment, on Settle up (board SettleUpPhoto). */
+  added: 'Photo added',
   confirm: {
     title: 'Remove this photo?',
     body: 'The photo is hidden from this expense. If you change your mind, a member can bring it back from the activity log by undoing the change.',

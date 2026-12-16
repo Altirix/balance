@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test } from '../support/fixtures.ts';
 import {
+  activityEntry,
   expectBalances,
   openTab,
   pill,
@@ -43,7 +44,7 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   await expect(a.page.getByText('The check passed. The balances match the file.')).toBeVisible();
   const table = a.page.getByRole('table', { name: 'Balances in GBP', exact: true });
   await expect(table.getByRole('row', { name: /Ana/ })).toContainText('+£130.00');
-  await expect(table.getByRole('row', { name: /Cleo/ })).toContainText('-£180.00');
+  await expect(table.getByRole('row', { name: /Cleo/ })).toContainText('−£180.00');
   await expect(table.getByText('Matches')).toHaveCount(3);
 
   // Step 5 and 6: import. The done screen shows after the commit event is accepted.
@@ -63,8 +64,9 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
 
   // Phone A undoes the whole import from the activity log, as one row.
   await openTab(a.page, 'Activity');
-  const row = a.page.getByText('Ana imported from Splitwise');
+  const row = activityEntry(a.page, /^You imported .+ from Splitwise$/);
   await expect(row).toHaveCount(1);
+  await row.click();
   await a.page.getByRole('button', { name: /^Undo import/ }).click();
   const dialog = a.page.getByRole('dialog', { name: 'Undo this import?' });
   await dialog.getByRole('button', { name: 'Undo import' }).click();
@@ -74,9 +76,10 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   await syncByReload(b.page);
   for (const device of [a, b]) {
     await openTab(device.page, 'Balances');
-    await expect(device.page.getByText('Ana imported from Splitwise')).toHaveCount(0);
+    await expect(device.page.getByText(/imported .+ from Splitwise/)).toHaveCount(0);
   }
-  // With nothing owed, the list of balances is empty.
-  await expectBalances(a.page, {});
-  await expectBalances(b.page, {});
+  // With no expenses left, Balances lists everyone at £0.00 (board NewGroup).
+  const zero = { Ana: 0, Ben: 0, Chloe: 0 };
+  await expectBalances(a.page, zero);
+  await expectBalances(b.page, zero);
 });

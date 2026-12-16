@@ -41,12 +41,23 @@ function levelOf(total: number, peak: number): HeatDay['level'] {
   return Math.min(4, Math.max(1, Math.ceil((total / peak) * 4))) as HeatDay['level'];
 }
 
+/** The last day of the grid: the range's end, or the Sunday of this week when it holds today (gap 81). */
+function endOf(start: number, end: number, today: string | undefined): number {
+  if (today === undefined || today === '') return end;
+  const now = toTime(today);
+  return now >= start && now <= end ? Math.min(end, now + (6 - weekday(now)) * DAY_MS) : end;
+}
+
 /**
  * The heat grid of a summary: every day from the start of the range (or the first day of
  * spending) to its end (or the last day of spending), in weeks that start on Monday. A long range
  * keeps the last `HEAT_MAX_WEEKS` weeks. Null when no day has positive spending.
  */
-export function heatModel(byDay: readonly DaySpend[], range: SummaryRange): HeatModel | null {
+export function heatModel(
+  byDay: readonly DaySpend[],
+  range: SummaryRange,
+  today?: string,
+): HeatModel | null {
   const spent = byDay.filter((d) => d.total > 0);
   const first = byDay[0];
   const last = byDay[byDay.length - 1];
@@ -54,7 +65,7 @@ export function heatModel(byDay: readonly DaySpend[], range: SummaryRange): Heat
   const peakTotal = Math.max(...spent.map((d) => d.total));
 
   let start = toTime(range.from ?? first.date);
-  let end = toTime(range.to ?? last.date);
+  let end = endOf(start, toTime(range.to ?? last.date), today);
   // Align to whole weeks: Monday before the start, Sunday after the end.
   let gridStart = start - weekday(start) * DAY_MS;
   let gridEnd = end + (6 - weekday(end)) * DAY_MS;
@@ -110,6 +121,15 @@ export function formatDayShort(date: string): string {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(toTime(date)));
+}
+
+/** "Mon 8" for a `YYYY-MM-DD` date: the peak under the heat grid. */
+export function formatDayBrief(date: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(toTime(date)));
 }

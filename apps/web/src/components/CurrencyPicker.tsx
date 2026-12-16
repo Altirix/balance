@@ -13,6 +13,8 @@ interface CurrencyPickerProps {
   /** Visible caption above the button. */
   label?: string;
   disabled?: boolean;
+  /** A small pill showing the code only, under a big amount (board AddExpense). */
+  pill?: boolean;
 }
 
 /**
@@ -21,7 +23,14 @@ interface CurrencyPickerProps {
  * symbol. The search field is a combobox with a listbox: arrow keys move, Enter picks, Escape
  * closes and returns focus to the button.
  */
-export function CurrencyPicker({ id, value, onChange, label, disabled }: CurrencyPickerProps) {
+export function CurrencyPicker({
+  id,
+  value,
+  onChange,
+  label,
+  disabled,
+  pill = false,
+}: CurrencyPickerProps) {
   const p = t.currency.picker;
   const uid = useId();
   const listId = `${uid}-list`;
@@ -116,7 +125,7 @@ export function CurrencyPicker({ id, value, onChange, label, disabled }: Currenc
   return (
     <div
       ref={rootRef}
-      className="currency-picker"
+      className={pill ? 'currency-picker currency-picker--pill' : 'currency-picker'}
       onBlur={(e) => {
         const next = e.relatedTarget;
         if (open && !(next instanceof Node && rootRef.current?.contains(next))) close(false);
@@ -138,7 +147,7 @@ export function CurrencyPicker({ id, value, onChange, label, disabled }: Currenc
         disabled={disabled}
         onClick={() => (open ? close(false) : setOpen(true))}
       >
-        <span aria-hidden="true">{symbol === value ? value : `${symbol} ${value}`}</span>
+        <span aria-hidden="true">{pill || symbol === value ? value : `${symbol} ${value}`}</span>
         <span aria-hidden="true" className="currency-picker__chevron">
           {'▾'}
         </span>

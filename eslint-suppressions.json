@@ -74,11 +74,6 @@
       "count": 1
     }
   },
-  "apps/web/src/components/CategoryPicker.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/CurrencyPicker.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -223,21 +218,6 @@
     }
   },
   "apps/web/src/screens/security/GroupPinSection.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/summary/BudgetSection.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/summary/CategoryChart.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/who-are-you/WhoAreYou.tsx": {
     "max-lines-per-function": {
       "count": 1
     }

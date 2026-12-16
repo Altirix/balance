@@ -8,8 +8,8 @@ async function search(page: Page, text: string): Promise<void> {
 }
 
 /*
- * Search on the Expenses list: words, amounts, a date word with an amount limit, the count and
- * total line, Back from an expense, and no results while offline.
+ * Search on the Expenses list: words, operators for amounts and dates, the count and total line,
+ * Back from an expense, and no results while offline.
  */
 test('searches the expense list by words, amounts and dates', async ({ newDevice, watch }) => {
   const a = await newDevice('A');
@@ -20,18 +20,20 @@ test('searches the expense list by words, amounts and dates', async ({ newDevice
   await openTab(a.page, 'Expenses');
   const rows = a.page.locator('.expense-row');
   await expect(rows).toHaveCount(3);
-  const status = a.page.locator('.expense-list__count, .empty-state__title');
+  const status = a.page.locator('.expense-list__count');
 
+  await expect(status).toHaveText('3 expenses, £90.60');
   await search(a.page, 'TAXI');
   await expect(status).toHaveText('1 expense, £12.50');
   await expect(rows).toHaveCount(1);
   await expect(expenseRow(a.page, 'Taxi home')).toBeVisible();
 
-  await search(a.page, '12.50');
+  // A number is text only; amount: filters by the total.
+  await search(a.page, 'amount:12.50');
   await expect(rows).toHaveCount(1);
   await expect(expenseRow(a.page, 'Taxi home')).toBeVisible();
 
-  await search(a.page, 'today >30');
+  await search(a.page, 'date:today >30');
   await expect(status).toHaveText('2 expenses, £78.10');
   await expect(expenseRow(a.page, 'Taxi home')).toHaveCount(0);
 
@@ -39,15 +41,17 @@ test('searches the expense list by words, amounts and dates', async ({ newDevice
   await expenseRow(a.page, 'Pizza night').click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Pizza night' })).toBeVisible();
   await a.page.goBack();
-  await expect(a.page.getByRole('searchbox', { name: 'Search expenses' })).toHaveValue('today >30');
+  await expect(a.page.getByRole('searchbox', { name: 'Search expenses' })).toHaveValue(
+    'date:today >30',
+  );
   await expect(rows).toHaveCount(2);
 
   // The search reads the data on the phone, so it works offline.
   await goOffline(a.page);
   await search(a.page, 'zzz');
-  await expect(a.page.getByText('No expenses match "zzz".')).toBeVisible();
+  await expect(a.page.getByText('No expense has "zzz" in it.')).toBeVisible();
   await expect(rows).toHaveCount(0);
-  await a.page.locator('.empty-state').getByRole('button', { name: 'Clear search' }).click();
+  await a.page.getByRole('button', { name: 'Clear the search' }).click();
   await expect(rows).toHaveCount(3);
   await expect(a.page.getByRole('searchbox', { name: 'Search expenses' })).toHaveValue('');
   await a.page.context().setOffline(false);

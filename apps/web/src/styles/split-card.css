@@ -1,0 +1,311 @@
+/*
+ * The split card of Add expense (boards AddExpense, AddExpenseShares, AddExpenseExact): head with
+ * the method switch, one row per person, the total line, and "Add a person".
+ */
+.split-card {
+  position: relative;
+  padding: 14px 16px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.split-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.split-card__title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.split-card__count {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+/* "Preset ▾" on the head line (board AddExpenseMore). */
+.split-card__preset {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.split-card__preset[aria-expanded='true'] {
+  outline: 1px solid var(--color-accent-soft-border);
+}
+
+/* Equal / Shares / Exact: a full-width segmented row, the chosen one raised. */
+.split-card__methods {
+  display: flex;
+  margin-bottom: 10px;
+  padding: 3px;
+  border-radius: 17px;
+  background: var(--color-sunken);
+}
+
+.split-card__methods button {
+  flex: 1;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.split-card__methods button[aria-selected='true'] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-thumb);
+  color: var(--color-text);
+}
+
+.split-card__methods button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.split-card__note {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.split-card__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.split-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  border-top: 1px solid var(--color-border);
+}
+
+.split-line__who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.split-line__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Not in the group on the date (board AddExpenseExact). */
+.split-line__left {
+  color: var(--color-error);
+  font-size: 12px;
+}
+
+/* An amount in a small box: "€ 12.67". Read-only on Equal. */
+.split-line__money {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  width: 96px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-sunken);
+  color: var(--color-text-muted);
+}
+
+.split-line__money input,
+.split-line__money span + span {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  text-align: end;
+}
+
+.split-line__money input {
+  outline: none;
+}
+
+.split-line__money:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.split-line__value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.split-line__part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+/* Shares: − n + in one box. */
+.stepper {
+  display: flex;
+  align-items: center;
+  width: 96px;
+  height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-sunken);
+}
+
+.stepper button {
+  flex: none;
+  width: 28px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.stepper button:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.stepper__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  text-align: center;
+  outline: none;
+}
+
+.stepper:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.split-line__remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.split-line__remove .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.split-card__total {
+  padding: 10px 0 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.split-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.split-total__gap {
+  color: var(--color-error);
+}
+
+.split-card__tip {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.split-card__add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.split-card__add .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* "Add a member:" and its chips (boards AddExpenseAddPerson, AddExpenseAddMany). */
+.split-card__adding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.split-card__adding-label {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.split-card__adding .cat-chip {
+  height: 32px;
+  padding: 0 12px;
+}
+
+.split-chip--all {
+  border-color: var(--color-accent-soft-border);
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
+}

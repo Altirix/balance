@@ -1,83 +1,301 @@
-/* Own class name: the members screen styles `.member-list` too, and its rules came later and
-   removed the space under this list. */
+/* "Who are you?" (boards Join, JoinAddMe, JoinAddMeError, JoinNoMatch, JoinFromSettings).
+   Tokens only. No inline styles (CSP). */
+
+/* The page fills the screen so the note sits at the bottom, as the boards draw it. */
+.app-main:has(> .who) {
+  display: flex;
+  flex-direction: column;
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.who__head {
+  padding-top: var(--space-1);
+}
+
+.who__eyebrow {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.who__title {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-mono);
+  font-size: 2.125rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.who__title em {
+  color: var(--color-primary);
+  font-style: normal;
+}
+
 .who__hint {
-  margin-bottom: var(--space-4);
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
 }
 
-.who__list {
-  list-style: none;
-  margin: 0 0 var(--space-3);
+.who__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--size-touch);
+  margin-top: var(--space-4);
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.who__search:focus-within {
+  border-color: var(--color-primary);
+}
+
+.who__search-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.who__search-input {
+  flex: 1;
+  min-width: 0;
   padding: 0;
-  display: grid;
-  gap: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  outline: none;
 }
 
-.member-button {
+.who__none {
+  margin: 18px 0 6px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+/* Rows reach 8px past the text column, so the hover tint has room around the avatar. */
+.who__list {
+  margin: var(--space-2) calc(var(--space-2) * -1) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.who__none + .who__list {
+  margin-top: 0;
+}
+
+.who-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 52px;
-  padding: var(--space-2) var(--space-3);
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
+  min-height: 60px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
-.member-button__avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--color-pill-bg);
-  font-weight: 700;
+.who-row:hover {
+  background: var(--color-accent-tint);
 }
 
-.member-button__text {
-  display: grid;
+.who-row--add {
+  width: calc(100% + 2 * var(--space-2));
+  margin-inline: calc(var(--space-2) * -1);
+  color: var(--color-text-muted);
+}
+
+.who-row__text {
   flex: 1;
   min-width: 0;
 }
 
-.member-button__name {
-  font-weight: 700;
+.who-row__name {
+  display: block;
+  font-weight: 500;
   overflow-wrap: break-word;
 }
 
-.member-button__since {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
+.who-row__sub {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }
 
-.member-button__chevron {
+.who-row:not(.who-row--add) .who-row__sub {
+  color: var(--color-text-muted);
+}
+
+.who-row__chevron {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 14px;
+  height: 14px;
   color: var(--color-text-muted);
+  stroke-width: 2.2;
 }
 
-.who__filter {
+.who-row__tag {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--color-accent-tint);
+  color: var(--color-avatar-3-text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.who-row__add-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 1.5px dashed var(--color-border-dashed);
+  border-radius: 50%;
+}
+
+.who-row__add-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* The add-me card opens in place of the "I'm not listed" row. */
+.add-me {
+  margin: var(--space-1) calc(var(--space-2) * -1) 0;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+
+.add-me__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
 
-.add-me-button {
-  width: 100%;
-  min-height: 56px;
-  padding: var(--space-2) var(--space-3);
-  border: 1.5px dashed var(--color-text-muted);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
+.add-me__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-accent-tint);
+  color: var(--color-avatar-3-text);
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 700;
 }
 
-.add-me-button__plus::before {
-  content: '+ ';
+.add-me__title {
+  font-weight: 600;
+}
+
+.add-me__label {
+  display: block;
+  margin: 0 var(--space-1) 6px;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.add-me__input {
+  min-height: 46px;
+  border-width: 1.5px;
+}
+
+.add-me__input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.add-me__hint,
+.add-me__error {
+  margin: var(--space-2) var(--space-1) 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.add-me__hint {
+  color: var(--color-text-muted);
+}
+
+.add-me__error {
+  color: var(--color-error);
+}
+
+.add-me__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.add-me__cancel,
+.add-me__submit {
+  min-height: 46px;
+}
+
+.add-me__cancel {
+  padding-inline: 18px;
+}
+
+.add-me__submit {
+  flex: 1;
+}
+
+.who__foot {
+  margin: auto 0 0;
+  padding-top: 14px;
+  border-top: 1px dashed var(--color-border-strong);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.who > :nth-last-child(2) {
+  margin-bottom: var(--space-6);
+}
+
+/* "‹ Settings" in the header pill (board JoinFromSettings). */
+.screen-bar__text-back {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--size-touch);
+  padding-inline-start: 13px;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.screen-bar__text-back-icon {
+  width: 18px;
+  height: 18px;
 }

@@ -4,12 +4,14 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { ENV_BASE_URL, ENV_CONTROL_URL, REPO_ROOT } from '../harness/paths.ts';
 import {
   addDays,
+  addReceiptExtra,
   escapeRegExp,
   leaveSheet,
   openMember,
   openTab,
   parseLink,
   pickCategory,
+  pickFormDate,
   pickSubcategory,
   shownLink,
   type GroupLink,
@@ -123,7 +125,7 @@ async function createGroup(
   await expect(page.getByRole('heading', { name: 'Group created' })).toBeVisible();
   const link = parseLink(await shownLink(page));
   await page.getByRole('button', { name: 'Continue to group' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   return link;
 }
 
@@ -146,7 +148,7 @@ async function openAddExpense(page: Page): Promise<void> {
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
 }
 
 /** Fills the Add expense form up to (not including) the save button. */
@@ -155,18 +157,17 @@ async function fillExpense(page: Page, e: Expense): Promise<void> {
   await page.getByLabel('Amount', { exact: true }).fill(e.amount);
   await page.getByLabel('Description').fill(e.title);
   await page.getByLabel('Paid by').selectOption({ label: e.paidBy });
-  await page.getByLabel('Date').fill(e.day);
+  await pickFormDate(page, e.day);
   await pickCategory(page, e.category);
-  if (e.skip !== undefined || e.shares !== undefined) {
-    await page.getByRole('button', { name: 'Edit split' }).click();
-    if (e.shares !== undefined) {
-      await page.getByRole('tab', { name: 'Shares' }).click();
-      for (const [member, value] of Object.entries(e.shares)) {
-        await page.getByLabel(`${member}: shares`).fill(value);
-      }
+  // The split card on the form (boards AddExpense, AddExpenseShares).
+  for (const name of e.skip ?? []) {
+    await page.getByRole('button', { name: `Remove ${name} from the split` }).click();
+  }
+  if (e.shares !== undefined) {
+    await page.getByRole('tab', { name: 'Shares' }).click();
+    for (const [member, value] of Object.entries(e.shares)) {
+      await page.getByLabel(`${member}: shares`).fill(value);
     }
-    for (const name of e.skip ?? []) await page.getByLabel(`Include ${name}`).uncheck();
-    await page.getByRole('button', { name: 'Apply split' }).click();
   }
 }
 
@@ -183,7 +184,7 @@ async function addExpense(phone: Phone, e: Expense): Promise<void> {
   await phone.setDay(e.day);
   await openAddExpense(phone.page);
   await fillExpense(phone.page, e);
-  await phone.page.getByRole('button', { name: 'Save expense' }).click();
+  await phone.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(phone.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(
     phone.page.getByRole('link', { name: new RegExp(`^${escapeRegExp(e.title)}, `) }),
@@ -197,7 +198,7 @@ async function joinAs(page: Page, link: GroupLink, member: string): Promise<void
   await page
     .getByRole('button', { name: new RegExp(`^${escapeRegExp(member)}, member since`) })
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 }
 
 /** Closes the "works offline" hint, so it does not take room in the pictures. */
@@ -239,11 +240,11 @@ test('README screenshots', async ({ browser }) => {
 
   // One custom category of the group, used by one expense below.
   await openTab(page, 'More');
-  await page.getByRole('link', { name: 'Categories' }).click();
-  await page.getByRole('button', { name: 'Add category' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Categories', exact: true }).click();
+  await page.getByRole('link', { name: 'New category' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Surf lessons');
-  await page.getByLabel('Icon', { exact: true }).fill('🏄');
-  await page.getByRole('button', { name: 'Save category' }).click();
+  await page.getByRole('radio', { name: 'waves' }).click();
+  await page.getByRole('button', { name: 'Create category' }).click();
   await expect(page.getByText('The category Surf lessons was added.')).toBeVisible();
 
   const expenses: Expense[] = [
@@ -346,7 +347,7 @@ test('README screenshots', async ({ browser }) => {
   await page.getByRole('link', { name: 'Back to expense' }).click();
   await page.getByRole('link', { name: 'Edit expense' }).click();
   await pickCategory(page, 'Eating out');
-  await page.getByRole('button', { name: 'Edit split' }).click();
+  await page.getByRole('button', { name: 'Open items' }).click();
   const who: Record<string, string[]> = {
     Marta: ['Bacalhau a bras', 'Vinho verde'],
     Tiago: ['Arroz de marisco', 'Vinho verde'],
@@ -354,15 +355,16 @@ test('README screenshots', async ({ browser }) => {
     Jonas: ['Arroz de marisco', 'Vinho verde', 'Pudim'],
   };
   for (const [member, picked] of Object.entries(who)) {
+    // Marta is you on this phone.
     await page
-      .getByRole('group', { name: 'Assign to' })
-      .getByRole('button', { name: member })
+      .getByRole('group', { name: 'Choosing items for' })
+      .getByRole('button', { name: member === 'Marta' ? 'You' : member, exact: true })
       .click();
     for (const name of picked) await line(page, name).click();
   }
-  await page.getByLabel('Tip or service').fill('6.00');
-  await page.getByRole('button', { name: 'Apply split' }).click();
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await addReceiptExtra(page, 'Tip', '6.00');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Dinner at Taberna do Mar' }),
   ).toBeVisible();
@@ -402,14 +404,12 @@ test('README screenshots', async ({ browser }) => {
   });
   // The category field and the split card, with the fields above them.
   await shot(page, '02-add-expense', {});
-  await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Shares' }).click();
   const shares = { Marta: '2', Tiago: '1', Ines: '1', Jonas: '1' };
   for (const [member, value] of Object.entries(shares)) {
     await page.getByLabel(`${member}: shares`).fill(value);
   }
-  await shot(page, '03-split-editor');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await shot(page, '03-split-editor', { scrollTo: 'Category', offset: 64 });
   // Add expense is a sheet with no tab bar (D44): leave it with Back.
   await leaveSheet(page);
   await openTab(page, 'Balances');
@@ -430,7 +430,7 @@ test('README screenshots', async ({ browser }) => {
   await shot(page, '08-pay');
   await page.getByRole('button', { name: 'Mark as paid' }).click();
   await page.getByRole('button', { name: 'Yes, mark as paid' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   await expect(page.getByText('Marta paid Ines')).toBeVisible();
 
   await shot(page, '01-group-home');
@@ -438,7 +438,7 @@ test('README screenshots', async ({ browser }) => {
   await shot(page, '09-expenses', { scrollToEnd: true });
   await openTab(page, 'Activity');
   await shot(page, '05-activity');
-  await openTab(page, 'Summaries');
+  await openTab(page, 'Summary');
   await page.getByRole('button', { name: 'This month' }).click();
   // The budgets sit in a disclosure. With none set it is open, and it stays open while they are set.
   const budget = page.locator('details.budget');
@@ -457,7 +457,7 @@ test('README screenshots', async ({ browser }) => {
   await shot(page, '06-summaries', { scrollTo: 'By category', offset: 70 });
   // Leave and come back, so the "budget saved" notice is gone from the picture.
   await openTab(page, 'Activity');
-  await openTab(page, 'Summaries');
+  await openTab(page, 'Summary');
   await page.getByRole('button', { name: 'This month' }).click();
   // With budgets set the disclosure starts closed: open it for the picture.
   await budget.getByText(/^Budgets \(2\)/).click();

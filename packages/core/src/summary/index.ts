@@ -1,5 +1,5 @@
 export { OTHER_CATEGORY_ID, PERCENT_SCALE, PERCENT_TOTAL } from './constants';
-export { categoryParentId, resolveCategory, type CategoryInfo } from './category';
+export { categoryParentId, customColor, resolveCategory, type CategoryInfo } from './category';
 export { summarize, type SummarySource } from './summarize';
 export type {
   CategorySpend,

@@ -228,6 +228,8 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     amount: 1000,
     currency: 'GBP',
     baseAmount: 1000,
+    tile: { tone: 'green', icon: 'tag' },
+    items: null,
     baseCurrency: 'GBP',
     provisional: false,
     refund: false,

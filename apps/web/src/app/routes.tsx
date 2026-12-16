@@ -4,9 +4,7 @@ import { CrashScreen } from './ErrorBoundary';
 import { RequireMember } from './guards';
 import {
   AddExpense,
-  CreateGroup,
   EditExpense,
-  ExpenseDetail,
   Expenses,
   GroupHome,
   JoinLink,
@@ -14,8 +12,6 @@ import {
   MemberBalance,
   More,
   NotFound,
-  SettleUp,
-  WhoAreYou,
 } from '../screens';
 import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
 import { lazyScreen } from './lazy';
@@ -34,11 +30,20 @@ const Activity = lazyScreen(() =>
 const Categories = lazyScreen(() =>
   import('../screens/categories').then((m) => ({ default: m.Categories })),
 );
+const CategoryPage = lazyScreen(() =>
+  import('../screens/categories').then((m) => ({ default: m.CategoryPage })),
+);
+const CreateGroup = lazyScreen(() =>
+  import('../screens/create-group').then((m) => ({ default: m.CreateGroup })),
+);
 const DeletedView = lazyScreen(() =>
   import('../screens/activity/DeletedView').then((m) => ({ default: m.DeletedView })),
 );
 const GroupDeleted = lazyScreen(() =>
   import('../screens/settings/GroupDeleted').then((m) => ({ default: m.GroupDeleted })),
+);
+const ExpenseDetail = lazyScreen(() =>
+  import('../screens/expenses/ExpenseDetail').then((m) => ({ default: m.ExpenseDetail })),
 );
 const ExpenseRefund = lazyScreen(() =>
   import('../screens/expenses/ExpenseRefund').then((m) => ({ default: m.ExpenseRefund })),
@@ -80,8 +85,14 @@ const PrintView = lazyScreen(() =>
 const ReceiptAssign = lazyScreen(() =>
   import('../screens/receipt-assign').then((m) => ({ default: m.ReceiptAssign })),
 );
+const SettleUp = lazyScreen(() =>
+  import('../screens/balances/SettleUp').then((m) => ({ default: m.SettleUp })),
+);
 const SplitwiseImport = lazyScreen(() =>
   import('../screens/import').then((m) => ({ default: m.SplitwiseImport })),
+);
+const WhoAreYou = lazyScreen(() =>
+  import('../screens/who-are-you').then((m) => ({ default: m.WhoAreYou })),
 );
 const ScanReceipt = lazyScreen(() =>
   import('../screens/scan').then((m) => ({ default: m.ScanReceipt })),
@@ -136,6 +147,8 @@ export const routes: RouteObject[] = [
           { path: '/more/members', element: <Members /> },
           { path: '/more/presets', element: <Presets /> },
           { path: '/more/categories', element: <Categories /> },
+          { path: '/more/categories/:categoryId', element: <CategoryPage /> },
+          { path: '/more/categories/:categoryId/edit', element: <CategoryPage /> },
           { path: '/more/presets/:presetId', element: <PresetEditor /> },
           { path: '/more/recurring', element: <Recurring /> },
           { path: '/more/recurring/:billId', element: <RecurringEditor /> },

@@ -1,0 +1,65 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { en } from '../src/i18n/en';
+import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
+
+const it_ = en.sheets.items;
+
+async function twoItems() {
+  const user = userEvent.setup();
+  await openEmptyItemEditor(user);
+  await typeItem('Pizza', '30.00', user);
+  await typeItem('Salad', '10.00', user);
+  await chooseFor('Ana', user);
+  await user.click(screen.getByRole('button', { name: /^Pizza, / }));
+  return user;
+}
+
+describe('Assign items: changing items and the extras', () => {
+  it('opens a typed item from its price, changes it, and removes another', async () => {
+    const user = await twoItems();
+    await user.click(screen.getByRole('button', { name: it_.editPrice('Pizza') }));
+    expect(screen.getByText(it_.editHint)).toBeVisible();
+    const price = screen.getByRole('textbox', { name: it_.price });
+    expect(price).toHaveFocus();
+    await user.clear(price);
+    await user.type(price, '32.00');
+    await user.click(screen.getByRole('button', { name: it_.editName('Salad') }));
+    await user.click(screen.getByRole('button', { name: it_.remove('Salad') }));
+    expect(screen.queryByRole('button', { name: /^Salad, / })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Pizza, / })).toHaveAccessibleName(
+      'Pizza, £32.00, shared by Ana',
+    );
+    expect(screen.getByText(it_.count(1))).toBeVisible();
+  });
+
+  it('puts a tax rate on some items, and a tax and tip on top go over the amount', async () => {
+    const user = await twoItems();
+    await addExtra('tax', '', user);
+    const rate = screen.getByLabelText(it_.rate(it_.extras.tax));
+    await user.click(screen.getByRole('button', { name: it_.someItems }));
+    await user.click(screen.getByRole('checkbox', { name: 'Salad' }));
+    await user.type(screen.getByLabelText(it_.rate(it_.extras.tax)), '20');
+    expect(screen.getByLabelText(it_.amount(it_.extras.tax))).toHaveValue('2.00');
+    expect(rate).not.toBeInTheDocument();
+    // Ticking Pizza too works the amount out again from the rate.
+    await user.click(screen.getByRole('checkbox', { name: 'Pizza' }));
+    expect(screen.getByLabelText(it_.amount(it_.extras.tax))).toHaveValue('8.00');
+
+    await addExtra('tip', '4.00', user);
+    const taxRow = screen.getByRole('button', { name: /^Tax(?!,)/ });
+    expect(taxRow).toHaveTextContent('20% on Pizza, Salad');
+    expect(within(taxRow).getByText('8.00')).toBeVisible();
+    // No amount typed: the items and extras make the amount, and Done stays on.
+    expect(screen.getByRole('button', { name: it_.done })).toBeEnabled();
+  });
+
+  it('does not keep an extra whose amount was cleared', async () => {
+    const user = await twoItems();
+    await addExtra('discount', '2', user);
+    await user.clear(screen.getByLabelText(it_.amount(it_.extras.discount)));
+    await user.click(screen.getByRole('button', { name: /^Pizza, / }));
+    expect(screen.queryByRole('button', { name: /^Discount/ })).toBeNull();
+  });
+});

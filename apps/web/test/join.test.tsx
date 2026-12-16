@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ClientEvent, MAX_MEMBER_NAME_LENGTH } from '@balance/schema';
+import { ClientEvent } from '@balance/schema';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
@@ -78,7 +78,7 @@ describe('join by link', () => {
       s.memberLabel('Chloe', since),
     ]);
     expect(within(list).getAllByText(s.memberSince(since))).toHaveLength(3);
-    expect(screen.getByText(s.onlyDevice)).toBeVisible();
+    expect(screen.getByText(s.foot)).toBeVisible();
 
     // Token went out only as a Bearer header, never in a URL.
     for (const [url, init] of fetchMock.mock.calls as unknown as [string, RequestInit][]) {
@@ -129,7 +129,9 @@ describe('join by link', () => {
     await openLink();
     const user = userEvent.setup();
     renderAt('/g');
-    await user.click(await screen.findByRole('button', { name: s.notListed }));
+    await user.click(await screen.findByRole('button', { name: s.notListedLabel }));
+    // The card opens in place with the name field focused.
+    expect(screen.getByLabelText(s.nameLabel)).toHaveFocus();
     await user.type(screen.getByLabelText(s.nameLabel), '  Dan ');
     await user.click(screen.getByRole('button', { name: s.add }));
 
@@ -167,15 +169,33 @@ describe('join by link', () => {
     expect(Object.keys(state.members)).toHaveLength(4);
   });
 
-  it('rejects an empty name when adding yourself', async () => {
+  it('keeps Add me off for an empty name, without an error', async () => {
     mockServer();
     await openLink();
     const user = userEvent.setup();
     renderAt('/g');
-    await user.click(await screen.findByRole('button', { name: s.notListed }));
-    await user.click(screen.getByRole('button', { name: s.add }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(s.errorName(MAX_MEMBER_NAME_LENGTH));
+    await user.click(await screen.findByRole('button', { name: s.notListedLabel }));
+    expect(screen.getByRole('button', { name: s.add })).toBeDisabled();
+    await user.type(screen.getByLabelText(s.nameLabel), '   ');
+    expect(screen.getByRole('button', { name: s.add })).toBeDisabled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: s.cancel }));
+    expect(screen.getByRole('button', { name: s.notListedLabel })).toBeVisible();
     expect(await getDb().outbox.count()).toBe(0);
+  });
+
+  it('says a name is taken, ignoring case and accents, and keeps Add me off', async () => {
+    mockServer();
+    await openLink();
+    const user = userEvent.setup();
+    renderAt('/g');
+    await user.click(await screen.findByRole('button', { name: s.notListedLabel }));
+    await user.type(screen.getByLabelText(s.nameLabel), 'ána');
+    expect(screen.getByRole('alert')).toHaveTextContent(s.nameTaken('Ana', 'an Ana'));
+    expect(screen.getByRole('button', { name: s.add })).toBeDisabled();
+    await user.type(screen.getByLabelText(s.nameLabel), ' S');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: s.add })).toBeEnabled();
   });
 });
 
@@ -256,7 +276,7 @@ describe('route guards', () => {
   it('sends a group screen to Landing when no group is known', async () => {
     renderAt('/expenses');
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.landing.title }),
+      await screen.findByRole('heading', { level: 1, name: en.screens.landing.titleText }),
     ).toBeVisible();
   });
 
@@ -270,7 +290,7 @@ describe('route guards', () => {
   it('sends "Who are you" to Landing when no group is known', async () => {
     renderAt('/who');
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.landing.title }),
+      await screen.findByRole('heading', { level: 1, name: en.screens.landing.titleText }),
     ).toBeVisible();
   });
 
@@ -305,19 +325,54 @@ describe('settings: this device', () => {
 });
 
 describe('landing', () => {
-  it('shows the headline, value statement, privacy points and link note', () => {
+  it('first visit: headline, value statement, numbered points, actions and link note', async () => {
     renderAt('/');
     const t = en.screens.landing;
-    // The app bar names the app; the page heading says what it does, and is the only h1.
+    // The header pill names the app; the page heading says what it does, and is the only h1.
+    expect(await screen.findByRole('heading', { level: 1, name: t.titleText })).toBeVisible();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 1, name: t.title })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: en.app.name })).toBeNull();
-    expect(screen.getByRole('link', { name: en.app.name })).toHaveAttribute('href', '/');
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByText(en.app.name)).toBeVisible();
+    expect(within(banner).getByRole('button', { name: t.switchTheme })).toBeVisible();
     expect(screen.getByText(t.valueStatement)).toBeVisible();
-    const main = screen.getByRole('main');
-    const points = within(main).getAllByRole('listitem');
-    expect(points.map((p) => p.textContent)).toEqual([...t.points]);
+    const points = within(screen.getByRole('list', { name: t.pointsLabel })).getAllByRole(
+      'listitem',
+    );
+    expect(points.map((p) => p.textContent)).toEqual(
+      t.points.map((point, i) => `${String(i + 1).padStart(2, '0')}${point}`),
+    );
     expect(screen.getByText(t.openLinkHint)).toBeVisible();
     expect(screen.getByRole('link', { name: t.create })).toHaveAttribute('href', '/new');
+    expect(screen.getByRole('link', { name: en.splitwise.landing.restore })).toBeVisible();
+  });
+
+  it('returning: lists the groups on this device with the balance, and opens one', async () => {
+    await seedGroup({ log });
+    const t = en.screens.landing;
+    const user = userEvent.setup();
+    const { router } = renderAt('/');
+    expect(await screen.findByRole('heading', { level: 1, name: t.welcomeBack })).toBeVisible();
+    expect(screen.getByText(t.yourGroups(1))).toBeVisible();
+    const list = screen.getByRole('list', { name: t.groupsLabel });
+    const row = within(list).getByRole('link', { name: /^Flat 12/ });
+    expect(row).toHaveTextContent(/3 people/);
+    expect(row).toHaveTextContent(/Settled|You owe|You are owed/);
+    expect(within(list).getByRole('link', { name: t.create })).toHaveAttribute('href', '/new');
+    await user.click(row);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
+  });
+
+  it('returning: a group without a picked name says "Who are you?" and opens it', async () => {
+    await seedGroup({ selected: false });
+    const t = en.screens.landing;
+    const user = userEvent.setup();
+    const { router } = renderAt('/');
+    await screen.findByRole('heading', { level: 1, name: t.welcomeBack });
+    const row = within(screen.getByRole('list', { name: t.groupsLabel })).getByRole('link', {
+      name: /^Flat 12/,
+    });
+    expect(row).toHaveTextContent(t.whoAreYou);
+    await user.click(row);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/who'));
   });
 });

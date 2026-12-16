@@ -7,6 +7,7 @@ import { loadAccountSession } from './features/account/session';
 import { preloadScreensWhenIdle } from './app/lazy';
 import { registerServiceWorker } from './app/pwa';
 import { startSync } from './sync/runtime';
+import { startTheme } from './features/theme/theme';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -14,6 +15,8 @@ import './styles/components.css';
 import './styles/forms.css';
 import './styles/theme.css';
 
+// Light or dark before the first paint: the member's pick, else the system's.
+startTheme();
 // Strip the group token and any pairing code from the address bar before anything renders.
 void consumeLinkToken();
 void consumePairCode().finally(() => loadPending());

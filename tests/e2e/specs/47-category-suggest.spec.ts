@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  chosenCategory,
   createGroup,
   expenseRow,
   openCategorySheet,
@@ -8,11 +9,6 @@ import {
   saveExpense,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
-
-/** The category trigger that names `name`. */
-function trigger(page: Page, name: string) {
-  return page.getByRole('button', { name: `Category: ${name}, change` });
-}
 
 /** The "Suggested" mark by the label of the Category field. */
 function mark(page: Page) {
@@ -26,7 +22,7 @@ async function startExpense(page: Page, amount: string, title: string): Promise<
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
   await page.getByLabel('Amount', { exact: true }).fill(amount);
   await page.getByLabel('Description').fill(title);
 }
@@ -46,10 +42,10 @@ test('the description picks the category until one is chosen by hand', async ({
 
   // Built-in words: a water company is Utilities › Water.
   await startExpense(page, '30.00', 'Thames Water');
-  await expect(trigger(page, 'Utilities › Water')).toBeVisible();
+  await expect(chosenCategory(page, 'Utilities › Water')).toBeVisible();
   await expect(mark(page)).toBeVisible();
   // A screen reader hears the mark with the field.
-  await expect(trigger(page, 'Utilities › Water')).toHaveAccessibleDescription('Suggested');
+  await expect(chosenCategory(page, 'Utilities › Water')).toHaveAccessibleDescription('Suggested');
   // The sheet ticks the suggested sub-category; closing it without a pick keeps the suggestion.
   const sheet = await openCategorySheet(page);
   await expect(
@@ -61,46 +57,55 @@ test('the description picks the category until one is chosen by hand', async ({
   await expect(sheet).toBeHidden();
   await expect(mark(page)).toBeVisible();
   await saveExpense(page, 'Thames Water');
-  await expect(expenseRow(page, 'Thames Water')).toContainText('Utilities › Water');
+  // The row shows the category as its tile: Water's droplet on the Utilities tone (gap 53).
+  await expect(expenseRow(page, 'Thames Water').locator('.cat-tile')).toHaveAttribute(
+    'data-tone',
+    'amber',
+  );
 
   // A pick by hand ends the suggestion for this form.
   await startExpense(page, '12.00', 'Tesco');
-  await expect(trigger(page, 'Food')).toBeVisible();
+  await expect(chosenCategory(page, 'Food')).toBeVisible();
   await expect(mark(page)).toBeVisible();
   await pickCategory(page, 'Household');
   await expect(mark(page)).toBeHidden();
   await page.getByLabel('Description').fill('Petrol');
   await page.getByLabel('Description').fill('Tesco');
-  await expect(trigger(page, 'Household')).toBeVisible();
+  await expect(chosenCategory(page, 'Household')).toBeVisible();
   await saveExpense(page, 'Tesco');
-  await expect(expenseRow(page, 'Tesco')).toContainText('Household');
+  // Household, by the tone of the row's tile.
+  await expect(expenseRow(page, 'Tesco').locator('.cat-tile')).toHaveAttribute('data-tone', 'cyan');
 
   // The group's own choice beats the built-in words next time.
   await startExpense(page, '8.00', 'TESCO');
-  await expect(trigger(page, 'Household')).toBeVisible();
+  await expect(chosenCategory(page, 'Household')).toBeVisible();
   await expect(mark(page)).toBeVisible();
   await saveExpense(page, 'TESCO');
 
   // A pick of the suggested category itself also counts as by hand.
   await startExpense(page, '9.00', 'Uber');
-  await expect(trigger(page, 'Transport')).toBeVisible();
+  await expect(chosenCategory(page, 'Transport')).toBeVisible();
   await expect(mark(page)).toBeVisible();
   await pickCategory(page, 'Transport');
   await expect(mark(page)).toBeHidden();
   await page.getByLabel('Description').fill('Netflix');
-  await expect(trigger(page, 'Transport')).toBeVisible();
+  await expect(chosenCategory(page, 'Transport')).toBeVisible();
   await expect(mark(page)).toBeHidden();
   await saveExpense(page, 'Netflix');
-  await expect(expenseRow(page, 'Netflix')).toContainText('Transport');
+  // Transport, by the tone of the row's tile.
+  await expect(expenseRow(page, 'Netflix').locator('.cat-tile')).toHaveAttribute(
+    'data-tone',
+    'blue',
+  );
 
   // An edit keeps the stored category, whatever the new description.
   await expenseRow(page, 'Thames Water').click();
   await page.getByRole('link', { name: 'Edit expense' }).click();
-  await expect(trigger(page, 'Utilities › Water')).toBeVisible();
+  await expect(chosenCategory(page, 'Utilities › Water')).toBeVisible();
   await page.getByLabel('Description').fill('Petrol');
-  await expect(trigger(page, 'Utilities › Water')).toBeVisible();
+  await expect(chosenCategory(page, 'Utilities › Water')).toBeVisible();
   await expect(mark(page)).toBeHidden();
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Petrol' })).toBeVisible();
   await expect(page.getByRole('definition').filter({ hasText: 'Utilities › Water' })).toBeVisible();
 });

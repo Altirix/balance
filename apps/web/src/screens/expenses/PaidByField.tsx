@@ -7,12 +7,13 @@ import {
   payerIdsOf,
   removePayer,
   replacePayer,
+  payerAmountText,
   setPayerAmount,
   type PaidBy,
   type PayersEvaluation,
 } from '../../features/expenses/payers-draft';
-import { amountToInputText } from '../../features/expenses/format';
 import { CloseIcon } from '../../components/icons';
+import { MemberAvatar } from '../../components/MemberAvatar';
 import { MoneyField } from './fields';
 import { payersProblem } from './messages';
 import '../../styles/split.css';
@@ -36,6 +37,8 @@ interface PaidByFieldProps {
   onChange: (value: PaidBy) => void;
   /** Label of the field. Default "Paid by"; the Refund step names who got the money back. */
   label?: string;
+  /** Avatar tones by member (`memberTones`): the one payer shows their avatar (board AddExpense). */
+  tones?: ReadonlyMap<string, number>;
 }
 
 /**
@@ -106,6 +109,13 @@ export function PaidByField(props: PaidByFieldProps) {
           const error = first ? props.error : null;
           return (
             <li key={index} className="payer-row" data-payer={id || undefined}>
+              {!several && m !== null && props.tones !== undefined ? (
+                <MemberAvatar
+                  name={m.name}
+                  index={props.tones.get(id) ?? 0}
+                  className="payer-row__avatar"
+                />
+              ) : null}
               <select
                 id={first ? props.pickerId : `${props.pickerId}-${index + 1}`}
                 className="input"
@@ -129,7 +139,7 @@ export function PaidByField(props: PaidByFieldProps) {
                     label={p.amountLabel(m.name)}
                     hideLabel
                     unit={currency}
-                    value={amountText(editing, id, draft, evaluation.amounts[id], currency)}
+                    value={payerAmountText(editing, id, draft, evaluation.amounts[id], currency)}
                     onFocus={(input) => {
                       setEditing({ id, text: input.value });
                       input.select();
@@ -179,22 +189,6 @@ function payerOptions(
   const id = m?.id ?? '';
   const own = m !== null && !addable.some((a) => a.id === m.id) ? [m] : [];
   return [...own, ...addable.filter((a) => a.id === id || !ids.includes(a.id))];
-}
-
-/**
- * The text of a payer's amount: as typed while the field is being typed in, else the pinned
- * amount, else the share core worked out.
- */
-function amountText(
-  editing: { id: string; text: string } | null,
-  id: string,
-  draft: PaidBy['payers'],
-  shown: number | undefined,
-  currency: string,
-): string {
-  if (editing?.id === id) return editing.text;
-  if (id in draft.amounts) return draft.amounts[id] ?? '';
-  return shown === undefined ? '' : amountToInputText(shown, currency);
 }
 
 interface AddPayerRowProps {

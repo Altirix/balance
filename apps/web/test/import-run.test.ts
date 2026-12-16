@@ -111,11 +111,13 @@ describe('a small import', () => {
     const plan = await planOf(w, fixtureText('payments'));
     await startImport(plan);
     const model = await loadActivity(w.groupId);
-    const rows = model.entries.filter((e) => e.sentence === 'Ana imported from Splitwise');
+    const rows = model.entries.filter(
+      (e) => e.sentence === 'Ana imported 3 expenses from Splitwise',
+    );
     expect(rows).toHaveLength(1);
     expect(rows[0]?.eventIds).toHaveLength(plan.events.length);
     expect(rows[0]?.undo).toEqual({ kind: 'batch', batchId: plan.batchId });
-    expect(rows[0]?.lines).toEqual(['3 expenses', '2 payments', '1 member']);
+    expect(rows[0]?.lines).toEqual(['3 expenses, 2 payments, 1 member']);
   });
 });
 
@@ -196,7 +198,7 @@ describe('failure and resume', () => {
 
     // One row for the import, although another device's event sits between its events.
     const model = await loadActivity(w.groupId);
-    const rows = model.entries.filter((e) => e.sentence.endsWith('imported from Splitwise'));
+    const rows = model.entries.filter((e) => / imported .+ from Splitwise$/.test(e.sentence));
     expect(rows).toHaveLength(1);
     expect(rows[0]?.eventIds).toHaveLength(plan.events.length);
     expect(model.entries.some((e) => e.sentence === 'Ben added Coffee')).toBe(true);
@@ -340,7 +342,7 @@ describe('undo of an import', () => {
       expect(w.server.state.members[m.memberId as string]?.archived).toBe(true);
 
     const model = await loadActivity(w.groupId);
-    const row = model.entries.find((e) => e.sentence === 'Ana imported from Splitwise');
+    const row = model.entries.find((e) => /^Ana imported .+ from Splitwise$/.test(e.sentence));
     expect(row?.undo).toEqual({ kind: 'done' });
     expect(model.entries[0]?.sentence).toBe('Ana rolled back an import');
     expect(

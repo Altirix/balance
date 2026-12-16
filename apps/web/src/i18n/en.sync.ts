@@ -4,25 +4,29 @@ export const syncNotices = {
   someone: 'Someone',
   anEntry: 'an entry',
   aPayment: 'a payment',
-  /** This device made the later change; it is the version shown (05 User flows 3l). */
-  ownWins: (other: string, title: string) =>
-    `${other} also changed ${title}. Your version is now shown.`,
-  /** Another device changed an entry after this device did: this device's change was replaced. */
-  theirsAfterYou: (author: string, title: string) =>
-    `${author} changed ${title} after you. Their version is now shown.`,
   /** This device edited an expense that another device had deleted first. */
   editedDeleted: (deleter: string, title: string) =>
     `${deleter} deleted ${title} before your change arrived. Your change is saved, but ${title} stays deleted.`,
-  conflictHint: 'No data is lost. Both versions stay in the activity log.',
+  // Boards ExpenseDetailConflict, ExpenseDetailConflictBoth (B15, B16).
+  /** The entry named on its own page, in place of its title. */
+  thisEntry: 'this',
+  lostTitle: (author: string, title: string) => `${author} changed ${title} after you`,
+  wonTitle: (other: string, title: string) => `${other} also changed ${title}`,
+  lostBody: 'Their version is now shown. No data is lost: both versions stay in Activity.',
+  wonBody: 'Your version is now shown. No data is lost: both versions stay in Activity.',
+  sheetTitle: 'Both versions',
+  sheetLead: (title: string) => `${title} · changed on two devices`,
+  colNowBy: (name: string) => `Shown now · ${name}`,
+  you: 'you',
+  keepShown: 'Keep shown',
+  useMine: 'Use mine',
+  useMineLabel: (title: string) => `Use my version of ${title}`,
+  close: 'Close',
   versionsCaption: (title: string) => `Both versions of ${title}`,
   colField: 'What',
-  colNow: 'Shown now',
-  colYours: 'Your version',
-  colOther: 'Other version',
+  colYours: 'Yours',
+  colOther: 'Theirs',
   seeBoth: 'See both versions',
-  hideBoth: 'Hide versions',
-  keepThis: 'Keep this version',
-  keepThisLabel: (title: string) => `Keep this version of ${title}`,
   restoreDeleted: 'Restore with my change',
   restoreDeletedLabel: (title: string) => `Restore ${title} with my change`,
   okLabel: (title: string) => `OK, close the notice about ${title}`,

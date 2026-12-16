@@ -8,6 +8,7 @@ import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/schema';
 import { en } from '../src/i18n/en';
 import { loadState } from '../src/group/local';
+import { openEntry } from './activity-support';
 import { resetAll } from './helpers';
 import { fixtureFile, seedWorld } from './import-support';
 import { richLog, seedLog } from './export-support';
@@ -214,11 +215,10 @@ describe('steps 5 and 6, import and done', () => {
     expect(screen.getByText(s.done.body(3, 2, 0))).toBeVisible();
 
     await userEvent.click(screen.getByRole('link', { name: s.done.openActivity }));
-    const row = await screen.findByText('Ana imported from Splitwise');
+    const sentence = 'You imported 3 expenses from Splitwise';
+    const row = await openEntry(sentence);
     expect(row).toBeVisible();
-    await userEvent.click(
-      screen.getByRole('button', { name: s.undo.actionLabel('Ana imported from Splitwise') }),
-    );
+    await userEvent.click(within(row).getByRole('button', { name: s.undo.actionLabel(sentence) }));
     const dialog = await screen.findByRole('dialog', { name: s.undo.dialogTitle });
     expect(within(dialog).getByRole('row', { name: /Expenses/ })).toHaveTextContent('3');
     await userEvent.click(within(dialog).getByRole('button', { name: s.undo.confirm }));

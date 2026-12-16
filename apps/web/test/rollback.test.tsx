@@ -12,6 +12,7 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { SyncNotices } from '../src/sync/SyncNotices';
 import { LogBuilder } from './activity-seed';
+import { entriesOf, entryOf as rowOf } from './activity-support';
 import { resetAll } from './helpers';
 
 const a = en.activity;
@@ -51,9 +52,28 @@ function dinnerLog() {
   return { log, dinner, edit, id: dinner.entity_id };
 }
 
-const entryOf = (sentence: string) => screen.getByText(sentence).closest('li') as HTMLElement;
-const undoButton = (sentence: string) =>
-  within(entryOf(sentence)).queryByRole('button', { name: u.actionLabel(sentence) });
+const feedNow = () => screen.getByRole('list', { name: a.listLabel });
+const entryOf = (sentence: string) => rowOf(feedNow(), sentence);
+
+/** Waits for the row and opens its change panel, when it has one, so its buttons show. */
+async function openRow(sentence: string): Promise<HTMLElement> {
+  const row = await waitFor(() => entryOf(sentence));
+  const toggle = within(row).queryByRole('button', { name: sentence, expanded: false });
+  if (toggle !== null) await userEvent.click(toggle);
+  return row;
+}
+
+/** The undo of a row, with its panel open, or null. */
+async function undoButton(sentence: string) {
+  const row = await openRow(sentence);
+  return within(row).queryByRole('button', { name: u.actionLabel(sentence) });
+}
+
+/** Opens the row and finds its undo button. */
+async function findUndo(sentence: string, name: string = u.actionLabel(sentence)) {
+  const row = await openRow(sentence);
+  return within(row).findByRole('button', { name });
+}
 
 async function outboxEvents() {
   const rows = await getDb().outbox.toArray();
@@ -61,7 +81,7 @@ async function outboxEvents() {
 }
 
 async function confirmUndo(sentence: string) {
-  await userEvent.click(await screen.findByRole('button', { name: u.actionLabel(sentence) }));
+  await userEvent.click(await findUndo(sentence));
   const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
   await userEvent.click(within(dialog).getByRole('button', { name: u.confirm }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -80,12 +100,18 @@ describe('restore before an older change', () => {
     await log.save();
     renderActivity();
 
-    const sentence = 'Ana edited Dinner';
-    const buttons = await screen.findAllByRole('button', { name: new RegExp(u.restoreBefore) });
+    const sentence = 'You edited Dinner';
+    await waitFor(() => expect(entriesOf(feedNow(), sentence)).toHaveLength(2));
+    const [, older] = entriesOf(feedNow(), sentence) as [HTMLElement, HTMLElement];
+    for (const toggle of screen.getAllByRole('button', { name: sentence, expanded: false })) {
+      await userEvent.click(toggle);
+    }
+    const buttons = screen.getAllByRole('button', { name: new RegExp(u.restoreBefore) });
     // The older edit restores the version before it. The newest edit keeps "Undo this change".
     expect(buttons).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: u.actionLabel(sentence) })).toHaveLength(1);
-    expect(buttons[0]).toHaveTextContent(u.restoreBeforeShort);
+    expect(buttons[0]).toHaveTextContent(a.panel.restoreBefore);
+    expect(older).toHaveTextContent(a.panel.editedLater('You'));
 
     await userEvent.click(buttons[0] as HTMLElement);
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
@@ -97,9 +123,7 @@ describe('restore before an older change', () => {
     const { log } = dinnerLog();
     await log.save();
     renderActivity();
-    await userEvent.click(
-      await screen.findByRole('button', { name: u.actionLabel('Ana edited Dinner') }),
-    );
+    await userEvent.click(await findUndo('You edited Dinner'));
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
     expect(within(dialog).queryByText(u.dropsLater)).toBeNull();
     expect(within(dialog).getByRole('button', { name: u.confirm })).toBeVisible();
@@ -112,8 +136,8 @@ describe('undo in the activity log', () => {
     await log.save();
     renderActivity();
 
-    const sentence = 'Ana edited Dinner';
-    await userEvent.click(await screen.findByRole('button', { name: u.actionLabel(sentence) }));
+    const sentence = 'You edited Dinner';
+    await userEvent.click(await findUndo(sentence));
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     // Focus moves into the dialog, on the safe choice.
@@ -129,7 +153,7 @@ describe('undo in the activity log', () => {
     expect(cells.map((c) => c.textContent)).toEqual(['£64.00', '£60.00']);
 
     // Balance effect of going back from 64.00 to 60.00: Ana -2.00, Ben +2.00.
-    expect(dialog).toHaveTextContent('Ana: -£2.00');
+    expect(dialog).toHaveTextContent('Ana: \u2212£2.00');
     expect(dialog).toHaveTextContent('Ben: +£2.00');
 
     await userEvent.click(within(dialog).getByRole('button', { name: u.confirm }));
@@ -148,11 +172,11 @@ describe('undo in the activity log', () => {
     expect(await getDb().events.count()).toBe(log.events.length);
 
     // The log shows the new entry as pending, in plain words.
-    const entry = await screen.findByText('Ana restored Dinner to the version from 22 Nov');
-    expect(within(entry.closest('li') as HTMLElement).getByText(a.pending)).toBeVisible();
-    expect(screen.getAllByText('Ana edited Dinner')).toHaveLength(1);
+    const entry = await waitFor(() => entryOf('You restored Dinner to the version from 22 Nov'));
+    expect(within(entry).getByText(a.meta.notSynced)).toBeVisible();
+    expect(entriesOf(feedNow(), 'You edited Dinner')).toHaveLength(1);
     // The edit is now undone: it shows a note, not a button.
-    expect(undoButton(sentence)).toBeNull();
+    expect(await undoButton(sentence)).toBeNull();
     expect(within(entryOf(sentence)).getByText(u.alreadyUndone)).toBeVisible();
   });
 
@@ -169,7 +193,7 @@ describe('undo in the activity log', () => {
     const { preview } = prepared!.plan;
 
     renderActivity();
-    await confirmUndo('Ana edited Dinner');
+    await confirmUndo('You edited Dinner');
     const after = await loadState(log.groupId);
     const record = after.expenses[id]!;
     // The preview record is the real record, apart from the event metadata.
@@ -198,33 +222,33 @@ describe('undo in the activity log', () => {
     await log.save();
     renderActivity();
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: u.actionLabel('Ana deleted Dinner') }),
-    );
+    await userEvent.click(await findUndo('You deleted Dinner', u.deleteLabel));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('rowheader', { name: u.status })).toBeVisible();
     expect(dialog).toHaveTextContent(u.statusDeleted);
     expect(dialog).toHaveTextContent(u.statusActive);
     expect(dialog).toHaveTextContent('Ana: +£32.00');
-    expect(dialog).toHaveTextContent('Ben: -£32.00');
+    expect(dialog).toHaveTextContent('Ben: \u2212£32.00');
     await userEvent.click(within(dialog).getByRole('button', { name: u.confirm }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     const state = await loadState(log.groupId);
     expect(state.expenses[id]?.deleted).toBe(false);
     expect(state.expenses[id]?.data.amount).toBe(6400);
-    expect(await screen.findByText('Ana restored Dinner to the version from 23 Nov')).toBeVisible();
+    await waitFor(() =>
+      expect(entryOf('You restored Dinner to the version from 23 Nov')).toBeVisible(),
+    );
   });
 
   it('undoes an undo: the rollback entry has its own undo', async () => {
     const { log, id } = dinnerLog();
     await log.save();
     renderActivity();
-    await confirmUndo('Ana edited Dinner');
+    await confirmUndo('You edited Dinner');
     expect((await loadState(log.groupId)).expenses[id]?.data.amount).toBe(6000);
 
-    const restored = 'Ana restored Dinner to the version from 22 Nov';
-    await userEvent.click(await screen.findByRole('button', { name: u.actionLabel(restored) }));
+    const restored = 'You restored Dinner to the version from 22 Nov';
+    await userEvent.click(await findUndo(restored));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('£60.00');
     expect(dialog).toHaveTextContent('£64.00');
@@ -247,7 +271,7 @@ describe('undo in the activity log', () => {
     const { log } = dinnerLog();
     await log.save();
     renderActivity();
-    await confirmUndo('Ana edited Dinner');
+    await confirmUndo('You edited Dinner');
     expect(fetchSpy).not.toHaveBeenCalled();
     const rows = await getDb().outbox.toArray();
     expect(rows).toHaveLength(1);
@@ -258,7 +282,7 @@ describe('undo in the activity log', () => {
     const { log } = dinnerLog();
     await log.save();
     renderActivity();
-    const button = await screen.findByRole('button', { name: u.actionLabel('Ana edited Dinner') });
+    const button = await findUndo('You edited Dinner');
     await userEvent.click(button);
     await userEvent.click(await screen.findByRole('button', { name: u.cancel }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -274,9 +298,7 @@ describe('undo in the activity log', () => {
     const { log } = dinnerLog();
     await log.save();
     renderActivity();
-    await userEvent.click(
-      await screen.findByRole('button', { name: u.actionLabel('Ana edited Dinner') }),
-    );
+    await userEvent.click(await findUndo('You edited Dinner'));
     const dialog = await screen.findByRole('dialog');
     for (let i = 0; i < 4; i++) await userEvent.tab();
     expect(dialog).toContainElement(document.activeElement as HTMLElement);
@@ -288,7 +310,9 @@ describe('undo in the activity log', () => {
     const { log } = dinnerLog();
     await log.save();
     renderActivity();
-    expect(await screen.findByText(u.hint)).toBeVisible();
+    await userEvent.click(await findUndo('You edited Dinner'));
+    const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
+    expect(within(dialog).getByText(u.historyNote)).toBeVisible();
   });
 });
 
@@ -313,12 +337,11 @@ describe('blocked undo', () => {
     });
     await log.save();
     renderActivity();
-    await screen.findByText('Ana edited Dinner');
-    expect(undoButton('Ana added Dinner')).toBeNull();
-    expect(undoButton('Ana imported from Splitwise')).toBeNull();
-    expect(undoButton('Ana created the group Flat 12')).toBeNull();
+    expect(await undoButton('You added Dinner')).toBeNull();
+    expect(await undoButton('You imported 1 expense from Splitwise')).toBeNull();
+    expect(await undoButton('You created the group Flat 12')).toBeNull();
     // Only the edit has an undo.
-    expect(screen.getAllByRole('button', { name: /^Undo this change/ })).toHaveLength(1);
+    expect(await undoButton('You edited Dinner')).not.toBeNull();
   });
 
   it('maps core block reasons to no button or a note', () => {
@@ -369,9 +392,9 @@ describe('blocked undo', () => {
     });
     await log.save();
     renderActivity();
-    await screen.findByText('Ana restored Dinner to the version from 22 Nov');
-    expect(within(entryOf('Ana edited Dinner')).getByText(u.alreadyUndone)).toBeVisible();
-    expect(undoButton('Ana edited Dinner')).toBeNull();
+    await waitFor(() => entryOf('You restored Dinner to the version from 22 Nov'));
+    expect(within(entryOf('You edited Dinner')).getByText(u.alreadyUndone)).toBeVisible();
+    expect(await undoButton('You edited Dinner')).toBeNull();
   });
 });
 
@@ -405,8 +428,11 @@ describe('Restore other version in the conflict notice', () => {
   it('restores the replaced version after a confirm step', async () => {
     const { log, id, ben } = await conflictLog();
     render(<SyncNotices />);
-    const button = await screen.findByRole('button', { name: u.restoreOtherLabel('Dinner') });
-    expect(button).toHaveTextContent(u.restoreOther);
+    await userEvent.click(await screen.findByRole('button', { name: en.syncNotices.seeBoth }));
+    const button = await screen.findByRole('button', {
+      name: en.syncNotices.useMineLabel('Dinner'),
+    });
+    expect(button).toHaveTextContent(en.syncNotices.useMine);
     await userEvent.click(button);
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
     expect(dialog).toHaveTextContent('£50.00');

@@ -21,14 +21,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expectAccessible(page, 'Expenses');
     await openTab(page, 'Activity');
     await expectAccessible(page, 'Activity');
-    await openTab(page, 'Summaries');
-    await expectAccessible(page, 'Summaries');
+    await openTab(page, 'Summary');
+    await expectAccessible(page, 'Summary');
     await openTab(page, 'More');
     await expectAccessible(page, 'More');
 
     await openTab(page, 'Expenses');
     await page.getByRole('link', { name: 'Add expense' }).first().click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Add expense' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
     await expectAccessible(page, 'Add expense');
     await leaveSheet(page);
 

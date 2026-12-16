@@ -8,19 +8,20 @@ import type { ActivityModel } from './types';
 export async function loadActivity(
   groupId: string,
   db: BalanceDb = getDb(),
+  meId?: string,
 ): Promise<ActivityModel> {
   const [events, outbox] = await Promise.all([loadEvents(groupId, db), loadOutbox(groupId, db)]);
-  return buildActivity({ groupId, events: events as unknown as LooseEvent[], outbox });
+  return buildActivity({ groupId, events: events as unknown as LooseEvent[], outbox, meId });
 }
 
 /**
  * Live feed of a group. It rebuilds when IndexedDB changes, not on each render, so the
  * entity histories are computed once for each change. Undefined for the first moment.
  */
-export function useActivity(groupId: string | undefined): ActivityModel | undefined {
+export function useActivity(groupId: string | undefined, meId?: string): ActivityModel | undefined {
   return useLiveQuery(
-    () => (groupId === undefined ? undefined : loadActivity(groupId)),
-    [groupId],
+    () => (groupId === undefined ? undefined : loadActivity(groupId, getDb(), meId)),
+    [groupId, meId],
     undefined,
   );
 }

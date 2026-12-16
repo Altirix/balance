@@ -6,7 +6,14 @@
   "darkSelector": ":root[data-theme='dark']",
   "themedPrefixes": ["--color-", "--cat-", "--shadow-"],
   "sameInBothThemes": {
-    "$comment": "Colour tokens that keep one value in light and dark. A glob (*) matches any part of a name."
+    "$comment": "Colour tokens that keep one value in light and dark. A glob (*) matches any part of a name.",
+    "--color-sheet-scrim": "Dims the page behind a filter sheet; the same dark veil works over both themes.",
+    "--color-picker-scrim": "Dims the page behind the category picker; the same dark veil works over both themes.",
+    "--shadow-sheet": "Black shadow above a sheet; shadows stay black in dark.",
+    "--shadow-thumb": "Black shadow under the chosen segment; shadows stay black in dark.",
+    "--shadow-menu": "Black shadow under a menu; shadows stay black in dark.",
+    "--cat-*-bar": "Summary bars use the category's CATEGORY_PALETTE colour (@balance/schema), the same in both themes.",
+    "--color-budget-near": "Amber budget bar: no dark value drawn on the Tokens board yet; reads on both card backgrounds."
   },
   "maskProps": ["mask", "mask-image", "-webkit-mask", "-webkit-mask-image"],
   "rawColours": {
@@ -18,10 +25,6 @@
       "reason": "Photo viewer: always black, white controls on the photo.",
       "values": ["#000", "#fff"]
     },
-    "src/styles/category-picker.css": {
-      "reason": "Scrim behind the sheet, the same over both themes.",
-      "values": ["rgb(27 31 36 / 60%)"]
-    },
     "src/styles/currency.css": {
       "reason": "Menu shadow.",
       "values": ["rgb(0 0 0 / 0.2)"]
@@ -29,10 +32,6 @@
     "src/styles/export.css": {
       "reason": "Print styles: black on white paper whatever the screen theme.",
       "values": ["#fff", "#000", "#999"]
-    },
-    "src/styles/landing.css": {
-      "reason": "Drop shadow under the hero mark.",
-      "values": ["rgb(15 30 55 / 0.22)"]
     },
     "src/styles/receipt-pictures.css": {
       "reason": "Receipt photo viewer and its found / unsure marks, drawn over a photo in both themes.",
@@ -53,7 +52,8 @@
   },
   "textContrast": 4.5,
   "contrastExceptions": {
-    "$comment": "\"<file> <selector>\": why its text colour may read below the bar on its own background."
+    "$comment": "\"<file> <selector>\": why its text colour may read below the bar on its own background.",
+    "src/styles/settle-up.css .settled-hero__icon": "Holds only the 26px check icon (a graphic, 3:1 bar), no text."
   },
   "unstyledClasses": {
     "$comment": "Class names written in a className that no stylesheet styles: hooks for tests or a parent's selector. A new one is usually a typo or a missing rule.",
@@ -65,10 +65,10 @@
       "amount-row__amount",
       "amount-row__currency",
       "assign",
-      "brand-mark__strokes",
-      "budget",
+      "budget-sheet",
+      "budget-sheet__symbol",
+      "cat-chips",
       "cat-field",
-      "category-form",
       "compare-agree",
       "compare-agree__line",
       "compare-mark__caret",
@@ -77,23 +77,36 @@
       "compare-piece",
       "compare-row",
       "compare-view",
+      "conflict-notice",
       "currency-option__symbol",
+      "date-sheet__calendar",
+      "expense-day",
+      "expense-search__box",
       "field__check",
+      "form-note",
       "heat__pad",
       "import",
       "import__line",
+      "items-card",
       "member-balance",
       "member-tools__filter",
       "members",
       "members__form",
+      "more",
       "pay__changed",
+      "payers-card",
       "payment-detail",
       "presets",
       "print__head",
       "print__main",
+      "rate-box__lead",
       "scan-agree",
       "scan-camera",
-      "scan-totals-bar__text"
+      "scan-totals-bar__text",
+      "screen-bar__back",
+      "settle-pick__row--button",
+      "split-line__money--read",
+      "theme-toggle"
     ]
   }
 }

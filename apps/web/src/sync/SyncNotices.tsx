@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { preloaded } from '../app/lazy';
+import { Link, useInRouterContext, useLocation } from 'react-router-dom';
 import { loadState } from '../group/local';
 import { prepareRollback, type PreparedRollback } from '../features/activity/rollback';
 import { RollbackDialog } from '../screens/activity/RollbackDialog';
@@ -13,6 +14,7 @@ import {
 import type { EngineStatus } from './engine';
 import { discardRejected } from './outbox';
 import { useRateNotice, useSyncEngineStatus, useSyncNotices } from './hooks';
+import '../styles/conflict-notice.css';
 import { dismissRateNotice } from './rate-notice';
 import { CONFLICT_NOTICES_VISIBLE, RATE_MISMATCH_CODE, RATE_UNAVAILABLE_CODE } from './constants';
 import { DATA_REJECTED_REJECT_CODE, EVENT_TOO_LARGE_CODE, MEMBER_LOCKED_CODE } from './push';
@@ -23,6 +25,11 @@ import { t } from '../i18n';
 import { AlertCircleIcon, InfoIcon, WarningIcon } from '../components/icons';
 
 const s = t.syncNotices;
+
+// Both versions opens in a sheet that loads when first opened (preloaded for offline).
+const VersionsSheet = lazy(
+  preloaded(() => import('./VersionsSheet').then((m) => ({ default: m.VersionsSheet }))),
+);
 /** Reject code of a change to an entry that another device deleted first. */
 const ENTITY_DELETED_CODE = 'ENTITY_DELETED';
 const a = t.activity.undo;
@@ -49,43 +56,6 @@ function titleText(c: Pick<ConflictItem, 'title' | 'entityType'>): string {
   return c.title ?? (c.entityType === 'settlement' ? s.aPayment : s.anEntry);
 }
 
-function conflictText(c: ConflictItem): string {
-  const title = titleText(c);
-  switch (c.kind) {
-    case 'won':
-      return s.ownWins(c.otherAuthor ?? s.someone, title);
-    case 'lost':
-      return s.theirsAfterYou(c.author ?? s.someone, title);
-    case 'hidden':
-      return s.editedDeleted(c.otherAuthor ?? s.someone, title);
-  }
-}
-
-/** Both versions of the lost fields: the value shown now and the value of the other version. */
-function VersionsTable({ c }: { c: ConflictItem }) {
-  return (
-    <table className="rollback__table">
-      <caption className="sr-only">{s.versionsCaption(titleText(c))}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{s.colField}</th>
-          <th scope="col">{s.colNow}</th>
-          <th scope="col">{c.kind === 'won' ? s.colOther : s.colYours}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {c.rows.map((row, i) => (
-          <tr key={i}>
-            <th scope="row">{row.label}</th>
-            <td>{row.now}</td>
-            <td>{row.after}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
 interface ConflictNoticeProps {
   c: ConflictItem;
   /** Null when this device has no member yet: no restore. */
@@ -95,50 +65,106 @@ interface ConflictNoticeProps {
 }
 
 /**
- * One conflict notice (D07, 05 User flows 3l). The device whose change was replaced sees the
- * lost fields with both versions, "Restore other version", and "Keep this version". The device
- * whose change won sees a short notice with "See both versions" and OK.
+ * One conflict notice (D07, 05 User flows 3l; board ExpenseDetailConflict): who changed what,
+ * which version is shown, "See both versions" and OK. Both versions open in a sheet with Keep
+ * shown and, on the device whose change was replaced, Use mine (board ExpenseDetailConflictBoth).
+ * An edit of a deleted expense keeps its own text and "Restore with my change".
  */
+/** "Tiago changed Lunch after you", or "Ana also changed Lunch". */
+function conflictTitle(c: ConflictItem, named: string): string {
+  return c.kind === 'won'
+    ? s.wonTitle(c.otherAuthor ?? s.someone, named)
+    : s.lostTitle(c.author ?? s.someone, named);
+}
+
+/** On the expense's own page it is "this" (board ExpenseDetailConflict); elsewhere its name. */
+function ConflictTitle({ c, title }: { c: ConflictItem; title: string }) {
+  const { pathname } = useLocation();
+  const here = c.entityType === 'expense' && pathname === `/expenses/${c.entityId}`;
+  return conflictTitle(c, here ? s.thisEntry : title);
+}
+
 function ConflictNotice({ c, memberId, onRestore, onDismiss }: ConflictNoticeProps) {
   const [open, setOpen] = useState(false);
+  const inRouter = useInRouterContext();
   const title = titleText(c);
-  const canRestore =
-    memberId !== undefined &&
-    (c.kind === 'hidden' || (c.kind === 'lost' && c.restoreTarget !== null));
+  if (c.kind === 'hidden') return <HiddenNotice {...{ c, memberId, onRestore, onDismiss }} />;
+  const canRestore = memberId !== undefined && c.kind === 'lost' && c.restoreTarget !== null;
   return (
-    <li className="stack">
-      <p>{conflictText(c)}</p>
-      {c.kind === 'won' ? (
-        <button
-          type="button"
-          className="button button--secondary"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? s.hideBoth : s.seeBoth}
-        </button>
-      ) : null}
-      {(c.kind !== 'won' || open) && c.rows.length > 0 ? <VersionsTable c={c} /> : null}
-      <div className="notice__actions">
-        {canRestore ? (
+    <li className="conflict-notice">
+      <p className="conflict-notice__title">
+        {inRouter ? <ConflictTitle c={c} title={title} /> : conflictTitle(c, title)}
+      </p>
+      <p className="conflict-notice__body">{c.kind === 'won' ? s.wonBody : s.lostBody}</p>
+      <div className="conflict-notice__actions">
+        {c.rows.length > 0 ? (
           <button
             type="button"
-            className="button"
-            aria-label={
-              c.kind === 'hidden' ? s.restoreDeletedLabel(title) : a.restoreOtherLabel(title)
-            }
-            onClick={() => onRestore(c)}
+            className="conflict-notice__both"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
           >
-            {c.kind === 'hidden' ? s.restoreDeleted : a.restoreOther}
+            {s.seeBoth}
           </button>
         ) : null}
         <button
           type="button"
-          className="button button--secondary"
-          aria-label={c.kind === 'won' ? s.okLabel(title) : s.keepThisLabel(title)}
+          className="conflict-notice__ok"
+          aria-label={s.okLabel(title)}
           onClick={() => onDismiss(c)}
         >
-          {c.kind === 'won' ? s.ok : s.keepThis}
+          {s.ok}
+        </button>
+      </div>
+      {open ? (
+        <Suspense fallback={null}>
+          <VersionsSheet
+            c={c}
+            title={title}
+            onClose={() => setOpen(false)}
+            onKeep={() => {
+              setOpen(false);
+              onDismiss(c);
+            }}
+            onUseMine={
+              canRestore
+                ? () => {
+                    setOpen(false);
+                    onRestore(c);
+                  }
+                : null
+            }
+          />
+        </Suspense>
+      ) : null}
+    </li>
+  );
+}
+
+/** Your edit of an expense another device deleted first: "Restore with my change" or OK. */
+function HiddenNotice({ c, memberId, onRestore, onDismiss }: ConflictNoticeProps) {
+  const title = titleText(c);
+  return (
+    <li className="conflict-notice">
+      <p className="conflict-notice__body">{s.editedDeleted(c.otherAuthor ?? s.someone, title)}</p>
+      <div className="conflict-notice__actions">
+        {memberId === undefined ? null : (
+          <button
+            type="button"
+            className="conflict-notice__both"
+            aria-label={s.restoreDeletedLabel(title)}
+            onClick={() => onRestore(c)}
+          >
+            {s.restoreDeleted}
+          </button>
+        )}
+        <button
+          type="button"
+          className="conflict-notice__ok"
+          aria-label={s.okLabel(title)}
+          onClick={() => onDismiss(c)}
+        >
+          {s.ok}
         </button>
       </div>
     </li>
@@ -280,7 +306,7 @@ function ConflictsNotice({
   const visible = conflicts.slice(0, CONFLICT_NOTICES_VISIBLE);
   const more = conflicts.length - visible.length;
   return (
-    <NoticeBox variant="info">
+    <div className="conflict-box">
       <div role="status">
         <ul className="notice__list">
           {visible.map((c) => (
@@ -315,9 +341,8 @@ function ConflictsNotice({
             </div>
           </>
         ) : null}
-        <p>{s.conflictHint}</p>
       </div>
-    </NoticeBox>
+    </div>
   );
 }
 

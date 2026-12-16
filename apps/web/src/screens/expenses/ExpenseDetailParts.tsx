@@ -1,18 +1,19 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { isOpenReceipt, refundOriginal, refundStatus } from '@balance/core';
+import { Link } from 'react-router-dom';
+import { isOpenReceipt, refundOriginal, refundStatus, type ProjectionState } from '@balance/core';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
+import { useRateDirection } from '../../features/currency/rate-direction';
 import { ratePair, sourceText } from '../../features/currency/rate-text';
-import { deleteExpense } from '../../features/expenses/actions';
+import { RatePair } from './RatePair';
 import { formatAmount } from '../../features/expenses/format';
 import { initialOf, memberName } from '../../features/expenses/members';
 import type { useExpenseScreenContext } from '../../features/expenses/state';
 import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
-import { navigateUp } from '../../features/navigation/up';
 import { billOfExpense } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { Avatar, Notice } from './fields';
+import { DeleteAction } from './DeleteAction';
+import { UndoIcon } from '../../components/icons';
+import { Avatar } from './fields';
 
 type State = NonNullable<ReturnType<typeof useExpenseScreenContext>>['state'];
 type ExpenseRecord = NonNullable<State['expenses'][string]>;
@@ -92,14 +93,12 @@ export function DetailFields({ state, record, original, baseCurrency, today }: D
       ) : null}
       <div>
         <dt>{d.category}</dt>
-        <dd>
-          <span aria-hidden="true">{category.icon}</span> {category.label}
-        </dd>
+        <dd>{category.label}</dd>
       </div>
       <BillRow bill={billOfExpense(state, record)} />
       <div>
-        <dt>{d.method}</dt>
-        <dd>{t.expenses.methods[data.split.method]}</dd>
+        <dt>{d.split}</dt>
+        <dd>{d.splitLine(t.expenses.methods[data.split.method], data.shares.length)}</dd>
       </div>
     </dl>
   );
@@ -132,16 +131,20 @@ function RateRows({
 }) {
   const c = t.currency.rate;
   const { data } = record;
+  const direction = useRateDirection();
   return (
     <>
       <div>
         <dt>{c.detailRate}</dt>
         <dd>
-          {ratePair(
-            { status: 'ready', rate: data.rate, source: data.rate_source, rateDate: null },
-            data.currency,
-            baseCurrency,
-          )}
+          <RatePair
+            text={ratePair(
+              { status: 'ready', rate: data.rate, source: data.rate_source, rateDate: null },
+              data.currency,
+              baseCurrency,
+              direction,
+            )}
+          />
         </dd>
       </div>
       <div>
@@ -180,23 +183,28 @@ interface MoneyRowsProps {
   lines: readonly { member_id: string; amount: number; base_amount: number }[];
   state: State;
   both: Both;
+  /** Me: my row reads "Marta (you)". */
+  memberId: string;
 }
 
-/** A titled list of members with an amount each: the payers or the shares. */
-export function MoneyRows({ title, lines, state, both }: MoneyRowsProps) {
+/** A titled list of members with an amount each: the payers or the shares (board ExpenseDetail). */
+export function MoneyRows({ title, lines, state, both, memberId }: MoneyRowsProps) {
   return (
     <>
-      <h2>{title}</h2>
+      <h2 className="detail-head">{title}</h2>
       <ul className="card__rows card detail-shares">
-        {lines.map((line) => (
-          <li key={line.member_id} className="card__row">
-            <span className="card__who">
-              <Avatar letter={initialOf(memberName(state, line.member_id))} />
-              {memberName(state, line.member_id)}
-            </span>
-            <span>{both(line.amount, line.base_amount)}</span>
-          </li>
-        ))}
+        {lines.map((line) => {
+          const name = memberName(state, line.member_id);
+          return (
+            <li key={line.member_id} className="card__row">
+              <span className="card__who">
+                <Avatar letter={initialOf(name)} />
+                {line.member_id === memberId ? t.expenses.detail.you(name) : name}
+              </span>
+              <span className="detail-shares__amount">{both(line.amount, line.base_amount)}</span>
+            </li>
+          );
+        })}
       </ul>
     </>
   );
@@ -208,7 +216,7 @@ export function RefundList({ refunds, today }: { refunds: Refunds; today: string
   if (refunds === null || refunds.refunds.length === 0) return null;
   return (
     <>
-      <h2>{r.listTitle}</h2>
+      <h2 className="detail-head">{r.listTitle}</h2>
       <ul className="card__rows card detail-shares">
         {refunds.refunds.map((refund) => (
           <li key={refund.id} className="card__row">
@@ -232,100 +240,46 @@ interface DetailActionsProps {
   record: ExpenseRecord;
   refunds: Refunds;
   original: Original;
+  state: ProjectionState;
+  today: string;
 }
 
-/** Actions on the whole expense: their own area at the end, apart from the photos. */
+/**
+ * Refund and Delete, side by side in the foot (board ExpenseDetail); Edit is the header pencil.
+ * Delete opens the same sheet as the trash on Edit expense (board EditExpenseDelete, item 10).
+ */
 export function DetailActions({
   groupId,
   memberId,
   record,
   refunds,
   original,
+  state,
+  today,
 }: DetailActionsProps) {
   const d = t.expenses.detail;
   const r = t.refunds;
-  const navigate = useNavigate();
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const keepRef = useRef<HTMLButtonElement>(null);
   const canRefund = refunds !== null && refunds.remaining > 0 && !isOpenReceipt(record.data.split);
-  const refundCount = refunds?.refunds.length ?? 0;
-
-  async function remove() {
-    setBusy(true);
-    setFailed(false);
-    try {
-      await deleteExpense({ groupId, memberId }, record.id, record.version);
-      navigateUp(navigate, '/expenses');
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
 
   return (
-    <div className="detail-actions" role="group" aria-label={d.actions}>
-      {confirming ? (
-        <div
-          role="alertdialog"
-          aria-labelledby="confirm-title"
-          aria-describedby="confirm-body"
-          className="confirm"
-        >
-          <h2 id="confirm-title">{d.confirmTitle}</h2>
-          <p id="confirm-body">
-            {d.confirmBody}
-            {refundCount > 0 ? ` ${r.confirmAlso(refundCount)}` : ''}
-          </p>
-          {failed ? (
-            <Notice tone="error" role="alert">
-              {d.deleteFailed}
-            </Notice>
-          ) : null}
-          <div className="button-row">
-            <button
-              type="button"
-              className="button button--danger"
-              disabled={busy}
-              onClick={() => void remove()}
-            >
-              {d.confirmYes}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              ref={keepRef}
-              autoFocus
-              onClick={() => setConfirming(false)}
-            >
-              {d.confirmNo}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="button-row">
-          {original === undefined ? (
-            <Link className="button" to={`/expenses/${record.id}/edit`}>
-              {d.edit}
-            </Link>
-          ) : (
-            <p className="field__hint">{r.noEdit}</p>
-          )}
-          {canRefund ? (
-            <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
-              {r.action}
-            </Link>
-          ) : null}
-          <button
-            type="button"
-            className="button button--danger"
-            onClick={() => setConfirming(true)}
-          >
-            {d.delete}
-          </button>
-        </div>
-      )}
+    <div className="form-actions detail-actions" role="group" aria-label={d.actions}>
+      {original === undefined ? null : <p className="form-actions__summary">{r.noEdit}</p>}
+      <div className="detail-actions__row">
+        {canRefund ? (
+          <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
+            <UndoIcon className="icon" />
+            {r.action}
+          </Link>
+        ) : null}
+        <DeleteAction
+          groupId={groupId}
+          memberId={memberId}
+          state={state}
+          record={record}
+          today={today}
+          look="button"
+        />
+      </div>
     </div>
   );
 }

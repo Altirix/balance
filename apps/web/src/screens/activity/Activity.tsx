@@ -12,6 +12,7 @@ import {
   pageOf,
   useActivity,
   type ActivityEntry,
+  type ActivityModel,
   type FilterKey,
 } from '../../features/activity';
 import {
@@ -21,7 +22,8 @@ import {
   type PreparedRollback,
 } from '../../features/activity/rollback';
 import { BatchRollbackDialog } from './BatchRollbackDialog';
-import { ActivityEntryCard } from './ActivityEntryCard';
+import { ActivityRow, type RowAvatar } from './ActivityRow';
+import { memberTones } from '../../group/local';
 import { groupByDay } from './days';
 import { RollbackDialog } from './RollbackDialog';
 
@@ -30,7 +32,8 @@ export function Activity() {
   const a = t.activity;
   const session = useGroupSession();
   const groupId = session.status === 'ready' ? session.group.group_id : undefined;
-  const model = useActivity(groupId);
+  const memberId = session.status === 'ready' ? session.memberId : undefined;
+  const model = useActivity(groupId, memberId);
   const [filter, setFilter] = useState<FilterKey>('all');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [ownDeviceId, setOwnDeviceId] = useState<string | null>(null);
@@ -38,7 +41,6 @@ export function Activity() {
   const [preparingBatch, setPreparingBatch] = useState<PreparedBatchRollback | null>(null);
   const [newest, setNewest] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
-  const memberId = session.status === 'ready' ? session.memberId : undefined;
 
   useEffect(() => {
     let live = true;
@@ -90,7 +92,6 @@ export function Activity() {
   return (
     <section aria-labelledby="screen-title" className="activity">
       <PageHeader title={a.title} />
-      <p className="activity-hint">{a.undo.hint}</p>
       <FilterChips value={filter} onSelect={select} />
 
       {unavailable ? (
@@ -104,6 +105,7 @@ export function Activity() {
       ) : (
         <DayList
           days={days}
+          avatarOf={avatarFor(model.state)}
           timeZone={model.timeZone}
           ownDeviceId={ownDeviceId}
           onUndo={undoAction}
@@ -129,7 +131,19 @@ export function Activity() {
   );
 }
 
-/** The filter chips: all, expenses, payments, members and so on. */
+/** The avatar of each entry's author: their initial in their tone, or the app's own mark. */
+function avatarFor(state: ActivityModel['state']): (entry: ActivityEntry) => RowAvatar {
+  const tones = memberTones(state);
+  return (entry) => {
+    if (entry.authorId === null)
+      return entry.author === t.activity.system ? { kind: 'system' } : null;
+    const member = state.members[entry.authorId];
+    if (member === undefined) return null;
+    return { kind: 'member', name: member.data.name, tone: tones.get(entry.authorId) ?? 0 };
+  };
+}
+
+/** The filter pills: All, Expenses, Payments, Edits, Mine. They scroll sideways. */
 function FilterChips({
   value,
   onSelect,
@@ -139,12 +153,12 @@ function FilterChips({
 }) {
   const a = t.activity;
   return (
-    <div className="activity-chips" role="group" aria-label={a.filtersLabel}>
+    <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
       {FILTER_KEYS.map((key) => (
         <button
           key={key}
           type="button"
-          className="activity-chip"
+          className="activity-pill"
           aria-pressed={value === key}
           onClick={() => onSelect(key)}
         >
@@ -166,6 +180,7 @@ function EmptyList({ filtered }: { filtered: boolean }) {
 
 interface DayListProps {
   days: ReturnType<typeof groupByDay>;
+  avatarOf: (entry: ActivityEntry) => RowAvatar;
   timeZone: string;
   ownDeviceId: string | null;
   /** Missing when this device has no member (no undo). */
@@ -180,6 +195,7 @@ interface DayListProps {
 /** The entries by day, then "Load more". */
 function DayList({
   days,
+  avatarOf,
   timeZone,
   ownDeviceId,
   onUndo,
@@ -200,12 +216,13 @@ function DayList({
             </h2>
             <ul className="activity-day__list" aria-labelledby={`activity-day-${i}`}>
               {day.entries.map((entry) => (
-                <ActivityEntryCard
+                <ActivityRow
                   key={entry.key}
                   entry={entry}
+                  avatar={avatarOf(entry)}
                   timeZone={timeZone}
                   ownDeviceId={ownDeviceId}
-                  {...(onUndo === undefined ? {} : { onUndo })}
+                  onUndo={onUndo}
                 />
               ))}
             </ul>
@@ -213,8 +230,13 @@ function DayList({
         ))}
       </ul>
       {shownCount < total ? (
-        <button type="button" className="button button--secondary activity-more" onClick={onMore}>
-          {a.loadMore(shownCount, total)}
+        <button
+          type="button"
+          className="activity-more"
+          aria-label={a.loadMoreLabel(shownCount, total)}
+          onClick={onMore}
+        >
+          {a.loadMore}
         </button>
       ) : null}
     </>

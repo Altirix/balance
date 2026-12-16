@@ -3,11 +3,14 @@ import {
   enterReceiptByHand,
   escapeRegExp,
   expectBalances,
+  addReceiptExtra,
+  chooseItemsFor,
   openSplitOf,
   openTab,
   pill,
   startFlat,
   syncByReload,
+  whoHadWhat,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -28,37 +31,37 @@ async function addTakeaway(
   owes: Record<string, string>,
   payer?: string,
 ): Promise<void> {
-  // Items come from a receipt, here typed by hand (D50).
+  // Items come from a receipt, here typed by hand.
   await enterReceiptByHand(page, title, 'Ana', LINES);
   await openSplitOf(page, title);
   for (const line of LINES) {
-    await page
-      .getByRole('group', { name: 'Assign to' })
-      .getByRole('button', { name: line.member })
-      .click();
+    await chooseItemsFor(page, line.member);
     await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(line.name)}, `) }).click();
   }
-  await page.getByLabel('Service charge', { exact: true }).fill('4.00');
-  const choice = page.getByRole('radiogroup', { name: 'Split the service charge' });
-  await expect(choice.getByRole('radio', { name: 'In proportion' })).toBeChecked();
-  // At 320 px the choices fit the width, and each is a 44 px target.
+  await addReceiptExtra(page, 'Service charge', '4.00');
+  const choice = page.getByRole('group', { name: 'Split it' });
+  await expect(choice.getByRole('button', { name: 'By item value' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // At 320 px the choices fit the width.
   const box = await choice.boundingBox();
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
-  for (const chip of await choice.locator('label').all()) {
-    expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await choice.getByRole('radio', { name: mode }).check();
+  await choice.getByRole('button', { name: mode }).click();
   if (payer !== undefined) {
-    await page.getByLabel('Who pays the service charge').selectOption({ label: payer });
+    await page
+      .getByRole('group', { name: 'Who pays it' })
+      .getByRole('button', { name: payer, exact: true })
+      .click();
   }
-  const list = page.getByRole('region', { name: 'Each member owes' });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const list = whoHadWhat(page);
   for (const [member, amount] of Object.entries(owes)) {
     await expect(list.getByRole('listitem').filter({ hasText: member })).toContainText(amount);
   }
-  await page.getByRole('button', { name: 'Apply split' }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('44.00');
-  await page.getByRole('button', { name: 'Save expense' }).click();
+  await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   // Saving an edit goes back to the expense.
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 }

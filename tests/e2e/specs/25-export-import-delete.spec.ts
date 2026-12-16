@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
+  activityEntry,
   addDays,
   addExpense,
   downloadFile,
@@ -47,20 +48,18 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   await addExpense(a.page, { title: 'Groceries', amount: '48.00', paidBy: 'Ana' });
   await addExpense(a.page, { title: '=Pizza night', amount: '30.00', paidBy: 'Ben' });
   await fillForeignExpense(a.page, { title: 'Hotel', amount: '40.00', currency: 'EUR' });
-  await expect(
-    a.page.getByText(/^1 EUR = 0\.86 GBP, rate of .*, from the provider$/),
-  ).toBeVisible();
+  await expect(a.page.getByText(/^1 GBP = 1\.1628 EUR · .* rate$/)).toBeVisible();
   await saveExpense(a.page, 'Hotel');
   await expect(pill(a.page)).toHaveText('Synced');
 
   // Ben pays part of what he owes Ana.
   await syncByReload(b.page);
   await openTab(b.page, 'Balances');
-  await b.page.getByRole('link', { name: /^Ben pays Ana/ }).click();
+  await b.page.getByRole('link', { name: /^Pay Ana / }).click();
   await expect(b.page.getByRole('heading', { level: 1, name: 'Settle up' })).toBeVisible();
   await b.page.getByLabel('Amount to pay').fill('5.00');
   await b.page.getByRole('button', { name: 'Mark as paid' }).click();
-  await expect(b.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(b.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   await expect(pill(b.page)).toHaveText('Synced');
 
   await syncByReload(a.page);
@@ -107,6 +106,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
     Chloe: (source.Chloe ?? 0) - 18000,
   });
   await openTab(a.page, 'Activity');
+  await activityEntry(a.page, /^You imported .+ from Splitwise$/).click();
   await a.page.getByRole('button', { name: /^Undo import/ }).click();
   const dialog = a.page.getByRole('dialog', { name: 'Undo this import?' });
   await dialog.getByRole('button', { name: 'Undo import' }).click();
@@ -134,7 +134,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   expect(restoredLink).not.toBe(link.url);
   await c.page.getByRole('button', { name: 'Continue to group' }).click();
   await c.page.getByRole('button', { name: /^Ana, member since/ }).click();
-  await expect(c.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(c.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
   // The restored group has the balances of the source group.
   await expectBalances(c.page, source);
 

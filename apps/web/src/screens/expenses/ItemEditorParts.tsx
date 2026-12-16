@@ -30,7 +30,7 @@ type LineErrors = SplitEvaluation['itemErrors']['lines'][string];
  * The errors of a line. An open line is being typed in: show only a price that is typed and
  * wrong. A closed line shows every problem, so the person sees what is left to fix.
  */
-function lineErrors(
+export function lineErrors(
   line: ItemLineDraft,
   errs: LineErrors | undefined,
   open: boolean,

@@ -7,6 +7,8 @@ import { PageHeader } from '../src/components/PageHeader';
 import { UpdateBanner } from '../src/components/UpdateBanner';
 import { en } from '../src/i18n/en';
 import { pwaState } from '../src/state/pwa';
+import { buildCreateGroupEvents } from '../src/group/events';
+import { toStoredEvent } from '../src/group/local';
 import { resetAll, seedGroup } from './helpers';
 
 afterEach(async () => {
@@ -26,8 +28,8 @@ describe('More screen', () => {
       await screen.findByRole('heading', { level: 1, name: en.screens.more.title }),
     ).toBeVisible();
     const m = en.screens.more;
-    // The group name is in the app bar and under the title.
-    await waitFor(() => expect(screen.getAllByText('Flat 12').length).toBeGreaterThanOrEqual(2));
+    // The header pill holds the title; the group name is under it.
+    await waitFor(() => expect(screen.getAllByText('Flat 12').length).toBeGreaterThanOrEqual(1));
     for (const heading of [m.groupHeading, m.dataHeading, m.settingsHeading]) {
       expect(screen.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }
@@ -41,11 +43,40 @@ describe('More screen', () => {
       [m.settings, '/more/settings'],
     ];
     for (const [name, href] of expected) {
-      const link = screen.getByRole('link', { name });
+      // The accessible name is the label, then the row's second line where it has one.
+      const link = screen.getByRole('link', { name: new RegExp(`^${name}`) });
       expect(link).toHaveAttribute('href', href);
       expect(link.querySelectorAll('svg')).toHaveLength(2);
     }
     expect(screen.queryByText(en.screens.placeholder)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Recurring bills/ })).toHaveTextContent(
+      m.recurringNone,
+    );
+    expect(screen.getByRole('link', { name: /^Settings and privacy/ })).toHaveTextContent(
+      m.settingsSub,
+    );
+    expect(screen.getByText(m.groupLine(3, 'GBP', 'Ana'))).toBeVisible();
+  });
+
+  it('stacks the first four avatars and a +N circle for the rest (board MoreAvatarsPlusN)', async () => {
+    const built = buildCreateGroupEvents({
+      name: 'Flat 12',
+      baseCurrency: 'GBP',
+      timeZone: 'Europe/London',
+      creatorName: 'Ana',
+      otherNames: ['Ben', 'Chloe', 'Dan', 'Eve', 'Finn'],
+      deviceId: 'device-of-ana',
+      now: new Date('2025-09-01T10:00:00Z'),
+    });
+    await seedGroup({
+      log: { ...built, stored: built.events.map((e, i) => toStoredEvent(e, i + 1)) },
+    });
+    renderAt('/more');
+    const more = await screen.findByText(en.screens.more.moreMembers(2));
+    const stack = more.closest('.more-group__avatars');
+    expect(stack?.querySelectorAll('.member-avatar')).toHaveLength(4);
+    expect(stack).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText(en.screens.more.groupLine(6, 'GBP', 'Ana'))).toBeVisible();
   });
 
   it('keeps the sync pill out of entry screens', async () => {

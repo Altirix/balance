@@ -1,11 +1,11 @@
 import { categoryById, newId } from '@balance/schema';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { rangeFor, formatPercent } from '../src/features/summary';
+import { formatMonth, formatPercent, rangeFor } from '../src/features/summary';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
@@ -94,7 +94,7 @@ describe('summary helpers', () => {
 });
 
 describe('summary screen', () => {
-  it('shows the empty state and moves to the previous month', async () => {
+  it('shows the empty state and moves to this year', async () => {
     await seedBalancesGroup({
       names: ['Ana', 'Ben'],
       expenses: [
@@ -104,12 +104,11 @@ describe('summary screen', () => {
     renderSummary();
     expect(await screen.findByText(s.emptyTitle)).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: s.emptyPreviousMonth }));
-    expect(screen.getByRole('button', { name: s.ranges.lastMonth })).toHaveAttribute(
+    await userEvent.click(screen.getByRole('button', { name: s.emptyThisYear }));
+    expect(screen.getByRole('button', { name: s.ranges.thisYear })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(await screen.findByText('£50.00', { selector: 'p' })).toBeInTheDocument();
   });
 
   it('shows the empty state for a group with no expenses', async () => {
@@ -118,63 +117,136 @@ describe('summary screen', () => {
     expect(await screen.findByText(s.emptyTitle)).toBeInTheDocument();
   });
 
-  it('shows charts with text tables for this month', async () => {
+  it('shows the total, category bars and member rows for this month (board Summaries)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
     expect(await screen.findByText('£120.00', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText(s.spentTogether)).toBeVisible();
+    expect(screen.getByText(/^2 expenses over 1 day,/)).toHaveTextContent(
+      '2 expenses over 1 day, £120 a day',
+    );
 
-    const categories = screen.getByRole('table', { name: s.categoryTable });
-    const rows = within(categories).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('🐶 Pets');
-    expect(rows[0]).toHaveTextContent('£90.00');
-    expect(rows[0]).toHaveTextContent('75%');
-    expect(rows[1]).toHaveTextContent('🚌 Trips');
-    expect(rows[1]).toHaveTextContent('25%');
-
-    const charts = screen.getAllByRole('img');
-    expect(charts.map((c) => c.getAttribute('aria-label'))).toEqual([s.categoryChart('£120.00')]);
-    expect(screen.getByRole('group', { name: /^Spending by month, / })).toBeInTheDocument();
-    // Colours are SVG attributes, because the CSP blocks style attributes.
-    const arcs = charts[0]?.querySelectorAll('circle[stroke]') ?? [];
-    expect(arcs).toHaveLength(2);
+    const categories = within(screen.getByRole('region', { name: s.byCategory })).getAllByRole(
+      'listitem',
+    );
+    expect(categories).toHaveLength(2);
+    expect(categories[0]).toHaveTextContent('Pets£90.0075%');
+    expect(categories[1]).toHaveTextContent('Trips£30.0025%');
+    // The largest category fills its bar; the others are measured against it.
+    const bars = categories.map((li) => li.querySelector('meter')?.getAttribute('value'));
+    expect(bars).toEqual(['100', '33.33333333333333']);
+    // Colours come from tokens: the CSP blocks style attributes.
     expect(document.querySelector('[style]')).toBeNull();
+    expect(screen.getByRole('region', { name: s.byDay })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: s.byMonth })).not.toBeInTheDocument();
 
     const members = screen.getByRole('table', { name: s.memberTable });
-    expect(within(members).getByRole('row', { name: /Ana/ })).toHaveTextContent('£55.00');
-    expect(within(members).getByRole('row', { name: /Ana/ })).toHaveTextContent('£90.00');
-    expect(within(members).getByRole('row', { name: /Ben/ })).toHaveTextContent('£65.00');
-    expect(within(members).getByRole('row', { name: /Ben/ })).toHaveTextContent('£30.00');
+    expect(within(members).getByRole('row', { name: /Ana/ })).toHaveTextContent(
+      'paid £90.00£55.00',
+    );
+    expect(within(members).getByRole('row', { name: /Ben/ })).toHaveTextContent(
+      'paid £30.00£65.00',
+    );
+    expect(screen.getByText(s.shareNote)).toBeVisible();
   });
 
-  it('switches to all time and lists every month', async () => {
+  it('switches to all time and lists every month in By month', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
     await screen.findByText('£120.00', { selector: 'p' });
     await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
     expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
-    const months = screen.getByRole('table', { name: s.monthTable, hidden: true });
-    expect(within(months).getAllByRole('row', { hidden: true })).toHaveLength(3);
-    const percents = within(screen.getByRole('table', { name: s.categoryTable }))
-      .getAllByRole('row')
-      .slice(1)
-      .map((r) => Number((r.lastChild?.textContent ?? '').replace('%', '')));
+    const months = within(screen.getByRole('region', { name: s.byMonth })).getAllByRole('listitem');
+    expect(months).toHaveLength(2);
+    expect(months[1]).toHaveTextContent('£120');
+    expect(screen.queryByRole('region', { name: s.byDay })).not.toBeInTheDocument();
+    const percents = within(screen.getByRole('region', { name: s.byCategory }))
+      .getAllByRole('listitem')
+      .map((li) => Number(li.querySelector('.cat-bar__share')?.textContent?.replace('%', '')));
     // Whole numbers: each is within one point of its exact share, so the sum is within one per row.
     expect(percents.every(Number.isInteger)).toBe(true);
-    expect(Math.abs(percents.reduce((a, b) => a + b, 0) - 100)).toBeLessThanOrEqual(
+    expect(Math.abs(percents.reduce((x, y) => x + y, 0) - 100)).toBeLessThanOrEqual(
       percents.length,
     );
   });
 
-  it('asks for a valid custom range', async () => {
+  it('opens a month from By month and goes back (gap 86, board SummaryMonthOpened)', async () => {
+    await seedBalancesGroup(GROUP);
+    renderSummary();
+    await screen.findByText('£120.00', { selector: 'p' });
+    await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
+    await screen.findByText('£170.00', { selector: 'p' });
+    const month = formatMonth(lastMonthDate().slice(0, 7));
+    await userEvent.click(screen.getByRole('button', { name: s.openMonth(month, '£50') }));
+    expect(await screen.findByText('£50.00', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText(month, { selector: '.summary__period' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: s.byDay })).toBeInTheDocument();
+    // A breadcrumb replaces the period control (gap 98): × All time › the month.
+    expect(screen.queryByRole('group', { name: s.rangeLabel })).toBeNull();
+    const crumbs = screen.getByRole('navigation', { name: s.crumbs });
+    expect(within(crumbs).getByText(month.slice(0, 3))).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(within(crumbs).getByRole('button', { name: s.backTo(s.ranges.allTime) }));
+    expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
+    const periods = screen.getByRole('group', { name: s.rangeLabel });
+    expect(within(periods).getByRole('button', { name: s.ranges.all })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('opens a week, then a day, and goes back (gap 95, boards SummaryWeekOpened, SummaryDayOpened)', async () => {
+    await seedBalancesGroup(GROUP);
+    renderSummary();
+    await screen.findByText('£120.00', { selector: 'p' });
+    await userEvent.click(screen.getByRole('button', { name: /^Week of .*£120/ }));
+    const week = screen.getByText(/ – /, { selector: '.summary__period' }).textContent ?? '';
+    expect(screen.queryByRole('region', { name: s.byDay })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /£120.00\. Show its expenses$/ }));
+    const card = await screen.findByRole('region', { name: s.expensesCard });
+    expect(within(card).getByText('Vet')).toBeInTheDocument();
+    expect(within(card).getByText('Bus')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: /See in Expenses/ })).toHaveAttribute(
+      'href',
+      '/expenses',
+    );
+    expect(screen.queryByRole('region', { name: s.byCategory })).not.toBeInTheDocument();
+    // The path is how you got here: × Jun › the week › the day (gap 98).
+    const crumbs = screen.getByRole('navigation', { name: s.crumbs });
+    const steps = within(crumbs)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(steps).toHaveLength(3);
+    expect(steps[1]).toBe(week.replace(/ \d{4}$/, ''));
+    await userEvent.click(within(crumbs).getByRole('button', { name: s.backTo(steps[1] ?? '') }));
+    expect(await screen.findByText(week, { selector: '.summary__period' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: s.crumbsClose }));
+    expect(await screen.findByRole('group', { name: s.rangeLabel })).toBeInTheDocument();
+  });
+
+  it('shows a custom range from the 1st of this month to today (gap 95, board SummaryCustom)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
     await screen.findByText('£120.00', { selector: 'p' });
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
-    await userEvent.type(screen.getByLabelText(s.customFrom), '2030-05-02');
-    await userEvent.type(screen.getByLabelText(s.customTo), '2030-05-01');
-    expect(await screen.findByRole('alert')).toHaveTextContent(s.customBackwards);
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const from = screen.getByLabelText(s.customFrom);
+    expect(from).toHaveValue(`${TODAY.slice(0, 7)}-01`);
+    expect(screen.getByLabelText(s.customTo)).toHaveValue(TODAY);
+    expect(await screen.findByText('£120.00', { selector: 'p' })).toBeInTheDocument();
+    fireEvent.change(from, { target: { value: lastMonthDate() } });
+    expect(await screen.findByText('£170.00', { selector: 'p' })).toBeInTheDocument();
+  });
+
+  it('offers four periods, with the period in the header pill (gap 82)', async () => {
+    await seedBalancesGroup(GROUP);
+    renderSummary();
+    const periods = await screen.findByRole('group', { name: s.rangeLabel });
+    expect(
+      within(periods)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['This month', 'This year', 'All', 'Custom']);
+    await userEvent.click(within(periods).getByRole('button', { name: 'All' }));
+    expect(await screen.findByText(s.ranges.allTime)).toBeVisible();
   });
 });
 
@@ -193,7 +265,9 @@ describe('legacy category ids', () => {
       ],
     });
     renderSummary();
-    const table = await screen.findByRole('table', { name: s.categoryTable });
-    expect(within(table).getByRole('row', { name: /Food/ })).toHaveTextContent('🛒');
+    const card = await screen.findByRole('region', { name: s.byCategory });
+    const row = within(card).getByRole('listitem');
+    expect(row).toHaveTextContent('Food');
+    expect(row.querySelector('.cat-tile svg')).not.toBeNull();
   });
 });

@@ -1,0 +1,65 @@
+/* The Paid by card of Add expense (board AddExpenseMore): it shares the split card's rows. */
+.payers-card__paid {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.payers-card__paid--off {
+  color: var(--color-error);
+}
+
+.payers-card__problem {
+  margin: 6px 0 0;
+}
+
+/* The one payer (G122): name, the whole amount and a ▾; a native select over the row picks. */
+.payer-one {
+  position: relative;
+}
+
+.payer-one__amount {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.payer-one__amount--none {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.payer-one__caret {
+  margin-left: -4px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.payer-one__select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.payer-one:has(.payer-one__select:focus-visible) {
+  border-radius: 8px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.payer-one__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* A bad payer amount: red text under the row (item 11). */
+.payer-row {
+  flex-wrap: wrap;
+}
+
+.payer-row__error {
+  flex-basis: 100%;
+  margin: -6px 0 8px;
+}

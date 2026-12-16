@@ -30,12 +30,14 @@ test('device B joins by link, picks Ben, and the token leaves the address bar', 
 
   // The device remembers the choice: a reload skips "Who are you?".
   await b.page.reload();
-  await expect(b.page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(b.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 
   const expected = ['Ana', 'Ben', 'Chloe'];
   expect(await memberNames(a.page)).toEqual(expected);
   expect(await memberNames(b.page)).toEqual(expected);
-  // The group name is in the app header, and again above the balances.
+  // Balances shows the group name in the app header.
+  await a.page.goto('/group');
+  await b.page.goto('/group');
   await expect(a.page.getByRole('banner').getByText('Flat 12')).toBeVisible();
   await expect(b.page.getByRole('banner').getByText('Flat 12')).toBeVisible();
 });

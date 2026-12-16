@@ -535,15 +535,10 @@ a.expense-row:hover {
   min-width: 0;
 }
 
-/* The chevron (D47) sits close to the money, at the end of the row. */
-.expense-row__chevron {
-  margin-left: calc(var(--space-3) * -1 + var(--space-1));
-}
-
 /* The text takes the room it has. When the money no longer fits beside it (large text), the
    money wraps under the title instead of pushing sideways. */
 .expense-row__main {
-  flex: 1 1 14rem;
+  flex: 1 1 9rem;
 }
 
 .expense-row__money {
@@ -557,46 +552,54 @@ a.expense-row:hover {
 .expense-row__head {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 6px;
   min-width: 0;
 }
 
 .expense-row__title {
   min-width: 0;
-  font-weight: 500;
-  overflow-wrap: break-word;
-}
-
-.expense-row__meta {
   overflow: hidden;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.expense-row__meta,
-.expense-row__share {
+.expense-row__meta {
+  overflow: hidden;
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-.expense-row__share {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .expense-row__amount {
+  font-family: var(--font-mono);
   font-weight: 700;
 }
 
-.expense-row__head .badge {
+/* Recurring and waiting to send: 13px grey marks after the title (gap 62). */
+.expense-row__head .expense-row__mark {
   flex: none;
-  margin-left: 0;
-  padding: 0 var(--space-2);
-  font-size: var(--text-xs);
-  line-height: 1.5;
+  width: 13px;
+  height: 13px;
+  color: var(--color-text-muted);
 }
 
-.expense-row__wait {
+/* An open receipt: "4 items to assign" in the accent (gap 65). */
+.expense-row__meta[data-assign='true'] {
+  color: var(--color-accent-text);
+}
+
+/* Under the amount: the group amount, or the refund state (gaps 62, 63). */
+.expense-row__under {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* The waiting banner's arrow. */
+.expense-list__waiting .expense-row__mark {
   flex: none;
   width: 16px;
   height: 16px;
@@ -617,8 +620,8 @@ a.expense-row:hover {
 }
 
 .expense-list__count {
-  margin: var(--space-3) 0 0;
-  color: var(--color-text-muted);
+  margin: 14px 0 0;
+  color: var(--color-text);
   font-family: var(--font-mono);
   font-size: 0.8125rem;
 }
@@ -628,122 +631,495 @@ a.expense-row:hover {
   margin: 0;
 }
 
+/* Search (board Expenses with its search states, boards SearchB, SearchBApplied). */
+/* 16px under the header pill, as on the board: the page already starts 24px down. */
 .expense-search {
+  margin-top: calc(var(--space-4) - var(--space-5));
+}
+
+.expense-list__waiting + .expense-search {
   margin-top: var(--space-3);
 }
 
 .expense-search__field {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--size-touch);
+  padding: 0 var(--space-1) 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 22px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.expense-search__field[data-open='true'],
+.expense-search__field:focus-within {
+  border-color: var(--color-accent-text);
+}
+
+.expense-search__field .expense-search__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
 }
 
 .expense-search__input {
-  padding-right: var(--size-touch);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  outline: none;
 }
 
-/* The clear button below replaces the small one some browsers draw. */
+/* The focus ring of the field is its accent border (board Expenses, search open). */
+.expense-search__input:focus-visible {
+  outline: none;
+}
+
 .expense-search__input::-webkit-search-cancel-button {
   -webkit-appearance: none;
   appearance: none;
 }
 
-.expense-search__clear {
-  position: absolute;
-  top: 0;
-  right: 0;
-  color: var(--color-text-muted);
-}
-
-.expense-search__hint {
-  margin-top: var(--space-1);
-}
-
-.expense-filters {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.expense-filters__chips {
+.expense-search__toggle {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
 }
 
-.expense-filters__select {
-  flex: 1 1 8rem;
-  min-width: 0;
-  min-height: var(--size-touch);
-  padding: 0 var(--space-3);
+.expense-search__toggle[aria-expanded='true'] {
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+}
+
+.expense-search__toggle .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
+
+.expense-search__values,
+.search-row {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+.expense-search__values {
+  gap: 6px;
+  margin-top: var(--space-2);
+}
+
+.expense-search__hints {
+  margin-top: var(--space-2);
+}
+
+/* A hint under the field: 12px grey with an info icon, the operator in mono purple (gap 55). */
+.expense-search__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding-left: 14px;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.expense-search__hint .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.expense-search__code {
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+}
+
+.expense-search__hints + .search-row {
+  margin-top: 10px;
+}
+
+.search-row {
+  align-items: center;
+  margin: var(--space-3) calc(var(--space-5) * -1) 0;
+  padding: 0 var(--space-5);
+}
+
+.search-pick,
+.search-add,
+.search-chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 34px;
+  border-radius: 17px;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.search-pick {
+  padding: 0 14px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
+  cursor: pointer;
+}
+
+/* Category and Paid by open a sheet: a small chevron after the words. */
+.search-pick--menu {
+  gap: 4px;
+  padding: 0 12px;
+}
+
+.search-pick--menu .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.search-token {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px dashed var(--color-token-dashed);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.search-token--value {
+  border-style: solid;
+  border-color: var(--color-chip-border);
+  background: var(--color-accent-tint);
+  color: var(--color-chip-text);
+}
+
+.search-chip {
+  padding-right: 5px;
+  border: 1px solid var(--color-chip-border);
+  background: var(--color-accent-tint);
+  color: var(--color-chip-text);
+}
+
+.search-chip__label {
+  height: 32px;
+  padding: 0 2px 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
   font: inherit;
+  cursor: pointer;
 }
 
-.expense-month {
-  margin-top: var(--space-3);
+/* A group typed as text ("(taxi OR uber)") shows its own words, in mono. */
+.search-chip[data-raw='true'] {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
 }
 
-.expense-month__head {
-  position: sticky;
-  top: calc(var(--size-header-space) + env(safe-area-inset-top));
-  z-index: 2;
+/* A value the search cannot read: red, with an alert icon (gap 56). */
+.search-chip[data-error='true'] {
+  gap: var(--space-1);
+  padding-left: 12px;
+  border-color: var(--color-chip-error-border);
+  background: var(--color-chip-error-bg);
+  color: var(--color-chip-error-text);
+}
+
+.search-chip[data-error='true'] .search-chip__label {
+  padding-left: 0;
+}
+
+.search-chip .search-chip__alert {
+  width: 14px;
+  height: 14px;
+}
+
+.search-chip__remove {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-2);
-  padding: var(--space-2) 0;
-  background: var(--color-bg);
-  font-size: var(--text-md);
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
-.expense-month__total {
+.search-chip__remove .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.search-chip--back {
+  gap: 2px;
+  padding: 0 12px 0 8px;
+  cursor: pointer;
+}
+
+.search-chip--back .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.search-add {
+  padding: 0 12px;
+  border: 1px dashed var(--color-token-dashed);
+  background: transparent;
+  color: var(--color-accent-text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.search-offer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--color-offer-border);
+  border-radius: 16px;
+  background: var(--color-offer-bg);
+}
+
+.search-offer .search-offer__icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--color-accent-text);
+  stroke-width: 1.8;
+}
+
+.search-offer__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.search-offer__text strong {
+  font-weight: 600;
+}
+
+.search-offer__query {
+  display: block;
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.search-offer__use {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search-offer__close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin: 0 -4px 0 -6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--color-text-muted);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
 
-/* Day heads inside a month (the look is .day-head in components.css). */
+.search-offer__close .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Nothing matches (boards ExpensesNoResults, ExpensesSearchMistakes). */
+.expense-empty {
+  margin: 56px var(--space-2) 0;
+  text-align: center;
+}
+
+.expense-empty__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.expense-empty__tile .icon {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.8;
+}
+
+.expense-empty__title {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+}
+
+.expense-empty__text {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.expense-empty__clear {
+  margin-top: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* With the "Filter instead?" card above: one quiet line (board SearchBOver). */
+.expense-empty__line {
+  margin: 40px var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* Day heads (the look is .day-head in components.css). */
 .expense-day__head {
-  margin-top: var(--space-3);
+  margin-top: 14px;
 }
 
-.expense-day:first-of-type .expense-day__head {
-  margin-top: 0;
+/* Expense detail (board ExpenseDetail): title, big amount, a card of fields, SHARES. */
+.detail-title {
+  margin: 8px 0 4px;
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 600;
 }
 
-.detail-shares {
-  padding: var(--space-2) var(--space-4);
-}
-
-/* Detail */
 .detail-amount {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-xl);
+  margin: 0 0 var(--space-5);
+  font-size: 40px;
   font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .detail-list {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-5);
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
 .detail-list > div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
+  padding: 12px 0;
+}
+
+.detail-list > div + div {
+  border-top: 1px solid var(--color-border);
 }
 
 .detail-list dt {
   color: var(--color-text-muted);
+  font-size: 14px;
 }
 
 .detail-list dd {
   margin: 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
   text-align: right;
+}
+
+.detail-head {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Photos on the detail use the same small caps label as SHARES (board ExpenseDetail). */
+.expense-detail .photos > h2 {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.detail-shares {
+  margin-bottom: var(--space-5);
+  padding: 0 16px;
+}
+
+.detail-shares > .card__row {
+  padding-block: 12px;
+}
+
+.detail-shares .avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-track);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* The edit pencil in the header pill is the board's small line icon. */
+.expense-detail-edit .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.detail-shares__amount {
+  font-family: var(--font-mono);
+  font-weight: 700;
 }
 
 .confirm {
@@ -993,15 +1369,127 @@ html:has(.app-shell--sheet .form-actions) {
   text-align: center;
 }
 
-/* Edit expense and Delete expense: their own area at the end of the detail, set apart by a rule. */
+/* A failed save or fields to fix, in place of the summary line: a red box above the action
+   (boards EditExpenseFixErrors, EditExpenseFailed, SettleUpFailed). */
+.form-actions__problem {
+  margin: 0 0 var(--space-2);
+  padding: 10px 14px;
+  border: 1px solid var(--color-error-border);
+  border-radius: 12px;
+  background: var(--color-error-bg);
+  color: var(--color-error);
+  font-size: 14px;
+  text-align: left;
+}
+
+/* A note at the top of a form, such as what refunds gave back (board EditExpenseRefunded). */
+.form-note--warning {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 12px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: 14px;
+}
+
+/* Refund and Delete side by side in the detail's foot (board ExpenseDetail). */
 .detail-actions {
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
+  margin-top: auto;
+}
+
+.detail-actions__row {
+  display: flex;
+  gap: 10px;
+}
+
+.detail-actions__row > * {
+  flex: 1;
+}
+
+.detail-actions .button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.button.detail-delete {
+  color: var(--color-error);
+}
+
+/* The detail fills the screen, so its foot sits at the bottom edge however short it is. */
+.app-main:has(> .expense-detail) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.app-main > .expense-detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 /* Refund state of an expense with linked refunds: "Partly refunded: £20.00 of £60.00". */
 .detail-refund-state {
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
+}
+
+/* The one payer's avatar sits inside the select, before the name. */
+.payer-row {
+  position: relative;
+}
+
+.payer-row .payer-row__avatar {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 24px;
+  height: 24px;
+  font-size: 0.6875rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.payer-row__avatar + .input {
+  padding-left: 46px;
+}
+
+/* The date as "6 Dec" in mono; the real date input lies over it, transparent. */
+.date-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  min-height: var(--size-field);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-field);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.date-field[data-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.date-field:focus-visible {
+  border-color: var(--color-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-accent-tint);
+}
+
+/* Delete on Edit expense: a framed round button with a red trash (board EditExpense). */
+.icon-button.header-delete {
+  background: var(--color-chip-error-bg);
+  color: var(--color-error);
+}
+
+.header-delete .icon {
+  width: 18px;
+  height: 18px;
 }

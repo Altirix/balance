@@ -26,10 +26,13 @@ async function rulesHit(code: string, filePath = FILE): Promise<string[]> {
 }
 
 describe('core purity lint rules', () => {
-  // The first lint builds the TypeScript program of the type-aware rules: slow once.
+  // The first lint of each package builds the TypeScript program of its type-aware rules: slow
+  // once. Both are built here, so no test pays for one inside its own timeout (apps/web took 18 s
+  // in CI and timed out the last test before its retry).
   beforeAll(async () => {
     await eslint.lintText('', { filePath: FILE });
-  }, 60_000);
+    await eslint.lintText('', { filePath: resolve(ROOT, 'apps/web/src/probe.ts') });
+  }, 120_000);
 
   const refused: [string, string][] = [
     ['dynamic import', "export const load = () => import('node:fs');"],

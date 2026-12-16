@@ -35,7 +35,7 @@ function amountMatches(a: DocAmount, value: Decimal, whole: boolean): boolean {
   return compare(a, value) >= 0 && compare(a, { units: value.units + 1, scale: 0 }) < 0;
 }
 
-function inRange(a: DocAmount, r: RangeTest): boolean {
+export function inRange(a: DocAmount, r: RangeTest): boolean {
   if (r.min !== null) {
     const c = compare(a, r.min);
     if (c < 0 || (c === 0 && !r.minIncluded)) return false;

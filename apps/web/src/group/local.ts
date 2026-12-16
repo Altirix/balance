@@ -179,6 +179,8 @@ export interface MemberChoice {
   name: string;
   /** First join date, `YYYY-MM-DD`. */
   since: string;
+  /** Avatar tone: place in join order (`memberTones`). */
+  tone: number;
 }
 
 function isActive(member: MemberRecord, today: string): boolean {
@@ -189,13 +191,23 @@ function isActive(member: MemberRecord, today: string): boolean {
 
 /** Members who have not left and are not archived, in the order they were added. */
 export function activeMembers(state: ProjectionState, today: string): MemberChoice[] {
+  const tones = memberTones(state);
   return Object.values(state.members)
     .filter((m) => isActive(m, today))
     .map((m) => ({
       id: m.id,
       name: m.data.name,
       since: m.data.periods[0]?.join_date ?? today,
+      tone: tones.get(m.id) ?? 0,
     }));
+}
+
+/**
+ * Avatar tone of each member (components/MemberAvatar.tsx): the member's place in the order the
+ * group added them, archived members included, so a member keeps one colour on every screen.
+ */
+export function memberTones(state: Pick<ProjectionState, 'members'>): Map<string, number> {
+  return new Map(Object.keys(state.members).map((id, i) => [id, i]));
 }
 
 /** Check a typed member name with the event schema. Returns the clean name, or null. */

@@ -1,8 +1,16 @@
-import { convertMinor, FxError, MoneyError } from '@balance/core';
+import {
+  convertMinor,
+  formatRate,
+  FxError,
+  invertRate,
+  MoneyError,
+  parseRate,
+} from '@balance/core';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { cleanAmountText } from '../expenses/money-input';
 import type { ReadyRate } from '../expenses/rate-draft';
+import type { RateDirection } from './rate-direction';
 
 /**
  * Clean the text of a rate field: digits and one decimal mark, "." or ",". The last mark is the
@@ -26,20 +34,62 @@ export function rateErrorMessage(code: string): string {
   return messages[code] ?? messages.other ?? '';
 }
 
-/** "1 EUR = 0.8612 GBP". */
-export function ratePair(rate: ReadyRate, from: string, to: string): string {
-  return t.currency.rate.pair(from, rate.rate, to);
+/** The other way round, `1 / rate`, rounded once by core; null for text that is not a rate. */
+export function invertedRateText(text: string): string | null {
+  try {
+    return formatRate(invertRate(parseRate(rateTextForCore(text))));
+  } catch (error) {
+    if (error instanceof FxError) return null;
+    throw error;
+  }
 }
 
-/** The sentence under the amount: source and date of the rate, per docs/05 flow d. */
-export function rateLine(rate: ReadyRate, from: string, to: string, today: string): string {
+/**
+ * A rate as people read it: at most 4 decimals, or 4 significant digits below 0.01, so a
+ * 10-digit stored or inverted rate stays short ("1.08495172" reads "1.085").
+ */
+export function shortRate(text: string): string {
+  const value = Number(text);
+  if (!Number.isFinite(value)) return text;
+  const options: Intl.NumberFormatOptions =
+    value < 0.01 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 4 };
+  return new Intl.NumberFormat('en', { ...options, useGrouping: false }).format(value);
+}
+
+/**
+ * The pair of a stored rate (foreign → group): "1 GBP = 1.085 USD" with the group currency
+ * pinned to 1 (`group-first`, the default), or "1 USD = 0.9217 GBP" the other way round.
+ */
+export function ratePair(
+  rate: ReadyRate,
+  from: string,
+  to: string,
+  direction: RateDirection = 'group-first',
+): string {
+  const pair = t.currency.rate.pair;
+  if (direction === 'foreign-first') return pair(from, shortRate(rate.rate), to);
+  const inverted = invertedRateText(rate.rate);
+  return inverted === null ? pair(from, rate.rate, to) : pair(to, shortRate(inverted), from);
+}
+
+/**
+ * The line of the rate card (boards AddExpenseRate, AddExpenseRateProvisional): the pair with its
+ * date or source, per docs/05 flow d. An own rate shows in its field, so its line is the pair.
+ */
+export function rateLine(
+  rate: ReadyRate,
+  from: string,
+  to: string,
+  today: string,
+  direction: RateDirection = 'group-first',
+): string {
   const r = t.currency.rate;
-  const pair = ratePair(rate, from, to);
-  if (rate.source === 'manual') return r.manualLine(pair);
-  if (rate.source === 'provisional') return r.provisionalLine(pair);
+  const pair = ratePair(rate, from, to, direction);
+  if (rate.source === 'manual') return pair;
+  if (rate.source === 'provisional') return r.pairProvisional(pair);
   return rate.rateDate === null
-    ? r.providerLineNoDate(pair)
-    : r.providerLine(pair, formatShortDate(rate.rateDate, today));
+    ? r.pairProvider(pair)
+    : r.pairDated(pair, formatShortDate(rate.rateDate, today));
 }
 
 /** Source text for the detail screen. */

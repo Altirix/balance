@@ -96,6 +96,43 @@ export function ChevronLeftIcon({ className }: IconProps) {
   );
 }
 
+/** Opens a menu or sheet: a small chevron pointing down (the filter row's Category, Paid by). */
+export function ChevronDownIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 9l6 6 6-6" />
+    </Icon>
+  );
+}
+
+/** An open row: a small chevron pointing up (Activity change panel). */
+export function ChevronUpIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 15l6-6 6 6" />
+    </Icon>
+  );
+}
+
+/** Undo: an arrow that turns back. */
+export function UndoIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+    </Icon>
+  );
+}
+
+/** The group budget: a wallet (Lucide "wallet", ISC). */
+export function WalletIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+      <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+    </Icon>
+  );
+}
+
 /** Row link: a chevron pointing to the end. */
 export function ChevronRightIcon({ className }: IconProps) {
   return (
@@ -158,8 +195,7 @@ export function AlertCircleIcon({ className }: IconProps) {
 export function UsersIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .6 3.2 2.3 3.5 5.2" />
+      <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3" />
     </Icon>
   );
 }
@@ -168,8 +204,7 @@ export function UsersIcon({ className }: IconProps) {
 export function TagIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M3 12V4h8l10 10-8 8z" />
-      <path d="M7.5 8h.01" />
+      <path d="M3 12V3h9l9 9-9 9zM7.5 7.5h.01" />
     </Icon>
   );
 }
@@ -187,7 +222,7 @@ export function BookmarkIcon({ className }: IconProps) {
 export function RepeatIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3" />
+      <path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" />
     </Icon>
   );
 }
@@ -196,7 +231,7 @@ export function RepeatIcon({ className }: IconProps) {
 export function DownloadIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M12 3v12M7 10l5 5 5-5M4 20h16" />
+      <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
     </Icon>
   );
 }
@@ -205,7 +240,7 @@ export function DownloadIcon({ className }: IconProps) {
 export function UploadIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+      <path d="M12 21V9M7 14l5-5 5 5M4 3h16" />
     </Icon>
   );
 }
@@ -214,7 +249,100 @@ export function UploadIcon({ className }: IconProps) {
 export function ShieldIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <path d="M12 3 4.5 6v6c0 4.5 3 7.5 7.5 9 4.5-1.5 7.5-4.5 7.5-9V6z" />
+      <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+    </Icon>
+  );
+}
+
+/** Link: two chain links (Share group link, the invite card). */
+export function LinkIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+    </Icon>
+  );
+}
+
+/** Check: a single tick (mark a transfer as received). */
+export function CheckIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M5 12l5 5L20 7" />
+    </Icon>
+  );
+}
+
+/** Plus: Add expense. */
+export function PlusIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  );
+}
+
+/** Tick: the mark of "Nothing to settle" (board Settled). */
+export function TickIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Icon>
+  );
+}
+
+/** Moon: the theme toggle in light theme (boards Landing, Desktop). */
+export function MoonIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+    </Icon>
+  );
+}
+
+/** Sun: the theme toggle in dark theme (boards LandingDark, DesktopDark). */
+export function SunIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" />
+    </Icon>
+  );
+}
+
+/** Search: a magnifier (the name search on "Who are you?"). */
+export function SearchIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />
+    </Icon>
+  );
+}
+
+/** Sliders: the Filters button in the search field (board Expenses). */
+export function SlidersIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="10" cy="17" r="2" />
+    </Icon>
+  );
+}
+
+/** Spark: the "Filter instead?" card (board SearchB). */
+export function SparkIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" />
+    </Icon>
+  );
+}
+
+/** A small cross: the × of a search chip (boards ExpensesSearchMistakes, ExpensesNoResults). */
+export function ChipCloseIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9 9l6 6M15 9l-6 6" />
     </Icon>
   );
 }
@@ -223,8 +351,63 @@ export function ShieldIcon({ className }: IconProps) {
 export function KeyIcon({ className }: IconProps) {
   return (
     <Icon className={className}>
-      <circle cx="8" cy="15" r="4" />
-      <path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2" />
+      <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+      <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+    </Icon>
+  );
+}
+
+/** Pencil (Lucide `pencil`): Edit on your own category's page (board CategoryDetailYours). */
+export function PencilIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+      <path d="m15 5 4 4" />
+    </Icon>
+  );
+}
+
+/** Scan (Lucide `scan-line`): the Scan pill of New expense (board AddExpense). */
+export function ScanIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+      <path d="M7 12h10" />
+    </Icon>
+  );
+}
+
+/** Camera (Lucide `camera`): "Add a photo" on Choose a payment (board SettleUpPick). */
+export function CameraIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" />
+      <circle cx="12" cy="13" r="3" />
+    </Icon>
+  );
+}
+
+/** Trash (Lucide `trash-2`): remove an item being changed (board ScanManualEdit). */
+export function TrashIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+      <path d="M3 6h18" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    </Icon>
+  );
+}
+
+/** Flip a rate: two arrows, left and right. */
+export function SwapIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />
     </Icon>
   );
 }

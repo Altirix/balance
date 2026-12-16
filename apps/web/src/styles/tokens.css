@@ -2,7 +2,7 @@
    Every text colour passes WCAG AA (4.5:1) on the backgrounds it is used on, in both themes.
    test/tokens-contrast.test.ts checks the pairs; add a pair there when a new one is used. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* Inter for reading (body, buttons, tab labels); Maple Mono for amounts, numbers, labels,
      titles and navigation. Both are self-hosted (styles/fonts.css) and cover Latin only, so
@@ -27,6 +27,8 @@
   /* Text */
   --color-text: #26252b;
   --color-text-muted: #66646e;
+  /* Icons on plain tiles (board CategoryIcons, icon grid). */
+  --color-text-soft: #4a4852;
 
   /* Accent: the primary fill and the focus ring. Text in the accent colour uses accent-text. */
   --color-primary: #7a68a6;
@@ -64,6 +66,11 @@
   /* Warning: a warm amber. Info: the accent family. */
   --color-warning: #8a5a00;
   --color-warning-bg: #fbf3e2;
+  /* Edges of the warning and error boxes (boards SettleUpOver, SettleUpFailed). */
+  --color-warning-border: #efd9a8;
+  --color-error-border: #f1d0c9;
+  /* Activity: an entry changed on two devices at once. */
+  --color-conflict-text: #9a5a1f;
   --color-info: #6b5a9e;
   --color-info-bg: #f5f3f9;
 
@@ -72,11 +79,9 @@
   --color-skeleton: #f0eee9;
   --color-note-bg: #f5f4f1;
 
-  /* Brand tile of the landing hero, and the backdrop of the entry screens. */
+  /* Brand tile of the landing hero. */
   --color-brand: #7a68a6;
   --color-on-brand: #ffffff;
-  --color-backdrop-glow: #f0edf6;
-  --color-backdrop-dot: rgb(122 104 166 / 0.12);
 
   /* The floating tab bar: a translucent surface over the page. */
   --color-nav-bg: rgb(255 255 255 / 0.88);
@@ -94,6 +99,95 @@
   --color-heat-ink-2: #3f3266;
   --color-heat-ink-3: #1d1830;
   --color-heat-ink-4: #ffffff;
+
+  /* The dashed outline of an "add" tile (I'm not listed). */
+  --color-border-dashed: #c9c5bd;
+
+  /* Search (boards Expenses, SearchB): applied filter chips, the dashed tokens, the "Filter instead?" card. */
+  --color-chip-border: #e0daec;
+  --color-chip-text: #55467f;
+  --color-token-dashed: #d6d3cc;
+  --color-offer-bg: #f8f6fc;
+  --color-offer-border: #c9bfe0;
+  /* A filter the search cannot read (board ExpensesSearchMistakes, gap 56). */
+  --color-chip-error-bg: #fbf1ee;
+  --color-chip-error-border: #f1d9d2;
+  --color-chip-error-text: #b3402c;
+  /* The page behind a filter sheet (boards ExpensesFilterCategory, ExpensesFilterPaidBy). */
+  --color-sheet-scrim: rgb(20 19 23 / 32%);
+  --shadow-sheet: 0 -8px 30px rgb(0 0 0 / 12%);
+  /* The chosen segment of a segmented track. */
+  --shadow-thumb: 0 1px 2px rgb(20 18 30 / 12%);
+  /* A menu that opens over a card (Items "+ Tax, tip or charge"). */
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 12%);
+  /* The page behind the category picker (board CategoryPicker): darker than a filter sheet's. */
+  --color-picker-scrim: rgb(20 18 30 / 45%);
+
+  /* Category tiles: one tone per chart colour token (category icon spec, gap 53). */
+  --cat-red-bg: #fae3e3;
+  --cat-red-fg: #881818;
+  --cat-orange-bg: #fce9df;
+  --cat-orange-fg: #913707;
+  --cat-amber-bg: #f8f0de;
+  --cat-amber-fg: #7d5602;
+  --cat-lime-bg: #ebf3e0;
+  --cat-lime-fg: #3f6508;
+  --cat-green-bg: #e1f3e7;
+  --cat-green-fg: #0e652e;
+  --cat-teal-bg: #e0f1f0;
+  --cat-teal-fg: #085c54;
+  --cat-cyan-bg: #dff1f5;
+  --cat-cyan-fg: #055a6e;
+  --cat-sky-bg: #deeff8;
+  --cat-sky-fg: #01527b;
+  --cat-blue-bg: #e3ebfc;
+  --cat-blue-fg: #173d92;
+  --cat-indigo-bg: #e8e7fc;
+  --cat-indigo-fg: #312b8e;
+  --cat-violet-bg: #eee5fd;
+  --cat-violet-fg: #4d2493;
+  --cat-purple-bg: #f1e4fc;
+  --cat-purple-fg: #5b2091;
+  --cat-fuchsia-bg: #f7e3f9;
+  --cat-fuchsia-fg: #771883;
+  --cat-pink-bg: #fae3ed;
+  --cat-pink-fg: #88184a;
+  --cat-brown-bg: #f1e6e0;
+  --cat-brown-fg: #5b2809;
+  --cat-slate-bg: #e7e9ec;
+  --cat-slate-fg: #2c3541;
+  /* Summary bars: the category's CATEGORY_PALETTE colour (@balance/schema), in both themes. */
+  --cat-red-bar: #dc2626;
+  --cat-orange-bar: #ea580c;
+  --cat-amber-bar: #ca8a04;
+  --cat-lime-bar: #65a30d;
+  --cat-green-bar: #16a34a;
+  --cat-teal-bar: #0d9488;
+  --cat-cyan-bar: #0891b2;
+  --cat-sky-bar: #0284c7;
+  --cat-blue-bar: #2563eb;
+  --cat-indigo-bar: #4f46e5;
+  --cat-violet-bar: #7c3aed;
+  --cat-purple-bar: #9333ea;
+  --cat-fuchsia-bar: #c026d3;
+  --cat-pink-bar: #db2777;
+  --cat-brown-bar: #92400e;
+  --cat-slate-bar: #475569;
+  /* Budget bars: near the budget (90% or more) and over it. */
+  --color-budget-near: #c98a1a;
+  --color-budget-over: #b3402c;
+  /* Tracks of bars and of the period control. */
+  --color-track: #f0eee9;
+
+  /* Member avatars: four tones, given out in join order (boards Join, More, Activity). */
+  --color-avatar-0-bg: #ece7f6;
+  --color-avatar-0-text: #5d4c91;
+  --color-avatar-1-bg: #e7f1ea;
+  --color-avatar-1-text: #2e7a4d;
+  --color-avatar-2-bg: #f0eee9;
+  --color-avatar-2-text: #4a4852;
+  --color-avatar-3-bg: #f5f3f9;
+  --color-avatar-3-text: #55467f;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -130,11 +224,12 @@
   --size-nav-space: calc(var(--size-nav) + var(--size-nav-gap) + var(--space-2));
   --size-content-max: 640px;
   --size-mark: 24px;
-  --size-mark-hero: 88px;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
+  /* Body text: Inter 400 15 (board Tokens). */
+  --text-body: 0.9375rem;
   --text-lg: 1.25rem;
   --text-xl: 1.625rem;
   /* The landing headline only. */
@@ -147,60 +242,113 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #141317;
-    --color-surface: #1d1c22;
-    --color-sunken: #25232a;
-    --color-border: #2e2c35;
-    --color-border-strong: #36343d;
-    --color-text: #ecebef;
-    --color-text-muted: #a9a6b3;
-    --color-primary: #b3a5d9;
-    --color-primary-hover: #c2b6e6;
-    --color-primary-pressed: #d3c9f1;
-    --color-on-primary: #17151c;
-    --color-accent-text: #c2b6e6;
-    --color-accent-strong: #d3c9f1;
-    --color-accent-soft: #221f2b;
-    --color-accent-soft-border: #332d42;
-    --color-accent-tint: #2d2838;
-    --color-focus: #b3a5d9;
-    --color-header-bg: #1d1c22;
-    --color-on-header: #ecebef;
-    --color-pill-bg: #25232a;
-    --color-pill-text: #ecebef;
-    --color-pill-dark-bg: #ecebef;
-    --color-pill-dark-text: #141317;
-    --color-dot: #8a8793;
-    --color-error: #f08a73;
-    --color-on-error: #17151c;
-    --color-error-bg: #2e1c19;
-    --color-success: #6fc795;
-    --color-success-bg: #1c2a22;
-    --color-warning: #e3b25f;
-    --color-warning-bg: #2c2417;
-    --color-info: #c2b6e6;
-    --color-info-bg: #221f2b;
-    --color-disabled-bg: #25232a;
-    --color-disabled-text: #a9a6b3;
-    --color-skeleton: #27252d;
-    --color-note-bg: #25232a;
-    --color-brand: #b3a5d9;
-    --color-on-brand: #17151c;
-    --color-backdrop-glow: #221f2b;
-    --color-backdrop-dot: rgb(179 165 217 / 0.08);
-    --color-nav-bg: rgb(29 28 34 / 0.86);
-    --shadow-nav: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 28px rgb(0 0 0 / 0.35);
-    --color-heat-0: #27252d;
-    --color-heat-1: #342d46;
-    --color-heat-2: #4f4470;
-    --color-heat-3: #7565a6;
-    --color-heat-4: #d3c9f1;
-    --color-heat-ink-0: #a9a6b3;
-    --color-heat-ink-1: #c2b6e6;
-    --color-heat-ink-2: #ece9f2;
-    --color-heat-ink-3: #ffffff;
-    --color-heat-ink-4: #141317;
-  }
+/* Dark: features/theme/theme.ts sets data-theme from the member's pick or the system. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #141317;
+  --color-surface: #1d1c22;
+  --color-sunken: #25232a;
+  --color-border: #2e2c35;
+  --color-border-strong: #36343d;
+  --color-text: #ecebef;
+  --color-text-muted: #a9a6b3;
+  --color-text-soft: #cfccd6;
+  --color-primary: #b3a5d9;
+  --color-primary-hover: #c2b6e6;
+  --color-primary-pressed: #d3c9f1;
+  --color-on-primary: #17151c;
+  --color-accent-text: #c2b6e6;
+  --color-accent-strong: #d3c9f1;
+  --color-accent-soft: #221f2b;
+  --color-accent-soft-border: #332d42;
+  --color-accent-tint: #2d2838;
+  --color-focus: #b3a5d9;
+  --color-header-bg: #1d1c22;
+  --color-on-header: #ecebef;
+  --color-pill-bg: #25232a;
+  --color-pill-text: #ecebef;
+  --color-pill-dark-bg: #ecebef;
+  --color-pill-dark-text: #141317;
+  --color-dot: #8a8793;
+  --color-error: #f08a73;
+  --color-on-error: #17151c;
+  --color-error-bg: #2e1c19;
+  --color-success: #6fc795;
+  --color-success-bg: #1c2a22;
+  --color-warning: #e3b25f;
+  --color-warning-bg: #2c2417;
+  --color-warning-border: #5a4724;
+  --color-error-border: #5c2a22;
+  --color-conflict-text: #e0a46b;
+  --color-info: #c2b6e6;
+  --color-info-bg: #221f2b;
+  --color-disabled-bg: #25232a;
+  --color-disabled-text: #a9a6b3;
+  --color-skeleton: #27252d;
+  --color-note-bg: #25232a;
+  --color-brand: #b3a5d9;
+  --color-on-brand: #17151c;
+  --color-nav-bg: rgb(29 28 34 / 0.86);
+  --shadow-nav: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 28px rgb(0 0 0 / 0.35);
+  --color-heat-0: #27252d;
+  --color-track: #27252d;
+  --color-budget-over: #f08a73;
+  --color-heat-1: #342d46;
+  --color-heat-2: #4f4470;
+  --color-heat-3: #7565a6;
+  --color-heat-4: #d3c9f1;
+  --color-heat-ink-0: #a9a6b3;
+  --color-heat-ink-1: #c2b6e6;
+  --color-heat-ink-2: #ece9f2;
+  --color-heat-ink-3: #ffffff;
+  --color-heat-ink-4: #141317;
+  --color-border-dashed: #4a4852;
+  --color-chip-border: #3a3349;
+  --color-chip-text: #d3c9f1;
+  --color-token-dashed: #4a4852;
+  --color-offer-bg: #221f2b;
+  --color-offer-border: #3a3448;
+  --color-chip-error-bg: #2a1c19;
+  --color-chip-error-border: #4a2c25;
+  --color-chip-error-text: #f08a73;
+  --cat-red-bg: #431e23;
+  --cat-red-fg: #e97878;
+  --cat-orange-bg: #46281e;
+  --cat-orange-fg: #f29768;
+  --cat-amber-bg: #40321c;
+  --cat-amber-fg: #deb663;
+  --cat-lime-bg: #2b371e;
+  --cat-lime-fg: #a0c669;
+  --cat-green-bg: #1c372a;
+  --cat-green-fg: #6fc68f;
+  --cat-teal-bg: #1a3436;
+  --cat-teal-fg: #69bdb5;
+  --cat-cyan-bg: #19333f;
+  --cat-cyan-fg: #66bbcf;
+  --cat-sky-bg: #183143;
+  --cat-sky-fg: #62b3dc;
+  --cat-blue-bg: #1f2a4a;
+  --cat-blue-fg: #789ef3;
+  --cat-indigo-bg: #272449;
+  --cat-indigo-fg: #928cef;
+  --cat-violet-bg: #30224b;
+  --cat-violet-fg: #ae85f4;
+  --cat-purple-bg: #35214a;
+  --cat-purple-fg: #bc81f2;
+  --cat-fuchsia-bg: #3e1e45;
+  --cat-fuchsia-fg: #d878e4;
+  --cat-pink-bg: #431e33;
+  --cat-pink-fg: #e979ab;
+  --cat-brown-bg: #34231e;
+  --cat-brown-fg: #bb896a;
+  --cat-slate-bg: #252730;
+  --cat-slate-fg: #8d96a2;
+  --color-avatar-0-bg: #2d2838;
+  --color-avatar-0-text: #d3c9f1;
+  --color-avatar-1-bg: #1c2a22;
+  --color-avatar-1-text: #6fc795;
+  --color-avatar-2-bg: #27252d;
+  --color-avatar-2-text: #c4c2cb;
+  --color-avatar-3-bg: #221f2b;
+  --color-avatar-3-text: #d3c9f1;
 }

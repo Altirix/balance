@@ -1,0 +1,127 @@
+import { Link } from 'react-router-dom';
+import { CategoryTile } from '../../components/CategoryTile';
+import { RepeatIcon } from '../../components/icons';
+import { assignPath } from '../../features/receipt-assign/constants';
+import { formatAmount, formatWithBase, sharesSymbol } from '../../features/currency/format';
+import type { ExpenseRow } from '../../features/expenses/view';
+import { formatShortDate } from '../../group/format';
+import { t } from '../../i18n';
+
+/*
+ * One row of the Expenses list (boards Expenses and ExpensesRowStates, gaps 61 to 66): the category
+ * tile, the title with grey marks for recurring and waiting to send, one mono line of who paid and
+ * your part, and the amount with the group amount or the refund state under it.
+ */
+
+/** An amount as the boards draw it: a real minus sign (U+2212) for money back. */
+function shown(amount: number, currency: string, options?: { withCode?: boolean }): string {
+  return formatAmount(amount, currency, options).replace(/^-/, '\u2212');
+}
+
+/** "Marta paid", "Marta +1 paid"; for a refund, "To Ines". */
+export function rowPaid(row: ExpenseRow): string {
+  const s = t.expenses.list;
+  const first = row.payerNames[0] ?? '';
+  const others = Math.max(0, row.payerNames.length - 1);
+  return row.refund ? s.rowTo(first, others) : s.rowPaid(first, others);
+}
+
+/** Your part: lines to assign, your lines of an item split, your share, or not in the split. */
+function rowPart(row: ExpenseRow): string {
+  const s = t.expenses.list;
+  if (row.openReceipt && row.items !== null) return s.rowToAssign(row.items.unassigned);
+  if (row.items !== null && !row.refund) return s.rowItemsYours(row.items.mine, row.items.total);
+  if (row.yourShare === null) return s.rowNotInSplit;
+  return s.rowShare(shown(row.yourShare, row.currency));
+}
+
+/** The row's second line (board ExpensesRowStates). */
+export function rowMeta(row: ExpenseRow): string {
+  return `${rowPaid(row)} · ${rowPart(row)}`;
+}
+
+export function rowTitle(row: ExpenseRow): string {
+  return row.refund ? t.expenses.list.rowRefundTitle(row.title) : row.title;
+}
+
+/** The link's label: the title, amount, who paid and date, then each mark in words. */
+function rowLabel(row: ExpenseRow, today: string): string {
+  const both = formatWithBase(row.amount, row.currency, row.baseAmount, row.baseCurrency);
+  return [
+    t.expenses.list.rowLabel(rowTitle(row), both, rowPaid(row), formatShortDate(row.date, today)),
+    row.openReceipt ? t.receipt.openBadge : null,
+    row.refunded === 'full' ? t.refunds.tagFull : null,
+    row.refunded === 'partial' ? t.refunds.tagPartial : null,
+    row.recurringBillId !== null ? t.recurring.mark : null,
+    row.provisional ? t.currency.rate.provisionalLabel : null,
+    row.pending ? t.expenses.common.pendingBadge : null,
+  ]
+    .filter((x) => x !== null)
+    .join(', ');
+}
+
+/** Lucide arrow-up: the change waits to be sent (gap 62). */
+export function WaitMark() {
+  return (
+    <svg
+      className="icon expense-row__mark"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="m5 12 7-7 7 7M12 19V5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
+  return (
+    <Link
+      className="expense-row"
+      to={row.openReceipt ? assignPath(row.id) : `/expenses/${row.id}`}
+      aria-label={rowLabel(row, today)}
+    >
+      <CategoryTile visual={row.tile} />
+      <span className="expense-row__main" aria-hidden="true">
+        <span className="expense-row__head">
+          <span className="expense-row__title">{rowTitle(row)}</span>
+          {row.recurringBillId !== null ? <RepeatIcon className="icon expense-row__mark" /> : null}
+          {row.pending ? <WaitMark /> : null}
+        </span>
+        <span className="expense-row__meta" data-assign={row.openReceipt}>
+          {rowMeta(row)}
+        </span>
+      </span>
+      <RowMoney row={row} />
+    </Link>
+  );
+}
+
+/** The amount as entered; under it the group amount (≈ when provisional) or the refund state. */
+function RowMoney({ row }: { row: ExpenseRow }) {
+  const s = t.expenses.list;
+  const foreign = row.currency !== row.baseCurrency;
+  const base = shown(row.baseAmount, row.baseCurrency, {
+    withCode: sharesSymbol(row.currency, row.baseCurrency),
+  });
+  return (
+    <span className="expense-row__money" aria-hidden="true">
+      <span className="expense-row__amount">{shown(row.amount, row.currency)}</span>
+      {foreign ? (
+        <span className="expense-row__under">{row.provisional ? s.rowApprox(base) : base}</span>
+      ) : null}
+      {row.refunded !== null ? (
+        <span className="expense-row__under">
+          {row.refunded === 'full' ? s.rowRefunded : s.rowPartRefunded}
+        </span>
+      ) : null}
+    </span>
+  );
+}

@@ -17,7 +17,7 @@ import {
 } from '../src/features/expenses/split-draft';
 import { serviceRow } from '../src/features/receipt-assign/extras';
 import { en } from '../src/i18n/en';
-import { openEmptyItemEditor } from './item-editor-support';
+import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
@@ -156,62 +156,54 @@ describe('editing a saved receipt', () => {
   });
 });
 
-describe('the service split control in the item editor', () => {
+describe('the service split control in Assign items', () => {
   it('shows with a service charge, moves the amounts each member owes, and saves the choice', async () => {
-    // Item is offered only for a saved receipt (D50): edit one, with its line removed.
     const user = userEvent.setup();
     const g = await openEmptyItemEditor(user);
-    for (const [name, price] of [
-      ['Pizza', '30.00'],
-      ['Salad', '10.00'],
-    ] as const) {
-      await user.click(screen.getByRole('button', { name: e.items.add }));
-      await user.type(screen.getByLabelText(e.items.name), name);
-      await user.type(screen.getByLabelText(e.items.price), price);
-      await user.click(screen.getByRole('button', { name: e.items.done(name) }));
-    }
-    await user.click(screen.getByRole('button', { name: 'Ana' }));
+    await typeItem('Pizza', '30.00', user);
+    await typeItem('Salad', '10.00', user);
+    await chooseFor('Ana', user);
     await user.click(screen.getByRole('button', { name: /^Pizza, / }));
-    await user.click(screen.getByRole('button', { name: 'Ben' }));
+    await chooseFor('Ben', user);
     await user.click(screen.getByRole('button', { name: /^Salad, / }));
 
     // No service charge yet: no choice.
-    expect(screen.queryByRole('radiogroup', { name: ss.legend })).toBeNull();
-    await user.type(screen.getByLabelText(e.items.service), '4.00');
-    const group = screen.getByRole('radiogroup', { name: ss.legend });
-    const radio = (mode: keyof typeof ss.modes) =>
-      within(group).getByRole('radio', { name: ss.modes[mode] });
-    expect(radio('proportional')).toBeChecked();
+    const it = en.sheets.items;
+    expect(screen.queryByRole('group', { name: it.splitIt })).toBeNull();
+    await addExtra('service', '4.00', user);
+    const group = screen.getByRole('group', { name: it.splitIt });
+    const mode = (m: keyof typeof it.serviceModes) =>
+      within(group).getByRole('button', { name: it.serviceModes[m] });
+    expect(mode('proportional')).toHaveAttribute('aria-pressed', 'true');
+    // 4.00 is 10% of the items.
+    expect(screen.getByLabelText(it.rate(it.extras.service))).toHaveValue('10');
 
-    const owed = () => {
-      const list = screen.getByRole('heading', { name: e.items.owes }).parentElement as HTMLElement;
-      return within(list)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent);
-    };
-    expect(owed()).toEqual(['Ana£33.00', 'Ben£11.00', `${e.items.receiptTotal}£44.00`]);
+    // The line above Done: what Ben has, with his part of the service charge.
+    const bens = () => screen.getByRole('status', { name: it.summary }).textContent;
+    expect(bens()).toBe('Ben’s items £11.00');
 
-    await user.click(radio('equal'));
-    expect(radio('equal')).toBeChecked();
-    expect(owed()).toEqual(['Ana£32.00', 'Ben£12.00', `${e.items.receiptTotal}£44.00`]);
+    await user.click(mode('equal'));
+    expect(mode('equal')).toHaveAttribute('aria-pressed', 'true');
+    expect(bens()).toBe('Ben’s items £12.00');
 
-    // The keyboard moves between the choices too.
-    radio('equal').focus();
-    await user.keyboard('{ArrowRight}');
-    expect(radio('member')).toBeChecked();
-    await user.selectOptions(screen.getByLabelText(ss.member), 'Chloe');
-    expect(owed()).toEqual([
-      'Ana£30.00',
-      'Ben£10.00',
+    await user.click(mode('member'));
+    const people = screen.getByRole('group', { name: it.servicePerson });
+    await user.click(within(people).getByRole('button', { name: 'Chloe' }));
+    expect(bens()).toBe('Ben’s items £10.00');
+
+    await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
+    const rows = within(await screen.findByRole('list', { name: en.sheets.items.rows }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(rows).toEqual([
+      'Ana1 item + share of tax and tip£30.00',
+      'Ben1 item + share of tax and tip£10.00',
       'Chloe£4.00',
-      `${e.items.receiptTotal}£44.00`,
     ]);
-
-    await user.click(screen.getByRole('button', { name: e.split.apply }));
-    await user.click(await screen.findByRole('button', { name: e.form.save }));
-    await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
-    const event = (await outboxEvents())[1];
-    if (event?.type !== 'expense.updated' || event.payload.split.method !== 'item') {
+    await user.click(screen.getByRole('button', { name: e.form.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    const [event] = await outboxEvents();
+    if (event?.type !== 'expense.created' || event.payload.split.method !== 'item') {
       throw new Error('item expense expected');
     }
     expect(event.payload.split.inputs.service_split).toEqual({

@@ -16,10 +16,13 @@ import { presets } from './en.presets';
 import { rates } from './en.rates';
 import { receipt } from './en.receipt';
 import { pictures } from './en.receipt-pictures';
+import { landing } from './en.landing';
+import { whoAreYou } from './en.who';
 import { member } from './en.member';
 import { recurring } from './en.recurring';
 import { refunds } from './en.refunds';
 import { scan } from './en.scan';
+import { search } from './en.search';
 import { security } from './en.security';
 import { sheets } from './en.sheets';
 import { summary } from './en.summary';
@@ -32,6 +35,7 @@ import { syncNotices } from './en.sync';
 export const en = {
   account,
   activity,
+  search,
   attachments,
   balances,
   budget,
@@ -62,11 +66,11 @@ export const en = {
     linkTapToCopy: 'Tap the link to copy it.',
   },
   nav: {
-    label: 'Main',
+    label: 'Group',
     balances: 'Balances',
     expenses: 'Expenses',
     activity: 'Activity',
-    summaries: 'Summaries',
+    summaries: 'Summary',
     more: 'More',
   },
   crash: { message: 'Something went wrong.', reload: 'Reload' },
@@ -105,16 +109,7 @@ export const en = {
     later: 'Later',
   },
   screens: {
-    landing: {
-      title: 'Split bills with friends',
-      valueStatement: 'Scan a receipt, split the bill, and settle the tab.',
-      points: ['No sign up', 'No email', 'No ads', 'No tracking', 'Works offline'],
-      create: 'Create group',
-      openGroup: (group: string) => `Open ${group}`,
-      openLinkHint: 'Have a group link? Open it in this browser.',
-      creationClosed:
-        'New groups are created by the person who runs this server. Ask them for a link.',
-    },
+    landing,
     createGroup: {
       title: 'Create group',
       groupName: 'Group name',
@@ -167,29 +162,7 @@ export const en = {
       retry: 'Try again',
       home: 'Go to start',
     },
-    whoAreYou: {
-      title: 'Who are you?',
-      opened: (group: string) => `You opened the group ${group}`,
-      hint: 'Tap your name. This device remembers it.',
-      memberSince: (date: string) => `Member since ${date}`,
-      lockedHint: 'Linked to an account. Sign in to use it.',
-      memberLocked: (name: string) => `${name}, linked to an account`,
-      memberLabel: (name: string, date: string) => `${name}, member since ${date}`,
-      listLabel: 'Members',
-      filterLabel: 'Find your name',
-      filterPlaceholder: 'Type a name',
-      filterNone: 'No member has this name.',
-      notListed: 'I am not listed. Add me',
-      nameLabel: 'Your name',
-      nameHint: 'Your join date is today.',
-      add: 'Add me',
-      cancel: 'Cancel',
-      errorName: (max: number) => `Enter your name. Use 1 to ${max} characters.`,
-      errorNameChars: 'Your name has a hidden or special character. Remove it and try again.',
-      errorFailed: 'Could not save your choice on this device. Try again.',
-      onlyDevice: 'Only this device stores your choice.',
-      changeInSettings: 'You can change it in Settings.',
-    },
+    whoAreYou,
     groupHome: { title: 'Balances' },
     addExpense: { title: 'Add expense' },
     settleUp: { title: 'Settle up' },
@@ -205,6 +178,15 @@ export const en = {
       settingsHeading: 'Settings',
       exportImport: 'Export and import',
       importOther: 'Import from another app',
+      importOtherSub: 'Splitwise or Settle Up CSV',
+      settingsSub: 'Theme, this device',
+      recurringActive: (active: number) => `${active} active`,
+      recurringPaused: (active: number, paused: number) => `${active} active · ${paused} paused`,
+      recurringNone: 'None yet',
+      /** The circle after the first four avatars: "+3". */
+      moreMembers: (n: number) => `+${n}`,
+      groupLine: (members: number, currency: string, me: string) =>
+        `${members === 1 ? '1 member' : `${members} members`} · ${currency} · you are ${me}`,
     },
     members: { title: 'Members' },
     settings: {

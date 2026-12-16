@@ -10,7 +10,7 @@ async function openDemo({ page }: Device): Promise<void> {
   await page.getByRole('button', { name: TRY }).click();
   await expect(page.getByRole('heading', { name: 'Who are you?' })).toBeVisible();
   await page.getByRole('button', { name: /^Zephyr, member since/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Balances' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 }
 
 test('the demo group: off by default; on, a phone opens it, adds an expense, and after a reset gets a fresh copy', async ({

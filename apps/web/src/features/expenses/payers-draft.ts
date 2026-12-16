@@ -300,3 +300,19 @@ export function setPayerAmount(draft: PayersDraft, memberId: string, text: strin
   else amounts[memberId] = text;
   return { ...draft, amounts };
 }
+
+/**
+ * The text of a payer's amount: as typed while the field is being typed in, else the pinned
+ * amount, else the share core worked out.
+ */
+export function payerAmountText(
+  editing: { id: string; text: string } | null,
+  id: string,
+  draft: PayersDraft,
+  shown: number | undefined,
+  currency: string,
+): string {
+  if (editing?.id === id) return editing.text;
+  if (id in draft.amounts) return draft.amounts[id] ?? '';
+  return shown === undefined ? '' : amountToInputText(shown, currency);
+}

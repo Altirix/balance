@@ -1,0 +1,280 @@
+/*
+ * The Category and Paid by sheets of the expense search (boards ExpensesFilterCategory,
+ * ExpensesFilterPaidBy, gap 54): a bottom sheet with a handle, a title and ×, an optional search,
+ * a card of tick rows, the readback card, then Clear and Show N expenses.
+ */
+.filter-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--color-sheet-scrim);
+}
+
+.filter-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--size-content-max);
+  max-height: 85dvh;
+  padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+  background: var(--color-bg);
+  box-shadow: var(--shadow-sheet);
+  color: var(--color-text);
+}
+
+.filter-sheet__handle {
+  flex: none;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 2px;
+  background: var(--color-token-dashed);
+}
+
+.filter-sheet__head {
+  display: flex;
+  align-items: center;
+}
+
+.filter-sheet__title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.filter-sheet__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.filter-sheet__close .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.filter-sheet__search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 22px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.filter-sheet__search .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.filter-sheet__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.filter-sheet__search input:focus-visible {
+  outline: none;
+}
+
+.filter-sheet__search:focus-within {
+  border-color: var(--color-focus);
+}
+
+.filter-sheet__list {
+  min-height: 0;
+  margin-top: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+
+.filter-sheet__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-sheet__row:first-child {
+  border-top: 0;
+}
+
+.filter-sheet__row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.member-avatar.filter-sheet__avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 0.8125rem;
+}
+
+.filter-sheet__name {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.filter-sheet__label {
+  display: block;
+  font-weight: 500;
+}
+
+.filter-sheet__sub {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-sheet__n,
+.filter-sheet__count {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.filter-sheet__box {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--color-border-dashed);
+  border-radius: 7px;
+}
+
+.filter-sheet__row[aria-checked='true'] .filter-sheet__box {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.filter-sheet__box .icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+
+.filter-sheet__empty {
+  margin: 0;
+  padding: 14px;
+  color: var(--color-text-muted);
+}
+
+.filter-sheet__readback {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.filter-sheet__readback-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-sheet__readback-label {
+  display: block;
+  font-weight: 600;
+}
+
+.filter-sheet__readback-op {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.filter-sheet__actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.filter-sheet__clear,
+.filter-sheet__show {
+  height: 50px;
+  border-radius: 25px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-sheet__clear {
+  padding: 0 20px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.filter-sheet__show {
+  flex: 1;
+  border: 0;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.filter-sheet__show:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.filter-sheet__count--none {
+  color: var(--color-error);
+}
+
+@media (min-width: 640px) {
+  .filter-sheet-backdrop {
+    align-items: center;
+  }
+
+  .filter-sheet {
+    border-radius: 28px;
+  }
+}

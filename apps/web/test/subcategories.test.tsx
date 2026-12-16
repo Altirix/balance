@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { CategoryPicker } from '../src/components/CategoryPicker';
 import { routes } from '../src/app/routes';
-import { filterRows, NO_FILTERS } from '../src/screens/expenses/list-model';
+import { filterRows } from '../src/screens/expenses/list-model';
+import {
+  parseSearch,
+  queryContextOf,
+  queryDocs,
+  queryMatcher,
+} from '../src/features/expenses/query';
 import { listExpenseRows } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
 import { dateInZone } from '../src/group/events';
@@ -36,7 +42,15 @@ function renderAt(path: string) {
   return router;
 }
 
-const trigger = (name: string) => screen.getByRole('button', { name: `Category: ${name}, change` });
+/** The chip of the category chosen now, by its text ("Utilities › Water"). */
+const chosen = (name: string) => screen.getByRole('radio', { name, checked: true });
+/** "More…" on the chip row: opens the sheet with every category. */
+const more = () => screen.getByRole('button', { name: pk.moreLabel });
+/** "More…", once the chip of `shown` is the chosen one. */
+function openFrom(shown: string): HTMLElement {
+  expect(chosen(shown)).toBeInTheDocument();
+  return more();
+}
 const list = () => screen.getByRole('listbox', { name: pk.chooser(e.form.category) });
 /** The options under a parent in the open sheet, by their text. */
 const subsOf = (parent: string) =>
@@ -67,15 +81,17 @@ describe('category picker with sub-categories', () => {
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
 
-    await userEvent.click(trigger('Other'));
+    await userEvent.click(openFrom('Other'));
+    // The sheet loads on first use.
+    await screen.findByRole('dialog', { name: e.form.category });
     // One list: each parent, then its sub-categories in a group named after it.
     expect(subsOf('Utilities')).toEqual([
-      '💧Water',
-      '⚡Electricity',
-      '🔥Gas',
-      '📶Internet',
-      '🏛️Council tax',
-      '📱Phone',
+      'Water',
+      'Electricity',
+      'Gas',
+      'Internet',
+      'Council tax',
+      'Phone',
     ]);
     const options = within(list()).getAllByRole('option');
     const at = (name: string) => options.findIndex((o) => o.textContent?.endsWith(name));
@@ -86,10 +102,10 @@ describe('category picker with sub-categories', () => {
 
     await userEvent.click(within(list()).getByRole('option', { name: 'Electricity' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(trigger('Utilities › Electricity')).toHaveTextContent('⚡Utilities › Electricity');
+    expect(chosen('Utilities › Electricity')).toHaveTextContent('Utilities › Electricity');
 
     // Open again: Electricity is ticked, its parent is not.
-    await userEvent.click(trigger('Utilities › Electricity'));
+    await userEvent.click(openFrom('Utilities › Electricity'));
     expect(within(list()).getByRole('option', { name: 'Electricity' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -118,34 +134,36 @@ describe('category picker with sub-categories', () => {
     const search = () => screen.getByRole('searchbox', { name: pk.search });
 
     // A sub-category match shows its parent as context; Enter picks the match, not the parent.
-    await user.click(trigger('Other'));
+    await user.click(openFrom('Other'));
     await user.type(search(), 'wat');
     expect(
       within(list())
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['💡Utilities', '💧Water']);
+    ).toEqual(['Utilities', 'Water']);
     await user.keyboard('{Enter}');
-    expect(trigger('Utilities › Water')).toHaveFocus();
+    expect(chosen('Utilities › Water')).toBeVisible();
+    expect(more()).toHaveFocus();
 
     // A parent match shows all its sub-categories.
-    await user.click(trigger('Utilities › Water'));
+    await user.click(openFrom('Utilities › Water'));
     await user.type(search(), 'utilit');
     expect(subsOf('Utilities')).toHaveLength(6);
     expect(within(list()).getAllByRole('option')).toHaveLength(7);
 
     // Tapping the parent files the expense under the parent itself.
     await user.click(within(list()).getByRole('option', { name: 'Utilities' }));
-    expect(trigger('Utilities')).toHaveFocus();
+    expect(chosen('Utilities')).toBeVisible();
+    expect(more()).toHaveFocus();
 
     // Arrow keys walk into the sub-categories too.
-    await user.click(trigger('Utilities'));
+    await user.click(openFrom('Utilities'));
     await user.keyboard('{ArrowDown}{Enter}');
-    expect(trigger('Utilities › Water')).toBeVisible();
+    expect(chosen('Utilities › Water')).toBeVisible();
 
-    await user.click(trigger('Utilities › Water'));
+    await user.click(openFrom('Utilities › Water'));
     await user.click(within(list()).getByRole('option', { name: 'Food' }));
-    expect(trigger('Food')).toBeVisible();
+    expect(chosen('Food')).toBeVisible();
 
     await user.type(screen.getByLabelText(e.form.amount), '5');
     await user.type(screen.getByLabelText(e.form.description), 'Bread');
@@ -160,9 +178,9 @@ describe('category picker with sub-categories', () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
-    await userEvent.click(trigger('Other'));
+    await userEvent.click(openFrom('Other'));
     await userEvent.click(within(list()).getByRole('option', { name: 'Water' }));
-    await userEvent.click(trigger('Utilities › Water'));
+    await userEvent.click(openFrom('Utilities › Water'));
     await userEvent.click(within(list()).getByRole('option', { name: 'Utilities' }));
     await userEvent.type(screen.getByLabelText(e.form.amount), '10');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Meter');
@@ -185,10 +203,10 @@ describe('category picker with sub-categories', () => {
     });
     renderAt('/group/add');
     await screen.findByLabelText(e.form.amount);
-    await userEvent.click(trigger('Other'));
-    expect(subsOf('Pets')).toEqual(['🩺Vet']);
+    await userEvent.click(openFrom('Other'));
+    expect(subsOf('Pets')).toEqual(['Vet']);
     await userEvent.click(within(list()).getByRole('option', { name: 'Vet' }));
-    expect(trigger('Pets › Vet')).toBeVisible();
+    expect(chosen('Pets › Vet')).toBeVisible();
   });
 
   it('hides archived categories and their sub-categories, unless the record has one', async () => {
@@ -214,7 +232,9 @@ describe('category picker with sub-categories', () => {
           onChange={() => {}}
         />,
       );
-      await userEvent.click(trigger(path));
+      await userEvent.click(
+        screen.getByRole('button', { name: `${e.form.category}: ${path}, change` }),
+      );
       return view;
     };
 
@@ -227,7 +247,7 @@ describe('category picker with sub-categories', () => {
     // A record filed under the archived sub-category keeps it under its parent, marked.
     view = await open(fees, `Utilities › ${c.archivedOption('Fees')}`);
     // The chosen one carries the tick.
-    expect(subsOf('Utilities').at(-1)).toBe(`🧾${c.archivedOption('Fees')}✓`);
+    expect(subsOf('Utilities').at(-1)).toBe(`${c.archivedOption('Fees')}✓`);
     view.unmount();
 
     // A record under the archived parent keeps the parent, marked, last.
@@ -240,86 +260,100 @@ describe('category picker with sub-categories', () => {
 });
 
 describe('categories screen with sub-categories', () => {
-  it('lists the defaults with theirs, adds a sub-category, locks a parent, and archives', async () => {
+  it('lists the defaults with theirs, adds a sub-category, locks a parent, and deletes', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
-    renderAt('/more/categories');
-    const defaults = await screen.findByRole('list', { name: c.defaultsList });
-    expect(
-      within(within(defaults).getByRole('list', { name: c.subList('Utilities') })).getByText(
-        /Council tax/,
-      ),
-    ).toBeInTheDocument();
+    const router = renderAt('/more/categories');
+    const p = c.pages;
+    const ed = c.editor;
+    const row = (name: string) => screen.getByRole('link', { name: new RegExp(`^${name}`) });
+    const parents = () => screen.getByRole('listbox', { name: pk.chooser(ed.inside) });
+    const builtIn = await screen.findByRole('list', { name: p.builtIn });
+    expect(within(builtIn).getByText(p.subCount(6))).toBeInTheDocument();
 
-    // A sub-category under a default parent.
-    await userEvent.click(screen.getByRole('button', { name: c.addSubTo('Utilities') }));
-    expect(screen.getByRole('heading', { name: c.addSubHeading('Utilities') })).toBeVisible();
-    expect(screen.getByLabelText(c.parent)).toHaveValue(UTILITIES);
+    // A sub-category under a built-in parent, from its page (board CategoryDetail).
+    await userEvent.click(row('Utilities'));
+    const subs = await screen.findByRole('list', { name: p.subsHeading });
+    expect(within(subs).getByText('Council tax')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: c.addSubTo('Utilities') }));
+    expect(await screen.findByRole('radio', { name: 'Utilities' })).toBeChecked();
+    // In a parent, the tile takes the parent's colour (gap 106).
+    expect(screen.getByText(ed.headNewIn('Utilities'))).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(c.name), 'Bins');
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    await userEvent.click(screen.getByRole('button', { name: ed.create }));
     expect(await screen.findByText(c.added('Bins'))).toBeInTheDocument();
     const [created] = await outboxEvents();
     expect(created?.type === 'category.created' && created.payload).toMatchObject({
       name: 'Bins',
       parent_id: UTILITIES,
     });
-    expect(screen.getAllByRole('list', { name: c.subList('Utilities') })).toHaveLength(2);
+    // Back on the Utilities page, with Bins among its sub-categories.
+    const after = await screen.findByRole('list', { name: p.subsHeading });
+    expect(await within(after).findByText('Bins')).toBeInTheDocument();
+    await router.navigate('/more/categories');
+    expect(await screen.findByText(p.subCount(7))).toBeInTheDocument();
+    expect(screen.getByText(p.inParent('Utilities'))).toBeInTheDocument();
 
     // A default sub-category name is taken.
-    await userEvent.click(screen.getByRole('button', { name: c.add }));
-    await userEvent.type(screen.getByLabelText(c.name), 'water');
+    await userEvent.click(screen.getByRole('link', { name: p.newLabel }));
+    await userEvent.type(await screen.findByLabelText(c.name), 'water');
     expect(screen.getByText(c.errorDuplicate)).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText(c.name));
     await userEvent.type(screen.getByLabelText(c.name), 'Pets');
-    expect(screen.getByLabelText(c.parent)).toHaveValue('');
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    expect(screen.getByRole('radio', { name: ed.topLevel })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: ed.create }));
     await screen.findByText(c.added('Pets'));
 
-    await userEvent.click(screen.getByRole('button', { name: c.addSubTo('Pets') }));
-    await userEvent.type(screen.getByLabelText(c.name), 'Vet');
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    // More… opens the picker with parents only (gap 101).
+    await userEvent.click(screen.getByRole('link', { name: p.newLabel }));
+    await userEvent.type(await screen.findByLabelText(c.name), 'Vet');
+    await userEvent.click(screen.getByRole('button', { name: ed.moreLabel }));
+    expect(within(parents()).queryByRole('option', { name: 'Water' })).toBeNull();
+    await userEvent.click(within(parents()).getByRole('option', { name: 'Pets' }));
+    expect(screen.getByRole('radio', { name: 'Pets' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: ed.create }));
     await screen.findByText(c.added('Vet'));
-    const custom = screen.getByRole('list', { name: c.customList });
-    expect(
-      within(within(custom).getByRole('list', { name: c.subList('Pets') })).getByRole('button', {
-        name: c.edit('Vet'),
-      }),
-    ).toBeVisible();
+    expect(await screen.findByText(p.inParent('Pets'))).toBeInTheDocument();
 
-    // Pets has a sub-category: it stays top-level. Its parent list never offers Vet or itself.
-    await userEvent.click(screen.getByRole('button', { name: c.edit('Pets') }));
-    const parent = screen.getByLabelText(c.parent);
-    expect(parent).toBeDisabled();
+    // Pets has a sub-category: it stays top-level.
+    await userEvent.click(row('Pets'));
+    await userEvent.click(await screen.findByRole('link', { name: p.editLabel('Pets') }));
+    expect(await screen.findByRole('radio', { name: ed.topLevel })).toBeDisabled();
+    expect(screen.getByRole('button', { name: ed.moreLabel })).toBeDisabled();
     expect(screen.getByText(c.parentLocked)).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: c.cancel }));
 
-    // Vet can move to another top-level parent.
-    await userEvent.click(screen.getByRole('button', { name: c.edit('Vet') }));
-    const options = within(screen.getByLabelText(c.parent)).getAllByRole('option');
-    expect(options.map((o) => o.textContent)).not.toContain('🏷️ Vet');
-    expect(options.some((o) => o.textContent?.includes('Water'))).toBe(false);
-    await userEvent.selectOptions(screen.getByLabelText(c.parent), UTILITIES);
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    // Vet opens its editor directly, and can move to another top-level parent, never under itself.
+    await router.navigate('/more/categories');
+    await userEvent.click(await screen.findByRole('link', { name: /^Vet/ }));
+    await userEvent.click(await screen.findByRole('button', { name: ed.moreLabel }));
+    const names = within(parents())
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(names).not.toContain('Vet');
+    await userEvent.click(within(parents()).getByRole('option', { name: 'Utilities' }));
+    await userEvent.click(screen.getByRole('button', { name: ed.save }));
     await screen.findByText(c.saved('Vet'));
     const events = await outboxEvents();
     const moved = events.at(-1);
     expect(moved?.type === 'category.updated' && moved.payload.parent_id).toBe(UTILITIES);
 
-    // Back under Pets, then archive Pets: Vet leaves the lists and shows as archived.
-    await userEvent.click(screen.getByRole('button', { name: c.edit('Vet') }));
-    await userEvent.selectOptions(
-      screen.getByLabelText(c.parent),
-      screen.getByRole('option', { name: /Pets/ }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: c.save }));
+    // Back under Pets, then delete Pets: Vet leaves the lists with it.
+    await router.navigate('/more/categories');
+    await userEvent.click(await screen.findByRole('link', { name: /^Vet/ }));
+    await userEvent.click(await screen.findByRole('button', { name: ed.moreLabel }));
+    await userEvent.click(within(parents()).getByRole('option', { name: 'Pets' }));
+    await userEvent.click(screen.getByRole('button', { name: ed.save }));
     await screen.findByText(c.saved('Vet'));
-    await userEvent.click(screen.getByRole('button', { name: c.edit('Pets') }));
-    await userEvent.click(screen.getByRole('button', { name: c.archive('Pets') }));
-    expect(screen.getByText(c.confirmArchiveParent('Pets'))).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: c.confirmYes }));
-    await screen.findByText(c.archived('Pets'));
-    const archived = screen.getByRole('list', { name: c.archivedList });
-    expect(within(archived).getByText(/Pets › Vet/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: c.edit('Vet') })).toBeNull();
+    await router.navigate('/more/categories');
+    await userEvent.click(await screen.findByRole('link', { name: /^Pets/ }));
+    await userEvent.click(await screen.findByRole('link', { name: p.editLabel('Pets') }));
+    await userEvent.click(await screen.findByRole('button', { name: ed.deleteLabel('Pets') }));
+    expect(screen.getByText(ed.confirmDeleteParent('Pets'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: ed.confirmYes }));
+    await screen.findByText(ed.deletedNotice('Pets'));
+    const deleted = await screen.findByRole('list', { name: p.deletedHeading(1) });
+    expect(await within(deleted).findByText('Pets')).toBeInTheDocument();
+    expect(within(deleted).queryByText(/Vet/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Vet/ })).toBeNull();
   });
 });
 
@@ -365,41 +399,37 @@ describe('summary breakdown and filters', () => {
       ],
     });
     renderAt('/summaries');
-    const table = await screen.findByRole('table', { name: s.categoryTable });
+    const card = await screen.findByRole('region', { name: s.byCategory });
+    // Sub-categories roll up into their parent and open in place (gap 84, board SummaryBudgets).
     expect(
-      within(table)
-        .getAllByRole('row')
+      within(card)
+        .getAllByRole('listitem')
         .map((r) => r.textContent),
-    ).toEqual([
-      `${s.columnCategory}${s.columnAmount}${s.columnShare}`,
-      '💡 Utilities+£100.0083%',
-      '🐶 Pets+£20.0017%',
+    ).toEqual(['Utilities£100.0083%', 'Pets£20.0017%']);
+    await userEvent.click(
+      within(card).getByRole('button', { name: /Show the sub-categories of Utilities$/ }),
+    );
+    const subs = within(card).getAllByRole('listitem').slice(1, 4);
+    expect(subs.map((r) => r.textContent)).toEqual([
+      'Electricity£60.00',
+      'Water£30.00',
+      'Other Utilities£10.00',
     ]);
     await userEvent.click(
-      within(table).getByRole('button', { name: s.showBreakdown('Utilities') }),
+      within(card).getByRole('button', { name: /Hide the sub-categories of Utilities$/ }),
     );
-    const rows = within(table)
-      .getAllByRole('row')
-      .map((r) => r.textContent);
-    expect(rows.slice(1, 5)).toEqual([
-      '💡 Utilities−£100.0083%',
-      '⚡ Electricity£60.0060% of Utilities',
-      '💧 Water£30.0030% of Utilities',
-      '💡 Other Utilities£10.0010% of Utilities',
-    ]);
-    await userEvent.click(
-      within(table).getByRole('button', { name: s.hideBreakdown('Utilities') }),
-    );
-    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(card).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('finds the sub-categories of a parent in the expense list filter', () => {
     const { log, ana } = subcategoryLog();
     const rows = listExpenseRows(log.state, ana);
-    const titles = (category: string) =>
-      filterRows(rows, { ...NO_FILTERS, category }, ana).map((r) => r.title);
-    expect(titles(UTILITIES).sort()).toEqual(['Bin fee', 'Meter reading', 'Water bill']);
-    expect(titles(WATER)).toEqual(['Water bill']);
+    const ctx = queryContextOf(log.state, ana, '2026-12-13');
+    const docs = queryDocs(log.state, rows);
+    const titles = (query: string) =>
+      filterRows(rows, queryMatcher(docs, parseSearch(query, ctx))).map((r) => r.title);
+    expect(titles('in:utilities').sort()).toEqual(['Bin fee', 'Meter reading', 'Water bill']);
+    expect(titles('in:water')).toEqual(['Water bill']);
     const water = rows.find((r) => r.title === 'Water bill');
     expect(water?.category.label).toBe('Utilities › Water');
   });
