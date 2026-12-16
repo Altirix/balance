@@ -90,6 +90,7 @@ export type ReviewPieces =
 export interface DeviceReviewExtras {
   checkItems: readonly number[];
   checkLines: readonly string[];
+  unreadLines?: readonly string[];
   notes: readonly ReviewNote[];
   suggestServer: boolean;
   /** Reader messages for the whole receipt (single photo). */
@@ -185,6 +186,8 @@ function baseState(defaults: ReviewDefaults) {
     source: 'hand' as ReviewSource,
     /** Text of the receipt lines to check (on-device reader). Plain text only. */
     checkLines: [] as string[],
+    /** Of those, lines that look like items but were not read as one: the total check offers them. */
+    unreadLines: [] as string[],
     notes: [] as ReviewNote[],
     /** True when the app should offer "Try the server instead". */
     suggestServer: false,
@@ -276,6 +279,7 @@ export function reviewFromScan(
     scanned: true,
     source: device === undefined ? 'server' : 'device',
     checkLines: [...(device?.checkLines ?? [])],
+    unreadLines: [...(device?.unreadLines ?? [])],
     notes: [...(device?.notes ?? [])],
     suggestServer: device?.suggestServer ?? false,
     readerNotes: [...(device?.readerNotes ?? [])],

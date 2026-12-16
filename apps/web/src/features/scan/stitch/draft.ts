@@ -48,6 +48,8 @@ export interface DeviceReviewInfo {
   checkItems: number[];
   /** Text of the lines to check (cut short). */
   checkLines: string[];
+  /** Of those, the lines that look like items but were not read as one (cut short). */
+  unreadLines?: string[];
   /** Parser warnings that have no place in the server warning list. */
   notes: ReviewNote[];
   /**
@@ -156,6 +158,10 @@ function reviewInfo(
   return {
     checkItems,
     checkLines: [...itemTexts, ...unread]
+      .map(cut)
+      .filter((text) => text !== '')
+      .slice(0, CHECK_LINES_MAX),
+    unreadLines: unread
       .map(cut)
       .filter((text) => text !== '')
       .slice(0, CHECK_LINES_MAX),

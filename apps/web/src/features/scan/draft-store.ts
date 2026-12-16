@@ -135,6 +135,7 @@ const StoredReview = z.pipe(
     scanned: z.boolean(),
     source: z.catch(z.optional(z.enum(['device', 'server', 'hand'])), undefined),
     checkLines: textsOf,
+    unreadLines: textsOf,
     notes: knownOf(REVIEW_NOTES),
     suggestServer: isTrue,
     readerNotes: textsOf,

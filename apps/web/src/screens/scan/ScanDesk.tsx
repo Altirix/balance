@@ -41,6 +41,8 @@ export function DeskFrame(props: {
   openId: string | null;
   pane: Pick<PaneProps, 'photos' | 'placements' | 'lines' | 'onLine'> | null;
   head?: ReactNode;
+  /** What needs a look beside the list (the scan's total check), over the open item. */
+  side?: ReactNode;
   children: ReactNode;
 }) {
   const { desk, openId, pane } = props;
@@ -56,7 +58,10 @@ export function DeskFrame(props: {
     <div className="scan-desk">
       <div className="scan-desk__head">{props.head}</div>
       <div className="scan-desk__list">{props.children}</div>
-      <div className="scan-desk__item" ref={desk.setPanel} hidden={openId === null} />
+      <div className="scan-desk__side">
+        {props.side}
+        <div className="scan-desk__item" ref={desk.setPanel} hidden={openId === null} />
+      </div>
       {pane === null ? null : (
         <Suspense fallback={null}>
           <ReceiptPane

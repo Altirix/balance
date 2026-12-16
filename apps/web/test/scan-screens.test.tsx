@@ -569,6 +569,15 @@ describe('the Scanned receipt screen', () => {
     expect(totalCard()).toBeNull();
   });
 
+  it('"Add an item of" adds an unnamed line for the gap and opens it to name', async () => {
+    await openReview(gbpDraft({ total_minor: 1000 }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add an item of £\s1\.60$/ }));
+    expect(itemRowNames()).toHaveLength(3);
+    expect(itemRowNames()[2]).toMatch(/1\.60$/);
+    expect(screen.getByRole('dialog', { name: 'Item' })).toBeVisible();
+    expect(totalCard()).toBeNull();
+  });
+
   it('"Use the sum of the lines" sets the printed total to the sum', async () => {
     await openReview(gbpDraft({ total_minor: 1000 }));
     await userEvent.click(screen.getByRole('button', { name: tc.useSum }));

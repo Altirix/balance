@@ -207,7 +207,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 16 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (4), screens/presets (2), screens/recurring (2), screens/scan.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 17 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (4), screens/presets (2), screens/recurring (2), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |

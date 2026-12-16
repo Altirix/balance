@@ -367,6 +367,24 @@ describe('adding, retaking, and removing a photo from the review', () => {
   });
 });
 
+describe('the total check offers what the reader saw', () => {
+  it('lists a line not read as an item, with a +, and adds it at the gap', async () => {
+    const outcome = single();
+    if (outcome.kind === 'done') {
+      outcome.draft = gbpDraft({ total_minor: 1000 });
+      outcome.info = { ...outcome.info, unreadLines: ['BREAD 6AT'] };
+    }
+    device.mockResolvedValue(outcome);
+    renderScan();
+    await userEvent.upload(await screen.findByTestId('scan-file-input'), photo('a.jpg'));
+    const add = await screen.findByRole('button', { name: /^BREAD 6AT/ });
+    expect(add).toHaveTextContent(en.scan.scanned.totalCheck.unread);
+    await userEvent.click(add);
+    expect(screen.getByRole('dialog', { name: 'Item' })).toBeVisible();
+    await waitFor(() => expect(document.querySelector('.total-check')).toBeNull());
+  });
+});
+
 describe('the kept draft of a stitched receipt', () => {
   it('keeps the merge text and drops what is not text', () => {
     const state = reviewFromScan(gbpDraft(), [], defaults, {

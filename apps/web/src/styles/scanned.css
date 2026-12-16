@@ -47,15 +47,59 @@
 }
 
 .total-check__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin: 0;
+  list-style: none;
+  cursor: pointer;
   color: var(--color-error);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 600;
 }
 
+/* Folded (an item is open beside it): the first line alone, a chevron to open the rest. */
+.total-check__head::-webkit-details-marker {
+  display: none;
+}
+
+.total-check__head::after {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 3px 2px 0 0;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.total-check[open] > .total-check__head::after {
+  margin-top: 6px;
+  transform: rotate(-135deg);
+}
+
+.total-check:not([open]) {
+  padding-bottom: var(--space-3);
+}
+
 .total-check__text {
   margin: var(--space-1) 0 var(--space-2);
+}
+
+/* The adds (suggested lines, an item, an adjustment) are shared add rows with a +. */
+.total-check > .add-row {
+  border-top-color: var(--color-error-border);
+}
+
+.total-check__add {
+  display: grid;
+}
+
+.total-check__add small {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
 }
 
 .total-check__fix {
