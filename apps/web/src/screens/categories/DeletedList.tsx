@@ -101,7 +101,6 @@ export function DeletedList({
       <Notice tone="error" role="alert" className="cat-page__notice">
         {failed && p.restoreFailed}
       </Notice>
-      <p className="cat-page__hint">{p.deletedHint}</p>
     </section>
   );
 }

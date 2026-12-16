@@ -119,7 +119,6 @@ export function Categories() {
           <LinkRow key={row.id} to={categoryPath(row.id)} lead={tile(row.id)} {...row} />
         ))}
       </RowCard>
-      <p className="cat-page__hint">{p.builtInHint}</p>
 
       <DeletedList state={state} who={who} onNotice={setNotice} />
 

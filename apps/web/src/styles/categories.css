@@ -92,7 +92,6 @@
   color: var(--color-text-muted);
 }
 
-.cat-page__hint,
 /* The head card of a category page: 48px tile, name in 17/600, the meta line. */
 .cat-page__head {
   display: flex;
