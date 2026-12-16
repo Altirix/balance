@@ -46,6 +46,11 @@
   text-align: center;
 }
 
+/* Zero typed: the number greys like the empty field (board SettleUpNoAmount). */
+.amount-hero--zero .money-field__input {
+  color: var(--color-text-muted);
+}
+
 .money-hero .money-field__input::placeholder {
   color: var(--color-text-muted);
   opacity: 0.5;

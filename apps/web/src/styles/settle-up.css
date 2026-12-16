@@ -76,6 +76,7 @@
 .settle__amount-hint {
   margin: 0;
   color: var(--color-text-muted);
+  font-family: var(--font-sans);
   font-size: 13px;
   text-align: center;
 }
@@ -246,6 +247,40 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
+}
+
+/* From and To: pill pickers with a small ▾, labels in the small muted style (board SettleUpPick). */
+.settle-pick__pair .field {
+  gap: 6px;
+}
+
+.settle-pick__pair .field__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.settle-pick__select {
+  position: relative;
+  display: block;
+}
+
+.settle-pick__select .input {
+  appearance: none;
+  padding-inline-end: 36px;
+  border-color: var(--color-border);
+  border-radius: 24px;
+}
+
+.settle-pick__select::after {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  content: '▾';
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 /* Settle up and Choose a payment stay mounted; only one shows. */

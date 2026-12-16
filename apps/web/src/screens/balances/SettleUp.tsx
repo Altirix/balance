@@ -213,6 +213,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
             view={view}
             suggested={suggested}
             minor={minor}
+            zero={!result.ok && result.reason === 'not-positive'}
             error={error}
             over={overBy === null ? null : <OverPill over={overBy} view={view} />}
             onText={(value) => {
@@ -346,6 +347,8 @@ function AmountBlock(props: {
   view: BalanceView;
   suggested: BalanceView['transfers'][number] | undefined;
   minor: number | null;
+  /** Zero or less typed: the number greys like the empty field (board SettleUpNoAmount). */
+  zero: boolean;
   error: string | null;
   /** More than owed: the amber line in place of the hint (board SettleUpOver). */
   over: ReactNode;
@@ -360,7 +363,7 @@ function AmountBlock(props: {
     props.minor !== null &&
     props.minor < suggested.amount;
   return (
-    <div className="amount-hero">
+    <div className={props.zero ? 'amount-hero amount-hero--zero' : 'amount-hero'}>
       <MoneyField
         id={AMOUNT_ID}
         hero

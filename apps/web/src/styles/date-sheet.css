@@ -90,8 +90,9 @@
   font-weight: 400;
 }
 
+/* Each in-range day is its own rounded tile with a hairline gap (board ExpensesDatePickerAfter). */
 .date-sheet__grid td {
-  padding: 0;
+  padding: 0 1px;
   text-align: center;
 }
 
@@ -108,6 +109,7 @@
 }
 
 .date-sheet__day--in {
+  border-radius: 10px;
   background: var(--color-accent-tint);
   color: var(--color-accent-text);
 }
@@ -127,11 +129,13 @@
   height: 4px;
   border-radius: 50%;
   background: var(--color-primary);
+  opacity: 0.55;
   transform: translateX(-50%);
 }
 
 .date-sheet__day[aria-pressed='true'] .date-sheet__dot {
   background: var(--color-on-primary);
+  opacity: 1;
 }
 
 /* A range that runs past the month shown (board ExpensesDatePickerMonths). */
