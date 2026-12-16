@@ -2,12 +2,8 @@ import type { CompareField, CompareTotalsField } from '@balance/core';
 
 /** Strings of the compare of the two readings of a receipt. Merged into `scan` as `compare`. */
 export const compare = {
-  device: 'On-device OCR',
-  server: 'External LLM',
   deviceLower: 'on-device OCR',
   serverLower: 'the external LLM',
-  readerDevice: 'On-device OCR',
-  readerServer: 'External LLM',
   fields: {
     name: 'Name',
     price: 'Price',
@@ -32,10 +28,8 @@ export const compare = {
   noCoupon: 'no coupon',
   couponOf: (amount: string) => `coupon ${amount}`,
   quantityOf: (n: number) => `x${n}`,
-  unnamed: 'Unnamed line',
   yes: 'yes',
   no: 'no',
-  none: 'none',
   notFound: (side: string) => `Not found by ${side}`,
 
   entry: {
@@ -45,7 +39,6 @@ export const compare = {
     hintDevice: 'Reads the same photos again, on this device.',
     gone: 'The photos are not in memory any more, for example after a reload. Choose the photos again to compare. The receipt is read again both ways.',
     choose: 'Choose the photos again',
-    inputLabel: 'Photos of the receipt',
   },
   consent: {
     title: 'Send the photos to the server?',
@@ -56,7 +49,6 @@ export const compare = {
     fewer: (max: number) =>
       `This server reads up to ${max} photos. Only the first ${max} are sent.`,
     send: 'Send the photos and compare',
-    cancel: 'Not now',
     cancelHint: 'The on-device OCR reading stays as it is.',
   },
   currencyDiffers:
@@ -65,7 +57,6 @@ export const compare = {
   view: {
     title: 'Compare the two readings',
     back: 'Back to the review',
-    backButton: 'Back',
     intro:
       'Choose the reading to keep for each line that differs. Lines both readers agree on are kept as they are.',
     readers: 'The two readings',
@@ -86,20 +77,17 @@ export const compare = {
     useAllServer: 'Use all from the external LLM',
     agree: (n: number) => `${n} ${n === 1 ? 'line agrees' : 'lines agree'}`,
     agreeHide: (n: number) => `Hide the ${n} ${n === 1 ? 'line that agrees' : 'lines that agree'}`,
-    differs: 'Readers differ',
     onlyDevice: 'Only in on-device OCR',
     onlyServer: 'Only in the external LLM',
     rowLegend: (n: number, name: string) => `Line ${n}: ${name}`,
     choiceDevice: 'OCR',
     choiceServer: 'LLM',
-    choiceKeep: 'Keep',
     choiceLeave: 'Leave out',
     choiceName: (name: string, what: string) => `${name}: ${what}`,
     useDevice: 'use the on-device OCR reading',
     useServer: 'use the external LLM reading',
     keepLine: (side: string) => `keep the line from ${side}`,
     leaveLine: 'leave the line out',
-    totalsTitle: 'Totals and tax table',
     totalsAgree: 'The totals and the tax table agree.',
     totalsDiffer:
       'The readers differ on the totals or the tax table. Choose one reading for all of them.',
@@ -116,7 +104,6 @@ export const compare = {
     editsWarning:
       'Using this result replaces the lines you see now, so your edits to the lines are lost. The description, date, category, and payer stay.',
     editsConfirm: 'Replace my edits',
-    editsCancel: 'Keep my edits',
   },
 
   review: {
@@ -131,20 +118,16 @@ export const compare = {
     allChecked: 'You have checked every difference between the two readings.',
     next: 'Check the next difference',
     all: 'Compare all',
-    mark: 'Readers differ',
     onlyDevice: 'Only on-device OCR found this line',
     onlyServer: 'Only the external LLM found this line',
     checked: 'Checked',
     markName: (label: string, name: string) => `${label}: ${name}`,
     totalsMark: 'Readers differ on the totals or the tax table',
-    totalsName: 'Totals and tax table',
     deviceReading: 'On-device OCR reading',
     serverReading: 'External LLM reading',
     useDevice: 'Use the on-device OCR reading',
     useServer: 'Use the external LLM reading',
     looksRight: 'Looks right',
-    keep: 'Keep',
-    remove: 'Remove',
     onlyHere: (side: string) => `Only ${side} found this line.`,
     notOnScreen: 'This line is not in the review now.',
     totalsDevice: 'Use the on-device OCR totals',

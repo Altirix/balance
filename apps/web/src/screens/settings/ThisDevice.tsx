@@ -20,14 +20,14 @@ export function ThisDevice() {
 
   return (
     <section aria-labelledby="this-device-title" className="stack">
-      <h2 id="this-device-title">{s.thisDevice}</h2>
+      <h2 id="this-device-title">{t.common.thisDevice}</h2>
       {session.status === 'ready' && memberName !== undefined ? (
         <>
           <p>{memberName === null ? s.unknownMember : s.youAre(memberName, session.group.name)}</p>
           <p className="field__hint">{s.changeHint}</p>
           <p>
             <Link className="button button--secondary" to="/who" state={CHANGE_STATE}>
-              {s.change}
+              {t.common.change}
             </Link>
           </p>
         </>

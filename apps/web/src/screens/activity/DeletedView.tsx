@@ -57,7 +57,7 @@ export function DeletedView() {
       </ul>
       {expense === null ? null : (
         <>
-          <h2>{d.shares}</h2>
+          <h2>{t.common.shares}</h2>
           <ul className="activity-entry__lines">
             {expense.data.shares.map((s) => (
               <li key={s.member_id}>

@@ -47,7 +47,7 @@ async function manage(name: string) {
 
 /** The add form is closed until "Add a member" at the top is pressed. */
 async function openAdd() {
-  await userEvent.click(await screen.findByRole('button', { name: m.add.open }));
+  await userEvent.click(await screen.findByRole('button', { name: en.common.addAMember }));
 }
 
 function setDate(label: string, value: string) {
@@ -62,8 +62,8 @@ describe('members screen', () => {
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('Ana');
-    expect(rows[0]).toHaveTextContent(m.youBadge);
-    expect(rows[0]).toHaveTextContent(m.status.active);
+    expect(rows[0]).toHaveTextContent(en.common.you);
+    expect(rows[0]).toHaveTextContent(en.common.active);
     expect(rows[2]).toHaveTextContent('Chloe');
   });
 
@@ -71,8 +71,8 @@ describe('members screen', () => {
     await seedFlat();
     renderMembers();
     await openAdd();
-    await userEvent.type(await screen.findByLabelText(m.add.name), 'Dan');
-    setDate(m.add.moveIn, '2025-11-16');
+    await userEvent.type(await screen.findByLabelText(en.common.name), 'Dan');
+    setDate(en.common.moveInDate, '2025-11-16');
     await userEvent.click(screen.getByRole('button', { name: m.add.submit }));
 
     expect(await screen.findByText(m.add.added('Dan'))).toBeVisible();
@@ -93,7 +93,7 @@ describe('members screen', () => {
     renderMembers();
     await openAdd();
     await userEvent.click(await screen.findByRole('button', { name: m.add.submit }));
-    const field = screen.getByLabelText(m.add.name);
+    const field = screen.getByLabelText(en.common.name);
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText(m.add.errorName(100))).toBeVisible();
 
@@ -106,7 +106,7 @@ describe('members screen', () => {
     await seedFlat();
     renderMembers();
     await openAdd();
-    await userEvent.type(await screen.findByLabelText(m.add.name), 'Chl0e');
+    await userEvent.type(await screen.findByLabelText(en.common.name), 'Chl0e');
     expect(screen.getByText(m.add.lookAlike('Chloe'))).toBeVisible();
     expect(screen.queryByText(m.add.errorDuplicate)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: m.add.submit }));
@@ -118,7 +118,7 @@ describe('members screen', () => {
     await seedFlat();
     renderMembers();
     await manage('Ben');
-    const field = await screen.findByLabelText(m.detail.nameLabel);
+    const field = await screen.findByLabelText(en.common.name);
     expect(screen.queryByText(m.add.lookAlike('Ana'))).toBeNull();
     await userEvent.clear(field);
     await userEvent.type(field, 'Аna');
@@ -129,7 +129,7 @@ describe('members screen', () => {
     await seedFlat();
     renderMembers();
     await manage('Ben');
-    const field = await screen.findByLabelText(m.detail.nameLabel);
+    const field = await screen.findByLabelText(en.common.name);
     await userEvent.clear(field);
     await userEvent.type(field, 'Benjamin');
     await userEvent.click(screen.getByRole('button', { name: m.detail.saveName }));
@@ -148,7 +148,7 @@ describe('members screen', () => {
     renderMembers();
     await manage('Chloe');
     setDate(m.detail.leaveLabel, '2025-11-15');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
 
     // Confirm step: nothing is saved yet.
     expect(await screen.findByRole('heading', { name: m.impact.title })).toBeVisible();
@@ -185,7 +185,7 @@ describe('members screen', () => {
     renderMembers();
     await manage('Ben');
     setDate(m.detail.leaveLabel, '2025-12-31');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
     expect(await screen.findByText(m.impact.none)).toBeVisible();
     expect(screen.queryByText(/still owes|still owed/)).toBeNull();
   });
@@ -195,7 +195,7 @@ describe('members screen', () => {
     renderMembers();
     await manage('Chloe');
     setDate(m.detail.leaveLabel, '2025-08-01');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
     const field = screen.getByLabelText(m.detail.leaveLabel);
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText(m.errors.LEAVE_BEFORE_JOIN)).toBeVisible();
@@ -207,18 +207,18 @@ describe('members screen', () => {
     renderMembers();
     await manage('Chloe');
     setDate(m.detail.leaveLabel, '2025-11-15');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
     await userEvent.click(await screen.findByRole('button', { name: m.impact.confirm }));
     await screen.findByText(m.impact.saved('Chloe'));
 
     await manage('Chloe');
-    expect(screen.getByLabelText(m.detail.rejoinLabel)).toBeVisible();
-    setDate(m.detail.rejoinLabel, '2025-11-10');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.rejoinSubmit }));
+    expect(screen.getByLabelText(en.common.moveInDate)).toBeVisible();
+    setDate(en.common.moveInDate, '2025-11-10');
+    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
     expect(screen.getByText(m.errors.PERIODS_OVERLAP)).toBeVisible();
 
-    setDate(m.detail.rejoinLabel, '2026-01-05');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.rejoinSubmit }));
+    setDate(en.common.moveInDate, '2026-01-05');
+    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
     expect(await screen.findByText(/^Chloe will be active again from 5 Jan/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
@@ -239,7 +239,7 @@ describe('members screen', () => {
     renderMembers();
     await manage('Chloe');
     setDate(m.detail.leaveLabel, '2025-11-15');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.leaveSubmit }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
     await userEvent.click(await screen.findByRole('button', { name: m.impact.confirm }));
     await screen.findByText(m.impact.saved('Chloe'));
 
@@ -282,19 +282,19 @@ describe('a big roster', () => {
   it('opens a member with one tap on the row and keeps Add a member at the top', async () => {
     await seedFlat();
     renderMembers();
-    const add = await screen.findByRole('button', { name: m.add.open });
+    const add = await screen.findByRole('button', { name: en.common.addAMember });
     const list = screen.getByRole('list', { name: m.listLabel });
     expect(add.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The row is the button: no second Manage button inside it.
     const row = within(list).getAllByRole('listitem')[1]!;
     expect(within(row).getAllByRole('button')).toHaveLength(1);
-    expect(screen.queryByLabelText(m.filterLabel)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(en.common.findAMember)).not.toBeInTheDocument();
   });
 
   it('filters by name when there are more than twelve members', async () => {
     await seedBalancesGroup({ names });
     renderMembers();
-    const filter = await screen.findByLabelText(m.filterLabel);
+    const filter = await screen.findByLabelText(en.common.findAMember);
     const list = screen.getByRole('list', { name: m.listLabel });
     expect(within(list).getAllByRole('listitem')).toHaveLength(14);
     await userEvent.type(filter, ' member1 ');
@@ -303,14 +303,14 @@ describe('a big roster', () => {
     await userEvent.clear(filter);
     await userEvent.type(filter, 'nobody');
     expect(within(list).queryAllByRole('listitem')).toHaveLength(0);
-    expect(screen.getByText(m.filterNone)).toBeVisible();
+    expect(screen.getByText(en.common.noMatch)).toBeVisible();
   });
 
   it('has no filter for twelve members', async () => {
     await seedBalancesGroup({ names: names.slice(0, 12) });
     renderMembers();
-    await screen.findByRole('button', { name: m.add.open });
-    expect(screen.queryByLabelText(m.filterLabel)).not.toBeInTheDocument();
+    await screen.findByRole('button', { name: en.common.addAMember });
+    expect(screen.queryByLabelText(en.common.findAMember)).not.toBeInTheDocument();
   });
 });
 
@@ -329,7 +329,7 @@ describe('Who are you with a big group', () => {
     await seedBalancesGroup({ names });
     renderWho();
     const filter = await screen.findByLabelText(w.filterLabel);
-    const list = screen.getByRole('list', { name: w.listLabel });
+    const list = screen.getByRole('list', { name: en.common.members });
     expect(within(list).getAllByRole('listitem')).toHaveLength(14);
     expect(list).not.toHaveTextContent('>');
     expect(list.querySelector('svg.who-row__chevron')).not.toBeNull();
@@ -344,17 +344,17 @@ describe('Who are you with a big group', () => {
     await userEvent.type(filter, 'rui');
     expect(screen.getByText(w.filterNone('rui'))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: w.addNamedLabel('Rui') }));
-    expect(screen.getByLabelText(w.nameLabel)).toHaveValue('Rui');
+    expect(screen.getByLabelText(en.common.yourName)).toHaveValue('Rui');
   });
 
   it('from Settings: marks this device, says who you are, and goes back to Settings', async () => {
     await seedBalancesGroup({ names: names.slice(0, 3) });
     renderWho();
-    const list = await screen.findByRole('list', { name: w.listLabel });
+    const list = await screen.findByRole('list', { name: en.common.members });
     expect(screen.getByText(w.changeEyebrow)).toBeVisible();
     expect(screen.getByText(w.footChange)).toBeVisible();
-    expect(within(list).getAllByText(w.thisDevice)).toHaveLength(1);
-    expect(screen.getByRole('link', { name: w.backToSettings })).toHaveAttribute(
+    expect(within(list).getAllByText(en.common.thisDevice)).toHaveLength(1);
+    expect(screen.getByRole('link', { name: en.common.settings })).toHaveAttribute(
       'href',
       '/more/settings',
     );
@@ -363,7 +363,7 @@ describe('Who are you with a big group', () => {
   it('has no filter for a small group', async () => {
     await seedBalancesGroup({ names: names.slice(0, 3) });
     renderWho();
-    await screen.findByRole('list', { name: w.listLabel });
+    await screen.findByRole('list', { name: en.common.members });
     expect(screen.queryByLabelText(w.filterLabel)).not.toBeInTheDocument();
   });
 });

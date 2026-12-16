@@ -41,7 +41,7 @@ export function ScanCode({ onLink, onShowInstead }: ScanCodeProps) {
           )}
         </Field>
         <button type="submit" className="button">
-          {s.use}
+          {t.common.useThisLink}
         </button>
       </form>
       <button type="button" className="button button--secondary" onClick={onShowInstead}>

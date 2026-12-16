@@ -89,7 +89,7 @@ export function TaxTable({ state, evaluation, open, hasIssue, onOpen, onChange }
             <li className="scan-group scan-group__head" aria-hidden="true">
               <span>{r.taxGroupCode}</span>
               <span>{r.taxGroupRate}</span>
-              <span>{r.taxGroupTax}</span>
+              <span>{t.common.tax}</span>
               <span />
             </li>
             {state.taxGroups.map((g, n) => {
@@ -211,7 +211,7 @@ export function TotalsList({ totals, currency }: { totals: ReviewTotals; currenc
       ) : null}
       {totals.discount > 0 ? (
         <li className="scan-totals__row">
-          <span>{r.totalsDiscount}</span>
+          <span>{t.common.discount}</span>
           <span>{formatDeduction(totals.discount, currency)}</span>
         </li>
       ) : null}
@@ -223,13 +223,13 @@ export function TotalsList({ totals, currency }: { totals: ReviewTotals; currenc
       ) : null}
       {totals.service > 0 ? (
         <li className="scan-totals__row">
-          <span>{r.totalsService}</span>
+          <span>{t.common.serviceCharge}</span>
           <span>{formatAmount(totals.service, currency)}</span>
         </li>
       ) : null}
       {totals.tip > 0 ? (
         <li className="scan-totals__row">
-          <span>{r.totalsTip}</span>
+          <span>{t.common.tip}</span>
           <span>{formatAmount(totals.tip, currency)}</span>
         </li>
       ) : null}

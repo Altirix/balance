@@ -241,7 +241,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     } catch (error) {
       return error instanceof PresetInvalidError
         ? presetIssueMessage(error.issue)
-        : t.presets.errorFailed;
+        : t.common.changeNotSaved;
     }
   };
 
@@ -413,8 +413,8 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   return (
     <section aria-labelledby="screen-title">
       <PageHeader
-        title={expense ? f.titleEdit : f.titleAdd}
-        backLabel={t.expenses.common.back}
+        title={expense ? t.common.editExpense : f.titleAdd}
+        backLabel={t.common.back}
         backTo={expense ? `/expenses/${expense.id}` : '/expenses'}
         action={
           expense ? (
@@ -440,7 +440,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           <MoneyField
             id={FIELD_IDS.amount}
             hero
-            label={f.amount}
+            label={t.common.amount}
             unit=""
             prefix={currencySymbol(currency)}
             placeholder="0.00"
@@ -501,7 +501,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         {draft.refund ? <p className="field__hint">{t.refunds.formNote}</p> : null}
 
         <CategoryChips
-          legend={f.category}
+          legend={t.common.category}
           name="expense-category"
           recent={recentCategoryIds}
           state={state}
@@ -617,7 +617,7 @@ function ScanEntry({
         className="page-header__pill"
         to={SCAN_ROUTE}
         state={originState(location)}
-        aria-label={t.scan.entry.button}
+        aria-label={t.common.scanReceipt}
         aria-describedby="scan-entry-hint"
         onClick={onPark}
       >

@@ -80,7 +80,7 @@ export function CategoryPage() {
   const budgets = useMemo(() => (state ? monthBudgets(state, todayOf(state)) : null), [state]);
 
   if (ctx === null || state === undefined || budgets === null) {
-    return <LoadingScreen title={c.title} backTo={LIST} text={c.loading} />;
+    return <LoadingScreen title={t.common.categories} backTo={LIST} text={c.loading} />;
   }
   const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   const parentId = (location.state as { parentId?: string } | null)?.parentId ?? null;
@@ -89,7 +89,7 @@ export function CategoryPage() {
   if (route.kind === 'missing') {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={c.title} backTo={LIST} />
+        <PageHeader title={t.common.categories} backTo={LIST} />
         <p className="field__hint">{c.pages.notFound}</p>
       </section>
     );
@@ -102,7 +102,7 @@ export function CategoryPage() {
   return (
     <section aria-labelledby="screen-title" className="cat-page">
       <PageHeader
-        title={editing.kind === 'edit' ? editing.category.data.name : c.editor.newTitle}
+        title={editing.kind === 'edit' ? editing.category.data.name : t.common.newCategory}
         backTo={back}
       />
       <CategoryEditor
@@ -165,7 +165,7 @@ function CategoryDetail({
               aria-label={p.editLabel(name)}
             >
               <PencilIcon className="icon" />
-              {p.edit}
+              {t.common.edit}
             </Link>
           ) : null
         }

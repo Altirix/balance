@@ -96,7 +96,7 @@ function FirstCard({
       );
     case 'day':
       return view.kind === 'day' ? (
-        <Card id="summary-expenses" title={s.expensesCard}>
+        <Card id="summary-expenses" title={t.common.expenses}>
           <DayExpenses state={state} memberId={memberId} date={view.date} today={today} />
         </Card>
       ) : null;

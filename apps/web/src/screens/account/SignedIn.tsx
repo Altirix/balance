@@ -58,7 +58,7 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
       )}
       <AddDevice busy={busy} onView={onView} />
       <section className="member-card" aria-labelledby="renew-title">
-        <h2 id="renew-title">{a.recovery.renewHeading}</h2>
+        <h2 id="renew-title">{t.common.recoveryCode}</h2>
         <p className="field__hint">{a.recovery.renewHint}</p>
         <button
           type="button"
@@ -115,7 +115,7 @@ function Passkeys({
                 aria-label={p.removeLabel(key.label)}
                 onClick={() => void run(async () => onAccount(await removePasskey(key.id)))}
               >
-                {p.remove}
+                {t.common.remove}
               </button>
             )}
           </li>
@@ -125,9 +125,7 @@ function Passkeys({
         type="button"
         className="button button--secondary"
         disabled={busy}
-        onClick={() =>
-          void run(async () => onAccount(await addPasskey(t.account.create.labelDefault)))
-        }
+        onClick={() => void run(async () => onAccount(await addPasskey(t.common.thisDevice)))}
       >
         {p.add}
       </button>
@@ -141,7 +139,7 @@ function AddDevice({ busy, onView }: { busy: boolean; onView: (view: AccountView
   return (
     <section aria-labelledby="device-title" className="stack">
       <h2 id="device-title" className="more__heading">
-        {d.heading}
+        {t.common.addADevice}
       </h2>
       <ul className="account-rows">
         <AccountRow
@@ -151,7 +149,7 @@ function AddDevice({ busy, onView }: { busy: boolean; onView: (view: AccountView
           onClick={() => onView({ kind: 'show' })}
         />
         <AccountRow
-          label={d.scan}
+          label={t.common.scanACode}
           hint={d.scanHintSignedIn}
           disabled={busy}
           onClick={() => onView({ kind: 'scan' })}
@@ -166,7 +164,7 @@ function DeleteAccount({ busy, run }: { busy: boolean; run: Run }) {
   const [asking, setAsking] = useState(false);
   return (
     <section className="member-card" aria-labelledby="delete-account-title">
-      <h2 id="delete-account-title">{r.heading}</h2>
+      <h2 id="delete-account-title">{t.common.deleteAccount}</h2>
       <p className="field__hint">{r.hint}</p>
       {asking ? (
         <div role="alert" className="stack">
@@ -177,7 +175,7 @@ function DeleteAccount({ busy, run }: { busy: boolean; run: Run }) {
               className="button button--secondary"
               onClick={() => setAsking(false)}
             >
-              {r.no}
+              {t.common.keepIt}
             </button>
             <button
               type="button"
@@ -191,7 +189,7 @@ function DeleteAccount({ busy, run }: { busy: boolean; run: Run }) {
         </div>
       ) : (
         <button type="button" className="button button--danger" onClick={() => setAsking(true)}>
-          {r.button}
+          {t.common.deleteAccount}
         </button>
       )}
     </section>

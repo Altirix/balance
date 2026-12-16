@@ -67,9 +67,11 @@ describe('join by link', () => {
     expect(window.location.href).not.toContain(TOKEN);
     renderAt('/g');
 
-    expect(await screen.findByRole('heading', { level: 1, name: s.title })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.whoAreYou }),
+    ).toBeVisible();
     expect(screen.getByText(s.opened('Flat 12'))).toBeVisible();
-    const list = await screen.findByRole('list', { name: s.listLabel });
+    const list = await screen.findByRole('list', { name: en.common.members });
     const since = formatShortDate('2025-09-01', new Date().toISOString().slice(0, 10));
     const buttons = within(list).getAllByRole('button');
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
@@ -100,7 +102,7 @@ describe('join by link', () => {
     await user.click(await screen.findByRole('button', { name: /^Ben/ }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.groupHome.title }),
+      await screen.findByRole('heading', { level: 1, name: en.common.balances }),
     ).toBeVisible();
     const benId = log.events[2]!.entity_id;
     expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(benId);
@@ -108,11 +110,11 @@ describe('join by link', () => {
 
     // Second visit: "/who" and "/g" without a token both go straight to the group.
     const second = renderAt('/who');
-    await screen.findByRole('heading', { level: 1, name: en.screens.groupHome.title });
-    expect(screen.queryByRole('heading', { name: s.title })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1, name: en.common.balances });
+    expect(screen.queryByRole('heading', { name: en.common.whoAreYou })).not.toBeInTheDocument();
     second.unmount();
     renderAt('/g');
-    await screen.findByRole('heading', { level: 1, name: en.screens.groupHome.title });
+    await screen.findByRole('heading', { level: 1, name: en.common.balances });
   });
 
   it('a new link for a known group keeps the stored choice and skips the screen', async () => {
@@ -120,7 +122,7 @@ describe('join by link', () => {
     mockServer();
     await openLink();
     renderAt('/g');
-    await screen.findByRole('heading', { level: 1, name: en.screens.groupHome.title });
+    await screen.findByRole('heading', { level: 1, name: en.common.balances });
     expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(log.creatorId);
   });
 
@@ -131,12 +133,12 @@ describe('join by link', () => {
     renderAt('/g');
     await user.click(await screen.findByRole('button', { name: s.notListedLabel }));
     // The card opens in place with the name field focused.
-    expect(screen.getByLabelText(s.nameLabel)).toHaveFocus();
-    await user.type(screen.getByLabelText(s.nameLabel), '  Dan ');
+    expect(screen.getByLabelText(en.common.yourName)).toHaveFocus();
+    await user.type(screen.getByLabelText(en.common.yourName), '  Dan ');
     await user.click(screen.getByRole('button', { name: s.add }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.groupHome.title }),
+      await screen.findByRole('heading', { level: 1, name: en.common.balances }),
     ).toBeVisible();
 
     const outbox = await loadOutbox(log.groupId);
@@ -176,10 +178,10 @@ describe('join by link', () => {
     renderAt('/g');
     await user.click(await screen.findByRole('button', { name: s.notListedLabel }));
     expect(screen.getByRole('button', { name: s.add })).toBeDisabled();
-    await user.type(screen.getByLabelText(s.nameLabel), '   ');
+    await user.type(screen.getByLabelText(en.common.yourName), '   ');
     expect(screen.getByRole('button', { name: s.add })).toBeDisabled();
     expect(screen.queryByRole('alert')).toBeNull();
-    await user.click(screen.getByRole('button', { name: s.cancel }));
+    await user.click(screen.getByRole('button', { name: en.common.cancel }));
     expect(screen.getByRole('button', { name: s.notListedLabel })).toBeVisible();
     expect(await getDb().outbox.count()).toBe(0);
   });
@@ -190,10 +192,10 @@ describe('join by link', () => {
     const user = userEvent.setup();
     renderAt('/g');
     await user.click(await screen.findByRole('button', { name: s.notListedLabel }));
-    await user.type(screen.getByLabelText(s.nameLabel), 'ána');
+    await user.type(screen.getByLabelText(en.common.yourName), 'ána');
     expect(screen.getByRole('alert')).toHaveTextContent(s.nameTaken('Ana', 'an Ana'));
     expect(screen.getByRole('button', { name: s.add })).toBeDisabled();
-    await user.type(screen.getByLabelText(s.nameLabel), ' S');
+    await user.type(screen.getByLabelText(en.common.yourName), ' S');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: s.add })).toBeEnabled();
   });
@@ -242,8 +244,10 @@ describe('join errors', () => {
       await screen.findByRole('heading', { name: en.screens.join.unreachableTitle }),
     ).toBeVisible();
     down = false;
-    await user.click(screen.getByRole('button', { name: en.screens.join.retry }));
-    expect(await screen.findByRole('heading', { level: 1, name: s.title })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: en.common.tryAgain }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.whoAreYou }),
+    ).toBeVisible();
   });
 
   it('rejects a log with a gap', async () => {
@@ -283,7 +287,9 @@ describe('route guards', () => {
   it('sends a group screen to "Who are you" when no member is selected', async () => {
     await seedGroup({ selected: false });
     const { router } = renderAt('/group');
-    expect(await screen.findByRole('heading', { level: 1, name: s.title })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.whoAreYou }),
+    ).toBeVisible();
     expect(router.state.location.pathname).toBe('/who');
   });
 
@@ -298,7 +304,7 @@ describe('route guards', () => {
     await seedGroup({ log });
     renderAt('/expenses');
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.expenses.title }),
+      await screen.findByRole('heading', { level: 1, name: en.common.expenses }),
     ).toBeVisible();
   });
 });
@@ -311,8 +317,10 @@ describe('settings: this device', () => {
     const t = en.screens.settings;
     expect(await screen.findByText(t.youAre('Ana', 'Flat 12'))).toBeVisible();
 
-    await user.click(screen.getByRole('link', { name: t.change }));
-    expect(await screen.findByRole('heading', { level: 1, name: s.title })).toBeVisible();
+    await user.click(screen.getByRole('link', { name: en.common.change }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.common.whoAreYou }),
+    ).toBeVisible();
     await user.click(await screen.findByRole('button', { name: /^Chloe/ }));
 
     expect(await screen.findByText(t.youAre('Chloe', 'Flat 12'))).toBeVisible();
@@ -332,7 +340,7 @@ describe('landing', () => {
     expect(await screen.findByRole('heading', { level: 1, name: t.titleText })).toBeVisible();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const banner = screen.getByRole('banner');
-    expect(within(banner).getByText(en.app.name)).toBeVisible();
+    expect(within(banner).getByText(en.common.balance)).toBeVisible();
     expect(within(banner).getByRole('button', { name: t.switchTheme })).toBeVisible();
     expect(screen.getByText(t.valueStatement)).toBeVisible();
     const points = within(screen.getByRole('list', { name: t.pointsLabel })).getAllByRole(
@@ -342,8 +350,11 @@ describe('landing', () => {
       t.points.map((point, i) => `${String(i + 1).padStart(2, '0')}${point}`),
     );
     expect(screen.getByText(t.openLinkHint)).toBeVisible();
-    expect(screen.getByRole('link', { name: t.create })).toHaveAttribute('href', '/new');
-    expect(screen.getByRole('link', { name: en.splitwise.landing.restore })).toBeVisible();
+    expect(screen.getByRole('link', { name: en.common.createGroup })).toHaveAttribute(
+      'href',
+      '/new',
+    );
+    expect(screen.getByRole('link', { name: en.common.restoreFromAFile })).toBeVisible();
   });
 
   it('returning: lists the groups on this device with the balance, and opens one', async () => {
@@ -357,7 +368,10 @@ describe('landing', () => {
     const row = within(list).getByRole('link', { name: /^Flat 12/ });
     expect(row).toHaveTextContent(/3 people/);
     expect(row).toHaveTextContent(/Settled|You owe|You are owed/);
-    expect(within(list).getByRole('link', { name: t.create })).toHaveAttribute('href', '/new');
+    expect(within(list).getByRole('link', { name: en.common.createGroup })).toHaveAttribute(
+      'href',
+      '/new',
+    );
     await user.click(row);
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
   });
@@ -371,7 +385,7 @@ describe('landing', () => {
     const row = within(screen.getByRole('list', { name: t.groupsLabel })).getByRole('link', {
       name: /^Flat 12/,
     });
-    expect(row).toHaveTextContent(t.whoAreYou);
+    expect(row).toHaveTextContent(en.common.whoAreYou);
     await user.click(row);
     await waitFor(() => expect(router.state.location.pathname).toBe('/who'));
   });

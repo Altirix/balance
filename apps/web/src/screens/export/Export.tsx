@@ -49,9 +49,9 @@ export function Export() {
   if (ctx === null) {
     return (
       <LoadingScreen
-        title={s.title}
+        title={t.common.exportAndImport}
         backTo="/more/settings"
-        backLabel={s.back}
+        backLabel={t.common.backToSettings}
         className="export stack"
         text={s.loading}
       />
@@ -82,7 +82,11 @@ export function Export() {
 
   return (
     <section aria-labelledby="screen-title" className="export stack">
-      <PageHeader title={s.title} backTo="/more/settings" backLabel={s.back} />
+      <PageHeader
+        title={t.common.exportAndImport}
+        backTo="/more/settings"
+        backLabel={t.common.backToSettings}
+      />
       <p className="field__hint">{s.intro}</p>
       {error === null ? null : (
         <p role="alert" className="field__error">
@@ -125,7 +129,7 @@ export function Export() {
         {key === 'custom' ? (
           <div className="export__custom">
             <label className="field">
-              <span className="field__label">{t.summary.customFrom}</span>
+              <span className="field__label">{t.common.from}</span>
               <input
                 className="input"
                 type="date"
@@ -135,7 +139,7 @@ export function Export() {
               />
             </label>
             <label className="field">
-              <span className="field__label">{t.summary.customTo}</span>
+              <span className="field__label">{t.common.to}</span>
               <input
                 className="input"
                 type="date"
@@ -192,20 +196,20 @@ export function Export() {
       </section>
 
       <section aria-labelledby="export-import-title" className="stack">
-        <h2 id="export-import-title">{s.importTitle}</h2>
+        <h2 id="export-import-title">{t.common.restoreFromAFile}</h2>
         <p className="field__hint">{s.importAbout}</p>
         <p>
           <Link className="button button--secondary" to={IMPORT_PATH}>
-            {s.importOpen}
+            {t.common.restoreAGroup}
           </Link>
         </p>
       </section>
       <section aria-labelledby="export-splitwise-title" className="stack">
-        <h2 id="export-splitwise-title">{t.splitwise.link.fromExport}</h2>
+        <h2 id="export-splitwise-title">{t.common.importFromAnotherApp}</h2>
         <p className="field__hint">{t.splitwise.link.fromExportAbout}</p>
         <p>
           <Link className="button button--secondary" to={SPLITWISE_IMPORT_PATH}>
-            {t.splitwise.link.fromExport}
+            {t.common.importFromAnotherApp}
           </Link>
         </p>
       </section>

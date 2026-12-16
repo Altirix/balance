@@ -156,7 +156,11 @@ export function JsonImport() {
   if (closed) {
     return (
       <section aria-labelledby="screen-title" className="export stack">
-        <PageHeader title={s.title} backTo={EXPORT_PATH} backLabel={s.back} />
+        <PageHeader
+          title={t.common.restoreAGroup}
+          backTo={EXPORT_PATH}
+          backLabel={t.common.backToExport}
+        />
         <p role="status" className="notice notice--info">
           {s.creationClosed}
         </p>
@@ -166,7 +170,11 @@ export function JsonImport() {
 
   return (
     <section aria-labelledby="screen-title" className="export stack">
-      <PageHeader title={s.title} backTo={EXPORT_PATH} backLabel={s.back} />
+      <PageHeader
+        title={t.common.restoreAGroup}
+        backTo={EXPORT_PATH}
+        backLabel={t.common.backToExport}
+      />
 
       {phase.name === 'pick' || phase.name === 'checking' ? (
         <PickStep checking={phase.name === 'checking'} error={error} onFile={onFile} />
@@ -247,7 +255,7 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
               {s.confirm}
             </button>
             <button type="button" className="button button--secondary" onClick={onCancel}>
-              {s.cancel}
+              {t.common.chooseAnotherFile}
             </button>
           </div>
         </div>
@@ -265,7 +273,7 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
             {s.failedCreate}
           </p>
           <button type="button" className="button" onClick={onStart}>
-            {s.retry}
+            {t.common.tryAgain}
           </button>
         </div>
       );
@@ -278,7 +286,7 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
           <div className="button-row">
             {phase.stalled ? (
               <button type="button" className="button" onClick={onStart}>
-                {s.retry}
+                {t.common.tryAgain}
               </button>
             ) : null}
             <button type="button" className="button button--secondary" onClick={onOpen}>
@@ -305,21 +313,21 @@ function Preview({ prepared }: { prepared: PreparedImport }) {
     <section aria-labelledby="import-preview-title" className="stack">
       <h2 id="import-preview-title">{s.previewTitle}</h2>
       <dl className="export__facts">
-        <dt>{s.previewGroup}</dt>
+        <dt>{t.common.groupName}</dt>
         <dd>{p.groupName}</dd>
-        <dt>{s.previewCurrency}</dt>
+        <dt>{t.common.groupCurrency}</dt>
         <dd>{p.currency}</dd>
-        <dt>{s.previewMembers}</dt>
+        <dt>{t.common.members}</dt>
         <dd>{p.memberCount}</dd>
-        <dt>{s.previewExpenses}</dt>
+        <dt>{t.common.expenses}</dt>
         <dd>{p.expenseCount}</dd>
-        <dt>{s.previewPayments}</dt>
+        <dt>{t.common.payments}</dt>
         <dd>{p.paymentCount}</dd>
         <dt>{s.previewChanges}</dt>
         <dd>{p.eventCount}</dd>
         {p.firstDate !== null && p.lastDate !== null ? (
           <>
-            <dt>{s.previewPeriod}</dt>
+            <dt>{t.common.period}</dt>
             <dd>
               {p.firstDate} - {p.lastDate}
             </dd>

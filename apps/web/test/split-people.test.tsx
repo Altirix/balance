@@ -85,6 +85,6 @@ describe('Add to the split sheet', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: c.search }), 'so');
     expect(within(sheet).getAllByRole('checkbox')).toHaveLength(1);
     await userEvent.type(screen.getByRole('searchbox', { name: c.search }), 'zz');
-    expect(screen.getByText(c.noMatch)).toBeVisible();
+    expect(screen.getByText(en.common.noMatch)).toBeVisible();
   });
 });

@@ -58,7 +58,7 @@ afterEach(resetAll);
 
 /** The "Balances" list section of the home screen. */
 async function balancesSection(): Promise<HTMLElement> {
-  const heading = await screen.findByRole('heading', { level: 2, name: s.balancesTitle });
+  const heading = await screen.findByRole('heading', { level: 2, name: en.common.balances });
   return heading.closest('section') as HTMLElement;
 }
 
@@ -97,7 +97,7 @@ describe('balances screen', () => {
     expect(screen.getByText(/^3 people · GBP · /)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: s.shareGroupLink })).toBeInTheDocument();
     // Settle up is in the card head only (13 Dec): no button beside Add expense.
-    expect(screen.getAllByRole('link', { name: s.settleUp })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: en.common.settleUp })).toHaveLength(1);
   });
 
   it('says the group owes me and lists what I get (board BalancesOwed)', async () => {
@@ -165,8 +165,11 @@ describe('balances screen', () => {
     expect(await screen.findByText(s.heroEmpty)).toBeInTheDocument();
     expect(screen.getByText(s.inviteTitle)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Copy group link, / })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: s.addExpense })).toHaveAttribute('href', '/group/add');
-    expect(screen.queryByRole('link', { name: s.settleUp })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: en.common.addExpense })).toHaveAttribute(
+      'href',
+      '/group/add',
+    );
+    expect(screen.queryByRole('link', { name: en.common.settleUp })).not.toBeInTheDocument();
     // No state words on the rows yet, only £0.00.
     expect(within(await balancesSection()).queryByText(s.settled)).not.toBeInTheDocument();
   });
@@ -186,7 +189,7 @@ describe('balances screen', () => {
       screen.getByText(/^Everyone is even\. Last payment: Chloe → Ana, £40\.00 on /),
     ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: s.yourTransfers })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: s.settleUp })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: en.common.settleUp })).not.toBeInTheDocument();
   });
 
   it('shows the latest expense line', async () => {
@@ -235,7 +238,7 @@ describe('settle up', () => {
       `${g.arrow('Ben', 'Ana')} · ${g.restOfThis}£20.00`,
     );
 
-    await user.click(screen.getByRole('button', { name: g.markPaid }));
+    await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
 
     const events = await outboxEvents();
@@ -277,7 +280,7 @@ describe('settle up', () => {
     expect(screen.getByText(g.overFromPill('Ben', '£40.00', '£15.00'))).toBeInTheDocument();
 
     // The sheet (board SettleUpOverConfirm).
-    await user.click(screen.getByRole('button', { name: g.markPaid }));
+    await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     const sheet = await screen.findByRole('alertdialog', { name: g.overSheetTitle });
     expect(sheet).toHaveAccessibleDescription(g.overSheetFrom('Ben', '£40.00', '£15.00'));
     expect(await outboxEvents()).toHaveLength(0);
@@ -286,7 +289,7 @@ describe('settle up', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(await outboxEvents()).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: g.markPaid }));
+    await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     await user.click(await screen.findByRole('button', { name: g.overSheetYes('£55.00') }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
     const events = await outboxEvents();
@@ -306,10 +309,10 @@ describe('settle up', () => {
     expect(screen.getByRole('radio', { name: /^Chloe → Ana/ })).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: g.usePayment }));
     expect(screen.getByRole('heading', { name: g.pays('Chloe', 'Ben') })).toBeVisible();
-    expect(screen.getByRole('button', { name: g.positionLabel(g.positionOther) })).toBeVisible();
+    expect(screen.getByRole('button', { name: g.positionLabel(en.common.change) })).toBeVisible();
     expect(screen.getByLabelText(g.amountLabel)).toHaveValue('');
     await user.type(screen.getByLabelText(g.amountLabel), '5');
-    await user.click(screen.getByRole('button', { name: g.markPaid }));
+    await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     // Chloe owes 40.00 and Ben is owed nothing, so this is an over-payment on the receiver.
     await user.click(await screen.findByRole('button', { name: g.overSheetYes('£5.00') }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
@@ -330,7 +333,7 @@ describe('settle up', () => {
     await user.type(field, '1.234');
     expect(screen.getByText(g.amountErrorPrecision(2))).toBeInTheDocument();
     expect(field).toHaveAttribute('aria-invalid', 'true');
-    await user.click(screen.getByRole('button', { name: g.markPaid }));
+    await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     expect(field).toHaveValue('1.234');
     expect(await outboxEvents()).toHaveLength(0);
   });
@@ -345,7 +348,7 @@ describe('payments', () => {
   it('lists settlements with who paid whom, amount and date', async () => {
     await seedBalancesGroup(withPayment);
     renderAt('/group');
-    const heading = await screen.findByRole('heading', { name: s.paymentsTitle });
+    const heading = await screen.findByRole('heading', { name: en.common.payments });
     const section = heading.closest('section') as HTMLElement;
     expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£25.00'))).toBeInTheDocument();
     // A compact row: no photos, Edit or Delete here. They are on the payment.
@@ -362,11 +365,11 @@ describe('payments', () => {
     const line = s.paymentLine('Ben', 'Ana', '£25.00');
     await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
     await user.click(await screen.findByRole('button', { name: s.editLabel(line) }));
-    const field = screen.getByLabelText(s.editAmount);
+    const field = screen.getByLabelText(en.common.amount);
     expect(field).toHaveValue('25.00');
     await user.clear(field);
     await user.type(field, '30.00');
-    await user.click(screen.getByRole('button', { name: s.save }));
+    await user.click(screen.getByRole('button', { name: en.common.save }));
 
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -387,7 +390,7 @@ describe('payments', () => {
     await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
     await user.click(await screen.findByRole('button', { name: s.deleteLabel(line) }));
     expect(await outboxEvents()).toHaveLength(0);
-    await user.click(screen.getByRole('button', { name: s.deleteKeep }));
+    await user.click(screen.getByRole('button', { name: en.common.keepIt }));
     expect(await outboxEvents()).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: s.deleteLabel(line) }));
@@ -401,7 +404,7 @@ describe('payments', () => {
     });
     // Back on the home screen, and with no payments the section is gone.
     await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: s.paymentsTitle })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('heading', { name: en.common.payments })).not.toBeInTheDocument(),
     );
     // The transfer is back to the full 40.00.
     expect(
@@ -470,13 +473,13 @@ describe('payments list', () => {
     await seedBalancesGroup({ ...FLAT, settlements });
     const user = userEvent.setup();
     renderAt('/group');
-    const heading = await screen.findByRole('heading', { name: s.paymentsTitle });
+    const heading = await screen.findByRole('heading', { name: en.common.payments });
     const section = heading.closest('section') as HTMLElement;
     expect(within(section).getAllByRole('link', { name: /^Open/ })).toHaveLength(3);
     expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£5.00'))).toBeInTheDocument();
     await user.click(within(section).getByRole('link', { name: s.allPayments(5) }));
     // The title sits in the header pill; the list is in the main landmark.
-    await screen.findByRole('heading', { name: s.paymentsTitle, level: 1 });
+    await screen.findByRole('heading', { name: en.common.payments, level: 1 });
     const all = screen.getByRole('main');
     expect(within(all).getAllByRole('link', { name: /^Open/ })).toHaveLength(5);
   });
@@ -484,7 +487,7 @@ describe('payments list', () => {
   it('has no All payments link for three payments or fewer', async () => {
     await seedBalancesGroup({ ...FLAT, settlements: settlements.slice(0, 3) });
     renderAt('/group');
-    await screen.findByRole('heading', { name: s.paymentsTitle });
+    await screen.findByRole('heading', { name: en.common.payments });
     expect(screen.queryByRole('link', { name: /^All payments/ })).not.toBeInTheDocument();
   });
 
@@ -493,10 +496,10 @@ describe('payments list', () => {
     const user = userEvent.setup();
     renderAt('/group?payments=all');
     await user.click(await screen.findByRole('link', { name: /^Open Ben paid Ana £1.00/ }));
-    expect(await screen.findByRole('heading', { name: s.paymentTitle })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: en.common.payment })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: s.paymentsBack }));
     expect(
-      await screen.findByRole('heading', { name: s.paymentsTitle, level: 1 }),
+      await screen.findByRole('heading', { name: en.common.payments, level: 1 }),
     ).toBeInTheDocument();
   });
 });
@@ -519,17 +522,23 @@ describe('settle up when everyone is settled', () => {
       'href',
       '/group?payments=all',
     );
-    expect(screen.queryByRole('button', { name: g.markPaid })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: en.common.markAsPaid })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(g.amountLabel)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: g.back })).toHaveAttribute('href', '/group');
+    expect(screen.getByRole('link', { name: en.common.backToBalances })).toHaveAttribute(
+      'href',
+      '/group',
+    );
   });
 
   it('has a back control and an action bar on the form', async () => {
     await seedBalancesGroup(FLAT);
     renderAt('/group/settle');
     await screen.findByLabelText(g.amountLabel);
-    expect(screen.getByRole('link', { name: g.back })).toHaveAttribute('href', '/group');
-    const bar = screen.getByRole('button', { name: g.markPaid }).closest('.form-actions');
+    expect(screen.getByRole('link', { name: en.common.backToBalances })).toHaveAttribute(
+      'href',
+      '/group',
+    );
+    const bar = screen.getByRole('button', { name: en.common.markAsPaid }).closest('.form-actions');
     expect(bar).not.toBeNull();
   });
 });
@@ -543,9 +552,9 @@ describe('settle up with no amount (board SettleUpNoAmount)', () => {
     // 0.00: the hint, the empty preview, and Mark as paid off (board SettleUpNoAmount).
     await user.clear(field);
     await user.type(field, '0.00');
-    expect(screen.getByText(g.amountErrorEmpty)).toBeInTheDocument();
+    expect(screen.getByText(en.common.amountErrorEmpty)).toBeInTheDocument();
     expect(screen.getByText(g.previewNeedsAmount)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: g.markPaid })).toBeDisabled();
+    expect(screen.getByRole('button', { name: en.common.markAsPaid })).toBeDisabled();
     // The zero greys like the empty field; a real amount turns it back.
     expect(field.closest('.amount-hero')).toHaveClass('amount-hero--zero');
     await user.clear(field);
@@ -565,12 +574,12 @@ describe('settle up when the save fails (board SettleUpFailed)', () => {
     const failing = vi
       .spyOn(getDb(), 'transaction')
       .mockRejectedValueOnce(new Error('disk full') as never);
-    await user.click(screen.getByRole('button', { name: g.markPaid }));
+    await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     expect(await screen.findByRole('alert')).toHaveTextContent(g.saveFailed);
     expect(field).toHaveValue('12.50');
     failing.mockRestore();
     // Try again saves the same payment.
-    await user.click(screen.getByRole('button', { name: g.tryAgain }));
+    await user.click(screen.getByRole('button', { name: en.common.tryAgain }));
     await waitFor(async () => {
       const kinds = (await outboxEvents()).map((e) => e.type);
       expect(kinds).toContain('settlement.created');

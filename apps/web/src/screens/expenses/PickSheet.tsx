@@ -59,13 +59,12 @@ export function PickSheet({
       operator: pickText(pick, ids, ctx),
     };
   };
-  const s = t.search.panel;
   return (
     <FilterSheet
-      title={pick === 'in' ? s.category : s.paidBy}
+      title={pick === 'in' ? t.common.category : t.common.paidBy}
       options={options}
       initial={picked.ids}
-      searchLabel={pick === 'in' ? t.search.sheet.searchCategories : undefined}
+      searchLabel={pick === 'in' ? t.common.searchCategories : undefined}
       readback={readback}
       total={(ids) => countOf(withPicks(query, picked, pick, ids, ctx))}
       onApply={(ids) => {

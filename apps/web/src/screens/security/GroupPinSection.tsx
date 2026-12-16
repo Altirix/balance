@@ -76,7 +76,7 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
 
   return (
     <section aria-labelledby="group-pin-title" className="stack">
-      <h2 id="group-pin-title">{s.title}</h2>
+      <h2 id="group-pin-title">{t.common.groupPin}</h2>
       <p className="field__hint">{s.about}</p>
       <p>{state}</p>
       {done === null ? null : (
@@ -148,7 +148,7 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
           )}
           <div className="button-row">
             <button type="submit" className="button" disabled={busy}>
-              {busy ? s.saving : formLabel(mode)}
+              {busy ? t.common.saving : formLabel(mode)}
             </button>
             <button
               type="button"
@@ -156,7 +156,7 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
               onClick={() => open('view')}
               disabled={busy}
             >
-              {s.cancel}
+              {t.common.cancel}
             </button>
           </div>
         </form>

@@ -6,7 +6,6 @@ import { MAX_PIN_LENGTH, MIN_PIN_LENGTH } from '@balance/schema';
  */
 export const security = {
   pin: {
-    title: 'Group PIN',
     about:
       'A PIN is an extra check. A new device must enter it before it can open the group. ' +
       'The PIN does not encrypt your data. Anyone with the link and the PIN can open the group.',
@@ -20,8 +19,6 @@ export const security = {
     set: 'Set PIN',
     change: 'Change PIN',
     remove: 'Remove PIN',
-    cancel: 'Cancel',
-    saving: 'Saving',
     errorFormat: `Use ${MIN_PIN_LENGTH} to ${MAX_PIN_LENGTH} digits, with no letters or spaces.`,
     errorMatch: 'The two PINs are not the same.',
     errorIncorrect: 'That PIN is not right. Try again.',
@@ -38,7 +35,6 @@ export const security = {
     title: 'Enter the group PIN',
     body: 'This group has a PIN. Enter it to open the group on this device.',
     again: 'The group PIN changed. Enter the new PIN to keep syncing.',
-    label: 'Group PIN',
     submit: 'Open group',
     checking: 'Checking',
     noAccount: 'Only this device remembers that you entered the PIN.',
@@ -46,7 +42,6 @@ export const security = {
     bannerAction: 'Enter PIN',
   },
   link: {
-    title: 'Group link',
     rotateAbout:
       'Get a new link if the link reached someone who should not have it. The old link stops ' +
       'working at once on every device. Members must open the new link.',
@@ -56,19 +51,16 @@ export const security = {
     confirmBody:
       'The old link stops working at once, also for members. You must send them the new link.',
     confirm: 'Yes, get a new link',
-    cancel: 'Cancel',
     working: 'Making a new link',
     done: 'New link ready. The old link no longer works. Share this link with members only.',
     newLinkLabel: 'New group link',
     copy: 'Copy new group link',
-    copied: 'Link copied.',
     copyFailed: 'Could not copy. Select the link and copy it by hand.',
     errorUnreachable: 'No signal, or the server is busy. Try again.',
   },
   paste: {
     label: 'Paste the new link',
     hint: 'Your changes on this device stay and sync after you open the new link.',
-    submit: 'Use this link',
     errorInvalid: 'This is not a group link. Copy the whole link and try again.',
     errorOtherGroup: 'This link is for another group. Open it in the browser instead.',
   },
@@ -85,7 +77,6 @@ export const security = {
         ? '1 change on this device is not sent yet. It will be lost.'
         : `${n} changes on this device are not sent yet. They will be lost.`,
     confirm: 'Leave and remove data',
-    cancel: 'Cancel',
     errorFailed: 'Could not remove the data. Try again.',
   },
 } as const;

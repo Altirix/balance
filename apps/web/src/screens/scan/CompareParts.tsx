@@ -51,7 +51,7 @@ export function ReadingText({
   return (
     <span className="compare-reading">
       <Piece field="name" differs={differs('name')}>
-        {item.name.trim() === '' ? c.unnamed : item.name}
+        {item.name.trim() === '' ? t.common.unnamedLine : item.name}
       </Piece>
       <Piece field="price" differs={differs('price')}>
         {formatAmount(item.line_minor, currency)}
@@ -91,10 +91,10 @@ export function TotalsTable({
       <thead>
         <tr>
           <th scope="col">
-            <span className="sr-only">{t.scan.compare.review.totalsName}</span>
+            <span className="sr-only">{t.common.totalsAndTaxTable}</span>
           </th>
-          <th scope="col">{c.device}</th>
-          <th scope="col">{c.server}</th>
+          <th scope="col">{t.common.onDeviceOcr}</th>
+          <th scope="col">{t.common.externalLlm}</th>
         </tr>
       </thead>
       <tbody>

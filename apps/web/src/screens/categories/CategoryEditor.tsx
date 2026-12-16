@@ -117,7 +117,9 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
       <div className="cat-page__head cat-editor__head">
         <CategoryTile visual={visual} size="head" />
         <span className="cat-page__text">
-          <span className="cat-page__title">{name.trim() || (own === null ? e.newTitle : '')}</span>
+          <span className="cat-page__title">
+            {name.trim() || (own === null ? t.common.newCategory : '')}
+          </span>
           <span className="cat-page__meta">{headLine(editing, parentName, name.trim())}</span>
         </span>
       </div>
@@ -150,7 +152,7 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
 
       {failed ? (
         <p role="alert" className="notice notice--error cat-editor__failed">
-          {c.errorFailed}
+          {t.common.changeNotSaved}
         </p>
       ) : null}
       {own !== null && confirm ? (
@@ -169,7 +171,7 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
       {sheet === 'budget' ? (
         <BudgetSheet
           group={false}
-          name={name.trim() || e.newTitle}
+          name={name.trim() || t.common.newCategory}
           currency={budgets.currency}
           target={target}
           spent={own === null ? 0 : spentThisMonth(state, budgets, own.id)}
@@ -262,7 +264,7 @@ function NameField(props: {
   return (
     <>
       <label className="cat-editor__label" htmlFor="category-name">
-        {c.name}
+        {t.common.name}
       </label>
       <input
         id="category-name"
@@ -296,11 +298,11 @@ function EditorActions(props: { own: CategoryRecord | null; busy: boolean; onDel
           aria-label={e.deleteLabel(props.own.data.name)}
           onClick={props.onDelete}
         >
-          {e.delete}
+          {t.common.delete}
         </button>
       )}
       <button type="submit" className="budget-sheet__save" disabled={props.busy}>
-        {props.own === null ? e.create : e.save}
+        {props.own === null ? e.create : t.common.save}
       </button>
     </div>
   );
@@ -358,7 +360,7 @@ function InsideChips(props: {
           disabled={props.locked}
           onClick={props.onMore}
         >
-          {e.more}
+          {t.common.more}
         </button>
       </div>
       {props.locked ? (
@@ -400,7 +402,7 @@ function DeleteConfirm(props: {
       <p>{question}</p>
       <div className="cat-editor__actions">
         <button type="button" className="budget-sheet__remove" onClick={props.onKeep}>
-          {e.confirmNo}
+          {t.common.keepIt}
         </button>
         <button type="button" className="cat-editor__delete" onClick={() => void remove()}>
           {e.confirmYes}

@@ -243,7 +243,7 @@ export function ReviewView({
         titleId="scan-title"
         titleFocusable
         backTo="/group/add"
-        backLabel={r.back}
+        backLabel={t.common.back}
       />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
@@ -263,7 +263,7 @@ export function ReviewView({
         <div className="field">
           <CurrencyPicker
             id={IDS.currency}
-            label={t.expenses.form.currency}
+            label={t.common.currency}
             value={currency}
             onChange={changeCurrency}
           />
@@ -593,7 +593,7 @@ function ItemsSection({
   return (
     <section className="card scan-card" aria-labelledby="scan-items-title">
       <h2 id="scan-items-title" className="card__title">
-        {r.sectionItems}
+        {t.common.items}
       </h2>
       <p className="field__hint">{r.linesCurrency(currency)}</p>
       <DuplicateRuns state={state} ctx={reviewCtx} onChange={onChange} />
@@ -679,7 +679,7 @@ function ExtrasSection({ ctx, state, evaluation, members, onChange, set }: Extra
       </h2>
       <MoneyField
         id={IDS.tax}
-        label={r.tax}
+        label={t.common.tax}
         unit={currency}
         value={state.tax}
         onChange={(tax) => set({ tax })}
@@ -705,7 +705,7 @@ function ExtrasSection({ ctx, state, evaluation, members, onChange, set }: Extra
       />
       <MoneyField
         id={IDS.service}
-        label={r.service}
+        label={t.common.serviceCharge}
         unit={currency}
         value={state.service}
         onChange={(service) => set({ service })}
@@ -726,7 +726,7 @@ function ExtrasSection({ ctx, state, evaluation, members, onChange, set }: Extra
       ) : null}
       <MoneyField
         id={IDS.tip}
-        label={r.tip}
+        label={t.common.tip}
         unit={currency}
         value={state.tip}
         onChange={(tip) => set({ tip })}

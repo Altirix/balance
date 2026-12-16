@@ -113,10 +113,10 @@ describe('expenses list search', () => {
     const taxi = await screen.findByText(l.resultLine(1, '£12.50'));
     expect(taxi).toBeVisible();
     await userEvent.click(screen.getByRole('link', { name: /^Taxi home/ }));
-    await screen.findByRole('link', { name: en.expenses.common.back });
+    await screen.findByRole('link', { name: en.common.back });
     expect(router.state.location.pathname).toMatch(/^\/expenses\/./);
 
-    await userEvent.click(screen.getByRole('link', { name: en.expenses.common.back }));
+    await userEvent.click(screen.getByRole('link', { name: en.common.back }));
     await screen.findByRole('link', { name: /^Taxi home/ });
     expect(box()).toHaveValue('taxi');
     expect(rowCount()).toBe(1);

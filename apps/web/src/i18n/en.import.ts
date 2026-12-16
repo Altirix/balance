@@ -4,28 +4,21 @@
  * it in as a plain text child.
  */
 export const splitwise = {
-  title: 'Import from another app',
   intro:
     'Bring the history of a Splitwise or Settle Up group into this group. Everything is read on this device. Nothing is sent until you confirm.',
-  back: 'Back to settings',
   steps: {
     progress: (n: number, total: number) => `Step ${n} of ${total}`,
   },
   entry: {
-    title: 'Import from another app',
     about:
       'Add the expenses and payments of a Splitwise or Settle Up export (CSV file) to this group.',
-    open: 'Import from another app',
     unfinished: 'An import is not finished.',
     continue: 'Continue the import',
   },
   link: {
-    fromExport: 'Import from another app',
     fromExportAbout: 'Have a Splitwise or Settle Up export? Add it to this group.',
   },
-  landing: {
-    restore: 'Restore from a file',
-  },
+  landing: {},
   file: {
     title: 'Choose the file',
     how: 'In Splitwise, open the group on the web, choose "Export as spreadsheet", and save the CSV file. Only the English export is read. For Settle Up, use its CSV export.',
@@ -46,15 +39,12 @@ export const splitwise = {
     readFailed: 'Cannot read this file. Choose it again.',
     where: (line: number | null, column: number | null) =>
       line === null ? '' : column === null ? `Line ${line}.` : `Line ${line}, column ${column}.`,
-    another: 'Choose another file',
   },
   members: {
     title: 'Match the members',
     about:
       'Each person in the Splitwise file is one column. Say who it is in this group. Names that match a member are already chosen.',
     tableLabel: 'Members in the file',
-    colName: 'In the file',
-    colChoice: 'In this group',
     choiceLabel: (name: string) => `Match for ${name}`,
     optionNew: (name: string) => `New member: ${name}`,
     optionSkip: 'Leave out (all amounts are zero)',
@@ -86,8 +76,6 @@ export const splitwise = {
     countsTitle: 'What will be added',
     countsLabel: 'Counts',
     rows: 'Rows read',
-    expenses: 'Expenses',
-    settlements: 'Payments',
     skipped: 'Rows skipped',
     rowErrors: 'Rows with a problem',
     membersCreated: 'New members',
@@ -96,18 +84,13 @@ export const splitwise = {
     events: 'Entries in the log',
     dateRange: 'Dates',
     dateRangeValue: (from: string, to: string) => `${from} to ${to}`,
-    membersTitle: 'Members',
     membersLabel: 'Member choices',
-    colSource: 'In the file',
-    colAction: 'In this group',
     actionCreate: 'New member',
     actionMap: (name: string) => `Existing member: ${name}`,
     actionSkip: 'Left out',
-    balanceTitle: 'Balances',
     balanceAbout:
       'Each balance in the file is compared with the balance that the import will create. They must match.',
     balanceLabel: (currency: string) => `Balances in ${currency}`,
-    colMember: 'Member',
     colTotalRow: 'Total row in file',
     colRowsBalance: "Balance from the file's rows",
     colImported: 'After import',
@@ -140,8 +123,6 @@ export const splitwise = {
       RATES_VARY_BY_ROW:
         'Rows in one currency have different rates in the file. Each row keeps its own rate.',
     } as Readonly<Record<string, string>>,
-    skippedTitle: 'Rows left out',
-    skippedLabel: 'Rows left out',
     skippedReason: {
       ZERO_NET: 'Nobody owes anything for this row',
       ZERO_COST: 'The cost is zero',
@@ -180,7 +161,6 @@ export const splitwise = {
       'This file is too large for one import. Split it into smaller files and import them one after another.',
     noRoom: (used: number, adding: number, limit: number) =>
       `This import does not fit. The group already holds about ${used} entries, the import adds ${adding}, and a group holds at most ${limit}. Nothing was sent. Import a smaller file, or use a new group.`,
-    retry: 'Try again',
     discard: 'Cancel this import',
     resuming: 'An earlier import was not finished. Continuing it.',
   },
@@ -189,7 +169,6 @@ export const splitwise = {
     body: (expenses: number, payments: number, members: number) =>
       `Added ${expenses} ${expenses === 1 ? 'expense' : 'expenses'}, ${payments} ${payments === 1 ? 'payment' : 'payments'}, and ${members} new ${members === 1 ? 'member' : 'members'}.`,
     undoHint: 'To undo the whole import, open the activity log and tap "Undo import".',
-    openActivity: 'Open the activity log',
     openBalances: 'See the balances',
   },
   openBatch: {
@@ -203,33 +182,22 @@ export const splitwise = {
     confirmBody:
       'The entries of this import stay hidden and the import cannot be continued. Nothing in the group changes.',
     confirm: 'Close import',
-    keep: 'Keep it',
     closing: 'Closing',
     failed: 'Could not close the import. Try again.',
   },
-  controls: {
-    next: 'Next',
-    back: 'Back',
-  },
+  controls: {},
   undo: {
     actionLabel: (sentence: string) => `Undo import: ${sentence}`,
     dialogTitle: 'Undo this import?',
     dialogBody:
       'Everything that this import added is removed from the group. The members it added are archived, not deleted.',
     countsLabel: 'What will be removed',
-    colWhat: 'What',
     colCount: 'Count',
-    expenses: 'Expenses',
-    payments: 'Payments',
     members: 'Members archived',
     editedTitle: 'Changed after the import',
     editedBody: 'These were edited after the import. They are removed too.',
-    balancesTitle: 'Balances after undo',
-    balancesNone: 'Balances do not change.',
     historyNote: 'This adds a new entry to the log. History is never erased.',
-    confirm: 'Undo import',
     cancel: 'Keep the import',
-    saving: 'Saving',
     failed: 'Could not undo this import. Reload and try again.',
   },
 } as const;

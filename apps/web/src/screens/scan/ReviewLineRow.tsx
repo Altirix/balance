@@ -51,7 +51,7 @@ export interface ReviewLineRowProps {
 }
 
 function lineName(line: ReviewLine): string {
-  return line.name.trim() === '' ? r.unnamedLine : line.name.trim();
+  return line.name.trim() === '' ? t.common.unnamedLine : line.name.trim();
 }
 
 function lineLabel(line: ReviewLine, n: number): string {
@@ -101,7 +101,7 @@ export function ReviewLineRow(props: ReviewLineRowProps) {
         <div className="scan-line__price">
           <MoneyField
             id={`${base}-price`}
-            label={r.itemPrice}
+            label={t.common.price}
             hideLabel
             unit=""
             value={line.price}
@@ -207,14 +207,14 @@ function LineName({
   return (
     <div className="field scan-line__name">
       <label className="sr-only" htmlFor={`${base}-name`}>
-        {r.itemName}
+        {t.common.itemName}
       </label>
       <input
         id={`${base}-name`}
         className="input"
         value={line.name}
         title={line.name === '' ? undefined : line.name}
-        placeholder={r.itemName}
+        placeholder={t.common.itemName}
         maxLength={MAX_ITEM_LABEL_LENGTH}
         autoComplete="off"
         onChange={(e) => onChange((s) => editLine(s, line.key, { name: e.target.value }))}

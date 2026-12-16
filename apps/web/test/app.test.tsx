@@ -23,44 +23,44 @@ describe('app shell', () => {
     ).toBeVisible();
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: en.screens.landing.create })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: en.common.createGroup })).toHaveAttribute(
       'href',
       '/new',
     );
-    expect(screen.queryByRole('navigation', { name: en.nav.label })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: en.common.group })).not.toBeInTheDocument();
   });
 
   it('navigates from landing to create group', async () => {
     renderAt('/');
-    await userEvent.click(await screen.findByRole('link', { name: en.screens.landing.create }));
+    await userEvent.click(await screen.findByRole('link', { name: en.common.createGroup }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.createGroup.title }),
+      await screen.findByRole('heading', { level: 1, name: en.common.createGroup }),
     ).toBeVisible();
   });
 
   it('bottom nav has five links and they navigate', async () => {
     await seedGroup();
     renderAt('/group');
-    const nav = await screen.findByRole('navigation', { name: en.nav.label });
+    const nav = await screen.findByRole('navigation', { name: en.common.group });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual([
-      en.nav.balances,
-      en.nav.expenses,
-      en.nav.activity,
+      en.common.balances,
+      en.common.expenses,
+      en.common.activity,
       en.nav.summaries,
-      en.nav.more,
+      en.common.moreText,
     ]);
-    expect(within(nav).getByRole('link', { name: en.nav.balances })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: en.common.balances })).toHaveAttribute(
       'aria-current',
       'page',
     );
 
     const targets: [string, string][] = [
-      [en.nav.expenses, en.screens.expenses.title],
-      [en.nav.activity, en.screens.activity.title],
+      [en.common.expenses, en.common.expenses],
+      [en.common.activity, en.common.activity],
       [en.nav.summaries, en.screens.summaries.title],
-      [en.nav.more, en.screens.more.title],
-      [en.nav.balances, en.screens.groupHome.title],
+      [en.common.moreText, en.common.moreText],
+      [en.common.balances, en.common.balances],
     ];
     for (const [linkName, heading] of targets) {
       await userEvent.click(within(nav).getByRole('link', { name: linkName }));

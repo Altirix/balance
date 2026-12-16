@@ -50,7 +50,7 @@ function recurringLine(state: ProjectionState, today: string): string {
 /** The account row (D52), shown only when the server offers accounts. */
 const ACCOUNT_ROW: Row = {
   to: '/account',
-  label: t.account.moreLink,
+  label: t.common.yourAccount,
   sub: t.account.moreSub,
   Icon: KeyIcon,
 };
@@ -62,11 +62,11 @@ function sections(
   return [
     {
       id: 'group',
-      heading: m.groupHeading,
+      heading: t.common.group,
       rows: [
-        { to: '/more/members', label: m.members, Icon: UsersIcon },
-        { to: '/more/categories', label: t.categories.moreLink, Icon: TagIcon },
-        { to: '/more/presets', label: t.presets.title, Icon: BookmarkIcon },
+        { to: '/more/members', label: t.common.members, Icon: UsersIcon },
+        { to: '/more/categories', label: t.common.categories, Icon: TagIcon },
+        { to: '/more/presets', label: t.common.presets, Icon: BookmarkIcon },
         { to: '/more/recurring', label: t.recurring.title, sub: recurring, Icon: RepeatIcon },
       ],
     },
@@ -74,16 +74,26 @@ function sections(
       id: 'data',
       heading: m.dataHeading,
       rows: [
-        { to: '/more/export', label: m.exportImport, Icon: DownloadIcon },
-        { to: '/more/import', label: m.importOther, sub: m.importOtherSub, Icon: UploadIcon },
+        { to: '/more/export', label: t.common.exportAndImport, Icon: DownloadIcon },
+        {
+          to: '/more/import',
+          label: t.common.importFromAnotherApp,
+          sub: m.importOtherSub,
+          Icon: UploadIcon,
+        },
       ],
     },
     {
       id: 'settings',
-      heading: m.settingsHeading,
+      heading: t.common.settings,
       rows: [
         ...(accounts ? [ACCOUNT_ROW] : []),
-        { to: '/more/settings', label: m.settings, sub: m.settingsSub, Icon: ShieldIcon },
+        {
+          to: '/more/settings',
+          label: t.common.settingsAndPrivacy,
+          sub: m.settingsSub,
+          Icon: ShieldIcon,
+        },
       ],
     },
   ];
@@ -101,7 +111,7 @@ export function More() {
 
   return (
     <section aria-labelledby="screen-title" className="more">
-      <PageHeader title={m.title} />
+      <PageHeader title={t.common.moreText} />
       {ctx && today ? <GroupCard state={ctx.state} memberId={ctx.memberId} today={today} /> : null}
       {sections(recurring, accounts).map((section) => (
         <section key={section.id} className="more__section" aria-labelledby={`more-${section.id}`}>

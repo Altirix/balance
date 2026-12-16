@@ -25,7 +25,7 @@ export function Members() {
   const links = useMemberLinks(session.status === 'ready' ? session.group : null);
 
   if (ctx === null || session.status !== 'ready') {
-    return <LoadingScreen title={t.members.title} text={t.members.loading} />;
+    return <LoadingScreen title={t.common.members} text={t.members.loading} />;
   }
 
   const member = view.kind === 'list' ? undefined : ctx.state.members[view.id];

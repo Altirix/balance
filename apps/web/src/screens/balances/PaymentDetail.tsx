@@ -40,9 +40,9 @@ export function PaymentDetail({ payment, currency, today, scope }: PaymentDetail
   return (
     <section aria-labelledby="screen-title" className="balances payment-detail">
       <PageHeader
-        title={s.paymentTitle}
+        title={t.common.payment}
         backTo={back}
-        backLabel={state?.from === 'all' ? s.paymentsBack : s.settle.back}
+        backLabel={state?.from === 'all' ? s.paymentsBack : t.common.backToBalances}
       />
       {payment === undefined ? (
         <p className="notice">{s.paymentMissing}</p>
@@ -143,7 +143,7 @@ function PaymentBody({ payment, baseCurrency, today, scope, back }: PaymentBodyP
             aria-label={s.editLabel(line)}
             onClick={startEdit}
           >
-            {s.edit}
+            {t.common.edit}
           </button>
           <button
             type="button"
@@ -154,7 +154,7 @@ function PaymentBody({ payment, baseCurrency, today, scope, back }: PaymentBodyP
               setMode('delete');
             }}
           >
-            {s.delete}
+            {t.common.delete}
           </button>
         </div>
       ) : null}
@@ -169,7 +169,7 @@ function PaymentBody({ payment, baseCurrency, today, scope, back }: PaymentBodyP
         >
           <AmountField
             id={`payment-amount-${record.id}`}
-            label={s.editAmount}
+            label={t.common.amount}
             value={text}
             currency={currency}
             onChange={(value) => {
@@ -181,14 +181,14 @@ function PaymentBody({ payment, baseCurrency, today, scope, back }: PaymentBodyP
           />
           <div className="button-row">
             <button type="submit" className="button" disabled={busy}>
-              {s.save}
+              {t.common.save}
             </button>
             <button
               type="button"
               className="button button--secondary"
               onClick={() => setMode('view')}
             >
-              {s.cancel}
+              {t.common.cancel}
             </button>
           </div>
         </form>
@@ -203,7 +203,7 @@ function PaymentBody({ payment, baseCurrency, today, scope, back }: PaymentBodyP
               className="button button--secondary"
               onClick={() => setMode('view')}
             >
-              {s.deleteKeep}
+              {t.common.keepIt}
             </button>
             <button
               type="button"
@@ -218,7 +218,7 @@ function PaymentBody({ payment, baseCurrency, today, scope, back }: PaymentBodyP
       ) : null}
       {failed ? (
         <p role="alert" className="field__error">
-          {s.saveFailed}
+          {t.common.changeNotSaved}
         </p>
       ) : null}
     </div>

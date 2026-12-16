@@ -293,7 +293,7 @@ function FilterRow({ count, onBack, onAdd, onSheet }: FilterRowProps) {
         aria-haspopup="dialog"
         onClick={() => onSheet('in')}
       >
-        {s.category}
+        {t.common.category}
         <ChevronDownIcon className="icon" />
       </button>
       <button
@@ -302,7 +302,7 @@ function FilterRow({ count, onBack, onAdd, onSheet }: FilterRowProps) {
         aria-haspopup="dialog"
         onClick={() => onSheet('paid')}
       >
-        {s.paidBy}
+        {t.common.paidBy}
         <ChevronDownIcon className="icon" />
       </button>
       <button
@@ -311,7 +311,7 @@ function FilterRow({ count, onBack, onAdd, onSheet }: FilterRowProps) {
         aria-haspopup="dialog"
         onClick={() => onSheet('date')}
       >
-        {s.date}
+        {t.common.date}
         <ChevronDownIcon className="icon" />
       </button>
       {s.tokens.map((token) => (

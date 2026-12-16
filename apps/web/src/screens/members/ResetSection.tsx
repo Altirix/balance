@@ -43,7 +43,7 @@ function StartReset({ busy, act }: Pick<ResetSectionProps, 'busy' | 'act'>) {
               className="button button--secondary"
               onClick={() => setAsking(false)}
             >
-              {t.account.remove.no}
+              {t.common.keepIt}
             </button>
             <button
               type="button"

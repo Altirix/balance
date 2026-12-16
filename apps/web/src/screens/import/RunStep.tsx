@@ -70,7 +70,7 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
           <div className="button-row">
             {view.outcome === 'stalled' ? (
               <button type="button" className="button" onClick={onRetry}>
-                {s.retry}
+                {t.common.tryAgain}
               </button>
             ) : (
               <button type="button" className="button button--danger" onClick={onDiscard}>
@@ -78,7 +78,7 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
               </button>
             )}
             <Link className="button button--secondary" to={SETTINGS_PATH}>
-              {t.splitwise.back}
+              {t.common.backToSettings}
             </Link>
           </div>
         </>

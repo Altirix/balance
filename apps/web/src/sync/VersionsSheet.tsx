@@ -24,7 +24,7 @@ export function VersionsSheet(props: {
   const uid = useId();
   const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, false);
   const { c } = props;
-  const shownBy = c.kind === 'won' ? s.you : (c.author ?? s.someone);
+  const shownBy = c.kind === 'won' ? t.common.you : (c.author ?? t.common.someone);
   return createPortal(
     <div
       className="cat-sheet-backdrop"
@@ -44,13 +44,13 @@ export function VersionsSheet(props: {
         <span className="cat-sheet__grab" aria-hidden="true" />
         <div className="cat-sheet__head">
           <h2 id={`${uid}-title`} className="cat-sheet__title">
-            {s.sheetTitle}
+            {t.common.bothVersions}
           </h2>
           <button
             ref={keepRef}
             type="button"
             className="icon-button"
-            aria-label={s.close}
+            aria-label={t.common.close}
             onClick={props.onClose}
           >
             <CloseIcon className="icon" />
@@ -63,7 +63,7 @@ export function VersionsSheet(props: {
           <caption className="sr-only">{s.versionsCaption(props.title)}</caption>
           <thead>
             <tr>
-              <th scope="col">{s.colField}</th>
+              <th scope="col">{t.common.what}</th>
               <th scope="col">{s.colNowBy(shownBy)}</th>
               <th scope="col">{c.kind === 'won' ? s.colOther : s.colYours}</th>
             </tr>

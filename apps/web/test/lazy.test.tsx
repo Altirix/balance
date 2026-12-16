@@ -47,7 +47,7 @@ describe('lazyScreen', () => {
         gate.resolve({ default: Hello });
       });
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
-      expect(screen.queryByText(en.lazy.loading)).not.toBeInTheDocument();
+      expect(screen.queryByText(en.common.loading)).not.toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Loaded screen' })).toBeVisible();
     });
 
@@ -58,7 +58,7 @@ describe('lazyScreen', () => {
       await act(async () => {
         vi.advanceTimersByTime(LOADING_DELAY_MS);
       });
-      expect(screen.getByRole('status')).toHaveTextContent(en.lazy.loading);
+      expect(screen.getByRole('status')).toHaveTextContent(en.common.loading);
     });
   });
 
@@ -75,7 +75,7 @@ describe('lazyScreen', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(en.lazy.failed);
     expect(en.lazy.failed).not.toContain('—');
-    await userEvent.click(screen.getByRole('button', { name: en.lazy.retry }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
     expect(await screen.findByRole('heading', { name: 'Loaded screen' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(calls).toBe(2);
@@ -85,7 +85,7 @@ describe('lazyScreen', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const Screen = lazyScreen(() => Promise.reject(new Error('offline')));
     render(<Screen />);
-    await userEvent.click(await screen.findByRole('button', { name: en.lazy.retry }));
+    await userEvent.click(await screen.findByRole('button', { name: en.common.tryAgain }));
     expect(await screen.findByRole('alert')).toHaveTextContent(en.lazy.failed);
   });
 

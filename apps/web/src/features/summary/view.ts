@@ -125,7 +125,7 @@ export function groupBudgetRow(
   const budget = budgetOf(line, result.currency, scope);
   return {
     id: 'group',
-    name: t.summary.wholeGroup,
+    name: t.common.wholeGroup,
     amount: t.summary.budget.of(
       (whole ? formatWhole : formatAmount)(Math.max(0, result.total), result.currency),
       budget.of,

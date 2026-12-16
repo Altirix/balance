@@ -67,10 +67,10 @@ export function ArchiveStep({ ctx, member, onBack, onSaved }: ArchiveStepProps) 
           disabled={busy}
           onClick={() => void save()}
         >
-          {busy ? a.saving : a.confirm}
+          {busy ? t.common.saving : t.common.archiveMember}
         </button>
         <button type="button" className="button button--secondary" disabled={busy} onClick={onBack}>
-          {a.cancel}
+          {t.common.goBack}
         </button>
       </div>
     </section>

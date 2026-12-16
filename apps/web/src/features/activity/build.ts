@@ -205,7 +205,7 @@ function describe(
   const entityType = entityTypeOf(e);
   const labelOf = (): string =>
     (entityType !== null && after !== undefined ? entityLabel(entityType, after, ctx) : '') ||
-    a.unknownEntity;
+    t.common.anItem;
   const who = authorName;
   const diff = (): string[] =>
     entityType !== null && after !== undefined
@@ -296,7 +296,7 @@ function describe(
     case 'attachment.removed': {
       const data = (after as { data?: { owner_type: string; owner_id: string } } | undefined)?.data;
       const owner =
-        data === undefined ? a.unknownEntity : ownerTitle(ctx, data.owner_type, data.owner_id);
+        data === undefined ? t.common.anItem : ownerTitle(ctx, data.owner_type, data.owner_id);
       return out(s.attachmentRemoved(who, owner), [], owner);
     }
     case 'import.committed':
@@ -319,16 +319,16 @@ function removed(type: EntityType | null, after: EntityRecord | undefined, ctx: 
 }
 
 function ownerTitle(ctx: LineContext, ownerType: string, ownerId: string): string {
-  if (ownerType === 'expense') return ctx.state.expenses[ownerId]?.data.title ?? a.unknownEntity;
+  if (ownerType === 'expense') return ctx.state.expenses[ownerId]?.data.title ?? t.common.anItem;
   if (ownerType === 'settlement') return a.facts.paymentCount(1);
-  return a.unknownEntity;
+  return t.common.anItem;
 }
 
 function authorOf(e: LooseEvent, ctx: LineContext): string {
-  if (e.author_kind === 'system') return a.system;
+  if (e.author_kind === 'system') return t.common.balance;
   if (e.author_member_id !== null && e.author_member_id === ctx.meId) return a.you;
   const member = e.author_member_id === null ? undefined : ctx.state.members[e.author_member_id];
-  return member?.data.name ?? a.someone;
+  return member?.data.name ?? t.common.someone;
 }
 
 /** Who made the next change of the item, when this change is not its newest. */
@@ -737,7 +737,7 @@ function sessionEntry(
   const named = (ids: readonly string[]) =>
     ids.map((id) => isolateRtl(labels.get(id) ?? '?')).join(', ');
   const lines = changes.flatMap((c) => {
-    const name = ctx.state.members[c.member_id]?.data.name ?? a.someone;
+    const name = ctx.state.members[c.member_id]?.data.name ?? t.common.someone;
     return [
       c.added.length > 0 ? a.facts.itemsChose(name, named(c.added)) : null,
       c.removed.length > 0 ? a.facts.itemsRemoved(name, named(c.removed)) : null,

@@ -55,9 +55,9 @@ afterEach(() => {
 });
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText(s.groupName), 'Flat 12');
+  await user.type(await screen.findByLabelText(en.common.groupName), 'Flat 12');
   await user.selectOptions(screen.getByLabelText(s.baseCurrency), 'EUR');
-  await user.type(screen.getByLabelText(s.yourName), 'Ana');
+  await user.type(screen.getByLabelText(en.common.yourName), 'Ana');
   await user.type(screen.getByLabelText(s.otherMemberLabel(1)), 'Ben{Enter}');
   await user.type(screen.getByLabelText(s.otherMemberLabel(2)), 'Chloe');
 }
@@ -68,8 +68,8 @@ describe('create group', () => {
     const user = userEvent.setup();
     const router = renderAt('/new');
     await fillForm(user);
-    expect(screen.getByLabelText(s.timeZone)).toHaveValue(deviceTimeZone());
-    await user.click(screen.getByRole('button', { name: s.submit }));
+    expect(screen.getByLabelText(en.common.timeZone)).toHaveValue(deviceTimeZone());
+    await user.click(screen.getByRole('button', { name: en.common.createGroup }));
 
     expect(await screen.findByRole('heading', { name: s.shareTitle })).toBeVisible();
 
@@ -139,22 +139,22 @@ describe('create group', () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
     const router = renderAt('/new');
-    await user.type(await screen.findByLabelText(s.groupName), 'Trip');
-    await user.type(screen.getByLabelText(s.yourName), 'Ana');
-    await user.click(screen.getByRole('button', { name: s.submit }));
+    await user.type(await screen.findByLabelText(en.common.groupName), 'Trip');
+    await user.type(screen.getByLabelText(en.common.yourName), 'Ana');
+    await user.click(screen.getByRole('button', { name: en.common.createGroup }));
     await screen.findByRole('heading', { name: s.shareTitle });
 
     const link = screen.getByRole('button', { name: s.shareCopy }).textContent ?? '';
     await user.click(screen.getByRole('button', { name: s.shareCopy }));
     expect(writeText).toHaveBeenCalledWith(link);
-    expect(await screen.findByText(s.shareCopied)).toBeVisible();
+    expect(await screen.findByText(en.common.linkCopied)).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: s.shareNative }));
+    await user.click(screen.getByRole('button', { name: en.common.shareLink }));
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: link }));
 
     await user.click(screen.getByRole('button', { name: s.shareContinue }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.groupHome.title }),
+      await screen.findByRole('heading', { level: 1, name: en.common.balances }),
     ).toBeVisible();
     expect(router.state.location.pathname).toBe('/group');
     Reflect.deleteProperty(navigator, 'share');
@@ -164,18 +164,21 @@ describe('create group', () => {
     mockCreate();
     const user = userEvent.setup();
     renderAt('/new');
-    await user.type(await screen.findByLabelText(s.groupName), 'Trip');
-    await user.type(screen.getByLabelText(s.yourName), 'Ana');
-    await user.click(screen.getByRole('button', { name: s.submit }));
+    await user.type(await screen.findByLabelText(en.common.groupName), 'Trip');
+    await user.type(screen.getByLabelText(en.common.yourName), 'Ana');
+    await user.click(screen.getByRole('button', { name: en.common.createGroup }));
     await screen.findByRole('heading', { name: s.shareTitle });
-    expect(screen.queryByRole('button', { name: s.shareNative })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: en.common.shareLink })).not.toBeInTheDocument();
   });
 
   it('lists common currencies first and defaults the time zone to the device zone', async () => {
     renderAt('/new');
     const select = await screen.findByLabelText(s.baseCurrency);
     const groups = within(select).getAllByRole('group');
-    expect(groups.map((g) => g.getAttribute('label'))).toEqual([s.currencyCommon, s.currencyAll]);
+    expect(groups.map((g) => g.getAttribute('label'))).toEqual([
+      en.common.commonCurrencies,
+      en.common.allCurrencies,
+    ]);
     expect(within(groups[0]!).getAllByRole('option')[0]).toHaveValue('GBP');
     expect(within(groups[1]!).queryByRole('option', { name: /^GBP/ })).not.toBeInTheDocument();
   });
@@ -184,10 +187,10 @@ describe('create group', () => {
     const fetchMock = mockCreate();
     const user = userEvent.setup();
     renderAt('/new');
-    await user.click(await screen.findByRole('button', { name: s.submit }));
+    await user.click(await screen.findByRole('button', { name: en.common.createGroup }));
     expect(screen.getByText(s.errorName)).toBeVisible();
     expect(screen.getByText(s.errorYourName)).toBeVisible();
-    expect(screen.getByLabelText(s.groupName)).toBeInvalid();
+    expect(screen.getByLabelText(en.common.groupName)).toBeInvalid();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -196,14 +199,14 @@ describe('create group', () => {
     const failing = vi.fn(() => Promise.reject(new TypeError('offline')));
     vi.stubGlobal('fetch', failing);
     renderAt('/new');
-    await user.type(await screen.findByLabelText(s.groupName), 'Trip');
-    await user.type(screen.getByLabelText(s.yourName), 'Ana');
-    await user.click(screen.getByRole('button', { name: s.submit }));
+    await user.type(await screen.findByLabelText(en.common.groupName), 'Trip');
+    await user.type(screen.getByLabelText(en.common.yourName), 'Ana');
+    await user.click(screen.getByRole('button', { name: en.common.createGroup }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.errorFailed);
     expect(await getDb().groups.count()).toBe(0);
 
     const ok = mockCreate();
-    await user.click(screen.getByRole('button', { name: s.submit }));
+    await user.click(screen.getByRole('button', { name: en.common.createGroup }));
     await screen.findByRole('heading', { name: s.shareTitle });
 
     const first = failing.mock.calls[0] as unknown as [string, RequestInit];
@@ -218,9 +221,9 @@ describe('create group', () => {
     mockCreate(500);
     const user = userEvent.setup();
     renderAt('/new');
-    await user.type(await screen.findByLabelText(s.groupName), 'Trip');
-    await user.type(screen.getByLabelText(s.yourName), 'Ana');
-    await user.click(screen.getByRole('button', { name: s.submit }));
+    await user.type(await screen.findByLabelText(en.common.groupName), 'Trip');
+    await user.type(screen.getByLabelText(en.common.yourName), 'Ana');
+    await user.click(screen.getByRole('button', { name: en.common.createGroup }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.errorFailed);
     expect(screen.getByRole('alert')).not.toHaveTextContent('500');
   });

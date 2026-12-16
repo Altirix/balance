@@ -48,7 +48,7 @@ function Notice() {
       <p>{demo ? t.demo.reset.body : s.body}</p>
       <p>
         <button type="button" className="button" onClick={() => void done()}>
-          {s.home}
+          {t.common.ok}
         </button>
       </p>
     </section>

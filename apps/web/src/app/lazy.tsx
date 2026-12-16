@@ -28,7 +28,7 @@ function LoadingFallback() {
     <div role="status" className="lazy-status">
       {visible ? (
         <>
-          <span className="sr-only">{t.lazy.loading}</span>
+          <span className="sr-only">{t.common.loading}</span>
           <div className="skeleton" aria-hidden="true">
             <div className="skeleton__row skeleton__row--title" />
             <div className="skeleton__row skeleton__row--card" />
@@ -75,7 +75,7 @@ class LazyBoundary extends Component<BoundaryProps, BoundaryState> {
       <div role="alert" className="lazy-error">
         <p>{t.lazy.failed}</p>
         <button type="button" className="button" onClick={this.retry}>
-          {t.lazy.retry}
+          {t.common.tryAgain}
         </button>
       </div>
     );

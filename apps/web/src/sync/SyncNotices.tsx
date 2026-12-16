@@ -73,8 +73,8 @@ interface ConflictNoticeProps {
 /** "Tiago changed Lunch after you", or "Ana also changed Lunch". */
 function conflictTitle(c: ConflictItem, named: string): string {
   return c.kind === 'won'
-    ? s.wonTitle(c.otherAuthor ?? s.someone, named)
-    : s.lostTitle(c.author ?? s.someone, named);
+    ? s.wonTitle(c.otherAuthor ?? t.common.someone, named)
+    : s.lostTitle(c.author ?? t.common.someone, named);
 }
 
 /** On the expense's own page it is "this" (board ExpenseDetailConflict); elsewhere its name. */
@@ -113,7 +113,7 @@ function ConflictNotice({ c, memberId, onRestore, onDismiss }: ConflictNoticePro
           aria-label={s.okLabel(title)}
           onClick={() => onDismiss(c)}
         >
-          {s.ok}
+          {t.common.ok}
         </button>
       </div>
       {open ? (
@@ -146,7 +146,9 @@ function HiddenNotice({ c, memberId, onRestore, onDismiss }: ConflictNoticeProps
   const title = titleText(c);
   return (
     <li className="conflict-notice">
-      <p className="conflict-notice__body">{s.editedDeleted(c.otherAuthor ?? s.someone, title)}</p>
+      <p className="conflict-notice__body">
+        {s.editedDeleted(c.otherAuthor ?? t.common.someone, title)}
+      </p>
       <div className="conflict-notice__actions">
         {memberId === undefined ? null : (
           <button
@@ -164,7 +166,7 @@ function HiddenNotice({ c, memberId, onRestore, onDismiss }: ConflictNoticeProps
           aria-label={s.okLabel(title)}
           onClick={() => onDismiss(c)}
         >
-          {s.ok}
+          {t.common.ok}
         </button>
       </div>
     </li>
@@ -250,7 +252,7 @@ function EngineNotices({ flags, groupId }: { flags: EngineFlags; groupId: string
           <p role="alert">{s.accountRequired}</p>
           <div className="notice__actions">
             <Link className="button button--secondary" to="/account">
-              {s.accountRequiredAction}
+              {t.common.signIn}
             </Link>
           </div>
         </NoticeBox>
@@ -267,7 +269,7 @@ function EngineNotices({ flags, groupId }: { flags: EngineFlags; groupId: string
               className="button button--secondary"
               onClick={() => void engineHandle?.dismissClockNotice()}
             >
-              {s.ok}
+              {t.common.ok}
             </button>
           </div>
         </NoticeBox>
@@ -286,7 +288,7 @@ function RateNotice({ count, groupId }: { count: number; groupId: string }) {
           className="button button--secondary"
           onClick={() => void dismissRateNotice(getDb(), groupId)}
         >
-          {t.rates.ok}
+          {t.common.ok}
         </button>
       </div>
     </NoticeBox>
@@ -324,7 +326,7 @@ function ConflictsNotice({
             <p>{s.moreConflicts(more)}</p>
             <div className="notice__actions">
               <Link className="button button--secondary" to="/activity">
-                {s.openActivity}
+                {t.common.openTheActivityLog}
               </Link>
               <button
                 type="button"

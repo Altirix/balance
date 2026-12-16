@@ -57,21 +57,24 @@ function renderEditor(n: number, overrides: Partial<SplitDraft> = {}, total: num
 describe('split editor with many members', () => {
   it('offers a filter and Everyone / No one above 10 members, not below', async () => {
     renderEditor(10);
-    expect(screen.queryByRole('searchbox', { name: s.filterLabel })).toBeNull();
+    expect(screen.queryByRole('searchbox', { name: en.common.findAMember })).toBeNull();
     expect(screen.queryByRole('button', { name: s.everyone })).toBeNull();
   });
 
   it('filters rows by name and keeps hidden members ticked', async () => {
     renderEditor(30);
     expect(screen.getAllByRole('checkbox')).toHaveLength(30);
-    await userEvent.type(screen.getByRole('searchbox', { name: s.filterLabel }), 'member 2');
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: en.common.findAMember }),
+      'member 2',
+    );
     // Member 20 to 29.
     expect(screen.getAllByRole('checkbox')).toHaveLength(10);
     expect(screen.getByText(s.selectedCount(30, 30))).toBeVisible();
-    await userEvent.clear(screen.getByRole('searchbox', { name: s.filterLabel }));
-    await userEvent.type(screen.getByRole('searchbox', { name: s.filterLabel }), 'zzz');
+    await userEvent.clear(screen.getByRole('searchbox', { name: en.common.findAMember }));
+    await userEvent.type(screen.getByRole('searchbox', { name: en.common.findAMember }), 'zzz');
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-    expect(screen.getByText(s.noMatch)).toBeVisible();
+    expect(screen.getByText(en.common.noMatch)).toBeVisible();
   });
 
   it('Everyone and No one change the whole list, and Apply follows', async () => {
@@ -92,7 +95,7 @@ describe('split editor with many members', () => {
 
   it('keeps the status and Apply in one bar that is not inside the member list', () => {
     renderEditor(30);
-    const bar = screen.getByRole('status', { name: s.totalCheck }).parentElement;
+    const bar = screen.getByRole('status', { name: en.common.totalCheck }).parentElement;
     expect(bar).toHaveClass('split-bar');
     expect(within(bar as HTMLElement).getByRole('button', { name: s.apply })).toBeVisible();
   });
@@ -131,12 +134,14 @@ describe('several payers with many members', () => {
     const p = e.form.payers;
     // One payer so far: no amount field, and the empty field offers the 11 others.
     expect(screen.queryAllByLabelText(/amount paid/)).toHaveLength(0);
-    const empty = screen.getByLabelText(p.addPayer);
+    const empty = screen.getByLabelText(en.common.addAPayer);
     expect(within(empty).getAllByRole('option')).toHaveLength(12);
     await userEvent.selectOptions(empty, 'Member 05');
     expect(screen.getAllByLabelText(/amount paid/)).toHaveLength(2);
     expect(screen.getByLabelText(p.amountLabel('Member 05'))).toHaveValue('30.00');
-    expect(within(screen.getByLabelText(p.addPayer)).getAllByRole('option')).toHaveLength(11);
+    expect(within(screen.getByLabelText(en.common.addAPayer)).getAllByRole('option')).toHaveLength(
+      11,
+    );
     await userEvent.click(screen.getByRole('button', { name: p.remove('Member 05') }));
     expect(screen.queryByLabelText(p.amountLabel('Member 05'))).toBeNull();
     expect(screen.queryAllByLabelText(/amount paid/)).toHaveLength(0);
@@ -172,8 +177,7 @@ describe('preset picker', () => {
         canSave={false}
       />,
     );
-    const p = en.presets.picker;
-    const names = within(screen.getByRole('group', { name: p.group }))
+    const names = within(screen.getByRole('group', { name: en.common.presets }))
       .getAllByRole('button')
       .map((b) => b.getAttribute('aria-label'));
     expect(names).toEqual(Array.from({ length: 10 }, (_, i) => `Preset ${i + 1}`));

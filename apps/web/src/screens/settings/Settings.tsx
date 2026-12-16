@@ -20,7 +20,7 @@ export function Settings() {
   const r = t.demo.refused;
   return (
     <section aria-labelledby="screen-title" className="stack">
-      <PageHeader title={t.screens.settings.title} backTo="/more" />
+      <PageHeader title={t.common.settingsAndPrivacy} backTo="/more" />
       <ThisDevice />
       {groupId === null ? null : (
         <>

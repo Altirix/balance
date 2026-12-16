@@ -13,7 +13,7 @@ export function GroupCurrency({ groupId }: { groupId: string }) {
   const s = t.currency.group;
   return (
     <section aria-labelledby="group-currency-title" className="stack">
-      <h2 id="group-currency-title">{s.title}</h2>
+      <h2 id="group-currency-title">{t.common.groupCurrency}</h2>
       <p>{s.body(currencyName(code), code)}</p>
     </section>
   );

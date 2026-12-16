@@ -43,7 +43,7 @@ export function Expenses() {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.screens.expenses.title} />
+        <PageHeader title={t.common.expenses} />
       </section>
     );
   }
@@ -134,10 +134,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   };
   return (
     <section aria-labelledby="screen-title">
-      <PageHeader
-        title={t.screens.expenses.title}
-        action={rows.length === 0 ? undefined : <AddLink />}
-      />
+      <PageHeader title={t.common.expenses} action={rows.length === 0 ? undefined : <AddLink />} />
 
       {rows.length === 0 ? (
         <div className="empty-state">
@@ -194,7 +191,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
 /** The round + in the header pill (board Expenses). */
 function AddLink() {
   return (
-    <ChildLink className="screen-bar__add" to="/group/add" aria-label={t.expenses.list.add}>
+    <ChildLink className="screen-bar__add" to="/group/add" aria-label={t.common.addExpense}>
       <PlusIcon className="icon" />
     </ChildLink>
   );

@@ -39,16 +39,12 @@ export const summary = {
   topCategories: 'Show the top 5',
   paid: (amount: string) => `paid ${amount}`,
   shareNote: 'Share = what each person used.',
-  customFrom: 'From',
-  customTo: 'To',
   customBackwards: 'The start date must be before the end date.',
   expenseCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
   emptyTitle: 'No spending in this range.',
   emptyThisYear: 'See this year',
   emptyAll: 'Show all time',
   byCategory: 'By category',
-  /** The group budget's row at the top of By category (gap 83). */
-  wholeGroup: 'Whole group',
   /** Under By month (gap 86). */
   monthHint: 'Tap a month to see its days.',
   /** Shows the months before the recent six (gap 94). */
@@ -80,8 +76,6 @@ export const summary = {
   /** An opened week's days (board SummaryWeekOpened). */
   dayHint: 'Tap a day to see its expenses.',
   openDay: (day: string, amount: string) => `${day}, ${amount}. Show its expenses`,
-  /** An opened day (board SummaryDayOpened). */
-  expensesCard: 'Expenses',
   seeInExpenses: 'See in Expenses',
   weekCell: (first: string, amount: string) => `Week of ${first}, ${amount}`,
   heatLess: 'less',
@@ -90,7 +84,5 @@ export const summary = {
   heatCapped: (weeks: number) => `Showing the last ${weeks} weeks with spending.`,
   byMember: 'By member',
   memberTable: 'Share and payments by member',
-  columnMember: 'Member',
-  columnShareOwed: 'Share',
   columnPaid: 'Paid',
 } as const;

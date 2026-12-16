@@ -68,7 +68,7 @@ export function LeaveGroupSection({ groupId }: { groupId: string }) {
               disabled={busy}
               onClick={() => setUnsynced(null)}
             >
-              {s.cancel}
+              {t.common.cancel}
             </button>
           </div>
           {error === null ? null : (

@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 /** "since 2 Jun", "since 2024" for another year, or "today" for a group started today. */
 function sinceText(since: string, today: string): string {
   const s = t.balances;
-  if (since === today) return s.metaToday;
+  if (since === today) return t.common.todayText;
   if (since.slice(0, 4) !== today.slice(0, 4)) return s.metaSince(since.slice(0, 4));
   return s.metaSince(formatShortDate(since, today));
 }

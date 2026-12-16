@@ -144,7 +144,7 @@ function MemberPicker({ group, changing, current }: PickerProps) {
               {s.filterNone(query.trim())}
             </p>
           ) : null}
-          <ul className="who__list" aria-label={s.listLabel}>
+          <ul className="who__list" aria-label={t.common.members}>
             {shown.map((m) => (
               <li key={m.id}>
                 <MemberRow
@@ -203,7 +203,7 @@ function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
         <ScreenBar>
           <Link className="screen-bar__text-back" to={SETTINGS_PATH} replace>
             <ChevronLeftIcon className="screen-bar__text-back-icon" />
-            {s.backToSettings}
+            {t.common.settings}
           </Link>
         </ScreenBar>
       ) : null}
@@ -211,7 +211,7 @@ function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
         <p className="who__eyebrow">{changing ? s.changeEyebrow : s.opened(groupName)}</p>
         <h1 id="screen-title" className="who__title">
           {s.titleStart}
-          <em>{s.titleEm}</em>
+          <em>{t.common.you}</em>
           {s.titleEnd}
         </h1>
         <p className="who__hint">
@@ -250,7 +250,7 @@ function MemberRow({ member, since, current, locked, disabled, onChoose }: Membe
         <span className="who-row__sub">{locked ? s.lockedHint : s.memberSince(since)}</span>
       </span>
       {current ? (
-        <span className="who-row__tag">{s.thisDevice}</span>
+        <span className="who-row__tag">{t.common.thisDevice}</span>
       ) : (
         <ChevronRightIcon className="who-row__chevron" />
       )}
@@ -330,7 +330,7 @@ function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
         <span className="add-me__title">{s.addTitle}</span>
       </div>
       <label className="add-me__label" htmlFor="add-me-name">
-        {s.nameLabel}
+        {t.common.yourName}
       </label>
       <input
         id="add-me-name"
@@ -362,7 +362,7 @@ function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
           className="button button--secondary add-me__cancel"
           onClick={onCancel}
         >
-          {s.cancel}
+          {t.common.cancel}
         </button>
         <button
           type="submit"

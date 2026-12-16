@@ -7,10 +7,10 @@ export function NotFound() {
   const c = t.expenses.common;
   return (
     <section aria-labelledby="screen-title">
-      <PageHeader title={c.notFoundTitle} backTo="/expenses" />
+      <PageHeader title={t.common.expenseNotFound} backTo="/expenses" />
       <p>{c.notFoundBody}</p>
       <Link className="button" to="/expenses">
-        {c.toList}
+        {t.common.backToExpenses}
       </Link>
     </section>
   );

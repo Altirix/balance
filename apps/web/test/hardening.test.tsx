@@ -71,9 +71,11 @@ describe('create group name errors', () => {
     const s = en.screens.createGroup;
     const router = createMemoryRouter(routes, { initialEntries: ['/new'] });
     render(<App router={router} />);
-    fireEvent.change(await screen.findByLabelText(s.groupName), { target: { value: 'Flat‮12' } });
-    fireEvent.change(screen.getByLabelText(s.yourName), { target: { value: 'An\u0000a' } });
-    await userEvent.click(screen.getByRole('button', { name: s.submit }));
+    fireEvent.change(await screen.findByLabelText(en.common.groupName), {
+      target: { value: 'Flat‮12' },
+    });
+    fireEvent.change(screen.getByLabelText(en.common.yourName), { target: { value: 'An\u0000a' } });
+    await userEvent.click(screen.getByRole('button', { name: en.common.createGroup }));
     expect(screen.getByText(s.errorNameChars)).toBeVisible();
     expect(screen.getByText(s.errorYourNameChars)).toBeVisible();
   });

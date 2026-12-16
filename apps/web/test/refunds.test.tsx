@@ -70,7 +70,7 @@ describe('Refund action and step', () => {
     const dinner = await seedDinner(g);
     const router = renderAt(`/expenses/${dinner.entity_id}`);
     const actions = await screen.findByRole('group', { name: e.detail.actions });
-    await userEvent.click(within(actions).getByRole('link', { name: r.action }));
+    await userEvent.click(within(actions).getByRole('link', { name: en.common.refund }));
 
     const amount = await screen.findByLabelText(r.step.amount);
     expect(amount).toHaveValue('60.00');
@@ -81,7 +81,7 @@ describe('Refund action and step', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['Ana £40.00', 'Ben £20.00']);
-    await userEvent.type(screen.getByLabelText(r.step.note), 'Restaurant closed');
+    await userEvent.type(screen.getByLabelText(en.common.note), 'Restaurant closed');
     await userEvent.click(screen.getByRole('button', { name: r.step.save }));
 
     await waitFor(() =>
@@ -96,8 +96,10 @@ describe('Refund action and step', () => {
     // The expense itself is never changed.
     expect((await outboxEvents()).filter((x) => x.entity_id === dinner.entity_id)).toHaveLength(1);
 
-    expect(await screen.findByText(r.full, { selector: '.detail-refund-state' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: r.action })).toBeNull();
+    expect(
+      await screen.findByText(en.common.refunded, { selector: '.detail-refund-state' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('link', { name: en.common.refund })).toBeNull();
     const state = await loadState(g.groupId);
     expect([...computeBalances(state).values()].every((v) => v === 0)).toBe(true);
   });
@@ -118,7 +120,7 @@ describe('Refund action and step', () => {
     const link = within(list).getByRole('link');
     expect(link.textContent).toMatch(/, £20\.00$/);
     // Still refundable: 40.00 left.
-    expect(screen.getByRole('link', { name: r.action })).toBeVisible();
+    expect(screen.getByRole('link', { name: en.common.refund })).toBeVisible();
 
     // The refund entry: a Refund badge, a link back, and no Edit.
     await userEvent.click(link);
@@ -127,8 +129,8 @@ describe('Refund action and step', () => {
       `/expenses/${dinner.entity_id}`,
     );
     const actions = screen.getByRole('group', { name: e.detail.actions });
-    expect(within(actions).queryByRole('link', { name: e.detail.edit })).toBeNull();
-    expect(within(actions).queryByRole('link', { name: r.action })).toBeNull();
+    expect(within(actions).queryByRole('link', { name: en.common.editExpense })).toBeNull();
+    expect(within(actions).queryByRole('link', { name: en.common.refund })).toBeNull();
     expect(within(actions).getByText(r.noEdit)).toBeVisible();
   });
 
@@ -214,8 +216,8 @@ describe('delete with refunds', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: e.detail.confirmYes }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     await router.navigate(`/expenses/${dinner.entity_id}`);
-    expect(await screen.findByRole('link', { name: r.action })).toBeVisible();
-    expect(screen.queryByText(r.full, { selector: '.detail-refund-state' })).toBeNull();
+    expect(await screen.findByRole('link', { name: en.common.refund })).toBeVisible();
+    expect(screen.queryByText(en.common.refunded, { selector: '.detail-refund-state' })).toBeNull();
   });
   it('closes the delete step when the screen moves to another expense', async () => {
     const g = await seedWithDan();

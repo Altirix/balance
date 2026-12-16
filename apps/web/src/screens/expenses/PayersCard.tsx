@@ -69,7 +69,7 @@ export function PayersCard(props: PayersCardProps) {
     <section className="split-card payers-card">
       <div className="split-card__head">
         <h2 id="payers-card-title" className="split-card__title">
-          {t.expenses.form.paidBy}{' '}
+          {t.common.paidBy}{' '}
           <span className="split-card__count">· {t.sheets.split.people(ids.length)}</span>
         </h2>
         {several ? <PaidOf {...props} evaluation={evaluation} /> : null}
@@ -196,10 +196,10 @@ function AddPayers(props: {
       everyone={props.everyone}
       counts={NO_COUNTS}
       tones={props.tones}
-      label={p.addPayer}
+      label={t.common.addAPayer}
       lead={p.addPayerLabel}
       chipLabel={p.addAsPayer}
-      texts={{ title: p.sheetTitle, lead: p.sheetLead, everyone: null, foot: null }}
+      texts={{ title: t.common.addAPayer, lead: p.sheetLead, everyone: null, foot: null }}
       onAdd={props.onAdd}
     />
   );
@@ -272,7 +272,7 @@ function OnePayer(props: PayersCardProps & { id: string; order: readonly string[
       <select
         id={props.pickerId}
         className="payer-one__select"
-        aria-label={t.expenses.form.paidBy}
+        aria-label={t.common.paidBy}
         aria-invalid={props.error ? true : undefined}
         aria-describedby={props.error ? errorId : undefined}
         value={id}

@@ -53,8 +53,8 @@ async function fillExpense(
   amount: string,
   title: string,
 ) {
-  await user.type(await screen.findByLabelText(e.form.amount), amount);
-  await user.type(screen.getByLabelText(e.form.description), title);
+  await user.type(await screen.findByLabelText(en.common.amount), amount);
+  await user.type(screen.getByLabelText(en.common.description), title);
 }
 
 async function lastCreated() {
@@ -77,8 +77,8 @@ describe('currency picker', () => {
     const options = screen.getAllByRole('option');
     expect(options[0]).toHaveAccessibleName(c.picker.optionLabel('£', 'GBP', 'British pound'));
     expect(options[1]).toHaveAccessibleName(c.picker.optionLabel('€', 'EUR', 'Euro'));
-    expect(screen.getByRole('group', { name: c.picker.common })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: c.picker.all })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: en.common.commonCurrencies })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: en.common.allCurrencies })).toBeInTheDocument();
 
     const search = screen.getByRole('combobox', { name: c.picker.searchLabel });
     expect(search).toHaveFocus();
@@ -194,10 +194,10 @@ describe('expense form in another currency', () => {
     const row = await screen.findByRole('link', { name: /Taxi/ });
     // The row puts ≈ before the group amount (gap 62); its name says it in words.
     expect(row.querySelector('.expense-row__under')).toHaveTextContent(/^≈ /);
-    expect(row).toHaveAccessibleName(new RegExp(c.rate.provisionalLabel));
+    expect(row).toHaveAccessibleName(new RegExp(en.common.provisionalRate));
     const user2 = userEvent.setup();
     await user2.click(row);
-    expect(await screen.findByText(c.rate.detailSource)).toBeVisible();
+    expect(await screen.findByText(en.common.rateSource)).toBeVisible();
     expect(screen.getByText(c.rate.sourceProvisional)).toBeVisible();
     expect(screen.getByText(c.rate.provisionalBadge)).toBeVisible();
   });
@@ -256,12 +256,12 @@ describe('expense form in another currency', () => {
     const user = userEvent.setup();
     const router = renderAt('/group/add');
     await pickCurrency(user, 'JPY');
-    const amount = await screen.findByLabelText(e.form.amount);
+    const amount = await screen.findByLabelText(en.common.amount);
     await user.type(amount, '48.5');
     expect(screen.getByText(e.form.errors.amountPrecision(0, 'JPY'))).toBeVisible();
     await user.clear(amount);
     await user.type(amount, '4800');
-    await user.type(screen.getByLabelText(e.form.description), 'Ramen');
+    await user.type(screen.getByLabelText(en.common.description), 'Ramen');
     expect(await screen.findByText(c.rate.converted('£25.33'))).toBeVisible();
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
@@ -276,12 +276,12 @@ describe('expense form in another currency', () => {
     const user = userEvent.setup();
     const router = renderAt('/group/add');
     await pickCurrency(user, 'KWD');
-    const amount = await screen.findByLabelText(e.form.amount);
+    const amount = await screen.findByLabelText(en.common.amount);
     await user.type(amount, '12.3456');
     expect(screen.getByText(e.form.errors.amountPrecision(3, 'KWD'))).toBeVisible();
     await user.clear(amount);
     await user.type(amount, '12.345');
-    await user.type(screen.getByLabelText(e.form.description), 'Souk');
+    await user.type(screen.getByLabelText(en.common.description), 'Souk');
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     const payload = await lastCreated();
@@ -338,8 +338,8 @@ describe('expense form in another currency', () => {
     const router = renderAt(`/expenses/${saved.entity_id}/edit`);
     // A manual rate opens in the own-rate field. The cache would give another rate.
     expect(await screen.findByLabelText(c.rate.ownRateLabel('GBP', 'EUR'))).toHaveValue('1.1111');
-    expect(screen.getByLabelText(e.form.amount)).toHaveValue('40.00');
-    await user.type(screen.getByLabelText(e.form.description), ' pool');
+    expect(screen.getByLabelText(en.common.amount)).toHaveValue('40.00');
+    await user.type(screen.getByLabelText(en.common.description), ' pool');
     await user.click(screen.getByRole('button', { name: e.form.saveChanges }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/expenses/${saved.entity_id}`),
@@ -450,7 +450,7 @@ describe('settle up in another currency', () => {
     const ben = within(preview).getByText('Ben').closest('li');
     expect(ben?.querySelector('.settle-after__after')).toHaveTextContent('\u2212£5.72');
 
-    await user.click(screen.getByRole('button', { name: en.balances.settle.markPaid }));
+    await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
     const events = await outboxEvents();
     const event = ClientEvent.parse(events[0]);
@@ -482,7 +482,7 @@ describe('settle up in another currency', () => {
     expect(await screen.findByText(c.rate.needsManual)).toBeVisible();
     // No balances after it without a rate: the B7 line asks for the rate.
     expect(screen.getByText(en.balances.settle.previewNeedsRate)).toBeVisible();
-    await user.click(screen.getByRole('button', { name: en.balances.settle.markPaid }));
+    await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     expect(await screen.findByText(c.settle.needsRate)).toBeVisible();
     expect(await outboxEvents()).toHaveLength(0);
   });
@@ -497,7 +497,7 @@ describe('settle up in another currency', () => {
     expect(
       await screen.findByText(c.rate.provisionalPill(formatShortDate(TODAY, TODAY))),
     ).toBeVisible();
-    await user.click(screen.getByRole('button', { name: en.balances.settle.markPaid }));
+    await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
     const event = ClientEvent.parse((await outboxEvents())[0]);
     if (event.type !== 'settlement.created') throw new Error('type');

@@ -31,7 +31,7 @@ export function GroupHome() {
   if (session.status !== 'ready') {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.screens.groupHome.title} />
+        <PageHeader title={t.common.balances} />
       </section>
     );
   }
@@ -53,11 +53,13 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
       group.name,
       s.shareMessage(group.name),
     );
-    setShareNote(result === 'copied' ? s.shareCopied : result === 'failed' ? s.shareFailed : null);
+    setShareNote(
+      result === 'copied' ? t.common.linkCopied : result === 'failed' ? s.shareFailed : null,
+    );
   }
 
   if (!state || !view) {
-    return <LoadingScreen title={t.screens.groupHome.title} text={s.loading} />;
+    return <LoadingScreen title={t.common.balances} text={s.loading} />;
   }
 
   const scope: ActionScope = { state, groupId: group.group_id, memberId };
@@ -108,7 +110,7 @@ function HomeBody({ group, memberId }: { group: GroupRow; memberId: string }) {
       <div className="home-actions">
         <ChildLink className="button home-actions__add" to="/group/add">
           <PlusIcon className="home-actions__icon" />
-          {s.addExpense}
+          {t.common.addExpense}
         </ChildLink>
       </div>
       {openReceipts.length > 0 ? (
@@ -154,7 +156,7 @@ function Populated({
   return (
     <>
       <section aria-labelledby="balances-title" className="balances__section">
-        <h2 id="balances-title">{s.balancesTitle}</h2>
+        <h2 id="balances-title">{t.common.balances}</h2>
         <BalanceList rows={view.rows} currency={view.currency} fresh={!view.hasExpenses} />
       </section>
       {card}

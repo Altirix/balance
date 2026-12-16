@@ -51,7 +51,7 @@ function openFrom(shown: string): HTMLElement {
   expect(chosen(shown)).toBeInTheDocument();
   return more();
 }
-const list = () => screen.getByRole('listbox', { name: pk.chooser(e.form.category) });
+const list = () => screen.getByRole('listbox', { name: pk.chooser(en.common.category) });
 /** The options under a parent in the open sheet, by their text. */
 const subsOf = (parent: string) =>
   within(within(list()).getByRole('group', { name: parent }))
@@ -79,11 +79,11 @@ describe('category picker with sub-categories', () => {
   it('lists the sub-categories under their parent and saves one category', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
 
     await userEvent.click(openFrom('Other'));
     // The sheet loads on first use.
-    await screen.findByRole('dialog', { name: e.form.category });
+    await screen.findByRole('dialog', { name: en.common.category });
     // One list: each parent, then its sub-categories in a group named after it.
     expect(subsOf('Utilities')).toEqual([
       'Water',
@@ -117,8 +117,8 @@ describe('category picker with sub-categories', () => {
     expect(within(list()).getAllByRole('option', { selected: true })).toHaveLength(1);
     await userEvent.keyboard('{Escape}');
 
-    await userEvent.type(screen.getByLabelText(e.form.amount), '60');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Power');
+    await userEvent.type(screen.getByLabelText(en.common.amount), '60');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Power');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -129,9 +129,9 @@ describe('category picker with sub-categories', () => {
   it('picks the parent itself, and a search keeps a parent or its sub-categories in view', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
     const user = userEvent.setup();
-    const search = () => screen.getByRole('searchbox', { name: pk.search });
+    const search = () => screen.getByRole('searchbox', { name: en.common.searchCategories });
 
     // A sub-category match shows its parent as context; Enter picks the match, not the parent.
     await user.click(openFrom('Other'));
@@ -165,8 +165,8 @@ describe('category picker with sub-categories', () => {
     await user.click(within(list()).getByRole('option', { name: 'Food' }));
     expect(chosen('Food')).toBeVisible();
 
-    await user.type(screen.getByLabelText(e.form.amount), '5');
-    await user.type(screen.getByLabelText(e.form.description), 'Bread');
+    await user.type(screen.getByLabelText(en.common.amount), '5');
+    await user.type(screen.getByLabelText(en.common.description), 'Bread');
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -177,13 +177,13 @@ describe('category picker with sub-categories', () => {
   it('picks a sub-category under its parent and saves the parent when chosen', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
     await userEvent.click(openFrom('Other'));
     await userEvent.click(within(list()).getByRole('option', { name: 'Water' }));
     await userEvent.click(openFrom('Utilities › Water'));
     await userEvent.click(within(list()).getByRole('option', { name: 'Utilities' }));
-    await userEvent.type(screen.getByLabelText(e.form.amount), '10');
-    await userEvent.type(screen.getByLabelText(e.form.description), 'Meter');
+    await userEvent.type(screen.getByLabelText(en.common.amount), '10');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Meter');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -202,7 +202,7 @@ describe('category picker with sub-categories', () => {
       ],
     });
     renderAt('/group/add');
-    await screen.findByLabelText(e.form.amount);
+    await screen.findByLabelText(en.common.amount);
     await userEvent.click(openFrom('Other'));
     expect(subsOf('Pets')).toEqual(['Vet']);
     await userEvent.click(within(list()).getByRole('option', { name: 'Vet' }));
@@ -225,7 +225,7 @@ describe('category picker with sub-categories', () => {
     const open = async (value: string, path: string) => {
       const view = render(
         <CategoryPicker
-          legend={e.form.category}
+          legend={en.common.category}
           name="c"
           state={state}
           value={value}
@@ -233,7 +233,7 @@ describe('category picker with sub-categories', () => {
         />,
       );
       await userEvent.click(
-        screen.getByRole('button', { name: `${e.form.category}: ${path}, change` }),
+        screen.getByRole('button', { name: `${en.common.category}: ${path}, change` }),
       );
       return view;
     };
@@ -278,7 +278,7 @@ describe('categories screen with sub-categories', () => {
     expect(await screen.findByRole('radio', { name: 'Utilities' })).toBeChecked();
     // In a parent, the tile takes the parent's colour (gap 106).
     expect(screen.getByText(ed.headNewIn('Utilities'))).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(c.name), 'Bins');
+    await userEvent.type(screen.getByLabelText(en.common.name), 'Bins');
     await userEvent.click(screen.getByRole('button', { name: ed.create }));
     expect(await screen.findByText(c.added('Bins'))).toBeInTheDocument();
     const [created] = await outboxEvents();
@@ -294,18 +294,18 @@ describe('categories screen with sub-categories', () => {
     expect(screen.getByText(p.inParent('Utilities'))).toBeInTheDocument();
 
     // A default sub-category name is taken.
-    await userEvent.click(screen.getByRole('link', { name: p.newLabel }));
-    await userEvent.type(await screen.findByLabelText(c.name), 'water');
+    await userEvent.click(screen.getByRole('link', { name: en.common.newCategory }));
+    await userEvent.type(await screen.findByLabelText(en.common.name), 'water');
     expect(screen.getByText(c.errorDuplicate)).toBeInTheDocument();
-    await userEvent.clear(screen.getByLabelText(c.name));
-    await userEvent.type(screen.getByLabelText(c.name), 'Pets');
+    await userEvent.clear(screen.getByLabelText(en.common.name));
+    await userEvent.type(screen.getByLabelText(en.common.name), 'Pets');
     expect(screen.getByRole('radio', { name: ed.topLevel })).toBeChecked();
     await userEvent.click(screen.getByRole('button', { name: ed.create }));
     await screen.findByText(c.added('Pets'));
 
     // More… opens the picker with parents only (gap 101).
-    await userEvent.click(screen.getByRole('link', { name: p.newLabel }));
-    await userEvent.type(await screen.findByLabelText(c.name), 'Vet');
+    await userEvent.click(screen.getByRole('link', { name: en.common.newCategory }));
+    await userEvent.type(await screen.findByLabelText(en.common.name), 'Vet');
     await userEvent.click(screen.getByRole('button', { name: ed.moreLabel }));
     expect(within(parents()).queryByRole('option', { name: 'Water' })).toBeNull();
     await userEvent.click(within(parents()).getByRole('option', { name: 'Pets' }));
@@ -330,7 +330,7 @@ describe('categories screen with sub-categories', () => {
       .map((o) => o.textContent);
     expect(names).not.toContain('Vet');
     await userEvent.click(within(parents()).getByRole('option', { name: 'Utilities' }));
-    await userEvent.click(screen.getByRole('button', { name: ed.save }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     await screen.findByText(c.saved('Vet'));
     const events = await outboxEvents();
     const moved = events.at(-1);
@@ -341,7 +341,7 @@ describe('categories screen with sub-categories', () => {
     await userEvent.click(await screen.findByRole('link', { name: /^Vet/ }));
     await userEvent.click(await screen.findByRole('button', { name: ed.moreLabel }));
     await userEvent.click(within(parents()).getByRole('option', { name: 'Pets' }));
-    await userEvent.click(screen.getByRole('button', { name: ed.save }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     await screen.findByText(c.saved('Vet'));
     await router.navigate('/more/categories');
     await userEvent.click(await screen.findByRole('link', { name: /^Pets/ }));

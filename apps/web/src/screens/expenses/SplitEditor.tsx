@@ -81,7 +81,8 @@ export function SplitEditor(props: SplitEditorProps) {
     [draft, total, refund, currency, props.groupMemberIds],
   );
 
-  const problem = total === null ? s.needAmount : splitProblem(evaluation, currency);
+  const problem =
+    total === null ? t.common.enterTheAmountFirst : splitProblem(evaluation, currency);
   const canApply = evaluation.valid && problem === null;
 
   const chooseMethod = (method: SplitMethod) => {
@@ -131,15 +132,15 @@ export function SplitEditor(props: SplitEditorProps) {
   return (
     <section aria-labelledby="split-title" className="split-editor">
       <PageHeader
-        title={s.title}
+        title={t.common.split}
         titleId="split-title"
         titleRef={headingRef}
-        backLabel={t.expenses.common.back}
+        backLabel={t.common.back}
         onBack={props.onCancel}
       />
       <p className="screen__lead">{context}</p>
 
-      <div role="tablist" aria-label={s.methodTabs} className="tabs">
+      <div role="tablist" aria-label={t.common.splitMethod} className="tabs">
         {methods.map((method, index) => (
           <button
             key={method}
@@ -178,8 +179,8 @@ export function SplitEditor(props: SplitEditorProps) {
             total={members.length}
           />
         ) : null}
-        {shown.length === 0 ? <p className="member-empty field__hint">{s.noMatch}</p> : null}
-        <ul className="split-rows" aria-label={s.membersList}>
+        {shown.length === 0 ? <p className="member-empty field__hint">{t.common.noMatch}</p> : null}
+        <ul className="split-rows" aria-label={t.common.members}>
           {shown.map((m) => (
             <SplitRow
               key={m.id}
@@ -202,7 +203,7 @@ export function SplitEditor(props: SplitEditorProps) {
         <div
           id="split-status"
           role="status"
-          aria-label={s.totalCheck}
+          aria-label={t.common.totalCheck}
           className={`notice totals-bar ${bar.className}`}
         >
           <span className="totals-bar__icon" aria-hidden="true">
@@ -213,7 +214,7 @@ export function SplitEditor(props: SplitEditorProps) {
 
         <div className="split-actions__main">
           <button type="button" className="button button--secondary" onClick={props.onCancel}>
-            {s.cancel}
+            {t.common.cancel}
           </button>
           <button
             type="button"

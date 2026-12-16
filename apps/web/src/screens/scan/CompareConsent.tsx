@@ -30,7 +30,7 @@ export function CompareConsent({ photos, have, hosted, onSend, onCancel }: Compa
           {c.send}
         </button>
         <button type="button" className="button button--secondary button--block" onClick={onCancel}>
-          {c.cancel}
+          {t.common.notNow}
         </button>
         <p className="field__hint">{c.cancelHint}</p>
       </div>

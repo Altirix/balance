@@ -153,10 +153,10 @@ describe('filter sheets (gaps 54, 60)', () => {
   it('ticks categories, reads back the operator, and writes it with Show', async () => {
     render(<Harness start="taxi" />);
     await userEvent.click(field());
-    await userEvent.click(screen.getByRole('button', { name: p.category }));
-    const sheet = await screen.findByRole('dialog', { name: p.category });
+    await userEvent.click(screen.getByRole('button', { name: en.common.category }));
+    const sheet = await screen.findByRole('dialog', { name: en.common.category });
     expect(
-      within(sheet).getByRole('searchbox', { name: en.search.sheet.searchCategories }),
+      within(sheet).getByRole('searchbox', { name: en.common.searchCategories }),
     ).toBeVisible();
     await userEvent.click(within(sheet).getByRole('checkbox', { name: /^Eating out/ }));
     await userEvent.click(within(sheet).getByRole('checkbox', { name: /^Groceries/ }));
@@ -173,14 +173,14 @@ describe('filter sheets (gaps 54, 60)', () => {
     await userEvent.click(field());
     const chip = screen.getByRole('button', { name: p.editFilter('Paid by me or Ines') });
     await userEvent.click(chip);
-    const sheet = await screen.findByRole('dialog', { name: p.paidBy });
+    const sheet = await screen.findByRole('dialog', { name: en.common.paidBy });
     expect(within(sheet).getByRole('checkbox', { name: /^Me \(Marta\)/ })).toBeChecked();
     expect(within(sheet).getByRole('checkbox', { name: /^Ines/ })).toBeChecked();
     expect(within(sheet).getByRole('checkbox', { name: /^Tiago/ })).not.toBeChecked();
     expect(within(sheet).getByRole('status')).toHaveTextContent('Paid by me or Ines');
     await userEvent.click(within(sheet).getByRole('button', { name: en.search.sheet.clear }));
     expect(within(sheet).queryByRole('status')).toBeNull();
-    await userEvent.click(within(sheet).getByRole('button', { name: en.search.sheet.close }));
+    await userEvent.click(within(sheet).getByRole('button', { name: en.common.close }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(field()).toHaveValue('paid:me OR paid:ines');
   });

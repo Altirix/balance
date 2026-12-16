@@ -22,7 +22,7 @@ export function InviteCard({ groupId, token }: { groupId: string; token: string 
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
-      setNote(s.shareCopied);
+      setNote(t.common.linkCopied);
     } catch {
       setNote(s.shareFailed);
     }

@@ -36,14 +36,14 @@ export function MemberBalance() {
   if (!state || member === undefined) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.screens.groupHome.title} backTo="/group" backLabel={m.back} />
+        <PageHeader title={t.common.balances} backTo="/group" backLabel={t.common.backToBalances} />
       </section>
     );
   }
   if (member === null) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.screens.groupHome.title} backTo="/group" backLabel={m.back} />
+        <PageHeader title={t.common.balances} backTo="/group" backLabel={t.common.backToBalances} />
         <p>{m.notFound}</p>
       </section>
     );
@@ -88,7 +88,7 @@ function MemberBody({ member, currency, today, canPay, tone, meId, nameOf }: Mem
   const state = stateText(member);
   return (
     <section aria-labelledby="screen-title" className="balances member-balance">
-      <PageHeader title={member.name} backTo="/group" backLabel={m.back} />
+      <PageHeader title={member.name} backTo="/group" backLabel={t.common.backToBalances} />
       <div className="member-balance__head" data-direction={member.direction}>
         <MemberAvatar name={member.name} index={tone} className="member-balance__avatar" />
         <p className="member-balance__meta">
@@ -157,7 +157,7 @@ function SharedSection({ member, currency, today }: SharedSectionProps) {
                   <span className="shared-row__title">{x.title}</span>
                   <span className="shared-row__meta">
                     {m.paidLine(
-                      x.payerIsMe ? m.you : x.payerName,
+                      x.payerIsMe ? t.common.you : x.payerName,
                       formatAmount(x.amount, x.currency),
                       formatShortDate(x.date, today),
                     )}

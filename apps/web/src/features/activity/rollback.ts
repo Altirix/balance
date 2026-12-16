@@ -72,11 +72,11 @@ function recordData(record: EntityRecord): Data {
 
 function statusText(field: string, value: unknown): string {
   if (field === 'deleted' || field === 'removed' || field === 'cleared') {
-    return value === true ? u.statusDeleted : u.statusActive;
+    return value === true ? t.common.deleted : t.common.active;
   }
-  if (field === 'archived') return value === true ? u.statusArchived : u.statusActive;
-  if (field === 'paused') return value === true ? u.statusPaused : u.statusActive;
-  return String(value ?? t.activity.facts.none);
+  if (field === 'archived') return value === true ? t.common.archived : t.common.active;
+  if (field === 'paused') return value === true ? t.common.paused : t.common.active;
+  return String(value ?? t.common.none);
 }
 
 const STATUS_FIELDS: ReadonlySet<string> = new Set([
@@ -93,7 +93,7 @@ function lineList(
   lines: readonly { member_id: string; amount: number }[],
   currency: string,
 ): string {
-  if (lines.length === 0) return t.activity.facts.none;
+  if (lines.length === 0) return t.common.none;
   return lines
     .map((l) => `${memberName(ctx.state, l.member_id)} ${formatAmount(l.amount, currency)}`)
     .join(', ');
@@ -110,7 +110,7 @@ interface FieldEnv {
 
 type MoneyLines = { member_id: string; amount: number }[];
 
-const none = (): string => t.activity.facts.none;
+const none = (): string => t.common.none;
 
 /** The method, or "same method" words when both versions use it. */
 function splitText(value: unknown, env: FieldEnv): string {
@@ -172,16 +172,16 @@ function fieldText(
 }
 
 function labelOfField(field: string): string {
-  if (STATUS_FIELDS.has(field)) return u.status;
+  if (STATUS_FIELDS.has(field)) return t.common.status;
   switch (field) {
     case 'payers':
-      return t.activity.diff.labels.paidBy;
+      return t.common.paidBy;
     case 'shares':
-      return u.shares;
+      return t.common.shares;
     case 'split':
-      return t.activity.diff.labels.split;
+      return t.common.split;
     case 'items':
-      return u.items;
+      return t.common.receiptItems;
     case 'payment_handles':
       return u.handles;
     case 'periods':
@@ -259,7 +259,7 @@ export function prepareRollback(
   const name =
     entityLabel(entityType, plan.preview.after, ctx) ||
     entityLabel(entityType, plan.preview.before, ctx) ||
-    t.activity.unknownEntity;
+    t.common.anItem;
   const day = versionAt === null ? null : dateInZone(timeZone, new Date(versionAt));
   return {
     eventId,
@@ -362,9 +362,7 @@ export function prepareBatchRollback(
   const ctx: LineContext = { state, today: dateInZone(timeZone) };
   const edited = entitiesEditedAfterBatch(state, batchId).map((ref) => {
     const record = getRecord(state, ref.type, ref.id);
-    return (
-      (record === undefined ? '' : entityLabel(ref.type, record, ctx)) || t.activity.unknownEntity
-    );
+    return (record === undefined ? '' : entityLabel(ref.type, record, ctx)) || t.common.anItem;
   });
   const before = computeBalances(state);
   const after = computeBalances(view.state);

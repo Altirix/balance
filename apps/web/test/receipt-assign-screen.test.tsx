@@ -88,8 +88,8 @@ describe('assign screen: reading the receipt', () => {
     expect(screen.getByRole('button', { name: 'Water, £2.00, no one yet' })).toBeVisible();
     expect(screen.getByText(s.open(4))).toBeVisible();
     const totals = screen.getByRole('region', { name: s.totalsHeading });
-    expect(within(totals).getByText(s.notAssigned)).toBeVisible();
-    expect(within(totals).getByText(s.receiptTotal)).toBeVisible();
+    expect(within(totals).getByText(en.common.notAssignedYet)).toBeVisible();
+    expect(within(totals).getByText(en.common.receiptTotal)).toBeVisible();
     // Extras are listed, shared in proportion.
     expect(screen.getByRole('heading', { name: s.extrasHeading })).toBeVisible();
     expect(screen.getByText(s.service)).toBeVisible();
@@ -351,7 +351,7 @@ describe('assign screen: totals and actions', () => {
     const picker = screen.getByRole('group', { name: s.splitRestGroup });
     await userEvent.click(within(picker).getByRole('checkbox', { name: 'Chloe' }));
     await userEvent.click(within(picker).getByRole('checkbox', { name: 'Dan' }));
-    await userEvent.click(within(picker).getByRole('button', { name: s.splitRestApply }));
+    await userEvent.click(within(picker).getByRole('button', { name: en.common.splitTheRest }));
     expect(await screen.findByText(s.counted)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Pizza, £12.00, Ana and Ben' })).toBeVisible();
     void g;
@@ -364,7 +364,7 @@ describe('assign screen: totals and actions', () => {
     await userEvent.click(screen.getByRole('button', { name: s.splitRestChoose }));
     const picker = screen.getByRole('group', { name: s.splitRestGroup });
     for (const box of within(picker).getAllByRole('checkbox')) await userEvent.click(box);
-    expect(within(picker).getByRole('button', { name: s.splitRestApply })).toBeDisabled();
+    expect(within(picker).getByRole('button', { name: en.common.splitTheRest })).toBeDisabled();
     expect(within(picker).getByText(s.splitRestMemberNeeded)).toBeVisible();
     void g;
   });
@@ -417,7 +417,10 @@ describe('assign screen: offline and a receipt that changes under it', () => {
     expect(await screen.findByRole('heading', { name: s.deletedTitle })).toBeVisible();
     expect(screen.getByRole('alert')).toHaveTextContent(s.deletedBody);
     expect(screen.queryByRole('button', { name: /^Pizza, / })).toBeNull();
-    expect(screen.getByRole('link', { name: s.deletedLink })).toHaveAttribute('href', '/expenses');
+    expect(screen.getByRole('link', { name: en.common.backToExpenses })).toHaveAttribute(
+      'href',
+      '/expenses',
+    );
     await closeScreen(router);
     expect(writes).toHaveBeenCalledTimes(1);
     expect(await tapEvents()).toHaveLength(1);
@@ -456,7 +459,7 @@ describe('assign screen: offline and a receipt that changes under it', () => {
     expect(await screen.findByText(s.editedNotice)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Pasta, £11.00, no one yet' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Beer, / })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: s.editedOk }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.ok }));
     expect(screen.queryByText(s.editedNotice)).toBeNull();
     // Taps go on, now against the new version.
     await userEvent.click(screen.getByRole('button', { name: /^Pasta, / }));
@@ -489,6 +492,6 @@ describe('assign screen: offline and a receipt that changes under it', () => {
   it('an unknown expense ID says so', async () => {
     await seedReceipt();
     renderAssign('00000000-0000-7000-8000-00000000ffff');
-    expect(await screen.findByRole('heading', { name: s.notFoundTitle })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: en.common.expenseNotFound })).toBeVisible();
   });
 });

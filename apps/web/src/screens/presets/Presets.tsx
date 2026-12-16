@@ -17,7 +17,7 @@ export function Presets() {
   const p = t.presets;
 
   if (ctx === null) {
-    return <LoadingScreen title={p.title} backTo="/more" text={p.loading} />;
+    return <LoadingScreen title={t.common.presets} backTo="/more" text={p.loading} />;
   }
 
   const presets = sortPresets(livePresets(ctx.state));
@@ -35,10 +35,10 @@ export function Presets() {
 
   return (
     <section aria-labelledby="screen-title" className="stack presets">
-      <PageHeader title={p.title} backTo="/more" />
+      <PageHeader title={t.common.presets} backTo="/more" />
 
       <Link className="button" to="/more/presets/new">
-        {p.create}
+        {t.common.newPreset}
       </Link>
 
       {notice !== null ? (
@@ -68,7 +68,7 @@ export function Presets() {
                   {preset.data.name}
                 </span>
                 <span className="bill-link__amount">
-                  {preset.data.split.method === 'percent' ? p.methodPercent : p.methodWeight}
+                  {preset.data.split.method === 'percent' ? p.methodPercent : t.common.shares}
                 </span>
                 <span className="bill-link__meta">{summary(preset)}</span>
               </Link>

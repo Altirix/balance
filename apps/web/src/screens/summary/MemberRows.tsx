@@ -16,9 +16,9 @@ export function MemberRows({ rows, currency }: MemberRowsProps) {
         <caption className="sr-only">{s.memberTable}</caption>
         <thead className="sr-only">
           <tr>
-            <th scope="col">{s.columnMember}</th>
+            <th scope="col">{t.common.member}</th>
             <th scope="col">{s.columnPaid}</th>
-            <th scope="col">{s.columnShareOwed}</th>
+            <th scope="col">{t.common.share}</th>
           </tr>
         </thead>
         <tbody>

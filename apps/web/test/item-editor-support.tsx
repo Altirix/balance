@@ -17,7 +17,7 @@ export async function openEmptyItemEditor(user = userEvent.setup()) {
   const g = await seedWithDan();
   const router = createMemoryRouter(routes, { initialEntries: ['/group/add'] });
   render(<App router={router} />);
-  await user.type(await screen.findByLabelText(en.expenses.form.description), 'Pizza night');
+  await user.type(await screen.findByLabelText(en.common.description), 'Pizza night');
   await user.click(screen.getByRole('tab', { name: items.tab }));
   await user.click(await screen.findByRole('button', { name: items.add }));
   await screen.findByRole('heading', { name: items.title });

@@ -225,7 +225,9 @@ describe('the review with the pictures of a device reading', () => {
     await openReview();
     expect(handles()).toHaveLength(1);
     const row = handles()[0]?.closest('li') as HTMLElement;
-    expect(within(row).getByLabelText(r.itemName, { selector: 'input' })).toHaveValue('Tea');
+    expect(within(row).getByLabelText(en.common.itemName, { selector: 'input' })).toHaveValue(
+      'Tea',
+    );
     expect(row.querySelector('.scan-line__main')?.firstElementChild).toHaveClass('line-peek');
     await userEvent.click(handles()[0] as HTMLElement);
     expect(screen.getByTestId('line-peek-canvas')).toHaveAttribute('data-picture', '0');
@@ -257,7 +259,7 @@ describe('the review with the pictures of a device reading', () => {
       within(viewer).getByRole('button', { name: p.viewer.lineButton('Cake') }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    const names = screen.getAllByLabelText(r.itemName, { selector: 'input' });
+    const names = screen.getAllByLabelText(en.common.itemName, { selector: 'input' });
     await waitFor(() => expect(names[1]).toHaveFocus());
   });
 
@@ -295,7 +297,7 @@ describe('the review with the pictures of a device reading', () => {
   it('saves the processed picture cut to the totals, and the assign screen and the expense peek at it', async () => {
     placedRead([TEA, CAKE]);
     const router = await openReview();
-    await userEvent.type(screen.getByLabelText(r.description), 'Shop');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Shop');
     await userEvent.click(screen.getByRole('button', { name: r.save }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
     expect(cut).toHaveBeenCalledTimes(1);
@@ -355,7 +357,7 @@ describe('the review with the pictures of a device reading', () => {
     expect(screen.queryByTestId('scan-keep-too-many')).toBeNull();
     await userEvent.click(screen.getByRole('switch', { name: p.keep.originals }));
     expect(screen.getByTestId('scan-keep-too-many')).toHaveTextContent(p.keep.tooMany(8, 5));
-    await userEvent.type(screen.getByLabelText(r.description), 'Shop');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Shop');
     await userEvent.click(screen.getByRole('button', { name: r.save }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/assign$/));
     expect(await getDb().attachments.count()).toBe(0);

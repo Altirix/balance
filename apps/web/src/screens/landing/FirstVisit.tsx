@@ -101,7 +101,7 @@ function Create({ closed }: { closed: boolean }) {
   return (
     <ChildLink className="button landing__create" to="/new">
       <PlusIcon className="landing__create-icon" />
-      {s.create}
+      {t.common.createGroup}
     </ChildLink>
   );
 }

@@ -80,7 +80,7 @@ export default function ItemsView(props: ItemsViewProps) {
     <section aria-labelledby="screen-title" className="items-view">
       <PageHeader
         title={c.title}
-        backLabel={t.expenses.common.back}
+        backLabel={t.common.back}
         onBack={done}
         action={<span className="items-view__count">{c.count(items.lines.length)}</span>}
       />

@@ -114,7 +114,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
     expect(within(row).getByText('Amount £60.00 → £64.00')).toBeVisible();
     expect(
       within(row).getByRole('button', { name: a.undo.actionLabel('Ben edited Dinner') }),
-    ).toHaveTextContent(a.undo.action);
+    ).toHaveTextContent(en.common.undoThisChange);
     expect(within(row).queryByText(a.panel.openExpense)).toBeNull();
   });
 

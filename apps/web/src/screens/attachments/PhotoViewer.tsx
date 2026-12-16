@@ -93,7 +93,7 @@ export function PhotoViewer({ photos, index, label, onIndex, onClose }: Props) {
             {label}
           </h2>
           <button type="button" className="photo-viewer__button" ref={closeRef} onClick={onClose}>
-            {v.close}
+            {t.common.close}
           </button>
         </div>
         <ViewerImage key={current.photo.id} {...current} />
@@ -118,7 +118,7 @@ export function PhotoViewer({ photos, index, label, onIndex, onClose }: Props) {
               disabled={index === total - 1}
               onClick={() => go(index + 1)}
             >
-              {v.next}
+              {t.common.next}
             </button>
           ) : null}
         </div>

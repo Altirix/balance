@@ -152,7 +152,7 @@ function LineRect({
       : {
           role: 'button',
           tabIndex: 0,
-          'aria-label': v.lineButton(line.name === '' ? v.unnamed : line.name),
+          'aria-label': v.lineButton(line.name === '' ? t.common.unnamedLine : line.name),
           onClick: () => onLine(line.key),
           onKeyDown: (event: KeyboardEvent<SVGRectElement>) => {
             if (event.key === 'Enter' || event.key === ' ') {

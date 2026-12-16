@@ -43,7 +43,7 @@ export function BalanceList({ rows, currency, fresh = false }: BalanceListProps)
             >
               <span className="balance-row__name">
                 {row.name}
-                {row.isMe ? ` (${t.balances.you})` : ''}
+                {row.isMe ? ` (${t.common.you})` : ''}
               </span>
               {fresh ? null : <span className="balance-row__state">{directionText(row)}</span>}
               <span className="balance-row__amount">{formatSigned(row.amount, currency)}</span>

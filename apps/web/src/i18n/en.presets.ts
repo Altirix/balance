@@ -1,34 +1,25 @@
 /** Strings of the preset screens and the preset parts of the expense form (F07). */
 export const presets = {
-  title: 'Presets',
   loading: 'Loading presets.',
   listLabel: 'Presets of this group',
   empty: 'No presets. Save a split to make one.',
   emptyAction: 'Add an expense',
   emptyHint: 'In the split editor, choose Shares, then Save as preset.',
-  create: 'New preset',
   edit: (name: string) => `Edit ${name}`,
   remove: (name: string) => `Delete ${name}`,
-  removeShort: 'Delete',
   manage: 'Manage this preset',
   methodPercent: 'Percent',
-  methodWeight: 'Shares',
   percentRow: (name: string, percent: string) => `${name} ${percent}%`,
   weightRow: (name: string, weight: string) => `${name} ${weight}`,
   confirmDelete: (name: string) =>
     `Delete the preset ${name}? Expenses that used it keep their split.`,
   confirmYes: 'Delete preset',
-  confirmNo: 'Keep it',
   deleted: (name: string) => `The preset ${name} was deleted.`,
   saved: (name: string) => `The preset ${name} was saved.`,
-  errorFailed: 'The change was not saved. Try again.',
   back: 'Back to presets',
   form: {
-    titleNew: 'New preset',
     titleEdit: 'Edit preset',
-    name: 'Name',
     nameHint: 'For example: Rent 60/40',
-    membersHeading: 'Members',
     membersList: 'Members in the preset',
     include: (name: string) => `Include ${name}`,
     percentLabel: (name: string) => `${name}: percent`,
@@ -36,9 +27,6 @@ export const presets = {
     unitPercent: '%',
     fieldInvalidPercent: 'Enter a percent from 0 to 100.',
     fieldInvalidWeight: 'Enter a number of shares, 0 or more.',
-    save: 'Save preset',
-    saving: 'Saving',
-    cancel: 'Cancel',
     errorName: (max: number) => `Enter a name. Use 1 to ${max} characters.`,
     errorChars: 'The name has a hidden or special character. Remove it and try again.',
     errorDuplicate: 'A preset already has this name. Use another name.',
@@ -56,7 +44,6 @@ export const presets = {
   /** Preset picker in the expense form. */
   picker: {
     none: 'No preset',
-    group: 'Presets',
     /** Name of the button that opens the list: "Preset: Rent. Change". */
     trigger: (name: string) => `Preset: ${name}. Change`,
     editedNote: (name: string) =>
@@ -70,8 +57,6 @@ export const presets = {
       'This preset does not fit this expense. Pick another preset or edit the split by hand.',
     noActive: 'Nobody is active on this date, so the preset cannot fill the split.',
     warningsLabel: 'Preset notes',
-    /** The Preset ▾ menu on the split card (board AddExpenseMore). */
-    menuTitle: 'Presets',
     lineEqualAll: 'Equal · all members',
     lineEqual: (count: number) => `Equal · ${count} people`,
     lineNamed: (rows: string) => `Shares · ${rows}`,
@@ -84,8 +69,6 @@ export const presets = {
     button: 'Save as preset',
     nameLabel: 'Preset name',
     nameHint: 'Saves this split for the whole group.',
-    save: 'Save preset',
-    cancel: 'Cancel',
     saved: (name: string) => `The preset ${name} was saved.`,
     unavailable: 'Only a Shares split can be saved as a preset.',
   },

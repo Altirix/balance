@@ -163,15 +163,15 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
       ))}
       <div className="compare-sides">
         <SideHeader
-          title={t.scan.compare.device}
-          reader={t.scan.compare.readerDevice}
+          title={t.common.onDeviceOcr}
+          reader={t.common.onDeviceOcr}
           checks={result.checks.a}
           currency={currency}
           testId="compare-head-device"
         />
         <SideHeader
-          title={t.scan.compare.server}
-          reader={t.scan.compare.readerServer}
+          title={t.common.externalLlm}
+          reader={t.common.externalLlm}
           checks={result.checks.b}
           currency={currency}
           testId="compare-head-server"
@@ -217,11 +217,15 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
             );
           }
           const { row, n } = block;
-          const name = ((row.a ?? row.b)?.name.trim() ?? '') || t.scan.compare.unnamed;
+          const name = ((row.a ?? row.b)?.name.trim() ?? '') || t.common.unnamedLine;
           const shown = shownChoice(row, choiceOf(choices, row.id));
           const one = row.kind === 'only_a' ? 'a' : row.kind === 'only_b' ? 'b' : null;
           const label =
-            row.kind === 'only_a' ? v.onlyDevice : row.kind === 'only_b' ? v.onlyServer : v.differs;
+            row.kind === 'only_a'
+              ? v.onlyDevice
+              : row.kind === 'only_b'
+                ? v.onlyServer
+                : t.common.readersDiffer;
           const options: { value: RowChoice; text: string; name: string }[] =
             one === null
               ? [
@@ -229,7 +233,7 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
                   { value: 'b', text: v.choiceServer, name: v.useServer },
                 ]
               : [
-                  { value: one, text: v.choiceKeep, name: v.keepLine(sideName(one)) },
+                  { value: one, text: t.common.keep, name: v.keepLine(sideName(one)) },
                   { value: 'drop', text: v.choiceLeave, name: v.leaveLine },
                 ];
           return (
@@ -248,7 +252,7 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
                 </legend>
                 <div className="compare-row__sides">
                   <p className="compare-row__side">
-                    <span className="compare-row__who">{t.scan.compare.device}</span>
+                    <span className="compare-row__who">{t.common.onDeviceOcr}</span>
                     {row.a === null ? (
                       <span className="compare-row__missing">
                         {t.scan.compare.notFound(sideName('a'))}
@@ -258,7 +262,7 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
                     )}
                   </p>
                   <p className="compare-row__side">
-                    <span className="compare-row__who">{t.scan.compare.server}</span>
+                    <span className="compare-row__who">{t.common.externalLlm}</span>
                     {row.b === null ? (
                       <span className="compare-row__missing">
                         {t.scan.compare.notFound(sideName('b'))}
@@ -290,7 +294,7 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
       </ul>
 
       <fieldset className="compare-totals-choice" data-testid="compare-totals">
-        <legend>{v.totalsTitle}</legend>
+        <legend>{t.common.totalsAndTaxTable}</legend>
         {result.totals.differs ? (
           <>
             <p>
@@ -362,7 +366,7 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
               className="button button--secondary button--block"
               onClick={() => setConfirming(false)}
             >
-              {v.editsCancel}
+              {t.common.keepMyEdits}
             </button>
           </div>
         ) : (
@@ -371,7 +375,7 @@ export function CompareView({ session, edited, notes, onUse, onBack }: CompareVi
               {v.use}
             </button>
             <button type="button" className="button button--secondary" onClick={onBack}>
-              {v.backButton}
+              {t.common.back}
             </button>
           </div>
         )}

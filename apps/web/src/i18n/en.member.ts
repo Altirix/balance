@@ -1,6 +1,5 @@
 /** Strings of the member screen (D46): one member's balance and what you share. */
 export const member = {
-  back: 'Back to balances',
   notFound: 'This member is not in the group.',
   since: (date: string) => `Member since ${date}`,
   isOwed: 'is owed overall',
@@ -28,6 +27,5 @@ export const member = {
   noShared: (name: string) => `No expenses moved money between you and ${name}.`,
   /** Second line of a shared expense: "Ines paid €72.00 · 8 Jun". */
   paidLine: (payer: string, amount: string, date: string) => `${payer} paid ${amount} · ${date}`,
-  you: 'you',
   note: 'Amounts show what each expense moved between you. Transfers are worked out for the whole group, so they can differ.',
 } as const;

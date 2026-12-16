@@ -132,7 +132,7 @@ describe('editing the details of another member (T2)', () => {
     await user.click(screen.getByRole('button', { name: p.handles.save }));
     expect(await screen.findByRole('alert')).toHaveTextContent(p.handles.otherQuestion('Ana'));
     expect(screen.queryByRole('button', { name: p.handles.save })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: p.handles.otherCancel }));
+    await user.click(screen.getByRole('button', { name: en.common.cancel }));
     expect(await outboxEvents()).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: p.handles.save }));
     await user.click(await screen.findByRole('button', { name: p.handles.otherConfirm }));
@@ -195,7 +195,7 @@ describe('Pay on the member screen (D47)', () => {
     renderAt('/group');
     const heading = await screen.findByRole('heading', {
       level: 2,
-      name: en.balances.balancesTitle,
+      name: en.common.balances,
     });
     const row = within(heading.closest('section') as HTMLElement).getByRole('link', {
       name: /Ana/,
@@ -282,7 +282,7 @@ describe('Pay screen', () => {
     const seeded = await seedBalancesGroup(flat(null));
     renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
     expect(await screen.findByText(s.noHandles('Ana'))).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: s.markPaid })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: en.common.markAsPaid })).toBeInTheDocument();
   });
 
   it('shows nothing to pay for an unknown pair', async () => {
@@ -308,7 +308,7 @@ describe('Mark as paid?', () => {
   it('records a partial settlement with the edited amount', async () => {
     const user = userEvent.setup();
     const router = renderAt(await payPath());
-    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    await user.click(await screen.findByRole('button', { name: en.common.markAsPaid }));
     const field = await screen.findByLabelText(s.paidLabel);
     expect(field).toHaveValue('40.00');
     await user.clear(field);
@@ -327,7 +327,7 @@ describe('Mark as paid?', () => {
   it('keeps the paid amount when the link amount changes after the prompt opens', async () => {
     const user = userEvent.setup();
     renderAt(await payPath());
-    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    await user.click(await screen.findByRole('button', { name: en.common.markAsPaid }));
     const paid = await screen.findByLabelText(s.paidLabel);
     await user.clear(paid);
     await user.type(paid, '9.00');
@@ -337,18 +337,18 @@ describe('Mark as paid?', () => {
   it('refuses a bad amount and saves nothing', async () => {
     const user = userEvent.setup();
     renderAt(await payPath());
-    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    await user.click(await screen.findByRole('button', { name: en.common.markAsPaid }));
     const field = await screen.findByLabelText(s.paidLabel);
     await user.clear(field);
     await user.click(screen.getByRole('button', { name: s.yes }));
-    expect(await screen.findByText(en.balances.settle.amountErrorEmpty)).toBeInTheDocument();
+    expect(await screen.findByText(en.common.amountErrorEmpty)).toBeInTheDocument();
     expect(await outboxEvents()).toHaveLength(0);
   });
 
   it('asks twice for a payment above the balance', async () => {
     const user = userEvent.setup();
     const router = renderAt(await payPath());
-    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    await user.click(await screen.findByRole('button', { name: en.common.markAsPaid }));
     const field = await screen.findByLabelText(s.paidLabel);
     await user.clear(field);
     await user.type(field, '55.00');
@@ -363,9 +363,11 @@ describe('Mark as paid?', () => {
   it('closes the prompt with Not yet', async () => {
     const user = userEvent.setup();
     renderAt(await payPath());
-    await user.click(await screen.findByRole('button', { name: s.markPaid }));
+    await user.click(await screen.findByRole('button', { name: en.common.markAsPaid }));
     await user.click(await screen.findByRole('button', { name: s.notYet }));
     expect(screen.queryByRole('heading', { name: s.promptTitle })).not.toBeInTheDocument();
-    expect(within(document.body).getByRole('button', { name: s.markPaid })).toBeInTheDocument();
+    expect(
+      within(document.body).getByRole('button', { name: en.common.markAsPaid }),
+    ).toBeInTheDocument();
   });
 });

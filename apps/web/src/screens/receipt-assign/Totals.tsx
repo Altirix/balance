@@ -31,14 +31,14 @@ function partsText(
   const s = t.receipt.assign;
   return [
     taxed !== undefined ? `${s.partNet} ${formatAmount(taxed.net, currency)}` : null,
-    part.discount !== 0 ? `${s.partDiscount} ${formatAmount(part.discount, currency)}` : null,
+    part.discount !== 0 ? `${t.common.discount} ${formatAmount(part.discount, currency)}` : null,
     taxed !== undefined
-      ? `${s.partTax} ${formatAmount(taxed.tax, currency)}`
+      ? `${t.common.tax} ${formatAmount(taxed.tax, currency)}`
       : part.tax !== 0
-        ? `${s.partTax} ${formatAmount(part.tax, currency)}`
+        ? `${t.common.tax} ${formatAmount(part.tax, currency)}`
         : null,
     part.service !== 0 ? `${s.partService} ${formatAmount(part.service, currency)}` : null,
-    part.tip !== 0 ? `${s.partTip} ${formatAmount(part.tip, currency)}` : null,
+    part.tip !== 0 ? `${t.common.tip} ${formatAmount(part.tip, currency)}` : null,
   ]
     .filter((x): x is string => x !== null)
     .join(', ');
@@ -69,7 +69,7 @@ export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
                     <span className="assign-totals__parts">
                       {taxed
                         ? parts
-                        : `${s.partItems} ${formatAmount(m.items, currency)}, ${parts}`}
+                        : `${t.common.items} ${formatAmount(m.items, currency)}, ${parts}`}
                     </span>
                   )}
                 </span>
@@ -81,7 +81,7 @@ export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
         {open > 0 ? (
           <li className="assign-totals__row assign-totals__row--open">
             <span>
-              <span className="assign-totals__name">{s.notAssigned}</span>
+              <span className="assign-totals__name">{t.common.notAssignedYet}</span>
               <span className="assign-totals__parts">
                 {s.unassignedAmount(open, formatAmount(view.unassignedAmounts.total, currency))}
               </span>
@@ -98,7 +98,7 @@ export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
         ) : null}
         <li className="assign-totals__row assign-totals__row--total">
           <span>
-            <span className="assign-totals__name">{s.receiptTotal}</span>
+            <span className="assign-totals__name">{t.common.receiptTotal}</span>
             {taxed ? (
               <span className="assign-totals__parts">
                 {partsText(view.receipt, currency, view.receiptTax)}

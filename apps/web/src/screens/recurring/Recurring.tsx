@@ -32,7 +32,7 @@ export function Recurring() {
       <PageHeader title={r.title} backTo="/more" />
 
       <Link className="button" to="/more/recurring/new">
-        {r.create}
+        {t.common.newRecurringBill}
       </Link>
 
       {notice !== null ? (

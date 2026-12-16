@@ -11,7 +11,7 @@ describe('BottomNav', () => {
         <BottomNav />
       </MemoryRouter>,
     );
-    const nav = screen.getByRole('navigation', { name: en.nav.label });
+    const nav = screen.getByRole('navigation', { name: en.common.group });
     const links = within(nav).getAllByRole('link');
     expect(links).toHaveLength(NAV_ITEMS.length);
     const shapes = new Set<string>();

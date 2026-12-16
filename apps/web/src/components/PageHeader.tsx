@@ -42,7 +42,7 @@ export function PageHeader({
   title,
   titleId = 'screen-title',
   backTo,
-  backLabel = t.header.back,
+  backLabel = t.common.back,
   backState,
   onBack,
   action,

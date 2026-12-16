@@ -85,7 +85,7 @@ describe('open batches of other devices', () => {
     // Nothing is sent before the confirm.
     expect(await loadOutbox(w.groupId)).toEqual([]);
     expect(screen.getByText(s.confirmTitle)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: s.keep }));
+    await user.click(screen.getByRole('button', { name: en.common.keepIt }));
     expect(screen.queryByText(s.confirmTitle)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: s.close }));
     await user.click(screen.getByRole('button', { name: s.confirm }));

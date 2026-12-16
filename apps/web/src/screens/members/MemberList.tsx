@@ -97,7 +97,7 @@ export function MemberList({
   return (
     <section aria-labelledby="screen-title" className="stack members">
       <PageHeader
-        title={m.title}
+        title={t.common.members}
         backTo="/more"
         action={
           adding ? undefined : (
@@ -106,7 +106,7 @@ export function MemberList({
               className="button button--secondary page-header__button"
               onClick={() => setAdding(true)}
             >
-              {m.add.open}
+              {t.common.addAMember}
             </button>
           )
         }
@@ -139,7 +139,7 @@ export function MemberList({
         <div className="empty-state">
           <p className="empty-state__title">{m.alone}</p>
           <button type="button" className="button" onClick={() => void share()}>
-            {m.shareLink}
+            {t.common.shareLink}
           </button>
         </div>
       ) : null}
@@ -161,7 +161,7 @@ export function MemberList({
       </ul>
       {nothingFound ? (
         <p role="status" className="field__hint">
-          {m.filterNone}
+          {t.common.noMatch}
         </p>
       ) : null}
 
@@ -200,14 +200,14 @@ function ClaimForMember({
 }
 
 function shareNotice(result: Awaited<ReturnType<typeof shareGroupLink>>): string | null {
-  if (result === 'copied') return t.members.shareCopied;
+  if (result === 'copied') return t.common.linkCopied;
   return result === 'failed' ? t.members.shareFailed : null;
 }
 
 function MemberFilter({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
   const m = t.members;
   return (
-    <Field id="member-filter" label={m.filterLabel}>
+    <Field id="member-filter" label={t.common.findAMember}>
       {(aria) => (
         <input
           id="member-filter"
@@ -251,7 +251,7 @@ function MemberButton({
       <span className="member-row__main">
         <span className="member-row__name">
           {member.data.name}
-          {you ? <span className="badge">{m.youBadge}</span> : null}
+          {you ? <span className="badge">{t.common.you}</span> : null}
           {linked ? <span className="badge">{m.linkedBadge}</span> : null}
         </span>
         <span className="member-row__status">{status}</span>
@@ -332,9 +332,14 @@ function AddMemberForm({
       noValidate
       aria-labelledby="add-member-title"
     >
-      <h2 id="add-member-title">{m.add.heading}</h2>
+      <h2 id="add-member-title">{t.common.addAMember}</h2>
       <NewNameField name={name} error={nameError} lookAlike={check.lookAlike} onChange={setName} />
-      <Field id="member-move-in" label={m.add.moveIn} hint={m.add.moveInHint} error={dateError}>
+      <Field
+        id="member-move-in"
+        label={t.common.moveInDate}
+        hint={m.add.moveInHint}
+        error={dateError}
+      >
         {(aria) => (
           <input
             id="member-move-in"
@@ -360,10 +365,10 @@ function AddMemberForm({
       ) : null}
       <div className="button-row">
         <button type="submit" className="button" disabled={busy || atLimit}>
-          {busy ? m.add.saving : m.add.submit}
+          {busy ? t.common.saving : m.add.submit}
         </button>
         <button type="button" className="button button--secondary" onClick={onClose}>
-          {m.add.cancel}
+          {t.common.cancel}
         </button>
       </div>
     </form>
@@ -386,14 +391,14 @@ function ArchivedSection({
   if (members.length === 0) return null;
   return (
     <section aria-labelledby="archived-title" className="stack">
-      <h2 id="archived-title">{m.archive.listHeading}</h2>
+      <h2 id="archived-title">{t.common.archived}</h2>
       <ul className="member-list" aria-label={m.archive.listLabel}>
         {members.map((member) => (
           <li key={member.id} className="member-item">
             <MemberButton
               member={member}
               you={false}
-              status={m.status.archived}
+              status={t.common.archived}
               onManage={onManage}
             />
             <button
@@ -429,7 +434,7 @@ function NewNameField({
   return (
     <div className="field">
       <label className="field__label" htmlFor="member-name">
-        {a.name}
+        {t.common.name}
       </label>
       <input
         id="member-name"

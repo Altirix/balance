@@ -139,7 +139,7 @@ export function entityLabel(type: EntityType, record: EntityRecord, ctx: LineCon
       return (record as { data: { mime: string } }).data.mime;
     case 'budget': {
       const scope = (record as BudgetRecord).data.category_id;
-      return scope === null ? t.budget.groupName : categoryDisplay(ctx.state, scope).label;
+      return scope === null ? t.common.wholeGroup : categoryDisplay(ctx.state, scope).label;
     }
     default:
       return '';
@@ -208,7 +208,7 @@ export function factLines(type: EntityType, record: EntityRecord, ctx: LineConte
       const e = (record as ExpenseRecord).data;
       return [
         `${a.diff.labels.title} ${e.title}`,
-        `${a.diff.labels.amount} ${expenseAmountText(ctx, e)}`,
+        `${t.common.amount} ${expenseAmountText(ctx, e)}`,
         a.facts.paidBy(payersText(ctx, e)),
         a.facts.date(date(ctx, e.expense_date)),
         a.facts.split(t.expenses.methods[e.split.method]),
@@ -217,7 +217,7 @@ export function factLines(type: EntityType, record: EntityRecord, ctx: LineConte
     case 'member': {
       const m = (record as MemberRecord).data;
       return [
-        `${a.diff.labels.name} ${m.name}`,
+        `${t.common.name} ${m.name}`,
         `${a.diff.labels.periods} ${periodsText(ctx, m.periods)}`,
       ];
     }
@@ -244,20 +244,20 @@ function genericFacts(record: EntityRecord, ctx: LineContext): string[] {
 
 const FIELD_LABELS: Record<string, string> = {
   title: a.diff.labels.title,
-  name: a.diff.labels.name,
-  amount: a.diff.labels.amount,
+  name: t.common.name,
+  amount: t.common.amount,
   base_amount: a.diff.labels.baseAmount,
   rate: a.diff.labels.rate,
-  category_id: a.diff.labels.category,
+  category_id: t.common.category,
   parent_id: a.diff.labels.parent,
-  preset_id: a.diff.labels.preset,
-  note: a.diff.labels.note,
-  from_member_id: a.diff.labels.from,
-  to_member_id: a.diff.labels.to,
-  settled_date: a.diff.labels.date,
-  expense_date: a.diff.labels.date,
+  preset_id: t.common.preset,
+  note: t.common.note,
+  from_member_id: t.common.from,
+  to_member_id: t.common.to,
+  settled_date: t.common.date,
+  expense_date: t.common.date,
   method: a.diff.labels.method,
-  time_zone: a.diff.labels.timeZone,
+  time_zone: t.common.timeZone,
 };
 
 export function fieldLabel(key: string): string {
@@ -271,8 +271,8 @@ export function showValue(
   data: Data,
   ctx: LineContext,
 ): string | null {
-  if (value === null || value === undefined || value === '') return a.facts.none;
-  if (typeof value === 'boolean') return value ? t.activity.facts.open : a.facts.none;
+  if (value === null || value === undefined || value === '') return t.common.none;
+  if (typeof value === 'boolean') return value ? t.activity.facts.open : t.common.none;
   if (typeof value === 'number') {
     const currency = typeof data.currency === 'string' ? data.currency : null;
     // A base amount is always in the group currency, never in the currency of the record.
@@ -319,7 +319,12 @@ function moneyLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] 
   const amountChanged = b.amount !== e.amount || b.currency !== e.currency;
   if (amountChanged) {
     out.push(
-      change(ctx, l.amount, formatAmount(b.amount, b.currency), formatAmount(e.amount, e.currency)),
+      change(
+        ctx,
+        t.common.amount,
+        formatAmount(b.amount, b.currency),
+        formatAmount(e.amount, e.currency),
+      ),
     );
   }
   // The base amount is in the group currency, not in the currency of the expense.
@@ -340,7 +345,7 @@ function moneyLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] 
     out.push(
       change(
         ctx,
-        t.currency.diff.rateSource,
+        t.common.rateSource,
         rateSourceName(b.rate_source),
         rateSourceName(e.rate_source),
       ),
@@ -351,10 +356,14 @@ function moneyLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] 
 
 /** The split method, or what changed in its inputs (tax data on its own lines). */
 function splitLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] {
-  const l = a.diff.labels;
   if (b.split.method !== e.split.method) {
     return [
-      change(ctx, l.split, t.expenses.methods[b.split.method], t.expenses.methods[e.split.method]),
+      change(
+        ctx,
+        t.common.split,
+        t.expenses.methods[b.split.method],
+        t.expenses.methods[e.split.method],
+      ),
     ];
   }
   const taxLines = taxDiffLines(b, e);
@@ -390,7 +399,7 @@ function shareLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] 
 }
 
 function presetText(id: string | null): string {
-  return id === null ? a.facts.none : a.diff.presetSet;
+  return id === null ? t.common.none : a.diff.presetSet;
 }
 
 function expenseDiff(b: ExpenseData, e: ExpenseData, ctx: LineContext) {
@@ -399,23 +408,28 @@ function expenseDiff(b: ExpenseData, e: ExpenseData, ctx: LineContext) {
   if (b.title !== e.title) out.push(change(ctx, l.title, b.title, e.title));
   out.push(...moneyLines(b, e, ctx));
   if (b.expense_date !== e.expense_date) {
-    out.push(change(ctx, l.date, date(ctx, b.expense_date), date(ctx, e.expense_date)));
+    out.push(change(ctx, t.common.date, date(ctx, b.expense_date), date(ctx, e.expense_date)));
   }
   if (b.category_id !== e.category_id) {
     out.push(
-      change(ctx, l.category, categoryName(ctx, b.category_id), categoryName(ctx, e.category_id)),
+      change(
+        ctx,
+        t.common.category,
+        categoryName(ctx, b.category_id),
+        categoryName(ctx, e.category_id),
+      ),
     );
   }
   const wasPayers = payersText(ctx, b);
   const nowPayers = payersText(ctx, e);
-  if (wasPayers !== nowPayers) out.push(change(ctx, l.paidBy, wasPayers, nowPayers));
+  if (wasPayers !== nowPayers) out.push(change(ctx, t.common.paidBy, wasPayers, nowPayers));
   out.push(...splitLines(b, e, ctx), ...shareLines(b, e, ctx));
   if (!same(b.items, e.items)) out.push(a.diff.items);
   if (b.preset_id !== e.preset_id) {
-    out.push(change(ctx, l.preset, presetText(b.preset_id), presetText(e.preset_id)));
+    out.push(change(ctx, t.common.preset, presetText(b.preset_id), presetText(e.preset_id)));
   }
   if (b.note !== e.note)
-    out.push(change(ctx, l.note, b.note ?? a.facts.none, e.note ?? a.facts.none));
+    out.push(change(ctx, t.common.note, b.note ?? t.common.none, e.note ?? t.common.none));
   return out;
 }
 
@@ -427,10 +441,10 @@ function stateOf(record: EntityRecord): string {
     removed?: boolean;
     cleared?: boolean;
   };
-  if (r.deleted === true || r.removed === true || r.cleared === true) return a.diff.stateDeleted;
-  if (r.archived === true) return a.diff.stateArchived;
-  if (r.paused === true) return a.diff.statePaused;
-  return a.diff.stateActive;
+  if (r.deleted === true || r.removed === true || r.cleared === true) return t.common.deleted;
+  if (r.archived === true) return t.common.archived;
+  if (r.paused === true) return t.common.paused;
+  return t.common.active;
 }
 
 /**

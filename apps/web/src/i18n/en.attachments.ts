@@ -43,7 +43,6 @@ export const attachments = {
     rejected: 'The server refused this photo. Remove it and pick another one.',
     missing_file: 'This photo is no longer on this device. Remove it and add it again.',
   },
-  retry: 'Try again',
   removeN: (n: number) => `Remove photo ${n}`,
   /** A photo picked for a payment, on Settle up (board SettleUpPhoto). */
   added: 'Photo added',
@@ -58,9 +57,7 @@ export const attachments = {
   },
   viewer: {
     title: 'Photo',
-    close: 'Close',
     previous: 'Previous',
-    next: 'Next',
     counter: (n: number, total: number) => `${n} of ${total}`,
     loading: 'Loading photo',
     unavailable: 'This photo is not available.',
@@ -69,7 +66,6 @@ export const attachments = {
     alt: 'Photo of the receipt or expense',
   },
   thumb: {
-    loading: 'Loading',
     unavailable: 'Not available',
     loadFailed: 'Could not load',
   },

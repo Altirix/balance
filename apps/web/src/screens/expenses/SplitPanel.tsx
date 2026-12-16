@@ -87,7 +87,7 @@ export function SplitPanel(props: SplitPanelProps) {
       <section className="split-card" aria-labelledby="split-card-title">
         <div className="split-card__head">
           <h2 id="split-card-title" className="split-card__title">
-            {c.title}
+            {t.common.split}
             {isItem ? null : (
               <>
                 {' '}
@@ -104,7 +104,7 @@ export function SplitPanel(props: SplitPanelProps) {
               ref={pillRef}
               onClick={() => setMenu(!menu)}
             >
-              {c.preset} <span aria-hidden="true">▾</span>
+              {t.common.preset} <span aria-hidden="true">▾</span>
             </button>
           )}
         </div>
@@ -256,7 +256,7 @@ function MethodTabs(props: { method: SplitMethod; onChoose: (method: SplitMethod
     tabRefs.current[method]?.focus();
   };
   return (
-    <div role="tablist" aria-label={t.sheets.split.methods} className="split-card__methods">
+    <div role="tablist" aria-label={t.common.splitMethod} className="split-card__methods">
       {PANEL_METHODS.map((method, index) => (
         <button
           key={method}
@@ -298,7 +298,7 @@ function AddMembers(props: {
     return (
       <button type="button" className="split-card__add" onClick={() => setOpen(true)}>
         <PlusIcon className="icon" />
-        {c.addMember}
+        {t.common.addAMember}
       </button>
     );
   }
@@ -308,7 +308,7 @@ function AddMembers(props: {
       everyone={props.everyone}
       counts={props.counts}
       tones={props.tones}
-      label={c.addMember}
+      label={t.common.addAMember}
       lead={c.addLabel}
       chipLabel={c.addOneLabel}
       everyoneChip
@@ -408,7 +408,7 @@ function TotalLine(props: {
     return (
       <div className="split-card__total">
         <p className="split-total">
-          <span>{c.total}</span>
+          <span>{t.common.total}</span>
           <span>{c.sharesTotal(sharesText(totalShares(split)))}</span>
         </p>
         <p className="split-card__tip">{c.percentTip}</p>

@@ -40,7 +40,6 @@ const handles = {
   otherHint: 'Money is sent to these details. Only change them if this member asked you to.',
   otherQuestion: (name: string) => `Save these changes to the payment details of ${name}?`,
   otherConfirm: 'Yes, change them',
-  otherCancel: 'Cancel',
   save: 'Save payment details',
   saved: 'Payment details saved.',
   noneLocked: 'No payment details yet.',
@@ -50,7 +49,6 @@ const handles = {
 /** The Pay screen. */
 const screen = {
   title: 'Pay',
-  back: 'Back to balances',
   noTransfer: 'There is nothing to pay between these members.',
   pays: (from: string, to: string) => `${from} pays ${to}`,
   suggested: (amount: string) => `Suggested transfer: ${amount}`,
@@ -84,7 +82,6 @@ const screen = {
   /** Note in the link. It never names the group or a member. */
   linkNote: 'Settling up',
   afterOpen: 'Come back here after you pay. The app will ask if you want to mark it as paid.',
-  markPaid: 'Mark as paid',
   promptTitle: 'Mark as paid?',
   promptHint: 'Change the amount if you paid less. The rest stays as a smaller transfer.',
   paidLabel: 'Amount paid',

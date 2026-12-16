@@ -50,10 +50,10 @@ function rowLabel(row: ExpenseRow, today: string): string {
   return [
     t.expenses.list.rowLabel(rowTitle(row), both, rowPaid(row), formatShortDate(row.date, today)),
     row.openReceipt ? t.receipt.openBadge : null,
-    row.refunded === 'full' ? t.refunds.tagFull : null,
+    row.refunded === 'full' ? t.common.refunded : null,
     row.refunded === 'partial' ? t.refunds.tagPartial : null,
     row.recurringBillId !== null ? t.recurring.mark : null,
-    row.provisional ? t.currency.rate.provisionalLabel : null,
+    row.provisional ? t.common.provisionalRate : null,
     row.pending ? t.expenses.common.pendingBadge : null,
   ]
     .filter((x) => x !== null)

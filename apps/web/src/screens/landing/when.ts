@@ -16,7 +16,7 @@ export function lastActivityText(iso: string, now: Date = new Date()): string {
   if (Number.isNaN(at.getTime())) return '';
   const days = Math.round((localDay(now) - localDay(at)) / DAY);
   const s = t.screens.landing;
-  if (days <= 0) return s.today;
+  if (days <= 0) return t.common.todayText;
   if (days < 7) return new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(at);
   if (days < 28) return s.weeksAgo(Math.floor(days / 7));
   return new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' }).format(at);

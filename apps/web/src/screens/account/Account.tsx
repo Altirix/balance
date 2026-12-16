@@ -123,7 +123,7 @@ export function Account() {
       <PageHeader
         title={titleOf(shown, isSignedIn)}
         onBack={() => (back ? void navigate(-1) : go(HOME))}
-        backLabel={a.back}
+        backLabel={t.common.back}
       />
       {notice === null ? null : (
         <p role="status" className="notice notice--success">
@@ -146,17 +146,16 @@ export function Account() {
 }
 
 function titleOf(view: AccountView, isSignedIn: boolean): string {
-  const a = t.account;
   switch (view.kind) {
     case 'scan':
-      return a.scan.heading;
+      return t.common.scanACode;
     case 'show':
-      return isSignedIn ? a.device.heading : a.device.signInHeading;
+      return isSignedIn ? t.common.addADevice : t.common.signIn;
     case 'recover':
-      return a.recover.heading;
+      return t.common.useYourRecoveryCode;
     case 'approve':
-      return a.approve.title;
+      return t.common.addADevice;
     default:
-      return a.title;
+      return t.common.yourAccount;
   }
 }

@@ -12,7 +12,6 @@ export const pictures = {
     openSent: 'See what will be sent',
     title: 'What the reader sees',
     titleSent: 'What will be sent to the server',
-    close: 'Close',
     previous: 'Previous photo',
     next: 'Next photo',
     counter: (n: number, total: number) => `Photo ${n} of ${total}`,
@@ -36,7 +35,6 @@ export const pictures = {
       'This is the photo as it leaves the device: turned upright, made smaller, with all photo data such as place and time taken out.',
     linesNote: 'Tap a boxed line to find it in the list.',
     lineButton: (name: string) => `Go to ${name} in the list`,
-    unnamed: 'Unnamed line',
     steps: {
       grey: 'made grey',
       grey_balanced: 'made grey',

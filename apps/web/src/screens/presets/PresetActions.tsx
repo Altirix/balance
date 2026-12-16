@@ -34,7 +34,7 @@ export function PresetActions({ ctx, preset }: PresetActionsProps) {
       <h2 id="preset-actions-title">{p.manage}</h2>
       {failed ? (
         <p role="alert" className="notice notice--error">
-          {p.errorFailed}
+          {t.common.changeNotSaved}
         </p>
       ) : null}
       {confirming ? (
@@ -49,7 +49,7 @@ export function PresetActions({ ctx, preset }: PresetActionsProps) {
               className="button button--secondary"
               onClick={() => setConfirming(false)}
             >
-              {p.confirmNo}
+              {t.common.keepIt}
             </button>
           </div>
         </div>
@@ -61,7 +61,7 @@ export function PresetActions({ ctx, preset }: PresetActionsProps) {
             aria-label={p.remove(name)}
             onClick={() => setConfirming(true)}
           >
-            {p.removeShort}
+            {t.common.delete}
           </button>
         </div>
       )}

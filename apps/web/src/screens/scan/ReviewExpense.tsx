@@ -56,9 +56,9 @@ export function ExpenseSection({
   return (
     <section className="card scan-card" aria-labelledby="scan-expense-title">
       <h2 id="scan-expense-title" className="card__title">
-        {r.sectionExpense}
+        {t.common.expense}
       </h2>
-      <Field id={ids.title} label={r.description} hint={r.titleHint} error={titleError}>
+      <Field id={ids.title} label={t.common.description} hint={r.titleHint} error={titleError}>
         {(aria) => (
           <input
             id={ids.title}
@@ -77,7 +77,7 @@ export function ExpenseSection({
       </Field>
       <div className="field">
         <label className="field__label" htmlFor={ids.date}>
-          {r.date}
+          {t.common.date}
         </label>
         <input
           id={ids.date}
@@ -104,7 +104,7 @@ export function ExpenseSection({
         onChange={(next: PaidBy) => set({ payerId: next.payerId, payers: next.payers })}
       />
       <CategoryPicker
-        legend={r.category}
+        legend={t.common.category}
         name="scan-category"
         state={ctx.state}
         value={state.categoryId}

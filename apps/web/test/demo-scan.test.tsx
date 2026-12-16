@@ -50,14 +50,14 @@ describe('receipt scan in the demo group (D36)', () => {
     renderScan();
     expect(await screen.findByText(en.demo.refused.serverReader)).toBeVisible();
     expect(screen.queryByText(c.modeLegend)).toBeNull();
-    expect(screen.queryByText(c.modeServer)).toBeNull();
+    expect(screen.queryByText(en.common.externalLlm)).toBeNull();
     expect(startScan).not.toHaveBeenCalled();
   });
 
   it('a normal group on the same server offers the server reader', async () => {
     await seedGroup();
     renderScan();
-    expect(await screen.findByText(c.modeServer)).toBeVisible();
+    expect(await screen.findByText(en.common.externalLlm)).toBeVisible();
     expect(screen.queryByText(en.demo.refused.serverReader)).toBeNull();
   });
 });

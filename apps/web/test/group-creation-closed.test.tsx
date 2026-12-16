@@ -47,9 +47,9 @@ afterEach(() => {
 
 async function fillAndSubmit() {
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText(create.groupName), 'Flat 12');
-  await user.type(screen.getByLabelText(create.yourName), 'Ana');
-  await user.click(screen.getByRole('button', { name: create.submit }));
+  await user.type(await screen.findByLabelText(en.common.groupName), 'Flat 12');
+  await user.type(screen.getByLabelText(en.common.yourName), 'Ana');
+  await user.click(screen.getByRole('button', { name: en.common.createGroup }));
 }
 
 describe('group creation closed', () => {
@@ -65,7 +65,7 @@ describe('group creation closed', () => {
   it('landing keeps "Create group" on an open server', async () => {
     stub(() => json({ group_creation: 'open' }));
     renderAt('/');
-    expect(await screen.findByRole('link', { name: landing.create })).toBeVisible();
+    expect(await screen.findByRole('link', { name: en.common.createGroup })).toBeVisible();
     expect(screen.queryByText(landing.creationClosed)).toBeNull();
   });
 
@@ -74,18 +74,18 @@ describe('group creation closed', () => {
     renderAt('/');
     expect(await screen.findByText(landing.creationClosed)).toBeVisible();
     expect(screen.getByText(landing.closedTitle)).toBeVisible();
-    expect(screen.queryByRole('link', { name: landing.create })).toBeNull();
-    expect(screen.queryByRole('link', { name: en.splitwise.landing.restore })).toBeNull();
+    expect(screen.queryByRole('link', { name: en.common.createGroup })).toBeNull();
+    expect(screen.queryByRole('link', { name: en.common.restoreFromAFile })).toBeNull();
   });
 
   it('landing keeps "Create group" when the server cannot be asked or is older', async () => {
     stub(() => json({ error: { code: 'not_found' } }, 404));
     renderAt('/');
-    expect(await screen.findByRole('link', { name: landing.create })).toBeVisible();
+    expect(await screen.findByRole('link', { name: en.common.createGroup })).toBeVisible();
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
     cleanup();
     renderAt('/');
-    expect(await screen.findByRole('link', { name: landing.create })).toBeVisible();
+    expect(await screen.findByRole('link', { name: en.common.createGroup })).toBeVisible();
   });
 
   it('a stale open answer: the 403 on submit shows the notice and stores nothing', async () => {
@@ -94,7 +94,7 @@ describe('group creation closed', () => {
     await fillAndSubmit();
     expect(await screen.findByText(create.creationClosed)).toBeVisible();
     expect(screen.queryByText(create.errorFailed)).toBeNull();
-    expect(screen.queryByRole('button', { name: create.submit })).toBeNull();
+    expect(screen.queryByRole('button', { name: en.common.createGroup })).toBeNull();
     expect(await getDb().groups.count()).toBe(0);
   });
 
@@ -106,7 +106,7 @@ describe('group creation closed', () => {
     // The landing notice has the same words, so wait for what only the create screen shows.
     await screen.findByRole('link', { name: create.creationClosedBack });
     expect(screen.getByText(create.creationClosed)).toBeVisible();
-    expect(screen.queryByLabelText(create.groupName)).toBeNull();
+    expect(screen.queryByLabelText(en.common.groupName)).toBeNull();
   });
 
   it('the restore screen shows the notice when the server is known to be closed', async () => {

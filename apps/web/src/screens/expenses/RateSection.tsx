@@ -73,7 +73,7 @@ export function RateSection(props: RateSectionProps) {
   return (
     <section className="rate-box" aria-labelledby={`${props.id}-title`} id={props.id}>
       <h2 id={`${props.id}-title`} className="sr-only">
-        {t.currency.rate.title}
+        {t.common.exchangeRate}
       </h2>
       {fieldOpen ? (
         <OwnRate key={direction} {...props} fieldId={fieldId} direction={direction} />

@@ -69,7 +69,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
       <h2 id="bill-actions-title">{r.manage}</h2>
       {failed ? (
         <p role="alert" className="notice notice--error">
-          {r.errorFailed}
+          {t.common.changeNotSaved}
         </p>
       ) : null}
 
@@ -89,7 +89,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
               className="button button--secondary"
               onClick={() => setPanel(null)}
             >
-              {r.confirmNo}
+              {t.common.keepIt}
             </button>
           </div>
         </div>
@@ -128,7 +128,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
               className="button button--secondary"
               onClick={() => setPanel(null)}
             >
-              {r.resume.cancel}
+              {t.common.cancel}
             </button>
           </div>
         </form>
@@ -159,7 +159,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
             aria-label={r.row.remove(title)}
             onClick={() => openPanel('delete')}
           >
-            {r.row.removeShort}
+            {t.common.delete}
           </button>
         </div>
       )}

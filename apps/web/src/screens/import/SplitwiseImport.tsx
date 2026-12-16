@@ -82,7 +82,11 @@ export function SplitwiseImport() {
   if (demo) {
     return (
       <section aria-labelledby="screen-title" className="import stack">
-        <PageHeader title={s.title} backTo={SETTINGS_PATH} backLabel={s.back} />
+        <PageHeader
+          title={t.common.importFromAnotherApp}
+          backTo={SETTINGS_PATH}
+          backLabel={t.common.backToSettings}
+        />
         <DemoRefusal reason={t.demo.refused.import} />
       </section>
     );
@@ -90,9 +94,9 @@ export function SplitwiseImport() {
   if (ctx === null) {
     return (
       <LoadingScreen
-        title={s.title}
+        title={t.common.importFromAnotherApp}
         backTo={SETTINGS_PATH}
-        backLabel={s.back}
+        backLabel={t.common.backToSettings}
         className="import stack"
         text={t.exportData.screen.loading}
       />
@@ -241,7 +245,11 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
 
   return (
     <section aria-labelledby="screen-title" className="import stack">
-      <PageHeader title={s.title} backTo={SETTINGS_PATH} backLabel={s.back} />
+      <PageHeader
+        title={t.common.importFromAnotherApp}
+        backTo={SETTINGS_PATH}
+        backLabel={t.common.backToSettings}
+      />
 
       {phase.name === 'wizard' && deviceId !== null ? (
         <OpenBatchNotice
@@ -410,7 +418,7 @@ function WizardButtons({
           disabled={!canNext}
           onClick={() => dispatch({ type: 'next' })}
         >
-          {s.controls.next}
+          {t.common.next}
         </button>
       )}
       <button
@@ -421,7 +429,7 @@ function WizardButtons({
           dispatch({ type: wizard.step === 'members' ? 'reset' : 'back' });
         }}
       >
-        {wizard.step === 'members' ? s.file.another : s.controls.back}
+        {wizard.step === 'members' ? t.common.chooseAnotherFile : t.common.back}
       </button>
     </div>
   );

@@ -214,7 +214,7 @@ describe('a deleted group with unsent changes (T7)', () => {
     expect(text).toContain('Taxi');
     expect(await db.groups.get(w.groupId)).toBeDefined();
     await user.click(screen.getByRole('button', { name: d.deleted.remove }));
-    expect(await screen.findByRole('button', { name: d.deleted.home })).toBeVisible();
+    expect(await screen.findByRole('button', { name: en.common.ok })).toBeVisible();
     await expectGone(db, w.groupId);
     vi.restoreAllMocks();
   });
@@ -295,7 +295,7 @@ describe('screens', () => {
 
   /** The "Delete group" button, once the group name is loaded and the button is enabled. */
   async function openButton(): Promise<HTMLElement> {
-    const button = await screen.findByRole('button', { name: d.section.action });
+    const button = await screen.findByRole('button', { name: en.common.deleteGroup });
     await waitFor(() => expect(button).toBeEnabled());
     return button;
   }
@@ -348,7 +348,7 @@ describe('screens', () => {
     expect(dialog).toHaveTextContent(d.confirm.body('Flat 12'));
     expect(screen.getAllByRole('link', { name: d.section.exportFirst }).length).toBeGreaterThan(0);
     const submit = screen.getByRole('button', { name: d.confirm.submit });
-    const field = screen.getByLabelText(d.confirm.label);
+    const field = screen.getByLabelText(en.common.groupName);
     await user.type(field, 'Flat 1');
     expect(submit).toBeDisabled();
     await user.type(field, '2');
@@ -358,7 +358,7 @@ describe('screens', () => {
     expect(router.state.location.pathname).toBe('/deleted');
     expect(calls).toContain(`delete ${JSON.stringify({ confirm_name: 'Flat 12' })}`);
     expect(await db.groups.get(w.groupId)).toBeUndefined();
-    await user.click(screen.getByRole('button', { name: d.deleted.home }));
+    await user.click(screen.getByRole('button', { name: en.common.ok }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(await db.meta.get(DELETED_NOTICE_KEY)).toBeUndefined();
   });
@@ -369,7 +369,7 @@ describe('screens', () => {
     renderAt('/more/settings');
     const user = userEvent.setup();
     await user.click(await openButton());
-    await user.type(await screen.findByLabelText(d.confirm.label), 'Flat 12');
+    await user.type(await screen.findByLabelText(en.common.groupName), 'Flat 12');
     await user.click(screen.getByRole('button', { name: d.confirm.submit }));
     expect(await screen.findByRole('alert')).toHaveTextContent(d.errors.mismatch);
     expect(await db.groups.get(w.groupId)).toBeDefined();

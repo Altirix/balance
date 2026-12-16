@@ -3,34 +3,24 @@
  * expense, and the refund entry itself. Plain text only: React escapes every value.
  */
 export const refunds = {
-  /** Expense actions: opens the Refund step. */
-  action: 'Refund',
-  /** Small text tag on the expense list row and the detail. */
-  tagFull: 'Refunded',
   tagPartial: 'Partly refunded',
   /** "Partly refunded: £20.00 of £60.00". */
   partly: (refunded: string, total: string) => `Partly refunded: ${refunded} of ${total}`,
-  full: 'Refunded',
   /** Heading of the linked refunds on the original. */
   listTitle: 'Refunds',
   /** One linked refund: "5 Jan, £20.00, Wine". The note is left out when there is none. */
   row: (date: string, amount: string, note: string | null) =>
     note === null ? `${date}, ${amount}` : `${date}, ${amount}, ${note}`,
-  /** On the refund entry: a link back to the original. */
-  refundOfLabel: 'Refund of',
   refundOf: (title: string) => `Refund of ${title}`,
   originalDeleted: (title: string) => `${title} (deleted)`,
   /** Why a linked refund has no Edit action. */
   noEdit: 'To change a refund, delete it and refund again.',
   step: {
-    title: 'Refund',
     /** "Dinner, £60.00. £40.00 can be refunded." */
     context: (title: string, total: string, left: string) =>
       `${title}, ${total}. ${left} can be refunded.`,
     amount: 'Amount refunded',
     amountHint: 'All that is left by default. Lower it for a partial refund.',
-    date: 'Date',
-    note: 'Note',
     noteHint: 'Optional',
     backTo: 'Money back to',
     /** One receiver line: "Ana £12.00". */
@@ -38,7 +28,6 @@ export const refunds = {
     change: 'Change who got it',
     sameAsPaid: 'Back to the payers',
     save: 'Save refund',
-    saving: 'Saving',
     failed: 'The refund was not saved. Try again.',
     errors: {
       amount: (left: string) => `Amount: enter a number above 0, at most ${left}.`,

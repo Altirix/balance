@@ -122,7 +122,7 @@ export function payersProblem(
   hasAmount: boolean,
 ): string | null {
   const p = t.expenses.form.payers;
-  if (!hasAmount) return p.needAmount;
+  if (!hasAmount) return t.common.enterTheAmountFirst;
   if (Object.keys(evaluation.fieldErrors).length > 0) return p.fieldInvalid;
   const { kind, gap } = evaluation.balance;
   if (kind === 'short') return p.short(formatAmount(gap, currency));

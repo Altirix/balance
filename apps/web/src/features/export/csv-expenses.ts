@@ -53,7 +53,7 @@ function ledgerEntries(state: ProjectionState): LedgerEntry[] {
     entries.push({
       id: record.id,
       date: e.expense_date,
-      type: e.amount < 0 ? s.types.refund : s.types.expense,
+      type: e.amount < 0 ? t.common.refund : t.common.expense,
       description: e.title,
       category: category.topLabel,
       subcategory: category.subLabel,
@@ -75,12 +75,12 @@ function ledgerEntries(state: ProjectionState): LedgerEntry[] {
     entries.push({
       id: record.id,
       date: p.settled_date,
-      type: s.types.payment,
+      type: t.common.payment,
       description: s.paymentDescription(
         nameOf(state, p.from_member_id),
         nameOf(state, p.to_member_id),
       ),
-      category: s.paymentCategory,
+      category: t.common.payment,
       subcategory: '',
       original: `${p.currency} ${plainDecimal(p.amount, p.currency)}`,
       base: p.base_amount,
@@ -122,17 +122,17 @@ export function buildExpensesCsv(state: ProjectionState): CsvResult {
   const members = columnMembers(state, involved);
 
   const header: CsvCell[] = [
-    s.columns.date,
+    t.common.date,
     s.columns.type,
-    s.columns.description,
-    s.columns.category,
+    t.common.description,
+    t.common.category,
     s.columns.subcategory,
     s.columns.original,
     s.columns.base(baseCurrency),
-    s.columns.paidBy,
-    s.columns.note,
+    t.common.paidBy,
+    t.common.note,
     ...members.map((m) => m.header),
-    s.columns.refundOf,
+    t.common.refundOf,
   ];
   const rows: CsvCell[][] = [header];
   for (const entry of entries) {
@@ -152,7 +152,7 @@ export function buildExpensesCsv(state: ProjectionState): CsvResult {
   }
   rows.push([
     '',
-    s.types.balance,
+    t.common.balance,
     s.totalBalance,
     '',
     '',
@@ -178,7 +178,7 @@ export function buildBalancesCsv(state: ProjectionState): CsvResult {
   const members = columnMembers(state, involved);
 
   const rows: CsvCell[][] = [
-    [s.balances.member, s.balances.balance(baseCurrency), s.balances.currency, s.balances.status],
+    [t.common.member, s.balances.balance(baseCurrency), t.common.currency, t.common.status],
   ];
   for (const m of members) {
     const amount = balances.get(m.id) ?? 0;
@@ -186,7 +186,7 @@ export function buildBalancesCsv(state: ProjectionState): CsvResult {
       m.header,
       csvNumber(plainDecimal(amount, baseCurrency)),
       baseCurrency,
-      amount > 0 ? s.balances.owed : amount < 0 ? s.balances.owes : s.balances.settled,
+      amount > 0 ? s.balances.owed : amount < 0 ? s.balances.owes : t.common.settled,
     ]);
   }
   return { text: buildCsv(rows), rowCount: members.length };
@@ -203,12 +203,12 @@ export function buildBudgetsCsv(state: ProjectionState, today: string): CsvResul
   const b = s.budgets;
   const rows: CsvCell[][] = [
     [
-      b.scope,
+      t.common.budgetFor,
       b.amount(baseCurrency),
       b.month,
       b.spent(baseCurrency),
       b.left(baseCurrency),
-      b.status,
+      t.common.status,
     ],
   ];
   for (const row of budgets) {

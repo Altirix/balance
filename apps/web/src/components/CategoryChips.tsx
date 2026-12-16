@@ -73,7 +73,7 @@ export function CategoryChips({
         {legend}
         {suggested ? (
           <span id={markId} className="badge cat-field__mark">
-            {p.suggested}
+            {t.common.suggested}
           </span>
         ) : null}
       </span>
@@ -105,7 +105,7 @@ export function CategoryChips({
           aria-expanded={open}
           onClick={() => setOpen(true)}
         >
-          {p.more}
+          {t.common.more}
         </button>
       </div>
       {open

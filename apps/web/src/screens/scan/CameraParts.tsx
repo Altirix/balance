@@ -165,7 +165,7 @@ export function CameraControls({
           onClick={onReview}
           disabled={!hasPieces || scanner.busy}
         >
-          {c.done}
+          {t.common.done}
         </button>
       ) : null}
     </div>
@@ -193,7 +193,7 @@ function SweepButton({ scanner, full }: { scanner: ScannerView; full: boolean })
       onClick={scanner.finishSweep}
       disabled={phase !== 'recording'}
     >
-      {c.sweep.done}
+      {t.common.done}
     </button>
   );
 }

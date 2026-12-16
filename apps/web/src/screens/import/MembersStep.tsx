@@ -50,8 +50,8 @@ export function MembersStep({ file, mapping, existing, onChange }: Props) {
           <caption className="sr-only">{s.tableLabel}</caption>
           <thead>
             <tr>
-              <th scope="col">{s.colName}</th>
-              <th scope="col">{s.colChoice}</th>
+              <th scope="col">{t.common.inTheFile}</th>
+              <th scope="col">{t.common.inThisGroup}</th>
             </tr>
           </thead>
           <tbody>

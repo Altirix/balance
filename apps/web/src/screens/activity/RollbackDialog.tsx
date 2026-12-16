@@ -80,8 +80,8 @@ export function RollbackDialog({
             <caption className="sr-only">{u.changesLabel}</caption>
             <thead>
               <tr>
-                <th scope="col">{u.colField}</th>
-                <th scope="col">{u.colNow}</th>
+                <th scope="col">{t.common.what}</th>
+                <th scope="col">{t.common.now}</th>
                 <th scope="col">{u.colAfter}</th>
               </tr>
             </thead>
@@ -99,10 +99,10 @@ export function RollbackDialog({
 
         <section aria-labelledby={`${titleId}-balances`}>
           <h3 id={`${titleId}-balances`} className="rollback__subtitle">
-            {u.balancesTitle}
+            {t.common.balancesAfterUndo}
           </h3>
           {prepared.effects.length === 0 ? (
-            <p>{u.balancesNone}</p>
+            <p>{t.common.balancesDoNotChange}</p>
           ) : (
             <ul className="rollback__effects">
               {prepared.effects.map((effect) => (
@@ -122,7 +122,7 @@ export function RollbackDialog({
 
         <div className="button-row">
           <button type="button" className="button" disabled={busy} onClick={() => void confirm()}>
-            {busy ? u.saving : confirmLabel}
+            {busy ? t.common.saving : confirmLabel}
           </button>
           <button
             type="button"

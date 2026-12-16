@@ -75,12 +75,8 @@ export const expenses = {
     item: 'Item',
   },
   common: {
-    back: 'Back',
     namesPhrase,
-    notFoundTitle: 'Expense not found',
     notFoundBody: 'This expense does not exist or was deleted.',
-    toList: 'Back to expenses',
-    refundBadge: 'Refund',
     pendingBadge: 'Waiting to sync',
     /** The second sentence of a progress line, "£40.00 of £60.00 paid. £20.00 to go." */
     toGo: (diff: string) => `${diff} to go.`,
@@ -89,7 +85,6 @@ export const expenses = {
   list: {
     empty: 'No expenses yet.',
     emptyAction: 'Add the first expense',
-    add: 'Add expense',
     /** Two or more payers, the one who paid most first: "Ana and Ben paid", "Ana and 2 others paid". */
     severalPaid: (names: readonly string[]) => `${namesPhrase(names)} paid`,
     /** The row's second line (board Expenses): "Marta paid · your share €9.50". */
@@ -128,18 +123,12 @@ export const expenses = {
   },
   form: {
     titleAdd: 'New expense',
-    titleEdit: 'Edit expense',
-    amount: 'Amount',
     amountHint: 'Numbers only. Use a dot or a comma for decimals.',
-    currency: 'Currency',
-    description: 'Description',
     /** Placeholder of the description field (the visible label stays). */
     descriptionHint: 'For example: Groceries',
-    paidBy: 'Paid by',
     payers: {
       names: (names: readonly string[]) => (names.length === 0 ? 'nobody yet' : namesPhrase(names)),
       addPerson: 'Add a person',
-      addPayer: 'Add a payer',
       // The Paid by card (boards AddExpense, AddExpenseMore)
       cardTotal: (paid: string, total: string) => `${paid} of ${total}`,
       addAsPayer: (name: string) => `Add ${name} as a payer`,
@@ -151,33 +140,23 @@ export const expenses = {
       short: (diff: string) =>
         `${diff} to go. Add it to a payer, or clear an amount to share the rest.`,
       over: (diff: string) => `${diff} too much. Take it off a payer's amount.`,
-      needAmount: 'Enter the amount first.',
       fieldInvalid: 'Enter an amount, for example 12.50.',
-      /** "All N members…" opens this sheet in a big group (item 13). */
-      sheetTitle: 'Add a payer',
       sheetLead: (n: number) =>
         n === 1 ? '1 member is not paying yet.' : `${n} members are not paying yet.`,
       saveBlocked: (reason: string) => `Save is off. ${reason}`,
       errors: payerErrors,
     },
-    date: 'Date',
     /** The form's Date sheet (board AddExpenseDate). */
     dateSheet: {
       close: 'Close, keep the date',
-      quickLabel: 'Quick picks',
-      today: 'Today',
-      yesterday: 'Yesterday',
       ago: (n: number) =>
         n === 0 ? 'today' : n === 1 ? 'yesterday' : n > 0 ? `${n} days ago` : `in ${-n} days`,
       use: (day: string) => `Use ${day}`,
     },
-    category: 'Category',
     save: 'Save expense',
     saveChanges: 'Save changes',
-    saving: 'Saving',
     saveFailed: 'The expense was not saved. Try again. Your entries are still here.',
     fixErrors: 'Fix the marked fields, then save again.',
-    tryAgain: 'Try again',
     errors: {
       amountEmpty: 'Amount: enter a number above 0.',
       amountInvalid: 'Amount: enter a number above 0.',
@@ -197,20 +176,13 @@ export const expenses = {
     },
   },
   split: {
-    title: 'Split',
     context: (amount: string, payer: string) => `Total ${amount} · Paid by ${payer}`,
     receiptContext: (amount: string) => `Receipt total ${amount}`,
-    methodTabs: 'Split method',
-    totalCheck: 'Total check',
     everyone: 'Everyone',
     noOne: 'No one',
-    filterLabel: 'Find a member',
-    filterPlaceholder: 'Find a member',
-    noMatch: 'No member has this name.',
     selectedCount: (n: number, total: number) => `${n} of ${total} selected`,
     itemStart: 'Add the items, then tap a name and each item to share it.',
     membersHeading: (date: string) => `Members active on ${date}`,
-    membersList: 'Members',
     include: (name: string) => `Include ${name}`,
     exactLabel: (name: string) => `${name}: amount`,
     percentLabel: (name: string) => `${name}: percent`,
@@ -226,12 +198,10 @@ export const expenses = {
     overMoney: (diff: string) => `${diff} too much. Take it off a member.`,
     shortPercent: (diff: string) => `${diff}% to go. Add it to a member.`,
     overPercent: (diff: string) => `${diff}% too much. Take it off a member.`,
-    needAmount: 'Enter the amount first.',
     fieldInvalidMoney: 'Enter an amount, for example 12.50.',
     fieldInvalidPercent: 'Enter a percent from 0 to 100 with up to 2 decimals.',
     fieldInvalidWeight: 'Enter a number of shares with up to 3 decimals, for example 2 or 1.5.',
     apply: 'Apply split',
-    cancel: 'Cancel',
     rounding:
       'When the amount does not divide evenly, some shares are 1 cent (or the smallest unit) more.',
     errors: splitErrors,
@@ -239,12 +209,9 @@ export const expenses = {
   items: {
     hint: 'Tap a name, then tap items. A price with a minus sign is a discount line.',
     memberPicker: 'Assign to',
-    lines: 'Items',
     emptyLines: 'No items yet. Add the first item.',
     add: 'Add item',
     limitReached: (max: number) => `You can add up to ${max} items.`,
-    name: 'Item name',
-    price: 'Price',
     nameDefault: (n: number) => `Item ${n}`,
     edit: (name: string) => `Edit ${name}`,
     done: (name: string) => `Done with ${name}`,
@@ -253,20 +220,14 @@ export const expenses = {
       `${name}, ${price}, ${assigned}. Tap to change who shares it.`,
     assignedTo: (names: string) => `Shared by ${names}`,
     notAssigned: 'Not assigned',
-    discount: 'Discount',
     discountHint: 'Optional. Money off the whole receipt.',
-    tax: 'Tax',
     taxIncluded: 'Tax is already in the prices',
     extras: 'Extra charges',
-    service: 'Service charge',
     serviceHint: 'A fee printed on the bill by the venue.',
-    tip: 'Tip or service',
     tipHint: 'Extra money you add on top of the bill.',
     amountNote: (amount: string) =>
       `The expense amount is ${amount}. Applying sets it to the receipt total.`,
     owes: 'Each member owes',
-    unassignedRow: 'Not assigned yet',
-    receiptTotal: 'Receipt total',
     itemsLeft: (n: number) =>
       n === 1
         ? '1 item has no member yet. Tap a name, then the item.'
@@ -297,22 +258,11 @@ export const expenses = {
     rowMember: (name: string) => `Service charge, paid by ${name}`,
   },
   detail: {
-    title: 'Expense',
-    paidBy: 'Paid by',
     payers: 'Who paid',
-    date: 'Date',
-    category: 'Category',
-    shares: 'Shares',
-    /** The Split row (board ExpenseDetail): "Equal · 4 people". */
-    split: 'Split',
     splitLine: (method: string, people: number) =>
       people === 1 ? `${method} · 1 person` : `${method} · ${people} people`,
     /** Me in the shares: "Marta (you)". */
     you: (name: string) => `${name} (you)`,
-    deleteShort: 'Delete',
-    taxLine: 'Tax',
-    tipLine: 'Tip or service',
-    edit: 'Edit expense',
     delete: 'Delete expense',
     actions: 'Expense actions',
     confirmTitle: 'Delete this expense?',

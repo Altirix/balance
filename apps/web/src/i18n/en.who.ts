@@ -3,9 +3,7 @@
  * JoinFromSettings). Merged into `en` as `screens.whoAreYou`.
  */
 export const whoAreYou = {
-  title: 'Who are you?',
   titleStart: 'Who are ',
-  titleEm: 'you',
   titleEnd: '?',
   opened: (group: string) => `You opened the group ${group}`,
   changeEyebrow: 'Change who you are',
@@ -16,8 +14,6 @@ export const whoAreYou = {
   lockedHint: 'Linked to an account. Sign in to use it.',
   memberLocked: (name: string) => `${name}, linked to an account`,
   memberLabel: (name: string, date: string) => `${name}, member since ${date}`,
-  thisDevice: 'This device',
-  listLabel: 'Members',
   filterLabel: 'Find your name',
   filterNone: (query: string) => `No one called “${query}” in this group.`,
   notListed: "I'm not listed",
@@ -27,10 +23,8 @@ export const whoAreYou = {
   addNamedSub: 'Not in the list? Add yourself',
   addNamedLabel: (name: string) => `Add ${name} to the group`,
   addTitle: 'Add me to the group',
-  nameLabel: 'Your name',
   nameHint: 'This is how the group will see you.',
   add: 'Add me',
-  cancel: 'Cancel',
   nameTaken: (name: string, withArticle: string) =>
     `There is already ${withArticle} in this group. If that is you, tap ${name} above. ` +
     `If not, add a surname or initial, like “${name} S”.`,
@@ -39,5 +33,4 @@ export const whoAreYou = {
   errorFailed: 'Could not save your choice on this device. Try again.',
   foot: 'Only this device stores your choice. You can change it in Settings.',
   footChange: 'Switching only changes this device. Nothing in the group changes.',
-  backToSettings: 'Settings',
 } as const;

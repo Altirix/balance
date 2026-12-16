@@ -110,7 +110,7 @@ function DuplicateCard(props: {
       </p>
       <dl className="scan-duplicates__facts">
         <div>
-          <dt>{d.now}</dt>
+          <dt>{t.common.now}</dt>
           <dd data-testid="duplicate-now">{factsText(now, state.currency)}</dd>
         </div>
         <div>

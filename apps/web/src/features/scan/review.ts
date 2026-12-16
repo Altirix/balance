@@ -340,7 +340,7 @@ export function reviewFromScan(
   if (draft.discount_minor > 0) {
     state = newLine(state, 'discount');
     const line = state.lines[state.lines.length - 1] as ReviewLine;
-    line.name = t.scan.review.discountName;
+    line.name = t.common.discount;
     line.price = amountToInputText(draft.discount_minor, currency);
     line.scanIndex = -1;
   }

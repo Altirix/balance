@@ -37,7 +37,7 @@ export function SettleUp() {
   if (session.status !== 'ready') {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.balances.settle.title} />
+        <PageHeader title={t.common.settleUp} />
       </section>
     );
   }
@@ -50,7 +50,7 @@ function SettleBody({ group, memberId }: { group: GroupRow; memberId: string }) 
   if (!state || !view) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.balances.settle.title} />
+        <PageHeader title={t.common.settleUp} />
       </section>
     );
   }
@@ -168,14 +168,14 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
   if (view.transfers.length === 0 && !fixed) {
     return (
       <section aria-labelledby="screen-title" className="settle settle--screen">
-        <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
+        <PageHeader title={t.common.settleUp} backTo="/group" backLabel={t.common.backToBalances} />
         <SettledState state={state} view={view} today={today} />
       </section>
     );
   }
 
   const index = view.transfers.findIndex((x) => x.from === payer && x.to === receiver);
-  const position = index < 0 ? s.positionOther : s.position(index + 1, view.transfers.length);
+  const position = index < 0 ? t.common.change : s.position(index + 1, view.transfers.length);
   const shown = preview !== null && result.ok ? preview : null;
 
   return (
@@ -183,9 +183,9 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
       <section aria-labelledby="screen-title" className="settle settle--screen" hidden={picking}>
         {picking ? null : (
           <PageHeader
-            title={s.title}
+            title={t.common.settleUp}
             backTo="/group"
-            backLabel={s.back}
+            backLabel={t.common.backToBalances}
             action={
               <button
                 type="button"
@@ -430,10 +430,10 @@ function NoForm() {
   const s = t.balances.settle;
   return (
     <section aria-labelledby="screen-title" className="settle">
-      <PageHeader title={s.title} backTo="/group" backLabel={s.back} />
+      <PageHeader title={t.common.settleUp} backTo="/group" backLabel={t.common.backToBalances} />
       <p className="notice">{s.noOthers}</p>
       <Link className="button button--secondary" to="/group">
-        {s.back}
+        {t.common.backToBalances}
       </Link>
     </section>
   );
@@ -477,7 +477,7 @@ function SettleActions({ failed, disabled }: { failed: boolean; disabled: boolea
       )}
       <button type="submit" className="button button--block" disabled={disabled}>
         <CheckIcon className="icon" />
-        {failed ? s.tryAgain : s.markPaid}
+        {failed ? t.common.tryAgain : t.common.markAsPaid}
       </button>
     </div>
   );

@@ -4,17 +4,17 @@ import { ActivityIcon, ChartIcon, MoreIcon, ReceiptIcon, ScalesIcon } from './ic
 
 export const NAV_ITEMS = [
   // A person's page and the sheets under /group belong to Balances (board Person: Balances lit).
-  { to: '/group', Icon: ScalesIcon, label: t.nav.balances, end: false },
-  { to: '/expenses', Icon: ReceiptIcon, label: t.nav.expenses, end: false },
-  { to: '/activity', Icon: ActivityIcon, label: t.nav.activity, end: false },
+  { to: '/group', Icon: ScalesIcon, label: t.common.balances, end: false },
+  { to: '/expenses', Icon: ReceiptIcon, label: t.common.expenses, end: false },
+  { to: '/activity', Icon: ActivityIcon, label: t.common.activity, end: false },
   { to: '/summaries', Icon: ChartIcon, label: t.nav.summaries, end: false },
-  { to: '/more', Icon: MoreIcon, label: t.nav.more, end: false },
+  { to: '/more', Icon: MoreIcon, label: t.common.moreText, end: false },
 ] as const;
 
 /** Same five tabs on every group screen. NavLink sets aria-current="page" on the active one. */
 export function BottomNav() {
   return (
-    <nav className="bottom-nav" aria-label={t.nav.label}>
+    <nav className="bottom-nav" aria-label={t.common.group}>
       <ul className="bottom-nav__list">
         {NAV_ITEMS.map((item) => (
           <li key={item.to} className="bottom-nav__item">

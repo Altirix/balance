@@ -27,16 +27,13 @@ export const sheets = {
   },
   /** The split card of Add expense (boards AddExpense, AddExpenseShares, AddExpenseExact). */
   split: {
-    title: 'Split',
     people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
-    methods: 'Split method',
     rows: 'People in the split',
     remove: (name: string) => `Remove ${name} from the split`,
     /** Read-only amount of an Equal row. */
     pays: (name: string, amount: string) => `${name} pays ${amount}`,
     less: (name: string) => `One share less for ${name}`,
     more: (name: string) => `One share more for ${name}`,
-    total: 'Total',
     /** "4 shares · 100%". */
     sharesTotal: (shares: string) => `${shares} ${shares === '1' ? 'share' : 'shares'} · 100%`,
     percentTip: 'Make the shares add up to 100 to split by percent.',
@@ -56,8 +53,6 @@ export const sheets = {
       `${name} left the group on ${date}, before this expense. Remove ${name}, or change the date.`,
     notInNotice: (name: string) =>
       `${name} is not in the group on this date. Remove ${name}, or change the date.`,
-    /** "+ Add a member" and its chips (boards AddExpenseAddPerson, AddExpenseAddMany). */
-    addMember: 'Add a member',
     addLabel: 'Add a member:',
     addOne: (name: string) => `+ ${name}`,
     addOneLabel: (name: string) => `Add ${name} to the split`,
@@ -66,17 +61,13 @@ export const sheets = {
     allMembers: (n: number) => `All ${n} members…`,
     /** The sheet (board AddExpenseMembers). */
     addTitle: 'Add to the split',
-    close: 'Close',
     notIn: (n: number) =>
       n === 1 ? '1 member is not in this split.' : `${n} members are not in this split.`,
     search: 'Search members',
     everyoneNotIn: 'Everyone not in the split',
     splitWithYou: (n: number) => (n === 1 ? 'split with you once' : `split with you ${n} times`),
     oftenFirst: 'Most often split with you first',
-    noMatch: 'No member has this name.',
     addPeople: (n: number) => (n === 1 ? 'Add 1 person' : `Add ${n} people`),
-    /** "Preset ▾" on the head line (board AddExpenseMore). */
-    preset: 'Preset',
   },
   /** The Items tab of the split card and the Assign items view of the form (boards
    * AddExpenseItemsNew, EditExpenseItems, ScanManual). */
