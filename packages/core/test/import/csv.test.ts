@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { CSV_LIMITS, decodeUtf8, parseCsv, utf8ByteLength, type CsvLimits } from '../../src/index';
+import { CSV_LIMITS, decodeText, parseCsv, utf8ByteLength, type CsvLimits } from '../../src/index';
 import { fcParams } from '../support/fc-config';
 
 function cells(text: string, limits?: CsvLimits): string[][] {
@@ -150,13 +150,13 @@ describe('parseCsv', () => {
   });
 });
 
-describe('decodeUtf8', () => {
+describe('decodeText', () => {
   it('decodes valid UTF-8 and keeps the byte order mark for the CSV layer', () => {
-    expect(decodeUtf8(new Uint8Array([0xef, 0xbb, 0xbf, 0x61]))).toBe('﻿a');
+    expect(decodeText(new Uint8Array([0xef, 0xbb, 0xbf, 0x61]))).toBe('﻿a');
   });
 
   it('refuses invalid UTF-8 and files over the limit', () => {
-    expect(decodeUtf8(new Uint8Array([0xc3, 0x28]))).toBeNull();
-    expect(decodeUtf8(new Uint8Array(10), 9)).toBeNull();
+    expect(decodeText(new Uint8Array([0xc3, 0x28]))).toBeNull();
+    expect(decodeText(new Uint8Array(10), 9)).toBeNull();
   });
 });

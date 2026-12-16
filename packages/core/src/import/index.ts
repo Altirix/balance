@@ -10,7 +10,7 @@ export {
 } from './issues';
 export {
   CSV_LIMITS,
-  decodeUtf8,
+  decodeText,
   parseCsv,
   utf8ByteLength,
   type CsvLimits,

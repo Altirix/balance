@@ -88,7 +88,10 @@ const SETTLEUP_EMOJI: ReadonlyMap<string, SeedCategoryId> = new Map<string, Seed
   ['👖', 'clothing'],
 ]);
 
-/** English words that Settle Up users often type as a category, beside the Splitwise names. */
+/**
+ * English words that Settle Up users often type as a category, beside the Splitwise names. Words
+ * that name a default sub-category (water, council tax) map to it, not only to its parent.
+ */
 const SETTLEUP_WORDS: ReadonlyMap<string, SeedCategoryId> = new Map<string, SeedCategoryId>([
   ['food', 'food'],
   ['food and drink', 'food'],
@@ -106,7 +109,16 @@ const SETTLEUP_WORDS: ReadonlyMap<string, SeedCategoryId> = new Map<string, Seed
   ['entertainment', 'entertainment'],
   ['tickets', 'entertainment'],
   ['utilities', 'utilities'],
+  ['bills', 'utilities'],
+  ['energy', 'utilities'],
+  ['electricity', 'electricity'],
+  ['electric', 'electricity'],
+  ['water', 'water'],
+  ['council tax', 'council-tax'],
+  ['phone', 'phone'],
   ['internet', 'internet'],
+  ['parking', 'parking'],
+  ['public transport', 'public-transport'],
   ['household', 'household'],
   ['health', 'health'],
   ['subscriptions', 'subscriptions'],
