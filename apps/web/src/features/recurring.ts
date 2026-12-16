@@ -273,7 +273,11 @@ function stepsOf(draft: RecurringDraft): { amounts: (number | null)[]; error: St
 function amountModeFields(
   draft: RecurringDraft,
   amounts: readonly (number | null)[],
-  terms: Pick<RecurringCreatedPayload, 'payer_member_id' | 'preset_id' | 'split'>,
+  terms: {
+    payer_member_id: string;
+    preset_id: string | null;
+    split: RecurringCreatedPayload['split'];
+  },
 ) {
   if (draft.amountMode === 'steps' && draft.steps.length > 0) {
     return {
