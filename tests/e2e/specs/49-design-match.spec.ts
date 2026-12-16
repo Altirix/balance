@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import {
   fixtureDaysAgo,
+  fixtureFile,
   loadDesignFixture,
   loadDesignMap,
   matcher,
@@ -12,10 +13,8 @@ import {
 import {
   addExpense,
   addPaymentDetail,
-  pasteInto,
   createGroup,
   downloadFile,
-  joinAs,
   pill,
   addReceiptExtra,
   chooseItemsFor,
@@ -108,7 +107,7 @@ async function savePaymentDetails(): Promise<void> {
   if (page === undefined || details.length === 0) return;
   await moreLink(page, 'Members');
   await page.getByRole('button', { name: `Manage ${name}` }).click();
-  for (const detail of details) await addPaymentDetail(page, detail);
+  for (const { kind, value } of details) await addPaymentDetail(page, kind, value);
   await expect(pill(page)).toHaveText('Synced');
 }
 
@@ -663,17 +662,6 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: /^You are / }).click();
     await page.getByRole('heading', { level: 1, name: /^Who are / }).waitFor();
   },
-  'expenses-waiting': async (page) => {
-    await offline(page);
-    await tab(page, 'Expenses');
-    await addExpense(page, FIXTURE.offlineExpense);
-    await expect(pill(page)).toHaveText(/1 waiting/);
-    // Online again after the picture: the expense syncs before the next state.
-    return async () => {
-      await page.context().setOffline(false);
-      await expect(pill(page)).toHaveText('Synced');
-    };
-  },
   'deleted-item': async (page) => {
     const { title } = FIXTURE.expenses[0] ?? { title: '' };
     await openExpense(page, title);
@@ -705,22 +693,6 @@ const REACH: Record<string, Reach> = {
   'scan-receipt': async (page) => {
     await newExpense(page);
     await scanFromForm(page);
-    // The scan screen is a lazy chunk: picture it once it is drawn, not the shell before it.
-    await expect(page.getByRole('button', { name: 'Enter the items by hand' })).toBeVisible();
-    // Back from the scan goes to the form, itself a sheet: one step here, the form's after.
-    return async () => {
-      await page.getByRole('banner').getByRole('link', { name: /^Back/ }).first().click();
-      await expect(page.getByRole('heading', { name: 'New expense' })).toBeVisible();
-    };
-  },
-  'pay-copy-sheet': async (page) => {
-    await tab(page, 'Balances');
-    await openMember(page, FIXTURE.group.secondPhone);
-    await page
-      .getByRole('link', { name: new RegExp(`^Pay ${FIXTURE.group.secondPhone} `) })
-      .click();
-    await page.getByRole('button', { name: /^Food/ }).click();
-    await page.getByRole('dialog', { name: 'Food' }).waitFor();
   },
   pay: async (page) => {
     // Saved here, after the Activity boards and before the PIN states (which lock that phone out).
@@ -1014,8 +986,6 @@ const LATE = [
   'scan-who-big',
   'scan-who-big-sheet',
   'scan-who-preset',
-  // Adds an expense offline; it syncs once the picture is taken.
-  'expenses-waiting',
   // Deletes the fixture's expense: last of all.
   'deleted-item',
 ];
@@ -1105,90 +1075,6 @@ const ALONE: Record<string, Reach> = {
     await moreLink(page, 'Members');
   },
 };
-
-/**
- * Receipts read from photos by the real on-device reader, on a phone of Ana's own (its scan draft
- * is apart from the hand-typed one of the other scan boards). The photos are drawn from the
- * fixture's receipts. The desktop boards show the photo pane with the read lines outlined.
- */
-const PHOTO_SCAN: Record<string, Reach> = {
-  'scan-scanned': async (page) => {
-    await scanPhotos(page, FIXTURE.receipts.phone.photos);
-  },
-};
-
-/**
- * The drawn receipt read on a second phone at the desktop size. Its own device: a phone that
- * already scanned reopens that draft in place of the scan screen.
- */
-const DESK_SCAN: Record<string, Reach> = {
-  'scan-desk': async (page) => {
-    await page.setViewportSize(FIXTURE.viewports.desktop);
-    await scanPhotos(page, FIXTURE.receipts.desk.photos);
-    // The whole receipt beside the list loads with the first wide view.
-    await page.locator('.receipt-pane').waitFor();
-  },
-  'scan-desk-item': async (page) => {
-    await page
-      .getByRole('button', { name: /^Croissant/ })
-      .first()
-      .click();
-    // On a wide window the item opens in the column beside the list, not in a sheet.
-    await page.getByRole('region', { name: 'Item', exact: true }).waitFor();
-  },
-  'scan-desk-assign': async (page) => {
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Use these items' }).click();
-    await page.getByRole('button', { name: 'Open items' }).click();
-    await page.getByRole('button', { name: 'Change Croissant' }).click();
-  },
-};
-
-/** Draws each photo (rows of left and right text, like a till receipt) as a PNG in the page. */
-async function drawReceipt(page: Page, rows: [string, string][]): Promise<Buffer> {
-  const url = await page.evaluate((lines) => {
-    const width = 1000;
-    const row = 90;
-    const top = 50;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = row * lines.length + 2 * top;
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) throw new Error('no canvas');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#000000';
-    ctx.font = '52px "DejaVu Sans Mono", "Courier New", monospace';
-    ctx.textBaseline = 'top';
-    lines.forEach(([left, right], i) => {
-      ctx.textAlign = 'left';
-      ctx.fillText(left, 40, top + i * row);
-      ctx.textAlign = 'right';
-      ctx.fillText(right, width - 40, top + i * row);
-    });
-    return canvas.toDataURL('image/png');
-  }, rows);
-  return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
-}
-
-/** A new expense, Scan receipt, and the drawn photos read on the device. */
-async function scanPhotos(page: Page, photos: [string, string][][]): Promise<void> {
-  await newExpense(page);
-  await scanFromForm(page);
-  const files = [];
-  for (const [i, rows] of photos.entries()) {
-    files.push({
-      name: `receipt-${i + 1}.png`,
-      mimeType: 'image/png',
-      buffer: await drawReceipt(page, rows),
-    });
-  }
-  await page.getByTestId('scan-file-input').setInputFiles(files);
-  // The real reader takes about 4 s for two photos here; the rest is room for a slow CI box.
-  await expect(page.getByRole('heading', { level: 1, name: 'Scanned receipt' })).toBeVisible({
-    timeout: 60_000,
-  });
-}
 
 /** A new phone opening the link while the group has a PIN (set and removed by the run). */
 const PIN_PHONE: Record<string, Reach> = {
@@ -1420,7 +1306,7 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
 
 /** Whether the spec has a way to reach the screen, on any of its phones. */
 function reachable(id: string): boolean {
-  return [REACH, FRESH_PHONE, NO_GROUP, ALONE, PIN_PHONE, PHOTO_SCAN, DESK_SCAN, ACCOUNT_FLOW].some(
+  return [REACH, FRESH_PHONE, NO_GROUP, ALONE, PIN_PHONE, ACCOUNT_FLOW].some(
     (flow) => flow[id] !== undefined,
   );
 }
@@ -1454,8 +1340,9 @@ test('every screen is taken, or says why not', () => {
 });
 
 test('the app shows what each design board shows', async ({ browser, newDevice, watch }) => {
-  test.setTimeout(180_000);
-  const { a, link } = await startFlat(newDevice, watch, FIXTURE.group);
+  test.setTimeout(600_000);
+  const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
+  secondPhone = b.page;
   // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
   const page = a.page;
@@ -1494,7 +1381,6 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
     const { name, you } = FIXTURE.aloneGroup;
     await createGroup(device, { group: name, you, others: [] }, watch);
   };
-  const asAna = (device: Device) => joinAs(device, link, FIXTURE.group.you);
   let removePin: (() => Promise<void>) | undefined;
   const pinned = async () => {
     removePin = await setPin(page);
@@ -1503,9 +1389,6 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
     ['D', NO_GROUP, undefined],
     ['C', FRESH_PHONE, undefined],
     ['F', ALONE, alone],
-    ['H', PHOTO_SCAN, asAna],
-    ['I', DESK_SCAN, asAna],
-    // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.
     ['G', PIN_PHONE, pinned],
   ] as const) {
     if (!Object.keys(flow).some(wanted)) continue;

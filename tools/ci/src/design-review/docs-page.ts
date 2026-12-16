@@ -83,7 +83,12 @@ function screenSection(screen: DesignScreen, input: DocsPageInput): string {
     return (
       `<tr><th>${title(theme)}</th>` +
       cell(boardPath, `Board ${board ?? ''}`.trim(), boardMissing, input.width) +
-      cell(shotPath, `App, ${screen.id}, ${theme}`, 'Not captured by spec 49', input.width) +
+      cell(
+        shotPath,
+        `App, ${screen.id}, ${theme}`,
+        `Not captured by spec 49${screen.uncaptured === undefined ? '' : `: ${screen.uncaptured}`}`,
+        input.width,
+      ) +
       `<td>${driftCell(`${screen.id}.${theme}`, input)}</td>` +
       '</tr>'
     );

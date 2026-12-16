@@ -35,11 +35,6 @@ export interface DesignScreen {
   note?: string;
   /** Why spec 49 does not take this screen yet. Every other screen must be reached. */
   uncaptured?: string;
-  /**
-   * CSS selectors of parts that change on every run (a one-time code, its QR picture). Spec 49
-   * paints them over in its picture, so the drift score stays the same from run to run.
-   */
-  mask?: string[];
   elements?: DesignElement[];
 }
 
@@ -102,12 +97,25 @@ export interface DesignFixture {
   expenses: { title: string; amount: string; paidBy: string }[];
   /** Members added later, for the states that need a bigger group or one who moved in earlier. */
   laterMembers: { name: string; movedInDaysAgo?: number }[];
+  /** Payment details a member saves on their own phone (the Pay screen shows them), by name. */
+  paymentDetails: Record<string, { kind: string; value: string }[]>;
+  /** The file the "Import from another app" boards read (path from the repository root), and the rates typed for it. */
+  importFile: { path: string; rates: Record<string, string> };
+  /** A name not in the group, typed on "Who are you?" to add yourself. */
+  newcomer: string;
+  /** A group of one, for the empty and alone boards, on a phone of its own. */
+  aloneGroup: { name: string; you: string };
 }
 
 const FIXTURE_PATH = join(DESIGN_DIR, 'fixture.json');
 
 export function loadDesignFixture(path = FIXTURE_PATH): DesignFixture {
   return JSON.parse(readFileSync(path, 'utf8')) as DesignFixture;
+}
+
+/** A path the fixture names (from the repository root), made absolute. */
+export function fixtureFile(path: string): string {
+  return resolve(REPO_ROOT, path);
 }
 
 /** `YYYY-MM-DD` of `n` days before the fixture's clock, in its time zone. */
