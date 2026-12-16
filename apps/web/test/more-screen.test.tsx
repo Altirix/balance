@@ -48,7 +48,6 @@ describe('More screen', () => {
       expect(link).toHaveAttribute('href', href);
       expect(link.querySelectorAll('svg')).toHaveLength(2);
     }
-    expect(screen.queryByText(en.screens.placeholder)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Recurring bills/ })).toHaveTextContent(
       m.recurringNone,
     );

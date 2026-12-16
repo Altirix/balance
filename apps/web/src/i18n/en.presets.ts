@@ -8,7 +8,6 @@ export const presets = {
   emptyHint: 'In the split editor, choose Shares, then Save as preset.',
   create: 'New preset',
   edit: (name: string) => `Edit ${name}`,
-  editShort: 'Edit',
   remove: (name: string) => `Delete ${name}`,
   removeShort: 'Delete',
   manage: 'Manage this preset',
@@ -29,7 +28,6 @@ export const presets = {
     titleEdit: 'Edit preset',
     name: 'Name',
     nameHint: 'For example: Rent 60/40',
-    method: 'Method',
     membersHeading: 'Members',
     membersList: 'Members in the preset',
     include: (name: string) => `Include ${name}`,
@@ -57,14 +55,10 @@ export const presets = {
   issueFallback: 'This split cannot be saved as a preset.',
   /** Preset picker in the expense form. */
   picker: {
-    label: 'Preset',
-    hint: 'A preset fills the split. You can still change it.',
     none: 'No preset',
     group: 'Presets',
     /** Name of the button that opens the list: "Preset: Rent. Change". */
     trigger: (name: string) => `Preset: ${name}. Change`,
-    close: 'Close',
-    appliedNote: (name: string, date: string) => `Split from the preset ${name} for ${date}.`,
     editedNote: (name: string) =>
       `You changed the split from the preset ${name}. Choose the preset again to reset it.`,
     memberDropped: (name: string, date: string) =>

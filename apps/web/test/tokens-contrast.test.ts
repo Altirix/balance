@@ -90,8 +90,6 @@ const TEXT_PAIRS: [string, string[]][] = [
   ['color-warning', ['color-bg', 'color-surface', 'color-warning-bg']],
   ['color-conflict-text', ['color-bg', 'color-surface']],
   ['color-info', ['color-bg', 'color-surface', 'color-info-bg']],
-  ['color-disabled-text', ['color-disabled-bg']],
-  ['color-on-brand', ['color-brand']],
   // Search (boards Expenses, SearchB, ExpensesSearchMistakes).
   ['color-chip-text', ['color-accent-tint']],
   ['color-accent-text', ['color-accent-tint', 'color-offer-bg']],

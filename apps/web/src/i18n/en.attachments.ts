@@ -19,7 +19,6 @@ export const attachments = {
     saveFailed: 'We could not keep this photo on this device. Try again.',
     draftNote: 'Photos upload after you save the expense.',
     draftNoteSettlement: 'Photos upload after you mark the payment as paid.',
-    photoLabel: (n: number, total: number) => `Photo ${n} of ${total}`,
     open: (n: number, total: number) => `Open photo ${n} of ${total}`,
   },
   states: {

@@ -15,7 +15,6 @@ export const account = {
   unavailable: 'This server does not offer accounts.',
   unsupported: 'This browser cannot use passkeys. Try another browser or device.',
   offline: 'Connect to the internet to use your account.',
-  working: 'Working',
   copied: 'Link copied.',
   copyFailed: 'Could not copy. Select the link and copy it.',
   toClaim: 'Go to your claim',
@@ -116,7 +115,6 @@ export const account = {
     gone: 'This code ran out or was used. Ask the new device for a new one.',
   },
   signOut: 'Sign out on this device',
-  signedOut: 'You are signed out on this device.',
   remove: {
     heading: 'Delete account',
     hint: 'Your members stay in their groups but are no longer locked. This cannot be undone.',

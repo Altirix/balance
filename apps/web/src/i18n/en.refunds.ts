@@ -54,9 +54,6 @@ export const refunds = {
     `${amount} of this expense was refunded (${
       count === 1 ? `1 refund, ${date}` : `${count} refunds, last ${date}`
     }). Lowering the amount below ${amount} is not possible.`,
-  /** Delete of an expense with refunds: the refunds go too, in the same step. */
-  confirmAlso: (n: number) =>
-    n === 1 ? 'Its refund is deleted too.' : `Its ${n} refunds are deleted too.`,
   /** Activity log: a new linked refund. */
   activity: (who: string, title: string) => `${who} recorded a refund of ${title}`,
 } as const;

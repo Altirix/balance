@@ -79,7 +79,7 @@ export const en = {
     failed: 'This screen could not be loaded. Check your connection and try again.',
     retry: 'Try again',
   },
-  header: { back: 'Back', menu: 'Menu' },
+  header: { back: 'Back' },
   sync: {
     label: 'Sync status',
     synced: 'Synced',
@@ -164,8 +164,6 @@ export const en = {
     },
     whoAreYou,
     groupHome: { title: 'Balances' },
-    addExpense: { title: 'Add expense' },
-    settleUp: { title: 'Settle up' },
     expenses: { title: 'Expenses' },
     activity: { title: 'Activity' },
     summaries: { title: 'Summaries' },
@@ -188,7 +186,6 @@ export const en = {
       groupLine: (members: number, currency: string, me: string) =>
         `${members === 1 ? '1 member' : `${members} members`} · ${currency} · you are ${me}`,
     },
-    members: { title: 'Members' },
     settings: {
       title: 'Settings and privacy',
       thisDevice: 'This device',
@@ -198,7 +195,6 @@ export const en = {
       changeHint: 'Only this device stores the choice.',
     },
     notFound: { title: 'Page not found', body: 'This page does not exist.', home: 'Go to start' },
-    placeholder: 'This screen is not built yet.',
   },
 } as const;
 

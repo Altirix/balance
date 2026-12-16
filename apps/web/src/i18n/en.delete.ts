@@ -55,7 +55,6 @@ export const groupDelete = {
     body: (date: string) => `This group will be deleted on ${date} unless someone adds an entry.`,
     keep: 'Keep group',
     keeping: 'Keeping…',
-    kept: 'The group is kept.',
     failed: 'Could not keep the group. Try again when online.',
   },
 } as const;

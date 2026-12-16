@@ -115,6 +115,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
+  cursor: pointer;
 }
 
 .activity-row__toggle:focus-visible {
@@ -137,10 +138,6 @@
 
 .activity-row__subject:hover {
   text-decoration: underline;
-}
-
-.activity-row__toggle {
-  cursor: pointer;
 }
 
 .activity-row__sentence strong {

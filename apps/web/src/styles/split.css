@@ -94,14 +94,6 @@ html:has(.split-bar) {
   font-weight: 400;
 }
 
-/* Several payers: a card with the chosen payers, and an amount line for each. */
-.payers__strip-label {
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
 /* Extra charges of a receipt: service charge and tip, grouped. */
 .item-extras__group {
   display: grid;

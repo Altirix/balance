@@ -1,6 +1,5 @@
 /* Members and presets screens (F06, F07). Layout only. Colours come from tokens.css. */
-.member-list,
-.preset-list {
+.member-list {
   display: grid;
   gap: var(--space-2);
   margin: 0;
@@ -8,8 +7,7 @@
   list-style: none;
 }
 
-.member-row,
-.preset-row {
+.member-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -20,16 +18,14 @@
   background: var(--color-surface);
 }
 
-.member-row__main,
-.preset-row__main {
+.member-row__main {
   display: grid;
   flex: 1 1 auto;
   gap: 2px;
   min-width: 0;
 }
 
-.member-row__name,
-.preset-row__name {
+.member-row__name {
   font-weight: 700;
   overflow-wrap: break-word;
 }
@@ -91,25 +87,6 @@
 
 .member-card .button-row .button {
   flex: 1 1 10rem;
-}
-
-.preset-row {
-  align-items: flex-start;
-  flex-wrap: wrap;
-}
-
-.preset-row__rows {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  overflow-wrap: break-word;
-}
-
-.preset-row__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  flex: 1 1 100%;
 }
 
 .preset-notes {

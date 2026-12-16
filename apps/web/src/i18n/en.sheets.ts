@@ -32,7 +32,6 @@ export const sheets = {
     methods: 'Split method',
     rows: 'People in the split',
     remove: (name: string) => `Remove ${name} from the split`,
-    add: 'Add a person',
     /** Read-only amount of an Equal row. */
     pays: (name: string, amount: string) => `${name} pays ${amount}`,
     less: (name: string) => `One share less for ${name}`,
@@ -45,7 +44,6 @@ export const sheets = {
     exactOf: (done: string, total: string) => `${done} of ${total}`,
     left: (gap: string) => `${gap} left`,
     over: (gap: string) => `${gap} over`,
-    noAmount: 'Enter the amount to see each share.',
     /** No amount yet: the rows show a dash. */
     dash: '–',
     /** Red line under a person who is not in the group on the date (board AddExpenseExact). */
@@ -79,7 +77,6 @@ export const sheets = {
     addPeople: (n: number) => (n === 1 ? 'Add 1 person' : `Add ${n} people`),
     /** "Preset ▾" on the head line (board AddExpenseMore). */
     preset: 'Preset',
-    presetMenu: 'Presets',
   },
   /** The Items tab of the split card and the Assign items view of the form (boards
    * AddExpenseItemsNew, EditExpenseItems, ScanManual). */
@@ -109,7 +106,6 @@ export const sheets = {
     theirs: (name: string) => `${name}’s items`,
     itemsOf: 'Items',
     of: 'of',
-    list: (whose: string) => whose,
     toggle: (name: string, price: string, who: string) => `${name}, ${price}, ${who}`,
     nobody: 'no one yet',
     shared: (names: string) => `shared by ${names}`,

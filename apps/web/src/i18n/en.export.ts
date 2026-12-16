@@ -110,7 +110,6 @@ export const exportData = {
     importAbout: 'Make a new group from a JSON file that Balance exported.',
     importOpen: 'Restore a group',
     rangeLabel: 'Period of the summary',
-    working: 'Preparing the file.',
     failed: 'The file could not be made. Try again.',
     loading: 'Loading the group.',
   },
@@ -143,7 +142,6 @@ export const exportData = {
     cancel: 'Choose another file',
     working: (done: number, total: number) => `Sending the history: ${done} of ${total}.`,
     creating: 'Making the new group.',
-    doneTitle: 'Group restored',
     stalled:
       'The history is not complete yet. The new group is on this device. Check your connection and try again.',
     refusedRates:
