@@ -1,8 +1,8 @@
 import { posix } from 'node:path';
-import type { DesignScreen } from '../design-map.js';
+import { pictureFolder, type DesignScreen } from '../design-map.js';
 
 /**
- * The "Board vs app" page (docs/design/README.md): every screen of design/screens.json with its
+ * The "Board vs app" page (docs/design/README.md): every screen of docs/design/screens.json with its
  * canvas board next to the app, light and dark. Pure, so the test can check the committed page
  * against the design map without a browser. `pnpm design:docs` writes it (docs.ts).
  */
@@ -11,9 +11,9 @@ export type Theme = 'light' | 'dark';
 
 export interface DocsPageInput {
   screens: DesignScreen[];
-  /** Board names with a picture in design/boards. */
-  boards: ReadonlySet<string>;
-  /** `<screen id>.<theme>` of every app picture in the app folder. */
+  /** Board name to its picture's path under the boards folder (`light/mobile/Main.png`). */
+  boards: ReadonlyMap<string, string>;
+  /** Paths under the app folder of every app picture there (`light/mobile/balances.webp`). */
   shots: ReadonlySet<string>;
   /** Paths from the page's folder. */
   boardsPath: string;
@@ -24,7 +24,9 @@ export interface DocsPageInput {
 
 export const SHOT_EXT = 'webp';
 
-export const shotName = (id: string, theme: Theme) => `${id}.${theme}.${SHOT_EXT}`;
+/** An app picture's path under the app folder: <theme>/<mobile|desktop>/<id>.webp. */
+export const shotName = (screen: Pick<DesignScreen, 'id' | 'wide'>, theme: Theme) =>
+  `${pictureFolder(theme, screen.wide)}/${screen.id}.${SHOT_EXT}`;
 
 /** Screens grouped by the first part of their id, in the order of the design map. */
 function groups(screens: DesignScreen[]): Map<string, DesignScreen[]> {
@@ -48,13 +50,10 @@ function cell(path: string | undefined, alt: string, missing: string, width: num
 function screenSection(screen: DesignScreen, input: DocsPageInput): string {
   const rows = (['light', 'dark'] as const).map((theme) => {
     const board = theme === 'dark' ? screen.boards.dark : screen.boards.light;
-    const boardPath =
-      board !== undefined && input.boards.has(board)
-        ? posix.join(input.boardsPath, `${board}.png`)
-        : undefined;
-    const shotPath = input.shots.has(`${screen.id}.${theme}`)
-      ? posix.join(input.appPath, shotName(screen.id, theme))
-      : undefined;
+    const boardFile = board === undefined ? undefined : input.boards.get(board);
+    const boardPath = boardFile === undefined ? undefined : posix.join(input.boardsPath, boardFile);
+    const shot = shotName(screen, theme);
+    const shotPath = input.shots.has(shot) ? posix.join(input.appPath, shot) : undefined;
     const boardMissing = board === undefined ? 'No board' : `No picture of ${board}`;
     return (
       `<tr><th>${title(theme)}</th>` +
@@ -87,13 +86,13 @@ export function docsPage(input: DocsPageInput): string {
     [`## ${title(key)}`, '', ...screens.map((s) => `${screenSection(s, input)}\n`)].join('\n'),
   );
   return [
-    '<!-- Written by `pnpm design:docs` from design/screens.json. Do not edit by hand. -->',
+    '<!-- Written by `pnpm design:docs` from docs/design/screens.json. Do not edit by hand. -->',
     '',
     '# Board vs app',
     '',
     'Each screen of the app next to its board on the design canvas, in light and dark.',
     'The canvas is the source of truth: where the two differ, the app is the one to change.',
-    'The boards come from `design/boards`. The app pictures are taken by e2e spec 49.',
+    'The boards are in `docs/design/boards` and the app pictures in `docs/design/app`, each sorted into `<theme>/<mobile|desktop>/`. The app pictures are taken by e2e spec 49.',
     'The common modules the screens are built from: [Shared parts](components.md).',
     '',
     '## Refresh this page',
@@ -106,7 +105,7 @@ export function docsPage(input: DocsPageInput): string {
     '',
     'An app picture is only replaced when it changed by more than a few pixels.',
     'A screen with no app picture is one that spec 49 does not reach yet.',
-    'Settings are under `docs` in `design/review.config.json`.',
+    'Settings are under `docs` in `docs/design/review.config.json`.',
     '',
     '## Screens',
     '',

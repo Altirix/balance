@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { StyleModel } from './css-model.ts';
 
 /*
- * Which stylesheet rules copy or restyle a shared part (design/parts.json) instead of using it.
+ * Which stylesheet rules copy or restyle a shared part (docs/design/parts.json) instead of using it.
  * Read by parts.test.ts (part of `pnpm style:check`).
  */
 
@@ -31,7 +31,9 @@ export interface PartsManifest {
 const REPO_ROOT = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 
 export function loadParts(): PartsManifest {
-  return JSON.parse(readFileSync(resolve(REPO_ROOT, 'design/parts.json'), 'utf8')) as PartsManifest;
+  return JSON.parse(
+    readFileSync(resolve(REPO_ROOT, 'docs/design/parts.json'), 'utf8'),
+  ) as PartsManifest;
 }
 
 /** Words that name a kind of part: a class with one of them is a part or a copy of one. */

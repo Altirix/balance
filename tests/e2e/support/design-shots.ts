@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import type { Browser, Page } from '@playwright/test';
-import { BOARDS_DIR, type DesignScreen } from '@balance/tools-ci/design-map';
+import { BOARDS_DIR, boardFile, type DesignScreen } from '@balance/tools-ci/design-map';
 
 /**
  * Pictures of each design screen, for spec 49. Off unless one of these is set:
@@ -14,7 +14,7 @@ import { BOARDS_DIR, type DesignScreen } from '@balance/tools-ci/design-map';
  * DESIGN_THEMES lists the themes to take (default `light`; `light,dark` for both). Dark is the
  * system setting (prefers-color-scheme), which the app follows when no theme is picked, so no
  * patch is needed. DESIGN_BOARD_DIRS adds folders to look for board pictures in (dark boards are
- * not in design/boards yet).
+ * not in docs/design/boards yet).
  */
 
 type ShotTheme = 'light' | 'dark';
@@ -30,10 +30,10 @@ const BOARD_DIRS = [
   ...(process.env.DESIGN_BOARD_DIRS ?? '').split(delimiter).filter((d) => d !== ''),
 ];
 
-/** The picture of a board, from design/boards or an extra folder; undefined when none has it. */
+/** The picture of a board, from docs/design/boards or an extra folder; undefined when none has it. */
 function boardPicture(name: string | undefined): string | undefined {
   if (name === undefined) return undefined;
-  return BOARD_DIRS.map((dir) => join(dir, `${name}.png`)).find((path) => existsSync(path));
+  return BOARD_DIRS.map((dir) => boardFile(name, dir)).find((path) => path !== undefined);
 }
 
 /** The board a theme of a screen is drawn on. */

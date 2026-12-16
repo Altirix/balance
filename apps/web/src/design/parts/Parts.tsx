@@ -53,7 +53,7 @@ import '../../styles/summary.css';
 
 /*
  * The shared parts gallery (`pnpm --filter @balance/web dev`, then /parts.html). Each section is
- * one part of design/parts.json with its states, drawn by the app's own components and CSS.
+ * one part of docs/design/parts.json with its states, drawn by the app's own components and CSS.
  * `pnpm design:parts` takes a picture of each section, light and dark, for
  * docs/design/components.md and the canvas page "Shared parts". A state that needs keyboard focus
  * marks its element with `data-focus`, or a wrapper with `data-focus-within` (its first control);
@@ -712,7 +712,7 @@ function SheetPart() {
   );
 }
 
-/** Every part by its id in design/parts.json, in that order. */
+/** Every part by its id in docs/design/parts.json, in that order. */
 const PARTS: Record<string, () => ReactNode> = {
   card: CardPart,
   rows: RowsPart,

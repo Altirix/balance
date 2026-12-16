@@ -1,5 +1,5 @@
 {
-  "$comment": "The shared UI parts of Balance: what each is, where it lives, the classes it owns, and the board on the design canvas (page \"Shared parts\"). Screens build from these. docs/design/components.md is generated from this file (pnpm design:parts). `measure` lists what the picture script reads from the gallery (apps/web/parts.html) for the spacing specs. A part's `variants` are restyles that are part of its design. `oneOffs` are screen classes that copy a part instead of using it: each names the part it should move onto; the style check fails on a new one that is not listed and on a listed one that is gone. See design/README.md.",
+  "$comment": "The shared UI parts of Balance: what each is, where it lives, the classes it owns, and the board on the design canvas (page \"Shared parts\"). Screens build from these. docs/design/components.md is generated from this file (pnpm design:parts). `measure` lists what the picture script reads from the gallery (apps/web/parts.html) for the spacing specs. A part's `variants` are restyles that are part of its design. `oneOffs` are screen classes that copy a part instead of using it: each names the part it should move onto; the style check fails on a new one that is not listed and on a listed one that is gone. See docs/design/design-map.md.",
   "parts": [
     {
       "id": "card",

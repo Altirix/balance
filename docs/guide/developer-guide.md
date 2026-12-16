@@ -73,7 +73,7 @@ The repository is a pnpm workspace.
 | `tools/ci` | Privacy guards, request audit, layering and deploy checks |
 | `tools/docs` | The docs linter |
 | `config` | Example settings, `limits.json`, Caddy files |
-| `design` | The design map: each route paired with its board (`screens.json`), the board pictures, and the review sheet settings. See [design/README.md](../../design/README.md). |
+| `design` | The design map: each route paired with its board (`screens.json`), the board pictures, and the review sheet settings. See [docs/design/design-map.md](../design/design-map.md). |
 | `deploy` | Compose files, Dockerfile, operator guide |
 | `docs` | This documentation |
 
@@ -134,7 +134,7 @@ Check the styles and both themes without a browser (about 3 seconds): tokens set
 pnpm style:check
 ```
 
-Make design review sheets (Before on `main` | After on this checkout | Board, light and dark, changed areas outlined). See [design/README.md](../../design/README.md):
+Make design review sheets (Before on `main` | After on this checkout | Board, light and dark, changed areas outlined). See [docs/design/design-map.md](../design/design-map.md):
 
 ```bash
 pnpm design:review --screens balances,expenses
@@ -156,7 +156,7 @@ pnpm --filter @balance/tools-docs lint:docs
 | How the parts fit | Section 1 above | `apps/api/src/main.ts`, `apps/worker/src/main.ts`, `apps/web/src/sync` |
 | The events | The schemas, with their tests | `packages/schema/src/events` |
 | The money maths | The core package, with its unit and property tests | `packages/core/src/split`, `packages/core/src/balance` |
-| What the screens show | [Design map](../../design/README.md) and [board vs app](../design/README.md) | `apps/web/src/i18n` holds every text |
+| What the screens show | [Design map](../design/design-map.md) and [board vs app](../design/README.md) | `apps/web/src/i18n` holds every text |
 | What is stored 
 ## 6. The reference documents
 

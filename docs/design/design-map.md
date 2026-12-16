@@ -32,11 +32,11 @@ Export the light phone board from the canvas at 390 by 902 pixels, and save it a
 
 ## Board vs app page
 
-[docs/design/README.md](../docs/design/README.md) shows every screen's board next to the app, light and dark. `pnpm design:docs` takes new app pictures with spec 49 and writes the page. After a change to `screens.json` alone, `pnpm design:docs --page-only` rewrites the page from the pictures already there. The app pictures are WebP, and one is only replaced when its pixels changed, so the folder stays small. Its settings and size budget are under `docs` in `review.config.json`.
+[docs/design/README.md](README.md) shows every screen's board next to the app, light and dark. `pnpm design:docs` takes new app pictures with spec 49 and writes the page. After a change to `screens.json` alone, `pnpm design:docs --page-only` rewrites the page from the pictures already there. The app pictures are WebP, and one is only replaced when its pixels changed, so the folder stays small. Its settings and size budget are under `docs` in `review.config.json`.
 
 ## Shared parts
 
-[docs/design/components.md](../docs/design/components.md) is the reference for the common modules (cards, rows, tabs, chips, avatars, buttons, fields, notices, footer, sheet): what each is, its component and props, where screens use it, its measured spacing, and pictures light and dark. The parts are listed in `parts.json`; the gallery `apps/web/parts.html` (`pnpm --filter @balance/web dev`, then `/parts.html`) draws them with the real components. `pnpm design:parts` takes the pictures and writes the page (`--page-only` after a `parts.json` or component change). On the canvas they are the page "Shared parts", one `Part…` board each.
+[docs/design/components.md](components.md) is the reference for the common modules (cards, rows, tabs, chips, avatars, buttons, fields, notices, footer, sheet): what each is, its component and props, where screens use it, its measured spacing, and pictures light and dark. The parts are listed in `parts.json`; the gallery `apps/web/parts.html` (`pnpm --filter @balance/web dev`, then `/parts.html`) draws them with the real components. `pnpm design:parts` takes the pictures and writes the page (`--page-only` after a `parts.json` or component change). On the canvas they are the page "Shared parts", one `Part…` board each.
 
 `pnpm style:check` fails when a screen stylesheet restyles a part's size or spacing, or adds its own chip, pill, tabs, avatar, notice or footer. Use the part instead. A restyle that belongs to the design goes under the part's `variants`; a copy that still has to move goes under `oneOffs`, with the part and a follow-up. Both lists fail when an entry is gone.
 
@@ -91,7 +91,7 @@ pnpm design:review compose sheet.json
 }
 ```
 
-Settings (base, themes, extra board folders, highlight colour, comparison thresholds) are in `design/review.config.json`. Dark board pictures are not in `boards/` yet; `boardDirs` adds the folder they are exported to.
+Settings (base, themes, extra board folders, highlight colour, comparison thresholds) are in `docs/design/review.config.json`. Dark board pictures are not in `boards/` yet; `boardDirs` adds the folder they are exported to.
 
 Spec 49 takes the pictures with `DESIGN_SHOTS_DIR` (bare screenshots) and `DESIGN_THEMES=light,dark`. Dark is the system setting, which the app follows, so no patch is needed. On pull requests CI still uploads `design-compare` (light only).
 

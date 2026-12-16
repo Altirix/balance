@@ -48,7 +48,7 @@ The bottom navigation has five tabs: Balances, Expenses, Activity, Summary, More
 
 Add expense, Edit expense, the expense detail and Settle up open as full-screen sheets (D44). They have no bottom navigation. The main action sits in a footer at the bottom edge, with one line above it. Add and Edit say the total and the split, for example "€38.00 · split 4 ways · €9.50 each". Settle up says "Records the payment for everyone in the group." The app bar's Back closes the sheet.
 
-Each screen's look comes from its board on the design canvas. `design/screens.json` pairs every route with its boards, and `design/boards/` holds their pictures ([design/README.md](../design/README.md)). The wireframes in this document are the first sketches of the flows; where a wireframe and a board differ, the board wins.
+Each screen's look comes from its board on the design canvas. `docs/design/screens.json` pairs every route with its boards, and `docs/design/boards/` holds their pictures ([docs/design/design-map.md](../docs/design/design-map.md)). The wireframes in this document are the first sketches of the flows; where a wireframe and a board differ, the board wins.
 
 ## 3. Flows
 

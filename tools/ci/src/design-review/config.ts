@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { REPO_ROOT } from '../config.js';
 
-/** Settings of `pnpm design:review`, read from design/review.config.json. */
+/** Settings of `pnpm design:review`, read from docs/design/review.config.json. */
 export interface ReviewConfig {
   /** The commit the "Before" pictures come from. */
   base: string;
   themes: ('light' | 'dark')[];
-  /** Folders with board pictures besides design/boards (dark boards live outside the repo). */
+  /** Folders with board pictures besides docs/design/boards (dark boards live outside the repo). */
   boardDirs: string[];
   outDir: string;
   /** Before pictures are kept here per base commit, so a second run skips the base build. */
@@ -56,7 +56,7 @@ export interface DocsConfig {
   maxAppBytes: number;
 }
 
-const REVIEW_CONFIG_PATH = resolve(REPO_ROOT, 'design/review.config.json');
+const REVIEW_CONFIG_PATH = resolve(REPO_ROOT, 'docs/design/review.config.json');
 
 export function loadReviewConfig(path = REVIEW_CONFIG_PATH): ReviewConfig {
   return JSON.parse(readFileSync(path, 'utf8')) as ReviewConfig;

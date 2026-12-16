@@ -23,7 +23,7 @@ import { expect, PHONE, test, type Device } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
 
 /*
- * Each board in design/screens.json lists what it shows. This spec opens the screen in the app
+ * Each board in docs/design/screens.json lists what it shows. This spec opens the screen in the app
  * and looks for each element. A missing element fails (softly, so one run lists them all). An element marked `drift` (the app does
  * not match the board yet) is reported, and fails once the app shows it, so its note goes.
  *
@@ -1022,7 +1022,7 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
     expect
       .soft(
         await locate(page, element).count(),
-        `${screen.id}: the app now shows ${describeElement(element)}. Remove its "drift" note in design/screens.json`,
+        `${screen.id}: the app now shows ${describeElement(element)}. Remove its "drift" note in docs/design/screens.json`,
       )
       .toBe(0);
   }

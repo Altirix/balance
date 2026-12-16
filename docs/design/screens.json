@@ -1,5 +1,5 @@
 {
-  "$comment": "Pairs every app route with its board on the design canvas \"Balance redesign mockup\". See design/README.md.",
+  "$comment": "Pairs every app route with its board on the design canvas \"Balance redesign mockup\". See docs/design/design-map.md.",
   "screens": [
     {
       "id": "landing",

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { REPO_ROOT } from '../config.js';
-import { loadDesignMap, BOARDS_DIR, type DesignScreen } from '../design-map.js';
+import { loadDesignMap, BOARDS_DIR, boardFile, type DesignScreen } from '../design-map.js';
 import { composeSheets, type Box, type Panel, type Row, type Sheet } from './compose.js';
 import { fromRoot, type ReviewConfig } from './config.js';
 
@@ -21,7 +21,7 @@ import { fromRoot, type ReviewConfig } from './config.js';
 export interface RunOptions {
   base: string;
   themes: ('light' | 'dark')[];
-  /** Screen ids from design/screens.json; empty for all. */
+  /** Screen ids from docs/design/screens.json; empty for all. */
   screens: string[];
   out: string;
   before: boolean;
@@ -127,8 +127,8 @@ function beforeShots(options: RunOptions, config: ReviewConfig): { dir: string; 
 function boardPicture(name: string | undefined, config: ReviewConfig): string | undefined {
   if (name === undefined) return undefined;
   return [BOARDS_DIR, ...config.boardDirs.map(fromRoot)]
-    .map((dir) => join(dir, `${name}.png`))
-    .find((path) => existsSync(path));
+    .map((dir) => boardFile(name, dir))
+    .find((path) => path !== undefined);
 }
 
 function sheetFor(
@@ -182,7 +182,7 @@ function sheetFor(
 export async function designReview(options: RunOptions, config: ReviewConfig): Promise<string[]> {
   const map = loadDesignMap();
   const unknown = options.screens.filter((id) => !map.screens.some((s) => s.id === id));
-  if (unknown.length > 0) throw new Error(`not in design/screens.json: ${unknown.join(', ')}`);
+  if (unknown.length > 0) throw new Error(`not in docs/design/screens.json: ${unknown.join(', ')}`);
   const screens = map.screens.filter(
     (s) => options.screens.length === 0 || options.screens.includes(s.id),
   );

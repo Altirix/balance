@@ -1,5 +1,5 @@
 {
-  "$comment": "Settings of `pnpm design:review` (tools/ci/src/design-review). See design/README.md.",
+  "$comment": "Settings of `pnpm design:review` (tools/ci/src/design-review). See docs/design/design-map.md.",
   "base": "origin/main",
   "themes": ["light", "dark"],
   "boardDirs": ["/mnt/project-files/balance-design/build/boards"],
@@ -25,7 +25,7 @@
     "maxAppBytes": 6000000
   },
   "parts": {
-    "manifest": "design/parts.json",
+    "manifest": "docs/design/parts.json",
     "page": "docs/design/components.md",
     "picturesDir": "docs/design/parts",
     "gallery": "parts.html",

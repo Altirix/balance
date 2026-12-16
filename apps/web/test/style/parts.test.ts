@@ -4,7 +4,7 @@ import { loadModel } from './css-model.ts';
 import { findOneOffs, loadParts } from './parts-model.ts';
 
 /**
- * Screens build from the shared parts of design/parts.json (docs/design/components.md). A screen
+ * Screens build from the shared parts of docs/design/parts.json (docs/design/components.md). A screen
  * stylesheet that restyles a part's size or spacing, or adds its own chip, pill, tabs, avatar,
  * notice or footer, makes a one-off variant. Known ones are listed under `oneOffs` with the part
  * they should move onto; a new one fails here, and so does a listed one that is gone.
@@ -34,7 +34,7 @@ describe('shared parts', () => {
         )
         .map((cls) => `${p.id}: .${cls}`),
     );
-    expect(missing, 'a renamed or removed class in design/parts.json').toEqual([]);
+    expect(missing, 'a renamed or removed class in docs/design/parts.json').toEqual([]);
   });
 
   it('have no new one-off copies in screen stylesheets', () => {
@@ -45,7 +45,7 @@ describe('shared parts', () => {
     const fresh = found.filter((f) => !listed.has(key(f))).map((f) => `${key(f)}: ${f.why}`);
     expect(
       fresh,
-      'use the shared part (docs/design/components.md); if a variant is really needed, add it to the part, or list it under oneOffs in design/parts.json with a follow-up',
+      'use the shared part (docs/design/components.md); if a variant is really needed, add it to the part, or list it under oneOffs in docs/design/parts.json with a follow-up',
     ).toEqual([]);
   });
 
@@ -54,7 +54,7 @@ describe('shared parts', () => {
     const all = [...manifest.oneOffs, ...manifest.parts.flatMap((p) => p.variants ?? [])];
     expect(
       all.filter((o) => !now.has(key(o))).map(key),
-      'stale: remove it from design/parts.json',
+      'stale: remove it from docs/design/parts.json',
     ).toEqual([]);
     expect(
       manifest.oneOffs.filter((o) => !ids.has(o.part) || o.followUp.trim() === '').map(key),

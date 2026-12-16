@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { REPO_ROOT } from './config.js';
 
 /**
- * The design map (design/screens.json) pairs every route of the web app with its board on the
+ * The design map (docs/design/screens.json) pairs every route of the web app with its board on the
  * design canvas, or lists it as a gap: a screen that has no board yet. CI fails when a route is
  * in neither list, so a new screen cannot be built without a decision on its design.
  */
@@ -28,7 +28,7 @@ export interface DesignScreen {
   route: string;
   /** The state of the route that the board shows, when it is not the usual one. */
   state?: string;
-  /** Board names on the canvas. `light` also names the image in design/boards/. */
+  /** Board names on the canvas. Each names a picture in docs/design/boards (see `boardFile`). */
   boards: { light: string; dark?: string; desktop?: string };
   /** Taken in a desktop window (1280 × 1080, the desktop boards' size) instead of a phone. */
   wide?: boolean;
@@ -47,9 +47,33 @@ export interface DesignMap {
   gaps: DesignGap[];
 }
 
-const DESIGN_DIR = resolve(REPO_ROOT, 'design');
+const DESIGN_DIR = resolve(REPO_ROOT, 'docs/design');
 const DESIGN_MAP_PATH = join(DESIGN_DIR, 'screens.json');
-export const BOARDS_DIR = join(DESIGN_DIR, 'boards');
+/** Board pictures: docs/design/boards/<theme>/<mobile|desktop>/<Board>.png. */
+export const BOARDS_DIR = resolve(REPO_ROOT, 'docs/design/boards');
+
+/** The folders that board and app pictures are sorted into, by theme then by window. */
+export const PICTURE_FOLDERS = [
+  'light/mobile',
+  'light/desktop',
+  'dark/mobile',
+  'dark/desktop',
+] as const;
+
+/** The folder of a picture: its theme, then mobile, or desktop for a wide screen. */
+export function pictureFolder(theme: 'light' | 'dark', wide: boolean | undefined): string {
+  return `${theme}/${wide === true ? 'desktop' : 'mobile'}`;
+}
+
+/**
+ * The picture of board `name` in `root`: in one of its sorted folders, or loose in `root` itself
+ * (extra board folders outside the repo are flat). Undefined when there is none.
+ */
+export function boardFile(name: string, root = BOARDS_DIR): string | undefined {
+  return [...PICTURE_FOLDERS.map((f) => join(root, f)), root]
+    .map((dir) => join(dir, `${name}.png`))
+    .find((path) => existsSync(path));
+}
 
 export function loadDesignMap(path = DESIGN_MAP_PATH): DesignMap {
   return JSON.parse(readFileSync(path, 'utf8')) as DesignMap;
@@ -119,12 +143,12 @@ function routeProblems(map: DesignMap, mapped: Set<string>, routes: string[]): s
     .filter((route) => !listed.has(route))
     .map(
       (route) =>
-        `${route} has no design board. Add the board to the design canvas first, then pair it in design/screens.json`,
+        `${route} has no design board. Add the board to the design canvas first, then pair it in docs/design/screens.json`,
     );
   const known = new Set(routes);
   const stale = [...listed]
     .filter((route) => !known.has(route))
-    .map((route) => `${route} is in design/screens.json but not in the app`);
+    .map((route) => `${route} is in docs/design/screens.json but not in the app`);
   return [...missing, ...stale];
 }
 
@@ -135,7 +159,9 @@ function screenProblems(map: DesignMap, boardExists: (name: string) => boolean):
     if (ids.has(screen.id)) problems.push(`screen id ${screen.id} is used twice`);
     ids.add(screen.id);
     if (!boardExists(screen.boards.light)) {
-      problems.push(`${screen.id}: no image design/boards/${screen.boards.light}.png`);
+      problems.push(
+        `${screen.id}: no picture of board ${screen.boards.light} in docs/design/boards`,
+      );
     }
     problems.push(...elementProblems(screen));
   }
@@ -146,7 +172,7 @@ function screenProblems(map: DesignMap, boardExists: (name: string) => boolean):
 export function designMapProblems(
   map: DesignMap,
   routes: string[],
-  boardExists = (name: string) => existsSync(join(BOARDS_DIR, `${name}.png`)),
+  boardExists = (name: string) => boardFile(name) !== undefined,
 ): string[] {
   const mapped = new Set(map.screens.map((s) => s.route));
   return [
