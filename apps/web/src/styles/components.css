@@ -748,6 +748,61 @@ button.more__row:hover {
   order: 1;
 }
 
+/* With buttons or the period after it, the pill sits 8px before them (board HeaderNotices). */
+.app-shell:not(.app-shell--wide)
+  .app-header__inner:has(
+    .screen-bar > :not(.screen-bar__back, .screen-bar__text-back, .page-header__title, .app-brand)
+  )
+  .sync-pill-wrap {
+  margin-inline-end: calc(var(--space-2) - var(--space-3));
+  padding-inline-end: 0;
+}
+
+/* A long group name ends in an ellipsis there, as titles do, instead of breaking the row. */
+.app-shell:not(.app-shell--wide) .app-header .app-brand__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Segmented control: a short choice as one pill track, the chosen segment an inner pill. Each
+   segment is a 44px target. Single: native radios under the segments, so keys and readers work.
+   Multiple: toggle buttons with aria-pressed. Concentric: the track is a pill with a 1px border
+   and 3px padding, so the inner pills share its centre. The radii are fixed, not 999px: when the
+   labels do not fit (320px, long words) the segments wrap to a second line and the track turns
+   into a rounded card with the same corners. */
+.segmented {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.app-shell:not(.app-shell--wide) .app-header .screen-bar[hidden] {
+  display: none;
+}
+
+.app-shell:not(.app-shell--wide) .app-header .screen-bar > * {
+  order: 2;
+}
+
+.app-shell:not(.app-shell--wide)
+  .app-header
+  .screen-bar
+  > :is(.screen-bar__back, .screen-bar__text-back, .page-header__title, .app-brand) {
+  order: 0;
+}
+
+.app-shell:not(.app-shell--wide) .app-header :is(.page-header__title, .app-brand) {
+  flex: 1 1 0;
+}
+
+.app-shell:not(.app-shell--wide) .app-header .sync-pill-wrap {
+  order: 1;
+}
+
 /* A failed sync with its reason is too wide for the row: it takes a line of its own under the
    title and buttons, at the end as before. */
 .app-shell:not(.app-shell--wide) .app-header .sync-pill-wrap:has(.sync-pill__reason) {
