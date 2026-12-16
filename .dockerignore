@@ -13,6 +13,8 @@ docs
 README.md
 LICENSE
 deploy
+# The Caddy source of the web image.
+!deploy/caddy/main.go
 # Tests and tools are not in the images. Their package.json files stay: pnpm checks the lockfile
 # against every workspace package.
 tests/**
