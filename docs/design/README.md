@@ -28,9 +28,9 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 | --- | --- | --- |
 | [expense-photos](#expense-photos) | dark | 50.9% |
 | [expense-photos](#expense-photos) | light | 49.3% |
-| [pay](#pay) | light | 34.6% |
-| [pay](#pay) | dark | 33.9% |
 | [account-scan](#account-scan) | light | 32.9% |
+| [scan-receipt](#scan-receipt) | light | 32.7% |
+| [scan-receipt](#scan-receipt) | dark | 31.6% |
 | [account-device-code](#account-device-code) | dark | 30.7% |
 | [account-device-code](#account-device-code) | light | 30.7% |
 | [scan-scanned](#scan-scanned) | dark | 30.3% |
@@ -103,8 +103,8 @@ Route `/` · returning: groups on this device · desktop board LandingDesktopRet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturning.png" width="180" alt="Board LandingReturning"></td><td><img src="app/light/mobile/landing-returning.webp" width="180" alt="App, landing-returning, light"></td><td>10.1%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningDark.png" width="180" alt="Board LandingReturningDark"></td><td><img src="app/dark/mobile/landing-returning.webp" width="180" alt="App, landing-returning, dark"></td><td>10.2%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturning.png" width="180" alt="Board LandingReturning"></td><td><img src="app/light/mobile/landing-returning.webp" width="180" alt="App, landing-returning, light"></td><td>5.6%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningDark.png" width="180" alt="Board LandingReturningDark"></td><td><img src="app/dark/mobile/landing-returning.webp" width="180" alt="App, landing-returning, dark"></td><td>5.7%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### landing-closed
@@ -123,8 +123,8 @@ Route `/` · returning, only the operator makes groups
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningClosed.png" width="180" alt="Board LandingReturningClosed"></td><td><img src="app/light/mobile/landing-returning-closed.webp" width="180" alt="App, landing-returning-closed, light"></td><td>8.4%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningClosedDark.png" width="180" alt="Board LandingReturningClosedDark"></td><td><img src="app/dark/mobile/landing-returning-closed.webp" width="180" alt="App, landing-returning-closed, dark"></td><td>8%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningClosed.png" width="180" alt="Board LandingReturningClosed"></td><td><img src="app/light/mobile/landing-returning-closed.webp" width="180" alt="App, landing-returning-closed, light"></td><td>3.9%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningClosedDark.png" width="180" alt="Board LandingReturningClosedDark"></td><td><img src="app/dark/mobile/landing-returning-closed.webp" width="180" alt="App, landing-returning-closed, dark"></td><td>3.9%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### landing-returning-noname
@@ -133,8 +133,8 @@ Route `/` · returning, a group without a picked name
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningNoName.png" width="180" alt="Board LandingReturningNoName"></td><td><img src="app/light/mobile/landing-returning-noname.webp" width="180" alt="App, landing-returning-noname, light"></td><td>10%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningNoNameDark.png" width="180" alt="Board LandingReturningNoNameDark"></td><td><img src="app/dark/mobile/landing-returning-noname.webp" width="180" alt="App, landing-returning-noname, dark"></td><td>9.7%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningNoName.png" width="180" alt="Board LandingReturningNoName"></td><td><img src="app/light/mobile/landing-returning-noname.webp" width="180" alt="App, landing-returning-noname, light"></td><td>5.3%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningNoNameDark.png" width="180" alt="Board LandingReturningNoNameDark"></td><td><img src="app/dark/mobile/landing-returning-noname.webp" width="180" alt="App, landing-returning-noname, dark"></td><td>5.5%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Balances
@@ -227,8 +227,8 @@ Route `/group/add`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpense.png" width="180" alt="Board AddExpense"></td><td><img src="app/light/mobile/add-expense.webp" width="180" alt="App, add-expense, light"></td><td>12.7%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseDark.png" width="180" alt="Board AddExpenseDark"></td><td><img src="app/dark/mobile/add-expense.webp" width="180" alt="App, add-expense, dark"></td><td>12.8%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpense.png" width="180" alt="Board AddExpense"></td><td><img src="app/light/mobile/add-expense.webp" width="180" alt="App, add-expense, light"></td><td>10.4%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseDark.png" width="180" alt="Board AddExpenseDark"></td><td><img src="app/dark/mobile/add-expense.webp" width="180" alt="App, add-expense, dark"></td><td>10.5%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-shares
@@ -237,8 +237,8 @@ Route `/group/add` · an amount typed, the Shares tab
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseShares.png" width="180" alt="Board AddExpenseShares"></td><td><img src="app/light/mobile/add-expense-shares.webp" width="180" alt="App, add-expense-shares, light"></td><td>15.3%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseSharesDark.png" width="180" alt="Board AddExpenseSharesDark"></td><td><img src="app/dark/mobile/add-expense-shares.webp" width="180" alt="App, add-expense-shares, dark"></td><td>15.4%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseShares.png" width="180" alt="Board AddExpenseShares"></td><td><img src="app/light/mobile/add-expense-shares.webp" width="180" alt="App, add-expense-shares, light"></td><td>12.6%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseSharesDark.png" width="180" alt="Board AddExpenseSharesDark"></td><td><img src="app/dark/mobile/add-expense-shares.webp" width="180" alt="App, add-expense-shares, dark"></td><td>12.7%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-more
@@ -247,8 +247,8 @@ Route `/group/add` · a preset saved and chosen, the Preset menu open
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseMore.png" width="180" alt="Board AddExpenseMore"></td><td><img src="app/light/mobile/add-expense-more.webp" width="180" alt="App, add-expense-more, light"></td><td>15.4%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseMoreDark.png" width="180" alt="Board AddExpenseMoreDark"></td><td><img src="app/dark/mobile/add-expense-more.webp" width="180" alt="App, add-expense-more, dark"></td><td>15.5%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseMore.png" width="180" alt="Board AddExpenseMore"></td><td><img src="app/light/mobile/add-expense-more.webp" width="180" alt="App, add-expense-more, light"></td><td>14.6%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseMoreDark.png" width="180" alt="Board AddExpenseMoreDark"></td><td><img src="app/dark/mobile/add-expense-more.webp" width="180" alt="App, add-expense-more, dark"></td><td>14.9%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-payers
@@ -257,8 +257,8 @@ Route `/group/add` · a second payer added with the chips: Date on its own row, 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpensePayers.png" width="180" alt="Board AddExpensePayers"></td><td><img src="app/light/mobile/add-expense-payers.webp" width="180" alt="App, add-expense-payers, light"></td><td>14.2%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpensePayersDark.png" width="180" alt="Board AddExpensePayersDark"></td><td><img src="app/dark/mobile/add-expense-payers.webp" width="180" alt="App, add-expense-payers, dark"></td><td>14.3%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpensePayers.png" width="180" alt="Board AddExpensePayers"></td><td><img src="app/light/mobile/add-expense-payers.webp" width="180" alt="App, add-expense-payers, light"></td><td>12.6%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpensePayersDark.png" width="180" alt="Board AddExpensePayersDark"></td><td><img src="app/dark/mobile/add-expense-payers.webp" width="180" alt="App, add-expense-payers, dark"></td><td>12.7%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-rate-own
@@ -267,8 +267,8 @@ Route `/group/add` · another currency with an own rate
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseRateOwn.png" width="180" alt="Board AddExpenseRateOwn"></td><td><img src="app/light/mobile/add-expense-rate-own.webp" width="180" alt="App, add-expense-rate-own, light"></td><td>22.8%<br>accepted 23%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseRateOwnDark.png" width="180" alt="Board AddExpenseRateOwnDark"></td><td><img src="app/dark/mobile/add-expense-rate-own.webp" width="180" alt="App, add-expense-rate-own, dark"></td><td>23%<br>accepted 23%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseRateOwn.png" width="180" alt="Board AddExpenseRateOwn"></td><td><img src="app/light/mobile/add-expense-rate-own.webp" width="180" alt="App, add-expense-rate-own, light"></td><td>21.1%<br>accepted 23%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseRateOwnDark.png" width="180" alt="Board AddExpenseRateOwnDark"></td><td><img src="app/dark/mobile/add-expense-rate-own.webp" width="180" alt="App, add-expense-rate-own, dark"></td><td>21.2%<br>accepted 23%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-date
@@ -277,8 +277,8 @@ Route `/group/add` · the form's Date sheet open
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseDate.png" width="180" alt="Board AddExpenseDate"></td><td><img src="app/light/mobile/add-expense-date.webp" width="180" alt="App, add-expense-date, light"></td><td>12.8%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseDateDark.png" width="180" alt="Board AddExpenseDateDark"></td><td><img src="app/dark/mobile/add-expense-date.webp" width="180" alt="App, add-expense-date, dark"></td><td>12.3%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseDate.png" width="180" alt="Board AddExpenseDate"></td><td><img src="app/light/mobile/add-expense-date.webp" width="180" alt="App, add-expense-date, light"></td><td>10.2%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseDateDark.png" width="180" alt="Board AddExpenseDateDark"></td><td><img src="app/dark/mobile/add-expense-date.webp" width="180" alt="App, add-expense-date, dark"></td><td>9.6%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-items
@@ -287,8 +287,8 @@ Route `/group/add` · an amount typed, the Items tab with no items yet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseItemsNew.png" width="180" alt="Board AddExpenseItemsNew"></td><td><img src="app/light/mobile/add-expense-items.webp" width="180" alt="App, add-expense-items, light"></td><td>16.5%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseItemsNewDark.png" width="180" alt="Board AddExpenseItemsNewDark"></td><td><img src="app/dark/mobile/add-expense-items.webp" width="180" alt="App, add-expense-items, dark"></td><td>16.6%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseItemsNew.png" width="180" alt="Board AddExpenseItemsNew"></td><td><img src="app/light/mobile/add-expense-items.webp" width="180" alt="App, add-expense-items, light"></td><td>13.4%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseItemsNewDark.png" width="180" alt="Board AddExpenseItemsNewDark"></td><td><img src="app/dark/mobile/add-expense-items.webp" width="180" alt="App, add-expense-items, dark"></td><td>13.5%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-items-typing
@@ -347,8 +347,8 @@ Route `/group/add` · one person taken out, Add a member open
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseAddPerson.png" width="180" alt="Board AddExpenseAddPerson"></td><td><img src="app/light/mobile/add-expense-add-member.webp" width="180" alt="App, add-expense-add-member, light"></td><td>14.1%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseAddPersonDark.png" width="180" alt="Board AddExpenseAddPersonDark"></td><td><img src="app/dark/mobile/add-expense-add-member.webp" width="180" alt="App, add-expense-add-member, dark"></td><td>14.2%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseAddPerson.png" width="180" alt="Board AddExpenseAddPerson"></td><td><img src="app/light/mobile/add-expense-add-member.webp" width="180" alt="App, add-expense-add-member, light"></td><td>16%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseAddPersonDark.png" width="180" alt="Board AddExpenseAddPersonDark"></td><td><img src="app/dark/mobile/add-expense-add-member.webp" width="180" alt="App, add-expense-add-member, dark"></td><td>16.1%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-category
@@ -367,8 +367,8 @@ Route `/group/add` · two payers, one amount that is not a number
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpensePayerInvalid.png" width="180" alt="Board AddExpensePayerInvalid"></td><td><img src="app/light/mobile/add-expense-payer-invalid.webp" width="180" alt="App, add-expense-payer-invalid, light"></td><td>21.3%<br>accepted 22%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpensePayerInvalidDark.png" width="180" alt="Board AddExpensePayerInvalidDark"></td><td><img src="app/dark/mobile/add-expense-payer-invalid.webp" width="180" alt="App, add-expense-payer-invalid, dark"></td><td>21.4%<br>accepted 22%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpensePayerInvalid.png" width="180" alt="Board AddExpensePayerInvalid"></td><td><img src="app/light/mobile/add-expense-payer-invalid.webp" width="180" alt="App, add-expense-payer-invalid, light"></td><td>19.7%<br>accepted 22%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpensePayerInvalidDark.png" width="180" alt="Board AddExpensePayerInvalidDark"></td><td><img src="app/dark/mobile/add-expense-payer-invalid.webp" width="180" alt="App, add-expense-payer-invalid, dark"></td><td>19.8%<br>accepted 22%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Settle
@@ -389,8 +389,8 @@ Route `/group/settle`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettleUp.png" width="180" alt="Board SettleUp"></td><td><img src="app/light/mobile/settle-up.webp" width="180" alt="App, settle-up, light"></td><td>7.1%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpDark.png" width="180" alt="Board SettleUpDark"></td><td><img src="app/dark/mobile/settle-up.webp" width="180" alt="App, settle-up, dark"></td><td>7.2%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettleUp.png" width="180" alt="Board SettleUp"></td><td><img src="app/light/mobile/settle-up.webp" width="180" alt="App, settle-up, light"></td><td>9.1%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpDark.png" width="180" alt="Board SettleUpDark"></td><td><img src="app/dark/mobile/settle-up.webp" width="180" alt="App, settle-up, dark"></td><td>9.2%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### settle-up-partial
@@ -399,8 +399,8 @@ Route `/group/settle` · less than the transfer typed: a part payment
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettleUpPartial.png" width="180" alt="Board SettleUpPartial"></td><td><img src="app/light/mobile/settle-up-partial.webp" width="180" alt="App, settle-up-partial, light"></td><td>9.3%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpPartialDark.png" width="180" alt="Board SettleUpPartialDark"></td><td><img src="app/dark/mobile/settle-up-partial.webp" width="180" alt="App, settle-up-partial, dark"></td><td>9.4%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettleUpPartial.png" width="180" alt="Board SettleUpPartial"></td><td><img src="app/light/mobile/settle-up-partial.webp" width="180" alt="App, settle-up-partial, light"></td><td>11.5%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpPartialDark.png" width="180" alt="Board SettleUpPartialDark"></td><td><img src="app/dark/mobile/settle-up-partial.webp" width="180" alt="App, settle-up-partial, dark"></td><td>11.7%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### settle-up-over
@@ -410,7 +410,7 @@ Route `/group/settle` · more than owed typed: the amber line
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/SettleUpOver.png" width="180" alt="Board SettleUpOver"></td><td><img src="app/light/mobile/settle-up-over.webp" width="180" alt="App, settle-up-over, light"></td><td>14.1%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpOverDark.png" width="180" alt="Board SettleUpOverDark"></td><td><img src="app/dark/mobile/settle-up-over.webp" width="180" alt="App, settle-up-over, dark"></td><td>14.1%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpOverDark.png" width="180" alt="Board SettleUpOverDark"></td><td><img src="app/dark/mobile/settle-up-over.webp" width="180" alt="App, settle-up-over, dark"></td><td>14.2%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### settle-up-over-confirm
@@ -419,8 +419,8 @@ Route `/group/settle` · Mark as paid on more than owed: the sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettleUpOverConfirm.png" width="180" alt="Board SettleUpOverConfirm"></td><td><img src="app/light/mobile/settle-up-over-confirm.webp" width="180" alt="App, settle-up-over-confirm, light"></td><td>16.1%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpOverConfirmDark.png" width="180" alt="Board SettleUpOverConfirmDark"></td><td><img src="app/dark/mobile/settle-up-over-confirm.webp" width="180" alt="App, settle-up-over-confirm, dark"></td><td>13.8%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettleUpOverConfirm.png" width="180" alt="Board SettleUpOverConfirm"></td><td><img src="app/light/mobile/settle-up-over-confirm.webp" width="180" alt="App, settle-up-over-confirm, light"></td><td>15.8%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpOverConfirmDark.png" width="180" alt="Board SettleUpOverConfirmDark"></td><td><img src="app/dark/mobile/settle-up-over-confirm.webp" width="180" alt="App, settle-up-over-confirm, dark"></td><td>13.5%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### settle-up-currency
@@ -439,8 +439,8 @@ Route `/group/settle` · a photo picked for the payment
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettleUpPhoto.png" width="180" alt="Board SettleUpPhoto"></td><td><img src="app/light/mobile/settle-up-photo.webp" width="180" alt="App, settle-up-photo, light"></td><td>8.1%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpPhotoDark.png" width="180" alt="Board SettleUpPhotoDark"></td><td><img src="app/dark/mobile/settle-up-photo.webp" width="180" alt="App, settle-up-photo, dark"></td><td>8.2%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettleUpPhoto.png" width="180" alt="Board SettleUpPhoto"></td><td><img src="app/light/mobile/settle-up-photo.webp" width="180" alt="App, settle-up-photo, light"></td><td>11.2%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpPhotoDark.png" width="180" alt="Board SettleUpPhotoDark"></td><td><img src="app/dark/mobile/settle-up-photo.webp" width="180" alt="App, settle-up-photo, dark"></td><td>11.3%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### settle-up-no-amount
@@ -491,8 +491,8 @@ Route `/expenses` · offline, one expense waiting to sync
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesWaiting.png" width="180" alt="Board ExpensesWaiting"></td><td><img src="app/light/mobile/expenses-waiting.webp" width="180" alt="App, expenses-waiting, light"></td><td>7.6%<br>accepted 10%:<br><em>Pill wording: the app says "Offline, 1 waiting" in grey, the board "1 not sent" in red (HeaderNotices). Not picked yet.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesWaitingDark.png" width="180" alt="Board ExpensesWaitingDark"></td><td><img src="app/dark/mobile/expenses-waiting.webp" width="180" alt="App, expenses-waiting, dark"></td><td>8.2%<br>accepted 10%:<br><em>Pill wording: the app says "Offline, 1 waiting" in grey, the board "1 not sent" in red (HeaderNotices). Not picked yet.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesWaiting.png" width="180" alt="Board ExpensesWaiting"></td><td><img src="app/light/mobile/expenses-waiting.webp" width="180" alt="App, expenses-waiting, light"></td><td>7.4%<br>accepted 10%:<br><em>Pill wording: the app says "Offline, 1 waiting" in grey, the board "1 not sent" in red (HeaderNotices). Not picked yet.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesWaitingDark.png" width="180" alt="Board ExpensesWaitingDark"></td><td><img src="app/dark/mobile/expenses-waiting.webp" width="180" alt="App, expenses-waiting, dark"></td><td>7.7%<br>accepted 10%:<br><em>Pill wording: the app says "Offline, 1 waiting" in grey, the board "1 not sent" in red (HeaderNotices). Not picked yet.</em></td></tr>
 </table>
 
 ### expenses-search-open
@@ -511,7 +511,7 @@ Route `/expenses` · operators typed, shown as chips
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesSearchFiltered.png" width="180" alt="Board ExpensesSearchFiltered"></td><td><img src="app/light/mobile/expenses-search-filtered.webp" width="180" alt="App, expenses-search-filtered, light"></td><td>7.7%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesSearchFiltered.png" width="180" alt="Board ExpensesSearchFiltered"></td><td><img src="app/light/mobile/expenses-search-filtered.webp" width="180" alt="App, expenses-search-filtered, light"></td><td>4.2%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesSearchFilteredDark.png" width="180" alt="Board ExpensesSearchFilteredDark"></td><td><img src="app/dark/mobile/expenses-search-filtered.webp" width="180" alt="App, expenses-search-filtered, dark"></td><td>4.4%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
@@ -601,8 +601,8 @@ Route `/expenses` · a phrase that looks like a filter
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SearchB.png" width="180" alt="Board SearchB"></td><td><img src="app/light/mobile/expenses-search-suggest.webp" width="180" alt="App, expenses-search-suggest, light"></td><td>10.5%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SearchBDark.png" width="180" alt="Board SearchBDark"></td><td><img src="app/dark/mobile/expenses-search-suggest.webp" width="180" alt="App, expenses-search-suggest, dark"></td><td>9.3%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SearchB.png" width="180" alt="Board SearchB"></td><td><img src="app/light/mobile/expenses-search-suggest.webp" width="180" alt="App, expenses-search-suggest, light"></td><td>9.4%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SearchBDark.png" width="180" alt="Board SearchBDark"></td><td><img src="app/dark/mobile/expenses-search-suggest.webp" width="180" alt="App, expenses-search-suggest, dark"></td><td>8.3%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### expenses-search-mistakes
@@ -621,7 +621,7 @@ Route `/expenses` · plain filters that match nothing
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesNoResults.png" width="180" alt="Board ExpensesNoResults"></td><td><img src="app/light/mobile/expenses-no-results.webp" width="180" alt="App, expenses-no-results, light"></td><td>5.9%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesNoResults.png" width="180" alt="Board ExpensesNoResults"></td><td><img src="app/light/mobile/expenses-no-results.webp" width="180" alt="App, expenses-no-results, light"></td><td>4%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesNoResultsDark.png" width="180" alt="Board ExpensesNoResultsDark"></td><td><img src="app/dark/mobile/expenses-no-results.webp" width="180" alt="App, expenses-no-results, dark"></td><td>4.2%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
@@ -757,8 +757,8 @@ Route `/expenses/:expenseId/edit`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/EditExpense.png" width="180" alt="Board EditExpense"></td><td><img src="app/light/mobile/edit-expense.webp" width="180" alt="App, edit-expense, light"></td><td>13.2%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpenseDark.png" width="180" alt="Board EditExpenseDark"></td><td><img src="app/dark/mobile/edit-expense.webp" width="180" alt="App, edit-expense, dark"></td><td>13.3%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/EditExpense.png" width="180" alt="Board EditExpense"></td><td><img src="app/light/mobile/edit-expense.webp" width="180" alt="App, edit-expense, light"></td><td>11.1%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpenseDark.png" width="180" alt="Board EditExpenseDark"></td><td><img src="app/dark/mobile/edit-expense.webp" width="180" alt="App, edit-expense, dark"></td><td>11.3%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### edit-expense-fix-errors
@@ -777,8 +777,8 @@ Route `/expenses/:expenseId/edit` · a big group: three chips, then All N member
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersMany.png" width="180" alt="Board EditExpensePayersMany"></td><td><img src="app/light/mobile/edit-expense-payers-many.webp" width="180" alt="App, edit-expense-payers-many, light"></td><td>13.4%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersManyDark.png" width="180" alt="Board EditExpensePayersManyDark"></td><td><img src="app/dark/mobile/edit-expense-payers-many.webp" width="180" alt="App, edit-expense-payers-many, dark"></td><td>13.8%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersMany.png" width="180" alt="Board EditExpensePayersMany"></td><td><img src="app/light/mobile/edit-expense-payers-many.webp" width="180" alt="App, edit-expense-payers-many, light"></td><td>11.1%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersManyDark.png" width="180" alt="Board EditExpensePayersManyDark"></td><td><img src="app/dark/mobile/edit-expense-payers-many.webp" width="180" alt="App, edit-expense-payers-many, dark"></td><td>11.3%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### edit-expense-payers-sheet
@@ -787,8 +787,8 @@ Route `/expenses/:expenseId/edit` · All N members… open: pick several payers
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersSheet.png" width="180" alt="Board EditExpensePayersSheet"></td><td><img src="app/light/mobile/edit-expense-payers-sheet.webp" width="180" alt="App, edit-expense-payers-sheet, light"></td><td>3.1%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersSheetDark.png" width="180" alt="Board EditExpensePayersSheetDark"></td><td><img src="app/dark/mobile/edit-expense-payers-sheet.webp" width="180" alt="App, edit-expense-payers-sheet, dark"></td><td>3.1%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersSheet.png" width="180" alt="Board EditExpensePayersSheet"></td><td><img src="app/light/mobile/edit-expense-payers-sheet.webp" width="180" alt="App, edit-expense-payers-sheet, light"></td><td>3%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersSheetDark.png" width="180" alt="Board EditExpensePayersSheetDark"></td><td><img src="app/dark/mobile/edit-expense-payers-sheet.webp" width="180" alt="App, edit-expense-payers-sheet, dark"></td><td>3%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### edit-expense-payer-left
@@ -797,8 +797,8 @@ Route `/expenses/:expenseId/edit` · the payer left before the expense date
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayerLeft.png" width="180" alt="Board EditExpensePayerLeft"></td><td><img src="app/light/mobile/edit-expense-payer-left.webp" width="180" alt="App, edit-expense-payer-left, light"></td><td>13.9%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayerLeftDark.png" width="180" alt="Board EditExpensePayerLeftDark"></td><td><img src="app/dark/mobile/edit-expense-payer-left.webp" width="180" alt="App, edit-expense-payer-left, dark"></td><td>14.5%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayerLeft.png" width="180" alt="Board EditExpensePayerLeft"></td><td><img src="app/light/mobile/edit-expense-payer-left.webp" width="180" alt="App, edit-expense-payer-left, light"></td><td>11.4%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayerLeftDark.png" width="180" alt="Board EditExpensePayerLeftDark"></td><td><img src="app/dark/mobile/edit-expense-payer-left.webp" width="180" alt="App, edit-expense-payer-left, dark"></td><td>11.7%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### edit-expense-delete
@@ -807,8 +807,8 @@ Route `/expenses/:expenseId/edit` · the trash in the header: the delete sheet o
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/EditExpenseDelete.png" width="180" alt="Board EditExpenseDelete"></td><td><img src="app/light/mobile/edit-expense-delete.webp" width="180" alt="App, edit-expense-delete, light"></td><td>15.4%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpenseDeleteDark.png" width="180" alt="Board EditExpenseDeleteDark"></td><td><img src="app/dark/mobile/edit-expense-delete.webp" width="180" alt="App, edit-expense-delete, dark"></td><td>14.2%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/EditExpenseDelete.png" width="180" alt="Board EditExpenseDelete"></td><td><img src="app/light/mobile/edit-expense-delete.webp" width="180" alt="App, edit-expense-delete, light"></td><td>12.6%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpenseDeleteDark.png" width="180" alt="Board EditExpenseDeleteDark"></td><td><img src="app/dark/mobile/edit-expense-delete.webp" width="180" alt="App, edit-expense-delete, dark"></td><td>11.4%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Expense
@@ -871,8 +871,8 @@ Route `/more/members` · a member opened (Ben)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberDetail.png" width="180" alt="Board MemberDetail"></td><td><img src="app/light/mobile/member-detail.webp" width="180" alt="App, member-detail, light"></td><td>18.2%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberDetailDark.png" width="180" alt="Board MemberDetailDark"></td><td><img src="app/dark/mobile/member-detail.webp" width="180" alt="App, member-detail, dark"></td><td>18.1%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberDetail.png" width="180" alt="Board MemberDetail"></td><td><img src="app/light/mobile/member-detail.webp" width="180" alt="App, member-detail, light"></td><td>17.8%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberDetailDark.png" width="180" alt="Board MemberDetailDark"></td><td><img src="app/dark/mobile/member-detail.webp" width="180" alt="App, member-detail, dark"></td><td>17.7%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### member-payment-pick
@@ -881,8 +881,8 @@ Route `/more/members` · Ana opened, Add a payment detail: pick the kind
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentPick.png" width="180" alt="Board MemberPaymentPick"></td><td><img src="app/light/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, light"></td><td>17.5%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentPickDark.png" width="180" alt="Board MemberPaymentPickDark"></td><td><img src="app/dark/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, dark"></td><td>16.3%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentPick.png" width="180" alt="Board MemberPaymentPick"></td><td><img src="app/light/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, light"></td><td>0%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentPickDark.png" width="180" alt="Board MemberPaymentPickDark"></td><td><img src="app/dark/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, dark"></td><td>0%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### member-payment-value
@@ -891,8 +891,8 @@ Route `/more/members` · Ana opened, Monzo picked, called Food shop, Use for Foo
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentValue.png" width="180" alt="Board MemberPaymentValue"></td><td><img src="app/light/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, light"></td><td>16.6%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentValueDark.png" width="180" alt="Board MemberPaymentValueDark"></td><td><img src="app/dark/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, dark"></td><td>17%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentValue.png" width="180" alt="Board MemberPaymentValue"></td><td><img src="app/light/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, light"></td><td>0%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentValueDark.png" width="180" alt="Board MemberPaymentValueDark"></td><td><img src="app/dark/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, dark"></td><td>0%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### member-payment-uk-bank
@@ -901,8 +901,8 @@ Route `/more/members` · Ana opened, UK bank account called Bills, pasted, Use f
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentUkBank.png" width="180" alt="Board MemberPaymentUkBank"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentUkBankDark.png" width="180" alt="Board MemberPaymentUkBankDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentUkBank.png" width="180" alt="Board MemberPaymentUkBank"></td><td><img src="app/light/mobile/member-payment-uk-bank.webp" width="180" alt="App, member-payment-uk-bank, light"></td><td>0%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentUkBankDark.png" width="180" alt="Board MemberPaymentUkBankDark"></td><td><img src="app/dark/mobile/member-payment-uk-bank.webp" width="180" alt="App, member-payment-uk-bank, dark"></td><td>0%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### member-payments-many
@@ -911,8 +911,8 @@ Route `/more/members` · Ben opened after saving the fixture's payment details
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentsMany.png" width="180" alt="Board MemberPaymentsMany"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentsManyDark.png" width="180" alt="Board MemberPaymentsManyDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentsMany.png" width="180" alt="Board MemberPaymentsMany"></td><td><img src="app/light/mobile/member-payments-many.webp" width="180" alt="App, member-payments-many, light"></td><td>0%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentsManyDark.png" width="180" alt="Board MemberPaymentsManyDark"></td><td><img src="app/dark/mobile/member-payments-many.webp" width="180" alt="App, member-payments-many, dark"></td><td>0%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### member-account
@@ -979,8 +979,8 @@ Route `/who`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Join.png" width="180" alt="Board Join"></td><td><img src="app/light/mobile/who-are-you.webp" width="180" alt="App, who-are-you, light"></td><td>8%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinDark.png" width="180" alt="Board JoinDark"></td><td><img src="app/dark/mobile/who-are-you.webp" width="180" alt="App, who-are-you, dark"></td><td>6.1%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Join.png" width="180" alt="Board Join"></td><td><img src="app/light/mobile/who-are-you.webp" width="180" alt="App, who-are-you, light"></td><td>4.5%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinDark.png" width="180" alt="Board JoinDark"></td><td><img src="app/dark/mobile/who-are-you.webp" width="180" alt="App, who-are-you, dark"></td><td>4.5%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### who-are-you-add-me
@@ -989,8 +989,8 @@ Route `/who` · adding yourself
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMe.png" width="180" alt="Board JoinAddMe"></td><td><img src="app/light/mobile/who-are-you-add-me.webp" width="180" alt="App, who-are-you-add-me, light"></td><td>18.3%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeDark.png" width="180" alt="Board JoinAddMeDark"></td><td><img src="app/dark/mobile/who-are-you-add-me.webp" width="180" alt="App, who-are-you-add-me, dark"></td><td>15.8%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMe.png" width="180" alt="Board JoinAddMe"></td><td><img src="app/light/mobile/who-are-you-add-me.webp" width="180" alt="App, who-are-you-add-me, light"></td><td>11.7%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeDark.png" width="180" alt="Board JoinAddMeDark"></td><td><img src="app/dark/mobile/who-are-you-add-me.webp" width="180" alt="App, who-are-you-add-me, dark"></td><td>11.7%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### who-are-you-name-taken
@@ -999,8 +999,8 @@ Route `/who` · the typed name is taken
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMeError.png" width="180" alt="Board JoinAddMeError"></td><td><img src="app/light/mobile/who-are-you-name-taken.webp" width="180" alt="App, who-are-you-name-taken, light"></td><td>20.7%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeErrorDark.png" width="180" alt="Board JoinAddMeErrorDark"></td><td><img src="app/dark/mobile/who-are-you-name-taken.webp" width="180" alt="App, who-are-you-name-taken, dark"></td><td>17.7%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMeError.png" width="180" alt="Board JoinAddMeError"></td><td><img src="app/light/mobile/who-are-you-name-taken.webp" width="180" alt="App, who-are-you-name-taken, light"></td><td>13.2%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeErrorDark.png" width="180" alt="Board JoinAddMeErrorDark"></td><td><img src="app/dark/mobile/who-are-you-name-taken.webp" width="180" alt="App, who-are-you-name-taken, dark"></td><td>13.2%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### who-are-you-no-match
@@ -1019,8 +1019,8 @@ Route `/who` · opened from Settings to switch
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/JoinFromSettings.png" width="180" alt="Board JoinFromSettings"></td><td><img src="app/light/mobile/who-are-you-from-settings.webp" width="180" alt="App, who-are-you-from-settings, light"></td><td>10.7%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinFromSettingsDark.png" width="180" alt="Board JoinFromSettingsDark"></td><td><img src="app/dark/mobile/who-are-you-from-settings.webp" width="180" alt="App, who-are-you-from-settings, dark"></td><td>7.3%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/JoinFromSettings.png" width="180" alt="Board JoinFromSettings"></td><td><img src="app/light/mobile/who-are-you-from-settings.webp" width="180" alt="App, who-are-you-from-settings, light"></td><td>6.5%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinFromSettingsDark.png" width="180" alt="Board JoinFromSettingsDark"></td><td><img src="app/dark/mobile/who-are-you-from-settings.webp" width="180" alt="App, who-are-you-from-settings, dark"></td><td>6.5%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Create
@@ -1101,8 +1101,8 @@ Route `/group/scan`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="180" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="180" alt="App, scan-receipt, light"></td><td>13.3%<br>accepted 35%:<br><em>The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="180" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="180" alt="App, scan-receipt, dark"></td><td>12.1%<br>accepted 34%:<br><em>The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="180" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="180" alt="App, scan-receipt, light"></td><td>32.7%<br>accepted 35%:<br><em>The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="180" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="180" alt="App, scan-receipt, dark"></td><td>31.6%<br>accepted 34%:<br><em>The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet.</em></td></tr>
 </table>
 
 ### scan-scanned
@@ -1181,8 +1181,8 @@ Route `/group/scan` · Assign items on a desktop window: the open item beside th
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="180" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="180" alt="App, scan-desk-assign, light"></td><td>8.2%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="180" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="180" alt="App, scan-desk-assign, dark"></td><td>12.5%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="180" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="180" alt="App, scan-desk-assign, light"></td><td>7.5%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="180" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="180" alt="App, scan-desk-assign, dark"></td><td>11.8%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### scan-who
@@ -1243,8 +1243,8 @@ Route `/group/pay` · Ben's Revolut, PayPal, two UK accounts (Food, Use for Food
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Pay.png" width="180" alt="Board Pay"></td><td><img src="app/light/mobile/pay.webp" width="180" alt="App, pay, light"></td><td>34.6%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/PayDark.png" width="180" alt="Board PayDark"></td><td><img src="app/dark/mobile/pay.webp" width="180" alt="App, pay, dark"></td><td>33.9%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Pay.png" width="180" alt="Board Pay"></td><td><img src="app/light/mobile/pay.webp" width="180" alt="App, pay, light"></td><td>0%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PayDark.png" width="180" alt="Board PayDark"></td><td><img src="app/dark/mobile/pay.webp" width="180" alt="App, pay, dark"></td><td>0%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### pay-copy-sheet
@@ -1253,8 +1253,8 @@ Route `/group/pay` · Ben's Food account opened
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/PayCopySheet.png" width="180" alt="Board PayCopySheet"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/PayCopySheetDark.png" width="180" alt="Board PayCopySheetDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PayCopySheet.png" width="180" alt="Board PayCopySheet"></td><td><img src="app/light/mobile/pay-copy-sheet.webp" width="180" alt="App, pay-copy-sheet, light"></td><td>0%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PayCopySheetDark.png" width="180" alt="Board PayCopySheetDark"></td><td><img src="app/dark/mobile/pay-copy-sheet.webp" width="180" alt="App, pay-copy-sheet, dark"></td><td>0%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Refund
@@ -1277,8 +1277,8 @@ Route `/activity/deleted/:entityId`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/DeletedItem.png" width="180" alt="Board DeletedItem"></td><td><img src="app/light/mobile/deleted-item.webp" width="180" alt="App, deleted-item, light"></td><td>20.4%<br>accepted 21%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/DeletedItemDark.png" width="180" alt="Board DeletedItemDark"></td><td><img src="app/dark/mobile/deleted-item.webp" width="180" alt="App, deleted-item, dark"></td><td>22.1%<br>accepted 20%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/DeletedItem.png" width="180" alt="Board DeletedItem"></td><td><img src="app/light/mobile/deleted-item.webp" width="180" alt="App, deleted-item, light"></td><td>17.7%<br>accepted 21%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/DeletedItemDark.png" width="180" alt="Board DeletedItemDark"></td><td><img src="app/dark/mobile/deleted-item.webp" width="180" alt="App, deleted-item, dark"></td><td>19.2%<br>accepted 20%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Members
@@ -1345,8 +1345,8 @@ Route `/more/categories` · the Group budget sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesGroupBudget.png" width="180" alt="Board CategoriesGroupBudget"></td><td><img src="app/light/mobile/categories-group-budget.webp" width="180" alt="App, categories-group-budget, light"></td><td>17%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesGroupBudgetDark.png" width="180" alt="Board CategoriesGroupBudgetDark"></td><td><img src="app/dark/mobile/categories-group-budget.webp" width="180" alt="App, categories-group-budget, dark"></td><td>15.5%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesGroupBudget.png" width="180" alt="Board CategoriesGroupBudget"></td><td><img src="app/light/mobile/categories-group-budget.webp" width="180" alt="App, categories-group-budget, light"></td><td>13.3%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesGroupBudgetDark.png" width="180" alt="Board CategoriesGroupBudgetDark"></td><td><img src="app/dark/mobile/categories-group-budget.webp" width="180" alt="App, categories-group-budget, dark"></td><td>11.9%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### categories-deleted
