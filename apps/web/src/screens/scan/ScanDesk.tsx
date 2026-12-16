@@ -33,18 +33,31 @@ export function useDesk(openId: string | null, on = true) {
 
 /**
  * The columns of a wide window: the list, the open item, and the whole receipt when the scan
- * keeps its pictures. On a phone it is just the list.
+ * keeps its pictures. `head` (Assign items' people) sits over the list, so the item and the
+ * receipt line up with the list's first card. On a phone it is just the head and the list.
  */
 export function DeskFrame(props: {
   desk: ReturnType<typeof useDesk>;
   openId: string | null;
   pane: Pick<PaneProps, 'photos' | 'placements' | 'lines' | 'onLine'> | null;
+  head?: ReactNode;
   children: ReactNode;
 }) {
   const { desk, openId, pane } = props;
-  if (!desk.wide) return props.children;
+  if (!desk.wide) {
+    return (
+      <>
+        {props.head}
+        {props.children}
+      </>
+    );
+  }
+  const className = ['scan-desk'];
+  if (openId !== null) className.push('scan-desk--item');
+  if (pane !== null) className.push('scan-desk--pane');
   return (
-    <div className={openId === null ? 'scan-desk' : 'scan-desk scan-desk--item'}>
+    <div className={className.join(' ')}>
+      {props.head === undefined ? null : <div className="scan-desk__head">{props.head}</div>}
       <div className="scan-desk__list">{props.children}</div>
       <div className="scan-desk__item" ref={desk.setPanel} hidden={openId === null} />
       {pane === null ? null : (

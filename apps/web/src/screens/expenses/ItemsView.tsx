@@ -116,20 +116,14 @@ export default function ItemsView(props: ItemsViewProps) {
         pane={
           pane === null ? null : { ...pane, onLine: (id) => setOpen({ line: id, isNew: false }) }
         }
+        head={<People {...props} members={members} chosenId={chosenId} onChoose={setChosenId} />}
       >
-        <People
-          members={members}
-          tones={props.tones}
-          meId={props.meId}
-          chosenId={chosenId}
-          onChoose={setChosenId}
-        />
         <Card
-          id="items-view-whose"
-          title={whose}
+          id="items-view-items"
+          title={c.itemsOf}
           action={<ItemsSum sum={receiptSum} gap={gap} total={total} currency={currency} />}
         >
-          <ul aria-labelledby="items-view-whose" className="split-card__rows">
+          <ul aria-labelledby="items-view-items" className="split-card__rows">
             <ItemRows
               items={items}
               evaluation={evaluation}

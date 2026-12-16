@@ -1,31 +1,118 @@
 /*
  * The scan's lists on a wide window (boards ScanItemsDesk, ScanItemsDeskItem, ScanItemsDeskAssign):
- * the list, the open item in a column beside it, and the whole receipt. The page is wider than the
- * sheet column.
+ * the list, the open item in a column beside it, and the whole receipt.
+ *
+ * The page fills the window and its columns share one width with the header pill, so the pill
+ * sits over the columns (scan-desk-*: it was off-centre over a left-hugging grid). The width
+ * follows what is open: the list alone, the list and the receipt, the list and the item, or all
+ * three across the window.
  */
+.app-shell:has(.scan-desk) {
+  --scan-desk-width: 580px;
+}
+
+.app-shell:has(.scan-desk--pane) {
+  --scan-desk-width: 1004px;
+}
+
+.app-shell:has(.scan-desk--item) {
+  --scan-desk-width: 944px;
+}
+
+.app-shell:has(.scan-desk--item.scan-desk--pane) {
+  --scan-desk-width: 100%;
+}
+
+.app-shell:has(.scan-desk) .app-header {
+  padding-inline: var(--space-6);
+}
+
+.app-shell:has(.scan-desk) .app-header__inner {
+  max-width: var(--scan-desk-width);
+  margin-inline: auto;
+}
+
+/* main, the screen, and the grid grow to the window's foot, so the list's footer can sit there. */
 .app-main:has(.scan-desk) {
+  display: flex;
+  flex-direction: column;
   max-width: 1280px;
 }
 
+.app-main:has(.scan-desk) > :has(.scan-desk),
 .scan-desk {
+  flex: 1;
+}
+
+/* Row 1: the people over the list (Assign items); row 2: the list, the item, the receipt. */
+.scan-desk {
+  /* What the item and the receipt sit below so their tops meet the list's first card: the
+     label line over a card (8px above, 24px line, 8px gap). */
+  --scan-desk-card-top: calc(2 * var(--space-2) + 24px);
+
   display: grid;
-  grid-template-columns: minmax(0, 580px) minmax(0, 400px);
-  justify-content: center;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-5);
+  column-gap: var(--space-5);
+  width: 100%;
+  max-width: var(--scan-desk-width);
+  margin-inline: auto;
+}
+
+.scan-desk--pane {
+  grid-template-columns: minmax(0, 580fr) minmax(0, 400fr);
 }
 
 .scan-desk--item {
-  grid-template-columns: minmax(0, 430px) minmax(0, 370px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 520fr) minmax(0, 400fr);
 }
 
-/* The list keeps the grid track's width (a long item name must not widen the column). */
-.scan-desk__list {
+.scan-desk--item.scan-desk--pane {
+  grid-template-columns: minmax(0, 430fr) minmax(0, 370fr) minmax(0, 432fr);
+}
+
+.scan-desk__head {
+  grid-row: 1;
+  grid-column: 1;
   min-width: 0;
+}
+
+.scan-desk > :not(.scan-desk__head) {
+  grid-row: 2;
+}
+
+/* The list runs to the window's foot: its cards, then the footer pinned at the bottom. A long
+   name must not widen the column. */
+.scan-desk__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-self: stretch;
+  min-width: 0;
+}
+
+.scan-desk__list > .scanned {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* The footer is the list column's own: its width, the page colour, a line over it, at the
+   window's foot (it was a wider, darker band in the middle of the page). */
+.app-shell .scan-desk .form-actions {
+  margin: auto 0 0;
+  padding: var(--space-3) 0 var(--space-4);
+  background: var(--color-bg);
 }
 
 .scan-desk__item[hidden] {
   display: none;
+}
+
+.scan-desk__item,
+.scan-desk > .receipt-pane {
+  margin-top: var(--scan-desk-card-top);
 }
 
 .scan-desk__item {
@@ -33,6 +120,19 @@
   top: var(--space-4);
   max-height: calc(100vh - 7rem);
   overflow-y: auto;
+}
+
+/* Every card label line is as tall as one with an action (24px), so --scan-desk-card-top holds
+   whichever card comes first (the Receipt card's label has no action). */
+.scan-desk .card-section > .section-label {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* A card keeps a tinted row inside its rounded corners. */
+.scan-desk .split-card {
+  overflow: clip;
 }
 
 /* The item column: the sheet's content in a card-coloured panel. */
