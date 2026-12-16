@@ -3,14 +3,21 @@ import { matchPath, NavLink, Outlet, useLocation } from '../app/router';
 import { useGroupSession } from '../group/session';
 import { useRecordTrail } from '../features/navigation/up';
 import { t } from '../i18n';
-import { BottomNav } from './BottomNav';
+import { BottomNav, HeaderTabs } from './BottomNav';
 import { BrandMark } from './BrandMark';
 import { SyncPill } from './SyncPill';
 import { DemoNotice } from '../features/demo/DemoNotice';
 import { RetentionBanner } from '../features/retention/RetentionBanner';
 import { SyncNotices } from '../sync/SyncNotices';
 import { UpdateBanner } from './UpdateBanner';
-import { HeaderSlotProvider, useHeaderSlotState } from './HeaderSlot';
+import {
+  HeaderSlotProvider,
+  SideSlotProvider,
+  useHeaderSlotState,
+  useSideSlotState,
+} from './HeaderSlot';
+import { useWide } from '../features/layout/wide';
+import '../styles/desktop.css';
 
 /** Path of "Who are you", the one entry screen that belongs to a group. */
 const WHO_PATH = '/who';
@@ -51,6 +58,9 @@ export function AppShell({ withNav }: AppShellProps) {
   // The history trail that Back uses to tell "pop" from "replace" (features/navigation/up.ts).
   useRecordTrail();
   const header = useHeaderSlotState();
+  const side = useSideSlotState();
+  // A wide window shows the desktop boards: the tabs in the header pill, a side column.
+  const wide = useWide() && withNav && !sheet;
   const who = pathname === WHO_PATH;
   // Group screens and "Who are you" show the group name; entry screens show the app name and no
   // sync pill. A screen that draws its own bar (ScreenBar) replaces this default.
@@ -70,43 +80,58 @@ export function AppShell({ withNav }: AppShellProps) {
 
   return (
     <HeaderSlotProvider slot={header.slot}>
-      <div
-        className={
-          withNav
-            ? sheet
-              ? 'app-shell app-shell--sheet'
-              : 'app-shell'
-            : 'app-shell app-shell--entry'
-        }
-      >
-        <a className="skip-link" href="#main">
-          {t.app.skipToContent}
-        </a>
-        <header className="app-header">
-          <div className="app-header__inner app-column">
-            <div className="screen-bar" ref={header.setTarget} hidden={!header.claimed} />
-            {header.claimed ? null : <DefaultBar groupName={groupName} dot={!who} />}
-            {withNav ? <SyncPill /> : null}
-          </div>
-        </header>
-        {/* Banners sit in the page flow above the content, so they never cover an action. */}
-        <div className="app-notices app-column">
-          <SyncNotices />
-          <UpdateBanner />
-          {/* "Who are you" is the first screen of a group too. */}
-          {withNav || pathname === WHO_PATH ? <DemoNotice /> : null}
-          {withNav ? <RetentionBanner /> : null}
-        </div>
-        <main
-          id="main"
-          className={withNav ? 'app-main app-column' : 'app-main app-main--bare app-column'}
-          ref={mainRef}
-          tabIndex={-1}
+      <SideSlotProvider slot={side.slot}>
+        <div
+          className={
+            withNav
+              ? sheet
+                ? 'app-shell app-shell--sheet'
+                : wide
+                  ? 'app-shell app-shell--wide'
+                  : 'app-shell'
+              : 'app-shell app-shell--entry'
+          }
         >
-          <Outlet />
-        </main>
-        {withNav && !sheet ? <BottomNav /> : null}
-      </div>
+          <a className="skip-link" href="#main">
+            {t.app.skipToContent}
+          </a>
+          <header className="app-header">
+            <div className="app-header__inner app-column">
+              {/* Wide: the group name always leads; the screen's bar follows as "/ title". */}
+              {wide || !header.claimed ? <DefaultBar groupName={groupName} dot={!who} /> : null}
+              <div className="screen-bar" ref={header.setTarget} hidden={!header.claimed} />
+              {wide ? <HeaderTabs /> : null}
+              {withNav ? <SyncPill /> : null}
+            </div>
+          </header>
+          {/* Banners sit in the page flow above the content, so they never cover an action. */}
+          <div className="app-notices app-column">
+            <SyncNotices />
+            <UpdateBanner />
+            {/* "Who are you" is the first screen of a group too. */}
+            {withNav || pathname === WHO_PATH ? <DemoNotice /> : null}
+            {withNav ? <RetentionBanner /> : null}
+          </div>
+          <main
+            id="main"
+            className={withNav ? 'app-main app-column' : 'app-main app-main--bare app-column'}
+            ref={mainRef}
+            tabIndex={-1}
+          >
+            {wide ? (
+              <div className="app-desk">
+                <div className="app-desk__main">
+                  <Outlet />
+                </div>
+                <aside className="app-side" ref={side.setTarget} hidden={!side.claimed} />
+              </div>
+            ) : (
+              <Outlet />
+            )}
+          </main>
+          {withNav && !sheet && !wide ? <BottomNav /> : null}
+        </div>
+      </SideSlotProvider>
     </HeaderSlotProvider>
   );
 }

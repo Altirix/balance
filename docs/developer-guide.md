@@ -349,7 +349,7 @@ Where each budget should get to:
 
 | Budget | Limit | Target |
 |---|---|---|
-| Start page script | 198.5 kB | 150 kB |
+| Start page script | 199.2 kB | 150 kB |
 | Start page styles | 13.9 kB | 10 kB |
 | Receipt scan script | 81 kB | 60 kB |
 | All app scripts, without the PDF and OCR libraries | 493.3 kB | 350 kB |

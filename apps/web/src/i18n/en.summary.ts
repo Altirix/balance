@@ -1,6 +1,14 @@
 /** Strings of the Summaries screen (F15). Merged into `en` as `summary`. */
 export const summary = {
   loading: 'Loading summary.',
+  /** Balances on a wide window (board Desktop): the group in short, and the latest expenses. */
+  desk: {
+    recently: 'Recently',
+    theGroup: 'The group',
+    spent: 'spent',
+    expenses: (n: number) => (n === 1 ? 'expense' : 'expenses'),
+    members: (n: number) => (n === 1 ? 'member' : 'members'),
+  },
   /** Name of a box around a wide table that scrolls sideways. */
   tableScroll: (name: string) => `${name}, scrolls sideways`,
   rangeLabel: 'Date range',

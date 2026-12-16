@@ -28,3 +28,20 @@ export function BottomNav() {
     </nav>
   );
 }
+
+/** The same five tabs as text in the header pill of a wide window (boards Desktop*). */
+export function HeaderTabs() {
+  return (
+    <nav className="header-tabs" aria-label={t.common.group}>
+      <ul className="header-tabs__list">
+        {NAV_ITEMS.map((item) => (
+          <li key={item.to}>
+            <NavLink to={item.to} end={item.end} className="header-tabs__link">
+              {item.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

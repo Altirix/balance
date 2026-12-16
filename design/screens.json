@@ -135,6 +135,42 @@
       ]
     },
     {
+      "id": "balances-desktop",
+      "route": "/group",
+      "state": "a desktop window: tabs in the header, the side column",
+      "wide": true,
+      "boards": {
+        "light": "Desktop",
+        "dark": "DesktopDark"
+      },
+      "elements": [
+        {
+          "role": "navigation",
+          "name": "Group"
+        },
+        {
+          "role": "link",
+          "name": "Add expense"
+        },
+        {
+          "role": "link",
+          "name": "Scan receipt"
+        },
+        {
+          "role": "heading",
+          "name": "Recently"
+        },
+        {
+          "role": "heading",
+          "name": "The group"
+        },
+        {
+          "role": "heading",
+          "name": "By day"
+        }
+      ]
+    },
+    {
       "id": "balances-owed",
       "route": "/group",
       "state": "the group owes you",

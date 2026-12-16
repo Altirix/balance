@@ -30,6 +30,8 @@ export interface DesignScreen {
   state?: string;
   /** Board names on the canvas. `light` also names the image in design/boards/. */
   boards: { light: string; dark?: string; desktop?: string };
+  /** Taken in a desktop window (1280 × 1080, the desktop boards' size) instead of a phone. */
+  wide?: boolean;
   note?: string;
   elements?: DesignElement[];
 }
