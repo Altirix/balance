@@ -26,7 +26,7 @@
 
 services:
   scan-runtime:
-    image: ${SCAN_RUNTIME_IMAGE:-ollama/ollama:0.12.6}
+    image: ${SCAN_RUNTIME_IMAGE:-ollama/ollama:0.40.19}
     restart: unless-stopped
     init: true
     networks: [scan]
