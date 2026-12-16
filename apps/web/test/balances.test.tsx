@@ -11,7 +11,7 @@ import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 
 const s = en.balances;
 const g = en.balances.settle;
@@ -91,7 +91,7 @@ describe('balances screen', () => {
   it('greets me and says what I owe the group (board Main)', async () => {
     await seedBalancesGroup(FLAT);
     renderAt('/group');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hi, Ben' })).toBeVisible();
+    await expectHeading({ level: 1, name: 'Hi, Ben' });
     expect(screen.getByText(s.heroOwes)).toBeInTheDocument();
     expect(screen.getAllByText('−£40.00').length).toBeGreaterThan(0);
     expect(screen.getByText(/^3 people · GBP · /)).toBeInTheDocument();

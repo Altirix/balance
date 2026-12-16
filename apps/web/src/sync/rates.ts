@@ -263,9 +263,9 @@ export async function loadRateNotice(db: BalanceDb, groupId: string): Promise<nu
 
 /** "OK" on the rate notice. Keeps the cursor. */
 export async function dismissRateNotice(db: BalanceDb, groupId: string): Promise<void> {
-  await db.transaction('rw', db.meta, async () => {
-    const { key, row } = await readRateNotice(db, groupId);
-    if (row !== null) await db.meta.put({ key, value: { ...row, changed: 0 } });
+  await db.transaction('rw', ['meta'], async (tx) => {
+    const { key, row } = await readRateNotice(tx, groupId);
+    if (row !== null) await tx.meta.put({ key, value: { ...row, changed: 0 } });
   });
 }
 

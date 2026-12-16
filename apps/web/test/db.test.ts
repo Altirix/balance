@@ -1,9 +1,11 @@
 import 'fake-indexeddb/auto';
-import { Dexie, type IndexableType } from 'dexie';
+// Dexie made the databases of earlier app versions; the old-version tests build them with it.
+import { Dexie } from 'dexie';
 import { isUuidV7 } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getDeviceId, setSelectedMember } from '../src/db/identity';
 import { BalanceDb, DB_VERSION } from '../src/db/schema';
+import { groupRange } from '../src/group/local';
 
 let name: string;
 let n = 0;
@@ -40,7 +42,7 @@ describe('schema', () => {
   });
 
   it('round-trips a record in every store', async () => {
-    const rows: [string, Record<string, unknown>, IndexableType][] = [
+    const rows: [string, Record<string, unknown>, IDBValidKey][] = [
       [
         'groups',
         {
@@ -246,7 +248,12 @@ describe('schema version 5 (projection stores dropped)', () => {
     }
     expect((await db.groups.get(GROUP))?.cursor_seq).toBe(7);
     expect((await db.meta.get('k'))?.value).toBe('v');
-    expect(await db.events.where('group_id').equals(GROUP).primaryKeys()).toEqual(['e1', 'e2']);
+    expect(
+      await db.events
+        .where('[group_id+seq]')
+        .between(...groupRange(GROUP))
+        .primaryKeys(),
+    ).toEqual(['e1', 'e2']);
     expect(await db.outbox.get('o1')).toMatchObject({ state: 'pending' });
     expect((await db.attachments.get('a1'))?.owner_id).toBe('x1');
     expect(await db.blobs.get('a1')).toMatchObject({ state: 'queued' });
@@ -257,6 +264,7 @@ describe('schema version 5 (projection stores dropped)', () => {
     db.close();
     const raw = await new Dexie(name).open();
     expect(raw.tables.map((t) => t.name)).not.toContain('expenses');
+    expect(raw.verno).toBe(5);
     raw.close();
   });
 });

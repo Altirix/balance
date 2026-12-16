@@ -441,9 +441,9 @@ flowchart TB
   rb --> mem["M1 M2 become archived.<br/>Never deleted (D14)"]
 ```
 
-## 6. Client IndexedDB stores (Dexie)
+## 6. Client IndexedDB stores
 
-The device keeps the log and folds it in memory, like the server. Schema version 5 (`apps/web/src/db/schema.ts`).
+The device keeps the log and folds it in memory, like the server. Schema version 5 (`apps/web/src/db/schema.ts`), stored as IndexedDB version 50: earlier app versions used Dexie, which multiplies by ten, and the same databases open unchanged.
 
 | Store | Key | Indexes | Content |
 |---|---|---|---|

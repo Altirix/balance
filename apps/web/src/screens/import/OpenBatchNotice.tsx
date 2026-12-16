@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import type { ProjectionState } from '@balance/core';
 import { formatWhen } from '../../features/activity/when';
 import { memberName } from '../../features/expenses/members';

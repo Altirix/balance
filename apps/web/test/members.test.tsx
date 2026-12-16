@@ -7,7 +7,7 @@ import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 
 afterEach(resetAll);
 
@@ -151,7 +151,7 @@ describe('members screen', () => {
     await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
 
     // Confirm step: nothing is saved yet.
-    expect(await screen.findByRole('heading', { name: m.impact.title })).toBeVisible();
+    await expectHeading({ name: m.impact.title });
     expect(await outboxEvents()).toHaveLength(0);
     expect(screen.getByText(m.impact.owes('Chloe', '£30.00'))).toBeVisible();
     // Dinner becomes outside her days because of this change. Early was outside before.

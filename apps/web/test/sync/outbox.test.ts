@@ -196,7 +196,8 @@ describe('push refusals', () => {
   it('a row of another group is rejected without a request', async () => {
     const e1 = settle(1);
     await queue(a.db, e1);
-    await a.db.outbox.update(e1.id, { 'event.group_id': GroupId.parse(newId()) });
+    const row = (await a.db.outbox.get(e1.id))!;
+    await a.db.outbox.put({ ...row, event: { ...row.event, group_id: GroupId.parse(newId()) } });
     const engine = engineFor(w, a);
     expect(await engine.syncNow()).toBe('done');
     expect(w.server.pushedIds).toEqual([]);

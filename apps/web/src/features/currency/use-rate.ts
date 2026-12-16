@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { IsoDate } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { chooseCachedRate, type RateChoice, type ReadyRate } from '../expenses/rate-draft';

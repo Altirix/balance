@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { Link } from '../../app/router';
 import { loadState } from '../../group/local';
 import { useGroupSession } from '../../group/session';

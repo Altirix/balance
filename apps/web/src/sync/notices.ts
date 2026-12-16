@@ -191,16 +191,16 @@ export async function reviewConflicts(db: BalanceDb, groupId: string): Promise<v
   const seen = rows.filter((r) => r.seen === 1 || settled.has(r.event_id));
   const drop = seen.slice(CONFLICT_SEEN_ROWS_KEEP).map((r) => r.event_id);
   if (settled.size === 0 && drop.length === 0) return;
-  await db.transaction('rw', db.conflicts, async () => {
-    for (const id of settled) await db.conflicts.update(id, { seen: 1 });
-    await db.conflicts.bulkDelete(drop);
+  await db.transaction('rw', ['conflicts'], async (tx) => {
+    for (const id of settled) await tx.conflicts.update(id, { seen: 1 });
+    await tx.conflicts.bulkDelete(drop);
   });
 }
 
 /** Marks conflict notices as seen ("OK", "Keep this version"). Stays on this device. */
 export async function dismissConflicts(db: BalanceDb, eventIds: readonly string[]): Promise<void> {
-  await db.transaction('rw', db.conflicts, async () => {
-    for (const id of eventIds) await db.conflicts.update(id, { seen: 1 });
+  await db.transaction('rw', ['conflicts'], async (tx) => {
+    for (const id of eventIds) await tx.conflicts.update(id, { seen: 1 });
   });
 }
 

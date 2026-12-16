@@ -1,4 +1,5 @@
-import { Dexie, type EntityTable, type Table } from 'dexie';
+import { announce, noteRead } from './live';
+import { committed, request, Table, type Key, type Mode, type Scope } from './store';
 import type { ClientEvent, DemoInfo, StoredEvent } from '@balance/schema';
 
 /** Database name in IndexedDB. */
@@ -111,99 +112,288 @@ export interface ConflictRow {
   data: unknown;
 }
 
-/** The Balance client database. Stores match docs/03-data-model.md section 6. */
-export class BalanceDb extends Dexie {
-  groups!: EntityTable<GroupRow, 'group_id'>;
-  meta!: EntityTable<MetaRow, 'key'>;
-  events!: EntityTable<EventRow, 'id'>;
-  outbox!: EntityTable<OutboxRow, 'id'>;
-  attachments!: EntityTable<AttachmentRow, 'id'>;
-  blobs!: EntityTable<BlobRow, 'attachment_id'>;
-  fx_rates!: Table<FxRateRow, [string, string]>;
-  conflicts!: EntityTable<ConflictRow, 'event_id'>;
+/**
+ * The stores of the current version: primary key, then indexes. A name in brackets is a compound
+ * index of those fields. Names and key paths are the ones Dexie gave the stores in versions 1 to 5,
+ * so a database made by an older app opens as it is.
+ */
+const STORES = {
+  groups: ['group_id'],
+  meta: ['key'],
+  events: ['id', '[group_id+seq]', '[group_id+entity_id]'],
+  outbox: ['id', '[group_id+local_order]', 'state'],
+  attachments: ['id', 'owner_id', 'state', 'group_id'],
+  blobs: ['attachment_id', 'state', 'group_id'],
+  fx_rates: ['[date+quote]', 'date'],
+  conflicts: ['event_id', 'group_id', 'seen'],
+} as const;
 
-  constructor(name: string = DB_NAME) {
-    super(name);
-    this.version(1).stores({
-      groups: 'group_id',
-      meta: 'key',
-      events: 'id, [group_id+seq], [group_id+entity_id]',
-      outbox: 'id, [group_id+local_order], state',
-      members: 'id, group_id',
-      expenses: 'id, [group_id+expense_date], category_id',
-      settlements: 'id, [group_id+settled_date]',
-      presets: 'id, group_id',
-      recurring: 'id, group_id',
-      categories: 'id, group_id',
-      attachments: 'id, owner_id, state',
-      blobs: 'attachment_id, state',
-      rates: '[date+base+quote]',
-      conflicts: 'event_id, group_id, seen',
+type StoreName = keyof typeof STORES;
+
+/** `[a+b]` is the key path `['a', 'b']`. */
+function keyPathOf(spec: string): string | string[] {
+  return spec.startsWith('[') ? spec.slice(1, -1).split('+') : spec;
+}
+
+function createStore(db: IDBDatabase, name: string, [key, ...indexes]: readonly string[]) {
+  const store = db.createObjectStore(name, { keyPath: keyPathOf(key ?? 'id') });
+  for (const index of indexes) store.createIndex(index, keyPathOf(index));
+  return store;
+}
+
+/** Calls `change` on every row of a store, during an upgrade. */
+async function modifyAll<T>(store: IDBObjectStore, change: (row: T) => boolean): Promise<void> {
+  const cursors = store.openCursor();
+  await new Promise<void>((resolve, reject) => {
+    cursors.onerror = () => reject(cursors.error ?? new Error('Upgrade cursor failed'));
+    cursors.onsuccess = () => {
+      const cursor = cursors.result;
+      if (cursor === null) {
+        resolve();
+        return;
+      }
+      const row = cursor.value as T;
+      if (change(row)) cursor.update(row);
+      cursor.continue();
+    };
+  });
+}
+
+/**
+ * Brings the stores and indexes to `STORES`, as Dexie did from its declared schema: creates what
+ * is missing and deletes stores and indexes that are no longer declared.
+ */
+function matchStores(db: IDBDatabase, tx: IDBTransaction): void {
+  for (const name of [...db.objectStoreNames]) {
+    if (!(name in STORES)) db.deleteObjectStore(name);
+  }
+  for (const [name, spec] of Object.entries(STORES)) {
+    if (!db.objectStoreNames.contains(name)) {
+      createStore(db, name, spec);
+      continue;
+    }
+    const store = tx.objectStore(name);
+    const indexes: readonly string[] = spec.slice(1);
+    for (const index of [...store.indexNames]) {
+      if (!indexes.includes(index)) store.deleteIndex(index);
+    }
+    for (const index of indexes) {
+      if (!store.indexNames.contains(index)) store.createIndex(index, keyPathOf(index));
+    }
+  }
+}
+
+/**
+ * Data changes of older versions; the stores themselves follow from `STORES` (matchStores).
+ * Version 2: outbox rows gain push fields and states (src/sync).
+ * Version 3: attachments and blobs gain an indexed `group_id` (PIN review, R6): old rows take it
+ * from their expense, and blobs from their attachment. A row whose owner is not on this device
+ * keeps no group ID.
+ * Version 4: the rate cache (D13) replaces the unused `rates` store.
+ * Version 5: drops the six projection stores that version 1 declared and no code wrote; the
+ * state is folded in memory from `events`.
+ */
+async function upgradeFrom(version: number, db: IDBDatabase, tx: IDBTransaction): Promise<void> {
+  const has = (name: string) => db.objectStoreNames.contains(name);
+  if (version < 2 && has('outbox')) {
+    await modifyAll<OutboxRow>(tx.objectStore('outbox'), (row) => {
+      if (row.state === 'error' || row.state === 'sending') row.state = 'pending';
+      row.attempts ??= 0;
+      row.error_code ??= null;
+      return true;
     });
-    // Version 2: outbox rows gain push fields and states (src/sync). No index changes.
-    this.version(2)
-      .stores({})
-      .upgrade((tx) =>
-        tx
-          .table('outbox')
-          .toCollection()
-          .modify((row: OutboxRow) => {
-            if (row.state === 'error' || row.state === 'sending') row.state = 'pending';
-            row.attempts ??= 0;
-            row.error_code ??= null;
-          }),
+  }
+  if (version < 3 && has('attachments') && has('expenses')) {
+    const attachments = tx.objectStore('attachments');
+    const rows = (await request(attachments.getAll())) as Partial<AttachmentRow>[];
+    const expenses = tx.objectStore('expenses');
+    const groupOf = new Map<string, string>();
+    for (const a of rows) {
+      if (typeof a.owner_id !== 'string' || typeof a.id !== 'string') continue;
+      const expense = (await request(expenses.get(a.owner_id))) as
+        { group_id?: string } | undefined;
+      if (typeof expense?.group_id === 'string') groupOf.set(a.id, expense.group_id);
+    }
+    await modifyAll<AttachmentRow>(attachments, (a) => setGroup(a, groupOf.get(a.id)));
+    if (has('blobs')) {
+      await modifyAll<BlobRow>(tx.objectStore('blobs'), (b) =>
+        setGroup(b, groupOf.get(b.attachment_id)),
       );
-    // Version 3: attachments and blobs gain an indexed `group_id` (PIN review, R6).
-    // Old rows take it from their expense, and blobs from their attachment. A row whose owner is
-    // not on this device keeps no group ID; no code writes attachments before version 3.
-    this.version(3)
-      .stores({
-        attachments: 'id, owner_id, state, group_id',
-        blobs: 'attachment_id, state, group_id',
-      })
-      .upgrade(async (tx) => {
-        // `expenses` is a version 1 store that version 5 drops. Its rows are only read here.
-        const expenses = tx.table<{ id: string; group_id: string }, string>('expenses');
-        const attachments = tx.table<AttachmentRow, string>('attachments');
-        const blobs = tx.table<BlobRow, string>('blobs');
-        const groupOf = new Map<string, string>();
-        await attachments.toCollection().each((a) => {
-          if (typeof a.owner_id === 'string') groupOf.set(a.id, a.owner_id);
-        });
-        const owners = await expenses.bulkGet([...new Set(groupOf.values())]);
-        const expenseGroup = new Map(owners.flatMap((e) => (e ? [[e.id, e.group_id]] : [])));
-        for (const [id, owner] of groupOf) {
-          const g = expenseGroup.get(owner);
-          if (g === undefined) groupOf.delete(id);
-          else groupOf.set(id, g);
-        }
-        await attachments.toCollection().modify((a) => {
-          const g = groupOf.get(a.id);
-          if (g !== undefined) a.group_id = g;
-        });
-        await blobs.toCollection().modify((b) => {
-          const g = groupOf.get(b.attachment_id);
-          if (g !== undefined) b.group_id = g;
-        });
+    }
+  }
+  matchStores(db, tx);
+}
+
+function setGroup(row: { group_id?: string }, group: string | undefined): boolean {
+  if (group === undefined) return false;
+  row.group_id = group;
+  return true;
+}
+
+/** Opens the database once, upgrading it from any older version. */
+function openDatabase(name: string): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    // Dexie stored version n as IndexedDB version n * 10. Kept, so old databases open.
+    const req = indexedDB.open(name, DB_VERSION * 10);
+    let upgrade: Promise<void> = Promise.resolve();
+    req.onupgradeneeded = (event) => {
+      const db = req.result;
+      const tx = req.transaction as IDBTransaction;
+      // A new database (version 0) has no stores, so only matchStores does anything.
+      upgrade = upgradeFrom(event.oldVersion / 10, db, tx).catch((cause: unknown) => {
+        tx.abort();
+        throw cause;
       });
-    // Version 4: the rate cache (D13). `fx_rates` is keyed by date and quote, with the
-    // provider base on each row, and indexed by date for the refresh window and pruning. The
-    // unused `rates` store of version 1 is dropped.
-    this.version(4).stores({
-      fx_rates: '[date+quote], date',
-      rates: null,
+    };
+    req.onerror = () => reject(req.error ?? new Error('The database did not open'));
+    req.onsuccess = () => {
+      upgrade.then(() => resolve(req.result), reject);
+    };
+  });
+}
+
+type Tables = { [K in StoreName]: Table<Row<K>, RowKey<K>> };
+interface Rows {
+  groups: [GroupRow, string];
+  meta: [MetaRow, string];
+  events: [EventRow, string];
+  outbox: [OutboxRow, string];
+  attachments: [AttachmentRow, string];
+  blobs: [BlobRow, string];
+  fx_rates: [FxRateRow, [string, string]];
+  conflicts: [ConflictRow, string];
+}
+type Row<K extends StoreName> = Rows[K][0];
+type RowKey<K extends StoreName> = Rows[K][1] & Key;
+
+/** A transaction that several calls share, and the stores its writes changed. */
+interface Shared {
+  tx: IDBTransaction;
+  changed: Set<string>;
+}
+
+/** The Balance client database. Stores match docs/03-data-model.md section 6. */
+export class BalanceDb implements Tables {
+  readonly groups!: Table<GroupRow, string>;
+  readonly meta!: Table<MetaRow, string>;
+  readonly events!: Table<EventRow, string>;
+  readonly outbox!: Table<OutboxRow, string>;
+  readonly attachments!: Table<AttachmentRow, string>;
+  readonly blobs!: Table<BlobRow, string>;
+  readonly fx_rates!: Table<FxRateRow, [string, string]>;
+  readonly conflicts!: Table<ConflictRow, string>;
+  private connection: Promise<IDBDatabase> | null = null;
+
+  constructor(
+    readonly name: string = DB_NAME,
+    private readonly shared: Shared | null = null,
+    connection: Promise<IDBDatabase> | null = null,
+  ) {
+    this.connection = connection;
+    const scope = shared === null ? this.ownScope() : sharedScope(shared);
+    for (const [store, [key]] of Object.entries(STORES)) {
+      Object.assign(this, { [store]: new Table(store, key, scope) });
+    }
+  }
+
+  /** The open connection. Another tab's upgrade closes it, and the next call opens it again. */
+  private db(): Promise<IDBDatabase> {
+    this.connection ??= openDatabase(this.name).then((db) => {
+      db.onversionchange = () => this.close();
+      return db;
     });
-    // Version 5: drops the six projection stores that version 1 declared and no code wrote. The
-    // state is folded in memory from `events`. Dexie drops removed stores after every upgrade
-    // step has run, so the version 3 step above still reads `expenses` on an old database.
-    this.version(5).stores({
-      members: null,
-      expenses: null,
-      settlements: null,
-      presets: null,
-      recurring: null,
-      categories: null,
-    });
+    this.connection.catch(() => (this.connection = null));
+    return this.connection;
+  }
+
+  private ownScope(): Scope {
+    return {
+      run: async (store, mode, work) => {
+        if (mode === 'r') noteRead(store);
+        const tx = (await this.db()).transaction(store, mode === 'rw' ? 'readwrite' : 'readonly');
+        const done = committed(tx);
+        try {
+          const result = await work(tx.objectStore(store));
+          await done;
+          return result;
+        } catch (cause) {
+          abortQuietly(tx);
+          await done.catch(() => undefined);
+          throw cause;
+        }
+      },
+      changed: (store) => announce([store]),
+    };
+  }
+
+  get tables(): Table<unknown, Key>[] {
+    return Object.keys(STORES).map((store) => this.table(store));
+  }
+
+  table(store: string): Table<unknown, Key> {
+    return (this as unknown as Record<string, Table<unknown, Key>>)[store] as Table<unknown, Key>;
+  }
+
+  /** The schema version (as in the code, not IndexedDB's), once open. */
+  verno = 0;
+
+  async open(): Promise<void> {
+    this.verno = (await this.db()).version / 10;
+  }
+
+  close(): void {
+    void this.connection?.then((db) => db.close());
+    this.connection = null;
+  }
+
+  static delete(name: string): Promise<void> {
+    return request(indexedDB.deleteDatabase(name)).then(() => undefined);
+  }
+
+  /**
+   * Runs `work` in one transaction over `stores`: every call on the database it is given joins
+   * it, and either all its writes are kept or none. Inside a transaction this joins the outer one.
+   * Like any IndexedDB transaction it ends when `work` waits on something that is not the
+   * database.
+   */
+  async transaction<R>(
+    mode: Mode,
+    stores: readonly StoreName[],
+    work: (db: BalanceDb) => Promise<R>,
+  ): Promise<R> {
+    if (this.shared !== null) return work(this);
+    const connection = this.db();
+    const tx = (await connection).transaction(stores, mode === 'rw' ? 'readwrite' : 'readonly');
+    const done = committed(tx);
+    const shared = { tx, changed: new Set<string>() };
+    try {
+      const result = await work(new BalanceDb(this.name, shared, connection));
+      await done;
+      announce(shared.changed);
+      return result;
+    } catch (cause) {
+      abortQuietly(tx);
+      await done.catch(() => undefined);
+      throw cause;
+    }
+  }
+}
+
+function sharedScope({ tx, changed }: Shared): Scope {
+  return {
+    run: (store, mode, work) => {
+      if (mode === 'r') noteRead(store);
+      return work(tx.objectStore(store));
+    },
+    changed: (store) => changed.add(store),
+  };
+}
+
+function abortQuietly(tx: IDBTransaction): void {
+  try {
+    tx.abort();
+  } catch {
+    // Already committed or aborted.
   }
 }
 

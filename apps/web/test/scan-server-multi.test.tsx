@@ -17,7 +17,7 @@ import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { fakePrepared } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { gbpDraft } from './scan-support';
 
 /*
@@ -308,9 +308,7 @@ describe('several photos on the server', () => {
     await userEvent.upload(screen.getByTestId('scan-file-input'), [photo('a.jpg'), photo('b.jpg')]);
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
     expect(signal?.aborted).toBe(true);
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.scanReceipt }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.scanReceipt });
   });
 
   it('reads one photo on a many photo server and keeps "Keep the photo"', async () => {
@@ -418,7 +416,7 @@ describe('changing the photos of a server draft', () => {
     scan.mockImplementationOnce(() => new Promise(() => undefined));
     await userEvent.click(screen.getByRole('button', { name: st.remove(1) }));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
-    expect(await screen.findByRole('heading', { level: 1, name: r.heading })).toBeVisible();
+    await expectHeading({ level: 1, name: r.heading });
     expect(screen.getByTestId('scan-server-photos')).toHaveTextContent('3 photos');
   });
 });

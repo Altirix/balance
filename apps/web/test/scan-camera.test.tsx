@@ -14,7 +14,7 @@ import { en } from '../src/i18n/en';
 import { fakePrepared } from './attachments-support';
 import { fakeCamera, FRAME_HEIGHT, type FakeCamera } from './camera-support';
 import { seedWithDan } from './expenses-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { gbpDraft } from './scan-support';
 
 /*
@@ -105,9 +105,7 @@ async function panTo(from: number, to: number) {
 
 async function openCamera(mode: 'sweep' | 'photos' = 'photos') {
   await userEvent.click(await screen.findByRole('button', { name: en.common.scanWithCamera }));
-  expect(
-    await screen.findByRole('heading', { level: 1, name: en.common.scanWithCamera }),
-  ).toBeVisible();
+  await expectHeading({ level: 1, name: en.common.scanWithCamera });
   // The camera opens on the sweep; most tests here are about single photos.
   expect(screen.getByRole('radio', { name: c.modes.sweep })).toBeChecked();
   if (mode === 'photos') await userEvent.click(screen.getByRole('radio', { name: c.modes.photos }));
@@ -182,9 +180,7 @@ describe('guided capture for the server scan', () => {
     expect(screen.getByTestId('camera-count')).toHaveTextContent(c.count(1, 5));
     await userEvent.click(screen.getByRole('button', { name: en.common.done }));
     await userEvent.click(await screen.findByRole('button', { name: c.review.read }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.scan.review.heading }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.scan.review.heading });
     expect(stitch).not.toHaveBeenCalled();
     expect(device).not.toHaveBeenCalled();
     const files = vi.mocked(runScan).mock.calls[0]?.[0].files ?? [];
@@ -236,16 +232,14 @@ describe('guided capture', () => {
 
     // Done: the camera stops, and the check shows the photos.
     await userEvent.click(screen.getByRole('button', { name: en.common.done }));
-    expect(await screen.findByRole('heading', { level: 1, name: c.review.title })).toBeVisible();
+    await expectHeading({ level: 1, name: c.review.title });
     expect(camera.stopped).toBe(camera.opened);
     expect(within(screen.getByTestId('camera-pieces')).getAllByRole('listitem')).toHaveLength(3);
     // No canvas in the test browser: the joined picture says so.
     expect(await screen.findByText(c.review.previewNone)).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: c.review.read }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.scan.review.heading }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.scan.review.heading });
     expect(stitch).toHaveBeenCalledTimes(1);
     const photos = stitch.mock.calls[0]?.[0].photos ?? [];
     expect(photos.map((p) => p.file.name)).toEqual([
@@ -271,9 +265,7 @@ describe('guided capture', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: en.common.done }));
     await userEvent.click(await screen.findByRole('button', { name: c.review.read }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.scan.review.heading }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.scan.review.heading });
     expect(device).toHaveBeenCalledTimes(1);
     expect(stitch).not.toHaveBeenCalled();
   }, 20_000);
@@ -304,7 +296,7 @@ describe('guided capture', () => {
     expect(await screen.findByText(c.retaking(2))).toBeVisible();
     await panTo(290, 250);
     await waitFor(() => expect(camera.stills).toBe(3), WAIT);
-    expect(await screen.findByRole('heading', { level: 1, name: c.review.title })).toBeVisible();
+    await expectHeading({ level: 1, name: c.review.title });
     expect(within(screen.getByTestId('camera-pieces')).getAllByRole('listitem')).toHaveLength(2);
     // Remove works too.
     await userEvent.click(screen.getByRole('button', { name: c.review.remove(1) }));
@@ -366,9 +358,7 @@ describe('sweep', () => {
     expect(camera.heldOpen).toBe(0);
     expect(camera.stills).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: c.review.read }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.scan.review.heading }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.scan.review.heading });
     const photos = stitch.mock.calls[0]?.[0].photos ?? [];
     expect(photos).toHaveLength(pieces.length);
     expect(camera.heldStills).toBeGreaterThanOrEqual(pieces.length);
@@ -475,9 +465,7 @@ describe('the camera turns off', () => {
 
     // Cancel: off, back on the capture view.
     await userEvent.click(screen.getByRole('button', { name: c.back }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.scanReceipt }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.scanReceipt });
     expect(camera.stopped).toBe(2);
 
     // Again, then leave the route.

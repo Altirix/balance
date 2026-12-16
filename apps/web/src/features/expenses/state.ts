@@ -1,5 +1,5 @@
 import type { ProjectionState } from '@balance/core';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { loadState } from '../../group/local';
 import { useGroupSession } from '../../group/session';
 
@@ -13,6 +13,7 @@ export function useGroupState(groupId: string | undefined): ProjectionState | un
     () => (groupId === undefined ? undefined : loadState(groupId)),
     [groupId],
     undefined,
+    `group-state:${groupId}`,
   );
 }
 

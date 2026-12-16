@@ -1,4 +1,4 @@
-import { liveQuery } from 'dexie';
+import { liveQuery } from '../db/live';
 import { useCallback, useSyncExternalStore } from 'react';
 import { getActiveGroupId } from '../db/identity';
 import { getDb, type BalanceDb } from '../db/schema';

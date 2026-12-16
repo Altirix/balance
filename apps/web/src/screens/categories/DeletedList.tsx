@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import type { ProjectionState } from '@balance/core';
 import { CategoryTile } from '../../components/CategoryTile';
 import { prepareRestoreOther, submitRollback } from '../../features/activity/rollback';

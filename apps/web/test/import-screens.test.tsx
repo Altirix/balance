@@ -9,7 +9,7 @@ import { getDb } from '../src/db/schema';
 import { en } from '../src/i18n/en';
 import { loadState } from '../src/group/local';
 import { openEntry } from './activity-support';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { fixtureFile, seedWorld } from './import-support';
 import { richLog, seedLog } from './export-support';
 
@@ -41,9 +41,7 @@ describe('entry points', () => {
     await userEvent.click(
       within(section).getByRole('link', { name: en.common.importFromAnotherApp }),
     );
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.importFromAnotherApp }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
   });
 
   it('links from the export screen', async () => {
@@ -88,7 +86,7 @@ describe('step 2, the members', () => {
     const w = await seedWorld();
     renderAt('/more/import');
     await pick('payments');
-    expect(await screen.findByRole('heading', { name: s.members.title })).toBeVisible();
+    await expectHeading({ name: s.members.title });
     expect(screen.getByText(s.steps.progress(2, 3))).toBeVisible();
     const ana = screen.getByLabelText(s.members.choiceLabel('Ana')) as HTMLSelectElement;
     const cleo = screen.getByLabelText(s.members.choiceLabel('Cleo')) as HTMLSelectElement;
@@ -118,7 +116,7 @@ describe('step 3, the rates', () => {
     await pick('multi-currency');
     await screen.findByRole('heading', { name: s.members.title });
     await next();
-    expect(await screen.findByRole('heading', { name: s.rates.title })).toBeVisible();
+    await expectHeading({ name: s.rates.title });
     expect(screen.getByText(s.steps.progress(3, 4))).toBeVisible();
     const nextButton = screen.getByRole('button', { name: en.common.next });
     expect(nextButton).toBeDisabled();
@@ -137,7 +135,7 @@ describe('step 3, the rates', () => {
     await pick('simple-3-members');
     await screen.findByRole('heading', { name: s.members.title });
     await next();
-    expect(await screen.findByRole('heading', { name: s.preview.title })).toBeVisible();
+    await expectHeading({ name: s.preview.title });
   });
 });
 
@@ -280,7 +278,7 @@ describe('steps 5 and 6, import and done', () => {
     );
     expect(w.server.log.some((e) => e.type === 'import.committed')).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: s.run.discard }));
-    expect(await screen.findByRole('heading', { name: s.file.title })).toBeVisible();
+    await expectHeading({ name: s.file.title });
   });
 
   it('goes on with an unfinished import when the wizard opens', async () => {

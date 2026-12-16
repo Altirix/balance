@@ -1,6 +1,6 @@
 import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BalanceDb } from '../../src/db/schema';
+import { BalanceDb, type OutboxRow } from '../../src/db/schema';
 import { loadState } from '../../src/group/local';
 import { loadSyncNotices } from '../../src/sync/notices';
 import {
@@ -306,7 +306,9 @@ describe('push', () => {
   it('an outbox row that is not a valid client event is rejected without a request', async () => {
     const e1 = settle(100);
     await queue(a.db, e1);
-    await a.db.outbox.update(e1.id, { 'event.payload.amount': -5 });
+    const row = (await a.db.outbox.get(e1.id))!;
+    const payload = { ...row.event.payload, amount: -5 };
+    await a.db.outbox.put({ ...row, event: { ...row.event, payload } as OutboxRow['event'] });
     const engine = engineFor(w, a);
     expect(await engine.syncNow()).toBe('done');
     expect(w.server.pushedIds).toEqual([]);

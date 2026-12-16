@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { getDb } from '../../db/schema';
 import { LinkPill } from '../../components/LinkPill';
 import { buildGroupLink } from '../../group/link';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { useObjectUrl } from '../../components/useObjectUrl';
 import { getDb } from '../../db/schema';
 import { fetchPhoto, type FetchOutcome, type RemotePhoto } from '../../features/attachments/fetch';

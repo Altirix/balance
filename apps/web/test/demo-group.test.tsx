@@ -12,7 +12,7 @@ import { formatDemoReset } from '../src/features/demo';
 import { DELETED_NOTICE_KEY, DEMO_RESET_NOTICE, forgetDeletedGroup } from '../src/group/deleted';
 import { addMeToGroup } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { TOKEN, json, resetAll, seedGroup } from './helpers';
+import { TOKEN, json, resetAll, seedGroup, expectHeading } from './helpers';
 
 const d = en.demo;
 const landing = en.screens.landing;
@@ -156,7 +156,7 @@ describe('inside the demo group (D36)', () => {
     await forgetDeletedGroup(log.groupId);
     expect((await db.meta.get(DELETED_NOTICE_KEY))?.value).toBe(DEMO_RESET_NOTICE);
     renderAt('/deleted');
-    expect(await screen.findByRole('heading', { name: d.reset.title })).toBeVisible();
+    await expectHeading({ name: d.reset.title });
     expect(screen.getByText(d.reset.body)).toBeVisible();
   });
 });

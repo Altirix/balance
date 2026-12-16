@@ -171,7 +171,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | Repository | pnpm workspace, TypeScript |
 | `packages/core` | Pure domain logic: splits, balances, simplification, rates, roster, receipt parsing |
 | `packages/schema` | Zod schemas for events and the API |
-| `apps/web` | React, Vite, vite-plugin-pwa (Workbox), Dexie (IndexedDB), PaddleOCR on ONNX Runtime Web |
+| `apps/web` | React, Vite, vite-plugin-pwa (Workbox), IndexedDB through a small own layer (Dexie until Dec 2026), PaddleOCR on ONNX Runtime Web |
 | `apps/api` | Hono on Node.js, Drizzle ORM |
 | `apps/worker` | Recurring bills, rate fetch, clean up, retention |
 | Server reader | The Claude API. Optional. Other providers plug in through one interface (D35). |

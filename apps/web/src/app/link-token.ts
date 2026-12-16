@@ -55,11 +55,11 @@ export function consumeLinkToken(env: Env = window, db: BalanceDb = getDb()): Pr
   if (claim !== null) void keepClaim(claim, db).catch(() => undefined);
 
   const stored = db
-    .transaction('rw', db.meta, async () => {
-      await db.meta.put({ key: PENDING_TOKEN_KEY, value: token });
-      await db.meta.delete(PENDING_GRANT_KEY);
-      if (groupId === null) await db.meta.delete(PENDING_GROUP_KEY);
-      else await db.meta.put({ key: PENDING_GROUP_KEY, value: groupId });
+    .transaction('rw', ['meta'], async (tx) => {
+      await tx.meta.put({ key: PENDING_TOKEN_KEY, value: token });
+      await tx.meta.delete(PENDING_GRANT_KEY);
+      if (groupId === null) await tx.meta.delete(PENDING_GROUP_KEY);
+      else await tx.meta.put({ key: PENDING_GROUP_KEY, value: groupId });
       return true;
     })
     .finally(() => {
@@ -136,10 +136,10 @@ export async function storePendingLink(
   link: { token: string; groupId: string },
   db: BalanceDb = getDb(),
 ): Promise<void> {
-  await db.transaction('rw', db.meta, async () => {
-    await db.meta.put({ key: PENDING_TOKEN_KEY, value: link.token });
-    await db.meta.put({ key: PENDING_GROUP_KEY, value: link.groupId });
-    await db.meta.delete(PENDING_GRANT_KEY);
+  await db.transaction('rw', ['meta'], async (tx) => {
+    await tx.meta.put({ key: PENDING_TOKEN_KEY, value: link.token });
+    await tx.meta.put({ key: PENDING_GROUP_KEY, value: link.groupId });
+    await tx.meta.delete(PENDING_GRANT_KEY);
   });
 }
 

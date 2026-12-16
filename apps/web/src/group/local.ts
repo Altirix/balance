@@ -66,8 +66,8 @@ export interface SaveGroupInput {
  * active group. An earlier member choice stays unless `selectedMemberId` is given.
  */
 export async function saveGroup(input: SaveGroupInput, db: BalanceDb = getDb()): Promise<void> {
-  await db.transaction('rw', db.groups, db.events, db.meta, async () => {
-    const existing = await db.groups.get(input.groupId);
+  await db.transaction('rw', ['groups', 'events', 'meta'], async (tx) => {
+    const existing = await tx.groups.get(input.groupId);
     const row: GroupRow = {
       group_id: input.groupId,
       token: input.token,
@@ -83,9 +83,9 @@ export async function saveGroup(input: SaveGroupInput, db: BalanceDb = getDb()):
       next_grant: null,
       demo: input.demo ?? null,
     };
-    await db.groups.put(row);
-    await db.events.bulkPut([...input.events]);
-    await setActiveGroupId(input.groupId, db);
+    await tx.groups.put(row);
+    await tx.events.bulkPut([...input.events]);
+    await setActiveGroupId(input.groupId, tx);
   });
 }
 
@@ -279,9 +279,9 @@ export async function addMeToGroup(
     now,
   });
 
-  await db.transaction('rw', db.groups, db.outbox, async () => {
-    await saveEvent(event, db);
-    if ((await db.groups.update(groupId, { selected_member_id: memberId })) === 0) {
+  await db.transaction('rw', ['groups', 'outbox'], async (tx) => {
+    await saveEvent(event, tx);
+    if ((await tx.groups.update(groupId, { selected_member_id: memberId })) === 0) {
       throw new Error('Unknown group');
     }
   });

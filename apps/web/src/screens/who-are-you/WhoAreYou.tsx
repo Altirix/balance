@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from '../../app/router';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { MAX_MEMBER_NAME_LENGTH } from '@balance/schema';
 import { setSelectedMember } from '../../db/identity';
 import type { GroupRow } from '../../db/schema';

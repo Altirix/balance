@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import type { ProjectionState } from '@balance/core';
 import type { ReceiptPicture } from '@balance/schema';
 import { getDb } from '../../db/schema';

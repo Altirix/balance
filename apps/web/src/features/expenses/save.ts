@@ -11,12 +11,12 @@ const MAX_ORDER = Number.MAX_SAFE_INTEGER;
  */
 export async function saveEvent(event: ClientEvent, db: BalanceDb = getDb()): Promise<ClientEvent> {
   const valid = ClientEvent.parse(event);
-  await db.transaction('rw', db.outbox, async () => {
-    const last = await db.outbox
+  await db.transaction('rw', ['outbox'], async (tx) => {
+    const last = await tx.outbox
       .where('[group_id+local_order]')
       .between([valid.group_id, 0], [valid.group_id, MAX_ORDER], true, true)
       .last();
-    await db.outbox.add({
+    await tx.outbox.add({
       id: valid.id,
       group_id: valid.group_id,
       local_order: (last?.local_order ?? 0) + 1,

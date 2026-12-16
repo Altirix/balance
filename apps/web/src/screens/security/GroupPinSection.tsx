@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { isGroupPinFormat } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { refreshPinState, removePin, setPin, type SecurityOutcome } from '../../group/security';

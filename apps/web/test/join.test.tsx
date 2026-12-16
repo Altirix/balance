@@ -10,7 +10,15 @@ import { getDb } from '../src/db/schema';
 import { formatShortDate } from '../src/group/format';
 import { loadOutbox, loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { TOKEN, json, resetAll, sampleLog, seedGroup } from './helpers';
+import {
+  TOKEN,
+  json,
+  resetAll,
+  sampleLog,
+  seedGroup,
+  GROUP_HOME_TITLE,
+  expectHeading,
+} from './helpers';
 
 const s = en.screens.whoAreYou;
 const log = sampleLog();
@@ -67,9 +75,7 @@ describe('join by link', () => {
     expect(window.location.href).not.toContain(TOKEN);
     renderAt('/g');
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.whoAreYou }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.whoAreYou });
     expect(screen.getByText(s.opened('Flat 12'))).toBeVisible();
     const list = await screen.findByRole('list', { name: en.common.members });
     const since = formatShortDate('2025-09-01', new Date().toISOString().slice(0, 10));
@@ -101,20 +107,18 @@ describe('join by link', () => {
     const first = renderAt('/g');
     await user.click(await screen.findByRole('button', { name: /^Ben/ }));
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.balances }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: GROUP_HOME_TITLE });
     const benId = log.events[2]!.entity_id;
     expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(benId);
     first.unmount();
 
     // Second visit: "/who" and "/g" without a token both go straight to the group.
     const second = renderAt('/who');
-    await screen.findByRole('heading', { level: 1, name: en.common.balances });
+    await screen.findByRole('heading', { level: 1, name: GROUP_HOME_TITLE });
     expect(screen.queryByRole('heading', { name: en.common.whoAreYou })).not.toBeInTheDocument();
     second.unmount();
     renderAt('/g');
-    await screen.findByRole('heading', { level: 1, name: en.common.balances });
+    await screen.findByRole('heading', { level: 1, name: GROUP_HOME_TITLE });
   });
 
   it('a new link for a known group keeps the stored choice and skips the screen', async () => {
@@ -122,7 +126,7 @@ describe('join by link', () => {
     mockServer();
     await openLink();
     renderAt('/g');
-    await screen.findByRole('heading', { level: 1, name: en.common.balances });
+    await screen.findByRole('heading', { level: 1, name: GROUP_HOME_TITLE });
     expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(log.creatorId);
   });
 
@@ -137,9 +141,7 @@ describe('join by link', () => {
     await user.type(screen.getByLabelText(en.common.yourName), '  Dan ');
     await user.click(screen.getByRole('button', { name: s.add }));
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.balances }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: GROUP_HOME_TITLE });
 
     const outbox = await loadOutbox(log.groupId);
     expect(outbox).toHaveLength(1);
@@ -206,9 +208,7 @@ describe('join errors', () => {
     mockServer({ deny: true });
     await openLink();
     renderAt('/g');
-    expect(
-      await screen.findByRole('heading', { name: en.screens.join.invalidTitle }),
-    ).toBeVisible();
+    await expectHeading({ name: en.screens.join.invalidTitle });
     expect(screen.getByText(en.screens.join.invalidBody)).toBeVisible();
     expect(document.body.textContent).not.toMatch(/401|unauthorized|Bearer|HTTP/i);
     expect(document.body.textContent).not.toContain(TOKEN);
@@ -220,18 +220,14 @@ describe('join errors', () => {
     const fetchMock = mockServer();
     await openLink(`t=${TOKEN}`);
     renderAt('/g');
-    expect(
-      await screen.findByRole('heading', { name: en.screens.join.invalidTitle }),
-    ).toBeVisible();
+    await expectHeading({ name: en.screens.join.invalidTitle });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('shows the error when /g opens with no link and no stored group', async () => {
     mockServer();
     renderAt('/g');
-    expect(
-      await screen.findByRole('heading', { name: en.screens.join.invalidTitle }),
-    ).toBeVisible();
+    await expectHeading({ name: en.screens.join.invalidTitle });
   });
 
   it('offers a retry when there is no signal, and the retry works', async () => {
@@ -240,14 +236,10 @@ describe('join errors', () => {
     await openLink();
     const user = userEvent.setup();
     renderAt('/g');
-    expect(
-      await screen.findByRole('heading', { name: en.screens.join.unreachableTitle }),
-    ).toBeVisible();
+    await expectHeading({ name: en.screens.join.unreachableTitle });
     down = false;
     await user.click(screen.getByRole('button', { name: en.common.tryAgain }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.whoAreYou }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.whoAreYou });
   });
 
   it('rejects a log with a gap', async () => {
@@ -269,9 +261,7 @@ describe('join errors', () => {
     );
     await openLink();
     renderAt('/g');
-    expect(
-      await screen.findByRole('heading', { name: en.screens.join.invalidTitle }),
-    ).toBeVisible();
+    await expectHeading({ name: en.screens.join.invalidTitle });
     expect(await getDb().groups.count()).toBe(0);
   });
 });
@@ -279,33 +269,25 @@ describe('join errors', () => {
 describe('route guards', () => {
   it('sends a group screen to Landing when no group is known', async () => {
     renderAt('/expenses');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.landing.titleText }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.screens.landing.titleText });
   });
 
   it('sends a group screen to "Who are you" when no member is selected', async () => {
     await seedGroup({ selected: false });
     const { router } = renderAt('/group');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.whoAreYou }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.whoAreYou });
     expect(router.state.location.pathname).toBe('/who');
   });
 
   it('sends "Who are you" to Landing when no group is known', async () => {
     renderAt('/who');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.screens.landing.titleText }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.screens.landing.titleText });
   });
 
   it('lets a device with a chosen member open group screens', async () => {
     await seedGroup({ log });
     renderAt('/expenses');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.expenses }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.expenses });
   });
 });
 
@@ -318,9 +300,7 @@ describe('settings: this device', () => {
     expect(await screen.findByText(t.youAre('Ana', 'Flat 12'))).toBeVisible();
 
     await user.click(screen.getByRole('link', { name: en.common.change }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: en.common.whoAreYou }),
-    ).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.whoAreYou });
     await user.click(await screen.findByRole('button', { name: /^Chloe/ }));
 
     expect(await screen.findByText(t.youAre('Chloe', 'Flat 12'))).toBeVisible();
@@ -337,7 +317,7 @@ describe('landing', () => {
     renderAt('/');
     const t = en.screens.landing;
     // The header pill names the app; the page heading says what it does, and is the only h1.
-    expect(await screen.findByRole('heading', { level: 1, name: t.titleText })).toBeVisible();
+    await expectHeading({ level: 1, name: t.titleText });
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const banner = screen.getByRole('banner');
     expect(within(banner).getByText(en.common.balance)).toBeVisible();
@@ -362,7 +342,7 @@ describe('landing', () => {
     const t = en.screens.landing;
     const user = userEvent.setup();
     const { router } = renderAt('/');
-    expect(await screen.findByRole('heading', { level: 1, name: t.welcomeBack })).toBeVisible();
+    await expectHeading({ level: 1, name: t.welcomeBack });
     expect(screen.getByText(t.yourGroups(1))).toBeVisible();
     const list = screen.getByRole('list', { name: t.groupsLabel });
     const row = within(list).getByRole('link', { name: /^Flat 12/ });

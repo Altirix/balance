@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../../db/live';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { loadEvents, loadOutbox } from '../../group/local';
 import { buildActivity, type LooseEvent } from './build';

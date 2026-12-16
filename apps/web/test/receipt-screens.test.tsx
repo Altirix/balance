@@ -6,7 +6,7 @@ import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
 import { en } from '../src/i18n/en';
-import { resetAll } from './helpers';
+import { resetAll, expectHeading } from './helpers';
 import { receiptPayload, seedReceipt } from './receipt-support';
 
 afterEach(resetAll);
@@ -104,7 +104,7 @@ describe('expense detail', () => {
     renderAt('/expenses');
     const row = await screen.findByRole('link', { name: /^Taxi, / });
     await userEvent.click(row);
-    expect(await screen.findByRole('heading', { name: 'Taxi' })).toBeVisible();
+    await expectHeading({ name: 'Taxi' });
     expect(screen.queryByRole('link', { name: r.detail.assignButton })).toBeNull();
   });
 });

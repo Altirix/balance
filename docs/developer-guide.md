@@ -179,7 +179,7 @@ pnpm --filter @balance/tools-docs lint:docs
 | Part | Built with |
 |---|---|
 | Language and repository | TypeScript in a pnpm workspace |
-| Web app | React and Vite, installable (PWA). Dexie (IndexedDB) is the store on the device. |
+| Web app | React and Vite, installable (PWA). IndexedDB is the store on the device (`src/db`, a small table layer and live queries). |
 | Receipt reader on the device | PaddleOCR on ONNX Runtime Web (WebAssembly). One reader, behind an interface (D35). |
 | API | Hono on Node |
 | Data | PostgreSQL with Drizzle for events. S3-compatible storage for photos. |

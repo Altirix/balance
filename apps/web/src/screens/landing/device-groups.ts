@@ -1,5 +1,5 @@
-import Dexie from 'dexie';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { MIN_KEY, MAX_KEY } from '../../db/store';
+import { useLiveQuery } from '../../db/live';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { loadState } from '../../group/local';
 import { buildBalanceView, type Direction } from '../../features/settlements/view';
@@ -19,13 +19,10 @@ export interface DeviceGroup {
 
 async function lastActivity(groupId: string, db: BalanceDb): Promise<string | null> {
   const [confirmed, local] = await Promise.all([
-    db.events
-      .where('[group_id+seq]')
-      .between([groupId, Dexie.minKey], [groupId, Dexie.maxKey])
-      .last(),
+    db.events.where('[group_id+seq]').between([groupId, MIN_KEY], [groupId, MAX_KEY]).last(),
     db.outbox
       .where('[group_id+local_order]')
-      .between([groupId, Dexie.minKey], [groupId, Dexie.maxKey])
+      .between([groupId, MIN_KEY], [groupId, MAX_KEY])
       .last(),
   ]);
   const times = [confirmed?.client_ts, local?.event.client_ts].filter(
