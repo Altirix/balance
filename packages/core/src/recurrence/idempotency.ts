@@ -20,7 +20,6 @@ import { derivedUuid } from './sha256';
 /** Version label of the derivation. Change it only together with a data migration. */
 const DERIVATION_LABEL = 'balance/recurrence/v1';
 
-/** Kinds of ID derived for one run. */
 export type OccurrenceIdKind = 'event' | 'expense';
 
 const MS_PER_DAY = 86_400_000;

@@ -4,7 +4,6 @@ import { EXACT_MEMBER_LIMIT } from './constants';
 import { exactTransfers } from './exact';
 import { greedyTransfers, nonZeroEntries } from './greedy';
 
-/** Options for `simplifyDebts`. */
 export interface SimplifyOptions {
   /**
    * Largest count of non-zero members for the exact method. Integer from 0 to 20; default 20.

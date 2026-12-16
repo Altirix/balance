@@ -1,7 +1,7 @@
 import type { Split, SplitMethod } from '@balance/schema';
 import { SplitError, type SplitErrorCode } from './errors';
 import { itemSplitFacts, type ItemAssignmentIssue, type ItemSplitInputs } from './item';
-import { SPLIT_HANDLERS } from './registry';
+import { SPLIT_HANDLERS } from './methods';
 import type { ShareLine, SplitContext, SplitHandler, SplitHandlerRegistry } from './types';
 import {
   assertExpenseTotal,

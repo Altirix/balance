@@ -31,7 +31,6 @@ export interface RebuiltNothing {
   readonly reason: 'ZERO_NET' | 'ZERO_COST';
 }
 
-/** Result of `rebuildExpense`. */
 export type RebuiltExpense = RebuiltLines | RebuiltNothing;
 
 /** Tie-break keys for `allocate`: column order (G5 on a fixed key). */

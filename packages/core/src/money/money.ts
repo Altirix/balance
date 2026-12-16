@@ -40,7 +40,6 @@ export function moneyFromBigInt(amount: bigint, currency: string): Money {
   return money(Number(amount), currency);
 }
 
-/** Returns a zero amount in `currency`. */
 export function zero(currency: string): Money {
   return money(0, currency);
 }
@@ -65,7 +64,6 @@ export function subtract(a: Money, b: Money): Money {
   return money(a.amount - b.amount, a.currency);
 }
 
-/** Returns -a. Never returns negative zero. */
 export function negate(a: Money): Money {
   // Stryker disable next-line all: money() below checks the same amount and currency again.
   assertMoney(a);
@@ -85,7 +83,6 @@ export function equals(a: Money, b: Money): boolean {
   return a.currency === b.currency && a.amount === b.amount;
 }
 
-/** Returns true if the amount is 0. */
 export function isZero(a: Money): boolean {
   assertMoney(a);
   return a.amount === 0;

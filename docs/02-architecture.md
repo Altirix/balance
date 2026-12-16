@@ -174,7 +174,7 @@ Pure functions only. The client and the server share them.
 | Module | Purpose | Main functions |
 |---|---|---|
 | `money` | Integer minor units, currencies | `money`, `add`, `subtract`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
-| `split` | Shares for five methods | `computeShares`, `equalShares`, `exactShares`, `percentShares`, `weightShares`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
+| `split` | Shares for five methods | `computeShares`, `SPLIT_HANDLERS`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
 | `receipt` | Scan draft to item split expense, tap-to-assign, receipt text parser, tax codes and tax groups | `receiptDraftFromScan`, `parseReceiptText`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `itemsAssignedBodies`, `applyItemAssignments`, `scanTaxWarnings`, `inferTaxMode`, `inferTaxCodes`, `attachCoupon` |
 | `refund` | Linked refunds of an expense (D39, I29): the link rules the fold checks, the refund state, and the refund plan | `planRefund`, `refundStatus`, `refundOriginal`, `liveRefunds`, `refundLinkViolations` |
 | `projection` | Fold of events into state, rollback plan, rate claims | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |

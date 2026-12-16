@@ -12,7 +12,6 @@ import { CATEGORY_KEYWORDS } from './keywords';
 /** How many of the latest expenses with the same words the history rule looks at. */
 export const SUGGEST_HISTORY_WINDOW = 5;
 
-/** Where a suggestion came from. */
 export type SuggestionSource = 'history' | 'keyword';
 
 export interface CategorySuggestion {

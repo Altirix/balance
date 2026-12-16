@@ -159,7 +159,6 @@ function rowAmounts(row: SettleUpRow, width: number): RowAmounts | null {
 /** What one row plans: the built item, or the reason it is skipped. */
 type RowPlan = { built: BuiltRow<SettleUpRow> } | { skip: SkipReason };
 
-/** Everything a row plan reads. */
 interface RowContext {
   readonly file: SettleUpFile;
   readonly options: SettleUpImportOptions;

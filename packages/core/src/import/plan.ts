@@ -56,7 +56,6 @@ export interface ImportContext {
   readonly clientTs: string;
 }
 
-/** Inputs of `planSplitwiseImport`. */
 export interface SplitwiseImportOptions extends ImportContext {
   readonly existingMembers: readonly ExistingMember[];
   /** One entry for each member column of the file, in order. `suggestMemberMapping` gives a start. */
@@ -120,7 +119,6 @@ export interface MemberBalanceCheck {
   readonly matches: boolean;
 }
 
-/** Balance table of one currency. */
 export interface CurrencyCheck {
   readonly currency: string;
   readonly isBase: boolean;
@@ -138,7 +136,6 @@ export interface BaseBalance {
   readonly amount: number;
 }
 
-/** Counts for the preview. */
 export interface ImportCounts {
   readonly rows: number;
   readonly expenses: number;
@@ -236,7 +233,6 @@ function splitwiseRates(
   return rates;
 }
 
-/** Everything a row plan reads. */
 interface RowContext {
   readonly file: SplitwiseFile;
   readonly options: SplitwiseImportOptions;

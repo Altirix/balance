@@ -31,5 +31,4 @@ export type SplitHandler<M extends SplitMethod> = (
   context: ResolvedSplitContext,
 ) => ShareLine[];
 
-/** One handler for each split method. */
 export type SplitHandlerRegistry = { readonly [M in SplitMethod]: SplitHandler<M> };

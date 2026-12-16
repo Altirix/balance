@@ -4,7 +4,6 @@ import { MoneyError } from './errors';
 /** ISO 4217 currency code: three upper-case letters. */
 export type CurrencyCode = string;
 
-/** Returns true if `code` is in the core exponent table. */
 export function isCurrencyCode(code: string): code is CurrencyCode {
   return Object.hasOwn(CURRENCY_EXPONENTS, code);
 }
@@ -22,7 +21,6 @@ export function currencyExponent(code: string): number {
   return CURRENCY_EXPONENTS[code] as number;
 }
 
-/** Returns all known currency codes, sorted ascending. */
 export function currencyCodes(): CurrencyCode[] {
   return Object.keys(CURRENCY_EXPONENTS).sort();
 }

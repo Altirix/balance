@@ -3,7 +3,6 @@ import { MAX_MINOR_AMOUNT } from '@balance/schema';
 /** Why a decimal cell could not be read. */
 export type DecimalProblem = 'AMOUNT_INVALID' | 'AMOUNT_TOO_PRECISE' | 'AMOUNT_TOO_LARGE';
 
-/** Result of `parseDecimalMinor`. */
 export type DecimalResult =
   | { readonly ok: true; readonly value: number }
   | { readonly ok: false; readonly problem: DecimalProblem };

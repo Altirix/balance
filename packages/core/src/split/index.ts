@@ -9,7 +9,7 @@ export type {
   SplitInputsOf,
 } from './types';
 export { equalShares, exactShares, percentShares, weightShares } from './methods';
-export { SPLIT_HANDLERS } from './registry';
+export { SPLIT_HANDLERS } from './methods';
 export { computeShares, itemShareOutcome, type ItemShareOutcome } from './compute';
 export { splitAmongPayers, validatePayerLines } from './payers';
 export {

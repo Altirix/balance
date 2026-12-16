@@ -9,7 +9,6 @@ export interface SummaryRange {
   readonly to: string | null;
 }
 
-/** Options of `summarize`. */
 export interface SummaryOptions {
   /**
    * When true (default), `byMonth` has one entry for every month between the first and last month,
