@@ -350,13 +350,6 @@ li:not(:first-child) > .add-row {
   border-top: 1px solid var(--color-border);
 }
 
-/* Divider rule: rows that lead with an icon (More-style) have no lines, and neither does the
-   add row under them. Text-only rows keep theirs. */
-.split-line:has(> .more__row-icon),
-.split-card__rows:has(> .split-line > .more__row-icon) > li > .add-row {
-  border-top: 0;
-}
-
 .add-row:disabled {
   color: var(--color-text-muted);
   cursor: default;
