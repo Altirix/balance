@@ -8,31 +8,6 @@
   border-radius: var(--radius-sm);
 }
 
-.recovery-code {
-  margin: 0;
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-sunken);
-  font-family: var(--font-mono);
-  font-size: 1.125rem;
-  letter-spacing: 0.05em;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.account-passkey {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.account-passkey__text {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .member-badge {
   display: inline-block;
   margin-inline-start: var(--space-2);
@@ -45,82 +20,42 @@
   vertical-align: middle;
 }
 
-/* Action rows: a label, a hint under it and a chevron, with rules between them. */
-.account-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.account-rows li + li {
-  border-top: 1px solid var(--color-border);
-}
-
-.account-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 56px;
-  padding: var(--space-2) 0;
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.account-row:hover:not(:disabled) {
-  background: var(--color-accent-tint);
-}
-
-.account-row:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.account-row__text {
-  display: grid;
-  flex: 1;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.account-row__label {
-  font-weight: 500;
-}
-
-.account-row__hint {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-.account-row__chevron {
-  width: 16px;
-  height: 16px;
-  color: var(--color-text-muted);
-}
-
-.account-code {
-  display: grid;
-  gap: var(--space-3);
-  text-align: center;
-}
-
-.account-code__left {
-  font-family: var(--font-mono);
-}
-
-.account-match {
-  margin: 0;
-}
-
-/* The match code: big and spaced, so two screens are easy to compare. */
+/* The code in an approve row: mono and bold, to compare with the other screen. */
 .account-match__code {
   font-family: var(--font-mono);
-  font-size: 1.5rem;
-  letter-spacing: 0.2em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+/* The code under the QR: big, to read and type from the other screen. */
+.account-code__code {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-mono);
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+/* The page of the account screen fills the screen, so its buttons sit at the bottom. */
+.app-main:has(> .account) {
+  display: flex;
+  flex-direction: column;
+}
+
+.account {
+  flex: 1;
+  align-content: start;
+}
+
+.account:has(> .account__foot) {
+  display: flex;
+  flex-direction: column;
+}
+
+.account__foot {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
 }
 
 .account-camera {
@@ -143,12 +78,44 @@
   font-size: var(--text-sm);
 }
 
-.account-approve__row {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
+.recovery-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  letter-spacing: 0.05em;
+  overflow-wrap: anywhere;
 }
 
-.account-approve__row dd {
-  margin: 0;
+/* A card row led by an icon, lined up with the ActionRows under it. */
+.account-status {
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+/* "You will not see it again": the red problem row of a card. */
+.account-warning {
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  color: var(--color-error);
+  font-size: var(--text-label);
+}
+
+.account-code {
+  text-align: center;
+}
+
+.account-code .split-card__rows {
+  text-align: start;
+}
+
+/* "Waiting for your other device", after an accent dot. */
+.account-waiting::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent-text);
+  content: '';
+}
+
+.account-warning .more__row-icon {
+  color: inherit;
 }

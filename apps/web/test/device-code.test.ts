@@ -3,14 +3,13 @@ import {
   codeInLink,
   codeLink,
   deviceLabel,
-  matchCode,
   offerDeviceCode,
 } from '../src/features/account/account';
 import { signedIn } from '../src/features/account/session';
 import { AccountServer } from './account-fake-server';
 import { resetAll } from './helpers';
 
-const CODE = 'AAAAAAAAAAAAAAAAAAAAAA';
+const CODE = '4F7K9TQ2';
 const ORIGIN = 'https://balance.test';
 let server: AccountServer;
 
@@ -37,11 +36,12 @@ describe('device codes (D52)', () => {
     expect(codeInLink('pair', 'hello')).toBeNull();
   });
 
-  it('derives a stable 4-symbol match code', async () => {
-    const one = await matchCode(CODE);
-    expect(one).toMatch(/^[0-9A-Z]{4}$/);
-    expect(await matchCode(CODE)).toBe(one);
-    expect(await matchCode('BBBBBBBBBBBBBBBBBBBBBB')).not.toBe(one);
+  it('reads a typed code with a dash, spaces, lower case and look-alikes', () => {
+    expect(codeInLink('pair', '4f7k-9tq2')).toBe(CODE);
+    expect(codeInLink('pair', ' 4F7K 9TQ2 ')).toBe(CODE);
+    expect(codeInLink('approve', 'O1IL-AAAA')).toBe('0111AAAA');
+    expect(codeInLink('pair', '4F7K-9TQ')).toBeNull();
+    expect(codeInLink('pair', 'AAAAAAAAAAAAAAAAAAAAAA')).toBeNull();
   });
 
   it('names the device from its user agent', () => {
@@ -63,7 +63,7 @@ describe('device codes (D52)', () => {
     });
     const offered = await offerDeviceCode(sleep);
     expect(offered.link).toContain(`#approve=${server.deviceCode?.code ?? ''}`);
-    expect(offered.match).toBe(await matchCode(server.deviceCode?.code ?? ''));
+    expect(offered.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
     await offered.wait?.(new AbortController().signal);
     expect(sleep).toHaveBeenCalledTimes(1);
     expect(signedIn.get()).toBe(true);

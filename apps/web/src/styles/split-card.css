@@ -462,3 +462,11 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/* An ActionRow inside a card: the card's row height and rules, no inset. */
+.split-line > .more__row {
+  flex: 1;
+  min-height: 46px;
+  padding-inline: 0;
+  border-radius: 0;
+}

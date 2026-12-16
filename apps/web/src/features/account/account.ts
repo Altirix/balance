@@ -9,17 +9,17 @@ import {
   AccountResponse,
   CODE_INCORRECT_CODE,
   DEVICE_CODE_WAITING,
-  DEVICE_MATCH_CODE_LENGTH,
   DeviceCodeInfo,
-  GroupToken,
   LAST_PASSKEY_CODE,
   PAIR_CODE_TTL_SECONDS,
   PASSKEY_FAILED_CODE,
   PasskeyOptionsResponse,
   RECOVERY_CODE_ALPHABET,
   RECOVERY_CODE_LENGTH,
+  SIGN_IN_CODE_LENGTH,
   SESSION_INVALID_CODE,
   normalizeRecoveryCode,
+  normalizeSignInCode,
   type AddPasskeyRequest,
   type ClaimDeviceCodeRequest,
   type ClaimPairRequest,
@@ -82,11 +82,13 @@ async function signInWith<B extends object>(
   return signed;
 }
 
-/** A new recovery code: 25 of 32 symbols. 256 is a multiple of 32, so a byte's low 5 bits have no bias. */
-function newRecoveryCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(RECOVERY_CODE_LENGTH));
+/** Random symbols of a code. 256 is a multiple of 32, so a byte's low 5 bits have no bias. */
+function newCode(length: number): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
   return Array.from(bytes, (b) => RECOVERY_CODE_ALPHABET[b & 31]).join('');
 }
+
+const newRecoveryCode = () => newCode(RECOVERY_CODE_LENGTH);
 
 /** A new account with its first passkey. Returns the recovery code to show once. */
 export async function createAccount(label: string): Promise<string> {
@@ -196,28 +198,28 @@ export function codeLink(
   return `${origin}/account#${new URLSearchParams({ [kind]: code }).toString()}`;
 }
 
-/** The code of this kind in a pasted or scanned link, or a bare code. Null when there is none. */
+/** The code of this kind in a scanned link, or a typed code. Null when there is none. */
 export function codeInLink(kind: CodeKind, text: string): string | null {
   const trimmed = text.trim();
   const at = trimmed.indexOf('#');
   const raw = at < 0 ? trimmed : new URLSearchParams(trimmed.slice(at + 1)).get(kind);
-  return GroupToken.safeParse(raw).data ?? null;
+  return raw === null ? null : normalizeSignInCode(raw);
 }
 
-/** A code this device offers, and when it runs out (ms since epoch). */
+/** A code this device offers, its QR link, and when it runs out (ms since epoch). */
 export interface OfferedCode {
+  code: string;
   link: string;
   until: number;
-  /** A device code's match code, and the wait until a signed-in device approves it. */
-  match?: string;
+  /** A device code's wait until a signed-in device approves it. */
   wait?: (signal: AbortSignal) => Promise<void>;
 }
 
 /** A signed-in device offers a pairing code for 5 minutes. */
 export async function offerPairCode(): Promise<OfferedCode> {
-  const code = newGroupToken();
+  const code = newCode(SIGN_IN_CODE_LENGTH);
   await post('/accounts/me/pair', anyObject, { code });
-  return { link: codeLink('pair', code), until: Date.now() + PAIR_CODE_TTL_SECONDS * 1000 };
+  return { code, link: codeLink('pair', code), until: Date.now() + PAIR_CODE_TTL_SECONDS * 1000 };
 }
 
 /**
@@ -228,7 +230,7 @@ export async function offerPairCode(): Promise<OfferedCode> {
 export async function offerDeviceCode(
   sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<OfferedCode> {
-  const code = newGroupToken();
+  const code = newCode(SIGN_IN_CODE_LENGTH);
   const secret = newGroupToken();
   const start: StartDeviceCodeRequest = { code, secret, label: deviceLabel() };
   await post('/accounts/device-code', anyObject, start);
@@ -247,7 +249,7 @@ export async function offerDeviceCode(
       await sleep(DEVICE_CODE_POLL_SECONDS * 1000);
     }
   }
-  return { link: codeLink('approve', code), until, match: await matchCode(code), wait };
+  return { code, link: codeLink('approve', code), until, wait };
 }
 
 /** What a waiting device code's device calls itself. */
@@ -257,16 +259,6 @@ export const peekDeviceCode = (code: string) =>
 /** Signs the device of a device code in to this account. */
 export const approveDeviceCode = (code: string) =>
   post('/accounts/me/device-code/approve', anyObject, { code });
-
-/**
- * The match code of a device code: 4 symbols from its SHA-256, shown on both screens so a person
- * can check by eye that they approve the device in their hand. Never sent, never a credential.
- */
-export async function matchCode(code: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
-  const bytes = new Uint8Array(digest).slice(0, DEVICE_MATCH_CODE_LENGTH);
-  return Array.from(bytes, (b) => RECOVERY_CODE_ALPHABET[b & 31]).join('');
-}
 
 const BROWSERS: [RegExp, string][] = [
   [/Edg\//, 'Edge'],

@@ -1,33 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { encode } from 'uqr';
-import { Field } from '../../components/Field';
-import { LinkPill } from '../../components/LinkPill';
+import { formatSignInCode, normalizeSignInCode } from '@balance/schema';
+import { ActionRow, Card, Row, Rows } from '../../components/Card';
+import { CopyIcon, RepeatIcon } from '../../components/icons';
 import {
   accountProblem,
   approveDeviceCode,
-  matchCode,
   peekDeviceCode,
   type OfferedCode,
 } from '../../features/account/account';
 import { t } from '../../i18n';
-import { Problem, problemText } from './parts';
+import { Problem, problemText, useCopy } from './parts';
 
 interface ShowCodeProps {
   /** Offers a new code: a pairing code (signed in) or a device code (signed out). */
   make: () => Promise<OfferedCode>;
+  title: string;
+  /** Under the card: where to scan or type it. */
   hint: string;
-  /** Under the card, and the button that switches to scanning. */
-  after?: string;
   switchLabel: string;
   onSwitch: () => void;
 }
 
 /**
- * "Show a code" (D52): a one-use code as a QR code and a link, with the time left. A device code
- * also shows its match code and waits until a signed-in device approves it; then this device is
- * signed in and the account screen turns to the signed-in view.
+ * "Show a code" (D52): a one-use 8-character code as a QR code and as text to type, with the time
+ * left. A device code waits until a signed-in device approves it; then this device is signed in
+ * and the account screen turns to the signed-in view.
  */
-export function ShowCode({ make, hint, after, switchLabel, onSwitch }: ShowCodeProps) {
+export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeProps) {
   const d = t.account.device;
   const [offered, setOffered] = useState<OfferedCode | null>(null);
   const [round, setRound] = useState(0);
@@ -55,52 +55,55 @@ export function ShowCode({ make, hint, after, switchLabel, onSwitch }: ShowCodeP
   }, [make, round]);
 
   const left = useSecondsLeft(offered?.until ?? null);
+  const { state, copy } = useCopy();
+  const waiting = offered?.wait !== undefined && left > 0;
   return (
     <>
       <Problem text={problem} />
       {offered === null ? null : (
-        <section className="member-card account-code" aria-label={d.qrLabel}>
-          <p className="field__hint">{hint}</p>
+        <Card id="code-title" title={title} className="account-code">
           {left > 0 ? <QrCode value={offered.link} label={d.qrLabel} /> : null}
-          {offered.match === undefined ? null : (
-            <>
-              <p className="account-match">
-                <span className="field__hint">{d.matchCode}</span>{' '}
-                <strong className="account-match__code" translate="no">
-                  {offered.match}
-                </strong>
-              </p>
-              <p className="field__hint">{d.waiting}</p>
-            </>
-          )}
-          <p role="status" className="field__hint account-code__left">
+          <p className="account-code__code" translate="no">
+            {formatSignInCode(offered.code)}
+          </p>
+          <p role="status" className="field__hint">
             {left > 0
               ? d.left(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`)
               : d.expired}
           </p>
-          {left > 0 ? (
-            <LinkPill
-              link={offered.link}
-              label={t.common.addADevice}
-              copyLabel={d.copy}
-              copied={t.common.linkCopied}
-              copyFailed={t.account.copyFailed}
-            />
-          ) : null}
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={busy}
-            onClick={() => setRound((r) => r + 1)}
-          >
-            {d.newCode}
-          </button>
-        </section>
+          <Rows>
+            {waiting ? <li className="split-line account-waiting">{d.waiting}</li> : null}
+            {offered.wait === undefined && left > 0 ? (
+              <li className="split-line">
+                <ActionRow
+                  Icon={CopyIcon}
+                  label={state === 'copied' ? d.copied : d.copy}
+                  sub={state === 'failed' ? d.copyFailed : undefined}
+                  End={null}
+                  onClick={() => copy(formatSignInCode(offered.code))}
+                />
+              </li>
+            ) : null}
+            {waiting ? null : (
+              <li className="split-line">
+                <ActionRow
+                  Icon={RepeatIcon}
+                  label={d.newCode}
+                  End={null}
+                  disabled={busy}
+                  onClick={() => setRound((r) => r + 1)}
+                />
+              </li>
+            )}
+          </Rows>
+        </Card>
       )}
-      {after === undefined ? null : <p className="field__hint">{after}</p>}
-      <button type="button" className="button button--secondary" onClick={onSwitch}>
-        {switchLabel}
-      </button>
+      <p className="field__hint">{hint}</p>
+      <div className="account__foot">
+        <button type="button" className="button button--secondary" onClick={onSwitch}>
+          {switchLabel}
+        </button>
+      </div>
     </>
   );
 }
@@ -144,17 +147,24 @@ function QrCode({ value, label }: { value: string; label: string }) {
 }
 
 interface ScanCodeProps {
-  /** Reads a scanned or pasted text. Returns false when it is not a link for this screen. */
+  /** Reads a scanned link or a typed code. Returns false when it is not a code for this screen. */
   onLink: (text: string) => boolean;
   onShowInstead: () => void;
 }
 
-/** "Scan a code" (D52): the camera where the browser can read QR codes, or a pasted link. */
+/** "Scan a code" (D52): the camera where the browser can read QR codes, or the code typed. */
 export function ScanCode({ onLink, onShowInstead }: ScanCodeProps) {
   const s = t.account.scan;
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState(false);
   const found = useCallback((value: string) => setWrong(!onLink(value)), [onLink]);
+
+  // A whole code goes on by itself; Enter tries whatever is typed.
+  function change(value: string) {
+    setText(value);
+    setWrong(false);
+    if (normalizeSignInCode(value) !== null) found(value);
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -165,28 +175,37 @@ export function ScanCode({ onLink, onShowInstead }: ScanCodeProps) {
     <>
       <p className="field__hint">{s.hint}</p>
       <CameraScanner onFound={found} />
-      <form className="stack" onSubmit={submit} noValidate>
-        <Field id="scan-link" label={s.paste} error={wrong ? s.wrongLink : null}>
-          {(aria) => (
-            <input
-              id="scan-link"
-              className="input"
-              value={text}
-              placeholder={s.pastePlaceholder}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => setText(e.target.value)}
-              {...aria}
-            />
-          )}
-        </Field>
-        <button type="submit" className="button">
-          {t.common.useThisLink}
-        </button>
+      <form onSubmit={submit} noValidate>
+        <Card id="scan-title" title={s.typeIt}>
+          <Rows>
+            <Row className="details-card__row" label={<label htmlFor="scan-code">{s.code}</label>}>
+              <input
+                id="scan-code"
+                className="details-card__input"
+                value={text}
+                placeholder={s.placeholder}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                enterKeyHint="go"
+                onChange={(e) => change(e.target.value)}
+                aria-invalid={wrong}
+                aria-describedby={wrong ? 'scan-wrong' : undefined}
+              />
+            </Row>
+          </Rows>
+        </Card>
       </form>
-      <button type="button" className="button button--secondary" onClick={onShowInstead}>
-        {t.account.device.showInstead}
-      </button>
+      {wrong ? (
+        <p id="scan-wrong" role="alert" className="field__error">
+          {s.wrongCode}
+        </p>
+      ) : null}
+      <div className="account__foot">
+        <button type="button" className="button button--secondary" onClick={onShowInstead}>
+          {t.account.device.showInstead}
+        </button>
+      </div>
     </>
   );
 }
@@ -266,19 +285,17 @@ interface ApproveDeviceProps {
 }
 
 /**
- * A signed-in device approves a new device (D52). It shows the match code and the name the new
+ * A signed-in device approves a new device (D52). It shows the code and the name the new
  * device gave, so the person checks it is the device in their hand.
  */
 export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
   const a = t.account.approve;
   const [label, setLabel] = useState<string | null>(null);
-  const [match, setMatch] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const failed = (err: unknown) => setError(approveError(err));
 
   useEffect(() => {
-    void matchCode(code).then(setMatch);
     peekDeviceCode(code)
       .then((info) => setLabel(info.label))
       .catch((err: unknown) => setError(approveError(err)));
@@ -298,23 +315,19 @@ export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
 
   return (
     <>
-      <h2>{a.heading}</h2>
-      <p className="field__hint">{a.hint}</p>
-      <dl className="member-card card__rows">
-        <div className="card__row account-approve__row">
-          <dt>{t.account.device.matchCode}</dt>
-          <dd className="account-match__code" translate="no">
-            {match}
-          </dd>
-        </div>
-        <div className="card__row account-approve__row">
-          <dt>{a.device}</dt>
-          <dd>{label}</dd>
-        </div>
-      </dl>
+      <Card id="approve-title" title={a.heading}>
+        <Rows>
+          <Row label={a.code}>
+            <span className="account-match__code" translate="no">
+              {formatSignInCode(code)}
+            </span>
+          </Row>
+          <Row label={a.device}>{label}</Row>
+        </Rows>
+      </Card>
       <p className="field__hint">{a.check}</p>
       <Problem text={error} />
-      <div className="stack">
+      <div className="account__foot">
         <button
           type="button"
           className="button"

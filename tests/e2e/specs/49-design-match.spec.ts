@@ -573,6 +573,68 @@ const FRESH_PHONE = new Set(['who-are-you']);
 /** Screens of a device that has no group at all: the first visit. */
 const NO_GROUP = new Set(['landing']);
 
+/** The account an answered `/v1/accounts/...` route returns: two passkeys. */
+const ACCOUNT = {
+  account_id: '6f1c1a54-8f2e-4c55-9f43-0b6a5c1d2e3f',
+  created_on: '2026-11-02',
+  passkeys: [
+    { id: 1, label: 'iPhone', created_on: '2026-11-02', last_used_on: '2026-12-14' },
+    { id: 2, label: 'Laptop', created_on: '2026-11-20', last_used_on: '2026-12-10' },
+  ],
+  sessions: 2,
+};
+
+/**
+ * The /account boards (D52), in this order on a device of their own. The e2e server runs with
+ * accounts off, so this device answers the account routes itself: no passkey is needed.
+ */
+async function answerAccountRoutes(page: Page): Promise<void> {
+  await page.route('**/v1/instance', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), accounts: true } });
+  });
+  await page.route('**/v1/accounts/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/device-code/claim')) {
+      return route.fulfill({ status: 202, json: { status: 'waiting' } });
+    }
+    if (path.endsWith('/device-code/peek'))
+      return route.fulfill({ json: { label: 'Firefox on Linux' } });
+    if (path.endsWith('/me/pair') || path.endsWith('/device-code'))
+      return route.fulfill({ json: {} });
+    return route.fulfill({ json: ACCOUNT });
+  });
+}
+
+const ACCOUNT_FLOW: Record<string, (page: Page) => Promise<void>> = {
+  'account-signed-out': async (page) => {
+    await answerAccountRoutes(page);
+    await page.goto('/account');
+  },
+  'account-show-code': async (page) => {
+    await page.getByRole('button', { name: /^Show a code/ }).click();
+  },
+  'account-recovery-code': async (page) => {
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: /^Use your recovery code/ }).click();
+    await page.getByRole('textbox', { name: 'Recovery code' }).fill('K7QDM2XP9HTR4WCFJB6NAAAAA');
+    await page.getByRole('button', { name: 'Sign in with the code' }).click();
+  },
+  'account-signed-in': async (page) => {
+    await page.getByRole('button', { name: 'I saved it' }).click();
+  },
+  'account-device-code': async (page) => {
+    await page.getByRole('button', { name: /^Show a code/ }).click();
+  },
+  'account-scan': async (page) => {
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: /^Scan a code/ }).click();
+  },
+  'account-approve': async (page) => {
+    await page.getByRole('textbox', { name: 'Code' }).fill('9tq2-h3mx');
+  },
+};
+
 function locate(page: Page, element: DesignElement): Locator {
   if (element.text !== undefined) return page.getByText(matcher(element.text));
   const name = matcher(element.name ?? '');
@@ -626,7 +688,13 @@ const checked = loadDesignMap().screens.filter((s) => (s.elements ?? []).length 
 test('every board with elements has a way to reach its screen', () => {
   const unreachable = checked
     .map((s) => s.id)
-    .filter((id) => REACH[id] === undefined && !FRESH_PHONE.has(id) && !NO_GROUP.has(id));
+    .filter(
+      (id) =>
+        REACH[id] === undefined &&
+        !FRESH_PHONE.has(id) &&
+        !NO_GROUP.has(id) &&
+        ACCOUNT_FLOW[id] === undefined,
+    );
   expect(unreachable, 'add a REACH entry in specs/49-design-match.spec.ts').toEqual([]);
 });
 
@@ -668,5 +736,16 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
         await sideBySide(browser, device.page, screen);
       });
     }
+  }
+
+  const accountDevice: Device = await newDevice('E');
+  for (const [id, reach] of Object.entries(ACCOUNT_FLOW)) {
+    const screen = checked.find((s) => s.id === id);
+    if (screen === undefined) continue;
+    await test.step(id, async () => {
+      await reach(accountDevice.page);
+      await checkScreen(accountDevice.page, screen);
+      await sideBySide(browser, accountDevice.page, screen);
+    });
   }
 });

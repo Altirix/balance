@@ -2067,12 +2067,194 @@
         "light": "NotFound",
         "dark": "NotFoundDark"
       }
+    },
+    {
+      "id": "account-signed-out",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSignedOut",
+        "dark": "AccountSignedOutDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Lock your member"
+        },
+        {
+          "role": "button",
+          "name": "Create account with a passkey"
+        },
+        {
+          "role": "heading",
+          "name": "Already have an account?"
+        },
+        {
+          "role": "button",
+          "name": "/^Use your recovery code/"
+        }
+      ],
+      "state": "signed out"
+    },
+    {
+      "id": "account-show-code",
+      "route": "/account",
+      "boards": {
+        "light": "AccountShowCode",
+        "dark": "AccountShowCodeDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Code for a signed-in device"
+        },
+        {
+          "role": "img",
+          "name": "QR code to sign in on another device"
+        },
+        {
+          "text": "Waiting for your other device"
+        },
+        {
+          "role": "button",
+          "name": "Scan a code instead"
+        }
+      ],
+      "state": "signed out, Show a code: a device code waits for approval"
+    },
+    {
+      "id": "account-recovery-code",
+      "route": "/account",
+      "boards": {
+        "light": "AccountRecoveryCode",
+        "dark": "AccountRecoveryCodeDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Recovery code"
+        },
+        {
+          "role": "button",
+          "name": "Copy code"
+        },
+        {
+          "role": "button",
+          "name": "Save to device"
+        },
+        {
+          "role": "button",
+          "name": "I saved it"
+        }
+      ],
+      "state": "signed in with the recovery code: the new code, shown once"
+    },
+    {
+      "id": "account-signed-in",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSignedIn",
+        "dark": "AccountSignedInDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "/^Passkeys/"
+        },
+        {
+          "role": "button",
+          "name": "Add a passkey"
+        },
+        {
+          "role": "heading",
+          "name": "Add a device"
+        },
+        {
+          "role": "heading",
+          "name": "This account"
+        },
+        {
+          "role": "button",
+          "name": "/^Delete account/"
+        }
+      ],
+      "state": "signed in, two passkeys"
+    },
+    {
+      "id": "account-device-code",
+      "route": "/account",
+      "boards": {
+        "light": "AccountDeviceCode",
+        "dark": "AccountDeviceCodeDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Code for the new device"
+        },
+        {
+          "role": "button",
+          "name": "Copy code"
+        },
+        {
+          "role": "button",
+          "name": "New code"
+        },
+        {
+          "role": "button",
+          "name": "Scan the other device instead"
+        }
+      ],
+      "state": "signed in, Show a code: a pairing code"
+    },
+    {
+      "id": "account-scan",
+      "route": "/account",
+      "boards": {
+        "light": "AccountScan",
+        "dark": "AccountScanDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Or type it"
+        },
+        {
+          "role": "textbox",
+          "name": "Code"
+        },
+        {
+          "role": "button",
+          "name": "Show a code instead"
+        }
+      ],
+      "state": "signed in, Scan a code"
+    },
+    {
+      "id": "account-approve",
+      "route": "/account",
+      "boards": {
+        "light": "AccountApprove",
+        "dark": "AccountApproveDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Sign in a new device?"
+        },
+        {
+          "text": "/^[0-9A-Z]{4}-[0-9A-Z]{4}$/"
+        },
+        {
+          "role": "button",
+          "name": "Sign it in"
+        },
+        {
+          "role": "button",
+          "name": "No, it’s not mine"
+        }
+      ],
+      "state": "signed in, a typed device code"
     }
   ],
-  "gaps": [
-    {
-      "route": "/account",
-      "ask": "Export AccountSignedOut (and AccountSignedIn, AccountShowCode, AccountScan, AccountApprove) from the page \"Your account and devices\" once the owner has reviewed them, then pair /account here."
-    }
-  ]
+  "gaps": []
 }

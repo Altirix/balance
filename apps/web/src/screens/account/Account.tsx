@@ -64,7 +64,7 @@ export function Account() {
     setOpened({ view: next, signedIn: isSignedIn });
   }
 
-  /** Signed out, a scanned pairing link signs in; signed in, a scanned device code asks first. */
+  /** Signed out, a pairing code signs in; signed in, a device code asks first. */
   function scanned(text: string): boolean {
     const found = codeInLink(isSignedIn ? 'approve' : 'pair', text);
     if (found === null) return false;
@@ -91,8 +91,8 @@ export function Account() {
         return (
           <ShowCode
             make={isSignedIn ? offerPairCode : offerDeviceCode}
+            title={isSignedIn ? d.titleSignedIn : d.titleSignedOut}
             hint={isSignedIn ? d.showPairHint : d.showDeviceHint}
-            after={isSignedIn ? d.afterHint : undefined}
             switchLabel={isSignedIn ? d.scanOtherInstead : d.scanInstead}
             onSwitch={() => go({ kind: 'scan' })}
           />
