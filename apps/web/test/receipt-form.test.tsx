@@ -160,7 +160,7 @@ describe('Assign items with a discount line', () => {
     }
     await chooseFor('Ana', user);
     await user.click(screen.getByRole('button', { name: /^Margherita, / }));
-    await user.click(screen.getByRole('button', { name: /^Voucher, -£2\.00/ }));
+    await user.click(screen.getByRole('button', { name: /^Voucher, -£\u202f2\.00/ }));
     await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
     // With no amount typed, the items total becomes the amount.
     expect(await screen.findByLabelText(en.common.amount)).toHaveValue('10.00');

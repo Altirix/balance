@@ -19,7 +19,7 @@ function describeViolations(violations: Awaited<ReturnType<AxeBuilder['analyze']
 /**
  * Rules left out, each with its reason. `label-content-name-mismatch`: list rows (expenses,
  * members) are one link with a short spoken summary that starts with the visible title, such as
- * "Groceries, £48.00, today". Voice control finds them by the title, which is what WCAG 2.5.3
+ * "Groceries, £ 48.00, today". Voice control finds them by the title, which is what WCAG 2.5.3
  * asks; the rule also wants the category, payer and share lines in the name, which would make
  * every row long to hear.
  */

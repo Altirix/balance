@@ -73,13 +73,13 @@ test('a service charge split equally or by one person syncs to the other phone',
   const { a, b } = await startFlat(newDevice, watch);
   await a.page.setViewportSize({ width: 320, height: 700 });
 
-  await addTakeaway(a.page, 'Takeaway', 'Equally', { Ana: '£32.00', Ben: '£12.00' });
+  await addTakeaway(a.page, 'Takeaway', 'Equally', { Ana: '£ 32.00', Ben: '£ 12.00' });
   // Chloe had no item and pays the whole fee.
   await addTakeaway(
     a.page,
     'Delivery',
     'One person',
-    { Ana: '£30.00', Ben: '£10.00', Chloe: '£4.00' },
+    { Ana: '£ 30.00', Ben: '£ 10.00', Chloe: '£ 4.00' },
     'Chloe',
   );
   await expect(pill(a.page)).toHaveText('Synced');
@@ -92,7 +92,7 @@ test('a service charge split equally or by one person syncs to the other phone',
     await expectBalances(device.page, expected);
   }
   await openTab(b.page, 'Expenses');
-  await b.page.getByRole('link', { name: /^Delivery, £44\.00, / }).click();
+  await b.page.getByRole('link', { name: /^Delivery, £\s44\.00, / }).click();
   const shares = b.page.getByRole('heading', { name: 'Shares' }).locator('+ ul');
-  await expect(shares.getByRole('listitem').filter({ hasText: 'Chloe' })).toContainText('£4.00');
+  await expect(shares.getByRole('listitem').filter({ hasText: 'Chloe' })).toContainText('£ 4.00');
 });

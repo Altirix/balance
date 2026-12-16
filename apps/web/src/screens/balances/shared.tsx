@@ -3,7 +3,7 @@ import { currencyExponent, type ProjectionState, type Transfer } from '@balance/
 import { Link } from '../../app/router';
 import { CheckIcon, ChevronRightIcon } from '../../components/icons';
 import type { GroupRow } from '../../db/schema';
-import { currencyPrefix, formatAmount } from '../../features/currency/format';
+import { currencySymbol, formatAmount } from '../../features/currency/format';
 import { baseTotalOf } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
 import { useGroupState } from '../../features/expenses/state';
@@ -118,7 +118,7 @@ export function AmountField({ id, error, hint, ...props }: AmountFieldProps) {
       </label>
       <div className="amount-field">
         <span className="amount-field__symbol" aria-hidden="true">
-          {currencyPrefix(props.currency)}
+          {currencySymbol(props.currency)}
         </span>
         <input
           id={id}

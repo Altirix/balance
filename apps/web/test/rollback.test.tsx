@@ -150,11 +150,11 @@ describe('undo in the activity log', () => {
     const amount = rows.find((r) => within(r).queryByRole('rowheader', { name: 'Amount' }));
     expect(amount).toBeDefined();
     const cells = within(amount as HTMLElement).getAllByRole('cell');
-    expect(cells.map((c) => c.textContent)).toEqual(['£64.00', '£60.00']);
+    expect(cells.map((c) => c.textContent)).toEqual(['£\u202f64.00', '£\u202f60.00']);
 
     // Balance effect of going back from 64.00 to 60.00: Ana -2.00, Ben +2.00.
-    expect(dialog).toHaveTextContent('Ana: \u2212£2.00');
-    expect(dialog).toHaveTextContent('Ben: +£2.00');
+    expect(dialog).toHaveTextContent('Ana: \u2212£ 2.00');
+    expect(dialog).toHaveTextContent('Ben: +£ 2.00');
 
     await userEvent.click(within(dialog).getByRole('button', { name: en.common.undoThisChange }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -227,8 +227,8 @@ describe('undo in the activity log', () => {
     expect(within(dialog).getByRole('rowheader', { name: en.common.status })).toBeVisible();
     expect(dialog).toHaveTextContent(en.common.deleted);
     expect(dialog).toHaveTextContent(en.common.active);
-    expect(dialog).toHaveTextContent('Ana: +£32.00');
-    expect(dialog).toHaveTextContent('Ben: \u2212£32.00');
+    expect(dialog).toHaveTextContent('Ana: +£ 32.00');
+    expect(dialog).toHaveTextContent('Ben: \u2212£ 32.00');
     await userEvent.click(within(dialog).getByRole('button', { name: en.common.undoThisChange }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -250,8 +250,8 @@ describe('undo in the activity log', () => {
     const restored = 'You restored Dinner to the version from 22 Nov';
     await userEvent.click(await findUndo(restored));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('£60.00');
-    expect(dialog).toHaveTextContent('£64.00');
+    expect(dialog).toHaveTextContent('£ 60.00');
+    expect(dialog).toHaveTextContent('£ 64.00');
     await userEvent.click(within(dialog).getByRole('button', { name: en.common.undoThisChange }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -435,8 +435,8 @@ describe('Restore other version in the conflict notice', () => {
     expect(button).toHaveTextContent(en.syncNotices.useMine);
     await userEvent.click(button);
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
-    expect(dialog).toHaveTextContent('£50.00');
-    expect(dialog).toHaveTextContent('£64.00');
+    expect(dialog).toHaveTextContent('£ 50.00');
+    expect(dialog).toHaveTextContent('£ 64.00');
     await userEvent.click(within(dialog).getByRole('button', { name: u.confirmOther }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 

@@ -236,7 +236,7 @@ export async function openScan(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
 }
 
-/** A tap target: one receipt line. Its name is "Pizza, £12.00, Ana and Ben". */
+/** A tap target: one receipt line. Its name is "Pizza, £ 12.00, Ana and Ben". */
 export function receiptLine(page: Page, name: string): Locator {
   return page.getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, `) });
 }
@@ -391,9 +391,9 @@ export function expenseRow(page: Page, title: string): Locator {
   return page.getByRole('link', { name: new RegExp(`^${escapeRegExp(title)}, `) });
 }
 
-/** Parses "+£32.00" or "−£16.00" (a minus sign or a hyphen) to minor units. */
+/** Parses "+£ 32.00" or "−£ 16.00" (a minus sign or a hyphen) to minor units. */
 function toMinor(text: string): number {
-  const match = /([+\u2212-])?£(\d+)\.(\d{2})/.exec(text);
+  const match = /([+\u2212-])?£\s?(\d+)\.(\d{2})/.exec(text);
   if (match === null) throw new Error(`Not an amount: ${text}`);
   const value = Number(match[2]) * 100 + Number(match[3]);
   return match[1] === '-' || match[1] === '\u2212' ? -value : value;
@@ -431,8 +431,8 @@ export async function expectBalances(page: Page, expected: Record<string, number
 }
 
 /**
- * Suggested transfers as "Ben pays Ana £6.00" lines, read from the "Your transfers" card of the
- * Balances tab: "You → Ben £6.00" rows (with the name from "Hi, <name>") and "Others: …" lines.
+ * Suggested transfers as "Ben pays Ana £ 6.00" lines, read from the "Your transfers" card of the
+ * Balances tab: "You → Ben £ 6.00" rows (with the name from "Hi, <name>") and "Others: …" lines.
  * The test groups have three members, so the card lists every transfer.
  */
 export async function readTransfers(page: Page): Promise<string[]> {
@@ -445,7 +445,7 @@ export async function readTransfers(page: Page): Promise<string[]> {
   const lines: string[] = [];
   for (const row of await card.getByRole('link').all()) {
     const text = ((await row.textContent()) ?? '').replace(/£/, ' £').replace(/\s+/g, ' ').trim();
-    const m = /^(?:Others: )?(.+?) → (.+?) (£[\d,.]+)$/.exec(text);
+    const m = /^(?:Others: )?(.+?) → (.+?) (£\s[\d,.]+)$/.exec(text);
     if (m === null) continue;
     const from = m[1] === 'You' ? me : (m[1] ?? '');
     const to = m[2] === 'You' ? me : (m[2] ?? '');

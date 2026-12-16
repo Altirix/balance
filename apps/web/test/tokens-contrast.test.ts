@@ -121,6 +121,9 @@ const MARK_PAIRS: [string, string[]][] = [
   ['color-focus', ['color-bg', 'color-surface']],
   ['color-primary', ['color-bg', 'color-surface']],
   ['color-dot', ['color-bg', 'color-surface']],
+  // The sign and £ of a balance hero: 40px bold text, so large-text 3:1 applies (sheet 02c).
+  ['color-amount-owes-sign', ['color-bg']],
+  ['color-amount-owed-sign', ['color-bg']],
 ];
 
 describe.each([

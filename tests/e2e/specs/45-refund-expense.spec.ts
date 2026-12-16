@@ -11,7 +11,7 @@ import { expect, test } from '../support/fixtures.ts';
 
 /** The Dinner row of the Expenses list, not its refund rows (those show a minus amount). */
 function dinnerRow(page: Page) {
-  return page.getByRole('link', { name: /^Dinner, £60\.00, / });
+  return page.getByRole('link', { name: /^Dinner, £\s60\.00, / });
 }
 
 /** Opens Dinner and saves a refund of `amount`, or of all that is left when it is null. */
@@ -50,13 +50,13 @@ test('a partial and then a full refund of an expense, on two phones', async ({
 
   // 15.00 came back: a partial refund. The expense stays as it was.
   await refund(a.page, '15.00', '60.00');
-  await expect(a.page.getByText('Partly refunded: £15.00 of £60.00')).toBeVisible();
-  await expect(a.page.locator('.detail-amount')).toContainText('£60.00');
+  await expect(a.page.getByText('Partly refunded: £ 15.00 of £ 60.00')).toBeVisible();
+  await expect(a.page.locator('.amount-hero__amount')).toContainText('£ 60.00');
   const refunds = a.page.getByRole('heading', { name: 'Refunds' }).locator('+ ul');
-  await expect(refunds.getByRole('link')).toHaveText([/, £15\.00$/]);
+  await expect(refunds.getByRole('link')).toHaveText([/, £\s15\.00$/]);
   await openTab(a.page, 'Expenses');
   await expect(dinnerRow(a.page).getByText('part refunded')).toBeVisible();
-  await expect(a.page.getByRole('link', { name: /^Refund: Dinner, -£15\.00, / })).toBeVisible();
+  await expect(a.page.getByRole('link', { name: /^Refund: Dinner, -£\s15\.00, / })).toBeVisible();
   await openTab(a.page, 'Balances');
   await expectBalances(a.page, { Ana: 3000, Ben: -1500, Chloe: -1500 });
   await expect(pill(a.page)).toHaveText('Synced');
@@ -79,13 +79,13 @@ test('a partial and then a full refund of an expense, on two phones', async ({
 
   // The refund entry links back, and deleting it gives its amount back to refund.
   await openTab(a.page, 'Expenses');
-  await a.page.getByRole('link', { name: /^Refund: Dinner, -£15\.00, / }).click();
+  await a.page.getByRole('link', { name: /^Refund: Dinner, -£\s15\.00, / }).click();
   await expect(a.page.getByRole('link', { name: 'Refund of Dinner' })).toBeVisible();
   await a.page.getByRole('button', { name: 'Delete expense' }).click();
   await a.page.getByRole('button', { name: 'Yes, delete it' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await dinnerRow(a.page).click();
-  await expect(a.page.getByText('Partly refunded: £45.00 of £60.00')).toBeVisible();
+  await expect(a.page.getByText('Partly refunded: £ 45.00 of £ 60.00')).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
 
   await syncByReload(b.page);

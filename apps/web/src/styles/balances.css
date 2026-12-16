@@ -28,19 +28,17 @@
 .balance-row__amount,
 .your-transfers__amount,
 .transfer-card__amount,
-.shared-row__amount,
-.member-balance__amount,
-.home-hero__amount {
+.shared-row__amount {
   font-family: var(--font-mono);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-[data-direction='owes'] :is(.home-hero__amount, .balance-row__amount, .member-balance__amount),
+[data-direction='owes'] .balance-row__amount,
 .shared-row[data-direction='owes'] .shared-row__amount {
   color: var(--color-error);
 }
-[data-direction='owed'] :is(.home-hero__amount, .balance-row__amount, .member-balance__amount),
+[data-direction='owed'] .balance-row__amount,
 .shared-row[data-direction='owed'] .shared-row__amount {
   color: var(--color-success);
 }
@@ -145,18 +143,8 @@ a.shared-row:hover {
   color: var(--color-primary);
   font-style: normal;
 }
-.home-hero__line {
-  margin: 6px 0 0;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-}
-.home-hero__amount {
-  margin: var(--space-0-5) 0 0;
-  font-size: var(--text-amount);
-  line-height: var(--leading-tight);
-  white-space: normal;
-  overflow-wrap: anywhere;
+.home-hero .amount-hero-text {
+  margin-top: var(--space-3);
 }
 /* Add expense, the main action, 52 high. */
 .home-actions {
@@ -485,29 +473,17 @@ a.shared-row:hover {
 
 /* Member screen (D46): one member's balance, transfers, and the expenses we share. */
 .member-balance__head {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-3);
 }
 .member-avatar.member-balance__avatar {
-  grid-row: span 2;
+  flex: none;
   width: 56px;
   height: 56px;
   font-family: var(--font-mono);
   font-size: 21px;
   font-weight: 700;
-}
-.member-balance__meta {
-  align-self: end;
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-.member-balance__amount {
-  align-self: start;
-  margin: 0;
-  font-size: 28px;
 }
 .member-balance__note {
   margin: var(--space-3) 0 0;

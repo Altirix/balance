@@ -63,6 +63,9 @@
   --color-error-bg: #fbeeeb;
   --color-success: #2e7a4d;
   --color-success-bg: #eaf4ee;
+  /* The − or + and £ of a balance hero, lighter than its digits (sheet 02c); 3:1 on the page. */
+  --color-amount-owes-sign: #c87869;
+  --color-amount-owed-sign: #619a78;
   /* Warning: a warm amber. Info: the accent family. */
   --color-warning: #8a5a00;
   --color-warning-bg: #fbf3e2;
@@ -300,6 +303,8 @@
   --color-error-bg: #2e1c19;
   --color-success: #6fc795;
   --color-success-bg: #1c2a22;
+  --color-amount-owes-sign: #985a4e;
+  --color-amount-owed-sign: #4b7f63;
   --color-warning: #e3b25f;
   --color-warning-bg: #2c2417;
   --color-warning-border: #5a4724;

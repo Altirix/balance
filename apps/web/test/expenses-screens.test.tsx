@@ -21,6 +21,7 @@ import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-edito
 import { getSyncStatus } from '../src/state/sync-status';
 import { resetAll, expectHeading } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
+import { findHeroAmount } from './hero-support';
 
 afterEach(resetAll);
 
@@ -106,7 +107,7 @@ describe('add expense form', () => {
     await userEvent.type(amount, '-5');
     expect(screen.getByText(e.form.errors.amountNegative)).toBeVisible();
 
-    // A pasted "£-5" keeps its minus: the field says to use Refund instead of saving £5.
+    // A pasted "£-5" keeps its minus: the field says to use Refund instead of saving £ 5.
     await userEvent.clear(amount);
     await userEvent.click(amount);
     await userEvent.paste('£-5');
@@ -271,10 +272,10 @@ describe('split card', () => {
       await userEvent.type(field, value);
     }
     const rows = screen.getByRole('list', { name: c.rows });
-    expect(within(rows).getAllByRole('listitem')[3]).toHaveTextContent('10%£4.80');
+    expect(within(rows).getAllByRole('listitem')[3]).toHaveTextContent('10%£ 4.80');
     expect(screen.getByText(c.sharesTotal('10'))).toBeVisible();
     expect(screen.getByText(c.percentTip)).toBeVisible();
-    expect(footer()).toHaveTextContent(en.sheets.expense.byShares('£48.00', '10', '£4.80'));
+    expect(footer()).toHaveTextContent(en.sheets.expense.byShares('£ 48.00', '10', '£ 4.80'));
 
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
@@ -297,20 +298,20 @@ describe('split card', () => {
     expect(ana).toHaveValue('12.00');
     await userEvent.clear(ana);
     await userEvent.type(ana, '30');
-    expect(screen.getByText(c.exactOf('£66.00', '£48.00'))).toBeVisible();
-    expect(screen.getByText(c.over('£18.00'))).toBeVisible();
-    expect(footer()).toHaveTextContent(en.sheets.expense.exactOver('£18.00'));
+    expect(screen.getByText(c.exactOf('£ 66.00', '£ 48.00'))).toBeVisible();
+    expect(screen.getByText(c.over('£ 18.00'))).toBeVisible();
+    expect(footer()).toHaveTextContent(en.sheets.expense.exactOver('£ 18.00'));
     expect(screen.getByRole('button', { name: e.form.save })).toBeDisabled();
     await userEvent.type(ana, 'x');
     expect(ana).toHaveValue('30');
     await userEvent.clear(ana);
     await userEvent.type(ana, '6');
-    expect(screen.getByText(c.left('£6.00'))).toBeVisible();
-    expect(footer()).toHaveTextContent(en.sheets.expense.exactLeft('£6.00'));
+    expect(screen.getByText(c.left('£ 6.00'))).toBeVisible();
+    expect(footer()).toHaveTextContent(en.sheets.expense.exactLeft('£ 6.00'));
     await userEvent.type(ana, '.00');
     await userEvent.clear(ana);
     await userEvent.type(ana, '12');
-    expect(screen.queryByText(c.left('£0.00'))).toBeNull();
+    expect(screen.queryByText(c.left('£ 0.00'))).toBeNull();
     expect(screen.getByRole('button', { name: e.form.save })).toBeEnabled();
   });
 
@@ -321,9 +322,9 @@ describe('split card', () => {
       screen.getByRole('heading', { name: `${en.common.split} · ${c.people(4)}` }),
     ).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
-    expect(screen.getByLabelText(c.pays('Ana', '£10.00'))).toBeInTheDocument();
+    expect(screen.getByLabelText(c.pays('Ana', '£ 10.00'))).toBeInTheDocument();
     expect(within(rows).queryByRole('textbox')).toBeNull();
-    expect(footer()).toHaveTextContent(en.sheets.expense.even('£30.00', 3, '£10.00'));
+    expect(footer()).toHaveTextContent(en.sheets.expense.even('£ 30.00', 3, '£ 10.00'));
     await userEvent.click(screen.getByRole('button', { name: c.remove('Ana') }));
     await userEvent.click(screen.getByRole('button', { name: c.remove('Ben') }));
     expect(within(rows).getAllByRole('listitem')).toHaveLength(1);
@@ -369,7 +370,9 @@ describe('split card', () => {
     await seedWithDan();
     await openEditor('10');
     await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
-    expect(footer()).toHaveTextContent(en.sheets.expense.nearlyEven('£10.00', 3, '£3.34', '£3.33'));
+    expect(footer()).toHaveTextContent(
+      en.sheets.expense.nearlyEven('£ 10.00', 3, '£ 3.34', '£ 3.33'),
+    );
   });
 
   it('tabs work with the arrow keys', async () => {
@@ -423,7 +426,7 @@ describe('split card', () => {
     await assign('Ben', 'Pepperoni');
     // Cola has nobody yet: it says so.
     expect(screen.getByRole('button', { name: /^Cola, / })).toHaveAccessibleName(
-      `Cola, £5.00, ${en.sheets.items.nobody}`,
+      `Cola, £\u202f5.00, ${en.sheets.items.nobody}`,
     );
     await assign('Ben', 'Cola');
     await assign('Chloe', 'Garlic bread', 'Cola');
@@ -434,9 +437,9 @@ describe('split card', () => {
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(rows).toEqual([
-      'Ana2 items + share of tax and tip£14.58',
-      'Ben2 items + share of tax and tip£16.50',
-      'Chloe2 items + share of tax and tip£5.22',
+      'Ana2 items + share of tax and tip£\u202f14.58',
+      'Ben2 items + share of tax and tip£\u202f16.50',
+      'Chloe2 items + share of tax and tip£\u202f5.22',
     ]);
     expect(screen.getByRole('button', { name: en.sheets.items.open })).toHaveAccessibleDescription(
       '4 items · all assigned · tax and tip shared',
@@ -473,9 +476,9 @@ describe('expenses list', () => {
     expect(await screen.findByText(e.list.empty)).toBeVisible();
 
     await seedExpense(g, 'Groceries');
-    const row = await screen.findByRole('link', { name: /^Groceries, £48.00/ });
+    const row = await screen.findByRole('link', { name: /^Groceries, £\u202f48.00/ });
     expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
-    expect(row).toHaveTextContent(`${e.list.severalPaid(['Ben'])} · ${e.list.rowShare('£16.00')}`);
+    expect(row).toHaveTextContent(`${e.list.severalPaid(['Ben'])} · ${e.list.rowShare('£ 16.00')}`);
     // A waiting row has a mark and a name; one banner says it in words.
     expect(row).toHaveAccessibleName(new RegExp(e.common.pendingBadge));
     expect(screen.getByText(e.list.waiting(1))).toBeVisible();
@@ -685,7 +688,7 @@ describe('category picker', () => {
     const g = await seedWithDan();
     await seedExpense(g, 'Groceries');
     renderAt('/expenses');
-    const row = await screen.findByRole('link', { name: /^Groceries, £48.00/ });
+    const row = await screen.findByRole('link', { name: /^Groceries, £\u202f48.00/ });
     // The list shows the category as its tile (gap 53); the name is on the detail screen.
     expect(row.querySelector('.cat-tile[data-tone]')).not.toBeNull();
     await userEvent.click(row);
@@ -724,7 +727,7 @@ describe('expense detail', () => {
     const router = renderAt(`/expenses/${created.entity_id}`);
 
     await expectHeading({ level: 1, name: 'Groceries' });
-    expect(screen.getByText('£48.00')).toBeVisible();
+    expect(await findHeroAmount('£ 48.00')).toBeVisible();
     expect(screen.getAllByText('Ben').length).toBeGreaterThan(0);
 
     await userEvent.click(screen.getByRole('link', { name: en.common.editExpense }));

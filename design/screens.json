@@ -325,7 +325,7 @@
           "name": "Add a payer"
         },
         {
-          "text": "/^£38\\.00 of £38\\.00$/"
+          "text": "/^£\\s38\\.00 of £\\s38\\.00$/"
         }
       ]
     },
@@ -1276,7 +1276,7 @@
       "elements": [
         {
           "role": "button",
-          "name": "Remove filter Over £200"
+          "name": "Remove filter Over £ 200"
         },
         {
           "role": "button",
@@ -1342,7 +1342,7 @@
           "name": "/^You edited Groceries$/"
         },
         {
-          "text": "/^Amount £48\\.00 → £52\\.00$/"
+          "text": "/^Amount £\\s48\\.00 → £\\s52\\.00$/"
         },
         {
           "role": "button",

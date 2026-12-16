@@ -17,6 +17,7 @@ import { en } from '../src/i18n/en';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
+import { findHeroAmount } from './hero-support';
 
 const e = en.expenses;
 const c = en.currency;
@@ -130,7 +131,7 @@ describe('expense form in another currency', () => {
       // The rate card (board AddExpenseRate).
       await screen.findByText(`${pair} · ${formatShortDate(TODAY, TODAY)} rate`),
     ).toBeVisible();
-    expect(screen.getByText(c.rate.converted('£34.28'))).toBeVisible();
+    expect(screen.getByText(c.rate.converted('£ 34.28'))).toBeVisible();
     // The split rows stay in euros.
     const card = screen.getByRole('list', { name: en.sheets.split.rows });
     expect(within(card).getAllByRole('listitem')[0]).toHaveTextContent('€10.00');
@@ -150,8 +151,8 @@ describe('expense form in another currency', () => {
 
     // The list shows both amounts.
     const row = await screen.findByRole('link', { name: /Dinner/ });
-    expect(row).toHaveAccessibleName(expect.stringContaining('€40.00 (£34.28)'));
-    expect(row).toHaveTextContent('£34.28');
+    expect(row).toHaveAccessibleName(expect.stringContaining('€\u202f40.00 (£\u202f34.28)'));
+    expect(row).toHaveTextContent('£ 34.28');
   });
 
   it('remembers the last currency for the group on this device', async () => {
@@ -218,7 +219,7 @@ describe('expense form in another currency', () => {
 
     // 1 GBP = 1.25 EUR is stored the other way round: 1 EUR = 0.8 GBP.
     await user.type(field, '1,25');
-    expect(await screen.findByText(c.rate.converted('£32.00'))).toBeVisible();
+    expect(await screen.findByText(c.rate.converted('£ 32.00'))).toBeVisible();
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     const payload = await lastCreated();
@@ -247,7 +248,7 @@ describe('expense form in another currency', () => {
     expect(await screen.findByText(c.rate.errors.RATE_OUT_OF_RANGE!)).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: c.rate.useAutomatic }));
-    expect(await screen.findByText(c.rate.converted('£34.28'))).toBeVisible();
+    expect(await screen.findByText(c.rate.converted('£ 34.28'))).toBeVisible();
   });
 
   it('JPY has no decimals and converts with the cross rate', async () => {
@@ -262,7 +263,7 @@ describe('expense form in another currency', () => {
     await user.clear(amount);
     await user.type(amount, '4800');
     await user.type(screen.getByLabelText(en.common.description), 'Ramen');
-    expect(await screen.findByText(c.rate.converted('£25.33'))).toBeVisible();
+    expect(await screen.findByText(c.rate.converted('£ 25.33'))).toBeVisible();
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     const payload = await lastCreated();
@@ -300,7 +301,7 @@ describe('expense form in another currency', () => {
     await user.click(screen.getByRole('button', { name: e.form.payers.addAsPayer('Ben') }));
     // Payer amounts and the head total are in the expense currency (G120).
     expect(document.getElementById('expense-payers-status')).toHaveTextContent(
-      /^€40\.00 of €40\.00$/,
+      /^€ 40\.00 of € 40\.00$/,
     );
     // Ana paid 30.00 and Ben paid 10.00, both in euros.
     const ana = screen.getByLabelText(e.form.payers.amountLabel('Ana'));
@@ -377,7 +378,7 @@ describe('screens with a currency that the list does not know', () => {
     const saved = await addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
     renderAt('/expenses');
     const row = await screen.findByRole('link', { name: /Odd note/ });
-    expect(row).toHaveAccessibleName(expect.stringContaining('BOV 10.50 (£21.00)'));
+    expect(row).toHaveAccessibleName(expect.stringContaining('BOV\u202f10.50 (£\u202f21.00)'));
     renderAt(`/expenses/${saved.entity_id}/edit`);
     expect(await screen.findByRole('button', { name: c.picker.openLabel('BOV') })).toBeVisible();
   });
@@ -403,7 +404,7 @@ describe('expense detail in another currency', () => {
     });
     const saved = await addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
     renderAt(`/expenses/${saved.entity_id}`);
-    expect(await screen.findByText('€40.00 (£34.28)')).toBeVisible();
+    expect(await findHeroAmount('€ 40.00 (£ 34.28)')).toBeVisible();
     const pair = screen.getByRole('button', { name: c.rate.flip('1 GBP = 1.1667 EUR') });
     // A tap reads it the other way round, and the pick holds for every rate.
     await userEvent.setup().click(pair);
@@ -414,7 +415,7 @@ describe('expense detail in another currency', () => {
     expect(screen.getByText(c.rate.detailDate).nextElementSibling).toHaveTextContent(
       formatShortDate(TODAY, TODAY),
     );
-    expect(screen.getAllByText('€20.00 (£17.14)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('€ 20.00 (£ 17.14)').length).toBeGreaterThan(0);
   });
 });
 
@@ -444,11 +445,11 @@ describe('settle up in another currency', () => {
     const field = await screen.findByLabelText(en.balances.settle.amountLabel);
     expect(field).toHaveValue('');
     await user.type(field, '40');
-    expect(await screen.findByText(c.rate.converted('£34.28'))).toBeVisible();
+    expect(await screen.findByText(c.rate.converted('£ 34.28'))).toBeVisible();
     // The preview works in the group currency.
     const preview = screen.getByTestId('preview');
     const ben = within(preview).getByText('Ben').closest('li');
-    expect(ben?.querySelector('.settle-after__after')).toHaveTextContent('\u2212£5.72');
+    expect(ben?.querySelector('.settle-after__after')).toHaveTextContent('\u2212£ 5.72');
 
     await user.click(screen.getByRole('button', { name: en.common.markAsPaid }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
@@ -470,7 +471,7 @@ describe('settle up in another currency', () => {
     expect([...balances.values()].reduce((n, v) => n + v, 0)).toBe(0);
     expect(project(seeded.events, seeded.groupId).group?.data.base_currency).toBe('GBP');
     // The payment list shows both amounts.
-    expect(await screen.findByText(/Ben paid Ana €40.00 \(£34.28\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ben paid Ana € 40.00 \(£ 34.28\)/)).toBeInTheDocument();
   });
 
   it('needs a rate when none is cached, and records a provisional rate from an earlier day', async () => {

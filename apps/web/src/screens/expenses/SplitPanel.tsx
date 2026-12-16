@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { SplitMethod } from '@balance/schema';
 import { CloseIcon } from '../../components/icons';
-import { currencySymbol } from '../../features/currency/format';
+import { currencySymbol, MONEY_GAP } from '../../features/currency/format';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import type { MemberOption } from '../../features/expenses/members';
 import { cleanAmountText } from '../../features/expenses/money-input';
@@ -307,7 +307,7 @@ function RowValue({ split, member: m, share, currency, onValue }: RowValueProps)
       <span className="split-line__value">
         <span className="split-line__part" aria-hidden="true">
           <span>{percentText(mine, totalShares(split))}</span>
-          {share === null ? null : <span>{`${symbol}${amount}`}</span>}
+          {share === null ? null : <span>{`${symbol}${MONEY_GAP}${amount}`}</span>}
         </span>
         <span className="stepper">
           <button
@@ -356,7 +356,7 @@ function RowValue({ split, member: m, share, currency, onValue }: RowValueProps)
   return (
     <span
       className="split-line__money split-line__money--read"
-      aria-label={share === null ? undefined : c.pays(m.name, `${symbol}${amount}`)}
+      aria-label={share === null ? undefined : c.pays(m.name, `${symbol}${MONEY_GAP}${amount}`)}
     >
       <span aria-hidden="true">{symbol}</span>
       <span aria-hidden="true">{share === null ? c.dash : amount}</span>

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { Link, useSearchParams } from '../../app/router';
@@ -145,16 +146,15 @@ function Hero({ g, fresh }: { g: GroupView; fresh: boolean }) {
           ? s.heroAllSquare
           : s.heroSquare;
   return (
-    <div className="home-hero" data-direction={me?.direction ?? 'settled'}>
+    <div className="home-hero">
       <p className="home-hero__meta">{s.meta(view.rows.length, view.currency, sinceText)}</p>
       <h1 id="screen-title" className="home-hero__title">
         {s.greeting}
         <em>{me?.name ?? ''}</em>
       </h1>
-      <p className="home-hero__line">{line}</p>
-      {fresh ? null : (
-        <p className="home-hero__amount">{formatSigned(me?.amount ?? 0, view.currency)}</p>
-      )}
+      <AmountHero label={line} tone={me?.direction ?? 'settled'}>
+        {fresh ? undefined : <Money text={formatSigned(me?.amount ?? 0, view.currency)} />}
+      </AmountHero>
     </div>
   );
 }

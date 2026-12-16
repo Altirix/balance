@@ -461,12 +461,12 @@ describe('activity feed', () => {
     renderActivity();
     const list = await feed();
     const created = entryOf(list, 'You added Groceries');
-    expect(created).toHaveTextContent('New expense £48.00');
+    expect(created).toHaveTextContent('New expense £ 48.00');
     expect(created).toHaveTextContent('Paid by Ben');
     const deleted = entryOf(list, 'You deleted Taxi');
-    expect(deleted).toHaveTextContent('Removed Taxi £20.00');
+    expect(deleted).toHaveTextContent('Removed Taxi £ 20.00');
     const payment = entryOf(list, 'Chloe recorded a payment');
-    expect(payment).toHaveTextContent('Chloe to Ana £20.00');
+    expect(payment).toHaveTextContent('Chloe to Ana £ 20.00');
   });
 
   it('formats time in the group time zone: today, yesterday, then the date', async () => {
@@ -559,15 +559,15 @@ describe('field diff', () => {
     renderActivity();
     const list = await feed();
     const [second, first] = entriesOf(list, 'Ben edited Dinner') as [HTMLElement, HTMLElement];
-    expect(first).toHaveTextContent('Amount £60.00 → £64.00');
+    expect(first).toHaveTextContent('Amount £ 60.00 → £ 64.00');
     await userEvent.click(within(first).getByRole('button', { expanded: false }));
-    expect(first).toHaveTextContent("Ana's share £30.00 → £32.00");
-    expect(first).toHaveTextContent("Ben's share £30.00 → £32.00");
+    expect(first).toHaveTextContent("Ana's share £ 30.00 → £ 32.00");
+    expect(first).toHaveTextContent("Ben's share £ 30.00 → £ 32.00");
 
     expect(second).toHaveTextContent('Split Equal → Percent');
     await userEvent.click(within(second).getByRole('button', { expanded: false }));
-    expect(second).toHaveTextContent("Ana's share £32.00 → £48.00");
-    expect(second).toHaveTextContent("Ben's share £32.00 → £16.00");
+    expect(second).toHaveTextContent("Ana's share £ 32.00 → £ 48.00");
+    expect(second).toHaveTextContent("Ben's share £ 32.00 → £ 16.00");
     expect(second).not.toHaveTextContent('Amount');
   });
 });
@@ -610,7 +610,7 @@ describe('open an entry', () => {
       await screen.findByRole('heading', { name: a.deleted.title('Taxi') }),
     ).toBeInTheDocument();
     expect(screen.getByText(a.deleted.readOnly)).toBeInTheDocument();
-    expect(screen.getByText('Amount £20.00')).toBeInTheDocument();
+    expect(screen.getByText('Amount £ 20.00')).toBeInTheDocument();
     expect(screen.getByText('Paid by Ben')).toBeInTheDocument();
     expect(screen.getByText(a.deleted.deletedBy('Ana', '22 Nov 11:00'))).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
@@ -725,8 +725,8 @@ describe('pending and conflict', () => {
     const versions = within(item).getByRole('group', { name: en.common.bothVersions });
     expect(within(versions).getByText(a.conflict.kept)).toBeInTheDocument();
     expect(within(versions).getByText(a.conflict.replaced)).toBeInTheDocument();
-    expect(versions).toHaveTextContent('Amount £70.00');
-    expect(versions).toHaveTextContent('Amount £64.00');
+    expect(versions).toHaveTextContent('Amount £ 70.00');
+    expect(versions).toHaveTextContent('Amount £ 64.00');
   });
 });
 

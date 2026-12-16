@@ -20,6 +20,7 @@ import {
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ScreenBar } from '../../components/HeaderSlot';
+import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
 import { PeriodControl } from '../../components/PeriodControl';
 import { CategoryBars } from './CategoryBars';
@@ -149,20 +150,23 @@ function Report({ state, result, view, range, today, memberId, open }: ReportPro
   return (
     <>
       {/* "Spent together", the total, and "23 expenses over 9 days, €72 a day". */}
-      <div className="summary__hero">
-        <p className="summary__eyebrow">{s.spentTogether}</p>
-        <p className="summary__total">{formatAmount(result.total, result.currency)}</p>
-        <p className="summary__span">
-          {span.text}
-          {span.perDay === null ? null : (
-            <>
-              {', '}
-              <em className="summary__per-day">{span.perDay}</em> {s.aDay}
-            </>
-          )}
-        </p>
-        {mixed ? <p className="summary__span">{t.currency.summaryNote(result.currency)}</p> : null}
-      </div>
+      <AmountHero
+        label={s.spentTogether}
+        sub={
+          <>
+            {span.text}
+            {span.perDay === null ? null : (
+              <>
+                {', '}
+                <em>{span.perDay}</em> {s.aDay}
+              </>
+            )}
+          </>
+        }
+      >
+        <Money text={formatAmount(result.total, result.currency)} />
+      </AmountHero>
+      {mixed ? <p className="amount-hero__sub">{t.currency.summaryNote(result.currency)}</p> : null}
 
       {/* By month (months), By day (a grid for a month, bars for a week) or the day's Expenses. */}
       {shape === 'months' ? (

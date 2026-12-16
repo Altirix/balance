@@ -1,3 +1,4 @@
+import { AmountHero, Money } from '../../components/AmountHero';
 import { SectionLabel } from '../../components/Card';
 import { Link } from '../../app/router';
 import { isOpenReceipt, refundOriginal, refundStatus, type ProjectionState } from '@balance/core';
@@ -30,15 +31,16 @@ interface AmountLineProps {
   both: Both;
 }
 
-/** The amount with its marks (provisional, refund, refunded, pending), and the refund state. */
+/** The title as the hero's label (the screen's heading), the amount with its marks (provisional,
+ * refund, refunded, pending), and the refund state. */
 export function AmountLine({ record, refunds, baseCurrency, both }: AmountLineProps) {
   const r = t.refunds;
   const { data } = record;
   const refunded = refunds !== null && refunds.kind !== 'none' ? refunds : null;
   return (
     <>
-      <p className="detail-amount">
-        {both(data.amount, data.base_amount)}
+      <AmountHero label={data.title} labelKind={{ title: 'screen-title' }}>
+        <Money text={both(data.amount, data.base_amount)} />
         {data.currency !== baseCurrency && data.rate_source === 'provisional' ? (
           <ProvisionalMark />
         ) : null}
@@ -51,7 +53,7 @@ export function AmountLine({ record, refunds, baseCurrency, both }: AmountLinePr
         {record.lastSeq === null ? (
           <span className="badge">{t.expenses.common.pendingBadge}</span>
         ) : null}
-      </p>
+      </AmountHero>
       {refunded ? (
         <p className="detail-refund-state">
           {refunded.kind === 'full'

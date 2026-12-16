@@ -127,7 +127,7 @@ describe('assign screen and right to left names', () => {
     });
     render(<App router={router} />);
     expect(
-      await screen.findByRole('button', { name: s.lineLabel(isolated, '£12.00', s.whoNone) }),
+      await screen.findByRole('button', { name: s.lineLabel(isolated, '£\u202f12.00', s.whoNone) }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: s.sharesButton(isolated) })).toBeVisible();
     // A plain name stays as it was.

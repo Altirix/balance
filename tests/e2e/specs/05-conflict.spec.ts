@@ -67,14 +67,14 @@ async function expectConverged(flat: Flat): Promise<void> {
   expect(Object.values(balances).reduce((x, y) => x + y, 0)).toBe(0);
 }
 
-/** A shared "Lunch" of £30.00 paid by Ana, seen by both phones, then both phones offline. */
+/** A shared "Lunch" of £ 30.00 paid by Ana, seen by both phones, then both phones offline. */
 async function lunchThenOffline(flat: Flat): Promise<void> {
   await openTab(flat.a.page, 'Expenses');
   await addExpense(flat.a.page, { title: 'Lunch', amount: '30.00', paidBy: 'Ana' });
   await expect(pill(flat.a.page)).toHaveText('Synced');
   await syncByReload(flat.b.page);
   await openTab(flat.b.page, 'Expenses');
-  await expect(expenseRow(flat.b.page, 'Lunch')).toContainText('£30.00');
+  await expect(expenseRow(flat.b.page, 'Lunch')).toContainText('£ 30.00');
   await goOffline(flat.a.page);
   await goOffline(flat.b.page);
 }
@@ -116,7 +116,7 @@ test('same field: the later change wins; the replaced phone sees both versions a
   await expect(onB).toContainText('Ana also changed this');
   await expect(onB).toContainText('Your version is now shown.');
   const both = await bothVersions(b.page);
-  await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£40.00');
+  await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£ 40.00');
   await both.getByRole('button', { name: 'Close' }).click();
   await onB.getByRole('button', { name: /^OK/ }).click();
   await expect(onB).toHaveCount(0);
@@ -126,11 +126,11 @@ test('same field: the later change wins; the replaced phone sees both versions a
   const onA = notices(a.page);
   await expect(onA).toContainText('Ben changed this after you');
   await expect(onA).toContainText('Their version is now shown.');
-  await expectBothPhones(flat, '£50.00');
+  await expectBothPhones(flat, '£ 50.00');
   const bothOnA = await bothVersions(a.page);
   const row = bothOnA.getByRole('row', { name: /^Amount / });
-  await expect(row).toContainText('£50.00');
-  await expect(row).toContainText('£40.00');
+  await expect(row).toContainText('£ 50.00');
+  await expect(row).toContainText('£ 40.00');
 
   // A restores its version ("Use mine"). It syncs to B, and it is not a new conflict.
   await bothOnA.getByRole('button', { name: 'Use my version of Lunch' }).click();
@@ -139,7 +139,7 @@ test('same field: the later change wins; the replaced phone sees both versions a
   await expect(dialog).toHaveCount(0);
   await expect(onA).toHaveCount(0);
   await expect(pill(a.page)).toHaveText('Synced');
-  await expectBothPhones(flat, '£40.00');
+  await expectBothPhones(flat, '£ 40.00');
   await expectConverged(flat);
   await expect(notices(b.page)).toHaveCount(0);
 
@@ -185,8 +185,8 @@ test('different fields, other order: the whole entry wins; the lost field is sho
   // Only what B changed is lost: the amount and its lines, not the title. Both versions show.
   const both = await bothVersions(b.page);
   await expect(both.getByRole('row', { name: /^Title / })).toHaveCount(0);
-  await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£30.00');
-  await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£50.00');
+  await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£ 30.00');
+  await expect(both.getByRole('row', { name: /^Amount / })).toContainText('£ 50.00');
   await both.getByRole('button', { name: 'Keep shown' }).click();
   await expect(onB).toHaveCount(0);
   // The choice stays after a reload, and nothing was sent for it.
@@ -196,7 +196,7 @@ test('different fields, other order: the whole entry wins; the lost field is sho
   await expectConverged(flat);
   for (const device of [a, b]) {
     await openTab(device.page, 'Expenses');
-    await expect(expenseRow(device.page, 'Brunch')).toContainText('£30.00');
+    await expect(expenseRow(device.page, 'Brunch')).toContainText('£ 30.00');
   }
   const log = await serverLog(apiUrl, link);
   expect(log.filter((e) => e.type === 'expense.updated')).toHaveLength(2);
@@ -225,7 +225,7 @@ test('delete, then an edit arrives: the editor restores the expense with its cha
   await onB.getByRole('button', { name: 'Restore Lunch with my change' }).click();
   await expect(onB).toHaveCount(0);
   await expect(pill(b.page)).toHaveText('Synced');
-  await expectBothPhones(flat, '£50.00');
+  await expectBothPhones(flat, '£ 50.00');
   await expectConverged(flat);
   const log = await serverLog(apiUrl, link);
   expect(log.filter((e) => e.type === 'expense.restored')).toHaveLength(1);
@@ -266,7 +266,7 @@ test('an edit, then a delete arrives: the editor lost and restores its version',
   await dialog.getByRole('button', { name: 'Restore other version' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(pill(b.page)).toHaveText('Synced');
-  await expectBothPhones(flat, '£50.00');
+  await expectBothPhones(flat, '£ 50.00');
   await expectConverged(flat);
   const log = await serverLog(apiUrl, link);
   expect(log.filter((e) => e.type === 'expense.created')).toHaveLength(1);

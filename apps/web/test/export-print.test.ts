@@ -14,16 +14,16 @@ describe('print model budgets', () => {
     expect(model.budgets.rows).toEqual([
       {
         name: 'Whole group',
-        amountText: '£60.00',
-        spentText: '£70.00',
-        statusText: 'Over budget by £10.00',
+        amountText: '£\u202f60.00',
+        spentText: '£\u202f70.00',
+        statusText: 'Over budget by £\u202f10.00',
         over: true,
       },
       {
         name: 'Food',
-        amountText: '£50.00',
-        spentText: '£40.00',
-        statusText: '£10.00 left',
+        amountText: '£\u202f50.00',
+        spentText: '£\u202f40.00',
+        statusText: '£\u202f10.00 left',
         over: false,
       },
     ]);
@@ -33,8 +33,8 @@ describe('print model budgets', () => {
     const { log } = budgetLog();
     const model = buildPrintModel(log.state, { from: null, to: null }, '2026-04-02');
     expect(model.budgets.rows.map((r) => [r.name, r.amountText, r.spentText])).toEqual([
-      ['Whole group', '£60.00', null],
-      ['Food', '£50.00', null],
+      ['Whole group', '£\u202f60.00', null],
+      ['Food', '£\u202f50.00', null],
     ]);
     expect(model.budgets.noteText).toMatch(/one whole month/);
   });
@@ -66,7 +66,7 @@ describe('print model', () => {
     }
     for (const b of model.balances) expect((net.get(b.name) ?? 0) + b.amount).toBe(0);
     expect(model.transfers.length).toBeGreaterThan(0);
-    expect(model.transfers[0]?.text).toMatch(/^\w+ pays \w+ £\d/);
+    expect(model.transfers[0]?.text).toMatch(/^\w+ pays \w+ £\u202f\d/);
   });
 
   it('lists live expenses by date, marks refunds and foreign amounts, and leaves out deleted ones', () => {
@@ -79,10 +79,10 @@ describe('print model', () => {
     const dates = model.expenses.map((e) => e.date);
     expect(dates).toEqual([...dates].sort());
     const sushi = model.expenses.find((e) => e.title === 'Sushi');
-    expect(sushi?.amountText).toBe('JPY 4,500');
-    expect(sushi?.baseText).toMatch(/^GBP /);
+    expect(sushi?.amountText).toBe('JPY\u202f4,500');
+    expect(sushi?.baseText).toMatch(/^GBP\u202f/);
     const taxi = model.expenses.find((e) => e.title === 'Taxi');
-    expect(taxi?.amountText).toBe('KWD 12.345');
+    expect(taxi?.amountText).toBe('KWD\u202f12.345');
     expect(model.expenses.find((e) => e.title === 'Refund')?.refund).toBe(true);
     const dinner = model.expenses.find((e) => e.title.startsWith('Dinner'));
     expect(dinner?.paidBy).toBe('Ana; Ben');

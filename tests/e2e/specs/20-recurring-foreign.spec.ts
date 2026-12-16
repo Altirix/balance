@@ -46,7 +46,7 @@ test('a EUR recurring bill in a GBP group posts at the rate of its run date, and
   await pickFormDate(a.page, today, 'First date');
   await a.page.getByRole('button', { name: 'Save recurring bill' }).click();
   await expect(a.page.getByText('The recurring bill Gym was saved.')).toBeVisible();
-  await expect(a.page.getByText('€40.00')).toBeVisible();
+  await expect(a.page.getByText('€ 40.00')).toBeVisible();
   await expect
     .poll(async () => (await serverLog(apiUrl, link)).some((e) => e.type === 'recurring.created'))
     .toBe(true);
@@ -59,13 +59,13 @@ test('a EUR recurring bill in a GBP group posts at the rate of its run date, and
   // Phone B sees the expense in EUR with its base amount, marked as recurring, with a final rate.
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
-  const row = b.page.getByRole('link', { name: /^Gym, €40\.00 \(£34\.40\), .*, Recurring$/ });
+  const row = b.page.getByRole('link', { name: /^Gym, €\s40\.00 \(£\s34\.40\), .*, Recurring$/ });
   await expect(row).toBeVisible();
   await expect(row.getByText('Provisional')).toHaveCount(0);
   await row.click();
   await expect(b.page.getByText('1 GBP = 1.1628 EUR')).toBeVisible();
 
-  // Balances: Ana paid £34.40 for three. The shares add up to the base amount on both phones.
+  // Balances: Ana paid £ 34.40 for three. The shares add up to the base amount on both phones.
   await syncByReload(a.page);
   await openTab(a.page, 'Balances');
   await openTab(b.page, 'Balances');

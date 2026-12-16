@@ -61,10 +61,10 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await setBudget(b.page, 'Whole group', '20.00');
   await setBudget(b.page, 'Pets', '50.00');
   await openTab(b.page, 'Summary');
-  await expect(byCategory(b.page)).toContainText('£30.00 of £20');
-  await expect(byCategory(b.page)).toContainText('£10.00 over');
-  await expect(byCategory(b.page)).toContainText('£30.00 of £50');
-  await expect(byCategory(b.page)).toContainText('£20.00 left');
+  await expect(byCategory(b.page)).toContainText('£ 30.00 of £ 20');
+  await expect(byCategory(b.page)).toContainText('£ 10.00 over');
+  await expect(byCategory(b.page)).toContainText('£ 30.00 of £ 50');
+  await expect(byCategory(b.page)).toContainText('£ 20.00 left');
   await expect(pill(b.page)).toContainText('waiting');
 
   // The signal returns. Ana sees the same summary and budgets after a sync.
@@ -72,9 +72,9 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await expect(pill(b.page)).toHaveText('Synced');
   await syncByReload(a.page);
   await openTab(a.page, 'Summary');
-  await expect(byCategory(a.page)).toContainText('£30.00 of £20');
-  await expect(byCategory(a.page)).toContainText('£10.00 over');
-  await expect(byCategory(a.page)).toContainText('£30.00 of £50');
+  await expect(byCategory(a.page)).toContainText('£ 30.00 of £ 20');
+  await expect(byCategory(a.page)).toContainText('£ 10.00 over');
+  await expect(byCategory(a.page)).toContainText('£ 30.00 of £ 50');
 
   // Ana changes the group budget, then removes the Pets budget.
   await setBudget(a.page, 'Whole group', '40.00');
@@ -82,9 +82,9 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await petsBudget.getByRole('button', { name: 'Remove' }).click();
   await expect(a.page.getByText('The budget for Pets was removed.')).toBeVisible();
   await openTab(a.page, 'Summary');
-  await expect(byCategory(a.page)).toContainText('£30.00 of £40');
-  await expect(byCategory(a.page)).toContainText('£10.00 left');
-  await expect(byCategory(a.page)).not.toContainText('£30.00 of £50');
+  await expect(byCategory(a.page)).toContainText('£ 30.00 of £ 40');
+  await expect(byCategory(a.page)).toContainText('£ 10.00 left');
+  await expect(byCategory(a.page)).not.toContainText('£ 30.00 of £ 50');
 
   // Ana deletes Pets. Vet keeps it; the expense form no longer offers it.
   await openCategories(a.page);
@@ -124,5 +124,5 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   // Ben syncs and sees the same state.
   await syncByReload(b.page);
   await openTab(b.page, 'Summary');
-  await expect(byCategory(b.page)).toContainText('£30.00 of £40');
+  await expect(byCategory(b.page)).toContainText('£ 30.00 of £ 40');
 });

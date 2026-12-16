@@ -153,7 +153,7 @@ describe('members screen', () => {
     // Confirm step: nothing is saved yet.
     await expectHeading({ name: m.impact.title });
     expect(await outboxEvents()).toHaveLength(0);
-    expect(screen.getByText(m.impact.owes('Chloe', '£30.00'))).toBeVisible();
+    expect(screen.getByText(m.impact.owes('Chloe', '£ 30.00'))).toBeVisible();
     // Dinner becomes outside her days because of this change. Early was outside before.
     const newly = screen.getByRole('heading', { name: m.impact.newlyOutside('Chloe') });
     expect(within(newly.parentElement as HTMLElement).getByText(/^Dinner, 20 Nov/)).toBeVisible();

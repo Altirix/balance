@@ -290,13 +290,13 @@ describe('query chips', () => {
       chips('date:3dec date:3jun..7jun after:31dec1998 before:7dec date:dec date:2025'),
     ).toEqual(['3 Dec', '3 Jun – 7 Jun', 'After 31 Dec 1998', 'Before 7 Dec', 'Dec', '2025']);
     expect(chips('>50 <20 >=50 <=20 amount:12.50 amount:10..20 >1250')).toEqual([
-      'Over €50',
-      'Under €20',
-      '€50 or more',
-      '€20 or less',
-      '€12.50',
-      '€10–€20',
-      'Over €1,250',
+      'Over €\u202f50',
+      'Under €\u202f20',
+      '€\u202f50 or more',
+      '€\u202f20 or less',
+      '€\u202f12.50',
+      '€\u202f10–€\u202f20',
+      'Over €\u202f1,250',
     ]);
   });
 
@@ -339,7 +339,7 @@ describe('query suggestion', () => {
 
   it('offers an amount phrase (board SearchBOver)', () => {
     expect(suggest('dinner over 30')).toEqual({
-      label: 'Total over €30',
+      label: 'Total over €\u202f30',
       operator: '>30',
       query: 'dinner >30',
     });
@@ -455,7 +455,7 @@ describe('query no-results text (gap 57)', () => {
 
   it('puts plain filters in words (board ExpensesNoResults)', () => {
     expect(say('in:food OR in:eating-out >200').text).toBe(
-      'No food or eating out over €200. Remove a filter, or clear the search.',
+      'No food or eating out over €\u202f200. Remove a filter, or clear the search.',
     );
     expect(say('paid:me with:tiago date:3dec has:receipt').text).toBe(
       'No expenses paid by you with Tiago on 3 Dec with a receipt. Remove a filter, or clear the search.',
@@ -464,7 +464,7 @@ describe('query no-results text (gap 57)', () => {
       'No refunds in Dec. Remove a filter, or clear the search.',
     );
     expect(say('@me is:recurring amount:10..20').text).toBe(
-      'No recurring expenses of yours of €10–€20. Remove a filter, or clear the search.',
+      'No recurring expenses of yours of €\u202f10–€\u202f20. Remove a filter, or clear the search.',
     );
   });
 

@@ -143,7 +143,7 @@ describe('expenses list screen', () => {
   it('shows the first 50, groups by day, filters, and adds more', async () => {
     await seedMany(PAGE_SIZE + 5);
     renderAt('/expenses');
-    const first = await screen.findAllByRole('link', { name: /^Item \d+, £10.00/ });
+    const first = await screen.findAllByRole('link', { name: /^Item \d+, £\u202f10.00/ });
     expect(first[0]).toBeVisible();
     expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE);
 
@@ -151,7 +151,7 @@ describe('expenses list screen', () => {
     expect(document.querySelectorAll('.expense-month__head')).toHaveLength(0);
     const heads = [...document.querySelectorAll('.expense-day__head')];
     expect(heads.length).toBeGreaterThan(1);
-    expect(heads.every((h) => / 2025£\d/.test(h.textContent ?? ''))).toBe(true);
+    expect(heads.every((h) => / 2025£\u202f\d/.test(h.textContent ?? ''))).toBe(true);
 
     const showMore = screen.getByRole('button', { name: l.showMore(PAGE_SIZE, PAGE_SIZE + 5) });
     await userEvent.click(showMore);
@@ -159,7 +159,7 @@ describe('expenses list screen', () => {
     expect(screen.queryByRole('button', { name: /Show more expenses/ })).toBeNull();
 
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'Item 007');
-    expect(await screen.findByText(l.resultLine(1, '£10.00'))).toBeVisible();
+    expect(await screen.findByText(l.resultLine(1, '£ 10.00'))).toBeVisible();
     expect(document.querySelectorAll('.expense-row')).toHaveLength(1);
 
     await userEvent.clear(screen.getByRole('searchbox', { name: l.search }));
@@ -173,7 +173,7 @@ describe('expenses list screen', () => {
     await userEvent.click(screen.getByRole('searchbox', { name: l.search }));
     await userEvent.click(screen.getByRole('button', { name: en.search.panel.mine }));
     expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('@me ');
-    expect(screen.getByText(l.resultLine(PAGE_SIZE + 5, '£550.00'))).toBeVisible();
+    expect(screen.getByText(l.resultLine(PAGE_SIZE + 5, '£ 550.00'))).toBeVisible();
     const chips = screen.getByRole('group', { name: en.search.panel.activeRow });
     await userEvent.click(
       within(chips).getByRole('button', { name: en.search.panel.removeFilter('Mine') }),
@@ -220,7 +220,11 @@ describe('expenses list screen', () => {
     await screen.findByRole('link', { name: /^Dinner/ });
     const heads = [...document.querySelectorAll('.expense-day__head')].map((h) => h.textContent);
     // These days are of another year than today, so each head says its year (gap 61).
-    expect(heads).toEqual(['Mon 8 Dec 2025£10.00', 'Sun 7 Dec 2025£10.00', 'Thu 4 Dec 2025£10.00']);
+    expect(heads).toEqual([
+      'Mon 8 Dec 2025£\u202f10.00',
+      'Sun 7 Dec 2025£\u202f10.00',
+      'Thu 4 Dec 2025£\u202f10.00',
+    ]);
     const gaps = document.querySelectorAll('.day-gap');
     expect(gaps).toHaveLength(1);
     expect(gaps[0]?.nextElementSibling?.textContent).toMatch(/^Thu 4 Dec/);
@@ -228,7 +232,7 @@ describe('expenses list screen', () => {
     // ">=10" finds all three, so the days are still there, without the gap.
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), '>=10');
     await waitFor(() => expect(document.querySelectorAll('.day-gap')).toHaveLength(0));
-    expect(screen.getByText(l.resultLine(3, '£30.00'))).toBeVisible();
+    expect(screen.getByText(l.resultLine(3, '£ 30.00'))).toBeVisible();
     expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
   });
 

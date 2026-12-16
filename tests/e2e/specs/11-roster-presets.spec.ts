@@ -45,7 +45,7 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   await a.page.getByLabel('Last day', { exact: true }).fill(today);
   await a.page.getByRole('button', { name: 'Review change' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Check the change' })).toBeVisible();
-  await expect(a.page.getByText('Chloe still owes £10.00. The balance stays.')).toBeVisible();
+  await expect(a.page.getByText('Chloe still owes £ 10.00. The balance stays.')).toBeVisible();
   await expect(a.page.getByText('No expenses are affected.')).toBeVisible();
   await a.page.getByRole('button', { name: 'Save change' }).click();
   await expect(a.page.getByText('The active days of Chloe were saved.')).toBeVisible();
@@ -90,8 +90,8 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
     .click();
   const notes = a.page.getByRole('status', { name: 'Preset notes' });
   await expect(notes).toContainText('Chloe is not active on');
-  await expect(split).toContainText('£25.00');
-  await expect(split).toContainText('£15.00');
+  await expect(split).toContainText('£ 25.00');
+  await expect(split).toContainText('£ 15.00');
   await a.page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
@@ -99,7 +99,7 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   // The old expense is unchanged and Chloe's balance stays.
   await expenseRow(a.page, 'Groceries').click();
   await expect(await shares(a.page)).toContainText('Chloe');
-  await expect(await shares(a.page)).toContainText('£10.00');
+  await expect(await shares(a.page)).toContainText('£ 10.00');
   await openTab(a.page, 'Balances');
   const expected = { Ana: 3500, Ben: -2500, Chloe: -1000 };
   await expectBalances(a.page, expected);

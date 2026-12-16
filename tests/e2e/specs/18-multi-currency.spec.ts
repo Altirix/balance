@@ -67,9 +67,11 @@ test('a EUR expense in a GBP group gives equal balances on both phones, and a pr
     a.page.getByText(/^Provisional: replaced by the .* rate after sync\.$/),
   ).toBeVisible();
   await expect(a.page.getByText('1 GBP = 1.1667 EUR · last rate on this device')).toBeVisible();
-  await expect(a.page.getByText('In the group currency: £25.71')).toBeVisible();
+  await expect(a.page.getByText('In the group currency: £ 25.71')).toBeVisible();
   await saveExpense(a.page, 'Taxi');
-  await expect(a.page.getByRole('link', { name: /^Taxi, €30\.00 \(£25\.71\), / })).toBeVisible();
+  await expect(
+    a.page.getByRole('link', { name: /^Taxi, €\s30\.00 \(£\s25\.71\), / }),
+  ).toBeVisible();
   await expect(a.page.getByRole('link', { name: /^Taxi, / }).getByText(/^≈ /)).toBeVisible();
 
   await syncByReload(b.page);
@@ -96,7 +98,9 @@ test('a EUR expense in a GBP group gives equal balances on both phones, and a pr
 
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
-  await expect(b.page.getByRole('link', { name: /^Taxi, €30\.00 \(£25\.80\), / })).toBeVisible();
+  await expect(
+    b.page.getByRole('link', { name: /^Taxi, €\s30\.00 \(£\s25\.80\), / }),
+  ).toBeVisible();
   await expect(b.page.getByRole('link', { name: /^Taxi, / }).getByText(/^≈ /)).toHaveCount(0);
   await expect(
     b.page.getByText('A final exchange rate replaced a provisional rate. Balances changed.'),
@@ -118,12 +122,16 @@ test('a EUR expense in a GBP group gives equal balances on both phones, and a pr
   await openTab(a.page, 'Expenses');
   await addForeignExpense(a.page, { title: 'Hotel', amount: '40.00', currency: 'EUR' });
   await expect(a.page.getByText(/^1 GBP = 1\.1628 EUR · .* rate$/)).toBeVisible();
-  await expect(a.page.getByText('In the group currency: £34.40')).toBeVisible();
+  await expect(a.page.getByText('In the group currency: £ 34.40')).toBeVisible();
   await saveExpense(a.page, 'Hotel');
-  await expect(a.page.getByRole('link', { name: /^Hotel, €40\.00 \(£34\.40\), / })).toBeVisible();
+  await expect(
+    a.page.getByRole('link', { name: /^Hotel, €\s40\.00 \(£\s34\.40\), / }),
+  ).toBeVisible();
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
-  await expect(b.page.getByRole('link', { name: /^Hotel, €40\.00 \(£34\.40\), / })).toBeVisible();
+  await expect(
+    b.page.getByRole('link', { name: /^Hotel, €\s40\.00 \(£\s34\.40\), / }),
+  ).toBeVisible();
   await openTab(a.page, 'Balances');
   await openTab(b.page, 'Balances');
   await expect.poll(async () => sum(await readBalances(a.page)), { message: 'sum on A' }).toBe(0);

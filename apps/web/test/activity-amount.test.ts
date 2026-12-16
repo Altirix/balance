@@ -32,10 +32,10 @@ describe('activity entry amount', () => {
     });
     const rows = model.entries.filter((e) => e.entityId === id).map((e) => [e.sentence, e.amount]);
     expect(rows).toEqual([
-      ['Ana restored Groceries', '£50.00'],
-      ['Ana deleted Groceries', '£50.00'],
-      ['Ana edited Groceries', '£50.00'],
-      ['Ana added Groceries', '£48.00'],
+      ['Ana restored Groceries', '£\u202f50.00'],
+      ['Ana deleted Groceries', '£\u202f50.00'],
+      ['Ana edited Groceries', '£\u202f50.00'],
+      ['Ana added Groceries', '£\u202f48.00'],
     ]);
   });
 
@@ -44,7 +44,7 @@ describe('activity entry amount', () => {
     log.createGroup(['Ana', 'Ben']);
     log.settlement('Ben', 'Ana', 2000);
     const found = amounts(log);
-    expect(found['Ana recorded a payment']).toBe('£20.00');
+    expect(found['Ana recorded a payment']).toBe('£\u202f20.00');
     expect(found['Ana created the group Flat 12']).toBeNull();
   });
 });

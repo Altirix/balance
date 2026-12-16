@@ -224,8 +224,8 @@ describe('preset in the expense form', () => {
     expect(notes).toHaveTextContent(p.picker.percentRescaled);
     const shares = screen.getByRole('list', { name: en.sheets.split.rows });
     expect(shares).toHaveTextContent('Ana');
-    expect(shares).toHaveTextContent('£30.00');
-    expect(shares).toHaveTextContent('£18.00');
+    expect(shares).toHaveTextContent('£ 30.00');
+    expect(shares).toHaveTextContent('£ 18.00');
     expect(shares).not.toHaveTextContent('Chloe');
 
     // The date moves back to a day when Chloe was active: the preset applies without notes.
@@ -233,7 +233,7 @@ describe('preset in the expense form', () => {
     await waitFor(() =>
       expect(screen.queryByRole('status', { name: p.picker.warningsLabel })).toBeNull(),
     );
-    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£9.60');
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£ 9.60');
     await setDate('2025-11-20');
 
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
@@ -292,7 +292,7 @@ describe('preset in the expense form', () => {
 
     expect(screen.getByText(p.picker.editedNote('Rent 50/30/20'))).toBeVisible();
     await setDate('2025-10-01');
-    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£40.00');
+    expect(screen.getByRole('list', { name: en.sheets.split.rows })).toHaveTextContent('£ 40.00');
   });
 
   it('warns softly when a payer is not active on the date, and still saves', async () => {

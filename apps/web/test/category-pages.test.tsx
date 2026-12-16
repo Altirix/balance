@@ -64,17 +64,19 @@ describe('category pages', () => {
   it('sets a monthly budget on a built-in category from its page (board CategoryBudget)', async () => {
     await seed();
     renderAt(`/more/categories/${TRANSPORT}`);
-    expect(await screen.findByText(p.builtInLine('£15.60'))).toBeInTheDocument();
+    expect(await screen.findByText(p.builtInLine('£ 15.60'))).toBeInTheDocument();
     const subs = screen.getByRole('list', { name: p.subsHeading });
     expect(within(subs).getAllByText(p.subBuiltIn)).toHaveLength(3);
     await userEvent.click(screen.getByRole('button', { name: /^Monthly budget/ }));
     const sheet = screen.getByRole('dialog', { name: c.budgetSheet.title('Transport') });
     await userEvent.type(within(sheet).getByLabelText(en.common.amount), '12');
-    expect(sheet).toHaveTextContent('£15.60 of £12.00 this month');
+    expect(sheet).toHaveTextContent('£ 15.60 of £ 12.00 this month');
     await userEvent.click(within(sheet).getByRole('button', { name: c.budgetSheet.save }));
     expect(await screen.findByText(en.budget.saved('Transport'))).toBeInTheDocument();
     expect(
-      await screen.findByRole('button', { name: /£12\.00 · £15\.60 used, £3\.60 over$/ }),
+      await screen.findByRole('button', {
+        name: /£\u202f12\.00 · £\u202f15\.60 used, £\u202f3\.60 over$/,
+      }),
     ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /^Monthly budget/ }));
@@ -96,7 +98,9 @@ describe('category pages', () => {
     await userEvent.type(within(sheet).getByLabelText(en.common.amount), '800');
     await userEvent.click(within(sheet).getByRole('button', { name: c.budgetSheet.save }));
     expect(
-      await screen.findByRole('button', { name: /^Whole group£800\.00 a month · £15\.60 used$/ }),
+      await screen.findByRole('button', {
+        name: /^Whole group£\u202f800\.00 a month · £\u202f15\.60 used$/,
+      }),
     ).toBeInTheDocument();
   });
 });

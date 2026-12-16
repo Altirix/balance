@@ -73,14 +73,14 @@ describe('Refund action and step', () => {
 
     const amount = await screen.findByLabelText(r.step.amount);
     expect(amount).toHaveValue('60.00');
-    expect(screen.getByText(r.step.context('Dinner', '£60.00', '£60.00'))).toBeVisible();
+    expect(screen.getByText(r.step.context('Dinner', '£ 60.00', '£ 60.00'))).toBeVisible();
     // "Money back to · 2 people": one row per payer, name and amount (sheet 06).
     const backTo = screen.getByRole('region', { name: new RegExp(`^${r.step.backTo} · `) });
     expect(
       within(backTo)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['Ana£40.00', 'Ben£20.00']);
+    ).toEqual(['Ana£\u202f40.00', 'Ben£\u202f20.00']);
     await userEvent.type(screen.getByLabelText(en.common.note), 'Restaurant closed');
     await userEvent.click(screen.getByRole('button', { name: r.step.save }));
 
@@ -113,12 +113,12 @@ describe('Refund action and step', () => {
     await userEvent.type(amount, '20');
     await userEvent.click(screen.getByRole('button', { name: r.step.save }));
 
-    expect(await screen.findByText(r.partly('£20.00', '£60.00'))).toBeVisible();
+    expect(await screen.findByText(r.partly('£ 20.00', '£ 60.00'))).toBeVisible();
     expect(screen.getByText(r.tagPartial, { selector: '.badge' })).toBeVisible();
     const list = screen.getByRole('heading', { name: r.listTitle })
       .nextElementSibling as HTMLElement;
     const link = within(list).getByRole('link');
-    expect(link.textContent).toMatch(/, £20\.00$/);
+    expect(link.textContent).toMatch(/, £\u202f20\.00$/);
     // Still refundable: 40.00 left.
     expect(screen.getByRole('link', { name: en.common.refund })).toBeVisible();
 
@@ -139,14 +139,14 @@ describe('Refund action and step', () => {
     const dinner = await seedDinner(g);
     await refundExpense(who(g), dinner.entity_id, { amount: 2000, date: '2025-11-03', note: null });
     renderAt('/expenses');
-    const row = await screen.findByRole('link', { name: /^Dinner, £60\.00/ });
+    const row = await screen.findByRole('link', { name: /^Dinner, £\u202f60\.00/ });
     // "part refunded" under the amount (gap 62), and in words in the name.
     expect(within(row).getByText(e.list.rowPartRefunded)).toBeVisible();
     expect(row).toHaveAccessibleName(new RegExp(r.tagPartial));
     // The refund row: "Refund: Dinner", money back to the payer (row states board).
-    const refundRow = screen.getByRole('link', { name: /^Refund: Dinner, -£20\.00/ });
+    const refundRow = screen.getByRole('link', { name: /^Refund: Dinner, -£\u202f20\.00/ });
     expect(refundRow).toHaveTextContent(/To \w+( \+\d+)? · your share \u2212£/);
-    expect(refundRow).toHaveTextContent(/\u2212£20\.00$/);
+    expect(refundRow).toHaveTextContent(/\u2212£ 20\.00$/);
     expect(within(refundRow).queryByText(e.list.rowPartRefunded)).toBeNull();
   });
 
@@ -160,7 +160,7 @@ describe('Refund action and step', () => {
     await userEvent.clear(amount);
     await userEvent.type(amount, '10.01');
     await userEvent.click(screen.getByRole('button', { name: r.step.save }));
-    expect(screen.getByText(r.step.errors.amount('£10.00'))).toBeVisible();
+    expect(screen.getByText(r.step.errors.amount('£ 10.00'))).toBeVisible();
     expect(amount).toHaveAttribute('aria-invalid', 'true');
     expect(await created()).toHaveLength(2);
   });
@@ -255,7 +255,7 @@ describe('edit form, CSV, and restore of linked refunds', () => {
     await router.navigate(`/expenses/${dinner.entity_id}/edit`);
     // The amber note at the top (board EditExpenseRefunded).
     expect(
-      await screen.findByText(/^£20\.00 of this expense was refunded \(1 refund, 3 Nov/),
+      await screen.findByText(/^£ 20\.00 of this expense was refunded \(1 refund, 3 Nov/),
     ).toBeVisible();
     expect(screen.queryByText(r.formNote)).toBeNull();
   });

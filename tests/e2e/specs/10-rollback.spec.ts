@@ -41,7 +41,7 @@ test('device B undoes the amount edit of device A from the activity log', async 
   // B pulls both versions and sees the new amount.
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
-  await expect(expenseRow(b.page, 'Lunch')).toContainText('£40.00');
+  await expect(expenseRow(b.page, 'Lunch')).toContainText('£ 40.00');
 
   // B opens the log, taps Undo, reads the confirm step, and confirms.
   await openTab(b.page, 'Activity');
@@ -50,9 +50,9 @@ test('device B undoes the amount edit of device A from the activity log', async 
   const dialog = b.page.getByRole('dialog', { name: 'Restore the earlier version?' });
   await expect(dialog).toBeVisible();
   const amountRow = dialog.getByRole('row', { name: /^Amount / });
-  await expect(amountRow).toContainText('£40.00');
-  await expect(amountRow).toContainText('£30.00');
-  await expect(dialog).toContainText('Ana: −£6.66');
+  await expect(amountRow).toContainText('£ 40.00');
+  await expect(amountRow).toContainText('£ 30.00');
+  await expect(dialog).toContainText('Ana: −£ 6.66');
   await dialog.getByRole('button', { name: 'Undo this change' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(pill(b.page)).toHaveText('Synced');
@@ -63,7 +63,7 @@ test('device B undoes the amount edit of device A from the activity log', async 
   // Both phones show the old amount and the same balances.
   for (const device of [a, b]) {
     await openTab(device.page, 'Expenses');
-    await expect(expenseRow(device.page, 'Lunch')).toContainText('£30.00');
+    await expect(expenseRow(device.page, 'Lunch')).toContainText('£ 30.00');
   }
   await openTab(a.page, 'Balances');
   const onA = await readBalances(a.page);

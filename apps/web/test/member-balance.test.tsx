@@ -8,6 +8,7 @@ import { sharedExpenses, type BalanceView } from '../src/features/settlements/mo
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { resetAll } from './helpers';
+import { findHeroAmount } from './hero-support';
 
 const m = en.member;
 
@@ -80,14 +81,14 @@ describe('member screen', () => {
     renderAt(`/group/member/${seeded.ids.Ana}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeInTheDocument();
     expect(screen.getByText(m.isOwed, { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('+£80.00')).toBeInTheDocument();
-    const pay = screen.getByRole('link', { name: en.balances.payLabel('Ana', '£25.00') });
+    expect(await findHeroAmount('+£ 80.00')).toBeInTheDocument();
+    const pay = screen.getByRole('link', { name: en.balances.payLabel('Ana', '£\u202f25.00') });
     expect(pay).toHaveAttribute('href', `/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
 
     const shared = screen.getByRole('region', { name: m.sharedTitle('Ana', 1) });
     const row = within(shared).getByRole('link', { name: /^Groceries/ });
     expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
-    expect(row).toHaveTextContent('\u2212£40.00');
+    expect(row).toHaveTextContent('\u2212£ 40.00');
     // The taxi did not involve Ana.
     expect(within(shared).queryByRole('link', { name: /^Taxi/ })).not.toBeInTheDocument();
     expect(screen.getByText(m.note)).toBeInTheDocument();

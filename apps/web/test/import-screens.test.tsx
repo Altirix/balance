@@ -164,8 +164,8 @@ describe('step 4, the preview', () => {
     expect(rows).toHaveLength(3);
     for (const row of rows) expect(row).toHaveTextContent(s.preview.matchYes);
     const ana = within(balances).getByText('Ana').closest('li');
-    expect(ana).toHaveTextContent('+£130.00');
-    expect(ana).toHaveTextContent(s.preview.fileValue('+£130.00'));
+    expect(ana).toHaveTextContent('+£ 130.00');
+    expect(ana).toHaveTextContent(s.preview.fileValue('+£ 130.00'));
     expect(screen.getByRole('button', { name: s.preview.import })).toBeEnabled();
     expect(await getDb().outbox.count()).toBe(0);
   });

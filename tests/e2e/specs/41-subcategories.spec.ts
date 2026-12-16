@@ -87,5 +87,5 @@ test('a custom sub-category rolls up into its parent in Summaries', async ({
   await openTab(b.page, 'Summary');
   const byCategory = b.page.getByRole('region', { name: 'By category' });
   await expect(byCategory.getByRole('listitem')).toHaveCount(1);
-  await expect(byCategory.getByRole('listitem').first()).toContainText('Utilities£60.00');
+  await expect(byCategory.getByRole('listitem').first()).toContainText('Utilities£ 60.00');
 });

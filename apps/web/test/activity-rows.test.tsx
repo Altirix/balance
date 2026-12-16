@@ -88,14 +88,14 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
     renderActivity();
     const list = await feedList();
     const groceries = entryOf(list, 'Ben added Groceries');
-    expect(groceries).toHaveTextContent('£48.00 · split 2 ways · 10:00');
+    expect(groceries).toHaveTextContent('£ 48.00 · split 2 ways · 10:00');
     // The bold name is the link to the expense (gap 89).
     expect(within(groceries).getByText('Groceries').tagName).toBe('A');
     // Everyone shares Lunch, so the row does not count them.
-    expect(entryOf(list, 'You added Lunch')).toHaveTextContent('£30.00 · 10:30');
-    expect(entryOf(list, 'Chloe recorded a payment')).toHaveTextContent('£20.00 to Ana · 10:00');
+    expect(entryOf(list, 'You added Lunch')).toHaveTextContent('£ 30.00 · 10:30');
+    expect(entryOf(list, 'Chloe recorded a payment')).toHaveTextContent('£ 20.00 to Ana · 10:00');
     expect(entryOf(list, 'Ben recorded a payment')).toHaveTextContent(
-      '£15.00 from Chloe to Ben · 11:00',
+      '£ 15.00 from Chloe to Ben · 11:00',
     );
   });
 
@@ -103,15 +103,15 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
     await rowsLog();
     renderActivity();
     const row = entryOf(await feedList(), 'Ben edited Dinner');
-    expect(row.querySelector('s')).toHaveTextContent('£60.00');
-    expect(row).toHaveTextContent('£60.00 → £64.00 · 10:00');
-    expect(within(row).getByText(a.meta.previewLabel('£60.00', '£64.00'))).toBeInTheDocument();
+    expect(row.querySelector('s')).toHaveTextContent('£ 60.00');
+    expect(row).toHaveTextContent('£ 60.00 → £ 64.00 · 10:00');
+    expect(within(row).getByText(a.meta.previewLabel('£ 60.00', '£ 64.00'))).toBeInTheDocument();
     // The bold name opens the expense (gap 89); the panel lists every change and the undo.
     expect(
       within(row).getByRole('link', { name: a.links.openExpense('Dinner') }),
     ).toHaveTextContent(/^Dinner$/);
     await userEvent.click(within(row).getByRole('button', { name: 'Ben edited Dinner' }));
-    expect(within(row).getByText('Amount £60.00 → £64.00')).toBeVisible();
+    expect(within(row).getByText('Amount £ 60.00 → £ 64.00')).toBeVisible();
     expect(
       within(row).getByRole('button', { name: a.undo.actionLabel('Ben edited Dinner') }),
     ).toHaveTextContent(en.common.undoThisChange);

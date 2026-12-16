@@ -180,25 +180,25 @@ describe('the service split control in Assign items', () => {
 
     // The line above Done: what Ben has, with his part of the service charge.
     const bens = () => screen.getByRole('status', { name: it.summary }).textContent;
-    expect(bens()).toBe('Ben’s items £11.00');
+    expect(bens()).toBe('Ben’s items £\u202f11.00');
 
     await user.click(mode('equal'));
     expect(mode('equal')).toHaveAttribute('aria-pressed', 'true');
-    expect(bens()).toBe('Ben’s items £12.00');
+    expect(bens()).toBe('Ben’s items £\u202f12.00');
 
     await user.click(mode('member'));
     const people = screen.getByRole('group', { name: it.servicePerson });
     await user.click(within(people).getByRole('button', { name: 'Chloe' }));
-    expect(bens()).toBe('Ben’s items £10.00');
+    expect(bens()).toBe('Ben’s items £\u202f10.00');
 
     await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
     const rows = within(await screen.findByRole('list', { name: en.sheets.items.rows }))
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(rows).toEqual([
-      'Ana1 item + share of tax and tip£30.00',
-      'Ben1 item + share of tax and tip£10.00',
-      'Chloe£4.00',
+      'Ana1 item + share of tax and tip£\u202f30.00',
+      'Ben1 item + share of tax and tip£\u202f10.00',
+      'Chloe£\u202f4.00',
     ]);
     await user.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));

@@ -126,7 +126,7 @@ describe('add expense with several payers', () => {
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue('30.00');
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('30.00');
     expect(screen.queryByRole('radiogroup')).toBeNull();
-    expect(status()).toHaveTextContent(/^£60\.00 of £60\.00$/);
+    expect(status()).toHaveTextContent(/^£ 60\.00 of £ 60\.00$/);
     expect(screen.getByRole('button', { name: p.remove('Ana') })).toBeVisible();
     expect(screen.getByRole('button', { name: p.remove('Ben') })).toBeVisible();
 
@@ -180,7 +180,7 @@ describe('add expense with several payers', () => {
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue(part(g.ana));
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue(part(g.ben));
     expect(screen.getByLabelText(p.amountLabel('Chloe'))).toHaveValue(part(g.chloe));
-    expect(status()).toHaveTextContent(/^£100\.00 of £100\.00$/);
+    expect(status()).toHaveTextContent(/^£ 100\.00 of £ 100\.00$/);
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -203,7 +203,7 @@ describe('add expense with several payers', () => {
     await userEvent.type(ana, '40');
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('30.00');
     expect(screen.getByLabelText(p.amountLabel('Chloe'))).toHaveValue('30.00');
-    expect(status()).toHaveTextContent(/^£100\.00 of £100\.00$/);
+    expect(status()).toHaveTextContent(/^£ 100\.00 of £ 100\.00$/);
     await userEvent.tab();
     // A new total moves only the payers who are not pinned.
     await userEvent.clear(amount);
@@ -239,7 +239,7 @@ describe('add expense with several payers', () => {
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue('30.00');
     await userEvent.tab();
     expect(ben).toHaveValue('30.00');
-    expect(status()).toHaveTextContent(/^£60\.00 of £60\.00$/);
+    expect(status()).toHaveTextContent(/^£ 60\.00 of £ 60\.00$/);
   });
 
   it('with every payer pinned, says what is to go or too much and blocks Save until it adds up', async () => {
@@ -255,21 +255,21 @@ describe('add expense with several payers', () => {
     await userEvent.type(ana, '40.00');
     await userEvent.clear(ben);
     await userEvent.type(ben, '10.00');
-    expect(status()).toHaveTextContent(/^£50\.00 of £60\.00$/);
-    expect(problemRow()).toHaveTextContent(`${p.stillToPay}: £10.00`);
+    expect(status()).toHaveTextContent(/^£ 50\.00 of £ 60\.00$/);
+    expect(problemRow()).toHaveTextContent(`${p.stillToPay}: £ 10.00`);
     expect(save).toBeDisabled();
-    const reason = screen.getByText(p.saveBlocked(p.short('£10.00')));
+    const reason = screen.getByText(p.saveBlocked(p.short('£ 10.00')));
     expect(save.getAttribute('aria-describedby')).toBe(reason.id);
 
     await userEvent.clear(ben);
     await userEvent.type(ben, '30.00');
-    expect(status()).toHaveTextContent(/^£70\.00 of £60\.00$/);
-    expect(problemRow()).toHaveTextContent(`${p.paidTooMuch}: £10.00`);
+    expect(status()).toHaveTextContent(/^£ 70\.00 of £ 60\.00$/);
+    expect(problemRow()).toHaveTextContent(`${p.paidTooMuch}: £ 10.00`);
     expect(save).toBeDisabled();
 
     await userEvent.clear(ben);
     await userEvent.type(ben, '20.00');
-    expect(status()).toHaveTextContent(/^£60\.00 of £60\.00$/);
+    expect(status()).toHaveTextContent(/^£ 60\.00 of £ 60\.00$/);
     expect(save).toBeEnabled();
     await userEvent.click(save);
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
@@ -334,13 +334,13 @@ describe('edit, list, detail and activity with several payers', () => {
 
     expect(await screen.findByLabelText(p.amountLabel('Ana'))).toHaveValue('15.00');
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('45.00');
-    expect(status()).toHaveTextContent(/^£60\.00 of £60\.00$/);
+    expect(status()).toHaveTextContent(/^£ 60\.00 of £ 60\.00$/);
     // A saved exact expense opens pinned: a new total leaves the amounts as they are.
     const amount = screen.getByLabelText(en.common.amount);
     await userEvent.clear(amount);
     await userEvent.type(amount, '70.00');
     expect(screen.getByLabelText(p.amountLabel('Ana'))).toHaveValue('15.00');
-    expect(status()).toHaveTextContent(/^£60\.00 of £70\.00$/);
+    expect(status()).toHaveTextContent(/^£ 60\.00 of £ 70\.00$/);
     await userEvent.clear(amount);
     await userEvent.type(amount, '60.00');
     expect(screen.queryByText(/Saving keeps one payer/)).toBeNull();
@@ -359,7 +359,7 @@ describe('edit, list, detail and activity with several payers', () => {
     const g = await seedWithDan();
     const created = await seedPayers(g, { [g.ana]: '40.00', [g.ben]: '20.00' });
     renderAt('/expenses');
-    const row = await screen.findByRole('link', { name: /^Dinner, £60.00/ });
+    const row = await screen.findByRole('link', { name: /^Dinner, £\u202f60.00/ });
     // The row says the first payer and how many more (gap 66).
     expect(row).toHaveTextContent('Ana +1 paid');
 
@@ -367,8 +367,8 @@ describe('edit, list, detail and activity with several payers', () => {
     const heading = await screen.findByRole('heading', { name: e.detail.payers });
     const items = within(heading.nextElementSibling as HTMLElement).getAllByRole('listitem');
     expect(items.map((li) => (li.textContent ?? '').slice(1))).toEqual([
-      'Ana (you)£40.00',
-      'Ben£20.00',
+      'Ana (you)£\u202f40.00',
+      'Ben£\u202f20.00',
     ]);
     expect(screen.getAllByText('Ana and Ben paid').length).toBeGreaterThan(0);
   });
@@ -394,7 +394,9 @@ describe('edit, list, detail and activity with several payers', () => {
       },
     };
     const lines = diffLines('expense', before, after, { state, today: '2025-11-02' });
-    expect(lines).toEqual([en.activity.diff.change('Paid by', 'Ana', 'Ana £40.00, Ben £20.00')]);
+    expect(lines).toEqual([
+      en.activity.diff.change('Paid by', 'Ana', 'Ana £\u202f40.00, Ben £\u202f20.00'),
+    ]);
   });
 
   it('marks a payer who is not in the group on the date with the red line of the split', async () => {

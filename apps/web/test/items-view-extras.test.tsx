@@ -29,7 +29,7 @@ describe('Assign items: changing items and the extras', () => {
     await user.click(screen.getByRole('button', { name: it_.remove('Salad') }));
     expect(screen.queryByRole('button', { name: /^Salad, / })).toBeNull();
     expect(screen.getByRole('button', { name: /^Pizza, / })).toHaveAccessibleName(
-      'Pizza, £32.00, shared by Ana',
+      'Pizza, £\u202f32.00, shared by Ana',
     );
     expect(screen.getByText(it_.count(1))).toBeVisible();
   });
