@@ -11,7 +11,12 @@ import { dateInZone } from '../../group/events';
 import { daysBetween, formatDayHeading } from '../../group/format';
 import { formatAmount } from '../../features/currency/format';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { listExpenseRows, type ExpenseRow } from '../../features/expenses/view';
+import {
+  listExpenseRows,
+  listPaymentRows,
+  type ExpenseRow,
+  type PaymentRow,
+} from '../../features/expenses/view';
 import {
   noResultsText,
   parseSearch,
@@ -24,7 +29,7 @@ import {
   type QueryDoc,
 } from '../../features/expenses/query';
 import { SearchPanel } from './SearchPanel';
-import { ExpenseListRow } from './ExpenseListRow';
+import { ExpenseListRow, PaymentListRow } from './ExpenseListRow';
 
 /** Rows drawn first, and added by each "Show more". */
 export const PAGE_SIZE = 50;
@@ -69,12 +74,20 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
 
   const today = dateInZone(ctx.timeZone);
   const rows = useMemo(() => listExpenseRows(ctx.state, ctx.memberId), [ctx.state, ctx.memberId]);
+  const payments = useMemo(
+    () => listPaymentRows(ctx.state, ctx.memberId),
+    [ctx.state, ctx.memberId],
+  );
   const queryCtx = useMemo(
     () => queryContextOf(ctx.state, ctx.memberId, today),
     [ctx.state, ctx.memberId, today],
   );
   const rowsFor = useRowsFor(ctx.state, rows, queryCtx);
-  const filtered = useMemo(() => rowsFor(query), [rowsFor, query]);
+  // Payments sit between the expenses while nothing is searched or filtered (16 Dec pick B).
+  const filtered = useMemo(
+    () => (query.trim() === '' ? mergeEntries(rows, payments) : rowsFor(query)),
+    [rowsFor, query, rows, payments],
+  );
   const days = useMemo(() => groupDays(filtered.slice(0, limit), filtered), [filtered, limit]);
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
@@ -93,7 +106,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     setLimit(PAGE_SIZE);
   }
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && payments.length === 0) {
     return (
       <section aria-labelledby="screen-title">
         <PageHeader title={t.common.expenses} />
@@ -143,7 +156,11 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
       ) : (
         <>
           <p className="expense-list__count" role="status">
-            {s.resultLine(filtered.length, formatAmount(sumOf(filtered), ctx.currency))}
+            {s.resultLine(
+              filtered.length - countPayments(filtered),
+              formatAmount(sumOf(filtered), ctx.currency),
+              countPayments(filtered),
+            )}
           </p>
           {days.map((day) => (
             <DayBlock
@@ -221,29 +238,73 @@ function useRowsFor(state: ProjectionState, rows: readonly ExpenseRow[], ctx: Qu
   );
 }
 
-/** Sum of the group-currency amounts: refunds count as negative. Integer minor units. */
-const sumOf = (rows: readonly ExpenseRow[]) => rows.reduce((sum, r) => sum + r.baseAmount, 0);
+/** One row of the list: an expense, or a payment between two members. */
+type ListEntry = ExpenseRow | PaymentRow;
+
+const isPayment = (entry: ListEntry): entry is PaymentRow => 'yourSide' in entry;
+
+const countPayments = (entries: readonly ListEntry[]) => entries.filter(isPayment).length;
+
+/** Sum of the expenses' group-currency amounts: refunds count as negative, payments not at all. */
+const sumOf = (entries: readonly ListEntry[]) =>
+  entries.reduce((sum, r) => (isPayment(r) ? sum : sum + r.baseAmount), 0);
+
+/** Both lists (each newest first) as one: bigger date first, same date the later entry first. */
+export function mergeEntries(
+  expenses: readonly ExpenseRow[],
+  payments: readonly PaymentRow[],
+): ListEntry[] {
+  const out: ListEntry[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < expenses.length || j < payments.length) {
+    const e = expenses[i];
+    const p = payments[j];
+    const paymentFirst =
+      e === undefined ||
+      (p !== undefined && (p.date.localeCompare(e.date) || p.id.localeCompare(e.id)) > 0);
+    if (paymentFirst && p !== undefined) {
+      out.push(p);
+      j++;
+    } else if (e !== undefined) {
+      out.push(e);
+      i++;
+    }
+  }
+  return out;
+}
 
 interface Day {
   date: string;
-  rows: ExpenseRow[];
-  /** The day's total over every row of `all`, so a day cut by "Show more" keeps its total. */
+  rows: ListEntry[];
+  /** The day's expense total over every row of `all`, so a day cut by "Show more" keeps it. */
   total: number;
+  /** True when the day has an expense in `all`: a day of payments only shows no total. */
+  hasExpense: boolean;
   /** Days with no expenses lie between this day and the newer one above (the ··· marker). */
   gapBefore: boolean;
 }
 
 /** `shown` (newest first) by day. No month heads: a day of another year says its year. */
-export function groupDays(shown: readonly ExpenseRow[], all: readonly ExpenseRow[]): Day[] {
+export function groupDays(shown: readonly ListEntry[], all: readonly ListEntry[]): Day[] {
   const totals = new Map<string, number>();
-  for (const r of all) totals.set(r.date, (totals.get(r.date) ?? 0) + r.baseAmount);
+  for (const r of all) {
+    if (!isPayment(r)) totals.set(r.date, (totals.get(r.date) ?? 0) + r.baseAmount);
+  }
   const days: Day[] = [];
   for (const row of shown) {
     const last = days.at(-1);
     if (last?.date === row.date) last.rows.push(row);
     else {
       const gapBefore = last !== undefined && daysBetween(row.date, last.date) > 1;
-      days.push({ date: row.date, rows: [row], total: totals.get(row.date) ?? 0, gapBefore });
+      const total = totals.get(row.date);
+      days.push({
+        date: row.date,
+        rows: [row],
+        total: total ?? 0,
+        hasExpense: total !== undefined,
+        gapBefore,
+      });
     }
   }
   return days;
@@ -267,12 +328,18 @@ function DayBlock({
       {gap ? <DayGap /> : null}
       <h2 className="day-head expense-day__head" id={id}>
         <span>{formatDayHeading(day.date, today)}</span>
-        <span className="day-head__total">{formatAmount(day.total, currency)}</span>
+        {day.hasExpense ? (
+          <span className="day-head__total">{formatAmount(day.total, currency)}</span>
+        ) : null}
       </h2>
       <ul className="expense-list" aria-labelledby={id}>
         {day.rows.map((row) => (
           <li key={row.id}>
-            <ExpenseListRow row={row} today={today} />
+            {isPayment(row) ? (
+              <PaymentListRow row={row} today={today} />
+            ) : (
+              <ExpenseListRow row={row} today={today} />
+            )}
           </li>
         ))}
       </ul>

@@ -366,6 +366,27 @@ describe('payments', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows payments in the Expenses list as mirrored rows that open the payment', async () => {
+    await seedBalancesGroup(withPayment);
+    const user = userEvent.setup();
+    renderAt('/expenses');
+    const l = en.expenses.list;
+    const label = new RegExp(`^${l.paymentLabel('Ben', 'Ana', '£', '').replace('£', '£.25\\.00')}`);
+    const link = await screen.findByRole('link', { name: label });
+    expect(link).toHaveClass('expense-row', 'expense-row--payment');
+    // Ben is the viewer: the second line says whose side they are on.
+    expect(within(link).getByText(l.paymentMeta.paid)).toBeInTheDocument();
+    expect(within(link).getByText(l.paymentTitle('Ben', 'Ana'))).toBeInTheDocument();
+    // The count adds the payment; the total counts the expenses only.
+    expect(document.querySelector('.expense-list__count')).toHaveTextContent(/ · 1 payment$/);
+    await user.click(link);
+    expect(
+      await screen.findByRole('button', {
+        name: s.editLabel(s.paymentLine('Ben', 'Ana', '£\u202f25.00')),
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('edits the amount with the right base version', async () => {
     const seeded = await seedBalancesGroup(withPayment);
     const user = userEvent.setup();

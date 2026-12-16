@@ -1,9 +1,9 @@
 import { Link } from '../../app/router';
 import { CategoryTile } from '../../components/CategoryTile';
-import { RepeatIcon } from '../../components/icons';
+import { RepeatIcon, UndoIcon } from '../../components/icons';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { formatAmount, formatWithBase, sharesSymbol } from '../../features/currency/format';
-import type { ExpenseRow } from '../../features/expenses/view';
+import type { ExpenseRow, PaymentRow } from '../../features/expenses/view';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 
@@ -123,5 +123,53 @@ function RowMoney({ row }: { row: ExpenseRow }) {
         </span>
       ) : null}
     </span>
+  );
+}
+
+/**
+ * A payment in the Expenses list (16 Dec pick B): the shared row mirrored, so the money visibly
+ * flows the other way. Amount on the left, the names and "Payment" line right-aligned, and a
+ * back-arrow tile on the right. It opens the payment on Balances.
+ */
+export function PaymentListRow({ row, today }: { row: PaymentRow; today: string }) {
+  const s = t.expenses.list;
+  const both = formatWithBase(row.amount, row.currency, row.baseAmount, row.baseCurrency);
+  const title = s.paymentTitle(row.fromName, row.toName);
+  const label = [
+    s.paymentLabel(row.fromName, row.toName, both, formatShortDate(row.date, today)),
+    row.provisional ? t.common.provisionalRate : null,
+    row.pending ? t.expenses.common.pendingBadge : null,
+  ]
+    .filter((x) => x !== null)
+    .join(', ');
+  const foreign = row.currency !== row.baseCurrency;
+  const base = shown(row.baseAmount, row.baseCurrency, {
+    withCode: sharesSymbol(row.currency, row.baseCurrency),
+  });
+  return (
+    <Link
+      className="expense-row expense-row--payment"
+      to={`/group?payment=${encodeURIComponent(row.id)}`}
+      aria-label={label}
+    >
+      <span className="cat-tile" data-tone="group" data-size="row" aria-hidden="true">
+        <UndoIcon className="cat-tile__icon" />
+      </span>
+      <span className="expense-row__main" aria-hidden="true">
+        <span className="expense-row__head">
+          {row.pending ? <WaitMark /> : null}
+          <span className="expense-row__title">{title}</span>
+        </span>
+        <span className="expense-row__meta">
+          {row.yourSide === null ? s.paymentMeta.other : s.paymentMeta[row.yourSide]}
+        </span>
+      </span>
+      <span className="expense-row__money" aria-hidden="true">
+        <span className="expense-row__amount">{shown(row.amount, row.currency)}</span>
+        {foreign ? (
+          <span className="expense-row__under">{row.provisional ? s.rowApprox(base) : base}</span>
+        ) : null}
+      </span>
+    </Link>
   );
 }

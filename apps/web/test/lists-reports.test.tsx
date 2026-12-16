@@ -13,11 +13,11 @@ import {
   queryDocs,
   queryMatcher,
 } from '../src/features/expenses/query';
-import type { ExpenseRow } from '../src/features/expenses/view';
+import type { ExpenseRow, PaymentRow } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
 import { groupByDay } from '../src/features/activity/time';
 import { formatWholePercent } from '../src/features/summary/view';
-import { PAGE_SIZE, groupDays } from '../src/screens/expenses/ExpensesList';
+import { PAGE_SIZE, groupDays, mergeEntries } from '../src/screens/expenses/ExpensesList';
 import { formatDayHeading as dayLabel } from '../src/group/format';
 import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';
@@ -81,6 +81,39 @@ describe('expense list model', () => {
     // A day of another year says its year.
     expect(dayLabel('2025-06-05', '2026-12-13')).toBe('Thu 5 Jun 2025');
     expect(dayLabel('nope', '2026-12-13')).toBe('nope');
+  });
+
+  it('puts payments between the expenses, newest first, out of the day totals', () => {
+    const pay = (id: string, date: string): PaymentRow => ({
+      id,
+      date,
+      fromName: 'Ana',
+      toName: 'Ben',
+      amount: 45000,
+      currency: 'GBP',
+      baseAmount: 45000,
+      baseCurrency: 'GBP',
+      provisional: false,
+      yourSide: 'paid',
+      pending: false,
+    });
+    const expenses = [
+      row({ id: '0190-c', date: '2026-12-16', baseAmount: 2490 }),
+      row({ id: '0190-a', date: '2026-12-15', baseAmount: 6240 }),
+    ];
+    const payments = [pay('0190-b', '2026-12-16'), pay('0190-d', '2026-12-14')];
+    const all = mergeEntries(expenses, payments);
+    // Same day: the later entry (bigger ID) first.
+    expect(all.map((e) => e.id)).toEqual(['0190-c', '0190-b', '0190-a', '0190-d']);
+    const days = groupDays(all, all);
+    expect(days.map((d) => [d.date, d.total, d.hasExpense])).toEqual([
+      ['2026-12-16', 2490, true],
+      ['2026-12-15', 6240, true],
+      // A day of payments only has no total.
+      ['2026-12-14', 0, false],
+    ]);
+    expect(l.resultLine(2, '£ 87.30', 2)).toBe('2 expenses, £ 87.30 · 2 payments');
+    expect(l.resultLine(1, '£ 1.00')).toBe('1 expense, £ 1.00');
   });
 
   it('filters by text and by operators that combine', () => {
