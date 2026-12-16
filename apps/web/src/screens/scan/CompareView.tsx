@@ -26,6 +26,27 @@ interface CompareViewProps {
   onBack: () => void;
 }
 
+type SideState = 'ok' | 'idle' | 'bad';
+
+const STATE_ICON: Record<SideState, string> = { ok: '✓', idle: '•', bad: '!' };
+
+/** Balanced, no printed total yet, or not balanced. */
+function sideState(checks: DraftChecks): SideState {
+  if (checks.balanced) return 'ok';
+  return checks.total === 'no_total' ? 'idle' : 'bad';
+}
+
+/** Whether the reading balances, in words. */
+function sideStateText(checks: DraftChecks, currency: string): string {
+  const v = t.scan.compare.view;
+  if (checks.balanced) return v.balanced;
+  if (checks.total === 'mismatch' && checks.difference !== null) {
+    return v.notBalanced(formatAmount(Math.abs(checks.difference), currency));
+  }
+  if (checks.total === 'no_total') return v.noPrinted;
+  return checks.total === 'unreadable' ? v.unreadable : v.notBalancedOther;
+}
+
 /** The header of one reading: which reader, its lines, its sums, and whether it balances. */
 function SideHeader({
   title,
@@ -41,16 +62,7 @@ function SideHeader({
   testId: string;
 }) {
   const v = t.scan.compare.view;
-  const state = checks.balanced ? 'ok' : checks.total === 'no_total' ? 'idle' : 'bad';
-  const stateText = checks.balanced
-    ? v.balanced
-    : checks.total === 'mismatch' && checks.difference !== null
-      ? v.notBalanced(formatAmount(Math.abs(checks.difference), currency))
-      : checks.total === 'no_total'
-        ? v.noPrinted
-        : checks.total === 'unreadable'
-          ? v.unreadable
-          : v.notBalancedOther;
+  const state = sideState(checks);
   return (
     <section className="compare-side" aria-labelledby={`${testId}-title`} data-testid={testId}>
       <h2 id={`${testId}-title`} className="compare-side__title">
@@ -65,8 +77,7 @@ function SideHeader({
           : v.printedTotal(formatAmount(checks.printedTotal, currency))}
       </p>
       <p className="compare-state" data-state={state} data-testid={`${testId}-state`}>
-        <span aria-hidden="true">{state === 'ok' ? '✓' : state === 'idle' ? '•' : '!'}</span>{' '}
-        {stateText}
+        <span aria-hidden="true">{STATE_ICON[state]}</span> {sideStateText(checks, currency)}
       </p>
     </section>
   );

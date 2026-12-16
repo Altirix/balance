@@ -63,12 +63,7 @@ export function CaptureView({
   const c = t.scan.capture;
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
-  const bothWays = serverAvailable && both;
-  // Reading both ways starts on this device.
-  const active: ScanMode = serverAvailable && !bothWays ? mode : 'device';
-  // Which readers are on. Never none: the last one on stays on when it is pressed.
-  const deviceOn = bothWays || active === 'device';
-  const serverOn = bothWays || active === 'server';
+  const { bothWays, active, deviceOn, serverOn } = readersOn(serverAvailable, both, mode);
   const toggle = (reader: ScanMode) => {
     const on = reader === 'device' ? deviceOn : serverOn;
     const other: ScanMode = reader === 'device' ? 'server' : 'device';
@@ -122,85 +117,26 @@ export function CaptureView({
           />
         ) : null}
         <p className="field__hint" data-testid="scan-privacy">
-          {bothWays
-            ? hosted
-              ? c.modeBothHintHosted
-              : c.modeBothHint
-            : active === 'device'
-              ? c.modeDeviceHint
-              : hosted
-                ? c.modeServerHintHosted
-                : c.modeServerHint}
+          {privacyHint(bothWays, active, hosted)}
         </p>
         {blocked ? (
           <Notice role="status">{c.readerOffline}</Notice>
         ) : (
-          <>
-            {several && cameraEntry.problem !== null ? (
-              <Notice role="alert">
-                {cameraEntry.problem === 'refused'
-                  ? c.cameraRefused
-                  : cameraEntry.problem === 'missing'
-                    ? c.cameraMissing
-                    : c.cameraFailed}
-              </Notice>
-            ) : null}
-            {several && cameraEntry.available ? (
-              <>
-                <button
-                  type="button"
-                  className="button button--block"
-                  onClick={cameraEntry.onOpen}
-                  data-testid="scan-camera-guided"
-                >
-                  {c.camera}
-                </button>
-                <p className="field__hint">{c.cameraHint}</p>
-              </>
-            ) : null}
-            {several && !cameraEntry.available && cameraEntry.problem === null ? (
-              <p className="field__hint" data-testid="scan-camera-missing">
-                {c.cameraMissing}
-              </p>
-            ) : null}
-            <button
-              type="button"
-              className="button button--block"
-              onClick={() => camera.current?.click()}
-            >
-              {c.take}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary button--block"
-              onClick={() => gallery.current?.click()}
-              data-testid="scan-choose"
-            >
-              {t.scan.pdf.choose}
-            </button>
-            <p className="field__hint" data-testid="scan-pdf-hint">
-              {t.scan.pdf.chooseHint}
-            </p>
-          </>
+          <PickButtons
+            several={several}
+            camera={cameraEntry}
+            onTake={() => camera.current?.click()}
+            onChoose={() => gallery.current?.click()}
+          />
         )}
         {blocked ? null : (
           <p className="field__hint" data-testid="scan-stitch-tip">
-            {active === 'device'
-              ? `${c.longReceipt} ${t.scan.stitch.tip}`
-              : manyOnServer
-                ? t.scan.stitch.serverMany(serverMaxPhotos)
-                : t.scan.stitch.serverOne}
+            {stitchTip(active, manyOnServer, serverMaxPhotos)}
           </p>
         )}
         {active === 'device' && !blocked ? (
           <p className="field__hint" data-testid="scan-reader-state">
-            {reader === 'ready'
-              ? c.readerReady
-              : reader === 'missing'
-                ? c.readerDownload(readerDownloadMb())
-                : reader === 'unsupported'
-                  ? c.readerUnsupported
-                  : c.readerChecking}
+            {readerText(reader)}
           </p>
         ) : null}
         <input
@@ -230,5 +166,95 @@ export function CaptureView({
         </button>
       </div>
     </section>
+  );
+}
+
+const capture = t.scan.capture;
+
+/** Which readers are on. Never none: the last one on stays on when it is pressed. */
+function readersOn(serverAvailable: boolean, both: boolean, mode: ScanMode) {
+  const bothWays = serverAvailable && both;
+  // Reading both ways starts on this device.
+  const active: ScanMode = serverAvailable && !bothWays ? mode : 'device';
+  return {
+    bothWays,
+    active,
+    deviceOn: bothWays || active === 'device',
+    serverOn: bothWays || active === 'server',
+  };
+}
+
+/** Where the photos go, for the readers that are on. */
+function privacyHint(bothWays: boolean, active: ScanMode, hosted: boolean): string {
+  if (bothWays) return hosted ? capture.modeBothHintHosted : capture.modeBothHint;
+  if (active === 'device') return capture.modeDeviceHint;
+  return hosted ? capture.modeServerHintHosted : capture.modeServerHint;
+}
+
+function stitchTip(active: ScanMode, manyOnServer: boolean, serverMaxPhotos: number): string {
+  if (active === 'device') return `${capture.longReceipt} ${t.scan.stitch.tip}`;
+  return manyOnServer ? t.scan.stitch.serverMany(serverMaxPhotos) : t.scan.stitch.serverOne;
+}
+
+function readerText(reader: ReaderState): string {
+  if (reader === 'ready') return capture.readerReady;
+  if (reader === 'missing') return capture.readerDownload(readerDownloadMb());
+  return reader === 'unsupported' ? capture.readerUnsupported : capture.readerChecking;
+}
+
+function cameraProblemText(problem: CameraErrorCode): string {
+  if (problem === 'refused') return capture.cameraRefused;
+  return problem === 'missing' ? capture.cameraMissing : capture.cameraFailed;
+}
+
+interface PickButtonsProps {
+  /** True when a receipt can take several photos: the guided camera is offered then. */
+  several: boolean;
+  camera: CameraEntry;
+  onTake: () => void;
+  onChoose: () => void;
+}
+
+/** The guided camera, one photo, or photos and PDFs from the device. */
+function PickButtons({ several, camera, onTake, onChoose }: PickButtonsProps) {
+  const c = capture;
+  return (
+    <>
+      {several && camera.problem !== null ? (
+        <Notice role="alert">{cameraProblemText(camera.problem)}</Notice>
+      ) : null}
+      {several && camera.available ? (
+        <>
+          <button
+            type="button"
+            className="button button--block"
+            onClick={camera.onOpen}
+            data-testid="scan-camera-guided"
+          >
+            {c.camera}
+          </button>
+          <p className="field__hint">{c.cameraHint}</p>
+        </>
+      ) : null}
+      {several && !camera.available && camera.problem === null ? (
+        <p className="field__hint" data-testid="scan-camera-missing">
+          {c.cameraMissing}
+        </p>
+      ) : null}
+      <button type="button" className="button button--block" onClick={onTake}>
+        {c.take}
+      </button>
+      <button
+        type="button"
+        className="button button--secondary button--block"
+        onClick={onChoose}
+        data-testid="scan-choose"
+      >
+        {t.scan.pdf.choose}
+      </button>
+      <p className="field__hint" data-testid="scan-pdf-hint">
+        {t.scan.pdf.chooseHint}
+      </p>
+    </>
   );
 }

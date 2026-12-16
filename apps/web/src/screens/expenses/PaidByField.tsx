@@ -101,11 +101,7 @@ export function PaidByField(props: PaidByFieldProps) {
         {(payers.length > 0 ? payers : [null]).map((m, index) => {
           const id = m?.id ?? '';
           const first = index === 0;
-          const options = [
-            ...(m !== null && !props.addable.some((a) => a.id === m.id) ? [m] : []),
-            ...props.addable.filter((a) => a.id === id || !ids.includes(a.id)),
-          ];
-          const shown = several && evaluation !== null ? evaluation.amounts[id] : undefined;
+          const options = payerOptions(m, ids, props.addable);
           const error = first ? props.error : null;
           return (
             <li key={index} className="payer-row" data-payer={id || undefined}>
@@ -132,15 +128,7 @@ export function PaidByField(props: PaidByFieldProps) {
                     label={p.amountLabel(m.name)}
                     hideLabel
                     unit={currency}
-                    value={
-                      editing?.id === id
-                        ? editing.text
-                        : id in draft.amounts
-                          ? (draft.amounts[id] ?? '')
-                          : shown === undefined
-                            ? ''
-                            : amountToInputText(shown, currency)
-                    }
+                    value={amountText(editing, id, draft, evaluation.amounts[id], currency)}
                     onFocus={(input) => {
                       setEditing({ id, text: input.value });
                       input.select();
@@ -168,22 +156,7 @@ export function PaidByField(props: PaidByFieldProps) {
           );
         })}
         {showEmpty ? (
-          <li className="payer-row">
-            <select
-              id={`${props.pickerId}-add`}
-              className="input paid-by__add"
-              aria-label={p.addPayer}
-              value=""
-              onChange={(e) => add(e.target.value)}
-            >
-              <option value="">{p.addPerson}</option>
-              {candidates.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </li>
+          <AddPayerRow id={`${props.pickerId}-add`} candidates={candidates} onAdd={add} />
         ) : null}
       </ul>
       {props.error ? (
@@ -193,6 +166,62 @@ export function PaidByField(props: PaidByFieldProps) {
       ) : null}
       {several && evaluation !== null ? <PaidProgress {...props} evaluation={evaluation} /> : null}
     </div>
+  );
+}
+
+/** The members a payer field offers: its own payer (also a former member), then free members. */
+function payerOptions(
+  m: MemberOption | null,
+  ids: readonly string[],
+  addable: readonly MemberOption[],
+): MemberOption[] {
+  const id = m?.id ?? '';
+  const own = m !== null && !addable.some((a) => a.id === m.id) ? [m] : [];
+  return [...own, ...addable.filter((a) => a.id === id || !ids.includes(a.id))];
+}
+
+/**
+ * The text of a payer's amount: as typed while the field is being typed in, else the pinned
+ * amount, else the share core worked out.
+ */
+function amountText(
+  editing: { id: string; text: string } | null,
+  id: string,
+  draft: PaidBy['payers'],
+  shown: number | undefined,
+  currency: string,
+): string {
+  if (editing?.id === id) return editing.text;
+  if (id in draft.amounts) return draft.amounts[id] ?? '';
+  return shown === undefined ? '' : amountToInputText(shown, currency);
+}
+
+interface AddPayerRowProps {
+  id: string;
+  candidates: readonly MemberOption[];
+  onAdd: (memberId: string) => void;
+}
+
+/** The greyed "Add a person" dropdown after the payers. */
+function AddPayerRow({ id, candidates, onAdd }: AddPayerRowProps) {
+  const p = t.expenses.form.payers;
+  return (
+    <li className="payer-row">
+      <select
+        id={id}
+        className="input paid-by__add"
+        aria-label={p.addPayer}
+        value=""
+        onChange={(e) => onAdd(e.target.value)}
+      >
+        <option value="">{p.addPerson}</option>
+        {candidates.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
+    </li>
   );
 }
 

@@ -7,7 +7,6 @@ import { initialOf, type MemberOption } from '../../features/expenses/members';
 import {
   EDITOR_METHODS,
   evaluateSplit,
-  itemNameProblem,
   selectMethod,
   toggleIncluded,
   type SplitDraft,
@@ -16,7 +15,15 @@ import { Avatar, MoneyField } from './fields';
 import { MemberTools, filterMembers, needsMemberTools } from './MemberTools';
 import { ItemEditor } from './ItemEditor';
 import { SavePresetBox } from '../presets/SavePresetBox';
-import { itemNameMessage, splitProblem, splitProgress } from './messages';
+import {
+  BAR_LOOK,
+  barStateOf,
+  contextOf,
+  fieldErrorText,
+  fieldOf,
+  problemOf,
+  statusTextOf,
+} from './split-editor-text';
 import '../../styles/split.css';
 
 interface SplitEditorProps {
@@ -87,13 +94,7 @@ export function SplitEditor(props: SplitEditorProps) {
     [draft, isItem, total, refund, currency, props.groupMemberIds],
   );
 
-  const needAmount = !isItem && total === null;
-  const badName = isItem
-    ? draft.items.lines.map((l) => itemNameProblem(l.name)).find((p) => p !== null)
-    : undefined;
-  const problem = needAmount
-    ? s.needAmount
-    : (splitProblem(evaluation, currency) ?? (badName ? itemNameMessage(badName) : null));
+  const problem = problemOf(draft, evaluation, total, currency);
   const canApply = evaluation.valid && problem === null;
   const idle = isItem && !itemTouched && !canApply;
 
@@ -134,30 +135,9 @@ export function SplitEditor(props: SplitEditorProps) {
     );
   const noOne = () => setDraft({ ...draft, included: [] });
 
-  // With no item yet the receipt total is 0: show the amount of the expense instead.
-  const hasReceipt = isItem && evaluation.receiptTotal !== null && evaluation.receiptTotal > 0;
-  const context = hasReceipt
-    ? s.receiptContext(formatAmount(evaluation.receiptTotal ?? 0, currency))
-    : total === null
-      ? props.payerName
-      : s.context(formatAmount(total, currency), props.payerName);
-
-  const line = idle || isItem ? null : splitProgress(evaluation.balance, total, currency);
-  const gapKind = evaluation.balance.kind === 'short' || evaluation.balance.kind === 'over';
-  const statusText = idle
-    ? s.itemStart
-    : gapKind && line !== null
-      ? line
-      : (problem ??
-        line ??
-        (evaluation.method === 'equal'
-          ? s.balancedEqual(draft.included.length)
-          : evaluation.method === 'item' && evaluation.receiptTotal !== null
-            ? t.expenses.items.receiptBalanced
-            : evaluation.balance.unit === 'percent'
-              ? s.balancedPercent
-              : s.balancedWeight));
-  const balanced = problem === null && !idle;
+  const context = contextOf(evaluation, isItem, total, currency, props.payerName);
+  const statusText = statusTextOf(draft, evaluation, problem, idle, total, currency);
+  const bar = BAR_LOOK[barStateOf(idle, problem === null && !idle)];
 
   return (
     <section aria-labelledby="split-title" className="split-editor">
@@ -228,65 +208,17 @@ export function SplitEditor(props: SplitEditorProps) {
             ) : null}
             {shown.length === 0 ? <p className="member-empty field__hint">{s.noMatch}</p> : null}
             <ul className="split-rows" aria-label={s.membersList}>
-              {shown.map((m) => {
-                const included = draft.included.includes(m.id);
-                const share = evaluation.shares?.find((x) => x.member_id === m.id);
-                const fieldError = evaluation.fieldErrors[m.id];
-                const kind = draft.method;
-                const fieldText =
-                  fieldError === 'money'
-                    ? s.fieldInvalidMoney
-                    : fieldError === 'percent'
-                      ? s.fieldInvalidPercent
-                      : fieldError === 'weight'
-                        ? s.fieldInvalidWeight
-                        : null;
-                return (
-                  <li key={m.id} className="split-row">
-                    <label className="split-row__who">
-                      <input
-                        type="checkbox"
-                        className="split-row__check"
-                        checked={included}
-                        aria-label={s.include(m.name)}
-                        onChange={() => setDraft(toggleIncluded(draft, m.id, memberOrder))}
-                      />
-                      <Avatar letter={initialOf(m.name)} />
-                      <span className="split-row__name" title={m.name}>
-                        {m.name}
-                      </span>
-                    </label>
-                    {included && kind !== 'equal' && kind !== 'item' ? (
-                      <div className="split-row__input">
-                        <MoneyField
-                          label={
-                            kind === 'exact'
-                              ? s.exactLabel(m.name)
-                              : kind === 'percent'
-                                ? s.percentLabel(m.name)
-                                : s.weightLabel(m.name)
-                          }
-                          hideLabel
-                          unit={
-                            kind === 'exact' ? currency : kind === 'percent' ? s.unitPercent : ''
-                          }
-                          value={draft[kind][m.id] ?? ''}
-                          onChange={(value) => setText(kind, m.id, value)}
-                          error={fieldText}
-                        />
-                      </div>
-                    ) : null}
-                    <span
-                      className="split-row__share"
-                      aria-label={
-                        share ? s.shareOf(m.name, formatAmount(share.amount, currency)) : undefined
-                      }
-                    >
-                      {share && included ? formatAmount(share.amount, currency) : ''}
-                    </span>
-                  </li>
-                );
-              })}
+              {shown.map((m) => (
+                <SplitRow
+                  key={m.id}
+                  member={m}
+                  draft={draft}
+                  evaluation={evaluation}
+                  currency={currency}
+                  onToggle={() => setDraft(toggleIncluded(draft, m.id, memberOrder))}
+                  onText={(kind, value) => setText(kind, m.id, value)}
+                />
+              ))}
             </ul>
           </>
         )}
@@ -295,8 +227,7 @@ export function SplitEditor(props: SplitEditorProps) {
       <p className="field__hint">{s.rounding}</p>
 
       <div className="split-actions">
-        {props.onSavePreset !== undefined &&
-        (draft.method === 'percent' || draft.method === 'weight') ? (
+        {props.onSavePreset !== undefined && isPresetMethod(draft.method) ? (
           <SavePresetBox
             canSave={canApply}
             onSave={(name) => {
@@ -315,10 +246,10 @@ export function SplitEditor(props: SplitEditorProps) {
           id="split-status"
           role="status"
           aria-label={s.totalCheck}
-          className={`notice totals-bar ${idle ? 'notice--info totals-bar--idle' : balanced ? 'notice--success totals-bar--ok' : 'notice--error totals-bar--bad'}`}
+          className={`notice totals-bar ${bar.className}`}
         >
           <span className="totals-bar__icon" aria-hidden="true">
-            {idle ? 'i' : balanced ? '✓' : '!'}
+            {bar.icon}
           </span>
           <span>{statusText}</span>
         </div>
@@ -339,5 +270,62 @@ export function SplitEditor(props: SplitEditorProps) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** Percent and Weight splits can be saved as a preset (F07). */
+function isPresetMethod(method: SplitMethod): boolean {
+  return method === 'percent' || method === 'weight';
+}
+
+interface SplitRowProps {
+  member: MemberOption;
+  draft: SplitDraft;
+  evaluation: ReturnType<typeof evaluateSplit>;
+  currency: string;
+  onToggle: () => void;
+  onText: (kind: 'exact' | 'percent' | 'weight', value: string) => void;
+}
+
+/** One member: in or out of the split, their value for the method, and their share. */
+function SplitRow({ member: m, draft, evaluation, currency, onToggle, onText }: SplitRowProps) {
+  const s = t.expenses.split;
+  const included = draft.included.includes(m.id);
+  const share = evaluation.shares?.find((x) => x.member_id === m.id);
+  const kind = draft.method;
+  const amount = share === undefined ? null : formatAmount(share.amount, currency);
+  return (
+    <li className="split-row">
+      <label className="split-row__who">
+        <input
+          type="checkbox"
+          className="split-row__check"
+          checked={included}
+          aria-label={s.include(m.name)}
+          onChange={onToggle}
+        />
+        <Avatar letter={initialOf(m.name)} />
+        <span className="split-row__name" title={m.name}>
+          {m.name}
+        </span>
+      </label>
+      {included && kind !== 'equal' && kind !== 'item' ? (
+        <div className="split-row__input">
+          <MoneyField
+            {...fieldOf(kind, m.name, currency)}
+            hideLabel
+            value={draft[kind][m.id] ?? ''}
+            onChange={(value) => onText(kind, value)}
+            error={fieldErrorText(evaluation.fieldErrors[m.id])}
+          />
+        </div>
+      ) : null}
+      <span
+        className="split-row__share"
+        aria-label={amount === null ? undefined : s.shareOf(m.name, amount)}
+      >
+        {amount !== null && included ? amount : ''}
+      </span>
+    </li>
   );
 }

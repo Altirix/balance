@@ -7,6 +7,7 @@ import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
+import { HintedField } from '../../components/HintedField';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
 const MAX_DATE = `${MAX_YEAR}-12-31`;
@@ -99,30 +100,25 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
           onSubmit={submitResume}
           noValidate
         >
-          <div className="field">
-            <label className="field__label" htmlFor={`resume-${bill.id}`}>
-              {r.resume.date}
-            </label>
-            <input
-              id={`resume-${bill.id}`}
-              className="input"
-              type="date"
-              min={MIN_DATE}
-              max={MAX_DATE}
-              value={resumeDate}
-              onChange={(e) => setResumeDate(e.target.value)}
-              aria-invalid={dateError ? true : undefined}
-              aria-describedby={`resume-${bill.id}-hint${dateError ? ` resume-${bill.id}-error` : ''}`}
-            />
-            <p id={`resume-${bill.id}-hint`} className="field__hint">
-              {r.resume.hint}
-            </p>
-            {dateError ? (
-              <p id={`resume-${bill.id}-error`} className="field__error">
-                {r.resume.errorDate}
-              </p>
-            ) : null}
-          </div>
+          <HintedField
+            id={`resume-${bill.id}`}
+            label={r.resume.date}
+            hint={r.resume.hint}
+            error={dateError ? r.resume.errorDate : null}
+          >
+            {(aria) => (
+              <input
+                id={`resume-${bill.id}`}
+                className="input"
+                type="date"
+                min={MIN_DATE}
+                max={MAX_DATE}
+                value={resumeDate}
+                onChange={(e) => setResumeDate(e.target.value)}
+                {...aria}
+              />
+            )}
+          </HintedField>
           <div className="button-row">
             <button type="submit" className="button">
               {r.resume.confirm}

@@ -1,6 +1,7 @@
 import { RosterError } from '@balance/core';
-import { MAX_MEMBER_PERIODS } from '@balance/schema';
-import type { MemberStatus } from '../../features/roster';
+import { MAX_MEMBER_NAME_LENGTH, MAX_MEMBER_PERIODS, normalizeLabel } from '@balance/schema';
+import { lookAlikeMember, type MemberStatus } from '../../features/roster';
+import { nameProblem } from '../../group/name-check';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 
@@ -26,4 +27,24 @@ export function statusText(status: MemberStatus, today: string): string {
     case 'left':
       return s.left(formatShortDate(status.lastDay, today));
   }
+}
+
+export interface MemberNameCheck {
+  /** Why the name cannot be saved, or null when it can. */
+  error: string | null;
+  /** A member with a name that looks the same, to warn about, or null. */
+  lookAlike: string | null;
+}
+
+/** Checks a member name against the names of the other members of the group. */
+export function checkMemberName(name: string, others: readonly string[]): MemberNameCheck {
+  const a = t.members.add;
+  const problem = nameProblem(name, MAX_MEMBER_NAME_LENGTH);
+  if (problem === 'chars') return { error: a.errorChars, lookAlike: null };
+  if (problem !== null) return { error: a.errorName(MAX_MEMBER_NAME_LENGTH), lookAlike: null };
+  const wanted = normalizeLabel(name).toLocaleLowerCase();
+  if (others.some((x) => x.toLocaleLowerCase() === wanted)) {
+    return { error: a.errorDuplicate, lookAlike: null };
+  }
+  return { error: null, lookAlike: lookAlikeMember(name, others) };
 }

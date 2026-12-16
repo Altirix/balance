@@ -44,6 +44,30 @@ type Phase =
   | { name: 'run'; view: RunView; job: ImportJob | null }
   | { name: 'done'; job: ImportJob };
 
+/** A run stopped before the end: refused, stalled or out of room. */
+function stoppedView(result: RunResult, outcome: 'stalled' | 'refused'): RunView {
+  return {
+    kind: 'stopped',
+    outcome,
+    sent: result.sent,
+    total: result.total,
+    refused: result.refused,
+    code: result.code,
+    noRoom: result.noRoom,
+  };
+}
+
+/** A run that failed before the server answered. */
+const STALLED: RunView = {
+  kind: 'stopped',
+  outcome: 'stalled',
+  sent: 0,
+  total: 0,
+  refused: 0,
+  code: null,
+  noRoom: null,
+};
+
 /**
  * Splitwise import wizard (F13, docs/05 flow k): choose file, match members, rates (only
  * when the file has other currencies), preview, import, done. It works inside the current group.
@@ -99,23 +123,11 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
   const existing = useMemo(() => existingMembersOf(ctx.state), [ctx.state]);
 
   function show(result: RunResult) {
-    if (result.outcome === 'done') {
-      setPhase({ name: 'done', job: result.job });
-    } else {
-      setPhase({
-        name: 'run',
-        job: result.job,
-        view: {
-          kind: 'stopped',
-          outcome: result.outcome,
-          sent: result.sent,
-          total: result.total,
-          refused: result.refused,
-          code: result.code,
-          noRoom: result.noRoom,
-        },
-      });
-    }
+    setPhase(
+      result.outcome === 'done'
+        ? { name: 'done', job: result.job }
+        : { name: 'run', job: result.job, view: stoppedView(result, result.outcome) },
+    );
   }
 
   function progress(resumed: boolean) {
@@ -139,32 +151,27 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
       setPhase((current) => ({
         name: 'run',
         job: current.name === 'run' ? current.job : null,
-        view: {
-          kind: 'stopped',
-          outcome: 'stalled',
-          sent: 0,
-          total: 0,
-          refused: 0,
-          code: null,
-          noRoom: null,
-        },
+        view: STALLED,
       }));
     } finally {
       running.current = false;
     }
   }
 
+  function resume(job: ImportJob) {
+    setPhase({
+      name: 'run',
+      job,
+      view: { kind: 'running', sent: 0, total: job.eventIds.length + 1, resumed: true },
+    });
+    void run((onProgress) => continueImport(job, onProgress), true);
+  }
+
   // An import that was started and not finished goes on when the wizard opens (resume).
   useEffect(() => {
     let live = true;
     void loadJob(ctx.groupId, getDb()).then((job) => {
-      if (!live || job === null) return;
-      setPhase({
-        name: 'run',
-        job,
-        view: { kind: 'running', sent: 0, total: job.eventIds.length + 1, resumed: true },
-      });
-      void run((onProgress) => continueImport(job, onProgress), true);
+      if (live && job !== null) resume(job);
     });
     return () => {
       live = false;
@@ -228,10 +235,6 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
   }
 
   const tooLarge = useMemo(() => plan !== null && plan.ready && planTooLarge(plan), [plan]);
-  const nav = stepNumber(wizard);
-  const canNext =
-    (wizard.step === 'members' && canLeaveMembers(wizard, existing)) ||
-    (wizard.step === 'rates' && canLeaveRates(wizard, ctx.currency));
 
   return (
     <section aria-labelledby="screen-title" className="import stack">
@@ -248,101 +251,27 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
       ) : null}
 
       {phase.name === 'wizard' ? (
-        <>
-          <p className="import__progress-text">{s.steps.progress(nav.n, nav.total)}</p>
-          {wizard.step === 'file' ? <p>{s.intro}</p> : null}
-          {wizard.step !== 'file' && wizard.loaded !== null ? (
-            <p role="status" className="field__hint">
-              {s.file.detected(
-                wizard.loaded.source === 'settleup'
-                  ? s.file.sourceSettleUp
-                  : s.file.sourceSplitwise,
-              )}
-            </p>
-          ) : null}
-          {wizard.step === 'file' ? <FileStep runner={runner} onLoaded={onLoaded} /> : null}
-          {wizard.step === 'members' && wizard.loaded !== null ? (
-            <MembersStep
-              file={wizard.loaded.file}
-              mapping={wizard.mapping}
-              existing={existing}
-              onChange={(index, mapping) => dispatch({ type: 'map', index, mapping })}
-            />
-          ) : null}
-          {wizard.step === 'rates' && wizard.loaded !== null ? (
-            <RatesStep
-              file={wizard.loaded.file}
-              source={wizard.loaded.source}
-              baseCurrency={ctx.currency}
-              needed={wizard.needed}
-              foreign={wizard.foreign}
-              useFileRates={wizard.useFileRates}
-              onUseFileRates={onUseFileRates}
-              rates={wizard.rates}
-              onChange={(code, text) => dispatch({ type: 'rate', code, text })}
-            />
-          ) : null}
-          {wizard.step === 'preview' && wizard.loaded !== null ? (
-            <PreviewStep
-              runner={runner}
-              file={wizard.loaded.file}
-              input={planInput}
-              baseCurrency={ctx.currency}
-              plan={plan}
-              onPlan={setPlan}
-              tooLarge={tooLarge}
-            />
-          ) : null}
-
-          <div className="button-row">
-            {wizard.step === 'preview' ? (
-              <button
-                type="button"
-                className="button"
-                disabled={plan === null || !plan.ready || tooLarge}
-                onClick={begin}
-              >
-                {s.preview.import}
-              </button>
-            ) : wizard.step === 'file' ? null : (
-              <button
-                type="button"
-                className="button"
-                disabled={!canNext}
-                onClick={() => dispatch({ type: 'next' })}
-              >
-                {s.controls.next}
-              </button>
-            )}
-            {wizard.step === 'file' ? null : (
-              <button
-                type="button"
-                className="button button--secondary"
-                onClick={() => {
-                  setPlan(null);
-                  dispatch({ type: wizard.step === 'members' ? 'reset' : 'back' });
-                }}
-              >
-                {wizard.step === 'members' ? s.file.another : s.controls.back}
-              </button>
-            )}
-          </div>
-          {wizard.step === 'preview' ? <p className="field__hint">{s.preview.importHint}</p> : null}
-        </>
+        <WizardSteps
+          wizard={wizard}
+          dispatch={dispatch}
+          runner={runner}
+          existing={existing}
+          baseCurrency={ctx.currency}
+          planInput={planInput}
+          plan={plan}
+          onPlan={setPlan}
+          tooLarge={tooLarge}
+          onLoaded={onLoaded}
+          onUseFileRates={onUseFileRates}
+          onBegin={begin}
+        />
       ) : null}
 
       {phase.name === 'run' ? (
         <RunStep
           view={phase.view}
           onRetry={() => {
-            const job = phase.job;
-            if (job === null) return;
-            setPhase({
-              name: 'run',
-              job,
-              view: { kind: 'running', sent: 0, total: job.eventIds.length + 1, resumed: true },
-            });
-            void run((onProgress) => continueImport(job, onProgress), true);
+            if (phase.job !== null) resume(phase.job);
           }}
           onDiscard={() => void discard(phase.job)}
         />
@@ -356,5 +285,141 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
         />
       ) : null}
     </section>
+  );
+}
+
+type Wizard = Parameters<typeof reducer>[0];
+type Existing = ReturnType<typeof existingMembersOf>;
+
+interface WizardStepsProps {
+  wizard: Wizard;
+  dispatch: (action: Parameters<typeof reducer>[1]) => void;
+  runner: ReturnType<typeof createImportRunner>;
+  existing: Existing;
+  baseCurrency: string;
+  planInput: ReturnType<typeof planInputFor> | null;
+  plan: ImportPlan | null;
+  onPlan: (plan: ImportPlan | null) => void;
+  tooLarge: boolean;
+  onLoaded: (loaded: LoadedFile) => void;
+  onUseFileRates: (use: boolean) => void;
+  onBegin: () => void;
+}
+
+/** The steps before the run: file, members, rates and preview, with their buttons. */
+function WizardSteps(props: WizardStepsProps) {
+  const { wizard } = props;
+  const nav = stepNumber(wizard);
+  const loaded = wizard.loaded;
+  return (
+    <>
+      <p className="import__progress-text">{s.steps.progress(nav.n, nav.total)}</p>
+      {wizard.step === 'file' ? <p>{s.intro}</p> : null}
+      {wizard.step !== 'file' && loaded !== null ? (
+        <p role="status" className="field__hint">
+          {s.file.detected(
+            loaded.source === 'settleup' ? s.file.sourceSettleUp : s.file.sourceSplitwise,
+          )}
+        </p>
+      ) : null}
+      {wizard.step === 'file' ? <FileStep runner={props.runner} onLoaded={props.onLoaded} /> : null}
+      {loaded !== null ? <LoadedStep {...props} loaded={loaded} /> : null}
+      <WizardButtons {...props} />
+      {wizard.step === 'preview' ? <p className="field__hint">{s.preview.importHint}</p> : null}
+    </>
+  );
+}
+
+/** The members, rates or preview step of a loaded file. */
+function LoadedStep(props: WizardStepsProps & { loaded: LoadedFile }) {
+  const { wizard, dispatch, loaded, baseCurrency } = props;
+  switch (wizard.step) {
+    case 'members':
+      return (
+        <MembersStep
+          file={loaded.file}
+          mapping={wizard.mapping}
+          existing={props.existing}
+          onChange={(index, mapping) => dispatch({ type: 'map', index, mapping })}
+        />
+      );
+    case 'rates':
+      return (
+        <RatesStep
+          file={loaded.file}
+          source={loaded.source}
+          baseCurrency={baseCurrency}
+          needed={wizard.needed}
+          foreign={wizard.foreign}
+          useFileRates={wizard.useFileRates}
+          onUseFileRates={props.onUseFileRates}
+          rates={wizard.rates}
+          onChange={(code, text) => dispatch({ type: 'rate', code, text })}
+        />
+      );
+    case 'preview':
+      return (
+        <PreviewStep
+          runner={props.runner}
+          file={loaded.file}
+          input={props.planInput}
+          baseCurrency={baseCurrency}
+          plan={props.plan}
+          onPlan={props.onPlan}
+          tooLarge={props.tooLarge}
+        />
+      );
+    default:
+      return null;
+  }
+}
+
+/** Import (on the preview), else Next, and Back (or "Another file" on the members step). */
+function WizardButtons({
+  wizard,
+  dispatch,
+  existing,
+  baseCurrency,
+  plan,
+  onPlan,
+  tooLarge,
+  onBegin,
+}: WizardStepsProps) {
+  if (wizard.step === 'file') return <div className="button-row" />;
+  const canNext =
+    (wizard.step === 'members' && canLeaveMembers(wizard, existing)) ||
+    (wizard.step === 'rates' && canLeaveRates(wizard, baseCurrency));
+  return (
+    <div className="button-row">
+      {wizard.step === 'preview' ? (
+        <button
+          type="button"
+          className="button"
+          disabled={plan === null || !plan.ready || tooLarge}
+          onClick={onBegin}
+        >
+          {s.preview.import}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="button"
+          disabled={!canNext}
+          onClick={() => dispatch({ type: 'next' })}
+        >
+          {s.controls.next}
+        </button>
+      )}
+      <button
+        type="button"
+        className="button button--secondary"
+        onClick={() => {
+          onPlan(null);
+          dispatch({ type: wizard.step === 'members' ? 'reset' : 'back' });
+        }}
+      >
+        {wizard.step === 'members' ? s.file.another : s.controls.back}
+      </button>
+    </div>
   );
 }

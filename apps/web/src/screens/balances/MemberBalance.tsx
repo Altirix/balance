@@ -59,6 +59,14 @@ export function MemberBalance() {
   );
 }
 
+/** Where the member stands, in words: "You are owed", "Sam owes", "Settled up", ... */
+function stateText(member: MemberView): string {
+  const m = t.member;
+  if (member.direction === 'owed') return member.isMe ? m.youAreOwed : m.isOwed;
+  if (member.direction === 'owes') return member.isMe ? m.youOwe : m.owes;
+  return member.isMe ? m.youAreSettled : m.settled;
+}
+
 interface MemberBodyProps {
   member: MemberView;
   currency: string;
@@ -70,18 +78,7 @@ interface MemberBodyProps {
 function MemberBody({ member, currency, today, canPay, nameOf }: MemberBodyProps) {
   const m = t.member;
   const location = useLocation();
-  const state =
-    member.direction === 'owed'
-      ? member.isMe
-        ? m.youAreOwed
-        : m.isOwed
-      : member.direction === 'owes'
-        ? member.isMe
-          ? m.youOwe
-          : m.owes
-        : member.isMe
-          ? m.youAreSettled
-          : m.settled;
+  const state = stateText(member);
   const pay = member.myTransfer;
   return (
     <section aria-labelledby="screen-title" className="balances member-balance">
@@ -120,43 +117,56 @@ function MemberBody({ member, currency, today, canPay, nameOf }: MemberBodyProps
         )}
       </section>
 
-      {member.isMe ? null : (
-        <section aria-labelledby="member-shared" className="balances__section">
-          <h2 id="member-shared" className="eyebrow">
-            {m.sharedTitle(member.name, member.shared.length)}
-          </h2>
-          {member.shared.length === 0 ? (
-            <p className="field__hint">{m.noShared(member.name)}</p>
-          ) : (
-            <ul className="shared-list">
-              {member.shared.map((x) => (
-                <li key={x.id}>
-                  <Link
-                    className="shared-row"
-                    to={`/expenses/${x.id}`}
-                    state={originState(location)}
-                    data-direction={x.between > 0 ? 'owed' : 'owes'}
-                  >
-                    <span className="shared-row__main">
-                      <span className="shared-row__title">{x.title}</span>
-                      <span className="shared-row__meta">
-                        {m.paidLine(
-                          x.payerIsMe ? m.you : x.payerName,
-                          formatAmount(x.amount, x.currency),
-                          formatShortDate(x.date, today),
-                        )}
-                      </span>
-                    </span>
-                    <span className="shared-row__amount">{formatSigned(x.between, currency)}</span>
-                    <ChevronRightIcon className="icon row-chevron" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="field__hint">{m.note}</p>
-        </section>
+      {member.isMe ? null : <SharedSection member={member} currency={currency} today={today} />}
+    </section>
+  );
+}
+
+interface SharedSectionProps {
+  member: MemberView;
+  currency: string;
+  today: string;
+}
+
+/** The expenses you share with another member, each with what it moves between you. */
+function SharedSection({ member, currency, today }: SharedSectionProps) {
+  const m = t.member;
+  const location = useLocation();
+  return (
+    <section aria-labelledby="member-shared" className="balances__section">
+      <h2 id="member-shared" className="eyebrow">
+        {m.sharedTitle(member.name, member.shared.length)}
+      </h2>
+      {member.shared.length === 0 ? (
+        <p className="field__hint">{m.noShared(member.name)}</p>
+      ) : (
+        <ul className="shared-list">
+          {member.shared.map((x) => (
+            <li key={x.id}>
+              <Link
+                className="shared-row"
+                to={`/expenses/${x.id}`}
+                state={originState(location)}
+                data-direction={x.between > 0 ? 'owed' : 'owes'}
+              >
+                <span className="shared-row__main">
+                  <span className="shared-row__title">{x.title}</span>
+                  <span className="shared-row__meta">
+                    {m.paidLine(
+                      x.payerIsMe ? m.you : x.payerName,
+                      formatAmount(x.amount, x.currency),
+                      formatShortDate(x.date, today),
+                    )}
+                  </span>
+                </span>
+                <span className="shared-row__amount">{formatSigned(x.between, currency)}</span>
+                <ChevronRightIcon className="icon row-chevron" />
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
+      <p className="field__hint">{m.note}</p>
     </section>
   );
 }

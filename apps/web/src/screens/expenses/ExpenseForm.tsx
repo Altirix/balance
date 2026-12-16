@@ -2,15 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { navigateUp, originState } from '../../features/navigation/up';
 import { refundStatus, type ExpenseRecord } from '@balance/core';
-import {
-  IsoDate,
-  MAX_PRESET_NAME_LENGTH,
-  MAX_TITLE_LENGTH,
-  MAX_YEAR,
-  MIN_YEAR,
-  newId,
-  type PresetSplit,
-} from '@balance/schema';
+import { IsoDate, newId, type PresetSplit } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
@@ -22,8 +14,8 @@ import {
 } from '../../features/categories/suggest';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { loadLastCurrency, saveLastCurrency } from '../../features/currency/last';
-import { baseTotalOf } from '../../features/currency/rate-text';
-import { useDraftRate, type KeptRate } from '../../features/currency/use-rate';
+import { rateBlocks } from '../../features/currency/rate-text';
+import { useDraftRate } from '../../features/currency/use-rate';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { addExpense, updateExpense } from '../../features/expenses/actions';
@@ -37,8 +29,6 @@ import {
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
   defaultParticipantIds,
-  inactiveOnDate,
-  initialOf,
   membersForSplit,
   memberName,
   selectableMembers,
@@ -46,9 +36,20 @@ import {
 import type { PaidBy } from '../../features/expenses/payers-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { namesByAmount } from '../../features/expenses/view';
-import { Avatar, MoneyField, Notice } from './fields';
+import { MoneyField, Notice } from './fields';
 import { RateSection } from './RateSection';
-import { amountMessage, payersProblem, splitProblem, titleMessage } from './messages';
+import {
+  FIELD_IDS,
+  expenseErrors,
+  firstProblemId,
+  inactiveNamesOf,
+  keptRateOf,
+  payerOptionsOf,
+  presetNameMessage,
+  savedManualRate,
+  splitNote,
+} from './expense-form-model';
+import { DateField, SaveFooter, SplitCard, TitleField } from './ExpenseFormParts';
 import { PaidByField } from './PaidByField';
 import { SplitEditor } from './SplitEditor';
 import { NotFound } from './NotFound';
@@ -97,20 +98,6 @@ interface ExpenseFormProps {
   /** The saved expense when editing. */
   expense?: ExpenseRecord;
 }
-
-/** First and last date the date field accepts (same range as the schema). */
-const MIN_DATE = `${MIN_YEAR}-01-01`;
-const MAX_DATE = `${MAX_YEAR}-12-31`;
-
-const FIELD_IDS = {
-  amount: 'expense-amount',
-  title: 'expense-title',
-  date: 'expense-date',
-  payer: 'expense-payer',
-  split: 'expense-split-edit',
-  currency: 'expense-currency',
-  rate: 'expense-rate',
-} as const;
 
 /**
  * What was typed in Add expense when the member opened Scan receipt. Back from Scan pops to the
@@ -178,23 +165,14 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   );
   const foreign = currency !== baseCurrency;
   // The own rate: kept as text. A saved manual rate opens in the field.
-  const [manual, setManual] = useState(() =>
-    parked !== null
-      ? parked.manual
-      : expense?.data.rate_source === 'manual' && expense.data.currency !== baseCurrency
-        ? expense.data.rate
-        : '',
+  const [manual, setManual] = useState(
+    () => parked?.manual ?? savedManualRate(expense, baseCurrency),
   );
   const [manualOpen, setManualOpen] = useState(false);
   const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
   const payers = useMemo(() => selectableMembers(state), [state]);
   // The list of payers also shows a payer who is no longer selectable, so no line is lost.
-  const payerOptions = useMemo(() => {
-    const extra = [
-      ...new Set([...Object.keys(draft.payers.amounts), ...draft.payers.included, draft.payerId]),
-    ].filter((id) => id !== '' && !payers.some((m) => m.id === id));
-    return [...payers, ...extra.map((id) => ({ id, name: memberName(state, id) }))];
-  }, [payers, draft.payers.amounts, draft.payers.included, draft.payerId, state]);
+  const payerOptions = useMemo(() => payerOptionsOf(payers, draft, state), [payers, draft, state]);
   const evaluation = useMemo(
     () => evaluateExpense(draft, { currency, groupMemberIds }),
     [draft, currency, groupMemberIds],
@@ -203,29 +181,10 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   // What linked refunds gave back (D39): an edit must still cover it (I29).
   const refundedSoFar = expense ? (refundStatus(state, expense.id)?.refunded ?? 0) : 0;
   // A saved rate stays while the date and the currency stay the same.
-  const kept = useMemo<KeptRate | undefined>(
-    () =>
-      expense === undefined || expense.data.currency === baseCurrency
-        ? undefined
-        : {
-            currency: expense.data.currency,
-            date: expense.data.expense_date,
-            rate: {
-              status: 'ready',
-              rate: expense.data.rate,
-              source: expense.data.rate_source,
-              rateDate: expense.data.rate_date ?? null,
-            },
-          },
-    [expense, baseCurrency],
-  );
+  const kept = useMemo(() => keptRateOf(expense, baseCurrency), [expense, baseCurrency]);
   const rate = useDraftRate({ date: draft.date, currency, baseCurrency, manual, kept });
   const rateReady = rate.status === 'ready' ? rate : null;
-  const convertible =
-    rateReady === null || evaluation.total === null
-      ? true
-      : baseTotalOf(evaluation.total, rateReady.rate, currency, baseCurrency).ok;
-  const rateBlocked = foreign && (rateReady === null || !convertible);
+  const rateBlocked = rateBlocks(currency, baseCurrency, rateReady, evaluation.total);
 
   const categoryHistory = useCategoryHistory(state);
   const presets = useMemo(() => livePresets(state), [state]);
@@ -247,24 +206,14 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 
   // Members named by the expense who are not active on its date: allowed, with a soft warning.
   const sharesNow = evaluation.split.shares;
-  const inactiveNames = useMemo(() => {
-    const payerIds = draft.payers.several ? draft.payers.included : [draft.payerId];
-    const shareIds =
-      sharesNow?.filter((x) => x.amount !== 0).map((x) => x.member_id) ?? draft.split.included;
-    return inactiveOnDate(state, draft.date, [...payerIds, ...shareIds]).map((id) =>
-      memberName(state, id),
-    );
-  }, [state, draft.date, draft.payers, draft.payerId, draft.split.included, sharesNow]);
+  const inactiveNames = useMemo(
+    () => inactiveNamesOf(state, draft, sharesNow),
+    [state, draft, sharesNow],
+  );
 
   const savePreset = async (name: string, split: PresetSplit): Promise<string | null> => {
     const problem = presetNameProblem(name, state, null);
-    if (problem !== null) {
-      return problem === 'duplicate'
-        ? t.presets.form.errorDuplicate
-        : problem === 'chars'
-          ? t.presets.form.errorChars
-          : t.presets.form.errorName(MAX_PRESET_NAME_LENGTH);
-    }
+    if (problem !== null) return presetNameMessage(problem);
     try {
       await createPreset({ groupId: ctx.groupId, memberId: ctx.memberId }, { name, split });
       return null;
@@ -350,25 +299,8 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     setView('form');
   };
 
-  const amountError =
-    evaluation.amountError &&
-    (attempted || draft.amount.trim() !== '') &&
-    (attempted || evaluation.amountError.error !== 'empty')
-      ? amountMessage(evaluation.amountError.error, evaluation.amountError.digits, currency)
-      : null;
-  const titleError =
-    attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null;
-  const dateError = attempted && evaluation.dateError ? f.errors.date : null;
-  const payerError = attempted && evaluation.payerError ? f.errors.payer : null;
+  const errors = expenseErrors(draft, evaluation, attempted, currency);
   const payersEvaluation = evaluation.payers;
-  const payersReason =
-    payersEvaluation !== null && evaluation.total !== null && !payersEvaluation.valid
-      ? payersProblem(payersEvaluation, currency, true)
-      : null;
-  const splitError =
-    evaluation.total !== null || draft.split.method === 'item'
-      ? splitProblem(evaluation.split, currency)
-      : null;
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -379,15 +311,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       return;
     }
     if (!evaluation.valid) {
-      const first = evaluation.amountError
-        ? FIELD_IDS.amount
-        : evaluation.titleError
-          ? FIELD_IDS.title
-          : evaluation.dateError
-            ? FIELD_IDS.date
-            : evaluation.payerError
-              ? FIELD_IDS.payer
-              : FIELD_IDS.split;
+      const first = firstProblemId(evaluation);
       document.getElementById(first)?.focus();
       return;
     }
@@ -402,20 +326,9 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         },
         expense?.data,
       );
-      const who = { groupId: ctx.groupId, memberId: ctx.memberId };
-      if (expense) {
-        await updateExpense(who, expense.id, baseVersion.current, payload);
-        saveLastCurrency(ctx.groupId, currency);
-        navigateUp(navigate, `/expenses/${expense.id}`);
-      } else {
-        await addExpense(who, payload, getDb(), photoOwnerId);
-        parkedAdd = null;
-        // The expense is queued: its photos may upload now. The expense never waits for them.
-        await releaseDrafts(getDb(), photoOwnerId);
-        kickUploads(ctx.groupId);
-        saveLastCurrency(ctx.groupId, currency);
-        navigateUp(navigate, '/expenses');
-      }
+      const to = await storeExpense(ctx, expense, baseVersion.current, payload, photoOwnerId);
+      saveLastCurrency(ctx.groupId, currency);
+      navigateUp(navigate, to);
     } catch {
       setFailed(true);
       setBusy(false);
@@ -446,32 +359,6 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   }
 
   const shares = evaluation.split.shares;
-  const methodLabel = t.expenses.methods[draft.split.method];
-
-  const dateField = (
-    <div className="field">
-      <label className="field__label" htmlFor={FIELD_IDS.date}>
-        {f.date}
-      </label>
-      <input
-        id={FIELD_IDS.date}
-        className="input"
-        type="date"
-        min={MIN_DATE}
-        max={MAX_DATE}
-        value={draft.date}
-        onChange={(e) => changeDate(e.target.value)}
-        aria-invalid={dateError ? true : undefined}
-        aria-describedby={dateError ? `${FIELD_IDS.date}-error` : undefined}
-      />
-      {dateError ? (
-        <p id={`${FIELD_IDS.date}-error`} className="field__error">
-          {dateError}
-        </p>
-      ) : null}
-    </div>
-  );
-
   return (
     <section aria-labelledby="screen-title">
       <PageHeader
@@ -480,29 +367,19 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         backTo={expense ? `/expenses/${expense.id}` : '/expenses'}
         action={
           expense ? undefined : (
-            <>
-              <Link
-                className="button button--secondary page-header__button"
-                to={SCAN_ROUTE}
-                state={originState(location)}
-                aria-describedby="scan-entry-hint"
-                onClick={() => {
-                  parkedAdd = {
-                    key: location.key,
-                    groupId: ctx.groupId,
-                    draft,
-                    currency,
-                    manual,
-                    photoOwnerId,
-                  };
-                }}
-              >
-                {t.scan.entry.button}
-              </Link>
-              <span id="scan-entry-hint" className="sr-only">
-                {t.scan.entry.hint}
-              </span>
-            </>
+            <ScanEntry
+              location={location}
+              onPark={() => {
+                parkedAdd = {
+                  key: location.key,
+                  groupId: ctx.groupId,
+                  draft,
+                  currency,
+                  manual,
+                  photoOwnerId,
+                };
+              }}
+            />
           )
         }
       />
@@ -519,7 +396,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
               hintWhen="focus"
               value={draft.amount}
               onChange={(amount) => patch({ amount })}
-              error={amountError}
+              error={errors.amount}
             />
           </div>
           <div className="amount-row__currency">
@@ -546,29 +423,13 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           attempted={attempted}
         />
 
-        <div className="field">
-          <label className="field__label" htmlFor={FIELD_IDS.title}>
-            {f.description}
-          </label>
-          <input
-            id={FIELD_IDS.title}
-            className="input"
-            value={draft.title}
-            maxLength={MAX_TITLE_LENGTH}
-            autoComplete="off"
-            onChange={(e) => patch({ title: e.target.value })}
-            aria-invalid={titleError ? true : undefined}
-            placeholder={f.descriptionHint}
-            aria-describedby={titleError ? `${FIELD_IDS.title}-error` : undefined}
-          />
-          {titleError ? (
-            <p id={`${FIELD_IDS.title}-error`} className="field__error">
-              {titleError}
-            </p>
-          ) : null}
-        </div>
+        <TitleField
+          value={draft.title}
+          error={errors.title}
+          onChange={(title) => patch({ title })}
+        />
 
-        {dateField}
+        <DateField value={draft.date} error={errors.date} onChange={changeDate} />
 
         <PaidByField
           value={{ payerId: draft.payerId, payers: draft.payers }}
@@ -579,7 +440,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           members={payerOptions}
           addable={payers}
           pickerId={FIELD_IDS.payer}
-          error={payerError}
+          error={errors.payer}
           onChange={(next: PaidBy) => patch({ payerId: next.payerId, payers: next.payers })}
         />
 
@@ -615,55 +476,16 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           />
         ) : null}
 
-        <section className="card" aria-labelledby="split-card-title">
-          <div className="card__head">
-            <h2 id="split-card-title" className="card__title">
-              {f.splitSummary(methodLabel)}
-            </h2>
-            <button
-              id={FIELD_IDS.split}
-              type="button"
-              className="button button--secondary"
-              aria-label={f.splitEditLabel}
-              aria-describedby={splitError ? 'split-card-error' : undefined}
-              onClick={() => setView('split')}
-            >
-              {f.splitEdit}
-            </button>
-          </div>
-          <p className="field__hint">
-            {draft.splitTouched && !(livePreset !== undefined && !draft.presetEdited)
-              ? f.splitCustomNote
-              : livePreset !== undefined && !draft.presetEdited
-                ? t.presets.picker.appliedNote(
-                    livePreset.data.name,
-                    formatShortDate(draft.date, today),
-                  )
-                : f.splitDefaultNote(formatShortDate(draft.date, today))}
-          </p>
-          {shares !== null ? (
-            <ul className="card__rows" aria-label={f.sharesLabel}>
-              {shares
-                .filter((s) => s.amount !== 0)
-                .map((s) => (
-                  <li key={s.member_id} className="card__row">
-                    <span className="card__who">
-                      <Avatar letter={initialOf(memberName(state, s.member_id))} />
-                      {memberName(state, s.member_id)}
-                    </span>
-                    <span>{formatAmount(s.amount, currency)}</span>
-                  </li>
-                ))}
-            </ul>
-          ) : evaluation.total === null && draft.split.method !== 'item' ? (
-            <p className="field__hint">{t.expenses.split.amountNote}</p>
-          ) : null}
-          {splitError ? (
-            <p id="split-card-error" className="field__error">
-              {splitError}
-            </p>
-          ) : null}
-        </section>
+        <SplitCard
+          state={state}
+          method={draft.split.method}
+          shares={shares}
+          needsAmount={evaluation.total === null && draft.split.method !== 'item'}
+          currency={currency}
+          note={splitNote(draft, livePreset, today)}
+          error={errors.split}
+          onEdit={() => setView('split')}
+        />
 
         <PhotoSection
           groupId={ctx.groupId}
@@ -684,58 +506,65 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           </Notice>
         ) : null}
 
-        {attempted && !evaluation.valid ? (
-          <Notice tone="error" role="alert">
-            {f.fixErrors}
-          </Notice>
-        ) : null}
-        {failed ? (
-          <Notice tone="error" role="alert">
-            {f.saveFailed}
-          </Notice>
-        ) : null}
-
-        {attempted && rateBlocked && evaluation.valid ? (
-          <p role="alert" className="field__error">
-            {t.currency.rate.saveBlocked}
-          </p>
-        ) : null}
-        {payersReason ? (
-          <p id="save-blocked" className="field__error">
-            {f.payers.saveBlocked(payersReason)}
-          </p>
-        ) : null}
-        <div className="form-actions">
-          <p className="form-actions__summary">
-            {footerSummary(evaluation.total, shares, currency)}
-          </p>
-          <button
-            type="submit"
-            className="button button--block"
-            disabled={busy || payersReason !== null}
-            aria-describedby={payersReason ? 'save-blocked' : undefined}
-          >
-            {busy ? f.saving : f.save}
-          </button>
-        </div>
+        <SaveFooter
+          attempted={attempted}
+          valid={evaluation.valid}
+          failed={failed}
+          rateBlocked={rateBlocked}
+          busy={busy}
+          errors={errors}
+          total={evaluation.total}
+          shares={shares}
+          currency={currency}
+        />
       </form>
     </section>
   );
 }
 
-/** The line above Save: the total, how many people share it, and each share when all are equal. */
-function footerSummary(
-  total: number | null,
-  shares: readonly { amount: number }[] | null,
-  currency: string,
-): string {
-  const s = t.sheets.expense;
-  if (total === null || shares === null) return s.noAmount;
-  const parts = shares.filter((x) => x.amount !== 0);
-  const amount = formatAmount(total, currency);
-  if (parts.length === 0) return s.noAmount;
-  const first = parts[0]?.amount ?? 0;
-  return parts.every((x) => x.amount === first)
-    ? s.even(amount, parts.length, formatAmount(first, currency))
-    : s.uneven(amount, parts.length);
+/** Saves the expense and says where to go next: its detail after an edit, the list after an add. */
+async function storeExpense(
+  ctx: ExpenseScreenContext,
+  expense: ExpenseRecord | undefined,
+  baseVersion: number,
+  payload: ReturnType<typeof buildExpensePayload>,
+  photoOwnerId: string,
+): Promise<string> {
+  const who = { groupId: ctx.groupId, memberId: ctx.memberId };
+  if (expense) {
+    await updateExpense(who, expense.id, baseVersion, payload);
+    return `/expenses/${expense.id}`;
+  }
+  await addExpense(who, payload, getDb(), photoOwnerId);
+  parkedAdd = null;
+  // The expense is queued: its photos may upload now. The expense never waits for them.
+  await releaseDrafts(getDb(), photoOwnerId);
+  kickUploads(ctx.groupId);
+  return '/expenses';
+}
+
+/** "Scan receipt" in the header of Add expense. The form is parked first, to come back to. */
+function ScanEntry({
+  location,
+  onPark,
+}: {
+  location: ReturnType<typeof useLocation>;
+  onPark: () => void;
+}) {
+  return (
+    <>
+      <Link
+        className="button button--secondary page-header__button"
+        to={SCAN_ROUTE}
+        state={originState(location)}
+        aria-describedby="scan-entry-hint"
+        onClick={onPark}
+      >
+        {t.scan.entry.button}
+      </Link>
+      <span id="scan-entry-hint" className="sr-only">
+        {t.scan.entry.hint}
+      </span>
+    </>
+  );
 }

@@ -1,0 +1,209 @@
+import type { ProjectionState } from '@balance/core';
+import { MAX_TITLE_LENGTH, MAX_YEAR, MIN_YEAR } from '@balance/schema';
+import { formatAmount } from '../../features/expenses/format';
+import type { ExpenseEvaluation } from '../../features/expenses/expense-draft';
+import { initialOf, memberName } from '../../features/expenses/members';
+import type { SplitMethod } from '@balance/schema';
+import { t } from '../../i18n';
+import { Avatar, Notice } from './fields';
+import { FIELD_IDS, footerSummary, type ExpenseErrors } from './expense-form-model';
+
+/*
+ * Parts of the expense form (`ExpenseForm`) that only show the draft and pass edits up.
+ */
+
+const f = t.expenses.form;
+
+/** First and last date the date field accepts (same range as the schema). */
+const MIN_DATE = `${MIN_YEAR}-01-01`;
+const MAX_DATE = `${MAX_YEAR}-12-31`;
+
+interface TextFieldProps {
+  value: string;
+  error: string | null;
+  onChange: (value: string) => void;
+}
+
+export function TitleField({ value, error, onChange }: TextFieldProps) {
+  const id = FIELD_IDS.title;
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>
+        {f.description}
+      </label>
+      <input
+        id={id}
+        className="input"
+        value={value}
+        maxLength={MAX_TITLE_LENGTH}
+        autoComplete="off"
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        placeholder={f.descriptionHint}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      {error ? (
+        <p id={`${id}-error`} className="field__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function DateField({ value, error, onChange }: TextFieldProps) {
+  const id = FIELD_IDS.date;
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>
+        {f.date}
+      </label>
+      <input
+        id={id}
+        className="input"
+        type="date"
+        min={MIN_DATE}
+        max={MAX_DATE}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      {error ? (
+        <p id={`${id}-error`} className="field__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+interface SplitCardProps {
+  state: ProjectionState;
+  method: SplitMethod;
+  shares: ExpenseEvaluation['split']['shares'];
+  /** True while there is no amount: the shares wait for one. */
+  needsAmount: boolean;
+  currency: string;
+  note: string;
+  error: string | null;
+  onEdit: () => void;
+}
+
+/** How the expense is split, with an Edit button for the split editor. */
+export function SplitCard({
+  state,
+  method,
+  shares,
+  needsAmount,
+  currency,
+  note,
+  error,
+  onEdit,
+}: SplitCardProps) {
+  return (
+    <section className="card" aria-labelledby="split-card-title">
+      <div className="card__head">
+        <h2 id="split-card-title" className="card__title">
+          {f.splitSummary(t.expenses.methods[method])}
+        </h2>
+        <button
+          id={FIELD_IDS.split}
+          type="button"
+          className="button button--secondary"
+          aria-label={f.splitEditLabel}
+          aria-describedby={error ? 'split-card-error' : undefined}
+          onClick={onEdit}
+        >
+          {f.splitEdit}
+        </button>
+      </div>
+      <p className="field__hint">{note}</p>
+      {shares !== null ? (
+        <ul className="card__rows" aria-label={f.sharesLabel}>
+          {shares
+            .filter((s) => s.amount !== 0)
+            .map((s) => (
+              <li key={s.member_id} className="card__row">
+                <span className="card__who">
+                  <Avatar letter={initialOf(memberName(state, s.member_id))} />
+                  {memberName(state, s.member_id)}
+                </span>
+                <span>{formatAmount(s.amount, currency)}</span>
+              </li>
+            ))}
+        </ul>
+      ) : needsAmount ? (
+        <p className="field__hint">{t.expenses.split.amountNote}</p>
+      ) : null}
+      {error ? (
+        <p id="split-card-error" className="field__error">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+interface SaveFooterProps {
+  attempted: boolean;
+  valid: boolean;
+  failed: boolean;
+  rateBlocked: boolean;
+  busy: boolean;
+  errors: ExpenseErrors;
+  total: number | null;
+  shares: ExpenseEvaluation['split']['shares'];
+  currency: string;
+}
+
+/** Why the save stopped, the summary line and Save. */
+export function SaveFooter({
+  attempted,
+  valid,
+  failed,
+  rateBlocked,
+  busy,
+  errors,
+  total,
+  shares,
+  currency,
+}: SaveFooterProps) {
+  const payersReason = errors.payers;
+  return (
+    <>
+      {attempted && !valid ? (
+        <Notice tone="error" role="alert">
+          {f.fixErrors}
+        </Notice>
+      ) : null}
+      {failed ? (
+        <Notice tone="error" role="alert">
+          {f.saveFailed}
+        </Notice>
+      ) : null}
+
+      {attempted && rateBlocked && valid ? (
+        <p role="alert" className="field__error">
+          {t.currency.rate.saveBlocked}
+        </p>
+      ) : null}
+      {payersReason ? (
+        <p id="save-blocked" className="field__error">
+          {f.payers.saveBlocked(payersReason)}
+        </p>
+      ) : null}
+      <div className="form-actions">
+        <p className="form-actions__summary">{footerSummary(total, shares, currency)}</p>
+        <button
+          type="submit"
+          className="button button--block"
+          disabled={busy || payersReason !== null}
+          aria-describedby={payersReason ? 'save-blocked' : undefined}
+        >
+          {busy ? f.saving : f.save}
+        </button>
+      </div>
+    </>
+  );
+}
