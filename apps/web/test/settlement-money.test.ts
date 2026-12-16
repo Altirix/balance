@@ -1,8 +1,7 @@
-import { previewPayment } from '../src/features/settlements/preview';
 import { describe, expect, it } from 'vitest';
 import { formatAmount, formatSigned } from '../src/features/currency/format';
 import { cleanAmountText } from '../src/features/expenses/money-input';
-import { readAmount } from '../src/features/settlements/model';
+import { previewPayment, readAmount } from '../src/features/settlements/model';
 
 describe('amount input', () => {
   it.each([
@@ -57,14 +56,14 @@ describe('previewPayment', () => {
   ]);
 
   it('gives the balances after the payment', () => {
-    const preview = previewPayment(balances, { from: 'ana', to: 'ben', amount: 500 });
+    const preview = previewPayment(balances, 'ana', 'ben', 500);
     expect(preview?.fromAfter).toBe(0);
     expect(preview?.toAfter).toBe(0);
     expect(preview?.remaining).toEqual([]);
   });
 
   it('gives no preview, rather than throwing, for a member with no balance yet', () => {
-    expect(previewPayment(balances, { from: 'cleo', to: 'ben', amount: 500 })).toBeNull();
-    expect(previewPayment(balances, { from: 'ana', to: 'cleo', amount: 500 })).toBeNull();
+    expect(previewPayment(balances, 'cleo', 'ben', 500)).toBeNull();
+    expect(previewPayment(balances, 'ana', 'cleo', 500)).toBeNull();
   });
 });

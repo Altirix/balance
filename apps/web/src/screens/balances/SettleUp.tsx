@@ -1,8 +1,8 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import type { Transfer } from '@balance/core';
 import { newId } from '@balance/schema';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLiveQuery } from '../../db/live';
+import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { CameraIcon, CheckIcon, CloseIcon } from '../../components/icons';
@@ -31,6 +31,7 @@ import { MoneyField } from '../expenses/fields';
 import { RateSection } from '../expenses/RateSection';
 import { usePaymentForm, useGroupView, type GroupView, type PaymentForm } from './shared';
 import '../../styles/balances.css';
+import '../../styles/settle-up.css';
 import '../../styles/delete-sheet.css';
 
 type Pair = Pick<Transfer, 'from' | 'to'>;

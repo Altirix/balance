@@ -8,7 +8,7 @@ import {
 import { t } from '../../i18n';
 import { formatAmount } from '../currency/format';
 import { categoryDisplay } from '../expenses/view';
-import { formatSigned } from '../settlements/money';
+import { formatSigned } from '../currency/format';
 import { formatPercent } from '../summary';
 import { balanceDirection, budgetRows, columnMembers, memberName, payerNames } from './rows';
 

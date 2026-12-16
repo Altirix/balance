@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PROVIDER_ORDER, paymentOptions, type PaymentResult } from '@balance/core';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLiveQuery } from '../../db/live';
+import { useNavigate, useSearchParams } from '../../app/router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { amountToInputText, formatAmount, formatWithBase } from '../../features/currency/format';
@@ -25,6 +25,7 @@ import {
   type PaymentForm,
 } from '../balances/shared';
 import '../../styles/balances.css';
+import '../../styles/settle-up.css';
 
 /** Pay: a payment app for a suggested transfer, then "Mark as paid?" (F11, F12, D22). */
 export function Pay() {

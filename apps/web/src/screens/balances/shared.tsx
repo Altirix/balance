@@ -1,6 +1,6 @@
 import { useMemo, useState, type Ref } from 'react';
 import { currencyExponent, type ProjectionState, type Transfer } from '@balance/core';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { CheckIcon, ChevronRightIcon } from '../../components/icons';
 import type { GroupRow } from '../../db/schema';
 import { currencyPrefix, formatAmount } from '../../features/currency/format';
@@ -198,7 +198,7 @@ export function usePaymentForm({
       : baseTotalOf(amount.minor, ready.rate, currency, base);
   const baseMinor = foreign ? (converted?.ok === true ? converted.amount : null) : amount.minor;
   const rateBlocked = foreign && (ready === null || converted?.ok === false);
-  const preview = previewPayment(g.view, from, to, baseMinor);
+  const preview = previewPayment(g.view.balances, from, to, baseMinor);
   const samePair = from === to || from === '' || to === '';
 
   async function save() {

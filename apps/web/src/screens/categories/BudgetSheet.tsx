@@ -49,7 +49,7 @@ interface BudgetSheetProps {
 function errorOf(reason: string): string {
   const b = t.budget;
   if (reason === 'precision') return b.errorPrecision;
-  return reason === 'range' ? b.errorTooLarge : b.errorAmount;
+  return reason === 'range' ? b.errorTooLarge : t.common.amountErrorEmpty;
 }
 
 /** "Shows in By category on Summary: €47.80 of €200 this month. …" */

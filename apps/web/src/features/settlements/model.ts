@@ -163,19 +163,21 @@ export interface PaymentPreview {
 
 /** "After this payment", or null while there is no amount in the group currency. */
 export function previewPayment(
-  view: BalanceView,
+  balances: Balances,
   from: string,
   to: string,
   amount: number | null,
 ): PaymentPreview | null {
-  if (amount === null || amount <= 0 || from === to || from === '' || to === '') return null;
+  if (amount === null || amount <= 0 || from === to) return null;
+  // A member who just joined has no balance until the balances catch up; core would refuse them.
+  if (!balances.has(from) || !balances.has(to)) return null;
   const payment = { from, to, amount };
-  const after = applyTransfers(view.balances, [payment]);
-  const check = checkOverpayment(view.balances, payment);
+  const after = applyTransfers(balances, [payment]);
+  const check = checkOverpayment(balances, payment);
   const fromAfter = after.get(from) ?? 0;
   const toAfter = after.get(to) ?? 0;
-  const owedTo = Math.max(0, view.balances.get(to) ?? 0);
-  const owedBy = Math.max(0, -(view.balances.get(from) ?? 0));
+  const owedTo = Math.max(0, balances.get(to) ?? 0);
+  const owedBy = Math.max(0, -(balances.get(from) ?? 0));
   const rest = simplifyDebts(after);
   const same = (t: Transfer) => t.from === from && t.to === to;
   return {

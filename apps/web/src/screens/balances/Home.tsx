@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { CopyIcon, LinkIcon, PlusIcon, TickIcon } from '../../components/icons';
