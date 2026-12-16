@@ -1,0 +1,77 @@
+/*
+ * A screen opened as a panel on a wide window (components/DeskPanel.tsx).
+ * Modal (boards DesktopAddExpense, DesktopSettleUp): 460px on the right, 12px from the window
+ * edges, over the page dimmed by a scrim; its own bar on top, the footer at its bottom edge.
+ * Side (board DesktopExpenses): the right column beside the page, with its own bar.
+ */
+.desk-panel__scrim {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  background: var(--color-sheet-scrim);
+}
+
+.desk-panel {
+  --size-nav-space: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.desk-panel--modal {
+  position: fixed;
+  z-index: 21;
+  inset: var(--space-3) var(--space-3) var(--space-3) auto;
+  width: 460px;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-6) 0;
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* The panel's bar: the header pill's look, kept on top while the panel scrolls. */
+.desk-panel__bar {
+  flex: none;
+  min-height: var(--size-header);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-header-bg);
+  color: var(--color-on-header);
+}
+
+.desk-panel--modal > .desk-panel__bar {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+}
+
+.desk-panel--modal .form-actions {
+  bottom: 0;
+  margin-top: auto;
+  padding-bottom: var(--space-3);
+  background: var(--color-surface);
+}
+
+/* Side: the screen's own heading leads; its bar keeps only the action, at the heading's end. */
+.desk-panel--side {
+  position: relative;
+  padding-top: var(--space-6);
+}
+
+.desk-panel--side > .desk-panel__bar {
+  position: absolute;
+  top: var(--space-4);
+  right: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.desk-panel--side .screen-bar__back,
+.desk-panel--side .desk-panel__bar .page-header__title {
+  display: none;
+}

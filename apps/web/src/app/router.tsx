@@ -220,6 +220,8 @@ interface RouterContextValue {
   params: Record<string, string>;
   /** The matched routes, from the table's root to the leaf. */
   branch: RouteObject[];
+  /** The element of the route that `pathname` would open, or null when none matches. */
+  elementAt: (pathname: string) => ReactNode;
 }
 
 const RouterContext = createContext<RouterContextValue | null>(null);
@@ -267,8 +269,9 @@ function useRouterValue(router: Router): RouterContextValue {
       navigate: router.navigate,
       params: match?.params ?? {},
       branch: match?.branch ?? [],
+      elementAt: (pathname: string) => matchRoutes(router.routes, pathname)?.branch.at(-1)?.element,
     }),
-    [state, router.navigate, match],
+    [state, router.navigate, router.routes, match],
   );
 }
 
@@ -306,6 +309,8 @@ export const Outlet = () => <>{useContext(OutletContext)}</>;
 export const useLocation = () => useRouter().location;
 export const useNavigationType = () => useRouter().action;
 export const useNavigate = () => useRouter().navigate;
+/** The element of the route at `pathname`, for a screen drawn behind a panel (features/layout/panels.ts). */
+export const useElementAt = () => useRouter().elementAt;
 export const useParams = <T extends string = string>() =>
   useRouter().params as Partial<Record<T, string>>;
 export const useInRouterContext = () => useContext(RouterContext) !== null;

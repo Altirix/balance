@@ -1,9 +1,9 @@
-import type { ReactNode, Ref } from 'react';
+import { useContext, type ReactNode, type Ref } from 'react';
 import { Link, useLocation, useNavigate } from '../app/router';
 import { upTarget } from '../features/navigation/up';
 import { t } from '../i18n';
-import { ChevronLeftIcon } from './icons';
-import { ScreenBar } from './HeaderSlot';
+import { ChevronLeftIcon, CloseIcon } from './icons';
+import { InPanel, ScreenBar } from './HeaderSlot';
 
 interface PageHeaderProps {
   /** The screen title. Drawn as the page's h1. */
@@ -50,18 +50,22 @@ export function PageHeader({
   titleRef,
   plainTitle = false,
 }: PageHeaderProps) {
+  // In a desktop panel Back closes it: × and "Close" (components/DeskPanel.tsx).
+  const inPanel = useContext(InPanel);
+  const label = inPanel ? t.common.close : backLabel;
+  const icon = inPanel ? <CloseIcon /> : <ChevronLeftIcon />;
   return (
     <ScreenBar>
       {backTo !== undefined ? (
-        <BackLink to={backTo} state={backState} label={backLabel} />
+        <BackLink to={backTo} state={backState} label={label} icon={icon} />
       ) : onBack !== undefined ? (
         <button
           type="button"
           className="icon-button icon-button--framed screen-bar__back"
-          aria-label={backLabel}
+          aria-label={label}
           onClick={onBack}
         >
-          <ChevronLeftIcon />
+          {icon}
         </button>
       ) : null}
       {plainTitle ? (
@@ -88,7 +92,17 @@ export function PageHeader({
  * the origin a link passed, else to the parent; a pop when that is the entry below, else a
  * replace. Router hooks live here, so a header with `onBack` also renders outside a router.
  */
-function BackLink({ to, state, label }: { to: string; state: unknown; label: string }) {
+function BackLink({
+  to,
+  state,
+  label,
+  icon,
+}: {
+  to: string;
+  state: unknown;
+  label: string;
+  icon: ReactNode;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const up = upTarget(location.state, to, state);
@@ -106,7 +120,7 @@ function BackLink({ to, state, label }: { to: string; state: unknown; label: str
         void navigate(-1);
       }}
     >
-      <ChevronLeftIcon />
+      {icon}
     </Link>
   );
 }
