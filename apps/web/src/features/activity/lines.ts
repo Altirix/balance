@@ -1,5 +1,6 @@
 import type {
   BudgetRecord,
+  CategoryRecord,
   EntityRecord,
   ExpenseRecord,
   MemberRecord,
@@ -33,6 +34,15 @@ const change = a.diff.change;
 export function categoryName(ctx: LineContext, id: string): string {
   const c = categoryDisplay(ctx.state, id);
   return `${c.icon} ${c.label}`;
+}
+
+/** Name of a custom category state, with its parent when it is a sub-category (D37). */
+export function categoryStateLabel(
+  ctx: LineContext,
+  data: { readonly name: string; readonly parent_id?: string | undefined },
+): string {
+  if (data.parent_id === undefined) return data.name;
+  return t.categories.path(categoryDisplay(ctx.state, data.parent_id).label, data.name);
 }
 
 /** The group currency, or the currency of the record when the group record is missing. */
@@ -103,9 +113,10 @@ export function entityLabel(type: EntityType, record: EntityRecord, ctx: LineCon
       const s = (record as SettlementRecord).data;
       return a.facts.pair(who(ctx, s.from_member_id), who(ctx, s.to_member_id));
     }
+    case 'category':
+      return categoryStateLabel(ctx, (record as CategoryRecord).data);
     case 'member':
     case 'preset':
-    case 'category':
     case 'group':
       return ((record as { data: { name?: string } }).data.name ?? '').toString();
     case 'recurring':
@@ -224,6 +235,7 @@ const FIELD_LABELS: Record<string, string> = {
   base_amount: a.diff.labels.baseAmount,
   rate: a.diff.labels.rate,
   category_id: a.diff.labels.category,
+  parent_id: a.diff.labels.parent,
   preset_id: a.diff.labels.preset,
   note: a.diff.labels.note,
   from_member_id: a.diff.labels.from,
@@ -257,7 +269,7 @@ export function showValue(
   }
   if (typeof value !== 'string') return null;
   if (key.endsWith('member_id')) return who(ctx, value);
-  if (key === 'category_id') return categoryName(ctx, value);
+  if (key === 'category_id' || key === 'parent_id') return categoryName(ctx, value);
   if (key.endsWith('_date') && /^\d{4}-\d{2}-\d{2}$/.test(value)) return date(ctx, value);
   return value;
 }

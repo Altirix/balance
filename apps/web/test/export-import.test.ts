@@ -4,6 +4,7 @@ import {
   CreateGroupRequest,
   DEFAULT_CATEGORIES,
   EXPORT_VERSION,
+  SEED_CATEGORIES,
   MAX_EXPORT_EVENTS,
   MAX_EXPORT_FILE_BYTES,
   MAX_PUSH_EVENTS,
@@ -24,7 +25,7 @@ import {
 import { loadEvents, loadOutbox } from '../src/group/local';
 import { newGroupToken } from '../src/group/token';
 import { ImportServer } from './export-server';
-import { LogMaker, richLog } from './export-support';
+import { LogMaker, richLog, subcategoryLog } from './export-support';
 import { resetAll } from './helpers';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
@@ -279,6 +280,12 @@ describe('id mapping', () => {
     for (const id of seeds) expect(map.get(id)).toBe(id);
   });
 
+  it('leaves the default sub-category IDs alone too (D37)', () => {
+    const seeds = SEED_CATEGORIES.map((c) => c.entityId);
+    const map = buildIdMap([...seeds, newId()], newId(), newId());
+    for (const id of seeds) expect(map.get(id)).toBe(id);
+  });
+
   it('gives every old ID its own new ID', () => {
     const olds = Array.from({ length: 5000 }, () => newId());
     const map = buildIdMap(olds, newId(), newId());
@@ -287,6 +294,24 @@ describe('id mapping', () => {
 });
 
 describe('planImport', () => {
+  it('maps the parent of a custom sub-category and keeps a default parent (D37)', () => {
+    const { log, ids } = subcategoryLog();
+    const plan = planImport(prepared(log), newId());
+    const events = [...plan.create, ...plan.replay];
+    const created = events.filter((e) => e.type === 'category.created');
+    const byName = (name: string) =>
+      created.find((e) => e.type === 'category.created' && e.payload.name === name);
+    const pets = byName('Pets');
+    const vet = byName('Vet');
+    const bins = byName('Bins');
+    expect(pets?.entity_id).not.toBe(ids.pets);
+    expect(vet?.type === 'category.created' && vet.payload.parent_id).toBe(pets?.entity_id);
+    expect(bins?.type === 'category.created' && bins.payload.parent_id).toBe(ids.utilities);
+    // The restored log folds, with the same tree.
+    const folded = applyPending(emptyState(plan.groupId), events).state;
+    expect(folded.categories[vet?.entity_id ?? '']?.data.parent_id).toBe(pets?.entity_id);
+  });
+
   it('maps every ID, keeps text, and makes a valid create request', () => {
     const { log, ana, ben } = richLog();
     // A title that looks like a member ID is text. It must stay as it is.

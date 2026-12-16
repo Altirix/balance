@@ -65,7 +65,9 @@ describe('export screen', () => {
     expect(files).toHaveLength(1);
     expect(files[0]?.name).toMatch(/^rich-flat-2026-expenses-\d{4}-\d\d-\d\d\.csv$/);
     const text = await blobText(files[0]?.blob as Blob);
-    expect(text.startsWith('﻿Date,Type,Description,Category,Original amount,')).toBe(true);
+    expect(text.startsWith('﻿Date,Type,Description,Category,Sub-category,Original amount,')).toBe(
+      true,
+    );
     expect(text).toContain('\r\n');
     expect(text).toContain('Sushi');
     expect(text).not.toContain('Deleted,');

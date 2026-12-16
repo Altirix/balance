@@ -137,6 +137,7 @@ export const activity = {
       baseAmount: 'Base amount',
       date: 'Date',
       category: 'Category',
+      parent: 'Parent category',
       rate: 'Rate',
       paidBy: 'Paid by',
       split: 'Split',

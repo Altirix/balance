@@ -8,6 +8,7 @@ import {
   openTab,
   parseLink,
   pickCategory,
+  pickSubcategory,
   type GroupLink,
 } from '../support/app.ts';
 
@@ -480,13 +481,21 @@ test('README screenshots', async ({ browser }) => {
   await dismissHint(flat.page);
   const [year = 0, month = 1] = end.split('-').map(Number);
   const nextMonth = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
-  const bills = [
+  const bills: {
+    title: string;
+    amount: string;
+    every: string;
+    category: string;
+    sub?: string;
+    first: string;
+  }[] = [
     { title: 'Rent', amount: '1050.00', every: 'Every month', category: 'Rent', first: nextMonth },
     {
       title: 'Internet',
       amount: '39.90',
       every: 'Every month',
-      category: 'Internet',
+      category: 'Utilities',
+      sub: 'Internet',
       first: addDays(nextMonth, 4),
     },
     {
@@ -503,8 +512,9 @@ test('README screenshots', async ({ browser }) => {
     await flat.page.getByRole('link', { name: 'New recurring bill' }).click();
     await flat.page.getByLabel('Amount', { exact: true }).fill(bill.amount);
     await flat.page.getByLabel('Description').fill(bill.title);
-    await flat.page.locator('label.chip', { hasText: bill.every }).click();
-    await pickCategory(flat.page, bill.category);
+    await flat.page.getByRole('radio', { name: bill.every, exact: true }).check();
+    if (bill.sub !== undefined) await pickSubcategory(flat.page, bill.category, bill.sub);
+    else await pickCategory(flat.page, bill.category);
     await flat.page.getByLabel('First date').fill(bill.first);
     await flat.page.getByRole('button', { name: 'Save recurring bill' }).click();
     await expect(flat.page.getByText(`The recurring bill ${bill.title} was saved.`)).toBeVisible();

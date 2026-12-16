@@ -4,13 +4,14 @@ import {
   applyPending,
   computeBalances,
   emptyState,
+  summarize,
   stampEvent,
 } from '@balance/core';
-import { MAX_PUSH_EVENTS, newId, type StoredEvent } from '@balance/schema';
+import { MAX_PUSH_EVENTS, categoryById, newId, type StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildExportFile, planImport, prepareImport } from '../src/features/export';
 import { FakeServer } from './sync/fake-server';
-import { LogMaker, prng } from './export-support';
+import { LogMaker, prng, subcategoryLog } from './export-support';
 
 /** Names with characters that spreadsheets and parsers dislike. */
 const NAMES = [
@@ -209,6 +210,52 @@ describe('JSON export then import', () => {
     expect(view.failed).toEqual([]);
     expect([...computeBalances(view.state).values()]).toEqual([
       ...computeBalances(log.state).values(),
+    ]);
+  });
+
+  it('keeps sub-categories: the parent of each and the breakdown in the summary (D37)', () => {
+    const { log } = subcategoryLog();
+    const text = JSON.stringify(
+      buildExportFile({
+        confirmed: log.events,
+        pending: [],
+        now: new Date('2026-12-05T00:00:00Z'),
+      }),
+    );
+    const prepared = prepareImport(text, text.length, 'device-of-importer');
+    if (!prepared.ok) throw new Error(prepared.code);
+    // The fake server folds every event, so a parent that broke I27 would be refused here.
+    const server = judge(planImport(prepared, newId()));
+
+    // Custom categories get new IDs, so the comparison is by name.
+    const parents = (state: typeof log.state) => {
+      const nameOf = (id: string | undefined) =>
+        id === undefined ? null : (state.categories[id]?.data.name ?? id);
+      return Object.values(state.categories)
+        .map((c) => `${c.data.name} < ${String(nameOf(c.data.parent_id))}`)
+        .sort();
+    };
+    expect(parents(server.state)).toEqual(parents(log.state));
+    expect(parents(server.state)).toEqual([
+      `Bins < ${categoryById('utilities').entityId}`,
+      'Pets < null',
+      'Vet < Pets',
+    ]);
+
+    const breakdown = (state: typeof log.state) =>
+      summarize(state).byCategory.map((c) => ({
+        name: c.name,
+        total: c.total,
+        subs: c.subcategories.map((s) => `${s.name}|${s.total}|${s.remainder}`),
+      }));
+    expect(breakdown(server.state)).toEqual(breakdown(log.state));
+    expect(breakdown(server.state)).toEqual([
+      { name: 'Pets', total: 4000, subs: ['Vet|4000|false'] },
+      {
+        name: 'Utilities',
+        total: 3700,
+        subs: ['Water|3000|false', 'Bins|500|false', 'Utilities|200|true'],
+      },
     ]);
   });
 });

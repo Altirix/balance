@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { CategorySpend } from '@balance/core';
 import { formatAmount } from '../../features/settlements/money';
 import { TableScroll } from '../../components/TableScroll';
@@ -20,9 +21,20 @@ interface CategoryChartProps {
   currency: string;
 }
 
-/** Donut of spending by category, with a table that has the same numbers. */
+/**
+ * Donut of spending by top-level category, with a table that has the same numbers. A category
+ * with spending in sub-categories opens to show its breakdown (D37): each sub-category, then the
+ * spending filed under the category itself, with shares of the category.
+ */
 export function CategoryChart({ rows, total, currency }: CategoryChartProps) {
   const s = t.summary;
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) =>
+    setOpen((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const slices = donutSlices(rows, s.otherSlice);
   let used = 0;
   const arcs = slices.map((slice) => {
@@ -94,22 +106,65 @@ export function CategoryChart({ rows, total, currency }: CategoryChartProps) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.categoryId}>
-                <th scope="row">
-                  <svg
-                    className="chart__swatch summary-table__swatch"
-                    viewBox="0 0 12 12"
-                    aria-hidden="true"
-                  >
-                    <rect width="12" height="12" rx="3" fill={swatchOf(slices, row.categoryId)} />
-                  </svg>
+            {rows.flatMap((row) => {
+              const expanded = open.has(row.categoryId);
+              const name = (
+                <>
                   <span aria-hidden="true">{row.icon}</span> {row.name}
-                </th>
-                <td>{formatAmount(row.total, currency)}</td>
-                <td>{formatWholePercent(row.percent)}</td>
-              </tr>
-            ))}
+                </>
+              );
+              return [
+                <tr key={row.categoryId}>
+                  <th scope="row">
+                    <svg
+                      className="chart__swatch summary-table__swatch"
+                      viewBox="0 0 12 12"
+                      aria-hidden="true"
+                    >
+                      <rect width="12" height="12" rx="3" fill={swatchOf(slices, row.categoryId)} />
+                    </svg>
+                    {row.subcategories.length > 0 ? (
+                      <button
+                        type="button"
+                        className="summary-table__toggle"
+                        aria-expanded={expanded}
+                        aria-label={
+                          expanded ? s.hideBreakdown(row.name) : s.showBreakdown(row.name)
+                        }
+                        onClick={() => toggle(row.categoryId)}
+                      >
+                        {name}
+                        <span className="summary-table__marker" aria-hidden="true">
+                          {expanded ? '−' : '+'}
+                        </span>
+                      </button>
+                    ) : (
+                      name
+                    )}
+                  </th>
+                  <td>{formatAmount(row.total, currency)}</td>
+                  <td>{formatWholePercent(row.percent)}</td>
+                </tr>,
+                ...(expanded
+                  ? row.subcategories.map((sub) => (
+                      <tr
+                        key={`${row.categoryId}/${sub.remainder ? '' : sub.categoryId}`}
+                        className="summary-table__sub"
+                      >
+                        <th scope="row">
+                          <span aria-hidden="true">{sub.icon}</span>{' '}
+                          {sub.remainder ? s.remainder(row.name) : sub.name}
+                        </th>
+                        <td>{formatAmount(sub.total, currency)}</td>
+                        <td>
+                          {formatWholePercent(sub.percent)}
+                          <span className="sr-only">{s.breakdownOf(row.name)}</span>
+                        </td>
+                      </tr>
+                    ))
+                  : []),
+              ];
+            })}
           </tbody>
         </table>
       </TableScroll>
