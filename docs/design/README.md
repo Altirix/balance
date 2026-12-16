@@ -31,21 +31,21 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 | [pay](#pay) | light | 34.6% |
 | [pay](#pay) | dark | 33.9% |
 | [account-scan](#account-scan) | light | 32.9% |
-| [scan-scanned](#scan-scanned) | dark | 31.4% |
+| [account-device-code](#account-device-code) | dark | 30.7% |
+| [account-device-code](#account-device-code) | light | 30.7% |
+| [scan-scanned](#scan-scanned) | dark | 30.3% |
 | [add-expense-items-extras](#add-expense-items-extras) | dark | 30% |
 | [settings-delete](#settings-delete) | light | 29.9% |
 | [add-expense-items-extras](#add-expense-items-extras) | light | 29.8% |
 | [scan-scanned](#scan-scanned) | light | 29.7% |
+| [account-show-code](#account-show-code) | dark | 29.6% |
+| [account-show-code](#account-show-code) | light | 29.6% |
 | [add-expense-items-edit](#add-expense-items-edit) | dark | 29.5% |
 | [scan-who-big](#scan-who-big) | dark | 29.3% |
 | [scan-who](#scan-who) | dark | 29.3% |
 | [add-expense-items-typing](#add-expense-items-typing) | dark | 29% |
 | [scan-who-add](#scan-who-add) | dark | 28.7% |
-| [account-device-code](#account-device-code) | dark | 27.8% |
 | [settings-leave](#settings-leave) | light | 27.3% |
-| [account-show-code](#account-show-code) | dark | 26.8% |
-| [settings-link](#settings-link) | light | 26.4% |
-| [settings-delete](#settings-delete) | dark | 26.2% |
 
 ## Screens
 
@@ -491,8 +491,8 @@ Route `/expenses` · offline, one expense waiting to sync
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesWaiting.png" width="180" alt="Board ExpensesWaiting"></td><td><img src="app/light/mobile/expenses-waiting.webp" width="180" alt="App, expenses-waiting, light"></td><td>6.8%<br>accepted 7%:<br><em>Pill wording: the app says "Offline, 1 waiting" in grey, the board "1 not sent" in red (HeaderNotices). Not picked yet.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesWaitingDark.png" width="180" alt="Board ExpensesWaitingDark"></td><td><img src="app/dark/mobile/expenses-waiting.webp" width="180" alt="App, expenses-waiting, dark"></td><td>7.6%<br>accepted 8%:<br><em>Pill wording: the app says "Offline, 1 waiting" in grey, the board "1 not sent" in red (HeaderNotices). Not picked yet.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesWaiting.png" width="180" alt="Board ExpensesWaiting"></td><td><img src="app/light/mobile/expenses-waiting.webp" width="180" alt="App, expenses-waiting, light"></td><td>7.6%<br>accepted 7%:<br><em>Pill wording: the app says "Offline, 1 waiting" in grey, the board "1 not sent" in red (HeaderNotices). Not picked yet.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesWaitingDark.png" width="180" alt="Board ExpensesWaitingDark"></td><td><img src="app/dark/mobile/expenses-waiting.webp" width="180" alt="App, expenses-waiting, dark"></td><td>8.2%<br>accepted 8%:<br><em>Pill wording: the app says "Offline, 1 waiting" in grey, the board "1 not sent" in red (HeaderNotices). Not picked yet.</em></td></tr>
 </table>
 
 ### expenses-search-open
@@ -1092,7 +1092,7 @@ Route `/group/scan` · Scanned receipt read from two drawn photos: Latte, Croiss
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="180" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="180" alt="App, scan-scanned, light"></td><td>29.7%<br>accepted 30%:<br><em>The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="180" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="180" alt="App, scan-scanned, dark"></td><td>31.4%<br>accepted 32%:<br><em>The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="180" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="180" alt="App, scan-scanned, dark"></td><td>30.3%<br>accepted 32%:<br><em>The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture.</em></td></tr>
 </table>
 
 ### scan-scanned-clear
@@ -1581,8 +1581,8 @@ Route `/account` · signed out, Show a code: a device code waits for approval
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountShowCode.png" width="180" alt="Board AccountShowCode"></td><td><img src="app/light/mobile/account-show-code.webp" width="180" alt="App, account-show-code, light"></td><td>21.3%<br>accepted 22%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountShowCodeDark.png" width="180" alt="Board AccountShowCodeDark"></td><td><img src="app/dark/mobile/account-show-code.webp" width="180" alt="App, account-show-code, dark"></td><td>26.8%<br>accepted 27%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountShowCode.png" width="180" alt="Board AccountShowCode"></td><td><img src="app/light/mobile/account-show-code.webp" width="180" alt="App, account-show-code, light"></td><td>29.6%<br>accepted 30%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountShowCodeDark.png" width="180" alt="Board AccountShowCodeDark"></td><td><img src="app/dark/mobile/account-show-code.webp" width="180" alt="App, account-show-code, dark"></td><td>29.6%<br>accepted 30%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### account-recovery-code
@@ -1611,8 +1611,8 @@ Route `/account` · signed in, Show a code: a pairing code
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountDeviceCode.png" width="180" alt="Board AccountDeviceCode"></td><td><img src="app/light/mobile/account-device-code.webp" width="180" alt="App, account-device-code, light"></td><td>22.3%<br>accepted 23%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountDeviceCodeDark.png" width="180" alt="Board AccountDeviceCodeDark"></td><td><img src="app/dark/mobile/account-device-code.webp" width="180" alt="App, account-device-code, dark"></td><td>27.8%<br>accepted 28%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountDeviceCode.png" width="180" alt="Board AccountDeviceCode"></td><td><img src="app/light/mobile/account-device-code.webp" width="180" alt="App, account-device-code, light"></td><td>30.7%<br>accepted 31%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountDeviceCodeDark.png" width="180" alt="Board AccountDeviceCodeDark"></td><td><img src="app/dark/mobile/account-device-code.webp" width="180" alt="App, account-device-code, dark"></td><td>30.7%<br>accepted 31%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### account-scan

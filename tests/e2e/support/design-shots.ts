@@ -87,6 +87,11 @@ async function compare(
   await sheet.close();
 }
 
+/** Applied while each picture is taken: no transitions, so every colour is the final one. */
+const SHOT_STYLE = '*, *::before, *::after { transition: none !important; }';
+/** What hides a screen's `mask` parts: the same on every run, so it scores the same. */
+const MASK_COLOR = '#808080';
+
 const DRIFT = loadDriftList();
 const CELLS = loadDriftCells();
 
@@ -113,6 +118,8 @@ export async function captureDesign(
   screen: DesignScreen,
 ): Promise<void> {
   const viewport = page.viewportSize();
+  // The pointer stays where the last step clicked: a hover tint there would change the score.
+  await page.mouse.move(0, 0);
   for (const theme of THEMES) {
     const boardPath = boardPicture(boardFor(screen, theme));
     if (boardPath === undefined && COMPARE_DIR === '' && SHOTS_DIR === '') continue;
@@ -125,7 +132,13 @@ export async function captureDesign(
     }
     await page.emulateMedia({ colorScheme: theme });
     await settle(page);
-    const shot = await page.screenshot({ animations: 'disabled' });
+    const shot = await page.screenshot({
+      animations: 'disabled',
+      // A colour still easing to the new theme would make the score change from run to run.
+      style: SHOT_STYLE,
+      mask: (screen.mask ?? []).map((selector) => page.locator(selector)),
+      maskColor: MASK_COLOR,
+    });
     if (board !== undefined) {
       const key = driftKey(screen.id, theme);
       const score = await driftScore(await scorePage(browser), shot, board, CELLS);

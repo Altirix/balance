@@ -35,6 +35,11 @@ export interface DesignScreen {
   note?: string;
   /** Why spec 49 does not take this screen yet. Every other screen must be reached. */
   uncaptured?: string;
+  /**
+   * CSS selectors of parts that change on every run (a one-time code, its QR picture). Spec 49
+   * paints them over in its picture, so the drift score stays the same from run to run.
+   */
+  mask?: string[];
   elements?: DesignElement[];
 }
 
