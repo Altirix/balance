@@ -1,0 +1,111 @@
+/* Photos of an expense (M3-10). No inline styles: sizes come from these rules. */
+.photos {
+  margin-block: var(--space-4);
+}
+
+.photos__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.photos__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.photos__thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.photos__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photos__placeholder {
+  padding: var(--space-2);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.photos__state {
+  align-self: flex-start;
+}
+
+.photos__error {
+  margin: 0;
+}
+
+.photos__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.8);
+}
+
+.photo-viewer__panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 48rem;
+  padding: var(--space-3);
+  gap: var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.photo-viewer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.photo-viewer__title {
+  margin: 0;
+}
+
+.photo-viewer__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  overflow: auto;
+}
+
+.photo-viewer__image {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}

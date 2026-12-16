@@ -1,9 +1,11 @@
 import { activity } from './en.activity';
 import { attachments } from './en.attachments';
 import { balances } from './en.balances';
+import { currency } from './en.currency';
 import { expenses } from './en.expenses';
 import { members } from './en.members';
 import { presets } from './en.presets';
+import { rates } from './en.rates';
 import { recurring } from './en.recurring';
 import { security } from './en.security';
 import { summary } from './en.summary';
@@ -17,9 +19,11 @@ export const en = {
   activity,
   attachments,
   balances,
+  currency,
   expenses,
   members,
   presets,
+  rates,
   recurring,
   security,
   summary,

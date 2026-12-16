@@ -7,6 +7,7 @@ import {
   buildSettlementDeleted,
   buildSettlementUpdated,
   type EventContext,
+  type ForeignPayment,
 } from './events';
 
 export interface ActionScope {
@@ -31,14 +32,21 @@ export function todayOf(state: ProjectionState, now: Date = new Date()): string 
   return dateInZone(state.group?.data.time_zone ?? deviceTimeZone(), now);
 }
 
-/** Record a payment: `settlement.created` with today's date. */
+/**
+ * Record a payment: `settlement.created` with today's date. `foreign` is set when the payment is
+ * in another currency than the group currency; `amount` is then in that currency.
+ */
 export async function recordSettlement(
   scope: ActionScope,
-  payment: { from: string; to: string; amount: number },
+  payment: { from: string; to: string; amount: number; foreign?: ForeignPayment },
   now: Date = new Date(),
+  /** A fixed payment ID, for a form that already holds photos of the new payment (M3-10). */
+  settlementId?: string,
 ): Promise<void> {
   const ctx = await contextOf(scope, now);
-  await saveEvent(buildSettlementCreated(ctx, { ...payment, date: todayOf(scope.state, now) }));
+  await saveEvent(
+    buildSettlementCreated(ctx, { ...payment, date: todayOf(scope.state, now) }, settlementId),
+  );
 }
 
 /** Change the amount of a payment: `settlement.updated`. */

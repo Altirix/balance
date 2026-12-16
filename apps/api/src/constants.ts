@@ -42,3 +42,13 @@ export const STATE_CACHE_PAYLOAD_HEAP_FACTOR = 3;
  * other requests, and only one page of rows is in memory at a time.
  */
 export const STATE_LOAD_PAGE_EVENTS = 5_000;
+
+/**
+ * Chunks an event stream may have waiting for a client that does not read (M3-06). Past it the
+ * stream is closed: a stuck client must not grow server memory. A notice or heartbeat is one
+ * chunk of a few bytes.
+ */
+export const STREAM_MAX_QUEUED_CHUNKS = 16;
+
+/** Groups whose head one poll query reads, while the stream hub cannot hear notices. */
+export const STREAM_POLL_CHUNK = 500;

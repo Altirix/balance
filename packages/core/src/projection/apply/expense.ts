@@ -1,11 +1,18 @@
 import type { Draft } from '../draft';
 import type { ExpenseCreatedPayload, ExpenseRateConfirmedPayload } from '@balance/schema';
-import { CONFIRMED_RATE_SOURCE, REPLACEABLE_RATE_SOURCE } from '../constants';
+import { CONFIRMED_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations } from '../errors';
 import { expenseMemberIds, validateExpenseInvariants } from '../invariants';
 import { createdMeta, putRecord, touchedMeta } from '../records';
-import type { AppliedEvent, AppliedEventOf, ExpenseRecord, ProjectionState } from '../state';
+import {
+  occurrenceKey,
+  type AppliedEvent,
+  type AppliedEventOf,
+  type ExpenseRecord,
+  type ProjectionState,
+} from '../state';
 import { baseCurrency, current, requireMembers } from './common';
+import { checkConfirmationRateDate, confirmationApplies } from './rate';
 
 /** Expense event types. */
 export type ExpenseEvent = AppliedEventOf<
@@ -33,6 +40,41 @@ function sameMembers(a: readonly { member_id: string }[], b: readonly { member_i
   return a.length === b.length && b.every((l) => ids.has(l.member_id));
 }
 
+/**
+ * The occurrence key that an `expense.created` claims, or null when it names no recurring run.
+ * Throws `INVARIANT_VIOLATION` (I13) when another expense already claimed it, as the server's
+ * unique index does (data model section 2).
+ */
+function occurrenceClaim(state: ProjectionState, event: AppliedEventOf<'expense.created'>) {
+  const { recurring_bill_id: billId, occurrence_date: date } = event.payload;
+  if (billId === null || date === null) return null;
+  const key = occurrenceKey(billId, date);
+  const holder = Object.hasOwn(state.occurrences, key) ? state.occurrences[key] : undefined;
+  if (holder !== undefined) {
+    throwIfViolations(
+      [
+        {
+          invariant: 'I13',
+          message: `recurring bill ${billId} already has expense ${holder} for ${date}`,
+        },
+      ],
+      event.id,
+    );
+  }
+  return key;
+}
+
+/** Copy of `data` whose `rate_date` is `rateDate`, or without one when it is undefined. */
+export function withRateDate<T extends { rate_date?: string | undefined }>(
+  data: T,
+  rateDate: string | undefined,
+): T {
+  const next = { ...data };
+  delete next.rate_date;
+  if (rateDate !== undefined) next.rate_date = rateDate;
+  return next;
+}
+
 function withBase<T extends { member_id: string; base_amount: number }>(
   lines: readonly T[],
   bases: ExpenseRateConfirmedPayload['payers'],
@@ -44,14 +86,20 @@ function withBase<T extends { member_id: string; base_amount: number }>(
   });
 }
 
-/** Applies `expense.rate_confirmed`: only a provisional rate changes (D13). */
+/**
+ * Applies `expense.rate_confirmed` (D13): only a provisional rate changes, and only from a
+ * confirmation planned on the current version (`confirmationApplies`); a stale one changes
+ * nothing. A current one must name a rate date in the window of the expense date and the same
+ * lines as the expense.
+ */
 function confirmRate(
   state: ProjectionState,
   prev: ExpenseRecord,
   event: AppliedEventOf<'expense.rate_confirmed'>,
 ): ExpenseCreatedPayload {
-  if (prev.data.rate_source !== REPLACEABLE_RATE_SOURCE) return prev.data;
+  if (!confirmationApplies(prev, event)) return prev.data;
   const { payload } = event;
+  checkConfirmationRateDate(payload.rate_date, prev.data.expense_date, event);
   if (
     !sameMembers(prev.data.payers, payload.payers) ||
     !sameMembers(prev.data.shares, payload.shares)
@@ -63,7 +111,7 @@ function confirmRate(
     );
   }
   const data: ExpenseCreatedPayload = {
-    ...prev.data,
+    ...withRateDate(prev.data, payload.rate_date),
     rate: payload.rate,
     rate_source: CONFIRMED_RATE_SOURCE,
     base_amount: payload.base_amount,
@@ -80,8 +128,10 @@ function confirmRate(
  */
 export function applyExpenseEvent(state: Draft, event: ExpenseEvent): void {
   if (event.type === 'expense.created') {
+    const claim = occurrenceClaim(state, event);
     checkExpense(state, event.payload, event);
     const record: ExpenseRecord = { ...createdMeta(event), data: event.payload, deleted: false };
+    if (claim !== null) state.claimOccurrence(claim, event.entity_id);
     return putRecord(state, 'expense', record, event.type);
   }
   const prev = current(state, 'expense', event);

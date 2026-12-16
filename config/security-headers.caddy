@@ -1,6 +1,8 @@
 # Security headers for every response. Imported by config/Caddyfile.
 # The CSP allows only same-origin files, and connect-src 'self' means the API must be on the same
 # origin as the web app. A split-origin setup is not supported (F19). The Caddyfile serves both.
+# The live update stream (GET /v1/groups/{id}/stream) is a same-origin fetch, so connect-src
+# 'self' covers it. No other origin is allowed for it.
 # The CSP has no 'unsafe-inline' and no 'unsafe-eval' (D24).
 header {
 	Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"

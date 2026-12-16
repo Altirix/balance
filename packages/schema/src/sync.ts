@@ -34,7 +34,8 @@ export type PushStatus = z.infer<typeof PushStatus>;
 /**
  * Machine-readable reason of a failed or aborted push result. The projection codes come from
  * `ProjectionError` in packages/core; the API adds `ID_REUSE`, `AUTHOR_NOT_MEMBER`,
- * `SYSTEM_AUTHOR`, and `ABORTED`.
+ * `SYSTEM_AUTHOR`, `ABORTED`, and `ATTACHMENT_MISSING` (an `attachment.added` whose file the
+ * server does not hold).
  */
 export const PUSH_ERROR_CODES = [
   'WRONG_GROUP',
@@ -53,6 +54,7 @@ export const PUSH_ERROR_CODES = [
   'AUTHOR_NOT_MEMBER',
   'SYSTEM_AUTHOR',
   'ABORTED',
+  'ATTACHMENT_MISSING',
 ] as const;
 /** Push error code schema. */
 export const PushErrorCode = z.enum(PUSH_ERROR_CODES);

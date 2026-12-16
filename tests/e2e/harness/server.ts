@@ -1,7 +1,8 @@
 /**
  * Test servers, run as one child process of the global setup (through tsx, so the TypeScript
  * sources of @balance/api load as they are):
- *  1. the real API app on PGlite (in memory) with the real migrations and test limits;
+ *  1. the real API app on PGlite (in memory) with the real migrations and test limits, and the
+ *     live update streams on the LISTEN of PGlite;
  *  2. a control server (127.0.0.1, test only, never in apps/api) that runs one tick of the
  *     recurring worker against the same database with a clock that the test chooses;
  *  3. a static server for the built web app that proxies /v1 to the API, with the real
@@ -12,9 +13,19 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
-import { createApp, dbSchema, MIGRATIONS_FOLDER, parseLimits, type Database } from '@balance/api';
-import { createFoldingStateLoader } from '@balance/api/store';
+import {
+  createApp,
+  createSourceHeadListener,
+  createStreamHub,
+  dbSchema,
+  MIGRATIONS_FOLDER,
+  parseLimits,
+  streamSettings,
+  type Database,
+} from '@balance/api';
+import { createFoldingStateLoader, createObjectStorage } from '@balance/api/store';
 import { runTick, silentLog } from '../../../apps/worker/src/index.ts';
+import { upsertSnapshots } from '../../../apps/worker/src/rates/index.ts';
 import { startControlServer } from './control-server.ts';
 import { listenFetchApp } from './node-adapter.ts';
 import { LIMITS_FILE, SECURITY_HEADERS_FILE, WEB_DIST } from './paths.ts';
@@ -26,9 +37,20 @@ async function main(): Promise<void> {
   const pg = drizzle(client, { schema: dbSchema });
   await migrate(pg, { migrationsFolder: MIGRATIONS_FOLDER });
 
+  const limits = parseLimits(readFileSync(LIMITS_FILE, 'utf8'));
+  // Live update streams hear new heads through LISTEN on the same PGlite database, as the API
+  // does on Postgres. Worker ticks of the control server append there too.
+  const streamHub = createStreamHub({
+    db: pg as unknown as Database,
+    settings: streamSettings(limits.stream),
+    listener: createSourceHeadListener(client),
+  });
   const app = createApp({
     config: { maxBodyBytes: 1_048_576, version: 'e2e' },
-    limits: parseLimits(readFileSync(LIMITS_FILE, 'utf8')),
+    limits,
+    streamHub,
+    // Attachment files live in memory for the run (the routes exist only with a storage).
+    storage: await createObjectStorage({ driver: 'memory' }),
     // Both Drizzle drivers extend PgDatabase. The API store code is the same for both.
     db: pg as unknown as Database,
     onUnhandledError: (err) => console.error(`api unhandled error: ${err.name}`),
@@ -37,8 +59,16 @@ async function main(): Promise<void> {
 
   // The worker has its own state loader, as in production, where it is another process.
   const loader = createFoldingStateLoader();
-  const control = await startControlServer((now) =>
-    runTick({ db: pg as unknown as Database, loader, batchSize: 50, log: silentLog }, now),
+  const control = await startControlServer(
+    (now) => runTick({ db: pg as unknown as Database, loader, batchSize: 50, log: silentLog }, now),
+    // Test-only: rates that the rate job of the worker would have stored (base EUR).
+    (days) =>
+      upsertSnapshots(
+        pg as unknown as Database,
+        Object.entries(days).map(([date, rates]) => ({ base: 'EUR', date, rates })),
+        'e2e',
+        new Date(),
+      ),
   );
 
   const headers = readCaddyHeaders(SECURITY_HEADERS_FILE);

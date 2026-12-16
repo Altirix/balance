@@ -10,7 +10,8 @@ import {
   type Frequency,
   type SplitMethod,
 } from '@balance/schema';
-import { formatAmount } from '../../features/expenses/format';
+import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { formatAmount } from '../../features/currency/format';
 import {
   defaultParticipantIds,
   initialOf,
@@ -51,6 +52,7 @@ const PRO_RATA_METHODS: readonly SplitMethod[] = ['equal', 'percent', 'weight'];
 const IDS = {
   title: 'recurring-title',
   amount: 'recurring-amount',
+  currency: 'recurring-currency',
   payer: 'recurring-payer',
   anchor: 'recurring-anchor',
   day: 'recurring-day',
@@ -95,6 +97,7 @@ function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']):
     ? ctx.memberId
     : (selectable[0]?.id ?? '');
   return newRecurringDraft({
+    currency: ctx.currency,
     date,
     payerId,
     participantIds: defaultParticipantIds(ctx.state, date),
@@ -105,13 +108,15 @@ function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']):
 function EditorForm({ ctx, bill }: EditorFormProps) {
   const f = t.recurring.form;
   const navigate = useNavigate();
-  const { state, currency } = ctx;
+  const { state } = ctx;
   const [draft, setDraft] = useState<RecurringDraft>(() => initialDraft(ctx, bill));
   const [view, setView] = useState<'form' | 'split'>('form');
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const baseVersion = useRef(bill?.version ?? 0);
+  const currency = draft.currency;
+  const foreign = currency !== ctx.currency;
   const today = dateInZone(ctx.timeZone);
 
   const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
@@ -119,8 +124,8 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   const presets = useMemo(() => livePresets(state), [state]);
   const livePresetIds = useMemo(() => presets.map((p) => p.id), [presets]);
   const evaluation = useMemo(
-    () => evaluateRecurring(draft, { currency, groupMemberIds, livePresetIds }),
-    [draft, currency, groupMemberIds, livePresetIds],
+    () => evaluateRecurring(draft, { groupMemberIds, livePresetIds }),
+    [draft, groupMemberIds, livePresetIds],
   );
 
   const patch = (change: Partial<RecurringDraft>) => setDraft((d) => ({ ...d, ...change }));
@@ -277,24 +282,20 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
               error={amountError}
             />
           </div>
-          <div className="field amount-row__currency">
-            <label className="field__label" htmlFor="recurring-currency">
-              {f.currency}
-            </label>
-            <select
-              id="recurring-currency"
-              className="input"
-              disabled
+          <div className="amount-row__currency">
+            <CurrencyPicker
+              id={IDS.currency}
+              label={f.currency}
               value={currency}
-              aria-describedby="recurring-currency-hint"
-            >
-              <option value={currency}>{currency}</option>
-            </select>
+              onChange={(code) => patch({ currency: code })}
+            />
           </div>
         </div>
-        <p id="recurring-currency-hint" className="field__hint amount-row__hint">
-          {f.currencyHint}
-        </p>
+        {foreign ? (
+          <p id="recurring-currency-hint" className="field__hint amount-row__hint">
+            {f.foreignHint}
+          </p>
+        ) : null}
 
         <div className="field">
           <label className="field__label" htmlFor={IDS.title}>

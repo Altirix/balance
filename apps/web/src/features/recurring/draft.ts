@@ -27,6 +27,8 @@ export interface RecurringDraft {
   title: string;
   /** Amount text, always positive. */
   amount: string;
+  /** Currency of the bill. Each run converts it to the group currency at the rate of its date. */
+  currency: string;
   payerId: string;
   categoryId: string;
   frequency: Frequency;
@@ -45,6 +47,7 @@ export interface RecurringDraft {
 
 /** A new bill: monthly from `date`, equal split among the given members. */
 export function newRecurringDraft(input: {
+  currency: string;
   date: string;
   payerId: string;
   participantIds: readonly string[];
@@ -52,6 +55,7 @@ export function newRecurringDraft(input: {
   return {
     title: '',
     amount: '',
+    currency: input.currency,
     payerId: input.payerId,
     categoryId: DEFAULT_CATEGORY_ID,
     frequency: 'monthly',
@@ -69,6 +73,7 @@ export function draftFromRecurring(data: RecurringCreatedPayload): RecurringDraf
   return {
     title: data.title,
     amount: amountToInputText(data.amount, data.currency),
+    currency: data.currency,
     payerId: data.payer_member_id,
     categoryId: data.category_id,
     frequency: data.frequency,
@@ -82,8 +87,6 @@ export function draftFromRecurring(data: RecurringCreatedPayload): RecurringDraf
 }
 
 export interface RecurringContext {
-  /** Group base currency. The bill uses it until the rate step (M3). */
-  currency: string;
   groupMemberIds: readonly string[];
   /** IDs of presets that are not deleted. */
   livePresetIds: readonly string[];
@@ -127,7 +130,7 @@ export function evaluateRecurring(
   draft: RecurringDraft,
   ctx: RecurringContext,
 ): RecurringEvaluation {
-  const parsed = parseAmountText(draft.amount, ctx.currency);
+  const parsed = parseAmountText(draft.amount, draft.currency);
   const total = parsed.ok ? parsed.amount : null;
   const amountError = parsed.ok ? null : { error: parsed.error, digits: parsed.digits };
   const title = draft.title.trim();
@@ -153,7 +156,7 @@ export function evaluateRecurring(
   const split = evaluateSplit(draft.split, {
     total,
     refund: false,
-    currency: ctx.currency,
+    currency: draft.currency,
     groupMemberIds: ctx.groupMemberIds,
   });
   const ownSplitOk =
@@ -179,7 +182,7 @@ export function evaluateRecurring(
     const candidate = RecurringCreatedPayload.safeParse({
       title,
       amount: total,
-      currency: ctx.currency,
+      currency: draft.currency,
       payer_member_id: draft.payerId,
       preset_id: draft.presetId,
       split: draft.presetId === null ? split.split : null,
@@ -191,7 +194,7 @@ export function evaluateRecurring(
       pro_rata: draft.proRata,
     });
     if (candidate.success) {
-      ruleError = billRuleProblem(candidate.data, ctx.currency);
+      ruleError = billRuleProblem(candidate.data);
       if (ruleError === null) payload = candidate.data;
     } else {
       ruleError = 'EXPENSE_INVALID';

@@ -1,5 +1,6 @@
 import { liveQuery, type Subscription } from 'dexie';
 import { ApiError, pullEvents, pushEvents } from '../api/client';
+import { openGroupStream, type StreamMessage } from '../api/stream';
 import { getDb, type BalanceDb } from '../db/schema';
 import { createStore, type Store } from '../state/create-store';
 import { setPendingCount, setSyncError, setSyncing } from '../state/sync-status';
@@ -10,11 +11,16 @@ import {
   MAX_AUTO_RETRIES,
   PERIODIC_PULL_MS,
   PULL_PAGE_LIMIT,
+  STREAM_CONNECT_TIMEOUT_MS,
+  STREAM_IDLE_GRACE_MS,
+  STREAM_RETRY_DEFAULT_MS,
+  STREAM_STABLE_MS,
 } from './constants';
 import { createGroupLock, LockLostError, type LockMode } from './lock';
 import { recoverCredentials } from '../group/security';
 import { isWaiting, loadGroupOutbox } from './outbox';
 import { GroupGoneError, LogMismatchError, pullToHead, SeqGapError, type PullFn } from './pull';
+import type { AfterPullHook } from './rates';
 import {
   pushOutbox,
   PushInstanceFullError,
@@ -51,14 +57,40 @@ export interface EngineStatus {
   nextRetryAt: number | null;
   /** The server saw an event time far ahead of its clock: show the one-time clock notice. */
   clockAhead: boolean;
+  /**
+   * The live update stream is open (D08). While it is not, the engine pulls on a timer while the
+   * tab is visible.
+   */
+  live: boolean;
 }
 
 /** How one run ended. */
 export type RunResult = 'done' | 'busy' | 'failed' | 'offline' | 'stopped' | 'link-invalid';
 
-/** What starts a run. Every trigger but `periodic` and `backoff` starts the retry count anew. */
+/**
+ * What starts a run. Every trigger but `periodic`, `backoff` and `notice` starts the retry count
+ * anew. `notice` is the live stream: a new head, or a stream that ended.
+ */
 export type SyncTrigger =
-  'start' | 'outbox' | 'online' | 'visible' | 'periodic' | 'backoff' | 'retry' | 'manual';
+  | 'start'
+  | 'outbox'
+  | 'online'
+  | 'visible'
+  | 'periodic'
+  | 'backoff'
+  | 'retry'
+  | 'manual'
+  | 'notice';
+
+/**
+ * Opens the live update stream of a group (D08, M3-06). The API client's `openGroupStream` fits.
+ * The messages end when the server closes the stream and throw when it breaks or `signal` aborts.
+ */
+export type StreamFn = (
+  groupId: string,
+  auth: { token: string; grant: string | null },
+  signal: AbortSignal,
+) => Promise<AsyncIterable<StreamMessage>>;
 
 /** Options of `createSyncEngine`. Everything but `groupId` has a production default. */
 export interface SyncEngineOptions {
@@ -82,6 +114,13 @@ export interface SyncEngineOptions {
    * invalid. Returns true when this device now uses new credentials. Default: `recoverCredentials`.
    */
   recover?: (groupId: string) => Promise<boolean>;
+  /** Live update stream. Default: `openGroupStream`. Null turns it off: the engine pulls on a timer. */
+  stream?: StreamFn | null;
+  /**
+   * Runs after each pull, inside the sync lock: the rate cache and rate confirmations (D13,
+   * sync/rates.ts). It must not throw. None by default; `startSync` passes `createRateHook()`.
+   */
+  afterPull?: AfterPullHook;
 }
 
 /** Sync engine of one group (02 Architecture section 3). Framework-free. */
@@ -152,6 +191,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const target = options.target === undefined ? globalThis.window : options.target;
   const report = options.reportStatus ?? true;
   const lock = createGroupLock(db, groupId, { mode: options.lockMode ?? 'auto', now });
+  const openStream: StreamFn | null =
+    options.stream === undefined ? (g, a, signal) => openGroupStream(g, a, signal) : options.stream;
 
   const status = createStore<EngineStatus>({
     groupId,
@@ -164,6 +205,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     pinRequired: false,
     nextRetryAt: null,
     clockAhead: false,
+    live: false,
   });
   const patch = (p: Partial<EngineStatus>) => {
     status.set((s) => ({ ...s, ...p }));
@@ -184,6 +226,15 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   let outboxSub: Subscription | undefined;
   const seenWaiting = new Set<string>();
   const cleanups: (() => void)[] = [];
+  /** The stream connection now open or opening. `closed` marks one this engine ended itself. */
+  let conn: { abort: AbortController; closed: boolean } | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Streams in a row that failed or ended before `STREAM_STABLE_MS`. */
+  let streamFailures = 0;
+  /** Highest head seq the open stream announced. */
+  let noticeHead = 0;
+  /** A pull for stream notices is planned or running. */
+  let noticeRunning = false;
 
   const clearRetry = () => {
     if (retryTimer !== undefined) clearTimeout(retryTimer);
@@ -265,6 +316,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           }
         }
         await pullToHead(db, groupId, token, pull, pullLimit, renew);
+        await options.afterPull?.({ db, groupId, auth: { token, grant } });
         if (summary.clockAhead) await noteClockAhead();
       });
       if (!out.acquired) {
@@ -319,7 +371,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   function syncNow(trigger: SyncTrigger = 'manual'): Promise<RunResult> {
     if (trigger === 'retry' || trigger === 'manual' || trigger === 'start') pushStopped = false;
-    if (trigger !== 'periodic' && trigger !== 'backoff') {
+    if (trigger !== 'periodic' && trigger !== 'backoff' && trigger !== 'notice') {
       // A fresh reason to try: the failure cap starts again.
       if (status.get().failures >= MAX_AUTO_RETRIES) patch({ failures: 0 });
       if (trigger === 'retry') patch({ failures: 0, error: false });
@@ -359,12 +411,154 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   function setPeriodic(): void {
     if (periodicTimer !== undefined) clearInterval(periodicTimer);
     periodicTimer = undefined;
-    if (!stopped && target !== null && visible()) {
+    const s = status.get();
+    // An open stream says when to pull. The timer is the fallback while it is not open.
+    if (!stopped && target !== null && visible() && !s.live && !s.linkInvalid && !s.pinRequired) {
       periodicTimer = setInterval(() => requestSync('periodic'), PERIODIC_PULL_MS);
     }
   }
 
+  /**
+   * Pulls once for a burst of head notices. It waits for the run in flight, which may already
+   * pull to that head, and pulls only while the cursor is below the newest notice. So a burst of
+   * notices never makes two pulls for the same head.
+   */
+  async function pullForNotices(): Promise<void> {
+    for (;;) {
+      for (let busy = next ?? current; busy !== null; busy = next ?? current) {
+        await busy.catch(() => 'failed');
+      }
+      if (stopped) return;
+      const cursor = (await db.groups.get(groupId))?.cursor_seq;
+      if (cursor === undefined || cursor >= noticeHead) return;
+      const wanted = noticeHead;
+      const result = await syncNow('notice').catch(() => 'failed');
+      // A failed run retries with backoff. A new notice starts again.
+      if (result !== 'done') return;
+      const after = (await db.groups.get(groupId))?.cursor_seq ?? 0;
+      if (after < wanted) return;
+    }
+  }
+
+  function onHead(seq: number): void {
+    if (seq <= noticeHead) return;
+    noticeHead = seq;
+    if (noticeRunning) return;
+    noticeRunning = true;
+    void pullForNotices().finally(() => {
+      noticeRunning = false;
+    });
+  }
+
+  /** The stream is wanted: sync runs, the tab is visible, the device is online, access is fine. */
+  function wantStream(): boolean {
+    const s = status.get();
+    return (
+      openStream !== null &&
+      started &&
+      !stopped &&
+      visible() &&
+      isOnline() &&
+      !s.linkInvalid &&
+      !s.pinRequired
+    );
+  }
+
+  function closeStream(): void {
+    if (reconnectTimer !== undefined) clearTimeout(reconnectTimer);
+    reconnectTimer = undefined;
+    if (conn !== null) {
+      conn.closed = true;
+      conn.abort.abort();
+      conn = null;
+    }
+    if (status.get().live) patch({ live: false });
+  }
+
+  /** Opens or closes the stream to match `wantStream`. */
+  function updateStream(): void {
+    if (!wantStream()) {
+      closeStream();
+      setPeriodic();
+      return;
+    }
+    if (conn === null && reconnectTimer === undefined) void connectStream();
+  }
+
+  function reconnectLater(delay: number): void {
+    if (reconnectTimer !== undefined) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = undefined;
+      updateStream();
+    }, delay);
+  }
+
+  /**
+   * One stream connection. It pulls on each new head. When it ends or fails it plans the next
+   * connection: after the server retry hint, with backoff when streams keep failing, and after
+   * `Retry-After` for a 429. A stream that ends, or a 401 or 403, also starts a pull: the pull
+   * catches up and finds out why (the link is no longer valid, or the PIN is needed).
+   */
+  async function connectStream(): Promise<void> {
+    if (openStream === null) return;
+    const me = { abort: new AbortController(), closed: false };
+    conn = me;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const arm = (ms: number) => {
+      if (watchdog !== undefined) clearTimeout(watchdog);
+      // No block in time: the connection is dead even if the socket looks open.
+      watchdog = setTimeout(() => me.abort.abort(), ms);
+    };
+    let openedAt: number | null = null;
+    let retryMs = STREAM_RETRY_DEFAULT_MS;
+    let idleMs = STREAM_CONNECT_TIMEOUT_MS;
+    let refusal: ApiError | null = null;
+    arm(idleMs);
+    try {
+      const group = await db.groups.get(groupId);
+      if (group === undefined || me.closed) return;
+      const auth = { token: group.token, grant: group.grant ?? null };
+      const messages = await openStream(groupId, auth, me.abort.signal);
+      for await (const m of messages) {
+        if (me.closed) break;
+        if (m.type === 'ready') {
+          openedAt = now();
+          if (m.retryMs !== null) retryMs = m.retryMs;
+          if (m.heartbeatMs !== null) idleMs = m.heartbeatMs * 2 + STREAM_IDLE_GRACE_MS;
+          noticeHead = 0;
+          patch({ live: true });
+          setPeriodic();
+        } else if (m.type === 'head') {
+          onHead(m.seq);
+        }
+        arm(idleMs);
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.kind === 'http') refusal = err;
+    } finally {
+      if (watchdog !== undefined) clearTimeout(watchdog);
+      if (conn === me) conn = null;
+    }
+    if (me.closed || stopped) return;
+    me.abort.abort();
+    patch({ live: false });
+    setPeriodic();
+    const lived = openedAt === null ? 0 : now() - openedAt;
+    streamFailures = lived >= STREAM_STABLE_MS ? 0 : streamFailures + 1;
+    // Not after a plain network failure before the stream opened: the pull would fail as well.
+    if (openedAt !== null || refusal?.status === 401 || refusal?.status === 403) {
+      requestSync('notice');
+    }
+    const wait = Math.max(
+      retryMs,
+      (refusal?.retryAfterSeconds ?? 0) * 1000,
+      streamFailures > 0 ? backoffDelay(streamFailures, random) : 0,
+    );
+    reconnectLater(wait);
+  }
+
   function detach(): void {
+    closeStream();
     clearRetry();
     if (periodicTimer !== undefined) clearInterval(periodicTimer);
     periodicTimer = undefined;
@@ -395,20 +589,29 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       },
     });
     if (target !== null && target !== undefined) {
-      const onOnline = () => requestSync('online');
+      const onOnline = () => {
+        requestSync('online');
+        updateStream();
+      };
+      // A hidden tab or a device offline closes the stream; showing the tab opens it again.
+      const onOffline = () => updateStream();
       const onVisibility = () => {
         setPeriodic();
         if (visible()) requestSync('visible');
+        updateStream();
       };
       target.addEventListener('online', onOnline);
+      target.addEventListener('offline', onOffline);
       target.document?.addEventListener('visibilitychange', onVisibility);
       cleanups.push(() => {
         target.removeEventListener('online', onOnline);
+        target.removeEventListener('offline', onOffline);
         target.document?.removeEventListener('visibilitychange', onVisibility);
       });
       setPeriodic();
     }
     requestSync('start');
+    updateStream();
   }
 
   function stop(): void {

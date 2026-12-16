@@ -26,13 +26,16 @@ export class ApiError extends Error {
   readonly status: number;
   /** Error code from the server body (for example `unauthorized`), or a client code. */
   readonly code: string;
+  /** Seconds from a `Retry-After` header (429), or null. Read by the stream only. */
+  readonly retryAfterSeconds: number | null;
 
-  constructor(kind: ApiErrorKind, status: number, code: string) {
+  constructor(kind: ApiErrorKind, status: number, code: string, retryAfterSeconds?: number | null) {
     super(`API error ${status} ${code}`);
     this.name = 'ApiError';
     this.kind = kind;
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds ?? null;
   }
 
   /**
@@ -61,7 +64,8 @@ export class ApiError extends Error {
  */
 export type GroupAuth = string | { token: string; grant?: string | null };
 
-function authHeaders(auth: GroupAuth): Record<string, string> {
+/** Headers that prove access: `Authorization: Bearer` and, with a grant, `X-Pin-Grant`. */
+export function authHeaders(auth: GroupAuth): Record<string, string> {
   const { token, grant } = typeof auth === 'string' ? { token: auth, grant: null } : auth;
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (typeof grant === 'string') headers[PIN_GRANT_HEADER] = grant;
@@ -76,7 +80,8 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-function errorCode(body: unknown): string {
+/** The error code of a JSON error body, or `unknown`. Only a short lower-case code is kept. */
+export function errorCode(body: unknown): string {
   if (typeof body === 'object' && body !== null && 'error' in body) {
     const inner = (body as { error: unknown }).error;
     if (typeof inner === 'object' && inner !== null && 'code' in inner) {

@@ -1,8 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
+import { newId } from '@balance/schema';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';
-import { recordSettlement } from '../../features/settlements/actions';
+import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { formatAmount as formatMoneyText } from '../../features/currency/format';
+import { baseTotalOf } from '../../features/currency/rate-text';
+import { useDraftRate } from '../../features/currency/use-rate';
+import { recordSettlement, todayOf } from '../../features/settlements/actions';
 import {
   amountFieldText,
   formatAmount,
@@ -11,10 +16,15 @@ import {
 } from '../../features/settlements/money';
 import { previewPayment } from '../../features/settlements/preview';
 import { buildBalanceView, type BalanceView } from '../../features/settlements/view';
+import { releaseDrafts } from '../../features/attachments/local';
+import { kickUploads } from '../../features/attachments/queue';
+import { getDb } from '../../db/schema';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { AmountField } from './AmountField';
 import { amountError } from './amount-error';
+import { RateSection } from '../expenses/RateSection';
+import { PhotoSection } from '../attachments/PhotoSection';
 import '../../styles/balances.css';
 
 /** Settle up: pick or confirm who pays whom, set the amount (partial is fine), mark as paid. */
@@ -75,35 +85,69 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
     fixed ? toParam : (first?.to ?? memberIds.find((id) => id !== (first?.from ?? memberId)) ?? ''),
   );
   const [typed, setTyped] = useState<string | null>(null);
+  // The currency of the payment. Balances stay in the group currency (docs/04 section 5.1).
+  const [currency, setCurrency] = useState(view.currency);
+  const [manual, setManual] = useState('');
+  const [manualOpen, setManualOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A new payment has its ID from the start, so photos picked in the form can name their owner.
+  const [photoOwnerId] = useState(() => newId());
   const inputRef = useRef<HTMLInputElement>(null);
 
   const suggested = view.transfers.find((x) => x.from === payer && x.to === receiver);
   // Until the member types, the field follows the suggested transfer for the chosen pair.
-  const text = typed ?? (suggested ? amountFieldText(suggested.amount, view.currency) : '');
-  const result = parseAmountField(text, view.currency);
+  const foreign = currency !== view.currency;
+  const text =
+    typed ?? (suggested && !foreign ? amountFieldText(suggested.amount, view.currency) : '');
+  const result = parseAmountField(text, currency);
   const samePair = payer === receiver || payer === '' || receiver === '';
-  const error = typed !== null || attempted ? amountError(result, view.currency) : null;
+  const error = typed !== null || attempted ? amountError(result, currency) : null;
+
+  const today = todayOf(state);
+  const rate = useDraftRate({ date: today, currency, baseCurrency: view.currency, manual });
+  const rateReady = rate.status === 'ready' ? rate : null;
+  // The payment in base minor units, which the balances use.
+  const base = !result.ok
+    ? null
+    : !foreign
+      ? ({ ok: true, amount: result.minor } as const)
+      : rateReady === null
+        ? null
+        : baseTotalOf(result.minor, rateReady.rate, currency, view.currency);
+  const baseMinor = base?.ok === true ? base.amount : null;
+  const rateBlocked = foreign && (rateReady === null || (base !== null && !base.ok));
 
   const preview =
-    result.ok && !samePair
-      ? previewPayment(view.balances, { from: payer, to: receiver, amount: result.minor })
+    baseMinor !== null && baseMinor > 0 && !samePair
+      ? previewPayment(view.balances, { from: payer, to: receiver, amount: baseMinor })
       : null;
   const over = preview ? preview.overpayment.fromOverpays || preview.overpayment.toOverpaid : false;
   const others = view.transfers.filter((x) => x.from !== payer || x.to !== receiver);
 
   async function save() {
-    if (!result.ok || samePair) return;
+    if (!result.ok || samePair || baseMinor === null || baseMinor <= 0) return;
     setBusy(true);
     setFailed(false);
     try {
       await recordSettlement(
         { state, groupId: group.group_id, memberId },
-        { from: payer, to: receiver, amount: result.minor },
+        {
+          from: payer,
+          to: receiver,
+          amount: result.minor,
+          ...(foreign && rateReady !== null
+            ? { foreign: { currency, rate: rateReady, baseAmount: baseMinor } }
+            : {}),
+        },
+        undefined,
+        photoOwnerId,
       );
+      // The payment is queued: its photos may upload now. It never waits for them.
+      await releaseDrafts(getDb(), photoOwnerId);
+      kickUploads(group.group_id);
       void navigate('/group');
     } catch {
       setFailed(true);
@@ -116,6 +160,10 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
     setAttempted(true);
     if (!result.ok || samePair) {
       inputRef.current?.focus();
+      return;
+    }
+    if (rateBlocked || baseMinor === null || baseMinor <= 0) {
+      document.getElementById('settle-rate-own')?.focus();
       return;
     }
     if (over && !confirming) {
@@ -192,7 +240,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
           id="settle-amount"
           label={s.amountLabel}
           value={text}
-          currency={view.currency}
+          currency={currency}
           onChange={(value) => {
             setTyped(value);
             setConfirming(false);
@@ -200,6 +248,50 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
           error={error}
           hint={s.partialHint}
           inputRef={inputRef}
+        />
+        <div className="field">
+          <CurrencyPicker
+            id="settle-currency"
+            label={t.currency.settle.currency}
+            value={currency}
+            onChange={(code) => {
+              setCurrency(code);
+              setTyped(null);
+              setManual('');
+              setManualOpen(false);
+              setConfirming(false);
+            }}
+          />
+          <p className="field__hint">{t.currency.settle.hint}</p>
+        </div>
+        <RateSection
+          id="settle-rate"
+          currency={currency}
+          baseCurrency={view.currency}
+          rate={rate}
+          total={result.ok ? result.minor : null}
+          manual={manual}
+          onManual={(value) => {
+            setManual(value);
+            setConfirming(false);
+          }}
+          manualOpen={manualOpen}
+          onManualOpen={setManualOpen}
+          today={today}
+          attempted={attempted}
+        />
+        {attempted && rateBlocked && result.ok ? (
+          <p role="alert" className="field__error">
+            {t.currency.settle.needsRate}
+          </p>
+        ) : null}
+        <PhotoSection
+          groupId={group.group_id}
+          memberId={memberId}
+          state={state}
+          ownerType="settlement"
+          ownerId={photoOwnerId}
+          draft
         />
       </form>
 
@@ -262,7 +354,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
         </button>
       </div>
 
-      {confirming && result.ok ? (
+      {confirming && result.ok && baseMinor !== null ? (
         <div className="confirm" role="group" aria-labelledby="confirm-title">
           <p id="confirm-title" className="confirm__title">
             {s.confirmTitle}
@@ -272,7 +364,9 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
             {s.confirmQuestion(
               nameOf(payer),
               nameOf(receiver),
-              formatAmount(result.minor, view.currency),
+              foreign
+                ? `${formatMoneyText(result.minor, currency)} (${formatAmount(baseMinor, view.currency)})`
+                : formatAmount(result.minor, view.currency),
             )}
           </p>
           <div className="button-row">

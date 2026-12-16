@@ -71,6 +71,8 @@ export class Draft implements ProjectionState {
   private conflictsOwned = false;
   private _pending: string[];
   private pendingOwned = false;
+  private _occurrences: Writable<string>;
+  private occurrencesOwned = false;
   private journal: (() => void)[] | null = null;
 
   /** Starts a draft that shares everything with `base`. `base` is never changed. */
@@ -92,6 +94,7 @@ export class Draft implements ProjectionState {
     this._staged = base.stagedBatches as Writable<AppliedEvent[]>;
     this._conflicts = base.conflicts as ConflictNotice[];
     this._pending = base.pendingEventIds as string[];
+    this._occurrences = base.occurrences as Writable<string>;
   }
 
   /** Group ID of the draft. */
@@ -153,6 +156,10 @@ export class Draft implements ProjectionState {
   /** Live pending event ID list. */
   get pendingEventIds(): readonly string[] {
     return this._pending;
+  }
+  /** Live recurring run claims (I13). */
+  get occurrences(): Readonly<Record<string, string>> {
+    return this._occurrences;
   }
 
   /** Starts recording undo steps. Nested calls are not supported. */
@@ -264,6 +271,20 @@ export class Draft implements ProjectionState {
     list.push(eventId);
   }
 
+  /** Records that `expenseId` claims a recurring bill run (I13). The caller checked the key is free. */
+  claimOccurrence(key: string, expenseId: string): void {
+    if (!this.occurrencesOwned) {
+      const before = this._occurrences;
+      this.journal?.push(() => {
+        this._occurrences = before;
+        this.occurrencesOwned = false;
+      });
+      this._occurrences = copyRecord(before);
+      this.occurrencesOwned = true;
+    }
+    this.setKey(this._occurrences, key, expenseId);
+  }
+
   /**
    * Returns the draft as a plain state and marks every object shared, so later writes copy
    * again. O(1). The returned state is never changed by this draft.
@@ -277,6 +298,7 @@ export class Draft implements ProjectionState {
     this.ownedStaged = new Set();
     this.conflictsOwned = false;
     this.pendingOwned = false;
+    this.occurrencesOwned = false;
     return {
       groupId: this._groupId,
       lastSeq: this._lastSeq,
@@ -293,6 +315,7 @@ export class Draft implements ProjectionState {
       stagedBatches: this._staged,
       conflicts: this._conflicts,
       pendingEventIds: this._pending,
+      occurrences: this._occurrences,
     };
   }
 

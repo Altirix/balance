@@ -8,9 +8,15 @@ import {
   MAX_TITLE_LENGTH,
   MAX_YEAR,
   MIN_YEAR,
+  newId,
   type PresetSplit,
 } from '@balance/schema';
+import { getDb } from '../../db/schema';
 import { t } from '../../i18n';
+import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { loadLastCurrency, saveLastCurrency } from '../../features/currency/last';
+import { baseTotalOf } from '../../features/currency/rate-text';
+import { useDraftRate, type KeptRate } from '../../features/currency/use-rate';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { addExpense, updateExpense } from '../../features/expenses/actions';
@@ -39,6 +45,7 @@ import {
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { namesByAmount } from '../../features/expenses/view';
 import { Avatar, MoneyField, Notice, Switch } from './fields';
+import { RateSection } from './RateSection';
 import { amountMessage, payersProblem, splitProblem, titleMessage } from './messages';
 import { PayersField } from './PayersField';
 import { SplitEditor } from './SplitEditor';
@@ -54,6 +61,9 @@ import {
 } from '../../features/presets';
 import { joinNames } from '../../features/roster';
 import { PresetPicker } from '../presets/PresetPicker';
+import { releaseDrafts } from '../../features/attachments/local';
+import { kickUploads } from '../../features/attachments/queue';
+import { PhotoSection } from '../attachments/PhotoSection';
 import { presetIssueMessage } from '../presets/messages';
 
 /** Route "/group/add". */
@@ -70,14 +80,6 @@ export function EditExpense() {
   if (ctx === null) return null;
   const record = ctx.state.expenses[expenseId];
   if (record === undefined || record.deleted) return <NotFound />;
-  if (record.data.currency !== ctx.currency) {
-    return (
-      <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.expenses.form.titleEdit}</h1>
-        <Notice>{t.expenses.common.otherCurrencyNotice}</Notice>
-      </section>
-    );
-  }
   return <ExpenseForm key={record.id} ctx={ctx} expense={record} />;
 }
 
@@ -97,10 +99,12 @@ const FIELD_IDS = {
   date: 'expense-date',
   payer: 'expense-payer',
   split: 'expense-split-edit',
+  currency: 'expense-currency',
+  rate: 'expense-rate',
 } as const;
 
 function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): ExpenseDraft {
-  if (expense) return draftFromExpense(expense.data, ctx.currency);
+  if (expense) return draftFromExpense(expense.data, expense.data.currency);
   const date = dateInZone(ctx.timeZone);
   const selectable = selectableMembers(ctx.state);
   const payerId = selectable.some((m) => m.id === ctx.memberId)
@@ -124,8 +128,23 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const [failed, setFailed] = useState(false);
   // The version the form opened with. A later change from another device makes a conflict (D07).
   const baseVersion = useRef(expense?.version ?? 0);
+  // A new expense has its ID from the start, so photos picked in the form can name their owner.
+  const [photoOwnerId] = useState(() => expense?.id ?? newId());
 
-  const { state, currency } = ctx;
+  const { state } = ctx;
+  /** The group currency. `currency` below is the currency of this expense. */
+  const baseCurrency = ctx.currency;
+  const [currency, setCurrency] = useState(
+    () => expense?.data.currency ?? loadLastCurrency(ctx.groupId) ?? baseCurrency,
+  );
+  const foreign = currency !== baseCurrency;
+  // The own rate: kept as text. A saved manual rate opens in the field.
+  const [manual, setManual] = useState(() =>
+    expense?.data.rate_source === 'manual' && expense.data.currency !== baseCurrency
+      ? expense.data.rate
+      : '',
+  );
+  const [manualOpen, setManualOpen] = useState(false);
   const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
   const payers = useMemo(() => selectableMembers(state), [state]);
   // The list of payers also shows a payer who is no longer selectable, so no line is lost.
@@ -140,6 +159,30 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     [draft, currency, groupMemberIds],
   );
   const today = dateInZone(ctx.timeZone);
+  // A saved rate stays while the date and the currency stay the same.
+  const kept = useMemo<KeptRate | undefined>(
+    () =>
+      expense === undefined || expense.data.currency === baseCurrency
+        ? undefined
+        : {
+            currency: expense.data.currency,
+            date: expense.data.expense_date,
+            rate: {
+              status: 'ready',
+              rate: expense.data.rate,
+              source: expense.data.rate_source,
+              rateDate: expense.data.rate_date ?? null,
+            },
+          },
+    [expense, baseCurrency],
+  );
+  const rate = useDraftRate({ date: draft.date, currency, baseCurrency, manual, kept });
+  const rateReady = rate.status === 'ready' ? rate : null;
+  const convertible =
+    rateReady === null || evaluation.total === null
+      ? true
+      : baseTotalOf(evaluation.total, rateReady.rate, currency, baseCurrency).ok;
+  const rateBlocked = foreign && (rateReady === null || !convertible);
 
   const presets = useMemo(() => livePresets(state), [state]);
   const chosenPreset = draft.presetId === null ? undefined : state.presets[draft.presetId];
@@ -192,14 +235,19 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const presetInputs = ['presetId', 'amount', 'refund', 'date'] as const;
 
   /** While a preset is chosen and the split is not changed by hand, fill the split from it. */
-  const reapplyPreset = (next: ExpenseDraft): ExpenseDraft => {
+  const reapplyPreset = (next: ExpenseDraft, cur: string = currency): ExpenseDraft => {
     if (next.presetId === null || next.presetEdited) return next;
     const preset = state.presets[next.presetId];
     if (preset === undefined || preset.deleted || !IsoDate.safeParse(next.date).success) {
       return next;
     }
-    const { total } = evaluateExpense(next, { currency, groupMemberIds });
-    const applied = applyPresetToExpense(preset, { state, date: next.date, total, currency });
+    const { total } = evaluateExpense(next, { currency: cur, groupMemberIds });
+    const applied = applyPresetToExpense(preset, {
+      state,
+      date: next.date,
+      total,
+      currency: cur,
+    });
     return applied.ok ? { ...next, split: applied.split, splitTouched: true } : next;
   };
 
@@ -208,6 +256,15 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       const next = { ...d, ...change };
       return presetInputs.some((key) => key in change) ? reapplyPreset(next) : next;
     });
+
+  const changeCurrency = (code: string) => {
+    if (code === currency) return;
+    setCurrency(code);
+    // An own rate belongs to one pair of currencies.
+    setManual('');
+    setManualOpen(false);
+    setDraft((d) => reapplyPreset(d, code));
+  };
 
   const choosePreset = (id: string | null) => {
     if (id !== null) return patch({ presetId: id, presetEdited: false });
@@ -283,6 +340,10 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     event.preventDefault();
     setAttempted(true);
     setFailed(false);
+    if (rateBlocked && evaluation.valid) {
+      document.getElementById(`${FIELD_IDS.rate}-own`)?.focus();
+      return;
+    }
     if (!evaluation.valid) {
       const first = evaluation.amountError
         ? FIELD_IDS.amount
@@ -298,13 +359,26 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
     }
     setBusy(true);
     try {
-      const payload = buildExpensePayload(draft, { currency, groupMemberIds }, expense?.data);
+      const payload = buildExpensePayload(
+        draft,
+        {
+          currency,
+          groupMemberIds,
+          ...(foreign && rateReady !== null ? { foreign: { baseCurrency, rate: rateReady } } : {}),
+        },
+        expense?.data,
+      );
       const who = { groupId: ctx.groupId, memberId: ctx.memberId };
       if (expense) {
         await updateExpense(who, expense.id, baseVersion.current, payload);
+        saveLastCurrency(ctx.groupId, currency);
         void navigate(`/expenses/${expense.id}`, { replace: true });
       } else {
-        await addExpense(who, payload);
+        await addExpense(who, payload, getDb(), photoOwnerId);
+        // The expense is queued: its photos may upload now. The expense never waits for them.
+        await releaseDrafts(getDb(), photoOwnerId);
+        kickUploads(ctx.groupId);
+        saveLastCurrency(ctx.groupId, currency);
         void navigate('/expenses', { replace: true });
       }
     } catch {
@@ -391,24 +465,29 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
               error={amountError}
             />
           </div>
-          <div className="field amount-row__currency">
-            <label className="field__label" htmlFor="expense-currency">
-              {f.currency}
-            </label>
-            <select
-              id="expense-currency"
-              className="input"
-              disabled
+          <div className="amount-row__currency">
+            <CurrencyPicker
+              id={FIELD_IDS.currency}
+              label={f.currency}
               value={currency}
-              aria-describedby="expense-currency-hint"
-            >
-              <option value={currency}>{currency}</option>
-            </select>
+              onChange={changeCurrency}
+            />
           </div>
         </div>
-        <p id="expense-currency-hint" className="field__hint amount-row__hint">
-          {f.currencyHint}
-        </p>
+
+        <RateSection
+          id={FIELD_IDS.rate}
+          currency={currency}
+          baseCurrency={baseCurrency}
+          rate={rate}
+          total={evaluation.total}
+          manual={manual}
+          onManual={setManual}
+          manualOpen={manualOpen}
+          onManualOpen={setManualOpen}
+          today={today}
+          attempted={attempted}
+        />
 
         <Switch
           label={f.refund}
@@ -574,6 +653,15 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           ) : null}
         </section>
 
+        <PhotoSection
+          groupId={ctx.groupId}
+          memberId={ctx.memberId}
+          state={state}
+          ownerType="expense"
+          ownerId={photoOwnerId}
+          draft={!expense}
+        />
+
         {inactiveNames.length > 0 ? (
           <Notice role="status" id="inactive-warning">
             {t.members.inactiveWarning(
@@ -595,6 +683,11 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           </Notice>
         ) : null}
 
+        {attempted && rateBlocked && evaluation.valid ? (
+          <p role="alert" className="field__error">
+            {t.currency.rate.saveBlocked}
+          </p>
+        ) : null}
         {payersReason ? (
           <p id="save-blocked" className="field__error">
             {f.payers.saveBlocked(payersReason)}

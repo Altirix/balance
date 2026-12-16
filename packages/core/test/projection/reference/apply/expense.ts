@@ -1,10 +1,11 @@
 import type { ExpenseCreatedPayload, ExpenseRateConfirmedPayload } from '@balance/schema';
-import { CONFIRMED_RATE_SOURCE, REPLACEABLE_RATE_SOURCE } from '../constants';
+import { CONFIRMED_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations } from '../errors';
 import { expenseMemberIds, validateExpenseInvariants } from '../invariants';
 import { createdMeta, putRecord, touchedMeta } from '../records';
 import type { AppliedEvent, AppliedEventOf, ExpenseRecord, ProjectionState } from '../state';
 import { baseCurrency, current, requireMembers } from './common';
+import { checkConfirmationRateDate, confirmationApplies } from './rate';
 
 /** Expense event types. */
 export type ExpenseEvent = AppliedEventOf<
@@ -42,14 +43,15 @@ function withBase<T extends { member_id: string; base_amount: number }>(
   });
 }
 
-/** Applies `expense.rate_confirmed`: only a provisional rate changes (D13). */
+/** Applies `expense.rate_confirmed`: a current confirmation of a provisional rate (D13). */
 function confirmRate(
   state: ProjectionState,
   prev: ExpenseRecord,
   event: AppliedEventOf<'expense.rate_confirmed'>,
 ): ExpenseCreatedPayload {
-  if (prev.data.rate_source !== REPLACEABLE_RATE_SOURCE) return prev.data;
+  if (!confirmationApplies(prev, event)) return prev.data;
   const { payload } = event;
+  checkConfirmationRateDate(payload.rate_date, prev.data.expense_date, event);
   if (
     !sameMembers(prev.data.payers, payload.payers) ||
     !sameMembers(prev.data.shares, payload.shares)
@@ -60,8 +62,11 @@ function confirmRate(
       event.id,
     );
   }
+  const rest = { ...prev.data };
+  delete rest.rate_date;
   const data: ExpenseCreatedPayload = {
-    ...prev.data,
+    ...rest,
+    ...(payload.rate_date === undefined ? {} : { rate_date: payload.rate_date }),
     rate: payload.rate,
     rate_source: CONFIRMED_RATE_SOURCE,
     base_amount: payload.base_amount,
@@ -78,9 +83,25 @@ function confirmRate(
  */
 export function applyExpenseEvent(state: ProjectionState, event: ExpenseEvent): ProjectionState {
   if (event.type === 'expense.created') {
+    const { recurring_bill_id: billId, occurrence_date: date } = event.payload;
+    const key = billId === null || date === null ? null : `${billId}:${date}`;
+    const holder = key === null ? undefined : state.occurrences[key];
+    if (holder !== undefined) {
+      throwIfViolations(
+        [
+          {
+            invariant: 'I13',
+            message: `recurring bill ${billId} already has expense ${holder} for ${date}`,
+          },
+        ],
+        event.id,
+      );
+    }
     checkExpense(state, event.payload, event);
     const record: ExpenseRecord = { ...createdMeta(event), data: event.payload, deleted: false };
-    return putRecord(state, 'expense', record, event.type);
+    const next = putRecord(state, 'expense', record, event.type);
+    if (key === null) return next;
+    return { ...next, occurrences: { ...state.occurrences, [key]: event.entity_id } };
   }
   const prev = current(state, 'expense', event);
   const meta = touchedMeta(event);

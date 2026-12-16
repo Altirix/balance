@@ -28,7 +28,7 @@ This file obeys `00-decisions.md` (D01, D03, D12, D19, D20, D22, D24, O3, O4, O8
 | Device ID | Device and event records | Mark who made each event (D02) | Same as group | Link holders, server operator |
 | Selected member | Device only | Skip "Who are you?" | Until the user clears site data | The user |
 | Payment handles | Server database and device | Build payment links (D22) | Same as group | Link holders, server operator |
-| Attachments | Object storage | Keep receipts | Same as group | Link holders, server operator |
+| Attachments | Object storage, and a row for each file in the database (size, hash, type, pixel size, upload time) | Keep receipts, count the quota | Same as group. A file that never got its event is deleted after 24 hours. | Link holders, server operator |
 | Exchange rates | Server database and device cache | Convert currencies | Kept with the expenses that use them | Everyone (public data) |
 | Receipt scan image | Server memory during the scan job. Local scan runtime on the operator network. | Read items (D20) | Deleted when the job ends or after 10 minutes | Server process, scan runtime. Nobody outside the operator hardware. |
 | IP address | Rate-limit memory only | Stop abuse (D25) | Short window. Never written to disk. | Server process |
@@ -45,14 +45,14 @@ flowchart LR
     PAY["Payment app on the device"]
 
     DEV <-->|"Group data over HTTPS"| SRV
-    SRV -->|"Currency codes and date only. No personal data."| RATE
+    SRV -->|"Base currency code and date only. No personal data."| RATE
     RATE -->|"Public rates"| SRV
     DEV -->|"Deep link: handle and amount. Opened on the device."| PAY
 ```
 
 | Flow | Starts at | Data that crosses | Data that never crosses | Control |
 |---|---|---|---|---|
-| Rate fetch | Worker | Currency codes, date | Group data, IP of users | Worker only. Browsers never call the provider. |
+| Rate fetch | Worker | Base currency code, date, a fixed User-Agent. The provider also sees the server's own IP address. | Group data, IP of users, cookies | Worker only. Browsers never call the provider; they read the server's `GET /v1/rates`. `RATES_ENABLED=false` turns it off. |
 | Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
 
 ## 4. What we never collect

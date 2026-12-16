@@ -74,8 +74,10 @@ describe('migrations', () => {
       `select table_name from information_schema.tables where table_schema = 'public' order by 1`,
     );
     expect(tables.rows.map((r) => r.table_name)).toEqual([
+      'attachment_objects',
       'devices',
       'events',
+      'fx_rates',
       'groups',
       'pin_grants',
       'recurring_bills',

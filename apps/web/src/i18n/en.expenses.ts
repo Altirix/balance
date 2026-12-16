@@ -76,8 +76,6 @@ export const expenses = {
     notFoundTitle: 'Expense not found',
     notFoundBody: 'This expense does not exist or was deleted.',
     toList: 'Back to expenses',
-    otherCurrencyNotice:
-      'This expense uses another currency. Editing foreign currency expenses comes later.',
     refundBadge: 'Refund',
     pendingBadge: 'Waiting to sync',
   },
@@ -99,7 +97,6 @@ export const expenses = {
     amount: 'Amount',
     amountHint: 'Numbers only. Use a dot or a comma for decimals.',
     currency: 'Currency',
-    currencyHint: 'The group currency. Other currencies come later.',
     refund: 'Refund',
     refundHint: 'Money back. The amount counts as negative.',
     description: 'Description',

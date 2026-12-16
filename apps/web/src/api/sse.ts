@@ -1,0 +1,96 @@
+/** Most characters of one unfinished stream block. A longer block means a broken stream. */
+export const SSE_MAX_BLOCK_CHARS = 16_384;
+
+/** One message of the group stream (D08). It never carries event data. */
+export type StreamMessage =
+  /** First block: the server heartbeat interval and its retry hint. */
+  | { type: 'ready'; heartbeatMs: number | null; retryMs: number | null }
+  /** The head seq of the group. The device pulls when it is above its cursor. */
+  | { type: 'head'; seq: number }
+  /** A heartbeat comment, or a block this client does not know. Shows the stream is alive. */
+  | { type: 'ping' };
+
+/** The stream sent something that is not a valid block. */
+export class SseFormatError extends Error {
+  constructor() {
+    super('Invalid event stream');
+    this.name = 'SseFormatError';
+  }
+}
+
+function count(value: unknown, max: number): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max
+    ? value
+    : null;
+}
+
+function readJson(data: string): Record<string, unknown> | null {
+  try {
+    const v: unknown = JSON.parse(data);
+    return typeof v === 'object' && v !== null && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Turns one block (the lines between blank lines) into a message. */
+export function parseBlock(block: string): StreamMessage {
+  let event = 'message';
+  let data: string | null = null;
+  let retry: number | null = null;
+  for (const line of block.split('\n')) {
+    if (line === '' || line.startsWith(':')) continue;
+    const at = line.indexOf(':');
+    const field = at < 0 ? line : line.slice(0, at);
+    const value = at < 0 ? '' : line.slice(at + 1).replace(/^ /, '');
+    if (field === 'event') event = value;
+    else if (field === 'data') data = data === null ? value : `${data}\n${value}`;
+    else if (field === 'retry' && /^\d{1,9}$/.test(value)) retry = Number(value);
+  }
+  const json = data === null ? null : readJson(data);
+  if (event === 'head') {
+    const seq = count(json?.seq, Number.MAX_SAFE_INTEGER);
+    if (seq === null) throw new SseFormatError();
+    return { type: 'head', seq };
+  }
+  if (event === 'ready') {
+    const seconds = count(json?.heartbeat_seconds, 3_600);
+    return { type: 'ready', heartbeatMs: seconds === null ? null : seconds * 1000, retryMs: retry };
+  }
+  return { type: 'ping' };
+}
+
+/**
+ * Reads a stream body as Server-Sent Events, block by block. Handles `\n`, `\r\n` and `\r` line
+ * ends and blocks split across chunks. Throws `SseFormatError` for a block that is too long or a
+ * `head` without a valid seq.
+ */
+export async function* readEventStream(
+  body: ReadableStream<Uint8Array>,
+): AsyncGenerator<StreamMessage, void, undefined> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  // A `\r` at the end of a chunk may be the first half of `\r\n`: keep it for the next chunk.
+  let carry = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      let text = carry + (done ? '' : decoder.decode(value, { stream: true }));
+      carry = !done && text.endsWith('\r') ? '\r' : '';
+      if (carry !== '') text = text.slice(0, -1);
+      buffer += text.replace(/\r\n?/g, '\n');
+      for (let i = buffer.indexOf('\n\n'); i >= 0; i = buffer.indexOf('\n\n')) {
+        const block = buffer.slice(0, i);
+        buffer = buffer.slice(i + 2);
+        yield parseBlock(block);
+      }
+      if (done) return;
+      if (buffer.length > SSE_MAX_BLOCK_CHARS) throw new SseFormatError();
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}

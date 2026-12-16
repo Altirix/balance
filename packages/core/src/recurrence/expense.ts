@@ -7,7 +7,7 @@ import {
 } from '@balance/schema';
 import { FxError } from '../fx/errors';
 import { convertExpenseLines } from '../fx/lines';
-import type { LockedRate } from '../fx/lock';
+import { rateDateInWindow, type LockedRate } from '../fx/lock';
 import { SAME_CURRENCY_RATE } from '../fx/limits';
 import { allocate, compareMemberIds } from '../money/allocate';
 import { MoneyError } from '../money/errors';
@@ -44,10 +44,12 @@ export interface OccurrenceExpenseInput {
   readonly roster: OccurrenceRoster;
   /**
    * Locked rate of the run date for a bill in another currency than the base currency (D11):
-   * the result of `lockRate` or `chooseRate`. Ignored for a bill in the base currency. Without
-   * it a foreign currency bill throws `CURRENCY_CONVERSION_UNSUPPORTED`.
+   * the result of `lockRate` or `chooseRate`. `rateDate` is the published date of the rate,
+   * which can be earlier than the run date (Friday's rate for a Saturday run, D12); it becomes
+   * `rate_date`. Ignored for a bill in the base currency. Without it a foreign currency bill
+   * throws `CURRENCY_CONVERSION_UNSUPPORTED`.
    */
-  readonly rate?: Pick<LockedRate, 'rate' | 'source'> | null;
+  readonly rate?: Pick<LockedRate, 'rate' | 'source' | 'rateDate'> | null;
 }
 
 /** The expense for one run, with notes for the activity log. */
@@ -259,9 +261,11 @@ function invalid(message: string): RecurrenceError {
  *   F05-A5), or the active days of its billing period when `pro_rata` is set (section 6.4).
  * - Without pro-rata, percent and weight splits (a preset or the bill's own) use the shared
  *   preset rule `applyPresetSplit` (section 6.3), so shares equal those of a manual expense.
- * - Same currency: rate 1 and base amounts equal amounts (I12). A foreign currency bill uses
- *   `input.rate` (section 4.3: total converted once, lines allocated); without it, it throws
- *   `CURRENCY_CONVERSION_UNSUPPORTED`.
+ * - Same currency: rate 1, no rate date, and base amounts equal amounts (I12). A foreign
+ *   currency bill uses `input.rate` (section 4.3: total converted once, lines allocated) and
+ *   stores its `rateDate` as `rate_date`; without a rate, it throws
+ *   `CURRENCY_CONVERSION_UNSUPPORTED`. A provider rate date after the run date or before the
+ *   look-back window is `EXPENSE_INVALID`.
  * The result passes the schema and `validateExpenseInvariants`. Throws `RecurrenceError`:
  * `NOT_AN_OCCURRENCE`, `PRESET_MISSING`, `ROSTER_INVALID`, `NO_ACTIVE_MEMBERS`,
  * `SPLIT_UNSUPPORTED` (item splits, and exact splits with pro-rata), `EXPENSE_INVALID`.
@@ -309,8 +313,16 @@ export function buildOccurrenceExpense(input: OccurrenceExpenseInput): Occurrenc
       throw error;
     }
   }
-  const rate =
-    foreign && input.rate ? input.rate : { rate: SAME_CURRENCY_RATE, source: 'provider' };
+  const rate: Pick<LockedRate, 'rate' | 'source' | 'rateDate'> =
+    foreign && input.rate
+      ? input.rate
+      : { rate: SAME_CURRENCY_RATE, source: 'provider', rateDate: null };
+  // A manual rate has no rate date (section 4.1). A provider rate is from the run date or an
+  // earlier day within the look-back window (D12).
+  const rateDate = rate.source === 'manual' ? null : rate.rateDate;
+  if (rateDate !== null && rate.source === 'provider' && !rateDateInWindow(rateDate, date)) {
+    throw invalid(`rate date ${rateDate} is not in the look-back window of ${date}`);
+  }
   let converted;
   try {
     converted = convertExpenseLines({
@@ -333,6 +345,7 @@ export function buildOccurrenceExpense(input: OccurrenceExpenseInput): Occurrenc
     currency: bill.currency,
     rate: rate.rate,
     rate_source: rate.source,
+    ...(rateDate === null ? {} : { rate_date: rateDate }),
     base_amount: converted.base_amount,
     payers: converted.payers,
     split: resolved.split,

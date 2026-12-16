@@ -1,4 +1,11 @@
-import type { ExpenseCreatedPayload, MemberPeriod, Payer, Share, Split } from '@balance/schema';
+import type {
+  ExpenseCreatedPayload,
+  MemberPeriod,
+  Payer,
+  Share,
+  SettlementCreatedPayload,
+  Split,
+} from '@balance/schema';
 import { convertMinor } from '../fx/convert';
 import { FxError } from '../fx/errors';
 import { allocateBaseLines } from '../fx/lines';
@@ -212,6 +219,45 @@ function baseLinesMismatch(
 }
 
 /**
+ * The base amount rule of section 4.3 for one converted amount: the rate is a usable rate
+ * (`parseRate`: positive, at most 10 significant digits, inside the schema rate limits); between
+ * equal currencies it is 1 (the base amount itself is I12's); else
+ * `baseAmount == convertMinor(amount, rate)`. Returns the problem, or null when the rule holds or
+ * a currency is unknown (I11's). Shared by expenses and settlements (section 5.1).
+ */
+function baseAmountProblem(
+  amount: number,
+  currency: string,
+  rateText: string,
+  baseAmount: number,
+  baseCurrency: string,
+): string | null {
+  if (!isCurrencyCode(currency) || !isCurrencyCode(baseCurrency)) return null;
+  let rate: DecimalRate;
+  try {
+    rate = parseRate(rateText);
+  } catch (error) {
+    if (error instanceof FxError) return `rate is not usable: ${error.message}`;
+    throw error;
+  }
+  if (currency === baseCurrency) {
+    const one = rate.mantissa === 1n && rate.scale === 0;
+    return one ? null : 'rate between equal currencies is not 1';
+  }
+  let expected: number;
+  try {
+    expected = convertMinor(amount, rate, currency, baseCurrency);
+  } catch (error) {
+    if (error instanceof FxError) return `amount cannot convert: ${error.message}`;
+    throw error;
+  }
+  if (baseAmount !== expected) {
+    return `base amount ${baseAmount} is not ${expected} at rate ${formatRate(rate)}`;
+  }
+  return null;
+}
+
+/**
  * Checks BASE_MATCHES_RATE (D11, 04 Algorithms section 4.3, I12): the stored rate is a usable
  * rate (`parseRate`: positive, at most 10 significant digits, inside the schema rate limits);
  * between equal currencies it is 1; else `base_amount == convertMinor(amount, rate)`, and the
@@ -225,33 +271,16 @@ export function validateBaseMatchesRate(
   expense: ExpenseCreatedPayload,
   baseCurrency: string,
 ): InvariantViolation[] {
+  const problem = baseAmountProblem(
+    expense.amount,
+    expense.currency,
+    expense.rate,
+    expense.base_amount,
+    baseCurrency,
+  );
+  if (problem !== null) return [{ invariant: 'BASE_MATCHES_RATE', message: problem }];
   if (!isCurrencyCode(expense.currency) || !isCurrencyCode(baseCurrency)) return [];
-  const violation = (message: string): InvariantViolation[] => [
-    { invariant: 'BASE_MATCHES_RATE', message },
-  ];
-  let rate: DecimalRate;
-  try {
-    rate = parseRate(expense.rate);
-  } catch (error) {
-    if (error instanceof FxError) return violation(`rate is not usable: ${error.message}`);
-    throw error;
-  }
-  if (expense.currency === baseCurrency) {
-    const one = rate.mantissa === 1n && rate.scale === 0;
-    return one ? [] : violation('rate between equal currencies is not 1');
-  }
-  let expected: number;
-  try {
-    expected = convertMinor(expense.amount, rate, expense.currency, baseCurrency);
-  } catch (error) {
-    if (error instanceof FxError) return violation(`amount cannot convert: ${error.message}`);
-    throw error;
-  }
-  if (expense.base_amount !== expected) {
-    return violation(
-      `base amount ${expense.base_amount} is not ${expected} at rate ${formatRate(rate)}`,
-    );
-  }
+  if (expense.currency === baseCurrency) return [];
   const out: InvariantViolation[] = [];
   for (const [label, lines] of [
     ['payers', expense.payers],
@@ -261,6 +290,25 @@ export function validateBaseMatchesRate(
     if (message !== null) out.push({ invariant: 'BASE_MATCHES_RATE', message });
   }
   return out;
+}
+
+/**
+ * Checks BASE_MATCHES_RATE for a settlement (04 Algorithms section 5.1: settlements convert as
+ * in section 4): the same rule as an expense total, with no lines. A settlement in the base
+ * currency has rate 1 (its base amount is I12's). Unknown currencies are skipped (I11).
+ */
+export function validateSettlementRate(
+  settlement: Pick<SettlementCreatedPayload, 'amount' | 'currency' | 'rate' | 'base_amount'>,
+  baseCurrency: string,
+): InvariantViolation[] {
+  const problem = baseAmountProblem(
+    settlement.amount,
+    settlement.currency,
+    settlement.rate,
+    settlement.base_amount,
+    baseCurrency,
+  );
+  return problem === null ? [] : [{ invariant: 'BASE_MATCHES_RATE', message: problem }];
 }
 
 /** Checks I10: each leave date is on or after its join date, and periods do not overlap. */

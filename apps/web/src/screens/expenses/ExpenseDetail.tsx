@@ -4,13 +4,18 @@ import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { deleteExpense } from '../../features/expenses/actions';
-import { formatAmount, formatDeduction } from '../../features/expenses/format';
-import { initialOf, memberName } from '../../features/expenses/members';
+import { formatAmount, formatWithBase } from '../../features/currency/format';
+import { ratePair, sourceText } from '../../features/currency/rate-text';
+import { formatDeduction } from '../../features/expenses/format';
+import { ProvisionalMark } from '../../components/ProvisionalMark';
+import { inactiveOnDate, initialOf, memberName } from '../../features/expenses/members';
+import { joinNames } from '../../features/roster';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
 import { billOfExpense } from '../../features/recurring';
 import { Avatar, Notice } from './fields';
 import { NotFound } from './NotFound';
+import { PhotoSection } from '../attachments/PhotoSection';
 
 /** Expense detail: every field, the shares, Edit, and Delete with a confirmation. */
 export function ExpenseDetail() {
@@ -31,6 +36,10 @@ export function ExpenseDetail() {
   const today = dateInZone(ctx.timeZone);
   const category = categoryDisplay(state, data.category_id);
   const money = (n: number) => formatAmount(n, data.currency);
+  const baseCurrency = state.group?.data.base_currency ?? data.currency;
+  const foreign = data.currency !== baseCurrency;
+  // Original amount, then the group currency amount in brackets where it differs.
+  const both = (n: number, baseN: number) => formatWithBase(n, data.currency, baseN, baseCurrency);
   const payerNames = payerNamesOf(state, data.payers);
   const severalPayers = data.payers.length > 1;
   const bill = billOfExpense(state, record);
@@ -66,12 +75,14 @@ export function ExpenseDetail() {
       </div>
 
       <p className="detail-amount">
-        {money(data.amount)}
+        {both(data.amount, data.base_amount)}
+        {foreign && data.rate_source === 'provisional' ? <ProvisionalMark /> : null}
         {data.amount < 0 ? <span className="badge">{t.expenses.common.refundBadge}</span> : null}
         {record.lastSeq === null ? (
           <span className="badge">{t.expenses.common.pendingBadge}</span>
         ) : null}
       </p>
+      <InactiveNotice state={state} date={data.expense_date} today={today} lines={data} />
 
       <dl className="detail-list">
         <div>
@@ -82,6 +93,32 @@ export function ExpenseDetail() {
           <dt>{d.date}</dt>
           <dd>{formatShortDate(data.expense_date, today)}</dd>
         </div>
+        {foreign ? (
+          <>
+            <div>
+              <dt>{t.currency.rate.detailRate}</dt>
+              <dd>
+                {ratePair(
+                  { status: 'ready', rate: data.rate, source: data.rate_source, rateDate: null },
+                  data.currency,
+                  baseCurrency,
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>{t.currency.rate.detailSource}</dt>
+              <dd>{sourceText(data.rate_source)}</dd>
+            </div>
+            <div>
+              <dt>{t.currency.rate.detailDate}</dt>
+              <dd>
+                {data.rate_date === undefined
+                  ? t.currency.rate.dateNone
+                  : formatShortDate(data.rate_date, today)}
+              </dd>
+            </div>
+          </>
+        ) : null}
         <div>
           <dt>{d.category}</dt>
           <dd>
@@ -117,7 +154,7 @@ export function ExpenseDetail() {
                   <Avatar letter={initialOf(memberName(state, p.member_id))} />
                   {memberName(state, p.member_id)}
                 </span>
-                <span>{money(p.amount)}</span>
+                <span>{both(p.amount, p.base_amount)}</span>
               </li>
             ))}
           </ul>
@@ -132,7 +169,7 @@ export function ExpenseDetail() {
               <Avatar letter={initialOf(memberName(state, s.member_id))} />
               {memberName(state, s.member_id)}
             </span>
-            <span>{money(s.amount)}</span>
+            <span>{both(s.amount, s.base_amount)}</span>
           </li>
         ))}
       </ul>
@@ -176,6 +213,14 @@ export function ExpenseDetail() {
           ) : null}
         </>
       ) : null}
+
+      <PhotoSection
+        groupId={ctx.groupId}
+        memberId={ctx.memberId}
+        state={state}
+        ownerType="expense"
+        ownerId={record.id}
+      />
 
       {confirming ? (
         <div
@@ -221,5 +266,31 @@ export function ExpenseDetail() {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Soft warning: a member of the expense is not active on its date (D15). This happens when
+ * a member's leave date and this expense came from two devices. It is allowed (F06).
+ */
+function InactiveNotice(props: {
+  state: Parameters<typeof inactiveOnDate>[0];
+  date: string;
+  today: string;
+  lines: { payers: readonly { member_id: string }[]; shares: readonly { member_id: string }[] };
+}) {
+  const ids = [...props.lines.payers, ...props.lines.shares].map((l) => l.member_id);
+  const names = inactiveOnDate(props.state, props.date, ids).map((id) =>
+    memberName(props.state, id),
+  );
+  if (names.length === 0) return null;
+  return (
+    <Notice role="status">
+      {t.members.inactiveOnExpense(
+        joinNames(names),
+        names.length,
+        formatShortDate(props.date, props.today),
+      )}
+    </Notice>
   );
 }

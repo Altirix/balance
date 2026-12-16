@@ -4,6 +4,8 @@ import { getDb, type BalanceDb } from '../db/schema';
 import { createStore } from '../state/create-store';
 import { setRetryHandler } from '../state/sync-status';
 import { createSyncEngine, type SyncEngine, type SyncEngineOptions } from './engine';
+import { withUploads } from '../features/attachments/queue';
+import { createRateHook } from './rates';
 
 /** What restarts the engine when it changes: the group, its token, or its PIN grant. */
 interface Key {
@@ -39,7 +41,12 @@ export function startSync(
     engine = null;
     key = next;
     if (next !== null) {
-      engine = createSyncEngine({ ...options, groupId: next.groupId, db });
+      engine = createSyncEngine({
+        afterPull: withUploads(createRateHook()),
+        ...options,
+        groupId: next.groupId,
+        db,
+      });
       engine.start();
     }
     const current = engine;

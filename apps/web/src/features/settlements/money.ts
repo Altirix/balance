@@ -1,27 +1,7 @@
 import { currencyExponent, formatMoney, money, MoneyError, parseMoney } from '@balance/core';
+import { formatAmount } from '../currency/format';
 
-/** Currency symbol for display, or the code with a space when the locale has no short symbol. */
-export function currencySymbol(currency: string): string {
-  try {
-    const part = new Intl.NumberFormat('en-GB', {
-      style: 'currency',
-      currency,
-      currencyDisplay: 'narrowSymbol',
-    })
-      .formatToParts(0)
-      .find((p) => p.type === 'currency');
-    const symbol = part?.value ?? currency;
-    return symbol.length > 1 ? `${symbol} ` : symbol;
-  } catch {
-    return `${currency} `;
-  }
-}
-
-/** "£30.00" for minor units. The digits come from core `formatMoney`. */
-export function formatAmount(minor: number, currency: string): string {
-  const digits = formatMoney(money(Math.abs(minor), currency));
-  return `${minor < 0 ? '-' : ''}${currencySymbol(currency)}${digits}`;
-}
+export { currencyPrefix as currencySymbol, formatAmount } from '../currency/format';
 
 /** "+£45.00" or "-£30.00" for a balance. Zero has no sign. */
 export function formatSigned(minor: number, currency: string): string {

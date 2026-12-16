@@ -14,6 +14,7 @@ import {
   type ClientEvent,
   type PushErrorCode,
 } from '@balance/schema';
+import { ATTACHMENT_MISSING_REASON, missingAttachmentEvents } from '../attachments/presence';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
@@ -29,6 +30,7 @@ import {
   type OccurrenceClaim,
 } from './recurring';
 import { assertCredentials, type RequestCredentials } from './group-security';
+import { notifyGroupChanged, notifyGroupHead } from './head-notify';
 import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
 
@@ -323,6 +325,13 @@ export async function appendInTransaction(
     clientEvents.flatMap((e) => (known.has(e.id) ? [] : (occurrenceClaim(e) ?? []))),
   );
 
+  // `attachment.added` needs its file in the ledger (S5). Read under the group row lock.
+  const missingFiles = await missingAttachmentEvents(
+    tx,
+    groupId,
+    clientEvents.filter((e) => !known.has(e.id)),
+  );
+
   const loaded = await options.loader.load(tx, groupId, group.headSeq);
   // One working copy for the whole push (security review F2): `applyEvent` per event would copy
   // the state's maps once per event.
@@ -372,6 +381,11 @@ export async function appendInTransaction(
     if (problem !== null) {
       failed = true;
       results.push(problem);
+      continue;
+    }
+    if (missingFiles.has(e.id)) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON));
       continue;
     }
     const claim = occurrenceClaim(e);
@@ -486,6 +500,8 @@ export async function appendInTransaction(
         ...(memberActivity ? { lastActivityAt: sql`now()` } : {}),
       })
       .where(eq(groups.id, groupId));
+    // Open streams hear of the new head after the commit (D08). Worker posts come here too.
+    await notifyGroupHead(tx, groupId, head);
   }
   const headEventId = toInsert.at(-1)?.event.id ?? loaded.headEventId;
   return { results, headSeq: head, loaded: { state, headEventId }, newBytes };
@@ -673,6 +689,8 @@ export async function findCreateReplay(
 export async function purgeGroup(db: Database, groupId: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('balance.purge_group_id', ${groupId}, true)`);
+    // Open streams of the group check again on this notice, find no group, and close.
+    await notifyGroupChanged(tx, groupId);
     const deleted = await tx
       .delete(groups)
       .where(eq(groups.id, groupId))

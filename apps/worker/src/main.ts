@@ -1,14 +1,18 @@
 import {
   ConfigError,
   createDbClient,
+  createObjectStorage,
   createFoldingStateLoader,
   createInstanceGuard,
   loadLimits,
   runMigrations,
   safeErrorLabel,
 } from '@balance/api/store';
+import { createAttachmentGc } from './attachments/gc';
 import { loadWorkerConfig } from './config';
 import { makeLog } from './log';
+import { createFrankfurterProvider } from './rates/frankfurter';
+import { createRateJob } from './rates/job';
 import { createWorker, heartbeatFile } from './worker';
 
 /** Database connections of the worker: it posts one bill at a time. */
@@ -37,6 +41,7 @@ async function main(): Promise<void> {
   await runMigrations(dbClient.db);
   log('info', 'migrations applied');
 
+  const gc = config.attachmentGc;
   const worker = createWorker({
     db: dbClient.db,
     loader: createFoldingStateLoader(),
@@ -46,6 +51,30 @@ async function main(): Promise<void> {
     intervalMs: config.tickSeconds * 1000,
     now: () => new Date(),
     log,
+    ...(config.ratesEnabled
+      ? {
+          rates: createRateJob({
+            db: dbClient.db,
+            provider: createFrankfurterProvider({ url: config.ratesProviderUrl }),
+            log,
+            backfillDays: config.ratesBackfillDays,
+            publishAt: config.ratesPublishAt,
+          }),
+        }
+      : {}),
+    ...(gc === null
+      ? {}
+      : {
+          attachments: createAttachmentGc({
+            db: dbClient.db,
+            // Opened by the first run, not here: an unreachable store must not stop the bills.
+            storage: () => createObjectStorage(gc.objectStorage),
+            graceSeconds: gc.graceSeconds,
+            batchSize: gc.batchSize,
+            maxBatches: gc.maxBatches,
+            log,
+          }),
+        }),
     ...(config.healthFile === null ? {} : { onTick: heartbeatFile(config.healthFile) }),
   });
   worker.start();

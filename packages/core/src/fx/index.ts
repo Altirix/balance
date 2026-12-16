@@ -29,6 +29,10 @@ export {
 export {
   chooseRate,
   lockRate,
+  nearestCachedRate,
+  rateDateInWindow,
+  rateIsFinal,
+  type CachedRate,
   type ChooseRateInput,
   type LockRateInput,
   type LockedRate,

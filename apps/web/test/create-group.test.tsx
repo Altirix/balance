@@ -176,8 +176,8 @@ describe('create group', () => {
     const select = screen.getByLabelText(s.baseCurrency);
     const groups = within(select).getAllByRole('group');
     expect(groups.map((g) => g.getAttribute('label'))).toEqual([s.currencyCommon, s.currencyAll]);
-    expect(within(groups[0]!).getAllByRole('option')[0]).toHaveValue('USD');
-    expect(within(groups[1]!).queryByRole('option', { name: /^USD/ })).not.toBeInTheDocument();
+    expect(within(groups[0]!).getAllByRole('option')[0]).toHaveValue('GBP');
+    expect(within(groups[1]!).queryByRole('option', { name: /^GBP/ })).not.toBeInTheDocument();
   });
 
   it('shows field errors and sends nothing when required names are missing', async () => {

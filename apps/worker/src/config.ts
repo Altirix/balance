@@ -1,8 +1,11 @@
 import {
   ConfigError,
   LOG_LEVELS,
+  ORPHAN_GRACE_SECONDS,
+  parseObjectStorageConfig,
   PLACEHOLDER_PASSWORD_PREFIX,
   type LogLevel,
+  type ObjectStorageConfig,
 } from '@balance/api/store';
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
@@ -21,6 +24,38 @@ export const DEFAULT_BATCH_SIZE = 100;
 /** Largest batch size the worker accepts. */
 export const MAX_BATCH_SIZE = 10_000;
 
+/** Default and largest number of past days the rate backfill loads at start. */
+export const DEFAULT_RATES_BACKFILL_DAYS = 90;
+export const MAX_RATES_BACKFILL_DAYS = 365;
+/** Default UTC time after which the daily rate fetch runs (ECB publishes about 16:00 CET). */
+export const DEFAULT_RATES_PUBLISH_UTC = '16:30';
+/** Default rate provider URL (Frankfurter, ECB reference rates, 12 Decisions D12). */
+export const DEFAULT_RATES_PROVIDER_URL = 'https://api.frankfurter.dev/v1';
+
+/** Grace time before an attachment file without an event is an orphan: 24 hours (02 section 6b). */
+export const DEFAULT_ATTACHMENT_GRACE_SECONDS = ORPHAN_GRACE_SECONDS;
+/** Shortest and longest grace time. A device that was offline may push its event much later. */
+export const MIN_ATTACHMENT_GRACE_SECONDS = 3600;
+export const MAX_ATTACHMENT_GRACE_SECONDS = 2_592_000;
+/** Default and largest number of orphan files handled by one call of the clean up. */
+export const DEFAULT_ATTACHMENT_GC_BATCH = 100;
+export const MAX_ATTACHMENT_GC_BATCH = 1000;
+/** Default and largest number of calls in one tick, so a huge backlog is spread over ticks. */
+export const DEFAULT_ATTACHMENT_GC_MAX_BATCHES = 20;
+export const MAX_ATTACHMENT_GC_MAX_BATCHES = 1000;
+
+/** Settings of the orphan attachment clean up (02 Architecture section 6b). */
+export interface AttachmentGcConfig {
+  /** Object storage of the API. The same settings as in config/api.env. */
+  objectStorage: ObjectStorageConfig;
+  /** A file younger than this is never an orphan. */
+  graceSeconds: number;
+  /** Orphans handled by one call; the tick calls again while a call deleted a full batch. */
+  batchSize: number;
+  /** Most calls in one tick. */
+  maxBatches: number;
+}
+
 /** Settings of the worker, from config/worker.env. */
 export interface WorkerConfig {
   databaseUrl: string;
@@ -35,6 +70,16 @@ export interface WorkerConfig {
   healthFile: string | null;
   /** `development` allows the placeholder passwords of the example env files. */
   workerEnv: WorkerEnv;
+  /** False: the worker never contacts the rate provider (D12). */
+  ratesEnabled: boolean;
+  /** Base URL of the rate provider, with its API version. */
+  ratesProviderUrl: string;
+  /** Days of rate history loaded at start. */
+  ratesBackfillDays: number;
+  /** UTC time of day after which the latest rates are fetched once a day. */
+  ratesPublishAt: { hour: number; minute: number };
+  /** Orphan attachment clean up. Null: `ATTACHMENT_GC_ENABLED=false`, the worker never opens the store. */
+  attachmentGc: AttachmentGcConfig | null;
 }
 
 /** Invalid worker configuration. A `ConfigError`, so one catch handles it and the limits file. */
@@ -66,6 +111,17 @@ function urlPassword(raw: string): string | null {
 function isPostgresUrl(raw: string): boolean {
   try {
     return ['postgres:', 'postgresql:'].includes(new URL(raw).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/** An https URL with no credentials, query, or fragment. Development also accepts http. */
+function isProviderUrl(raw: string, allowHttp: boolean): boolean {
+  try {
+    const u = new URL(raw);
+    const scheme = u.protocol === 'https:' || (allowHttp && u.protocol === 'http:');
+    return scheme && u.username === '' && u.password === '' && u.search === '' && u.hash === '';
   } catch {
     return false;
   }
@@ -125,12 +181,84 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     }
   }
 
+  const ratesEnabledRaw = (get('RATES_ENABLED') ?? 'true').toLowerCase();
+  if (ratesEnabledRaw !== 'true' && ratesEnabledRaw !== 'false') {
+    issues.push('RATES_ENABLED must be true or false');
+  }
+  const ratesEnabled = ratesEnabledRaw !== 'false';
+
+  const ratesProviderUrl = get('RATES_PROVIDER_URL') ?? DEFAULT_RATES_PROVIDER_URL;
+  if (!isProviderUrl(ratesProviderUrl, workerEnv === 'development')) {
+    issues.push('RATES_PROVIDER_URL must be an https:// URL without credentials or query');
+  }
+
+  const ratesBackfillDays = parseInteger(
+    get('RATES_BACKFILL_DAYS') ?? String(DEFAULT_RATES_BACKFILL_DAYS),
+    1,
+    MAX_RATES_BACKFILL_DAYS,
+  );
+  if (ratesBackfillDays === undefined) {
+    issues.push(`RATES_BACKFILL_DAYS must be an integer from 1 to ${MAX_RATES_BACKFILL_DAYS}`);
+  }
+
+  const publishMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(
+    get('RATES_PUBLISH_UTC') ?? DEFAULT_RATES_PUBLISH_UTC,
+  );
+  if (publishMatch === null) issues.push('RATES_PUBLISH_UTC must be a time HH:MM in UTC');
+
+  const gcRaw = (get('ATTACHMENT_GC_ENABLED') ?? 'true').toLowerCase();
+  if (gcRaw !== 'true' && gcRaw !== 'false') {
+    issues.push('ATTACHMENT_GC_ENABLED must be true or false');
+  }
+  let attachmentGc: AttachmentGcConfig | null = null;
+  if (gcRaw !== 'false') {
+    // The same keys and rules as the API, including the refusal of the placeholder secret.
+    const storageIssues: string[] = [];
+    const objectStorage = parseObjectStorageConfig(get, workerEnv === 'development', storageIssues);
+    issues.push(...storageIssues.map((i) => i.replaceAll('API_ENV', 'WORKER_ENV')));
+    const graceSeconds = parseInteger(
+      get('ATTACHMENT_GC_GRACE_SECONDS') ?? String(DEFAULT_ATTACHMENT_GRACE_SECONDS),
+      MIN_ATTACHMENT_GRACE_SECONDS,
+      MAX_ATTACHMENT_GRACE_SECONDS,
+    );
+    if (graceSeconds === undefined) {
+      issues.push(
+        `ATTACHMENT_GC_GRACE_SECONDS must be an integer from ${MIN_ATTACHMENT_GRACE_SECONDS} to ${MAX_ATTACHMENT_GRACE_SECONDS}`,
+      );
+    }
+    const gcBatch = parseInteger(
+      get('ATTACHMENT_GC_BATCH_SIZE') ?? String(DEFAULT_ATTACHMENT_GC_BATCH),
+      1,
+      MAX_ATTACHMENT_GC_BATCH,
+    );
+    if (gcBatch === undefined) {
+      issues.push(
+        `ATTACHMENT_GC_BATCH_SIZE must be an integer from 1 to ${MAX_ATTACHMENT_GC_BATCH}`,
+      );
+    }
+    const gcMaxBatches = parseInteger(
+      get('ATTACHMENT_GC_MAX_BATCHES') ?? String(DEFAULT_ATTACHMENT_GC_MAX_BATCHES),
+      1,
+      MAX_ATTACHMENT_GC_MAX_BATCHES,
+    );
+    if (gcMaxBatches === undefined) {
+      issues.push(
+        `ATTACHMENT_GC_MAX_BATCHES must be an integer from 1 to ${MAX_ATTACHMENT_GC_MAX_BATCHES}`,
+      );
+    }
+    if (graceSeconds !== undefined && gcBatch !== undefined && gcMaxBatches !== undefined) {
+      attachmentGc = { objectStorage, graceSeconds, batchSize: gcBatch, maxBatches: gcMaxBatches };
+    }
+  }
+
   if (
     issues.length > 0 ||
     logLevel === undefined ||
     tickSeconds === undefined ||
     batchSize === undefined ||
-    workerEnv === undefined
+    workerEnv === undefined ||
+    ratesBackfillDays === undefined ||
+    publishMatch === null
   ) {
     throw new WorkerConfigError(issues);
   }
@@ -142,5 +270,10 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     limitsFile,
     healthFile,
     workerEnv,
+    ratesEnabled,
+    ratesProviderUrl,
+    ratesBackfillDays,
+    ratesPublishAt: { hour: Number(publishMatch[1]), minute: Number(publishMatch[2]) },
+    attachmentGc,
   };
 }

@@ -77,8 +77,16 @@ export async function startStaticServer(
         },
       );
       upstream.on('error', () => {
+        if (res.headersSent) {
+          res.destroy();
+          return;
+        }
         res.writeHead(502, { 'content-type': 'text/plain' });
         res.end('bad gateway');
+      });
+      // A browser that closes an event stream must close the upstream request too.
+      res.on('close', () => {
+        if (!res.writableFinished) upstream.destroy();
       });
       req.pipe(upstream);
       return;

@@ -36,6 +36,20 @@
       "when": 1796422459857,
       "tag": "0004_pin_grants_by_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796423911200,
+      "tag": "0005_fx_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796424069076,
+      "tag": "0006_attachment_objects",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,7 @@ import type { EntityType } from '@balance/schema';
 import { categoryDisplay } from '../expenses/view';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { formatAmount } from '../expenses/format';
+import { formatAmount, formatWithBase } from '../currency/format';
 import { memberName } from '../expenses/members';
 
 const a = t.activity;
@@ -31,6 +31,16 @@ const change = a.diff.change;
 export function categoryName(ctx: LineContext, id: string): string {
   const c = categoryDisplay(ctx.state, id);
   return `${c.icon} ${c.label}`;
+}
+
+/** The group currency, or the currency of the record when the group record is missing. */
+function baseCurrencyOf(ctx: LineContext, fallback: string): string {
+  return ctx.state.group?.data.base_currency ?? fallback;
+}
+
+/** "€40.00 (£34.45)" for an expense; just the amount for the group currency. */
+function expenseAmountText(ctx: LineContext, e: ExpenseRecord['data']): string {
+  return formatWithBase(e.amount, e.currency, e.base_amount, baseCurrencyOf(ctx, e.currency));
 }
 
 export function payersText(ctx: LineContext, e: ExpenseRecord['data']): string {
@@ -103,14 +113,16 @@ export function entityLabel(type: EntityType, record: EntityRecord, ctx: LineCon
   }
 }
 
-function amountOf(type: EntityType, record: EntityRecord): string {
+function settlementAmountText(ctx: LineContext, s: SettlementRecord['data']): string {
+  return formatWithBase(s.amount, s.currency, s.base_amount, baseCurrencyOf(ctx, s.currency));
+}
+
+function amountOf(type: EntityType, record: EntityRecord, ctx: LineContext): string {
   if (type === 'expense') {
-    const e = (record as ExpenseRecord).data;
-    return formatAmount(e.amount, e.currency);
+    return expenseAmountText(ctx, (record as ExpenseRecord).data);
   }
   if (type === 'settlement') {
-    const s = (record as SettlementRecord).data;
-    return formatAmount(s.amount, s.currency);
+    return settlementAmountText(ctx, (record as SettlementRecord).data);
   }
   return '';
 }
@@ -121,7 +133,7 @@ export function createdLines(type: EntityType, record: EntityRecord, ctx: LineCo
     case 'expense': {
       const e = (record as ExpenseRecord).data;
       return [
-        a.facts.newExpense(formatAmount(e.amount, e.currency)),
+        a.facts.newExpense(expenseAmountText(ctx, e)),
         a.facts.paidBy(payersText(ctx, e)),
         a.facts.date(date(ctx, e.expense_date)),
         a.facts.split(t.expenses.methods[e.split.method]),
@@ -133,7 +145,7 @@ export function createdLines(type: EntityType, record: EntityRecord, ctx: LineCo
         a.facts.transfer(
           who(ctx, s.from_member_id),
           who(ctx, s.to_member_id),
-          formatAmount(s.amount, s.currency),
+          settlementAmountText(ctx, s),
         ),
         a.facts.date(date(ctx, s.settled_date)),
       ];
@@ -156,7 +168,7 @@ export function factLines(type: EntityType, record: EntityRecord, ctx: LineConte
       const e = (record as ExpenseRecord).data;
       return [
         `${a.diff.labels.title} ${e.title}`,
-        `${a.diff.labels.amount} ${formatAmount(e.amount, e.currency)}`,
+        `${a.diff.labels.amount} ${expenseAmountText(ctx, e)}`,
         a.facts.paidBy(payersText(ctx, e)),
         a.facts.date(date(ctx, e.expense_date)),
         a.facts.split(t.expenses.methods[e.split.method]),
@@ -177,7 +189,7 @@ export function factLines(type: EntityType, record: EntityRecord, ctx: LineConte
 /** Lines of a delete: what was removed. */
 export function removedLines(type: EntityType, record: EntityRecord, ctx: LineContext): string[] {
   const label = entityLabel(type, record, ctx);
-  const head = a.facts.removed(label, amountOf(type, record)).trim();
+  const head = a.facts.removed(label, amountOf(type, record, ctx)).trim();
   const rest = type === 'expense' ? createdLines(type, record, ctx).slice(1) : [];
   return [head, ...rest];
 }
@@ -222,6 +234,10 @@ export function showValue(
   if (typeof value === 'boolean') return value ? t.activity.facts.open : a.facts.none;
   if (typeof value === 'number') {
     const currency = typeof data.currency === 'string' ? data.currency : null;
+    // A base amount is always in the group currency, never in the currency of the record.
+    if (key === 'base_amount' && currency !== null) {
+      return formatAmount(value, baseCurrencyOf(ctx, currency));
+    }
     return key.endsWith('amount') && currency !== null ? formatAmount(value, currency) : `${value}`;
   }
   if (typeof value !== 'string') return null;
@@ -247,24 +263,47 @@ function flatDiff(before: Data, after: Data, ctx: LineContext): string[] {
   return lines;
 }
 
+function rateSourceName(source: string): string {
+  const d = t.currency.diff;
+  return source === 'manual'
+    ? d.sourceManual
+    : source === 'provisional'
+      ? d.sourceProvisional
+      : d.sourceProvider;
+}
+
 function expenseDiff(b: ExpenseRecord['data'], e: ExpenseRecord['data'], ctx: LineContext) {
   const out: string[] = [];
   const l = a.diff.labels;
   if (b.title !== e.title) out.push(change(l.title, b.title, e.title));
-  if (b.amount !== e.amount || b.currency !== e.currency) {
+  const amountChanged = b.amount !== e.amount || b.currency !== e.currency;
+  if (amountChanged) {
     out.push(
       change(l.amount, formatAmount(b.amount, b.currency), formatAmount(e.amount, e.currency)),
     );
-  } else if (b.base_amount !== e.base_amount) {
+  }
+  // The base amount is in the group currency, not in the currency of the expense.
+  const baseCurrency = baseCurrencyOf(ctx, e.currency);
+  const sameCurrencyAsBase = b.currency === baseCurrency && e.currency === baseCurrency;
+  if (b.base_amount !== e.base_amount && !(amountChanged && sameCurrencyAsBase)) {
     out.push(
       change(
         l.baseAmount,
-        formatAmount(b.base_amount, b.currency),
-        formatAmount(e.base_amount, e.currency),
+        formatAmount(b.base_amount, baseCurrency),
+        formatAmount(e.base_amount, baseCurrency),
       ),
     );
   }
   if (b.rate !== e.rate) out.push(change(l.rate, b.rate, e.rate));
+  if (b.rate_source !== e.rate_source && e.currency !== baseCurrency) {
+    out.push(
+      change(
+        t.currency.diff.rateSource,
+        rateSourceName(b.rate_source),
+        rateSourceName(e.rate_source),
+      ),
+    );
+  }
   if (b.expense_date !== e.expense_date) {
     out.push(change(l.date, date(ctx, b.expense_date), date(ctx, e.expense_date)));
   }
