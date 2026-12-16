@@ -76,7 +76,8 @@ describe('extractJsonObject', () => {
     const text = '{"__proto__":{"polluted":true},"items":[]}';
     const found = extractJsonObject(text);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-    expect(found).toBeDefined();
+    expect(Object.keys(found ?? {})).toEqual(['__proto__', 'items']);
+    expect(Object.getPrototypeOf(found)).toBe(Object.prototype);
     expect(parseModelOutput(text)).toBeNull();
   });
 });

@@ -1,14 +1,13 @@
 import type { ClientEvent, PushResult, StoredEvent } from '@balance/schema';
 import type { BalanceDb, EventRow, OutboxRow, OutboxState } from '../db/schema';
 import { rateCacheSignature } from '../fx/cache';
+import { loadOutbox } from '../group/local';
 import {
   PUSH_EVENT_OVERHEAD_BYTES,
   RATE_MISMATCH_CODE,
   RATE_REFUSED_KEY_PREFIX,
   RATE_UNAVAILABLE_CODE,
 } from './constants';
-
-const MAX_ORDER = Number.MAX_SAFE_INTEGER;
 
 /** States that wait for a push. `sending` after a reload means the reply was never read. */
 const WAITING: ReadonlySet<OutboxState> = new Set<OutboxState>(['pending', 'sending', 'error']);
@@ -56,10 +55,7 @@ export function isWaiting(row: Pick<OutboxRow, 'state'>): boolean {
 
 /** Outbox rows of one group in local order, every state. */
 export function loadGroupOutbox(db: BalanceDb, groupId: string): Promise<OutboxRow[]> {
-  return db.outbox
-    .where('[group_id+local_order]')
-    .between([groupId, 0], [groupId, MAX_ORDER], true, true)
-    .toArray();
+  return loadOutbox(groupId, db);
 }
 
 /** Rows of one group that wait for the server: the "n waiting" count of the pill. */
@@ -125,8 +121,6 @@ export async function revertSending(db: BalanceDb, ids: readonly string[]): Prom
 export interface PushTally {
   /** Stored on the server (`inserted` or `duplicate`). */
   confirmed: number;
-  /** Conflicts among the confirmed events (D07). */
-  conflicts: number;
   /** Refused for good (`invalid`, `id_reuse`). */
   rejected: number;
   /** Valid but not stored because another event failed; pending again. */
@@ -157,7 +151,6 @@ export async function applyPushResults(
   const byId = new Map(results.map((r) => [String(r.id), r]));
   const tally: PushTally = {
     confirmed: 0,
-    conflicts: 0,
     rejected: 0,
     aborted: 0,
     quota: 0,
@@ -176,7 +169,6 @@ export async function applyPushResults(
       const status = r?.status;
       if (r !== undefined && (status === 'inserted' || status === 'duplicate') && r.seq !== null) {
         tally.confirmed += 1;
-        if (r.conflict) tally.conflicts += 1;
         if (r.clock_ahead) tally.clockAhead += 1;
         if ((await db.events.get(id as EventRow['id'])) !== undefined) {
           await db.outbox.delete(id);

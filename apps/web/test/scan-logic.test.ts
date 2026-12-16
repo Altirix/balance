@@ -10,7 +10,6 @@ import {
   SCAN_POLL_GIVE_UP_MS,
   SCAN_POLL_INTERVAL_MS,
   SCAN_POLL_MAX_NETWORK_FAILURES,
-  receiptAssignPath,
 } from '../src/features/scan/constants';
 import {
   SCAN_FAILURE_KINDS,
@@ -29,6 +28,7 @@ import {
 } from '../src/features/scan/run';
 import { loadScanStatus, resetScanStatus } from '../src/features/scan/status';
 import { retryText } from '../src/features/scan/retry-text';
+import { ASSIGN_ROUTE_PATTERN, assignPath } from '../src/features/receipt-assign/constants';
 import { en } from '../src/i18n/en';
 import { JOB_ID, doneJob, restaurantDraft } from './scan-support';
 
@@ -146,8 +146,9 @@ describe('retry text', () => {
 });
 
 describe('assign route', () => {
-  it('names the route that the other screen registers', () => {
-    expect(receiptAssignPath('abc')).toBe('/group/expenses/abc/assign');
+  it('fills in the route that the router registers', () => {
+    expect(assignPath('abc')).toBe('/group/expenses/abc/assign');
+    expect(ASSIGN_ROUTE_PATTERN).toBe('/group/expenses/:expenseId/assign');
   });
 });
 
@@ -229,6 +230,9 @@ describe('prepareScanImages (several photos)', () => {
     expect(scanMaxPhotos(LIMITS)).toBe(1);
     expect(scanMaxTotalBytes(MANY)).toBe(3_000_000);
     expect(scanMaxTotalBytes(LIMITS)).toBe(2_000_000);
+    // Never more photos than the app reads, and never less in total than one photo may have.
+    expect(scanMaxPhotos({ ...MANY, max_photos: 50 })).toBe(12);
+    expect(scanMaxTotalBytes({ ...MANY, max_total_image_bytes: 1000 })).toBe(2_000_000);
   });
 
   it('keeps the order and does not shrink when all photos fit', async () => {

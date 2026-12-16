@@ -46,7 +46,7 @@ import {
   GrantRevokedError,
   GroupDeletedError,
 } from '../db/group-security';
-import { readCapped } from '../http/capped-body';
+import { announcedLength, readCapped } from '../http/capped-body';
 import { errorBody } from '../http/errors';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
 import { clientIpKey, tooManyRequests, type RateLimits } from '../security/rate-limit';
@@ -147,8 +147,7 @@ export function attachmentRoutes(
     }
 
     // A cheap early refusal. It is not the control: the stream below enforces the size.
-    const raw = c.req.header('content-length');
-    const announced = raw === undefined || !/^\d{1,16}$/.test(raw) ? null : Number(raw);
+    const announced = announcedLength(c.req.header('content-length'));
     if (announced !== null && announced > MAX_ATTACHMENT_BYTES) {
       return reject(c, ATTACHMENT_TOO_LARGE_CODE, 'The file is too large.', 413);
     }

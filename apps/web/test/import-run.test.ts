@@ -219,6 +219,21 @@ describe('failure and resume', () => {
     expect(w.server.log.filter((e) => e.type === COMMIT)).toHaveLength(1);
   });
 
+  it('a batch row that left the outbox unsent breaks the batch: no commit event', async () => {
+    const w = await seedWorld();
+    const gate = network(w);
+    const plan = await planOf(w, fixtureText('payments'));
+    gate.failAfter = 0;
+    const first = await startImport(plan);
+    expect(first.outcome).toBe('stalled');
+    // For example a row removed by another tab before it was ever sent.
+    await getDb().outbox.delete(first.job.eventIds[0] as string);
+    gate.failAfter = Infinity;
+    const again = await continueImport(first.job);
+    expect(again).toMatchObject({ outcome: 'refused', refused: 1 });
+    expect(w.server.log.some((e) => e.type === COMMIT)).toBe(false);
+  });
+
   it('survives a lost answer: the same IDs come again and the server skips them', async () => {
     const w = await seedWorld();
     network(w);

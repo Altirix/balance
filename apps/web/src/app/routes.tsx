@@ -16,6 +16,7 @@ import {
   SettleUp,
   WhoAreYou,
 } from '../screens';
+import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
 import { lazyScreen } from './lazy';
 
 /*
@@ -113,7 +114,7 @@ export const routes: RouteObject[] = [
           { path: '/group/scan', element: <ScanReceipt /> },
           { path: '/group/settle', element: <SettleUp /> },
           { path: '/group/pay', element: <Pay /> },
-          { path: '/group/expenses/:expenseId/assign', element: <ReceiptAssign /> },
+          { path: ASSIGN_ROUTE_PATTERN, element: <ReceiptAssign /> },
           { path: '/expenses', element: <Expenses /> },
           { path: '/expenses/:expenseId', element: <ExpenseDetail /> },
           { path: '/expenses/:expenseId/edit', element: <EditExpense /> },

@@ -1,3 +1,4 @@
+import { CURRENCIES } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   CURRENCY_EXPONENTS,
@@ -7,16 +8,9 @@ import {
   currencyExponent,
   isCurrencyCode,
 } from '../../src/index';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(fn: () => unknown): string | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof MoneyError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(MoneyError);
 
 describe('currency table', () => {
   it('has only three upper-case letter codes', () => {
@@ -54,6 +48,11 @@ describe('currency table', () => {
 
   it('is frozen', () => {
     expect(Object.isFrozen(CURRENCY_EXPONENTS)).toBe(true);
+  });
+
+  it('has every currency the app offers, with the same minor units as the schema list', () => {
+    const offered = CURRENCIES.map((c) => [c.code, c.minorUnits]);
+    expect(offered.map(([code]) => [code, CURRENCY_EXPONENTS[code as string]])).toEqual(offered);
   });
 
   it('returns codes sorted ascending', () => {

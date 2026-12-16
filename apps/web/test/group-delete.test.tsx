@@ -177,9 +177,12 @@ describe('a deleted group with unsent changes (T7)', () => {
     expect(await db.groups.get(w.groupId)).toMatchObject({ deleted_held: true });
     expect(await db.outbox.where('group_id').equals(w.groupId).count()).toBe(2);
     expect(await db.attachments.where('group_id').equals(w.groupId).count()).toBe(1);
+    const requests = w.server.requests.length;
     const stop = startSync(db, { stream: null, target: null });
     await new Promise((r) => setTimeout(r, 50));
     expect(activeEngine.get()).toBeNull();
+    // An engine would push the unsent rows and pull at once.
+    expect(w.server.requests).toHaveLength(requests);
     stop();
     const router = renderAt('/group');
     expect(await screen.findByRole('heading', { name: d.deleted.title })).toBeVisible();

@@ -62,6 +62,9 @@ export const pictures = {
     originals: 'Keep the original photos too',
     originalsHint: 'The photos as you took them. Off by default.',
     visible: 'Kept pictures are visible to everyone in the group.',
+    partial: (kept: number, needed: number) =>
+      `This receipt needs ${needed} pictures, and an expense holds ${kept}. Only the first ${kept} are kept. Lines further down will have no peek.`,
+    joined: 'Short parts of the receipt are joined into one picture, so more of it fits.',
     tooMany: (count: number, max: number) =>
       `That is ${count} pictures, and an expense holds ${max}. The expense will be saved without pictures. Turn some off to keep the rest.`,
   },

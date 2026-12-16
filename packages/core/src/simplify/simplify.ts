@@ -2,7 +2,7 @@ import { BalanceError } from '../balance/errors';
 import type { Balances, Transfer } from '../balance/types';
 import { EXACT_MEMBER_LIMIT } from './constants';
 import { exactTransfers } from './exact';
-import { greedyCore, nonZeroEntries, sortTransfers } from './greedy';
+import { greedyTransfers, nonZeroEntries } from './greedy';
 
 /** Options for `simplifyDebts`. */
 export interface SimplifyOptions {
@@ -47,5 +47,5 @@ export function simplifyDebts(balances: Balances, options: SimplifyOptions = {})
   const method = simplificationMethod(balances, options);
   if (method === 'none') return [];
   if (method === 'exact') return exactTransfers(balances);
-  return sortTransfers(greedyCore(nonZeroEntries(balances)));
+  return greedyTransfers(balances);
 }

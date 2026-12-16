@@ -291,6 +291,23 @@ describe('adding, retaking, and removing a photo from the review', () => {
     expect(screen.getByLabelText(r.description)).toHaveValue('Big shop');
   });
 
+  it('keeps a "several people paid" setup when the photos are read again', async () => {
+    await openStitched();
+    const pf = en.expenses.form.payers;
+    await userEvent.click(screen.getByRole('switch', { name: pf.several }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: pf.include('Ben') }));
+    await userEvent.type(screen.getByLabelText(pf.amountLabel('Ben')), '3.40');
+    stitch.mockResolvedValueOnce(
+      stitched(2, { merge: { photos: 2, unreadable: [], messages: [] } }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: st.remove(3) }));
+    await waitFor(() => expect(stitch).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('scan-merge-summary')).toHaveTextContent('2 photos');
+    expect(screen.getByRole('switch', { name: pf.several })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: pf.include('Ben') })).toBeChecked();
+    expect(screen.getByLabelText(pf.amountLabel('Ben'))).toHaveValue('3.40');
+  });
+
   it('cancel of a second read goes back to the review as it was', async () => {
     await openStitched();
     stitch.mockImplementationOnce(() => new Promise(() => undefined));

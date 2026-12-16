@@ -1,7 +1,13 @@
-import { currencyExponent, formatMoney, money, MoneyError, parseMoney } from '@balance/core';
+import { currencyExponent, MoneyError, parseMoney } from '@balance/core';
 import { formatAmount } from '../currency/format';
+import { canonicalAmountText, cleanAmountText } from '../expenses/money-input';
 
-export { currencyPrefix as currencySymbol, formatAmount } from '../currency/format';
+export { cleanAmountText } from '../expenses/money-input';
+export {
+  amountToInputText as amountFieldText,
+  currencyPrefix as currencySymbol,
+  formatAmount,
+} from '../currency/format';
 
 /** "+£45.00" or "-£30.00" for a balance. Zero has no sign. */
 export function formatSigned(minor: number, currency: string): string {
@@ -11,41 +17,24 @@ export function formatSigned(minor: number, currency: string): string {
   return body;
 }
 
-/** Plain decimal text for an amount field, for example "30.00". */
-export function amountFieldText(minor: number, currency: string): string {
-  return formatMoney(money(minor, currency));
-}
-
-/**
- * Clean typed or pasted text for core `parseMoney`: remove symbols and spaces, accept "," or "."
- * as the decimal mark (the last one counts, earlier ones are grouping), fix ".5" and "5.".
- */
-export function cleanAmountText(raw: string): string {
-  const kept = raw.replace(/[^0-9.,-]/g, '');
-  const negative = kept.startsWith('-');
-  const body = kept.replace(/-/g, '');
-  const lastMark = Math.max(body.lastIndexOf('.'), body.lastIndexOf(','));
-  let text = body;
-  if (lastMark >= 0) {
-    const whole = body.slice(0, lastMark).replace(/[.,]/g, '');
-    const fraction = body.slice(lastMark + 1);
-    text = fraction === '' ? whole : `${whole === '' ? '0' : whole}.${fraction}`;
-  }
-  return negative ? `-${text}` : text;
-}
-
 export type AmountResult =
   | { ok: true; minor: number }
   | { ok: false; reason: 'empty' | 'invalid' | 'precision' | 'not-positive' | 'too-large' };
 
-/** Parse an amount field in a currency to minor units with core `parseMoney`. Must be above 0. */
+/**
+ * Parse an amount field in a currency to minor units with core `parseMoney`. Must be above 0. The
+ * text is cleaned with the shared `cleanAmountText`, so a typed minus is `not-positive`, never a
+ * positive amount.
+ */
 export function parseAmountField(raw: string, currency: string): AmountResult {
+  if (raw.trim() === '') return { ok: false, reason: 'empty' };
   const text = cleanAmountText(raw);
-  if (text === '' || text === '-')
-    return { ok: false, reason: raw.trim() === '' ? 'empty' : 'invalid' };
+  const negative = text.startsWith('-');
+  const body = canonicalAmountText(negative ? text.slice(1) : text);
+  if (body === '') return { ok: false, reason: 'invalid' };
   try {
-    const value = parseMoney(text, currency);
-    if (value.amount <= 0) return { ok: false, reason: 'not-positive' };
+    const value = parseMoney(body, currency);
+    if (negative || value.amount <= 0) return { ok: false, reason: 'not-positive' };
     return { ok: true, minor: value.amount };
   } catch (error) {
     if (error instanceof MoneyError) {

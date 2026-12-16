@@ -15,12 +15,26 @@ export interface TestDb {
   db: Database;
 }
 
-/** Opens an empty PGlite database and applies the drizzle-kit migrations. */
-export async function openTestDb(): Promise<TestDb> {
+/**
+ * The data folder of a migrated database, made once per test file. A new PGlite loads it far
+ * faster than it can start empty and run every migration.
+ */
+let migrated: Promise<File | Blob> | undefined;
+
+async function migratedDataDir(): Promise<File | Blob> {
   const client = new PGlite();
-  const db = drizzle(client, { schema: dbSchema });
-  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-  return { client, db };
+  await migrate(drizzle(client, { schema: dbSchema }), { migrationsFolder: MIGRATIONS_FOLDER });
+  const dump = await client.dumpDataDir('none');
+  await client.close();
+  return dump;
+}
+
+/** Opens a new in-memory PGlite database with the drizzle-kit migrations applied. */
+export async function openTestDb(): Promise<TestDb> {
+  migrated ??= migratedDataDir();
+  const client = new PGlite({ loadDataDir: await migrated });
+  await client.waitReady;
+  return { client, db: drizzle(client, { schema: dbSchema }) };
 }
 
 /** Member ID of the creator that `seedGroup` adds; the default author of test events. */

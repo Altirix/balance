@@ -2,7 +2,14 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EVENT_ROW_OVERHEAD_BYTES, newId, PAYLOAD_STORAGE_RATIO } from '@balance/schema';
 import { groups, events } from '../../src/db/schema/index';
-import { eventStorageBytes } from '../../src/security/quota';
+import {
+  checkAttachmentQuota,
+  checkBatchBytes,
+  checkQuota,
+  eventStorageBytes,
+  type GroupQuota,
+  type QuotaUsage,
+} from '../../src/security/quota';
 import { groupCreated, memberAdded, CREATOR, openTestDb, type TestDb } from '../db/helpers';
 import { createGroup, createGroupRaw, limitsWith, makeApp, oneMember, push } from './helpers';
 
@@ -146,6 +153,73 @@ describe('event byte count', () => {
     const [num, den] = PAYLOAD_STORAGE_RATIO;
     expect(eventStorageBytes(payload)).toBe(
       Math.ceil((json * num) / den) + EVENT_ROW_OVERHEAD_BYTES,
+    );
+  });
+});
+
+describe('quota limits at their edges', () => {
+  const quota = {
+    maxEventsPerGroup: 10,
+    maxMembersPerGroup: 3,
+    maxGroupStorageBytes: 1000,
+    maxPushBatchBytes: 0,
+    maxAttachmentsPerGroup: 2,
+    maxAttachmentBytesPerGroup: 500,
+  } as GroupQuota;
+  const full: QuotaUsage = {
+    headSeq: 9,
+    storageBytes: 900,
+    membersBefore: 3,
+    membersAfter: 3,
+    newEvents: 1,
+    newBytes: 100,
+  };
+  const kind = (fn: () => void): string | null => {
+    try {
+      fn();
+      return null;
+    } catch (err) {
+      return (err as { kind: string }).kind;
+    }
+  };
+
+  it('allows a push that reaches each group limit exactly and refuses one more', () => {
+    expect(kind(() => checkQuota(quota, full))).toBeNull();
+    expect(kind(() => checkQuota(quota, { ...full, headSeq: 10 }))).toBe('events');
+    expect(kind(() => checkQuota(quota, { ...full, storageBytes: 901 }))).toBe('storage_bytes');
+    expect(kind(() => checkQuota(quota, { ...full, membersBefore: 3, membersAfter: 4 }))).toBe(
+      'members',
+    );
+  });
+
+  it('refuses a new member only when the push adds one past the limit', () => {
+    // An operator lowered the limit below the members a group already has: it keeps working.
+    expect(
+      kind(() => checkQuota(quota, { ...full, membersBefore: 5, membersAfter: 5 })),
+    ).toBeNull();
+  });
+
+  it('lets a push of duplicates through even when the group is over a limit', () => {
+    const over = { ...full, headSeq: 50, storageBytes: 5000, newEvents: 0, newBytes: 0 };
+    expect(kind(() => checkQuota(quota, over))).toBeNull();
+  });
+
+  it('allows a batch of exactly the byte limit and refuses one byte more', () => {
+    const payload = { name: 'x' };
+    const one = eventStorageBytes(payload);
+    expect(
+      kind(() => checkBatchBytes({ ...quota, maxPushBatchBytes: 2 * one }, [payload, payload])),
+    ).toBeNull();
+    expect(
+      kind(() => checkBatchBytes({ ...quota, maxPushBatchBytes: 2 * one - 1 }, [payload, payload])),
+    ).toBe('batch_bytes');
+  });
+
+  it('allows the last attachment file and its bytes exactly, and refuses one more', () => {
+    expect(kind(() => checkAttachmentQuota(quota, { files: 1, bytes: 400 }, 100))).toBeNull();
+    expect(kind(() => checkAttachmentQuota(quota, { files: 2, bytes: 0 }, 1))).toBe('attachments');
+    expect(kind(() => checkAttachmentQuota(quota, { files: 0, bytes: 400 }, 101))).toBe(
+      'attachment_bytes',
     );
   });
 });

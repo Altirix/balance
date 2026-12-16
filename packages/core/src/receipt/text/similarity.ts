@@ -67,16 +67,6 @@ export function nameRatio(a: string, b: string): number {
   return Math.max(whole, 0.9 - partDistance(s, l) / s.length);
 }
 
-/** True when two amounts differ in one character (an OCR misread of one digit). */
-function oneDigitOff(a: number, b: number): boolean {
-  const sa = String(Math.abs(a));
-  const sb = String(Math.abs(b));
-  if (sa.length !== sb.length) return false;
-  let diff = 0;
-  for (let i = 0; i < sa.length; i += 1) if (sa[i] !== sb[i]) diff += 1;
-  return diff === 1;
-}
-
 /** The readings of the amount of a line: the amount, its second reading, quantity times unit. */
 export function amountReadings(line: LayoutLine): number[] {
   const out = [line.lineMinor];
@@ -90,7 +80,7 @@ export function amountReadings(line: LayoutLine): number[] {
 
 /** True when two amounts differ by one digit read wrong, added, or lost. */
 function nearAmount(a: number, b: number): boolean {
-  return oneDigitOff(a, b) || distance(String(Math.abs(a)), String(Math.abs(b))) <= 1;
+  return distance(String(Math.abs(a)), String(Math.abs(b))) <= 1;
 }
 
 /** Similarity of two lines from two photos. A match needs `LINE_MATCH_MIN`. */

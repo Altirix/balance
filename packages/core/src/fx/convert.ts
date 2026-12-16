@@ -3,11 +3,8 @@ import { MONEY_MAX_ABS } from '../money/limits';
 import { assertAmount } from '../money/money';
 import { divRound } from '../money/rounding';
 import { FxError } from './errors';
+import { pow10 } from './pow10';
 import { parseRate, type DecimalRate } from './rate';
-
-function pow10(n: number): bigint {
-  return 10n ** BigInt(n);
-}
 
 /**
  * Converts `amount` minor units of `from` into minor units of `to` with the exact rational rate

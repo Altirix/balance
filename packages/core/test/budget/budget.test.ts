@@ -8,6 +8,7 @@ import {
   budgetReport,
   MAX_BUDGET_PERCENT,
   planRollback,
+  resolveCategory,
   summarize,
   validateStateInvariants,
 } from '../../src/index';
@@ -201,5 +202,44 @@ describe('budget report', () => {
       over: true,
       remaining: -1_000,
     });
+  });
+
+  it('reads a category ID with the summary resolver, so a default ID is never a custom one', () => {
+    const { log, ana, ben } = richGroup();
+    log.add(
+      uid(KIND.entity, 950),
+      body(
+        'expense.created',
+        expensePayload(
+          4_000,
+          ana,
+          [
+            [ana, 2_000],
+            [ben, 2_000],
+          ],
+          {
+            category_id: FOOD,
+            expense_date: '2026-03-02',
+          },
+        ),
+      ),
+    );
+    log.add(budgetIdFor(log.state, FOOD), body('budget.set', { category_id: FOOD, amount: 3_000 }));
+    // A record under a default ID that an old log may hold: the fold refuses it now (I25).
+    const state = {
+      ...log.state,
+      categories: {
+        ...log.state.categories,
+        [FOOD]: {
+          ...Object.values(log.state.categories)[0],
+          id: FOOD,
+          data: { name: 'Mine', icon: 'paw' },
+        },
+      },
+    } as typeof log.state;
+    expect(resolveCategory(state, FOOD)).toMatchObject({ categoryId: 'food', custom: false });
+    const march = summarize(state, { from: '2026-03-01', to: '2026-03-31' });
+    expect(march.byCategory.map((c) => c.categoryId)).toEqual(['food']);
+    expect(budgetReport(state, march).categories[0]).toMatchObject({ name: 'Food', spent: 4_000 });
   });
 });

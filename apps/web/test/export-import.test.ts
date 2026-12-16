@@ -134,6 +134,13 @@ describe('prepareImport', () => {
     const balances = structuredClone(base);
     (balances.balances[0] as { amount: number }).amount += 1;
     check(balances, 'balances');
+    // A missing row or a row twice changes the table even when every amount listed is right.
+    const missing = structuredClone(base);
+    missing.balances.pop();
+    check(missing, 'balances');
+    const twice = structuredClone(base);
+    twice.balances[1] = { ...(twice.balances[0] as { member_id: string; amount: number }) };
+    check(twice, 'balances');
 
     // An expense edited by hand: the stated balances no longer match the history.
     const edited = structuredClone(base);

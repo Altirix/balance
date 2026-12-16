@@ -156,6 +156,7 @@ describe('getGroup and pullEvents', () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`/v1/groups/${log.groupId}/events?after=0&limit=500`);
     expect(init.method).toBe('GET');
+    expect(init.cache).toBe('no-store');
     expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
     expect(page.events).toHaveLength(4);
     expect(page.next).toBe(4);

@@ -1,3 +1,4 @@
+import { formatDecimalMinor } from '../../import/decimal';
 import { currencyExponent } from '../../money/currency';
 import { inferTaxCodes, type PrintedTaxGroup } from '../tax';
 import { forcedChoices, type ForcedChoices } from './repair';
@@ -55,17 +56,6 @@ export function lookalikeCode(read: string, codes: readonly string[]): string | 
 export interface LayoutCheckOptions {
   /** Currency of the receipt: sets the decimal places of the amounts in the messages. */
   readonly currency: string;
-}
-
-/** An amount as text: `454.75`, `-2.00`. */
-export function formatMinor(minor: number, exponent: number): string {
-  const sign = minor < 0 ? '-' : '';
-  const abs = Math.abs(minor);
-  if (exponent === 0) return `${sign}${abs}`;
-  const scale = 10 ** exponent;
-  const whole = Math.floor(abs / scale);
-  const frac = String(abs % scale).padStart(exponent, '0');
-  return `${sign}${whole}.${frac}`;
 }
 
 /** Links each coupon (negative line) to the nearest item above it. */
@@ -406,9 +396,10 @@ function settleChoices(
   return out;
 }
 
-function label(line: LayoutLine, exponent: number): string {
+/** A line as the warnings name it: its name (or `no name`) and its amount. */
+export function lineLabel(line: LayoutLine, exponent: number): string {
   const name = line.name === '' ? 'no name' : line.name;
-  return `${name} ${formatMinor(line.lineMinor, exponent)}`;
+  return `${name} ${formatDecimalMinor(line.lineMinor, exponent)}`;
 }
 
 /**
@@ -421,7 +412,7 @@ export function checkReceiptLayout(
   options: LayoutCheckOptions,
 ): LayoutCheckResult {
   const exponent = currencyExponent(options.currency);
-  const money = (minor: number): string => formatMinor(minor, exponent);
+  const money = (minor: number): string => formatDecimalMinor(minor, exponent);
   const warnings: ReceiptLayoutWarning[] = [];
   let lines = linkLayoutCoupons(input);
 
@@ -438,7 +429,7 @@ export function checkReceiptLayout(
       if (code === null) return line;
       lookalikes.push({
         code: 'tax_code_repaired',
-        message: `${label(line, exponent)}: the tax code was read as ${line.taxCode}; the tax table has ${code}, which looks like it.`,
+        message: `${lineLabel(line, exponent)}: the tax code was read as ${line.taxCode}; the tax table has ${code}, which looks like it.`,
         line: index,
         taxCode: code,
       });
@@ -485,8 +476,8 @@ export function checkReceiptLayout(
       warnings.push({
         code: take ? 'seam_line_dropped' : 'seam_line_kept',
         message: take
-          ? `${label(line, exponent)}: seen in only one of two overlapping photos; dropped, because the printed numbers agree only without it.`
-          : `${label(line, exponent)}: seen in only one of two overlapping photos; kept. Check it.`,
+          ? `${lineLabel(line, exponent)}: seen in only one of two overlapping photos; dropped, because the printed numbers agree only without it.`
+          : `${lineLabel(line, exponent)}: seen in only one of two overlapping photos; kept. Check it.`,
         ...where,
         pages: [line.page],
       });
@@ -531,7 +522,7 @@ export function checkReceiptLayout(
         const code = first.codes[index] ?? null;
         warnings.push({
           code: 'tax_code_repaired',
-          message: `${label(line, exponent)}: no tax code the table names was read; ${code ?? '?'} is the code that makes the tax table balance.`,
+          message: `${lineLabel(line, exponent)}: no tax code the table names was read; ${code ?? '?'} is the code that makes the tax table balance.`,
           line: index,
           ...(code === null ? {} : { taxCode: code }),
         });
@@ -541,7 +532,7 @@ export function checkReceiptLayout(
         if (agreed.includes(index) || lines[index]?.taxCode !== null) continue;
         warnings.push({
           code: 'tax_code_missing',
-          message: `${label(lines[index] as LayoutLine, exponent)}: no tax code was read, and the tax table does not settle it. Choose it.`,
+          message: `${lineLabel(lines[index] as LayoutLine, exponent)}: no tax code was read, and the tax table does not settle it. Choose it.`,
           line: index,
         });
       }
@@ -550,12 +541,13 @@ export function checkReceiptLayout(
 
   // 3. The final checks, with exact numbers.
   const mode = taxMode(lines, totals);
-  const checks =
-    mode === null
-      ? okCount(evaluate(lines, totals, false)) >= okCount(evaluate(lines, totals, true))
-        ? evaluate(lines, totals, false)
-        : evaluate(lines, totals, true)
-      : evaluate(lines, totals, mode);
+  let checks: LayoutCheck[];
+  if (mode === null) {
+    // The mode is unknown: the checks of the mode that more of them pass, tax on top on a tie.
+    const onTop = evaluate(lines, totals, false);
+    const inside = evaluate(lines, totals, true);
+    checks = okCount(onTop) >= okCount(inside) ? onTop : inside;
+  } else checks = evaluate(lines, totals, mode);
   if (totals.totalMinor === null && totals.paymentMinor === null) {
     warnings.push({ code: 'total_missing', message: 'No total was read.' });
   }
@@ -627,7 +619,7 @@ export function checkReceiptLayout(
     if (line.lineMinor < 0 && line.discountOf === null) {
       warnings.push({
         code: 'coupon_unlinked',
-        message: `${label(line, exponent)}: a coupon with no item above it.`,
+        message: `${lineLabel(line, exponent)}: a coupon with no item above it.`,
         line: index,
       });
     }

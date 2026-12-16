@@ -12,6 +12,7 @@ import {
   expensePayload,
   flatGroup,
   KIND,
+  memberPayload,
   settlementPayload,
   uid,
   type LogBuilder,
@@ -68,6 +69,37 @@ describe('summarize with a real log', () => {
     expect(pets).toMatchObject({ name: 'Pets', icon: '🐶', total: 2000, count: 1 });
     // 9000 of 11000 is 81.8181..%, 2000 of 11000 is 18.1818..%.
     expect(s.byCategory.map((c) => c.percent)).toEqual([8182, 1818]);
+  });
+
+  it('leaves out an open receipt until every line has a member', () => {
+    const { log, ana, ben } = flatGroup();
+    addExpense(log, 900, ana, [[ben, 900]]);
+    const line = { item_id: uid(KIND.item, 1), price: 1000, assignees: [] };
+    const split = {
+      method: 'item',
+      inputs: { items: [line], discount: 0, tax: 0, tax_included: false, tip: 0 },
+    };
+    addExpense(log, 1000, ana, [[ana, 1000]], { split });
+    const s = summarize(log.state, ALL);
+    expect([s.total, s.count]).toEqual([900, 1]);
+    expect(s.byMember.map((m) => [m.share, m.paid])).toEqual([
+      [0, 900],
+      [900, 0],
+    ]);
+  });
+
+  it('keeps an archived member who paid, and drops one with no spending', () => {
+    const { log, ana } = flatGroup();
+    const chi = uid(KIND.member, 3);
+    const dan = uid(KIND.member, 4);
+    log.add(chi, body('member.added', memberPayload('Chi')));
+    log.add(dan, body('member.added', memberPayload('Dan')));
+    addExpense(log, 700, chi, [[ana, 700]]);
+    log.add(chi, body('member.archived', { reason: 'manual' }));
+    log.add(dan, body('member.archived', { reason: 'manual' }));
+    const s = summarize(log.state, ALL);
+    expect(s.byMember.map((m) => m.name)).toEqual(['Ana', 'Ben', 'Chi']);
+    expect(s.byMember[2]).toMatchObject({ share: 0, paid: 700 });
   });
 
   it('treats an unknown category id as other', () => {
@@ -194,17 +226,6 @@ function source(
 }
 
 describe('summarize with seed ids', () => {
-  it('maps aliased ids to seed categories', () => {
-    const legacy = uid(KIND.entity, 5);
-    const aliases = new Map([[legacy, 'food']]);
-    const s = summarize(
-      source([{ cat: legacy, amount: 600, date: '2026-01-01', a: 0, deleted: false }]),
-      ALL,
-      { categoryAliases: aliases },
-    );
-    expect(s.byCategory[0]).toMatchObject({ categoryId: 'food', icon: '🛒' });
-  });
-
   it('uses seed icons and labels', () => {
     const s = summarize(
       source([{ cat: 'rent', amount: 600, date: '2026-01-01', a: 0, deleted: false }]),

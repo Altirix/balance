@@ -1,10 +1,15 @@
 # 01 Features
 
-This file lists the 16 features of Balance. All 16 are built. It follows [00-decisions.md](00-decisions.md).
-For design, see [02-architecture.md](02-architecture.md) and [03-data-model.md](03-data-model.md).
-For algorithms, see [04-algorithms.md](04-algorithms.md).
-For flows, see [05-user-flows.md](05-user-flows.md).
-For privacy, see [06-privacy.md](06-privacy.md).
+This file lists the 16 features of Balance. All 16 are built.
+Each feature card gives the goal, the scope, the decisions it rests on ([00 Decisions](00-decisions.md)), and acceptance criteria.
+The criteria say how to tell that a feature works.
+
+| For | Read |
+|---|---|
+| How it is built | [02 Architecture](02-architecture.md), [03 Data model](03-data-model.md) |
+| The maths | [04 Algorithms](04-algorithms.md) |
+| What the screens do | [05 User flows](05-user-flows.md) |
+| What is stored | [06 Privacy](06-privacy.md) |
 
 ## 1. Feature map
 
@@ -27,7 +32,7 @@ mindmap
     Travel
       F04 Multi currency
       F09 Receipt attachments
-      F14 AI receipt scan
+      F14 Receipt scan
     Trust
       F08 Activity log and rollback
       F13 Export and import
@@ -36,24 +41,24 @@ mindmap
 
 ## 2. Summary
 
-| ID | Feature | User value | Priority | Status |
-|---|---|---|---|---|
-| F01 | Group link, no accounts | Join a group with one tap | Must | Built |
-| F02 | Debt simplification | Pay back with fewest transfers | Must | Built |
-| F03 | Flexible splits | Share any cost fairly | Must | Built |
-| F04 | Multi-currency with automatic rates | Spend abroad without manual math | Should | Built |
-| F05 | Recurring bills | Rent and utilities post themselves | Should | Built |
-| F06 | Dynamic roster | Members join and leave without errors | Should | Built |
-| F07 | Presets | Reuse a split like 40/60 | Could | Built |
-| F08 | Activity log and rollback | See every change and undo it | Must | Built |
-| F09 | Receipt and photo attachments | Keep proof with each expense | Could | Built |
-| F10 | Offline and PWA | Log expenses without signal | Must | Built |
-| F11 | Payment deep links | Pay in one tap | Should | Built |
-| F12 | Partial settlements | Pay off part of a balance | Must | Built |
-| F13 | Export and Splitwise import | Take your data in or out | Should | Built |
-| F14 | AI receipt scan | Assign receipt items with a tap | Could | Built |
-| F15 | Category and spending summaries | See where the money goes | Could | Built |
-| F16 | Privacy and ad-free guarantee | Trust the app with money data | Must | Built |
+| ID | Feature | User value | Priority |
+|---|---|---|---|
+| F01 | Group link, no accounts | Join a group with one tap | Must |
+| F02 | Debt simplification | Pay back with fewest transfers | Must |
+| F03 | Flexible splits | Share any cost fairly | Must |
+| F04 | Multi-currency with automatic rates | Spend abroad without manual math | Should |
+| F05 | Recurring bills | Rent and utilities post themselves | Should |
+| F06 | Dynamic roster | Members join and leave without errors | Should |
+| F07 | Presets | Reuse a split like 40/60 | Could |
+| F08 | Activity log and rollback | See every change and undo it | Must |
+| F09 | Receipt and photo attachments | Keep proof with each expense | Could |
+| F10 | Offline and PWA | Log expenses without signal | Must |
+| F11 | Payment deep links | Pay in one tap | Should |
+| F12 | Partial settlements | Pay off part of a balance | Must |
+| F13 | Export and import | Take your data in or out | Should |
+| F14 | Receipt scan | Assign receipt items with a tap | Could |
+| F15 | Category and spending summaries | See where the money goes | Could |
+| F16 | Privacy and ad-free guarantee | Trust the app with money data | Must |
 
 ## 3. Dependencies
 
@@ -74,7 +79,7 @@ flowchart TD
     F08["F08 Activity log and rollback"]
     F10["F10 Offline and PWA"]
     F09["F09 Attachments"]
-    F14["F14 AI receipt scan"]
+    F14["F14 Receipt scan"]
     F13["F13 Export and import"]
     F15["F15 Summaries"]
     F01["F01 Group link"]
@@ -100,36 +105,7 @@ flowchart TD
     F01 --> F16
 ```
 
-## 4. Value and effort
-
-```mermaid
-quadrantChart
-    title User value versus build effort
-    x-axis Low effort --> High effort
-    y-axis Low value --> High value
-    quadrant-1 Plan with care
-    quadrant-2 Do first
-    quadrant-3 Fill in
-    quadrant-4 Question it
-    F01 Link: [0.30, 0.95]
-    F02 Simplify: [0.55, 0.85]
-    F03 Splits: [0.45, 0.95]
-    F04 Currency: [0.60, 0.70]
-    F05 Recurring: [0.60, 0.65]
-    F06 Roster: [0.50, 0.60]
-    F07 Presets: [0.20, 0.40]
-    F08 Log: [0.45, 0.75]
-    F09 Photos: [0.40, 0.35]
-    F10 Offline: [0.85, 0.80]
-    F11 Pay links: [0.25, 0.60]
-    F12 Partial: [0.15, 0.80]
-    F13 Export: [0.45, 0.50]
-    F14 Scan: [0.90, 0.55]
-    F15 Charts: [0.35, 0.40]
-    F16 Privacy: [0.10, 0.90]
-```
-
-## 5. Feature cards
+## 4. Feature cards
 
 ### F01 Group link, no accounts
 
@@ -137,11 +113,10 @@ quadrantChart
 |---|---|
 | Goal | Anyone with the group link can use the group. No account is needed. |
 | User story | As a person, I open one link. I add expenses and check balances. |
-| In scope | Group creation. Group link. "Who are you?" member pick. Optional PIN. |
+| In scope | Group creation in the app, or by the operator only (D34). Group link. "Who are you?" member pick. Optional PIN. Link rotation. |
 | Out of scope (v1) | Read-only link. Account login. Email invites. |
-| Decisions | D01, D02, D03, D25 |
+| Decisions | D01, D02, D03, D25, D26, D34 |
 | Depends on | Event log |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -150,6 +125,7 @@ quadrantChart
 | F01-A3 | A first-time device must select a member before it adds an expense. |
 | F01-A4 | The device keeps the member selection after a page reload. |
 | F01-A5 | A group with a PIN refuses access until the person enters the PIN. |
+| F01-A6 | With `GROUP_CREATION=operator`, the app hides "Create group" and the server refuses a new group. |
 
 ### F02 Debt simplification
 
@@ -161,7 +137,6 @@ quadrantChart
 | Out of scope (v1) | Bank payment. Transfer between groups. |
 | Decisions | D16, D17, D09 |
 | Depends on | F03 |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -181,7 +156,6 @@ quadrantChart
 | Out of scope (v1) | Photo item extraction (see F14). Tax rules by country. |
 | Decisions | D09, D10, D17 |
 | Depends on | Event log |
-| Status | Built |
 
 ```mermaid
 flowchart LR
@@ -219,7 +193,6 @@ flowchart LR
 | Out of scope (v1) | Live market rates. Fees from banks. Change of base currency. |
 | Decisions | D09, D11, D12, D13 |
 | Depends on | F03 |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -239,7 +212,6 @@ flowchart LR
 | Out of scope (v1) | Daily frequency. Reminder email. Bill price change by index. |
 | Decisions | D18, D14, D15 |
 | Depends on | F06, F07 |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -259,7 +231,6 @@ flowchart LR
 | Out of scope (v1) | Member merge. Member delete. |
 | Decisions | D14, D15 |
 | Depends on | F03 |
-| Status | Built |
 
 ```mermaid
 gantt
@@ -292,7 +263,6 @@ gantt
 | Out of scope (v1) | Presets shared between groups. |
 | Decisions | D10, D17 |
 | Depends on | F03 |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -312,7 +282,6 @@ gantt
 | Out of scope (v1) | Event deletion. Per-member permissions. Rollback of a whole day. |
 | Decisions | D04, D05, D06, D07 |
 | Depends on | Event log |
-| Status | Built |
 
 ```mermaid
 flowchart LR
@@ -340,7 +309,6 @@ flowchart LR
 | Out of scope (v1) | Video. PDF upload. Photo editing. |
 | Decisions | D19, D25 |
 | Depends on | F03, F10 |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -360,7 +328,6 @@ flowchart LR
 | Out of scope (v1) | Native app. Background sync on every platform. |
 | Decisions | D04, D06, D07, D08, D13 |
 | Depends on | Event log |
-| Status | Built |
 
 ```mermaid
 sequenceDiagram
@@ -392,7 +359,6 @@ sequenceDiagram
 | Out of scope (v1) | Payment processing in the app. Payment status check. |
 | Decisions | D22 |
 | Depends on | F12 |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -412,7 +378,6 @@ sequenceDiagram
 | Out of scope (v1) | Bank check. Payment reminders. |
 | Decisions | D09, D16 |
 | Depends on | F02 |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -421,17 +386,16 @@ sequenceDiagram
 | F12-A3 | After a partial settlement, the app recomputes the transfers. |
 | F12-A4 | A settlement appears in the activity log. |
 
-### F13 Export and Splitwise import
+### F13 Export and import
 
 | Row | Content |
 |---|---|
 | Goal | Let a group take its data out and bring data in. |
-| User story | As a member, I click once to get a CSV. I import my Splitwise history. |
+| User story | As a member, I click once to get a CSV. I import my Splitwise or Settle Up history. |
 | In scope | CSV, PDF, and JSON export. Splitwise and Settle Up CSV import. Import preview. |
 | Out of scope (v1) | Importers for other apps. Scheduled export. |
 | Decisions | D04, D09 |
 | Depends on | Event log |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -441,41 +405,43 @@ sequenceDiagram
 | F13-A4 | A Splitwise CSV import shows a preview before it saves. |
 | F13-A5 | After import, the balances equal the balances in the Splitwise file. |
 
-### F14 AI receipt scan
+### F14 Receipt scan
 
 | Row | Content |
 |---|---|
 | Goal | Turn a receipt photo into items. Assign each item to members. |
 | User story | As a diner, I scan the receipt. I tap a name, then tap items. Any member can assign items for any member. |
-| In scope | On-device reading (D33). Optional server scan (D20): a local vision model on the operator GPU, or the hosted Claude API. One or several photos of one receipt. Items, tax, tip, total. Progress display. Review step. Tap-to-assign. Scan quota and queue. |
-| Out of scope (v1) | Scan history for model training. Scan with no review. |
-| Decisions | D20, D21, D19 |
+| In scope | Device reader (D33). Optional server reader (D20): a local vision model on the operator GPU, or the hosted Claude API. Guided camera. One or several photos of one receipt. Compare of two readings. Review step. Tap-to-assign. Kept receipt pictures with line positions. Scan quota and queue. |
+| Out of scope (v1) | Scan history for model training. Scan with no review. Languages other than English. |
+| Decisions | D19, D20, D21, D33 |
 | Depends on | F03, F09 |
-| Status | Built |
 
 ```mermaid
 flowchart LR
-    A["Photo"] --> B["Server queues a scan job"]
-    B --> C["Vision model: operator GPU, or Claude API when the operator chose it"]
-    C --> D["Items, tax, tip, total"]
-    D --> E["Member reviews and edits"]
-    E --> F["Members assign items by tap"]
-    F --> G["Tax and tip split by assigned items"]
-    G --> H["Item split saved as expense"]
+    A["Photos"] --> B{"Reader"}
+    B -->|"default"| C["Device reader"]
+    B -->|"member chooses, when on"| D["Server reader"]
+    C --> E["Draft: items, tax, tip, total"]
+    D --> E
+    E --> F["Member reviews, or compares two readings"]
+    F --> G["Saved as an item split"]
+    G --> H["Members assign items by tap"]
 ```
 
 | ID | Criterion |
 |---|---|
-| F14-A1 | The device reader keeps the photo on the device. With the server scan on an operator GPU, the photo stays on the operator's network. With the hosted runtime, the photos go to Anthropic. The app says so before it sends them. The member needs no API key. |
-| F14-A2 | The scan returns items, tax, tip, and total. |
-| F14-A3 | The member can edit every extracted value before saving. |
+| F14-A1 | The device reader keeps the photos on the device. With a local server reader, the photos stay on the operator's network. With the hosted reader, they go to Anthropic, and the app says so before it sends them. The member needs no API key. |
+| F14-A2 | Both readers return the same draft shape: items, tax, tip, and total. |
+| F14-A3 | The member can edit every value before saving. |
 | F14-A4 | Tax and tip split in proportion to the assigned items. |
-| F14-A5 | The saved shares sum to the receipt total. |
+| F14-A5 | The saved shares sum to the receipt total once every item has a member. |
 | F14-A6 | A failed scan leaves the member able to enter items by hand. |
-| F14-A7 | Any member can assign items to any member. Each item needs an assignee before save. |
-| F14-A8 | If the operator set no server runtime, the server scan is off. The UI hides the scan button. Manual entry still works. |
-| F14-A9 | The UI shows progress during a scan. The request tolerates slow inference (job with status polling). |
-| F14-A10 | A scan quota and a queue limit protect GPU time. Over the limit, the app shows a clear refusal. |
+| F14-A7 | Any member can assign items to any member. A receipt with an item that has no member is an open receipt and adds 0 to balances. |
+| F14-A8 | "Scan receipt" always shows, because the device reader needs no server. When the operator set no server reader, the server choice is hidden. |
+| F14-A9 | The app shows progress during a scan. A server scan is a job that the app polls, so slow inference holds no request open. |
+| F14-A10 | A scan quota and a queue limit protect the server reader. Over the limit, the app shows a clear refusal. |
+| F14-A11 | The member can compare a device reading and a server reading line by line, and take either side. Photos go to the server only after a tap. |
+| F14-A12 | The expense can keep the processed receipt picture, cut at the totals, and the position of each line. Every member can see where a line was read. |
 
 ### F15 Category and spending summaries
 
@@ -487,7 +453,6 @@ flowchart LR
 | Out of scope (v1) | Server analytics. Forecasts. Budget per member. |
 | Decisions | D23, D09 |
 | Depends on | F03 |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|
@@ -507,7 +472,6 @@ flowchart LR
 | Out of scope (v1) | End-to-end encryption (closed decision O4: not in v1). |
 | Decisions | D24, D25, D01 |
 | Depends on | F01 |
-| Status | Built |
 
 | ID | Criterion |
 |---|---|

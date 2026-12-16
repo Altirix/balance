@@ -11,6 +11,7 @@ import {
   type ReceiptLayoutPage,
 } from '@balance/core';
 import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
+import { canvasPng, releaseCanvas } from '../canvas';
 import { failureFromImageError, type ScanFailure } from '../failure';
 import { OCR_MAX_SIDE } from '../ocr/constants';
 import { deviceEngine } from '../ocr/device';
@@ -97,8 +98,7 @@ async function decodeWithCanvas(image: Blob): Promise<DecodedPixels> {
   const canvas = document.createElement('canvas');
   const release = () => {
     bitmap.close();
-    canvas.width = 0;
-    canvas.height = 0;
+    releaseCanvas(canvas);
   };
   try {
     canvas.width = bitmap.width;
@@ -131,12 +131,9 @@ async function encodeWithCanvas(grey: GreyImage): Promise<Blob> {
       pixels.data[o + 3] = 255;
     }
     ctx.putImageData(pixels, 0, 0);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (blob === null) throw new Error('no png');
-    return blob;
+    return await canvasPng(canvas);
   } finally {
-    canvas.width = 0;
-    canvas.height = 0;
+    releaseCanvas(canvas);
   }
 }
 

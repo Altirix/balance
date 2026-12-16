@@ -62,8 +62,8 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     () => filterRows(rows, filters, ctx.memberId),
     [rows, filters, ctx.memberId],
   );
-  const shown = filtered.slice(0, limit);
-  const groups = useMemo(() => groupByMonth(shown, filtered), [shown, filtered]);
+  const shownCount = Math.min(limit, filtered.length);
+  const groups = useMemo(() => groupByMonth(filtered.slice(0, limit), filtered), [filtered, limit]);
   const waiting = rows.filter((r) => r.pending).length;
   const showFilters = rows.length > FILTER_MIN_ROWS;
 
@@ -155,13 +155,13 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
                   </div>
                 );
               })}
-              {filtered.length > shown.length ? (
+              {filtered.length > shownCount ? (
                 <button
                   type="button"
                   className="button button--secondary button--block"
                   onClick={() => setLimit((n) => n + PAGE_SIZE)}
                 >
-                  {s.showMore(shown.length, filtered.length)}
+                  {s.showMore(shownCount, filtered.length)}
                 </button>
               ) : null}
             </>

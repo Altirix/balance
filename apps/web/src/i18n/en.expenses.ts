@@ -19,7 +19,6 @@ const splitErrors = {
   PERCENT_SUM_MISMATCH: 'Split: the percents must add up to 100.',
   WEIGHT_OUT_OF_RANGE: 'Split: one weight is too large.',
   WEIGHT_SUM_ZERO: 'Split: give at least one member a weight above 0.',
-  METHOD_NOT_IMPLEMENTED: 'Split: this method is not available yet. Choose another method.',
   METHOD_UNKNOWN: 'Split: choose a split method.',
   NO_ASSIGNED_ITEMS: 'Split: add at least one item with a price above 0.',
   RECEIPT_TOTAL_MISMATCH: 'Split: the receipt total differs from the amount. Open Edit and apply.',

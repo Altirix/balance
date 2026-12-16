@@ -1,5 +1,6 @@
 import { divRound } from '../money/rounding';
 import { FxError } from './errors';
+import { pow10 } from './pow10';
 import {
   FX_RATE_MAX_LENGTH,
   FX_RATE_MAX_POWER_OF_TEN,
@@ -19,10 +20,6 @@ export interface DecimalRate {
 
 /** Same pattern as the schema `Rate`: plain digits, an optional fraction, no sign or exponent. */
 const RATE_PATTERN = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
-
-function pow10(n: number): bigint {
-  return 10n ** BigInt(n);
-}
 
 function digitCount(value: bigint): number {
   return value.toString().length;
@@ -145,14 +142,13 @@ export function roundRate(numerator: bigint, denominator: bigint): DecimalRate {
     else if (q < low) k += 1;
     else break;
   }
-  let mantissa =
+  // A round up can give 10^digits (one digit more). No carry step is needed: `canonical` drops
+  // its trailing zeros, and a negative k multiplies them back, so the value and its canonical
+  // form are the same either way.
+  const mantissa =
     k >= 0
       ? divRound(numerator * pow10(k), denominator, 'halfEven')
       : divRound(numerator, denominator * pow10(-k), 'halfEven');
-  if (mantissa === high) {
-    mantissa = low;
-    k -= 1;
-  }
   const rate = k >= 0 ? canonical(mantissa, k) : { mantissa: mantissa * pow10(-k), scale: 0 };
   assertRateRange(rate, 'computed rate');
   return rate;

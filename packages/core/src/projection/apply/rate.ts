@@ -40,3 +40,14 @@ export function checkConfirmationRateDate(
     event.id,
   );
 }
+
+/** Copy of `data` whose `rate_date` is `rateDate`, or without one when it is undefined. */
+export function withRateDate<T extends { rate_date?: string | undefined }>(
+  data: T,
+  rateDate: string | undefined,
+): T {
+  const next = { ...data };
+  delete next.rate_date;
+  if (rateDate !== undefined) next.rate_date = rateDate;
+  return next;
+}

@@ -7,8 +7,14 @@
 /** Operator characters of a quantity form (`2 x 3.50`, `2 @ 3.50`). */
 export const OPERATORS = new Set(['x', 'X', '×', '@']);
 
-function isDigit(ch: string | undefined): boolean {
+/** True for an ASCII digit. */
+export function isDigit(ch: string | undefined): boolean {
   return ch !== undefined && ch >= '0' && ch <= '9';
+}
+
+/** True for an ASCII upper case letter. */
+export function isUpper(ch: string | undefined): boolean {
+  return ch !== undefined && ch >= 'A' && ch <= 'Z';
 }
 
 /** True when the text holds only digits, separators, and currency marks, with a digit. */

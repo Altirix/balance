@@ -9,10 +9,15 @@ import {
   type PointerEvent,
 } from 'react';
 import type { StripPlacement } from '@balance/core';
+import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
-import { pictureBitmap } from '../../features/receipt-pictures/bitmap';
+import { holdPicture, pictureBitmap } from '../../features/receipt-pictures/bitmap';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
 import {
+  JOINED_WIDTH,
+  WHEEL_ZOOM_STEP,
+  ZOOM_STEP,
+  boxRect,
   clampView,
   fitView,
   joinedLayout,
@@ -55,21 +60,6 @@ interface Props {
 const FOCUSABLE =
   'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"]), rect[tabindex="0"]';
 
-/** Object URL of a blob while it is shown. */
-function useObjectUrl(blob: Blob | null): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (blob === null || typeof URL.createObjectURL !== 'function') {
-      setUrl(null);
-      return;
-    }
-    const made = URL.createObjectURL(blob);
-    setUrl(made);
-    return () => URL.revokeObjectURL(made);
-  }, [blob]);
-  return url;
-}
-
 /** Natural size of a picture (from a decode), or null while unknown or not decodable. */
 function useSize(blob: Blob | null, known: { width: number; height: number } | null) {
   const [size, setSize] = useState<{ width: number; height: number } | null>(known);
@@ -83,11 +73,14 @@ function useSize(blob: Blob | null, known: { width: number; height: number } | n
     setSize(null);
     if (blob === null) return;
     let live = true;
+    // Held only while the viewer shows it: closing the viewer lets the decode go.
+    const release = holdPicture(blob);
     void pictureBitmap(blob).then((b) => {
       if (live && b !== null) setSize({ width: b.width, height: b.height });
     });
     return () => {
       live = false;
+      release();
     };
   }, [blob, knownW, knownH]);
   return size;
@@ -97,7 +90,9 @@ function useSize(blob: Blob | null, known: { width: number; height: number } | n
 function JoinedStrip({ picture, y, height }: { picture: PeekPicture; y: number; height: number }) {
   const url = useObjectUrl(picture.image);
   if (url === null) return null;
-  return <image href={url} x={0} y={y} width={1000} height={height} preserveAspectRatio="none" />;
+  return (
+    <image href={url} x={0} y={y} width={JOINED_WIDTH} height={height} preserveAspectRatio="none" />
+  );
 }
 
 export function ReceiptViewer({
@@ -191,7 +186,9 @@ export function ReceiptViewer({
 
   // The content box of the view, in SVG units.
   const content = useMemo((): { width: number; height: number } | null => {
-    if (mode === 'joined') return joined.height > 0 ? { width: 1000, height: joined.height } : null;
+    if (mode === 'joined') {
+      return joined.height > 0 ? { width: JOINED_WIDTH, height: joined.height } : null;
+    }
     if (mode === 'processed') {
       return ready === null ? null : { width: ready.picture.width, height: ready.picture.height };
     }
@@ -275,9 +272,9 @@ export function ReceiptViewer({
     if (target.tagName === 'BUTTON' || target.getAttribute('role') === 'button') return;
     const step = view === null ? 0 : view.w / 8;
     const keys: Record<string, () => void> = {
-      '+': () => zoom(1.5),
-      '=': () => zoom(1.5),
-      '-': () => zoom(1 / 1.5),
+      '+': () => zoom(ZOOM_STEP),
+      '=': () => zoom(ZOOM_STEP),
+      '-': () => zoom(1 / ZOOM_STEP),
       '0': () => setView(content === null ? null : fitView(content)),
       ArrowLeft: () => (fitted && mode !== 'joined' ? go(index - 1) : pan(-step, 0)),
       ArrowRight: () => (fitted && mode !== 'joined' ? go(index + 1) : pan(step, 0)),
@@ -297,37 +294,25 @@ export function ReceiptViewer({
   const total = photos.length;
   const sent = kind === 'server';
   const shown = mode === 'joined' ? null : current;
-  const lineRects = (
-    mode === 'processed'
+  const boxesOf = (l: ViewerLine) => [l.box, ...(l.coupon === undefined ? [] : [l.coupon])];
+  // The lines the reader found. None on the server path: the server reads the photo itself.
+  const lineRects = sent
+    ? []
+    : mode === 'processed' && ready !== null
       ? lines
-          .filter((l) => l.page === index && ready !== null)
+          .filter((l) => l.page === index)
           .map((l) => ({
             line: l,
-            boxes: [l.box, ...(l.coupon === undefined ? [] : [l.coupon])].map((b) => ({
-              x: b.x0 * (ready?.picture.width ?? 0),
-              y: b.y0 * (ready?.picture.height ?? 0),
-              w: (b.x1 - b.x0) * (ready?.picture.width ?? 0),
-              h: (b.y1 - b.y0) * (ready?.picture.height ?? 0),
-            })),
+            boxes: boxesOf(l).map((b) => boxRect(b, ready.picture.width, ready.picture.height)),
           }))
       : mode === 'joined'
         ? lines.flatMap((l) => {
             const strip = joined.strips.find((s) => s.page === l.page);
             if (strip === undefined) return [];
-            return [
-              {
-                line: l,
-                boxes: [l.box, ...(l.coupon === undefined ? [] : [l.coupon])].map((b) => ({
-                  x: b.x0 * 1000,
-                  y: strip.y + b.y0 * strip.height,
-                  w: (b.x1 - b.x0) * 1000,
-                  h: (b.y1 - b.y0) * strip.height,
-                })),
-              },
-            ];
+            const boxes = boxesOf(l).map((b) => boxRect(b, JOINED_WIDTH, strip.height, strip.y));
+            return [{ line: l, boxes }];
           })
-        : []
-  ).filter(() => !sent);
+        : [];
   const altText =
     mode === 'joined'
       ? v.joinedAlt
@@ -418,7 +403,7 @@ export function ReceiptViewer({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          onWheel={(event) => zoom(event.deltaY < 0 ? 1.25 : 1 / 1.25)}
+          onWheel={(event) => zoom(event.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP)}
         >
           {status !== null || vb === null || content === null ? (
             <p className="receipt-viewer__status" role="status">
@@ -429,7 +414,8 @@ export function ReceiptViewer({
               className="receipt-viewer__svg"
               viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
               preserveAspectRatio="xMidYMid meet"
-              role="img"
+              // An image hides its children from screen readers: with line buttons it is a group.
+              role={lineRects.length > 0 && onLine !== undefined ? 'group' : 'img'}
               aria-label={altText}
               data-testid="receipt-viewer-svg"
             >
@@ -502,7 +488,11 @@ export function ReceiptViewer({
           )}
         </div>
         <div className="receipt-viewer__zoom">
-          <button type="button" className="receipt-viewer__button" onClick={() => zoom(1 / 1.5)}>
+          <button
+            type="button"
+            className="receipt-viewer__button"
+            onClick={() => zoom(1 / ZOOM_STEP)}
+          >
             {v.zoomOut}
           </button>
           <button
@@ -512,7 +502,7 @@ export function ReceiptViewer({
           >
             {v.zoomReset}
           </button>
-          <button type="button" className="receipt-viewer__button" onClick={() => zoom(1.5)}>
+          <button type="button" className="receipt-viewer__button" onClick={() => zoom(ZOOM_STEP)}>
             {v.zoomIn}
           </button>
         </div>

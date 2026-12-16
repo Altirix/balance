@@ -7,9 +7,9 @@ import {
   computeShares,
   itemSplitPreview,
   type ItemSplitInputs,
-  type SplitErrorCode,
 } from '../../src/index';
 import { mid } from './helpers';
+import { codeOfFor } from '../support/errors';
 
 type Row = readonly [string, number, readonly (string | readonly [string, number])[]];
 
@@ -40,15 +40,7 @@ function itemSplit(inputs: ItemSplitInputs): Split {
   return { method: 'item', inputs };
 }
 
-function codeOf(fn: () => unknown): SplitErrorCode | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof SplitError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(SplitError);
 
 const abc = { memberIds: ['A', 'B', 'C'] };
 

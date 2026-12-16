@@ -1,16 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MONEY_MAX_ABS, MoneyError, allocate, compareMemberIds } from '../../src/index';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(fn: () => unknown): string | undefined {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof MoneyError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(MoneyError);
 
 const ABC = ['A', 'B', 'C'];
 
@@ -67,7 +60,8 @@ describe('allocate rules', () => {
     ['empty', () => allocate(1, [], [])],
     ['length mismatch', () => allocate(1, ['A'], [1, 1])],
     ['duplicate member', () => allocate(1, ['A', 'A'], [1, 1])],
-    ['negative weight', () => allocate(1, ['A', 'B'], [1, -1])],
+    // The weight sum stays above 0, so only the sign check can refuse it.
+    ['negative weight', () => allocate(1, ['A', 'B'], [2, -1])],
     ['fractional weight', () => allocate(1, ['A', 'B'], [1, 0.5])],
     ['NaN weight', () => allocate(1, ['A'], [NaN])],
     ['unsafe weight', () => allocate(1, ['A'], [2 ** 53])],
@@ -138,12 +132,10 @@ describe('compareMemberIds fast path (M5 security review, U1)', () => {
     );
   });
 
-  it('orders UUIDs like the code point compare', () => {
-    fc.assert(
-      fc.property(fc.uuid(), fc.uuid(), (a, b) => {
-        expect(Math.sign(compareMemberIds(a, b))).toBe(Math.sign(codePointCompare(a, b)));
-      }),
-    );
+  it('takes the slow path when a shared high surrogate starts a pair', () => {
+    // U+10FFFF against a lone U+DBFF then U+E000: UTF-16 units say less, code points say more.
+    expect(compareMemberIds('\udbff\udfff', '\udbff\ue000')).toBeGreaterThan(0);
+    expect(compareMemberIds('\udbff\ue000', '\udbff\udfff')).toBeLessThan(0);
   });
 });
 

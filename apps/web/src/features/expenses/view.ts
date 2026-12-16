@@ -1,5 +1,9 @@
-import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
-import { categoryById, isSeedCategory } from '@balance/schema';
+import {
+  isOpenReceipt,
+  resolveCategory,
+  type ExpenseRecord,
+  type ProjectionState,
+} from '@balance/core';
 import { memberName } from './members';
 
 export interface ExpenseRow {
@@ -106,12 +110,11 @@ export interface CategoryDisplay {
   label: string;
 }
 
-/** Icon and name for a stored category ID: a default category, a custom one, or "Other". */
+/**
+ * Icon and name for a stored category ID: a default category, a custom one, or "Other". Core
+ * `resolveCategory`, the same rule as the summary and the budgets.
+ */
 export function categoryDisplay(state: ProjectionState, id: string): CategoryDisplay {
-  if (!isSeedCategory(id)) {
-    const custom = state.categories[id];
-    if (custom) return { icon: custom.data.icon, label: custom.data.name };
-  }
-  const seed = categoryById(id);
-  return { icon: seed.icon, label: seed.label };
+  const info = resolveCategory(state, id);
+  return { icon: info.icon, label: info.name };
 }

@@ -156,6 +156,8 @@ export function stackStrips(strips: readonly StripShape[]): StripPlacement[] {
 
 /** Room kept above the first item and below the totals by the crop, in strip widths. */
 export const RECEIPT_CROP_MARGIN = 0.012;
+/** A strip that would keep less than this share of its height is left out of the crop. */
+const CROP_MIN_SHARE = 0.01;
 
 /** The part of one strip that a crop keeps: normalised top and bottom. */
 export interface StripCut {
@@ -216,8 +218,7 @@ export function receiptCrop(input: ReceiptCropInput): StripCut[] | null {
     if (aspect === undefined || !(aspect > 0)) continue;
     const y0 = clamp01((from - p.top) / aspect);
     const y1 = clamp01((to - p.top) / aspect);
-    // A strip with almost nothing of the kept part (under a hundredth) is left out.
-    if (y1 - y0 < 0.01) continue;
+    if (y1 - y0 < CROP_MIN_SHARE) continue;
     cuts.push({ page: p.page, y0, y1 });
   }
   return cuts;

@@ -1,6 +1,7 @@
 import { SCAN_MAX_AMOUNT_TEXT_LENGTH, SCAN_MAX_QUANTITY } from '@balance/schema';
 import { parseDecimalMinor } from '../../import/decimal';
 import { isCurrencyCode } from '../../money/currency';
+import { isDigit, isUpper } from './words';
 
 /*
  * Amounts in OCR text (04 Algorithms section 3.10). Every function here reads one word or a few
@@ -69,17 +70,9 @@ const CONFUSABLE: Readonly<Record<string, string>> = {
   B: '8',
 };
 
-function isDigit(ch: string | undefined): boolean {
-  return ch !== undefined && ch >= '0' && ch <= '9';
-}
-
 function hasDigit(text: string): boolean {
   for (const ch of text) if (isDigit(ch)) return true;
   return false;
-}
-
-function isUpper(ch: string | undefined): boolean {
-  return ch !== undefined && ch >= 'A' && ch <= 'Z';
 }
 
 function isLetter(ch: string | undefined): boolean {

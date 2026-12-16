@@ -13,6 +13,7 @@ import {
   RosterError,
   ROSTER_MAX_PERIODS,
   setLeaveDate,
+  validateMemberPeriods,
   validateStateInvariants,
 } from '../../src/index';
 import {
@@ -24,16 +25,9 @@ import {
   settlementPayload,
   uid,
 } from '../projection/builders';
+import { codeOfFor } from '../support/errors';
 
-function codeOf(run: () => unknown): string | undefined {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof RosterError) return error.code;
-    throw error;
-  }
-  return undefined;
-}
+const codeOf = codeOfFor(RosterError);
 
 const open = (join: string): MemberPeriod => ({ join_date: join, leave_date: null });
 const closed = (join: string, leave: string): MemberPeriod => ({
@@ -167,6 +161,15 @@ describe('period changes (I10)', () => {
     expect(codeOf(() => rejoinPeriods(left, '2025-06-01'))).toBe('PERIODS_OVERLAP');
   });
 
+  it('counts a rejoin on the leave date as an overlap, in the UI check and in the fold', () => {
+    const sameDay = [closed('2026-01-01', '2026-03-31'), open('2026-03-31')];
+    const nextDay = [closed('2026-01-01', '2026-03-31'), open('2026-04-01')];
+    expect(codeOf(() => checkPeriods(sameDay))).toBe('PERIODS_OVERLAP');
+    expect(validateMemberPeriods(sameDay).map((v) => v.invariant)).toEqual(['I10']);
+    expect(codeOf(() => checkPeriods(nextDay))).toBeUndefined();
+    expect(validateMemberPeriods(nextDay)).toEqual([]);
+  });
+
   it('checks the period count and date format', () => {
     expect(codeOf(() => checkPeriods([]))).toBe('NO_PERIODS');
     const many = Array.from({ length: ROSTER_MAX_PERIODS }, (_, i) => {
@@ -174,7 +177,7 @@ describe('period changes (I10)', () => {
       const year = 2030 + Math.floor(i / 28);
       return closed(`${year}-01-${day}`, `${year}-01-${day}`);
     });
-    expect(() => checkPeriods(many)).not.toThrow();
+    expect(codeOf(() => checkPeriods(many))).toBeUndefined();
     expect(codeOf(() => rejoinPeriods(many, '2099-01-01'))).toBe('TOO_MANY_PERIODS');
     expect(codeOf(() => checkPeriods([open('2026-13-01')]))).toBe('DATE_INVALID');
     expect(codeOf(() => leavePeriods([open('2026-01-01')], 'tomorrow'))).toBe('DATE_INVALID');

@@ -21,6 +21,7 @@ import {
   dbSchema,
   MIGRATIONS_FOLDER,
   parseLimits,
+  SCAN_MAX_PHOTOS,
   ScanRuntimeError,
   streamSettings,
   type Database,
@@ -35,9 +36,6 @@ import { listenFetchApp } from './node-adapter.ts';
 import { LIMITS_FILE, SECURITY_HEADERS_FILE, WEB_DIST } from './paths.ts';
 import { readCaddyHeaders } from './security-headers.ts';
 import { startStaticServer } from './static-server.ts';
-
-/** Most photos of one scan in the schema (`SCAN_MAX_PHOTOS`). The harness has no schema import. */
-const MOST_PHOTOS = 12;
 
 /** A model answer with no receipt in it: what the fake runtime says until a test sets another. */
 const EMPTY_SCAN_ANSWER =
@@ -61,7 +59,7 @@ function createFakeScan() {
   const runtime: ScanRuntime = {
     // The runtime takes as many photos as the shared cap. The wrapper of the service reports the
     // number a test chose, so the route enforces it.
-    maxPhotos: MOST_PHOTOS,
+    maxPhotos: SCAN_MAX_PHOTOS,
     async infer(images, signal) {
       calls.push({ mimes: images.map((i) => i.mime), sizes: images.map((i) => i.bytes.length) });
       if (state.delayMs > 0) {
@@ -92,7 +90,7 @@ function createFakeScan() {
     runtime,
     enabled: () => state.on,
     provider: () => state.provider,
-    maxPhotos: () => Math.max(1, Math.min(state.maxPhotos, MOST_PHOTOS)),
+    maxPhotos: () => Math.max(1, Math.min(state.maxPhotos, SCAN_MAX_PHOTOS)),
     calls: () => [...calls],
     set,
   };

@@ -24,6 +24,7 @@ import {
   type LogBuilder,
 } from './builders';
 import * as ref from './reference/index';
+import { codeOfFor } from '../support/errors';
 
 const BATCH = uid(KIND.batch, 77);
 const IMPORTED = uid(KIND.member, 70);
@@ -41,16 +42,7 @@ function commitBody(count: number) {
 }
 
 /** Code of the error that `run` throws, or null when it does not throw. */
-function codeOf(run: () => unknown): string | null {
-  try {
-    run();
-  } catch (error) {
-    const code = (error as { code?: unknown }).code;
-    if (typeof code !== 'string') throw error;
-    return code;
-  }
-  return null;
-}
+const codeOf = codeOfFor();
 
 /**
  * Stamps one event on the current log state and returns the code that both folds refuse it
@@ -61,7 +53,7 @@ function refusal(
   entityId: string,
   b: ReturnType<typeof body>,
   o: EnvelopeOptions,
-): string | null {
+): string | undefined {
   const stored = log.stamp(clientEvent(log.state, entityId, b, o));
   const mine = codeOf(() => applyEvent(log.state, stored));
   expect(codeOf(() => ref.applyEvent(log.state, stored))).toBe(mine);
@@ -310,7 +302,7 @@ describe('batch.rolled_back', () => {
         device: 'deviceBBBB',
         author: ben,
       }),
-    ).toBeNull();
+    ).toBeUndefined();
     log.add(BATCH, body('batch.rolled_back', { target_batch_id: BATCH }), {
       device: 'deviceBBBB',
       author: ben,
@@ -337,7 +329,7 @@ describe('batch.rolled_back', () => {
       codeOf(() => checkBatchCommit(log.state, commit(1, { ...inBatch, device: 'deviceBBBB' }))),
     ).toBe('BATCH_INVALID');
     // The checks pass; the work of the commit then fails on the staged event, with its ID.
-    expect(codeOf(() => checkBatchCommit(log.state, commit(1)))).toBeNull();
+    expect(codeOf(() => checkBatchCommit(log.state, commit(1)))).toBeUndefined();
     const full = commit(1) as unknown as StoredEvent;
     let failedOn: string | null = null;
     try {
