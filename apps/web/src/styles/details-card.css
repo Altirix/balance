@@ -19,8 +19,32 @@
 
 .details-card__input {
   flex: 1;
-  /* No width of its own: a row with a second line under its label still fits the card. */
-  width: 0;
+  /* A percentage keeps the input's own 20-character width out of the card's min-content, so the
+     card never grows past a narrow phone's column. */
+  width: 100%;
+}
+
+/* A native picker as a row value ("Same as first date ▾"). */
+.details-card__select {
+  max-width: 60%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: end;
+  cursor: pointer;
+  appearance: none;
+}
+
+.details-card__caret {
+  font-size: var(--text-sm);
+}
+
+.details-card__select:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .details-card__input::placeholder {
@@ -78,13 +102,4 @@
 .details-card__error {
   padding-bottom: var(--space-2);
   list-style: none;
-}
-
-/* A label with a second line takes two thirds of the row, and wraps rather than being cut. */
-.details-card__row .split-line__who {
-  flex: 2;
-}
-
-.details-card__row .split-line__name {
-  white-space: normal;
 }
