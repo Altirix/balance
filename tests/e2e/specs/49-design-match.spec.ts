@@ -3,7 +3,6 @@ import { basename } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import {
   fixtureDaysAgo,
-  fixtureFile,
   loadDesignFixture,
   loadDesignMap,
   matcher,
@@ -1021,18 +1020,6 @@ const LATE = [
   'deleted-item',
 ];
 
-/**
- * Offline once the service worker has every file. Not `goOffline`: its wait for the app's
- * screens-preloaded performance mark never ends here, because the frozen clock fakes
- * `performance` and keeps no marks. The worker is ready only after it has stored the whole app.
- */
-async function offline(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-  });
-  await page.context().setOffline(true);
-}
-
 /** The fixture's later members, from More › Members. */
 async function growGroup(page: Page): Promise<void> {
   await tab(page, 'More');
@@ -1467,9 +1454,8 @@ test('every screen is taken, or says why not', () => {
 });
 
 test('the app shows what each design board shows', async ({ browser, newDevice, watch }) => {
-  test.setTimeout(600_000);
-  const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
-  secondPhone = b.page;
+  test.setTimeout(180_000);
+  const { a, link } = await startFlat(newDevice, watch, FIXTURE.group);
   // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
   const page = a.page;

@@ -82,6 +82,40 @@ export function boardFile(name: string, root = BOARDS_DIR): string | undefined {
     .find((path) => existsSync(path));
 }
 
+/** A window size, in CSS pixels. */
+export interface Viewport {
+  width: number;
+  height: number;
+}
+
+/**
+ * The shared data of design/fixture.json: spec 49 seeds the app with it and the canvas boards are
+ * drawn with it, so a board and its app picture show the same group, people, amounts and dates.
+ */
+export interface DesignFixture {
+  /** The time every device's clock is frozen at (ISO, UTC). */
+  clock: string;
+  timezone: string;
+  /** Window sizes of the phone and desktop boards; app pictures are taken at the same size. */
+  viewports: { phone: Viewport; desktop: Viewport };
+  group: { name: string; currency: string; you: string; others: string[]; secondPhone: string };
+  expenses: { title: string; amount: string; paidBy: string }[];
+  /** Members added later, for the states that need a bigger group or one who moved in earlier. */
+  laterMembers: { name: string; movedInDaysAgo?: number }[];
+}
+
+const FIXTURE_PATH = join(DESIGN_DIR, 'fixture.json');
+
+export function loadDesignFixture(path = FIXTURE_PATH): DesignFixture {
+  return JSON.parse(readFileSync(path, 'utf8')) as DesignFixture;
+}
+
+/** `YYYY-MM-DD` of `n` days before the fixture's clock, in its time zone. */
+export function fixtureDaysAgo(fixture: DesignFixture, n: number): string {
+  const day = new Date(Date.parse(fixture.clock) - n * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: fixture.timezone }).format(day);
+}
+
 export function loadDesignMap(path = DESIGN_MAP_PATH): DesignMap {
   return JSON.parse(readFileSync(path, 'utf8')) as DesignMap;
 }
