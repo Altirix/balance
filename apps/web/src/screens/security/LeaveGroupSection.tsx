@@ -39,18 +39,27 @@ export function LeaveGroupSection({ groupId }: { groupId: string }) {
       <p className="field__hint">{s.about}</p>
       {unsynced === null ? (
         <p>
-          <button type="button" className="button button--secondary" onClick={() => void ask()}>
+          <button type="button" className="button button--danger" onClick={() => void ask()}>
             {s.action}
           </button>
         </p>
       ) : (
-        <div role="alertdialog" aria-labelledby="leave-confirm-title" className="notice stack">
+        <div
+          role="alertdialog"
+          aria-labelledby="leave-confirm-title"
+          className="notice notice--warning stack"
+        >
           <h3 id="leave-confirm-title">{s.confirmTitle}</h3>
           <p className={unsynced > 0 ? 'field__error' : undefined}>
             {unsynced > 0 ? s.confirmUnsynced(unsynced) : s.confirmSynced}
           </p>
           <div className="button-row">
-            <button type="button" className="button" disabled={busy} onClick={() => void leave()}>
+            <button
+              type="button"
+              className="button button--danger"
+              disabled={busy}
+              onClick={() => void leave()}
+            >
               {s.confirm}
             </button>
             <button

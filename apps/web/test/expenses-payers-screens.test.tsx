@@ -48,7 +48,14 @@ async function seedPayers(g: Seeded, lines: Record<string, string>, extraIds: st
 /** The live "paid so far" line. */
 const status = () => document.getElementById('expense-payers-status') as HTMLElement;
 
+/** Opens the "More options" row when it is closed. */
+async function openMoreOptions() {
+  const toggle = await screen.findByRole('button', { name: /More options/ });
+  if (toggle.getAttribute('aria-expanded') === 'false') await userEvent.click(toggle);
+}
+
 async function openSeveral() {
+  await openMoreOptions();
   await userEvent.click(await screen.findByRole('switch', { name: p.several }));
 }
 
@@ -57,6 +64,11 @@ describe('add expense with several payers', () => {
     await seedWithDan();
     renderAt('/group/add');
     expect(await screen.findByLabelText(e.form.paidBy)).toBeVisible();
+    // The option sits behind a closed "More options" row, with nothing on.
+    const toggle = screen.getByRole('button', { name: /More options/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('switch', { name: p.several })).toBeNull();
+    await openMoreOptions();
     expect(screen.getByRole('switch', { name: p.several })).not.toBeChecked();
     expect(screen.queryByRole('group', { name: p.legend })).toBeNull();
   });
@@ -81,6 +93,7 @@ describe('add expense with several payers', () => {
     expect(save.getAttribute('aria-describedby')).toBe(reason.id);
     expect(status()).toHaveTextContent('Paid so far £40.00 of £60.00. £20.00 left to assign');
 
+    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
     await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
     expect(save).toBeEnabled();
     expect(status()).toHaveTextContent(p.allAssigned);
@@ -104,6 +117,7 @@ describe('add expense with several payers', () => {
     const ana = screen.getByLabelText(p.amountLabel('Ana'));
     await userEvent.clear(ana);
     await userEvent.type(ana, '40.00');
+    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
     await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
 
     await userEvent.clear(amount);
@@ -150,11 +164,13 @@ describe('add expense with several payers', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '60.00');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Return');
+    await openMoreOptions();
     await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
     await openSeveral();
     const ana = screen.getByLabelText(p.amountLabel('Ana'));
     await userEvent.clear(ana);
     await userEvent.type(ana, '40.00');
+    await userEvent.click(screen.getByRole('checkbox', { name: p.include('Ben') }));
     await userEvent.type(screen.getByLabelText(p.amountLabel('Ben')), '20.00');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
@@ -173,6 +189,11 @@ describe('edit, list, detail and activity with several payers', () => {
 
     expect(await screen.findByLabelText(p.amountLabel('Ana'))).toHaveValue('15.00');
     expect(screen.getByLabelText(p.amountLabel('Ben'))).toHaveValue('45.00');
+    // Opened by itself: an option is on. The closed row would name it.
+    expect(screen.getByRole('button', { name: /More options/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(screen.getByRole('switch', { name: p.several })).toBeChecked();
     expect(screen.queryByText(/Saving keeps one payer/)).toBeNull();
 

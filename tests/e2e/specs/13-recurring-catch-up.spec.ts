@@ -49,10 +49,13 @@ async function expectOnServer(
     .toBe(true);
 }
 
-/** The Expenses list: the aria-label of each row ("Rent, £90.00, 1 Sep"), newest first. */
+/**
+ * The Expenses list: the aria-label of each row ("Rent, £90.00, 1 Sep"), newest first. The list
+ * has one group for each month, so the rows of every group are read in page order.
+ */
 async function expenseLabels(page: Page): Promise<string[]> {
   await openTab(page, 'Expenses');
-  const rows = page.getByRole('list', { name: 'Expenses, newest first' }).getByRole('link');
+  const rows = page.locator('.expense-month .expense-list').getByRole('link');
   return rows.evaluateAll((links) => links.map((a) => a.getAttribute('aria-label') ?? ''));
 }
 
@@ -154,6 +157,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   // A pauses the bill. A later tick adds nothing, even though a run is due by then.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Recurring bills' }).click();
+  await a.page.getByRole('link', { name: /Rent/ }).click();
   await a.page.getByRole('button', { name: 'Pause Rent' }).click();
   await expect(a.page.getByText('Rent is paused.')).toBeVisible();
   await expectOnServer(apiUrl, link, 'recurring.paused');
@@ -161,6 +165,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
 
   // A resumes from the fourth run. The run in between was due while the bill was paused, so it
   // never posts. The tick one day after the fourth run posts that one run, once.
+  await a.page.getByRole('link', { name: /Rent/ }).click();
   await a.page.getByRole('button', { name: 'Resume Rent' }).click();
   await expect(
     a.page.getByText('Runs before this date are skipped.', { exact: false }),

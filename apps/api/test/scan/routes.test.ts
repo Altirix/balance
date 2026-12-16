@@ -40,8 +40,8 @@ beforeEach(async () => {
 function fixedRuntime(answer: string | (() => string) = GOOD) {
   const seen: Array<{ bytes: number; mime: string }> = [];
   const runtime: ScanRuntime = {
-    async infer(image) {
-      seen.push({ bytes: image.bytes.length, mime: image.mime });
+    async infer(images) {
+      for (const image of images) seen.push({ bytes: image.bytes.length, mime: image.mime });
       return typeof answer === 'function' ? answer() : answer;
     },
   };
@@ -196,6 +196,9 @@ describe('GET /v1/scan/status', () => {
       max_image_bytes: 1_000_000,
       max_image_side: 3000,
       scans_per_group_per_day: 7,
+      provider: 'ollama',
+      max_photos: 1,
+      max_total_image_bytes: 1_000_000,
     });
   });
 

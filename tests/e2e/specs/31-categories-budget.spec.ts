@@ -3,6 +3,7 @@ import {
   becomeOfflineReady,
   expenseRow,
   openTab,
+  pickCategory,
   pill,
   startFlat,
   syncByReload,
@@ -16,9 +17,19 @@ async function openCategories(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
 }
 
-/** The budget region of the Summaries tab. */
+/** The budget section of the Summaries tab. It is closed while budgets exist. */
 function budget(page: Page) {
-  return page.getByRole('region', { name: 'Budget' });
+  return page.locator('details.budget');
+}
+
+/** Opens the budget section when it is closed. */
+async function openBudget(page: Page): Promise<void> {
+  const section = budget(page);
+  await expect(section).toBeVisible();
+  if (!(await section.evaluate((el: HTMLDetailsElement) => el.open))) {
+    await section.locator('summary').click();
+  }
+  await expect(section).toHaveAttribute('open', '');
 }
 
 /** Sets a monthly budget on the Summaries tab. `scope` is the label of the select option. */
@@ -58,13 +69,13 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
     .click();
   await b.page.getByLabel('Amount', { exact: true }).fill('30.00');
   await b.page.getByLabel('Description').fill('Vet');
-  await b.page.locator('label.chip', { hasText: 'Pets' }).click();
-  await expect(b.page.getByRole('radio', { name: 'Pets' })).toBeChecked();
+  await pickCategory(b.page, 'Pets');
   await b.page.getByRole('button', { name: 'Save expense' }).click();
   await expect(expenseRow(b.page, 'Vet')).toBeVisible();
 
   await openTab(b.page, 'Summaries');
   await expect(b.page.getByRole('table', { name: 'Spending by category' })).toContainText('Pets');
+  await openBudget(b.page);
   await expect(budget(b.page).getByText('No budget set.')).toBeVisible();
   await setBudget(b.page, 'Whole group', '20.00');
   await expect(budget(b.page).getByText('£30.00 spent of £20.00')).toBeVisible();
@@ -82,6 +93,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   await expect(pill(b.page)).toHaveText('Synced');
   await syncByReload(a.page);
   await openTab(a.page, 'Summaries');
+  await openBudget(a.page);
   await expect(budget(a.page).getByText('£30.00 spent of £20.00')).toBeVisible();
   await expect(budget(a.page).getByText(/Over budget by £10\.00/)).toBeVisible();
   await expect(budget(a.page).getByText('£30.00 spent of £50.00')).toBeVisible();
@@ -113,6 +125,7 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
     .getByRole('link', { name: /^Add (the first )?expense$/ })
     .first()
     .click();
+  await a.page.getByRole('button', { name: /^Category: .*, change$/ }).click();
   await expect(a.page.getByRole('radio', { name: 'Food' })).toBeVisible();
   await expect(a.page.getByRole('radio', { name: 'Pets' })).toHaveCount(0);
 
@@ -127,5 +140,6 @@ test('a custom category and a monthly budget work offline, sync, and archive cle
   // Ben syncs and sees the same state.
   await syncByReload(b.page);
   await openTab(b.page, 'Summaries');
+  await openBudget(b.page);
   await expect(budget(b.page).getByText('£30.00 spent of £40.00')).toBeVisible();
 });

@@ -13,19 +13,87 @@ export const scan = {
     choose: 'Choose a photo',
     byHand: 'Enter the items by hand',
     privacy: 'The photo is read by the server of this app. The server does not keep it.',
+    privacyHosted:
+      "Your photos go to the server of this group. From there they go to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. Reading on this device keeps the photos on your phone.",
     privacyDevice: 'The photo is read on this device. It is not sent anywhere.',
     modeLegend: 'How should we read the receipt?',
     modeDevice: 'Read on this device',
     modeDeviceHint: 'Private. Works offline once the reader is on this device.',
     modeServer: 'Read on the server (better with hard receipts)',
     modeServerHint: 'The photo goes to the server of this app. The server does not keep it.',
+    modeServerHintHosted:
+      "The photos go to the server of this group, and from there to Anthropic's Claude API.",
     readerReady: 'The reader is on this device.',
     readerDownload: (mb: number) => `Getting the reader ready, about ${mb} MB, once.`,
     readerOffline:
       'The reader is not on this device yet and you are offline. Connect once to get it, or enter the items by hand.',
     readerChecking: 'Checking the reader.',
     inputLabel: 'Photo of the receipt',
+    inputLabelMany: 'Photos of the receipt',
     back: 'Back to add expense',
+    longReceipt:
+      'Long receipt? Read one photo, then add more. You can also choose several at once.',
+    camera: 'Scan with camera',
+    cameraHint:
+      'The camera guides you down a long receipt and takes the photos by itself. They stay on this device.',
+    cameraHintServer:
+      'The camera guides you down a long receipt and takes the photos by itself. They are sent when you read the receipt.',
+    cameraMissing:
+      'This browser cannot open the camera from the app. Take a photo or choose one instead.',
+    cameraRefused:
+      'The camera is not allowed for this app. You can allow it in the settings of your browser, or take a photo or choose one instead.',
+    cameraFailed: 'The camera could not start. Take a photo or choose one instead.',
+  },
+  camera: {
+    title: 'Scan with camera',
+    back: 'Stop the camera and go back',
+    intro:
+      'Hold the phone flat over the top of the receipt. The first photo is taken by itself. Then move down slowly.',
+    videoLabel: 'Live camera picture',
+    starting: 'Starting the camera',
+    paused: 'The camera is off while the app is in the background.',
+    guidance: {
+      find: 'Point the camera at the receipt',
+      dark: 'Too dark. Find more light or turn on the light',
+      glare: 'Glare on the receipt. Move away from the light',
+      covered: 'Something covers the receipt. Move your fingers off it',
+      closer: 'Move closer',
+      back: 'Move back a little',
+      flat: 'Hold the phone flat over the receipt',
+      turn: 'Turn the phone to line up with the receipt',
+      still: 'Hold still',
+      blurred: 'Not sharp. Hold still or move back a little',
+      hold: 'Hold still. Taking a photo',
+      pan: 'Move down the receipt slowly',
+      lost: 'You moved too far. Go back up a little',
+      full: 'That is the most photos. Tap Done',
+    },
+    manual: 'Auto capture is off. Tap the button to take each photo.',
+    taken: (n: number) => `Photo ${n} taken`,
+    retaken: (n: number) => `Photo ${n} taken again`,
+    stillFailed: 'The photo could not be taken. Try the button again.',
+    shutter: 'Take a photo now',
+    auto: 'Take photos by themselves',
+    torch: 'Camera light',
+    done: 'Done',
+    count: (n: number, max: number) => `${n} of ${max} photos`,
+    progressLabel: 'Way to the next photo',
+    stripLabel: 'Photos taken',
+    thumbAlt: (n: number) => `Photo ${n}`,
+    retaking: (n: number) => `Retake photo ${n}. Point the camera at the same part of the receipt.`,
+    review: {
+      title: 'Check the photos',
+      intro:
+        'This is how the photos line up. Retake one that is blurred or misses a part. The receipt is read from each photo, not from this picture.',
+      previewAlt: 'All photos of the receipt, one under the other',
+      previewNone: 'The joined picture cannot be shown on this device. The photos are below.',
+      read: 'Read the receipt',
+      more: 'Add more photos',
+      retake: (n: number) => `Retake photo ${n}`,
+      remove: (n: number) => `Remove photo ${n}`,
+      cancel: 'Cancel',
+      cameraStopped: 'The camera stopped. You can read the photos you have, or cancel.',
+    },
   },
   progress: {
     title: 'Reading the receipt',
@@ -42,16 +110,59 @@ export const scan = {
       percent === null
         ? 'Reading the receipt on this device'
         : `Reading the receipt on this device (${percent}%)`,
+    preparingMany: (n: number) => `Preparing ${n} photos`,
+    uploadingMany: (n: number) => `Sending ${n} photos`,
     note: 'This can take up to a minute. Keep this screen open.',
+    noteHosted:
+      "The photos are sent to the server and on to Anthropic's Claude API. This can take up to a minute. Keep this screen open.",
     noteDevice:
       'This can take up to two minutes. The photo stays on this device. Keep this screen open.',
     cancel: 'Cancel',
     label: 'Progress of the scan',
+    photo: (index: number, count: number) => `Reading photo ${index} of ${count}`,
+  },
+  stitch: {
+    tip: 'Overlap each photo with the last by a few lines. Any order works.',
+    serverOne: 'Reading on the server takes one photo. Read on this device to join several photos.',
+    serverMany: (max: number) =>
+      `Long receipt? Reading on the server takes up to ${max} photos of one receipt. Choose them all at once, or add more after the first. Start at the top of the receipt and overlap each photo with the last by a few lines.`,
+    serverPhotos: (n: number) => `${n} photos`,
+    serverResend: (hosted: boolean) =>
+      hosted
+        ? "Adding, retaking, or removing a photo sends all the photos again, to the server and on to Anthropic's Claude API. It counts as another scan."
+        : 'Adding, retaking, or removing a photo sends all the photos to the server again. It counts as another scan.',
+    shrunk:
+      'The photos were too big for this server together, so we made them smaller before sending.',
+    heading: 'Photos of this receipt',
+    summary: (photos: number, items: number) =>
+      `${photos} ${photos === 1 ? 'photo' : 'photos'}, ${items} ${items === 1 ? 'item' : 'items'}`,
+    unreadable: (photo: number, why: string) => `Photo ${photo} could not be read: ${why}`,
+    mergeHeading: 'What we saw when joining the photos',
+    mergeNone: 'The photos joined with no problem.',
+    joinedNote:
+      'This receipt has no item codes, so the photos were joined in the order they are listed. A line that two photos share can show twice. Check the items.',
+    photoLabel: (n: number) => `Photo ${n}`,
+    thumbAlt: (n: number) => `Photo ${n} of the receipt`,
+    addCamera: 'Add another photo',
+    addGallery: 'Add photos from the gallery',
+    retake: (n: number) => `Retake photo ${n}`,
+    remove: (n: number) => `Remove photo ${n}`,
+    couldNotRead: 'Could not be read',
+    limit: (max: number) => `A receipt can have up to ${max} photos.`,
+    limitDropped: (kept: number, max: number) =>
+      `Only ${kept} of the photos were added. A receipt can have up to ${max} photos.`,
+    editsWarning:
+      'Reading again replaces the lines you see now, so your edits to the lines are lost. The description, date, category, and payer stay.',
+    editsConfirm: 'Read again',
+    editsCancel: 'Keep my edits',
+    gone: 'The photos are not kept after you leave this screen, so you cannot add one to this draft. Start over to scan again.',
   },
   failure: {
     tryAgain: 'Try again',
     byHand: 'Enter the items by hand',
     tryServer: 'Try the server instead',
+    tryServerHintHosted:
+      "The server sends the photo on to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number.",
     back: 'Back to add expense',
     quota: {
       title: 'No scans left for today',
@@ -66,6 +177,14 @@ export const scan = {
     too_large: {
       title: 'The photo is too big',
       body: 'The photo is too big for the scan, even after we made it smaller. Take it again a little further away, or enter the items by hand.',
+    },
+    photos_too_large: {
+      title: 'The photos are too big together',
+      body: 'The photos are too big for this server, even after we made them smaller. Remove a photo, or read the receipt on this device. You can also enter the items by hand.',
+    },
+    too_many_photos: {
+      title: 'Too many photos',
+      body: 'This server reads fewer photos than you chose. Remove a photo and try again, or read the receipt on this device. You can also enter the items by hand.',
     },
     not_image: {
       title: 'We cannot read this file',
@@ -138,12 +257,15 @@ export const scan = {
       'We read this on this device. The photo was not sent anywhere. Check every line against the receipt and fix what is wrong.',
     pathDevice: 'Read on this device',
     pathServer: 'Read on the server',
+    pathServerHosted: "Read by Anthropic's Claude API, through the server",
     checkTitle: 'Check these lines',
     checkHint: 'The reader was not sure about these lines of the receipt:',
     serverOffer: 'This photo was hard to read. The server may read it better.',
     tryServer: 'Try the server instead',
     tryServerHint:
       'The photo goes to the server of this app, which does not keep it. This replaces the draft.',
+    tryServerHintHosted:
+      "The photo goes to the server of this group and from there to Anthropic's Claude API to be read. Receipts can show personal details, such as part of a card number. This replaces the draft. Reading on this device keeps the photo on your phone.",
     introHand: 'Enter each line of the receipt. Next you choose who had what.',
     startOver: 'Start over',
     startOverHint: 'Throw this draft away and go back to add expense.',
@@ -160,6 +282,25 @@ export const scan = {
     addDiscount: 'Add discount line',
     maxLines: 'This is the most lines a receipt can have.',
     discountHint: 'Enter the discount as a positive amount. It lowers the total.',
+    itemCoupon: 'Coupon',
+    couponInvalid: 'Coupon: enter a number, or leave the field empty.',
+    couponTooBig: 'Coupon: it is more than the price of the line.',
+    /** The chip of a line: the tax code, or the word for no code. */
+    taxChipNone: 'no tax code',
+    taxChipLabel: (name: string, code: string | null) =>
+      code === null
+        ? `Tax code of ${name}: none. Tap to change.`
+        : `Tax code of ${name}: ${code}. Tap to change.`,
+    taxChipTitle: 'Tap to change the tax code',
+    moreOptions: 'Quantity and details',
+    lineDetails: (name: string) => `Quantity and coupon of ${name}`,
+    linesCurrency: (currency: string) => `Prices in ${currency}`,
+    barIncomplete: 'Fix the marked lines to see the total.',
+    barNoTotal: (sum: string) => `Adds up to ${sum}. No printed total.`,
+    barMatch: (sum: string, stated: string) => `Adds up to ${sum}. Receipt total ${stated}.`,
+    barMismatch: (sum: string, stated: string, diff: string, higher: boolean) =>
+      `Adds up to ${sum}. Receipt total ${stated}, ${diff} ${higher ? 'more' : 'less'}.`,
+    fixErrorsGo: 'Go to the first field to fix',
     discountName: 'Discount',
     adjustmentName: 'Adjustment',
     unnamedLine: 'Unnamed line',
@@ -167,6 +308,49 @@ export const scan = {
     tax: 'Tax',
     taxIncluded: 'Prices include tax',
     taxIncludedHint: 'On: the item prices already contain the tax. We show it but do not add it.',
+    taxModeOnTop: 'Tax is added on top of the item prices.',
+    taxModeIncluded: 'The item prices already include the tax.',
+    taxTable: 'Tax by code',
+    taxTableSummary: (groups: number, ok: boolean) =>
+      groups === 0
+        ? 'none'
+        : `${groups} ${groups === 1 ? 'code' : 'codes'}, ${ok ? 'all checks agree' : 'check this'}`,
+    taxTableHint:
+      'The tax of each code, as printed. A person who takes only items of a code with no tax pays no tax.',
+    taxGroupCode: 'Code',
+    taxGroupRate: 'Rate %',
+    taxGroupTax: 'Tax',
+    taxGroupNet: (net: string, lines: number) =>
+      `${lines} ${lines === 1 ? 'line' : 'lines'}, ${net}`,
+    taxGroupName: (code: string) => (code === '' ? 'new tax code' : `tax code ${code}`),
+    taxGroupCodeFor: (n: number) => `Code of tax row ${n}`,
+    taxGroupRateFor: (n: number) => `Rate of tax row ${n}`,
+    taxGroupTaxFor: (n: number) => `Tax of tax row ${n}`,
+    addTaxGroup: 'Add a tax code',
+    deleteTaxGroup: (code: string) => `Remove ${code === '' ? 'tax code' : `tax code ${code}`}`,
+    maxTaxGroups: 'This is the most tax codes a receipt can have.',
+    taxGroupCodeInvalid: 'Code: use 1 to 4 letters or digits, and each code only once.',
+    taxGroupRateInvalid: 'Rate: enter a percent such as 20 or 8.875, or leave it empty.',
+    taxGroupTaxInvalid: 'Tax: enter the tax of this code, or its rate.',
+    untypedTax: (amount: string) => `Tax with no code: ${amount}`,
+    totalsHeading: 'What the receipt adds up to',
+    totalsItems: (count: number) => `Items (${count})`,
+    totalsCoupons: 'Coupons',
+    totalsDiscount: 'Discount',
+    totalsTaxOnTop: 'Tax added on top',
+    totalsTaxIncluded: 'Tax inside the prices',
+    totalsService: 'Service charge',
+    totalsTip: 'Tip',
+    totalsToPay: 'Total to pay',
+    checksAgree: 'All checks agree: items, coupons, tax, and total.',
+    checksOff: 'Not everything agrees yet. See what is off:',
+    checkTaxDiffMore: (diff: string) => `The tax is ${diff} more than the tax codes add up to.`,
+    checkTaxDiffLess: (diff: string) => `The tax is ${diff} less than the tax codes add up to.`,
+    checkCount: (counted: number, printed: number) =>
+      `The lines hold ${counted} items, the receipt says ${printed}.`,
+    checkSavings: (counted: string, printed: string) =>
+      `The coupons and discount add up to ${counted}, the receipt says ${printed} saved.`,
+    checkOfCode: (code: string) => `Code ${code}.`,
     service: 'Service charge',
     tip: 'Tip',
     sectionTotal: 'Total check',
@@ -235,6 +419,18 @@ export const scan = {
     currency_unknown: 'The scan could not tell the currency. Check it.',
     tax_included_unknown: 'The receipt does not say if the prices include tax. Check the switch.',
     item_amount_outlier: 'This price is far above the other lines. Check it against the receipt.',
+    tax_code_unknown:
+      'This line has a tax code that the tax table does not list. It shares the other tax.',
+    tax_groups_mismatch: 'The tax table does not add up to the tax. Check the tax amounts.',
+    tax_rate_mismatch: 'A tax amount does not match its rate. Check the tax table.',
+    tax_group_net_mismatch:
+      'The lines of one tax code do not add up to the tax table. Check the codes.',
+    tax_group_empty:
+      'The tax table lists a code that no line has. Its tax is shared over all lines.',
+    tax_code_inferred: 'The tax code of this line was not readable. The tax table gave it.',
+    total_excludes_tax: 'The total read was before tax. The tax was added to it.',
+    item_count_mismatch: 'The number of items differs from the count on the receipt.',
+    savings_mismatch: 'The coupons differ from the savings on the receipt.',
     amount_invalid: (field: string | null) =>
       field === null
         ? 'The scan could not read an amount. Check the receipt.'

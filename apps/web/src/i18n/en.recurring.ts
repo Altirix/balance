@@ -6,6 +6,7 @@ export const recurring = {
   empty: 'No recurring bills.',
   emptyHint: 'A recurring bill adds an expense by itself, for example rent every month.',
   create: 'New recurring bill',
+  manage: 'Manage this bill',
   back: 'Back to recurring bills',
   errorFailed: 'The change was not saved. Try again.',
   mark: 'Recurring',

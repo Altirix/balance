@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import type { ScanFailure } from '../../features/scan/failure';
 import { retryText } from '../../features/scan/retry-text';
@@ -9,6 +10,8 @@ interface FailureViewProps {
   onBack: () => void;
   /** Set after an on-device failure when the server scan is on and the photo is in memory. */
   onServer?: (() => void) | undefined;
+  /** True when the server sends the photo on to the hosted provider: say so by the button. */
+  hosted?: boolean;
 }
 
 /** Message of one failure: what happened, and why it ends well (usually "by hand"). */
@@ -36,14 +39,19 @@ const NO_RETRY: readonly ScanFailure['kind'][] = [
 ];
 
 /** A refused or failed scan: a clear message with the way forward. */
-export function FailureView({ failure, onTryAgain, onByHand, onBack, onServer }: FailureViewProps) {
+export function FailureView({
+  failure,
+  onTryAgain,
+  onByHand,
+  onBack,
+  onServer,
+  hosted = false,
+}: FailureViewProps) {
   const f = t.scan.failure;
   const text = failureText(failure);
   return (
     <section aria-labelledby="scan-title" className="scan">
-      <h1 id="scan-title" tabIndex={-1}>
-        {text.title}
-      </h1>
+      <PageHeader title={text.title} titleId="scan-title" titleFocusable />
       <div className="stack">
         <p role="alert" className="notice scan-failure" data-failure={failure.kind}>
           {text.body}
@@ -52,13 +60,20 @@ export function FailureView({ failure, onTryAgain, onByHand, onBack, onServer }:
           {f.byHand}
         </button>
         {onServer === undefined ? null : (
-          <button
-            type="button"
-            className="button button--secondary button--block"
-            onClick={onServer}
-          >
-            {f.tryServer}
-          </button>
+          <>
+            <button
+              type="button"
+              className="button button--secondary button--block"
+              onClick={onServer}
+            >
+              {f.tryServer}
+            </button>
+            {hosted ? (
+              <p className="field__hint" data-testid="scan-server-hosted-hint">
+                {f.tryServerHintHosted}
+              </p>
+            ) : null}
+          </>
         )}
         {NO_RETRY.includes(failure.kind) ? null : (
           <button

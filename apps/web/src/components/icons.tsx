@@ -85,3 +85,135 @@ export function PlusIcon({ className }: IconProps) {
     </Icon>
   );
 }
+
+/** Back: a chevron pointing to the start. */
+export function ChevronLeftIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m15 6-6 6 6 6" />
+    </Icon>
+  );
+}
+
+/** Row link: a chevron pointing to the end. */
+export function ChevronRightIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m9 6 6 6-6 6" />
+    </Icon>
+  );
+}
+
+/** Close: a cross. */
+export function CloseIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Icon>
+  );
+}
+
+/** Info notice: a circle with an i. */
+export function InfoIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6M12 7.5h.01" />
+    </Icon>
+  );
+}
+
+/** Success notice: a circle with a check. */
+export function CheckCircleIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8 12.5 3 3 5-6" />
+    </Icon>
+  );
+}
+
+/** Warning notice: a triangle with an exclamation mark. */
+export function WarningIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 4 2.5 20h19z" />
+      <path d="M12 10v4.5M12 17.5h.01" />
+    </Icon>
+  );
+}
+
+/** Error notice: a circle with an exclamation mark. */
+export function AlertCircleIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5V13M12 16.5h.01" />
+    </Icon>
+  );
+}
+
+/** Members: two people. */
+export function UsersIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .6 3.2 2.3 3.5 5.2" />
+    </Icon>
+  );
+}
+
+/** Categories: a tag. */
+export function TagIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M3 12V4h8l10 10-8 8z" />
+      <path d="M7.5 8h.01" />
+    </Icon>
+  );
+}
+
+/** Presets: a bookmark. */
+export function BookmarkIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 3h12v18l-6-4-6 4z" />
+    </Icon>
+  );
+}
+
+/** Recurring: two arrows in a loop. */
+export function RepeatIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3" />
+    </Icon>
+  );
+}
+
+/** Export: an arrow out of a tray. */
+export function DownloadIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 3v12M7 10l5 5 5-5M4 20h16" />
+    </Icon>
+  );
+}
+
+/** Import: an arrow into a tray. */
+export function UploadIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+    </Icon>
+  );
+}
+
+/** Settings and privacy: a shield. */
+export function ShieldIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 3 4.5 6v6c0 4.5 3 7.5 7.5 9 4.5-1.5 7.5-4.5 7.5-9V6z" />
+    </Icon>
+  );
+}

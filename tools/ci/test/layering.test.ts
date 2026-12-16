@@ -13,7 +13,7 @@ const ALLOWED: Record<string, string[]> = {
   '@balance/worker': ['@balance/api', '@balance/core', '@balance/schema'],
   '@balance/web': ['@balance/core', '@balance/schema'],
   '@balance/e2e': ['@balance/api', '@balance/core', '@balance/schema'],
-  '@balance/eval': ['@balance/api', '@balance/schema'],
+  '@balance/eval': ['@balance/api', '@balance/core', '@balance/schema'],
   '@balance/tools-ci': [],
   '@balance/tools-docs': [],
 };

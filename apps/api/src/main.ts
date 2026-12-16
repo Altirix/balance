@@ -3,6 +3,8 @@ import { createApp } from './app';
 import { ConfigError, loadConfig, loadLimits, LOG_LEVELS, type LogLevel } from './config';
 import { createDbClient } from './db/client';
 import { runMigrations } from './db/migrate';
+import { createAnthropicRuntime } from './scan/anthropic';
+import { scanLimitIssues } from './scan/config';
 import { createOpenAiRuntime } from './scan/runtime';
 import { createScanService } from './scan/service';
 import { safeErrorLabel } from './security/safe-error';
@@ -25,6 +27,9 @@ async function main(): Promise<void> {
   try {
     config = loadConfig();
     limits = loadLimits(config.limitsFile);
+    const scanIssues =
+      config.scan === null ? [] : scanLimitIssues(config.scan.provider, limits.scan);
+    if (scanIssues.length > 0) throw new ConfigError(scanIssues);
   } catch (err) {
     if (err instanceof ConfigError) {
       console.error(err.message);
@@ -51,19 +56,31 @@ async function main(): Promise<void> {
     }),
     onError: (label) => log('warn', `stream check: ${label}`),
   });
-  // Receipt scan (D20): on only when the operator set SCAN_RUNTIME_URL. Jobs are in memory of
-  // this process. The log gets a reason code of a failed job, never an image or an answer.
+  // Receipt scan (D20): on only when the operator chose a provider (SCAN_PROVIDER, or
+  // SCAN_RUNTIME_URL for the local runtime). Jobs are in memory of this process. The log gets a
+  // reason code and a fixed detail word of a failed job, never a photo, an answer, or a key.
+  const scanConfig = config.scan;
   const scan =
-    config.scan === null
+    scanConfig === null
       ? undefined
       : createScanService({
-          runtime: createOpenAiRuntime({ config: config.scan }),
-          settings: config.scan,
+          runtime:
+            scanConfig.provider === 'anthropic'
+              ? createAnthropicRuntime({ config: scanConfig })
+              : createOpenAiRuntime({ config: scanConfig }),
+          provider: scanConfig.provider,
+          settings: scanConfig,
           limits: limits.scan,
           maxTrackedKeys: limits.rate.maxTrackedKeys,
-          onFailure: (reason) => log('warn', `scan job failed: ${reason}`),
+          onFailure: (reason, detail) =>
+            log('warn', `scan job failed: ${reason}${detail === null ? '' : ` (${detail})`}`),
         });
-  log('info', scan === undefined ? 'receipt scan is off' : 'receipt scan is on');
+  log(
+    'info',
+    scanConfig === null
+      ? 'receipt scan is off'
+      : `receipt scan is on (${scanConfig.provider}, model ${scanConfig.model})`,
+  );
   const app = createApp({
     config,
     limits,

@@ -128,15 +128,13 @@ describe('summary screen', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('🐶 Pets');
     expect(rows[0]).toHaveTextContent('£90.00');
-    expect(rows[0]).toHaveTextContent('75.00%');
+    expect(rows[0]).toHaveTextContent('75%');
     expect(rows[1]).toHaveTextContent('🚌 Trips');
-    expect(rows[1]).toHaveTextContent('25.00%');
+    expect(rows[1]).toHaveTextContent('25%');
 
     const charts = screen.getAllByRole('img');
-    expect(charts.map((c) => c.getAttribute('aria-label'))).toEqual([
-      s.categoryChart('£120.00'),
-      expect.stringContaining('Spending by month'),
-    ]);
+    expect(charts.map((c) => c.getAttribute('aria-label'))).toEqual([s.categoryChart('£120.00')]);
+    expect(screen.getByRole('group', { name: /^Spending by month, / })).toBeInTheDocument();
     // Colours are SVG attributes, because the CSP blocks style attributes.
     const arcs = charts[0]?.querySelectorAll('circle[stroke]') ?? [];
     expect(arcs).toHaveLength(2);
@@ -161,7 +159,11 @@ describe('summary screen', () => {
       .getAllByRole('row')
       .slice(1)
       .map((r) => Number((r.lastChild?.textContent ?? '').replace('%', '')));
-    expect(Math.round(percents.reduce((a, b) => a + b, 0) * 100)).toBe(10000);
+    // Whole numbers: each is within one point of its exact share, so the sum is within one per row.
+    expect(percents.every(Number.isInteger)).toBe(true);
+    expect(Math.abs(percents.reduce((a, b) => a + b, 0) - 100)).toBeLessThanOrEqual(
+      percents.length,
+    );
   });
 
   it('asks for a valid custom range', async () => {

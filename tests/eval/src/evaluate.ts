@@ -97,7 +97,7 @@ export async function evaluateModel(options: EvaluateOptions): Promise<ModelSumm
     let outcome: ReceiptOutcome;
     try {
       const answer = await options.runtime.infer(
-        { bytes: c.bytes, mime: c.mime },
+        [{ bytes: c.bytes, mime: c.mime }],
         AbortSignal.timeout(options.timeoutMs),
       );
       const output = parseModelOutput(answer);

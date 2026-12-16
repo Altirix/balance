@@ -102,6 +102,45 @@ describe('add expense form', () => {
     expect(screen.queryByText(en.currency.rate.title)).not.toBeInTheDocument();
   });
 
+  it('keeps the form dense: hints on focus, a placeholder, options closed, scan as a description', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    const amount = await amountField();
+    const description = screen.getByLabelText(e.form.description);
+    // The example is a placeholder, not the label.
+    expect(description).toHaveAttribute('placeholder', e.form.descriptionHint);
+    expect(screen.queryByText(e.form.descriptionHint)).toBeNull();
+    // The amount hint stays linked, and shows only while the field has focus.
+    const hintId = amount.getAttribute('aria-describedby') ?? '';
+    const hint = document.getElementById(hintId) as HTMLElement;
+    expect(hint).toHaveTextContent(e.form.amountHint);
+    expect(hint).toHaveClass('sr-only');
+    await userEvent.click(amount);
+    expect(hint).toHaveClass('field__hint');
+    await userEvent.click(description);
+    expect(hint).toHaveClass('sr-only');
+    // Scan receipt is a link whose description is the hint.
+    expect(screen.getByRole('link', { name: en.scan.entry.button })).toHaveAccessibleDescription(
+      en.scan.entry.hint,
+    );
+    // Options are closed and name nothing while nothing is on.
+    const more = screen.getByRole('button', { name: e.form.moreOptions });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(more);
+    await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
+    await userEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more).toHaveAccessibleName(new RegExp(`${e.form.moreOptions}.*Refund`));
+  });
+
+  it('shows an amount error without focus', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await amountField(), '1.234');
+    await userEvent.tab();
+    expect(await screen.findByText(e.form.errors.amountPrecision(2, 'GBP'))).toBeVisible();
+  });
+
   it('saves an equal split among members active today and opens the list', async () => {
     const g = await seedWithDan();
     const router = renderAt('/group/add');
@@ -132,6 +171,7 @@ describe('add expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await amountField(), '10');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Returned shoes');
+    await userEvent.click(screen.getByRole('button', { name: /More options/ }));
     await userEvent.click(screen.getByRole('switch', { name: e.form.refund }));
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
@@ -351,23 +391,48 @@ describe('expenses list', () => {
     expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
     expect(row).toHaveTextContent(e.list.paidBy('Ben'));
     expect(row).toHaveTextContent(e.list.yourShare('£16.00'));
-    expect(row).toHaveTextContent(e.common.pendingBadge);
+    // A waiting row has a mark and a name; one banner says it in words.
+    expect(row).toHaveAccessibleName(new RegExp(e.common.pendingBadge));
+    expect(screen.getByText(e.list.waiting(1))).toBeVisible();
     expect(screen.getByRole('link', { name: new RegExp(e.list.add) })).toBeVisible();
   });
 });
 
+const pk = en.categories.picker;
+
 describe('category picker', () => {
-  it('lists the 16 seed categories with icons, starts on Other, and stores the entity ID', async () => {
+  const trigger = (name: string) =>
+    screen.getByRole('button', { name: `Category: ${name}, change` });
+
+  it('is one compact row, starts on Other, and lists every category only when opened', async () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
-    const group = screen.getByRole('group', { name: e.form.category });
-    const radios = within(group).getAllByRole('radio');
-    expect(radios).toHaveLength(DEFAULT_CATEGORIES.length);
-    expect(within(group).getByRole('radio', { name: /Other/ })).toBeChecked();
-    expect(group).toHaveTextContent('🍕');
+    const row = screen.getByRole('group', { name: e.form.category });
+    expect(trigger('Other')).toHaveTextContent('Other');
+    expect(trigger('Other')).toHaveAttribute('aria-expanded', 'false');
+    // Up to 4 quick picks (first defaults, no history), none of them the chosen one.
+    const quick = within(within(row).getByRole('group', { name: pk.quick })).getAllByRole('button');
+    expect(quick.length).toBeLessThanOrEqual(4);
+    expect(within(row).queryAllByRole('radio')).toHaveLength(0);
 
-    await userEvent.click(within(group).getByRole('radio', { name: /Eating out/ }));
+    await userEvent.click(trigger('Other'));
+    const list = screen.getByRole('radiogroup', { name: pk.chooser(e.form.category) });
+    expect(within(list).getAllByRole('radio')).toHaveLength(DEFAULT_CATEGORIES.length);
+    expect(within(list).getByRole('radio', { name: /Other/ })).toBeChecked();
+    expect(list).toHaveTextContent('🍕');
+    // 16 defaults is above the search threshold.
+    expect(screen.getByRole('searchbox', { name: pk.search })).toBeVisible();
+  });
+
+  it('stores the entity ID of the picked category and closes the chooser', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await amountField();
+    await userEvent.click(trigger('Other'));
+    await userEvent.click(screen.getByRole('radio', { name: /Eating out/ }));
+    expect(screen.queryByRole('radiogroup', { name: pk.chooser(e.form.category) })).toBeNull();
+    expect(trigger('Eating out')).toHaveFocus();
     await userEvent.type(await amountField(), '20');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Lunch');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
@@ -375,6 +440,43 @@ describe('category picker', () => {
     const [event] = await outboxEvents();
     if (event?.type !== 'expense.created') throw new Error('expected a created expense');
     expect(event.payload.category_id).toBe(categoryById('eating-out').entityId);
+  });
+
+  it('filters by search, moves with arrow keys, and Escape closes without a change', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await amountField();
+    const user = userEvent.setup();
+    await user.click(trigger('Other'));
+    await user.type(screen.getByRole('searchbox', { name: pk.search }), 'eat');
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Eating out'),
+    ]);
+    await user.clear(screen.getByRole('searchbox', { name: pk.search }));
+    await user.type(screen.getByRole('searchbox', { name: pk.search }), 'zzz');
+    expect(screen.getByText(pk.noMatch)).toBeVisible();
+    await user.clear(screen.getByRole('searchbox', { name: pk.search }));
+
+    // Arrow keys move the focus, Enter picks.
+    const other = screen.getByRole('radio', { name: /Other/ });
+    other.focus();
+    await user.keyboard('{Home}');
+    expect(screen.getAllByRole('radio')[0]).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getAllByRole('radio')[1]).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(trigger('Other')).toHaveFocus();
+
+    await user.click(trigger('Other'));
+    await user.click(screen.getByRole('button', { name: pk.close }));
+    expect(trigger('Other')).toHaveFocus();
+    await user.click(trigger('Other'));
+    await user.keyboard('{Home}{Enter}');
+    expect(screen.getByRole('button', { name: /^Category: .*, change$/ })).not.toHaveAccessibleName(
+      'Category: Other, change',
+    );
   });
 
   it('shows the icon and name in the list and on the detail screen', async () => {

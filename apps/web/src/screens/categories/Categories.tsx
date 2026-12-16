@@ -18,8 +18,10 @@ import {
   updateCategory,
 } from '../../features/categories';
 import { useExpenseScreenContext } from '../../features/expenses/state';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import '../../styles/categories.css';
+import '../../styles/compact-list.css';
 
 /** What the form edits: a new category, or one custom category. */
 type Editing = { kind: 'new' } | { kind: 'edit'; category: CategoryRecord } | null;
@@ -42,7 +44,7 @@ export function Categories() {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{c.title}</h1>
+        <PageHeader title={c.title} backTo="/more" />
         <p role="status" className="field__hint">
           {c.loading}
         </p>
@@ -181,11 +183,11 @@ export function Categories() {
 
   return (
     <section aria-labelledby="screen-title" className="stack categories">
-      <h1 id="screen-title">{c.title}</h1>
+      <PageHeader title={c.title} backTo="/more" />
       <p className="field__hint">{c.intro}</p>
 
       {notice !== null ? (
-        <p role="status" className="notice">
+        <p role="status" className="notice notice--success">
           {notice}
         </p>
       ) : null}
@@ -199,7 +201,7 @@ export function Categories() {
         <h2 id="categories-custom">{c.customHeading}</h2>
         {live.length === 0 ? <p className="field__hint">{c.customEmpty}</p> : null}
         {live.length > 0 ? (
-          <ul className="preset-list" aria-label={c.customList}>
+          <ul className="preset-list compact-list" aria-label={c.customList}>
             {live.map((category) => (
               <li key={category.id} className="preset-row">
                 <span className="preset-row__main">
@@ -217,7 +219,7 @@ export function Categories() {
                     <div className="button-row">
                       <button
                         type="button"
-                        className="button"
+                        className="button button--danger"
                         onClick={() => void archive(category)}
                       >
                         {c.confirmYes}

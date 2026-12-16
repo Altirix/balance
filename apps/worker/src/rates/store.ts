@@ -8,7 +8,10 @@ const UPSERT_CHUNK = 500;
 /**
  * Stores snapshots in `fx_rates`. Idempotent: the key is (date, base, quote), a row that exists
  * with the same rate and source is left alone, and a changed rate (a provider correction) is
- * overwritten. Rows go in one fixed order (date, then quote) in one transaction, so two workers
+ * overwritten. The source of each rate is `snapshot.sources[quote]`, else `source`. A rate whose
+ * source is in `pinnedSources` is insert only: it never replaces a stored row, so a source that
+ * revises past days (a blend) cannot change a rate the server already compares claims with. A
+ * rate of any other source replaces a stored row, a pinned one included. Rows go in one fixed order (date, then quote) in one transaction, so two workers
  * that store the same days at once wait for each other and never deadlock. Returns the number
  * of rows read from the snapshots.
  */
@@ -17,6 +20,7 @@ export async function upsertSnapshots(
   snapshots: readonly RateSnapshot[],
   source: string,
   fetchedAt: Date,
+  pinnedSources: readonly string[] = [],
 ): Promise<number> {
   const rows = snapshots
     .flatMap((s) =>
@@ -25,7 +29,7 @@ export async function upsertSnapshots(
         base: s.base,
         quote,
         rate,
-        source,
+        source: s.sources?.[quote] ?? source,
         fetchedAt,
       })),
     )
@@ -33,9 +37,14 @@ export async function upsertSnapshots(
   if (rows.length === 0) return 0;
   await db.transaction(async (tx) => {
     for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
+      const chunk = rows.slice(i, i + UPSERT_CHUNK);
+      const pinned = chunk.filter((r) => pinnedSources.includes(r.source));
+      const replaceable = chunk.filter((r) => !pinnedSources.includes(r.source));
+      if (pinned.length > 0) await tx.insert(fxRates).values(pinned).onConflictDoNothing();
+      if (replaceable.length === 0) continue;
       await tx
         .insert(fxRates)
-        .values(rows.slice(i, i + UPSERT_CHUNK))
+        .values(replaceable)
         .onConflictDoUpdate({
           target: [fxRates.date, fxRates.base, fxRates.quote],
           set: {

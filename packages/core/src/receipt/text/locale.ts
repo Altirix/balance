@@ -59,6 +59,35 @@ export interface ReceiptTextLocaleTable {
   readonly eachWords: readonly string[];
   /** Weight units ("kg", "lb"). */
   readonly weightUnits: readonly string[];
+  /** Words of the coded item layout reader (layout.ts). */
+  readonly layout: ReceiptLayoutWords;
+}
+
+/**
+ * Phrases of the coded item layout (layout.ts): receipts that print a tax code after each line
+ * amount, often with an item number row under the name. Phrases are matched on folded words
+ * (as the keyword rules). A leading `^` anchors a phrase at the first word of the row.
+ */
+export interface ReceiptLayoutWords {
+  /**
+   * Phrases of the card slip. A row with one closes the item list, and nothing of it is kept
+   * (it may hold card, merchant, or terminal numbers).
+   */
+  readonly paymentBlock: readonly string[];
+  /** Marker rows printed between items ("bottom of basket"). Never an item, never a name. */
+  readonly markers: readonly string[];
+  /** The printed count of items ("items sold"). */
+  readonly itemCount: readonly string[];
+  /** The printed savings ("savings", "you saved"). */
+  readonly savings: readonly string[];
+  /** The coupon count word after the savings ("11 coupons"). */
+  readonly coupons: readonly string[];
+  /** Words of a tax table header ("VAT code", "Excl VAT"). Two are needed, one of `taxWords`. */
+  readonly taxTableHeader: readonly string[];
+  /** Words that name the tax ("vat", "tax"). */
+  readonly taxWords: readonly string[];
+  /** Words of a total that excludes the tax ("excl", "net", "subtotal"). */
+  readonly exclWords: readonly string[];
 }
 
 const TABLES: Readonly<Record<ReceiptTextLocale, ReceiptTextLocaleTable>> = {

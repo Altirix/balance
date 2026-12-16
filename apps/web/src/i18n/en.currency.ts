@@ -6,6 +6,7 @@ export const currency = {
     openLabel: (current: string) => `Currency: ${current}. Change`,
     searchLabel: 'Search currencies',
     searchHint: 'Type a code or a name, for example EUR or pound.',
+    searchPlaceholder: 'Code or name',
     listLabel: 'Currencies',
     common: 'Common currencies',
     all: 'All currencies',

@@ -5,3 +5,6 @@ coverage
 *.local
 .DS_Store
 config/*.env
+
+# Real receipt photos for local reader tests. They hold personal data: never commit.
+tests/eval/local-receipts/

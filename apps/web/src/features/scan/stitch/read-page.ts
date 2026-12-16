@@ -1,0 +1,218 @@
+import {
+  fuseReadings,
+  prepareReceiptReadings,
+  readReceiptLayout,
+  RECEIPT_READINGS,
+  type GreyImage,
+  type OcrPage,
+  type ReceiptLayoutPage,
+} from '@balance/core';
+import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
+import { failureFromImageError, type ScanFailure } from '../failure';
+import { OCR_MAX_SIDE } from '../ocr/constants';
+import { deviceEngine, OcrError, type OcrEngine } from '../ocr/engine';
+import type { DeviceStage } from '../ocr/run';
+import { deviceReadingCount } from '../readings';
+import type { PhotoRead } from './photos';
+
+/*
+ * One photo of a receipt, from a picked file to a page of lines (04 Algorithms 3.10): the existing
+ * image pipeline (upright, no metadata), the pixels, `prepareReceiptReadings` of core (the paper
+ * made straight, pen strokes removed, one picture for each reading), the reader for each picture,
+ * the layout reader for each text, then `fuseReadings`, which lets the readings vote. Each big
+ * buffer is let go as soon as the next step has it, so a phone holds one photo at a time. The
+ * picture goes nowhere: this file makes no request.
+ */
+
+/** Decoded pixels of a photo, and the way to let them go. */
+export interface DecodedPixels {
+  rgba: ArrayLike<number>;
+  width: number;
+  height: number;
+  /** Frees the bitmap and the canvas behind the pixels. Called once, in every outcome. */
+  release: () => void;
+}
+
+/** Seams. Production defaults use the canvas of the page. */
+export interface PageDeps {
+  prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
+  decode?: (image: Blob) => Promise<DecodedPixels>;
+  encode?: (grey: GreyImage) => Promise<Blob>;
+  engine?: OcrEngine;
+  /** Lets the page paint between two heavy steps. */
+  yieldToUi?: () => Promise<void>;
+  /** How many readings to make of the photo. Default: the rule of `deviceReadingCount`. */
+  readings?: number;
+}
+
+export interface ReadPhotoInput {
+  file: Blob;
+  currency: string;
+  /** 0-based place of the photo in the list: it goes into the lines it reads. */
+  index: number;
+  signal: AbortSignal;
+  onStage: (stage: DeviceStage, share: number | null) => void;
+}
+
+/** A read, or the news that the member cancelled. */
+export type PageOutcome = PhotoRead | { kind: 'cancelled' };
+
+const yieldDefault = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function decodeWithCanvas(image: Blob): Promise<DecodedPixels> {
+  const bitmap = await createImageBitmap(image);
+  const canvas = document.createElement('canvas');
+  const release = () => {
+    bitmap.close();
+    canvas.width = 0;
+    canvas.height = 0;
+  };
+  try {
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (ctx === null) throw new Error('no canvas');
+    ctx.drawImage(bitmap, 0, 0);
+    const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    return { rgba: pixels.data, width: pixels.width, height: pixels.height, release };
+  } catch (error) {
+    release();
+    throw error;
+  }
+}
+
+async function encodeWithCanvas(grey: GreyImage): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = grey.width;
+  canvas.height = grey.height;
+  try {
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) throw new Error('no canvas');
+    const pixels = ctx.createImageData(grey.width, grey.height);
+    for (let i = 0; i < grey.data.length; i += 1) {
+      const v = grey.data[i] ?? 0;
+      const o = i * 4;
+      pixels.data[o] = v;
+      pixels.data[o + 1] = v;
+      pixels.data[o + 2] = v;
+      pixels.data[o + 3] = 255;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (blob === null) throw new Error('no png');
+    return blob;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+function failureOfOcr(error: unknown): ScanFailure | 'aborted' {
+  const code = error instanceof OcrError ? error.code : 'failed';
+  if (code === 'aborted') return 'aborted';
+  if (code === 'timeout') return { kind: 'reader_timeout' };
+  if (code === 'memory') return { kind: 'reader_memory' };
+  if (code === 'load') return { kind: 'reader_download' };
+  return { kind: 'unknown' };
+}
+
+/** Share of the whole photo when reading `k` (0-based) of `n` is at `share`. */
+function overall(k: number, n: number, share: number | null): number | null {
+  return share === null ? null : (k + share) / n;
+}
+
+/**
+ * Reads one photo to a page of lines. Never throws: a photo that cannot be read gives a `bad`
+ * read that says why, so the next photo still gets its turn. The first reading decides: if it
+ * fails, the photo fails. A later reading that fails is left out and the others still vote.
+ * `ocr` of the result is the text of the first reading.
+ */
+export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Promise<PageOutcome> {
+  const engine = deps.engine ?? deviceEngine;
+  const yieldToUi = deps.yieldToUi ?? yieldDefault;
+  const { signal } = input;
+  const bad = (failure: ScanFailure): PageOutcome => ({ kind: 'bad', failure });
+  try {
+    input.onStage('preparing', null);
+    await yieldToUi();
+    let pictures: (GreyImage | null)[];
+    let decoded: DecodedPixels | null = null;
+    try {
+      const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
+        maxSide: OCR_MAX_SIDE,
+      });
+      if (signal.aborted) return { kind: 'cancelled' };
+      decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
+      if (signal.aborted) return { kind: 'cancelled' };
+      await yieldToUi();
+      const count = Math.max(
+        1,
+        Math.min(RECEIPT_READINGS.length, deps.readings ?? deviceReadingCount()),
+      );
+      pictures = [
+        ...prepareReceiptReadings(
+          decoded.rgba,
+          decoded.width,
+          decoded.height,
+          RECEIPT_READINGS.slice(0, count),
+        ).images,
+      ];
+      // The big pixel buffer is not needed once the grey pictures exist.
+      decoded.release();
+      decoded = null;
+      await yieldToUi();
+    } catch (error) {
+      if (signal.aborted) return { kind: 'cancelled' };
+      return bad(
+        error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' },
+      );
+    } finally {
+      // Every way out lets the pixels go: a result, a failure, or a cancel.
+      decoded?.release();
+    }
+    if (signal.aborted) return { kind: 'cancelled' };
+
+    const total = pictures.length;
+    const pages: ReceiptLayoutPage[] = [];
+    let first: OcrPage | null = null;
+    for (let k = 0; k < total; k += 1) {
+      const picture = pictures[k] as GreyImage;
+      // Each picture is let go as soon as it is encoded.
+      pictures[k] = null;
+      let image: Blob;
+      try {
+        image = await (deps.encode ?? encodeWithCanvas)(picture);
+      } catch {
+        if (signal.aborted) return { kind: 'cancelled' };
+        if (k === 0) return bad({ kind: 'not_image' });
+        break;
+      }
+      if (signal.aborted) return { kind: 'cancelled' };
+      let page: OcrPage;
+      try {
+        page = await engine.recognize(image, {
+          signal,
+          onLoading: () => input.onStage('loading', null),
+          onReading: (share) => input.onStage('reading', overall(k, total, share)),
+        });
+      } catch (error) {
+        if (signal.aborted) return { kind: 'cancelled' };
+        const failure = failureOfOcr(error);
+        if (failure === 'aborted') return { kind: 'cancelled' };
+        if (k === 0) return bad(failure);
+        break;
+      }
+      if (page.lines.length === 0) {
+        if (k === 0) return bad({ kind: 'reader_no_text' });
+        continue;
+      }
+      await yieldToUi();
+      first ??= page;
+      pages.push(readReceiptLayout(page, { currency: input.currency, locale: 'en' }, input.index));
+    }
+    if (first === null) return bad({ kind: 'reader_no_text' });
+    return { kind: 'ok', ocr: first, layout: fuseReadings(pages) };
+  } catch {
+    return signal.aborted ? { kind: 'cancelled' } : bad({ kind: 'unknown' });
+  }
+}

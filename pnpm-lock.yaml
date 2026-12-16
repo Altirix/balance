@@ -195,6 +195,9 @@ importers:
       '@balance/api':
         specifier: workspace:*
         version: link:../../apps/api
+      '@balance/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@balance/schema':
         specifier: workspace:*
         version: link:../../packages/schema

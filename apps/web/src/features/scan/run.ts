@@ -9,6 +9,7 @@ import {
   type ScanFailure,
 } from './failure';
 import {
+  SCAN_MAX_PHOTOS,
   SCAN_MIN_SIDE,
   SCAN_POLL_GIVE_UP_MS,
   SCAN_POLL_INTERVAL_MS,
@@ -25,7 +26,13 @@ export type ScanStage = 'preparing' | 'uploading' | 'queued' | 'running';
 
 /** How a scan ended. */
 export type ScanOutcome =
-  | { kind: 'done'; draft: ScanDraft; warnings: ScanWarning[] }
+  | {
+      kind: 'done';
+      draft: ScanDraft;
+      warnings: ScanWarning[];
+      /** True when several photos had to be made smaller to fit the limits of the server. */
+      shrunk?: boolean;
+    }
   | { kind: 'failed'; failure: ScanFailure }
   | { kind: 'cancelled' };
 
@@ -43,7 +50,8 @@ export interface ScanRunDeps {
 export interface ScanRunInput {
   groupId: string;
   auth: GroupAuth;
-  file: Blob;
+  /** The photos of one receipt, top first. At most `scanMaxPhotos(limits)`. */
+  files: readonly Blob[];
   limits: ScanLimits;
   signal: AbortSignal;
   onStage: (stage: ScanStage) => void;
@@ -95,9 +103,59 @@ export async function prepareScanImage(
   }
 }
 
+/** Most photos of one scan that this server takes. A server that does not say takes one. */
+export function scanMaxPhotos(limits: ScanLimits): number {
+  return Math.min(SCAN_MAX_PHOTOS, limits.max_photos ?? 1);
+}
+
+/** Most bytes of all photos of one scan. A server that does not say allows one photo's size. */
+export function scanMaxTotalBytes(limits: ScanLimits): number {
+  return Math.max(limits.max_image_bytes, limits.max_total_image_bytes ?? limits.max_image_bytes);
+}
+
 /**
- * One scan from a picked file to a draft (05 User flows g):
- * resize, `POST` the image, then read the job every `SCAN_POLL_INTERVAL_MS` until it is done or
+ * Resizes the photos of one receipt for the server. Each photo must fit `max_image_bytes`, and
+ * all together `max_total_image_bytes`. The side of every photo shrinks step by step until both
+ * hold. `shrunk` is true when the side went below the usual target, so the app can say so.
+ * Throws `ImageError`, `too-large` when no readable size fits.
+ */
+export async function prepareScanImages(
+  files: readonly Blob[],
+  limits: ScanLimits,
+  prepare: NonNullable<ScanRunDeps['prepare']> = (f, o) => prepareImage(f, o),
+): Promise<{ uploads: { blob: Blob; mime: ScanImageMime }[]; shrunk: boolean }> {
+  const maxTotal = scanMaxTotalBytes(limits);
+  const target = Math.min(SCAN_TARGET_SIDE, limits.max_image_side);
+  let side = target;
+  for (;;) {
+    const uploads: { blob: Blob; mime: ScanImageMime }[] = [];
+    let total = 0;
+    let fits = true;
+    for (const file of files) {
+      try {
+        const out = await prepare(file, { maxSide: side });
+        if (out.bytes > limits.max_image_bytes) {
+          fits = false;
+          break;
+        }
+        total += out.bytes;
+        uploads.push({ blob: out.blob, mime: out.mime });
+      } catch (error) {
+        if (!(error instanceof ImageError) || error.code !== 'output-too-large') throw error;
+        fits = false;
+        break;
+      }
+    }
+    if (fits && total <= maxTotal) return { uploads, shrunk: side < target };
+    const next = Math.floor(side * SCAN_SIDE_STEP);
+    if (next < SCAN_MIN_SIDE) throw new ImageError('too-large');
+    side = next;
+  }
+}
+
+/**
+ * One scan from picked files to a draft (05 User flows g):
+ * resize, `POST` the photos (one raw image, or one multipart form), then read the job every `SCAN_POLL_INTERVAL_MS` until it is done or
  * failed. The caller aborts the signal to cancel: the run then ends as `cancelled`. A finished
  * job answers once, so the caller must keep the draft it gets. Never throws.
  */
@@ -109,16 +167,30 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
   const { signal, limits } = input;
   const failed = (failure: ScanFailure): ScanOutcome => ({ kind: 'failed', failure });
   const forApi = (error: unknown) => failureFromApiError(error, limits.scans_per_group_per_day);
+  const many = input.files.length > 1;
+  // Several photos that are too big together get their own words: one photo cannot be shrunk away.
+  const forSize = (failure: ScanFailure): ScanFailure =>
+    many && failure.kind === 'too_large' ? { kind: 'photos_too_large' } : failure;
+  if (input.files.length < 1 || input.files.length > scanMaxPhotos(limits)) {
+    return failed({ kind: 'too_many_photos' });
+  }
 
   try {
     input.onStage('preparing');
-    let upload;
+    let uploads: { blob: Blob; mime: ScanImageMime }[];
+    let shrunk = false;
     try {
-      upload = await prepareScanImage(input.file, limits, deps.prepare);
+      const [first] = input.files;
+      if (first !== undefined && !many) {
+        // One photo works as it always did: the raw image, with no notice.
+        uploads = [await prepareScanImage(first, limits, deps.prepare)];
+      } else {
+        ({ uploads, shrunk } = await prepareScanImages(input.files, limits, deps.prepare));
+      }
     } catch (error) {
       if (signal.aborted) return { kind: 'cancelled' };
       return failed(
-        error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' },
+        forSize(error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' }),
       );
     }
     if (signal.aborted) return { kind: 'cancelled' };
@@ -126,10 +198,17 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
     input.onStage('uploading');
     let jobId: string;
     try {
-      jobId = (await start(input.groupId, input.auth, upload, signal)).job_id;
+      jobId = (
+        await start(
+          input.groupId,
+          input.auth,
+          uploads.length === 1 ? (uploads[0] as (typeof uploads)[number]) : uploads,
+          signal,
+        )
+      ).job_id;
     } catch (error) {
       if (isAbort(error) || signal.aborted) return { kind: 'cancelled' };
-      return failed(forApi(error));
+      return failed(forSize(forApi(error)));
     }
     input.onStage('queued');
 
@@ -161,7 +240,7 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
       }
       if (job.status === 'failed') return failed(failureFromReason(job.reason));
       if (job.draft.items.length === 0) return failed({ kind: 'not_receipt' });
-      return { kind: 'done', draft: job.draft, warnings: job.warnings };
+      return { kind: 'done', draft: job.draft, warnings: job.warnings, shrunk };
     }
   } catch (error) {
     if (isAbort(error) || signal.aborted) return { kind: 'cancelled' };

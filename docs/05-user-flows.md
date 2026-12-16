@@ -146,7 +146,7 @@ Each method has one input and one check. Rounding uses the largest remainder met
 | 1 | Amount | Large number field. Numeric keypad. |
 | 2 | Currency | Opens the currency list (flow d). |
 | 3 | Description | Short text. |
-| 4 | Paid by and date | Default: you and today. |
+| 4 | Paid by and date | Default: you and today. The row "More options" holds Refund and "Several people paid". It opens by itself when one of them is on. |
 | 5 | Category | One tap. Feeds summaries (F15). |
 | 6 | Preset chips | One tap fills the split (F07). |
 | 7 | Split summary | Shows each share. Edit opens the split editor. |
@@ -269,7 +269,7 @@ flowchart TD
   G --> H["Save expense with receipt attached"]
 ```
 
-The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its image goes to the operator's own GPU. The app asks for no consent. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
+The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos go to the group's server. There the operator's own GPU reads them. Or the server sends them on to the Claude API of Anthropic, when the operator chose that. Before the member sends, the app says which one. With the hosted runtime it also says two things. Receipts can show personal details, such as part of a card number. Reading on the device keeps the photos on the phone. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
 
 #### g1. Scan and review
 
@@ -281,6 +281,10 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Choice | With the server scan off or not reachable: no choice, the photo is read on the device. With the server scan on: "Read on this device" (default, private, works offline once the reader is downloaded) and "Read on the server (better with hard receipts)". |
 | First use | The first time, the reader files (about 7 MB) come from the app's own origin. The capture view says "Getting the reader ready, about N MB, once". The progress view shows the percent. Later scans use the copy on the device, also offline. Offline with no copy: the screen says so and offers "Enter the items by hand". |
 | Capture | "Take a photo" opens the camera. "Choose a photo" opens the gallery. "Enter the items by hand" opens the review with no lines filled. |
+| Scan with camera | Device path only. A live view with the paper outlined and one short instruction, also read out by screen readers. The first photo comes by itself when the picture is sharp, flat, and still. The member then moves down slowly. A photo comes each time about a third of the last one is still in view. "You moved too far. Go back up a little" shows when the overlap is lost. The shutter button always works, and auto capture can be turned off. "Done" ends it. |
+| Check the photos | After "Done": the photos joined one under another, as a preview only. Each photo has "Retake" and "Remove". "Add more photos" goes back to the camera. "Read the receipt" reads each photo, as with photos from the gallery. |
+| No camera | A browser that cannot open the camera, a refused permission, or a camera that fails gives a plain message. "Take a photo" and "Choose a photo" stay as before. |
+| Several photos | Device path only. A long receipt takes several photos. "Choose a photo" takes many at once. After the first photo, the review has "Add another photo" and a list of the photos in order, each with "Retake" and "Remove". The tip says: overlap each photo with the last by a few lines, any order works. Up to 12 photos. The server path takes one photo and the capture view says so. |
 | Prepare | The app resizes the photo and removes EXIF and other metadata. For the server, within the limits that the status answer gives. For the device reader, the photo is also made grey and, if small, larger. |
 | Progress | A bar and the stage in words. Device: getting the reader ready (with percent), starting the reader, reading. Server: preparing, sending, waiting in line, reading (the app reads the job every 2 seconds). "Cancel" stops the run, ends the reader worker, and goes back to the camera view. A device run stops by itself after 2 minutes. |
 | Review | The draft as a list the member can edit. See the table below. |
@@ -289,6 +293,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Review part | What the member can do |
 |---|---|
 | Lines | Edit the name, the quantity, and the price of each line. Delete a line. "Add line". "Add discount line" (enter the discount as a positive amount). |
+| Photos | Several photos only. The top shows "7 photos, 45 items", a line for each photo that could not be read, and each merge message in plain words (photos that may not overlap, lines kept or dropped at a seam, amounts repaired). "Add another photo", "Retake", and "Remove" read the receipt again and replace the lines. If the member edited the lines, a warning asks first. Cancel keeps the review as it was. The photos live in memory until the member leaves the screen. They are never saved. |
 | Path | A line under the heading says "Read on this device" or "Read on the server". |
 | Check these lines | Device path only. The lines of the receipt that the reader was not sure about, as plain text, and the parser notes (for example "The printed subtotal differs from the sum of the items"). An item that was read with low confidence also has a note under it. |
 | Try the server instead | Device path only, when the server scan is on and the photo is still in memory, and the result is weak (low confidence, or fewer than 2 items). It replaces the draft. Also offered after a device failure. |
@@ -321,7 +326,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 
 | Question | Answer |
 |---|---|
-| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. The photo is stored as an attachment only when the member turns on "Keep the photo". |
+| Does the photo go to the server? | Device path: never. The photo is read in a worker on the device and no request carries it. Server path: yes, to the scan only, and the server drops it when the scan ends. With the hosted runtime the server also sends it to Anthropic to be read. The photo is stored as an attachment only when the member turns on "Keep the photo". |
 | A finished job answers once. What if the member leaves the review? | The draft waits in the session storage of the tab, as text fields only (never the image). A reload or a step back shows it again with a note. It is removed on save or "Start over". |
 | Are scanned words safe? | They are shown as text in fields and lines. They never run as markup. The member checks them before saving. |
 | Does the scan change balances? | No. Only the saved expense does, and an open receipt adds 0 until every line has a member. |
@@ -390,6 +395,8 @@ flowchart TD
   F --> G["Save"]
   G --> H["System posts expenses on each date"]
 ```
+
+A row in the list opens the editor. Pause, Resume, and Delete are in the editor. Presets work the same way: tap a preset to edit it, and Delete is in the editor.
 
 Day 31 moves to the last day of shorter months (D18). Posted expenses show the author "System" in the activity log.
 

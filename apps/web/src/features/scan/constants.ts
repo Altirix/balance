@@ -26,6 +26,31 @@ export const SCAN_SIDE_STEP = 0.75;
 /** Below this side the receipt text is not readable, so the photo counts as too large. */
 export const SCAN_MIN_SIDE = 900;
 
+/** Most photos of one receipt that the reader on this device stitches together (F14). */
+export const SCAN_MAX_PHOTOS = 12;
+
+/**
+ * Photos stitch as text when they hold at least this many coded item rows together. Fewer rows
+ * mean a receipt with no item codes, which the plain reader handles.
+ */
+export const SCAN_STITCH_MIN_CODED_ROWS = 3;
+
+/**
+ * Readings of each photo on this device: the photo is prepared and read this many ways, and the
+ * readings vote (`fuseReadings` of core). Each one costs one more run of the reader. Core has 3
+ * preparations; 2 is the default.
+ */
+export const SCAN_READINGS = 2;
+
+/** A device with this many cores or fewer reads each photo once. */
+export const SCAN_FEW_CORES = 4;
+
+/** A device with this many gigabytes of memory or fewer (`navigator.deviceMemory`) reads once. */
+export const SCAN_LOW_MEMORY_GB = 4;
+
+/** Longest side of the small picture of a photo in the list. */
+export const SCAN_THUMB_SIDE = 160;
+
 /** Where the review draft waits in the session of the tab (never the image). */
 export const SCAN_DRAFT_STORAGE_PREFIX = 'balance:scan-review:';
 

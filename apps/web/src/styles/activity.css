@@ -32,35 +32,109 @@
   list-style: none;
 }
 
-.activity-entry {
-  padding: var(--space-3) var(--space-4);
+.activity-day {
+  min-width: 0;
+}
+
+.activity-day__head {
+  position: sticky;
+  top: calc(var(--size-header) + env(safe-area-inset-top));
+  z-index: 2;
+  margin: 0;
+  padding: var(--space-2) 0;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.activity-day__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  overflow-wrap: anywhere;
+}
+
+.activity-entry {
+  padding: var(--space-2) var(--space-4);
+  overflow-wrap: break-word;
+}
+
+.activity-entry + .activity-entry {
+  border-top: 1px solid var(--color-border);
+}
+
+/* One line: what happened on the left, the time on the right. */
+.activity-entry__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.activity-entry__toggle {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.activity-entry__toggle {
+  cursor: pointer;
 }
 
 .activity-entry__sentence {
-  margin: 0;
   font-size: var(--text-md);
   font-weight: 700;
 }
 
-.activity-entry__meta {
-  margin: var(--space-1) 0 0;
+.activity-entry__time {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-entry__preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-entry__device {
+  margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 
+.activity-entry__details[hidden] {
+  display: none;
+}
+
 .activity-badge {
   display: inline-block;
-  margin-left: var(--space-2);
-  padding: 2px var(--space-2);
+  padding: 0 var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-note-bg);
   color: var(--color-text);
   font-size: var(--text-sm);
+  font-weight: 400;
 }
 
 .activity-entry__conflict {
@@ -72,18 +146,8 @@
   font-size: var(--text-sm);
 }
 
-.activity-entry__body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-}
-
 .activity-entry__lines {
-  flex: 1 1 14rem;
-  min-width: 0;
-  margin: 0;
+  margin: var(--space-2) 0 0;
   padding: var(--space-2) var(--space-3);
   list-style: none;
   border: 1px solid var(--color-border);
@@ -97,13 +161,10 @@
   margin-top: var(--space-1);
 }
 
-/* The undo button or the "Already undone" note (wireframe element 5). Empty: no space. */
-.activity-entry__action:empty {
-  display: none;
-}
-
+/* Undo is a quiet text button on the entry's second line. */
 .activity-undo {
   flex: none;
+  min-height: 32px;
 }
 
 .activity-undone,
@@ -128,7 +189,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-4);
-  margin-top: var(--space-1);
 }
 
 .activity-link-button {
@@ -237,7 +297,7 @@
   border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .rollback__table tbody th {

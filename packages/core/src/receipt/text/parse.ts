@@ -11,6 +11,7 @@ import { ReceiptError } from '../errors';
 import type { TextAmount } from './amount';
 import { analyzeRow, prepareLocale, type RowFacts } from './analyze';
 import { cleanName } from './clean';
+import { readReceiptLayout } from './layout';
 import { localeTable, type RowKeyword } from './locale';
 import { buildRows, readSource, type Row } from './rows';
 import type {
@@ -689,6 +690,7 @@ export function parseReceiptText(
       warnings: [{ code: 'no_items' }, { code: 'total_missing' }],
       confidence: { mean: null, low_lines: [], check_items: [], check_lines: [] },
       item_lines: [],
+      layout: readReceiptLayout(input, options),
     };
   }
   return {
@@ -696,6 +698,7 @@ export function parseReceiptText(
     warnings: warnings.slice(0, SCAN_MAX_WARNINGS),
     confidence,
     item_lines: itemSources.map((item) => [...item.lines].sort((a, b) => a - b)),
+    layout: readReceiptLayout(input, options),
   };
 }
 

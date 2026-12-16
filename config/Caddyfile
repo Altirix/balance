@@ -53,7 +53,23 @@ http:// {
 		# The largest body the API takes is a 2 MiB attachment (MAX_ATTACHMENT_BYTES). A push is
 		# at most 1 MiB (maxPushBatchBytes). 3 MB (3,000,000 bytes) is above both. The API still
 		# applies its own, smaller limits (M4 security review, T15).
-		request_body {
+		# One exception: a server scan upload may hold several photos of one receipt
+		# (scan.maxTotalImageBytes, most 20,000,000 bytes, plus the form overhead). Only that route
+		# gets 21 MB. The API counts the bytes itself and refuses more than its own limit.
+		@scanUpload {
+			method POST
+			path_regexp ^/v1/groups/[^/]+/scan$
+		}
+		@otherBody {
+			not {
+				method POST
+				path_regexp ^/v1/groups/[^/]+/scan$
+			}
+		}
+		request_body @scanUpload {
+			max_size 21MB
+		}
+		request_body @otherBody {
 			max_size 3MB
 		}
 

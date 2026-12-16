@@ -1,7 +1,16 @@
-import { outlierItemIndexes, parseReceiptText } from '@balance/core';
+import {
+  outlierItemIndexes,
+  parseReceiptText,
+  readReceiptLayout,
+  type OcrPage,
+  type ReceiptTextWarning,
+} from '@balance/core';
 import { ScanWarningCode, type ScanDraft, type ScanWarning } from '@balance/schema';
 import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
+import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
 import { failureFromImageError, type ScanFailure } from '../failure';
+import { draftFromLayout } from '../layout-draft';
+import { readPhoto, type PageDeps } from '../stitch/read-page';
 import { downloadReader, isReaderCached, ReaderDownloadError } from './assets';
 import {
   OCR_CHECK_LINE_CHARS,
@@ -46,7 +55,10 @@ export interface DeviceScanInput {
   onStage: (stage: DeviceStage, share: number | null) => void;
 }
 
-export interface DeviceScanDeps {
+export interface DeviceScanDeps extends Pick<
+  PageDeps,
+  'decode' | 'encode' | 'yieldToUi' | 'readings'
+> {
   prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
   prepareForOcr?: (image: Blob) => Promise<Blob>;
   isCached?: () => Promise<boolean>;
@@ -68,6 +80,107 @@ function cut(text: string): string {
   return flat.length > OCR_CHECK_LINE_CHARS ? `${flat.slice(0, OCR_CHECK_LINE_CHARS)}...` : flat;
 }
 
+/** What the review needs from one reading of text. */
+export interface DeviceDraft {
+  draft: ScanDraft;
+  warnings: ScanWarning[];
+  info: DeviceReviewInfo;
+}
+
+/** Warnings of the server list and the parser notes, split. */
+function splitWarnings(source: readonly ReceiptTextWarning[]): {
+  warnings: ScanWarning[];
+  notes: Set<DeviceNote>;
+} {
+  const warnings: ScanWarning[] = [];
+  const notes = new Set<DeviceNote>();
+  for (const w of source) {
+    if (ScanWarningCode.safeParse(w.code).success) {
+      warnings.push({
+        code: w.code as ScanWarning['code'],
+        ...(w.index === undefined ? {} : { index: w.index }),
+        ...(w.difference_minor === undefined ? {} : { difference_minor: w.difference_minor }),
+        ...(w.field === undefined ? {} : { field: w.field }),
+      });
+    } else if ((NOTES as readonly string[]).includes(w.code)) {
+      notes.add(w.code as DeviceNote);
+    }
+  }
+  return { warnings, notes };
+}
+
+/**
+ * The draft and the review info of one page of text: the core text parser, the outlier rule of
+ * the server scan, and the lines to check. Null when the text holds no item. Pure.
+ */
+export function draftFromPage(page: OcrPage, currency: string): DeviceDraft | null {
+  const result = parseReceiptText(page, { currency, locale: 'en' });
+  if (result.draft.items.length === 0) return null;
+  const { warnings, notes } = splitWarnings(result.warnings);
+  // The parser does not judge line sizes: the same outlier rule as the server scan (M5 review, U11).
+  for (const index of outlierItemIndexes(result.draft.items.map((item) => item.line_minor))) {
+    warnings.push({ code: 'item_amount_outlier', index });
+  }
+  const checkLines = result.confidence.check_lines.slice(0, OCR_CHECK_LINES_MAX).flatMap((i) => {
+    const text = cut(page.lines[i]?.text ?? '');
+    return text === '' ? [] : [text];
+  });
+  const items = result.draft.items.length;
+  const mean = result.confidence.mean;
+  const lowShare = (result.confidence.check_items.length * 100) / items >= OCR_CHECK_SHARE_PERCENT;
+  const suggestServer =
+    items < OCR_FEW_ITEMS || (mean !== null && mean < OCR_LOW_MEAN_CONFIDENCE) || lowShare;
+  return {
+    draft: result.draft,
+    warnings,
+    info: {
+      checkItems: [...result.confidence.check_items],
+      checkLines,
+      notes: [...notes],
+      suggestServer,
+    },
+  };
+}
+
+/**
+ * The draft of a photo with coded rows, from the readings of core that vote. Null when the photo
+ * cannot be read this way or gives no item: the caller then keeps the plain reading it has.
+ */
+async function readCoded(
+  input: DeviceScanInput,
+  prepared: PreparedImage,
+  engine: OcrEngine,
+  deps: DeviceScanDeps,
+): Promise<DeviceDraft | 'cancelled' | null> {
+  const out = await readPhoto(
+    {
+      file: prepared.blob,
+      currency: input.currency,
+      index: 0,
+      signal: input.signal,
+      onStage: input.onStage,
+    },
+    {
+      ...(deps.decode === undefined ? {} : { decode: deps.decode }),
+      ...(deps.encode === undefined ? {} : { encode: deps.encode }),
+      ...(deps.yieldToUi === undefined ? {} : { yieldToUi: deps.yieldToUi }),
+      ...(deps.readings === undefined ? {} : { readings: deps.readings }),
+      // The photo is already upright and small: it is not prepared twice.
+      prepare: () => Promise.resolve(prepared),
+      engine,
+    },
+  );
+  if (out.kind === 'cancelled') return 'cancelled';
+  if (out.kind === 'bad') return null;
+  const made = draftFromLayout([out.layout], input.currency);
+  if (made === null) return null;
+  return {
+    draft: made.built.draft,
+    warnings: made.warnings,
+    info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
+  };
+}
+
 /**
  * One scan on the device (D33): the existing image pipeline, a grey and larger copy, the OCR
  * engine, then the text parser of core. The image goes nowhere: this function makes no request
@@ -83,8 +196,9 @@ export async function runOnDevice(
   try {
     input.onStage('preparing', null);
     let image: Blob;
+    let prepared: PreparedImage;
     try {
-      const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
+      prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
         maxSide: OCR_MAX_SIDE,
       });
       if (signal.aborted) return { kind: 'cancelled' };
@@ -136,48 +250,17 @@ export async function runOnDevice(
     }
     if (page.lines.length === 0) return failed({ kind: 'reader_no_text' });
 
-    const result = parseReceiptText(page, { currency: input.currency, locale: 'en' });
-    if (result.draft.items.length === 0) return failed({ kind: 'not_receipt' });
-
-    const warnings: ScanWarning[] = [];
-    const notes = new Set<DeviceNote>();
-    for (const w of result.warnings) {
-      if (ScanWarningCode.safeParse(w.code).success) {
-        warnings.push({
-          code: w.code as ScanWarning['code'],
-          ...(w.index === undefined ? {} : { index: w.index }),
-          ...(w.difference_minor === undefined ? {} : { difference_minor: w.difference_minor }),
-          ...(w.field === undefined ? {} : { field: w.field }),
-        });
-      } else if ((NOTES as readonly string[]).includes(w.code)) {
-        notes.add(w.code as DeviceNote);
-      }
+    // A page with coded item rows is read again the better way (straight paper, pen strokes
+    // removed, readings that vote). A page with no codes keeps the plain parser, as it was.
+    const coded = readReceiptLayout(page, { currency: input.currency, locale: 'en' }, 0).codedRows;
+    if (coded >= SCAN_STITCH_MIN_CODED_ROWS) {
+      const upgraded = await readCoded(input, prepared, engine, deps);
+      if (upgraded === 'cancelled') return { kind: 'cancelled' };
+      if (upgraded !== null) return { kind: 'done', ...upgraded };
     }
-    // The parser does not judge line sizes: the same outlier rule as the server scan (M5 review, U11).
-    for (const index of outlierItemIndexes(result.draft.items.map((item) => item.line_minor))) {
-      warnings.push({ code: 'item_amount_outlier', index });
-    }
-    const checkLines = result.confidence.check_lines.slice(0, OCR_CHECK_LINES_MAX).flatMap((i) => {
-      const text = cut(page.lines[i]?.text ?? '');
-      return text === '' ? [] : [text];
-    });
-    const items = result.draft.items.length;
-    const mean = result.confidence.mean;
-    const lowShare =
-      (result.confidence.check_items.length * 100) / items >= OCR_CHECK_SHARE_PERCENT;
-    const suggestServer =
-      items < OCR_FEW_ITEMS || (mean !== null && mean < OCR_LOW_MEAN_CONFIDENCE) || lowShare;
-    return {
-      kind: 'done',
-      draft: result.draft,
-      warnings,
-      info: {
-        checkItems: [...result.confidence.check_items],
-        checkLines,
-        notes: [...notes],
-        suggestServer,
-      },
-    };
+    const read = draftFromPage(page, input.currency);
+    if (read === null) return failed({ kind: 'not_receipt' });
+    return { kind: 'done', ...read };
   } catch {
     return signal.aborted ? { kind: 'cancelled' } : failed({ kind: 'unknown' });
   }

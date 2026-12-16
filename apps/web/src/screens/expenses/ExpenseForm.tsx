@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { ExpenseRecord } from '@balance/core';
 import {
   IsoDate,
@@ -11,6 +11,7 @@ import {
   type PresetSplit,
 } from '@balance/schema';
 import { getDb } from '../../db/schema';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -45,6 +46,7 @@ import {
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { namesByAmount } from '../../features/expenses/view';
 import { Avatar, MoneyField, Notice, Switch } from './fields';
+import { MoreOptions } from './MoreOptions';
 import { RateSection } from './RateSection';
 import { amountMessage, payersProblem, splitProblem, titleMessage } from './messages';
 import { PayersField } from './PayersField';
@@ -64,7 +66,7 @@ import { PresetPicker } from '../presets/PresetPicker';
 import { releaseDrafts } from '../../features/attachments/local';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
-import { ScanEntry } from '../scan/ScanEntry';
+import { SCAN_ROUTE } from '../../features/scan/constants';
 import { presetIssueMessage } from '../presets/messages';
 
 /** Route "/group/add". */
@@ -412,6 +414,10 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   }
 
   const shares = evaluation.split.shares;
+  const severalCount =
+    draft.payers.entry === 'equal'
+      ? draft.payers.included.length
+      : Object.values(draft.payers.amounts).filter((v) => v.trim() !== '').length;
   const methodLabel = t.expenses.methods[draft.split.method];
 
   const dateField = (
@@ -440,19 +446,27 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 
   return (
     <section aria-labelledby="screen-title">
-      <div className="screen-top">
-        <button
-          type="button"
-          className="button button--secondary screen-top__back"
-          aria-label={t.expenses.common.back}
-          onClick={() => void navigate(-1)}
-        >
-          {'‹'}
-        </button>
-        <h1 id="screen-title">{expense ? f.titleEdit : f.titleAdd}</h1>
-      </div>
-
-      {expense ? null : <ScanEntry />}
+      <PageHeader
+        title={expense ? f.titleEdit : f.titleAdd}
+        backLabel={t.expenses.common.back}
+        onBack={() => void navigate(-1)}
+        action={
+          expense ? undefined : (
+            <>
+              <Link
+                className="button button--secondary page-header__button"
+                to={SCAN_ROUTE}
+                aria-describedby="scan-entry-hint"
+              >
+                {t.scan.entry.button}
+              </Link>
+              <span id="scan-entry-hint" className="sr-only">
+                {t.scan.entry.hint}
+              </span>
+            </>
+          )
+        }
+      />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <div className="amount-row">
@@ -463,6 +477,7 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
               label={f.amount}
               unit=""
               hint={f.amountHint}
+              hintWhen="focus"
               value={draft.amount}
               onChange={(amount) => patch({ amount })}
               error={amountError}
@@ -492,13 +507,6 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           attempted={attempted}
         />
 
-        <Switch
-          label={f.refund}
-          hint={f.refundHint}
-          checked={draft.refund}
-          onChange={(refund) => patch({ refund })}
-        />
-
         <div className="field">
           <label className="field__label" htmlFor={FIELD_IDS.title}>
             {f.description}
@@ -511,11 +519,9 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
             autoComplete="off"
             onChange={(e) => patch({ title: e.target.value })}
             aria-invalid={titleError ? true : undefined}
-            aria-describedby={`${FIELD_IDS.title}-hint${titleError ? ` ${FIELD_IDS.title}-error` : ''}`}
+            placeholder={f.descriptionHint}
+            aria-describedby={titleError ? `${FIELD_IDS.title}-error` : undefined}
           />
-          <p id={`${FIELD_IDS.title}-hint`} className="field__hint">
-            {f.descriptionHint}
-          </p>
           {titleError ? (
             <p id={`${FIELD_IDS.title}-error`} className="field__error">
               {titleError}
@@ -555,12 +561,25 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           </div>
         )}
 
-        <Switch
-          label={f.payers.several}
-          hint={f.payers.severalHint}
-          checked={draft.payers.several}
-          onChange={setSeveral}
-        />
+        <MoreOptions
+          active={draft.refund || draft.payers.several}
+          summary={f.optionsOn(draft.refund, draft.payers.several, severalCount)}
+        >
+          <Switch
+            label={f.refund}
+            hint={f.refundHint}
+            hintWhen="focus"
+            checked={draft.refund}
+            onChange={(refund) => patch({ refund })}
+          />
+          <Switch
+            label={f.payers.several}
+            hint={f.payers.severalHint}
+            hintWhen="focus"
+            checked={draft.payers.several}
+            onChange={setSeveral}
+          />
+        </MoreOptions>
         {payersEvaluation !== null ? (
           <PayersField
             draft={draft.payers}
@@ -576,6 +595,7 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         <CategoryPicker
           legend={f.category}
           name="expense-category"
+          memberId={ctx.memberId}
           state={state}
           value={draft.categoryId}
           onChange={(categoryId) => patch({ categoryId })}
@@ -683,14 +703,16 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
             {f.payers.saveBlocked(payersReason)}
           </p>
         ) : null}
-        <button
-          type="submit"
-          className="button button--block"
-          disabled={busy || payersReason !== null}
-          aria-describedby={payersReason ? 'save-blocked' : undefined}
-        >
-          {busy ? f.saving : f.save}
-        </button>
+        <div className="form-actions">
+          <button
+            type="submit"
+            className="button button--block"
+            disabled={busy || payersReason !== null}
+            aria-describedby={payersReason ? 'save-blocked' : undefined}
+          >
+            {busy ? f.saving : f.save}
+          </button>
+        </div>
       </form>
     </section>
   );

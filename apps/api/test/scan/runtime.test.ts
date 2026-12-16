@@ -5,7 +5,7 @@ import { SCAN_MAX_OUTPUT_TOKENS } from '@balance/schema';
 import { SCAN_SYSTEM_PROMPT } from '../../src/scan/prompt';
 import { createOpenAiRuntime, ScanRuntimeError } from '../../src/scan/runtime';
 
-const IMAGE = { bytes: new Uint8Array([1, 2, 3, 4, 5]), mime: 'image/png' as const };
+const IMAGE = [{ bytes: new Uint8Array([1, 2, 3, 4, 5]), mime: 'image/png' as const }];
 const CONFIG = {
   baseUrl: 'http://runtime.test/v1',
   model: 'test-model',
@@ -64,10 +64,45 @@ describe('createOpenAiRuntime request', () => {
     expect(body.messages[1].content).toHaveLength(1);
     expect(body.messages[1].content[0].type).toBe('image_url');
     expect(body.messages[1].content[0].image_url.url).toBe(
-      `data:image/png;base64,${Buffer.from(IMAGE.bytes).toString('base64')}`,
+      `data:image/png;base64,${Buffer.from(IMAGE[0]?.bytes ?? []).toString('base64')}`,
     );
     expect(body.response_format.type).toBe('json_schema');
     expect(body.response_format.json_schema.schema.additionalProperties).toBe(false);
+  });
+
+  it('sends one image part for each photo, in order, when the operator opts in', async () => {
+    const photos = [
+      { bytes: new Uint8Array([1, 1]), mime: 'image/jpeg' as const },
+      { bytes: new Uint8Array([2, 2]), mime: 'image/png' as const },
+      { bytes: new Uint8Array([3, 3]), mime: 'image/webp' as const },
+    ];
+    const { fn, calls } = fakeFetch([completion('{"items":[]}')]);
+    const runtime = createOpenAiRuntime({ config: { ...CONFIG, maxPhotos: 3 }, fetch: fn });
+    expect(runtime.maxPhotos).toBe(3);
+    await runtime.infer(photos, signal());
+    expect(calls).toHaveLength(1);
+    const parts = calls[0]?.body.messages[1].content;
+    expect(parts.map((p: { type: string }) => p.type)).toEqual([
+      'image_url',
+      'image_url',
+      'image_url',
+    ]);
+    expect(parts.map((p: { image_url: { url: string } }) => p.image_url.url)).toEqual(
+      photos.map((p) => `data:${p.mime};base64,${Buffer.from(p.bytes).toString('base64')}`),
+    );
+    expect(calls[0]?.body.messages).toHaveLength(2);
+  });
+
+  it('takes one photo by default and refuses more than it was set for', async () => {
+    const { fn, calls } = fakeFetch([]);
+    const one = createOpenAiRuntime({ config: CONFIG, fetch: fn });
+    expect(one.maxPhotos).toBe(1);
+    const three = [...IMAGE, ...IMAGE, ...IMAGE];
+    await expect(one.infer(three, signal())).rejects.toMatchObject({ reason: 'internal' });
+    const two = createOpenAiRuntime({ config: { ...CONFIG, maxPhotos: 2 }, fetch: fn });
+    await expect(two.infer(three, signal())).rejects.toMatchObject({ reason: 'internal' });
+    await expect(two.infer([], signal())).rejects.toMatchObject({ reason: 'internal' });
+    expect(calls).toEqual([]);
   });
 
   it('sends the key as a Bearer token only when there is one', async () => {

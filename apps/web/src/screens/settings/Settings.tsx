@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/PageHeader';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ExportSection } from '../export';
@@ -13,7 +14,7 @@ export function Settings() {
   const groupId = session.status === 'ready' ? session.group.group_id : null;
   return (
     <section aria-labelledby="screen-title" className="stack">
-      <h1 id="screen-title">{t.screens.settings.title}</h1>
+      <PageHeader title={t.screens.settings.title} backTo="/more" />
       <ThisDevice />
       {groupId === null ? null : (
         <>

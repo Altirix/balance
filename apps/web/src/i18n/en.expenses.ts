@@ -31,6 +31,10 @@ const splitErrors = {
   ITEM_SUBTOTAL_NEGATIVE: 'Split: a member has only discount lines. Give them an item too.',
   RECEIPT_TOO_LARGE:
     'Split: a receipt holds at most 2,000 item and member pairs. Put fewer members on each item.',
+  ITEM_TAX_GROUP_DUPLICATE: 'Tax: a tax code appears twice. Remove the copy.',
+  ITEM_TAX_CODE_UNKNOWN: 'Tax: an item has a tax code with no tax amount. Fix the code.',
+  ITEM_TAX_GROUPS_EXCEED_TAX: 'Tax: the tax codes add up to more than the tax.',
+  ITEM_TAX_GROUP_EMPTY: 'Tax: a tax code has tax but no items. Give it an item or remove it.',
 } as const satisfies Record<SplitErrorCode, string>;
 
 /** Codes that core `validatePayerLines` and `splitAmongPayers` can throw. */
@@ -93,6 +97,26 @@ export const expenses = {
     yourShare: (amount: string) => `Your share ${amount}`,
     notInSplit: 'Not in this split',
     openLabel: (title: string, amount: string, date: string) => `${title}, ${amount}, ${date}`,
+    search: 'Search expenses',
+    searchHint: 'Search',
+    filtersLabel: 'Filter expenses',
+    mine: 'Mine',
+    allCategories: 'All categories',
+    anyPayer: 'Any payer',
+    categoryFilter: 'Category',
+    payerFilter: 'Paid by',
+    noMatches: 'No expenses match.',
+    clearFilters: 'Clear filters',
+    /** Shown count of the filtered list. */
+    resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
+    showMore: (shown: number, total: number) => `Show more expenses (${shown} of ${total})`,
+    /** Heading of one month group, with its total in the group currency. */
+    monthTotal: (month: string, total: string) => `${month}, total ${total}`,
+    /** The one banner above the list while changes wait in the outbox. */
+    waiting: (n: number) =>
+      n === 1
+        ? '1 change waiting, it sends when you are online'
+        : `${n} changes waiting, they send when you are online`,
   },
   form: {
     titleAdd: 'Add expense',
@@ -103,7 +127,17 @@ export const expenses = {
     refund: 'Refund',
     refundHint: 'Money back. The amount counts as negative.',
     description: 'Description',
+    /** Placeholder of the description field (the visible label stays). */
     descriptionHint: 'For example: Groceries',
+    moreOptions: 'More options',
+    /** What is on, shown on the closed "More options" row. */
+    optionsOn: (refund: boolean, several: boolean, payerCount: number) =>
+      [
+        refund ? 'Refund' : null,
+        several ? (payerCount > 1 ? `${payerCount} people paid` : 'Several people paid') : null,
+      ]
+        .filter((x) => x !== null)
+        .join(', '),
     paidBy: 'Paid by',
     payers: {
       several: 'Several people paid',
@@ -114,10 +148,12 @@ export const expenses = {
       exact: 'Exact amounts',
       equal: 'Paid equally',
       list: 'Payers',
+      pick: 'Who paid? Tap to pick.',
+      nobodyPicked: 'Pick at least one person who paid.',
       include: (name: string) => `${name} paid`,
       amountLabel: (name: string) => `${name}: amount paid`,
       shareOf: (name: string, amount: string) => `${name} paid ${amount}`,
-      equalNote: 'Tick who paid. They pay equal parts. Rounding uses the largest remainder method.',
+      equalNote: 'They pay equal parts. Rounding uses the largest remainder method.',
       status: 'Paid so far',
       paidSoFar: (paid: string, total: string) => `Paid so far ${paid} of ${total}`,
       leftToAssign: (diff: string) => `${diff} left to assign`,
@@ -169,6 +205,13 @@ export const expenses = {
     receiptContext: (amount: string) => `Receipt total ${amount}`,
     methodTabs: 'Split method',
     totalCheck: 'Total check',
+    everyone: 'Everyone',
+    noOne: 'No one',
+    filterLabel: 'Find a member',
+    filterPlaceholder: 'Find a member',
+    noMatch: 'No member has this name.',
+    selectedCount: (n: number, total: number) => `${n} of ${total} selected`,
+    itemStart: 'Add the items, then tap a name and each item to share it.',
     membersHeading: (date: string) => `Members active on ${date}`,
     membersList: 'Members',
     include: (name: string) => `Include ${name}`,
@@ -220,8 +263,13 @@ export const expenses = {
     discountHint: 'Optional. Money off the whole receipt.',
     tax: 'Tax',
     taxIncluded: 'Tax is already in the prices',
+    extras: 'Extra charges',
     service: 'Service charge',
+    serviceHint: 'A fee printed on the bill by the venue.',
     tip: 'Tip or service',
+    tipHint: 'Extra money you add on top of the bill.',
+    amountNote: (amount: string) =>
+      `The expense amount is ${amount}. Applying sets it to the receipt total.`,
     owes: 'Each member owes',
     owesRow: (name: string, amount: string) => `${name} ${amount}`,
     unassignedRow: 'Not assigned yet',

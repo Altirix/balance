@@ -2,7 +2,14 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { ENV_BASE_URL, ENV_CONTROL_URL, REPO_ROOT } from '../harness/paths.ts';
-import { addDays, escapeRegExp, openTab, parseLink, type GroupLink } from '../support/app.ts';
+import {
+  addDays,
+  escapeRegExp,
+  openTab,
+  parseLink,
+  pickCategory,
+  type GroupLink,
+} from '../support/app.ts';
 
 /**
  * Takes the screenshots of the README at phone size (390 x 844, device scale factor 2) and
@@ -60,7 +67,7 @@ interface ShotOptions {
   scrollTo?: string | RegExp;
   /** Space above the scrolled-to text, in CSS pixels (the header is 56 high). Default 130. */
   offset?: number;
-  /** Scroll to the very end of the page, to show that the last item clears the add button. */
+  /** Scroll to the very end of the page, to show that the last item has room under it. */
   scrollToEnd?: boolean;
   /** The sync pill text to wait for (the start of the text). */
   pill?: string;
@@ -145,7 +152,7 @@ async function fillExpense(page: Page, e: Expense): Promise<void> {
   await page.getByLabel('Description').fill(e.title);
   await page.getByLabel('Paid by').selectOption({ label: e.paidBy });
   await page.getByLabel('Date').fill(e.day);
-  await page.locator('label.chip', { hasText: e.category }).click();
+  await pickCategory(page, e.category);
   if (e.skip !== undefined || e.percent !== undefined) {
     await page.getByRole('button', { name: 'Edit split' }).click();
     if (e.percent !== undefined) {
@@ -316,7 +323,7 @@ test('README screenshots', async ({ browser }) => {
   await page.getByLabel('Description').fill('Dinner at Taberna do Mar');
   await page.getByLabel('Paid by').selectOption({ label: 'Tiago' });
   await page.getByLabel('Date').fill(day(4));
-  await page.locator('label.chip', { hasText: 'Eating out' }).click();
+  await pickCategory(page, 'Eating out');
   await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Item' }).click();
   const lines = [
@@ -383,7 +390,8 @@ test('README screenshots', async ({ browser }) => {
     category: 'Entertainment',
     day: end,
   });
-  await shot(page, '02-add-expense');
+  // The compact category row and the split card, with the fields above them.
+  await shot(page, '02-add-expense', {});
   await page.getByRole('button', { name: 'Edit split' }).click();
   await page.getByRole('tab', { name: 'Percent' }).click();
   const percents = { Marta: '40', Tiago: '20', Ines: '20', Jonas: '20' };
@@ -418,7 +426,8 @@ test('README screenshots', async ({ browser }) => {
   await shot(page, '05-activity');
   await openTab(page, 'Summaries');
   await page.getByRole('button', { name: 'This month' }).click();
-  const budget = page.getByRole('region', { name: 'Budget' });
+  // The budgets sit in a disclosure. With none set it is open, and it stays open while they are set.
+  const budget = page.locator('details.budget');
   for (const [scope, amount] of [
     ['Whole group', '900.00'],
     ['🏄 Surf lessons', '100.00'],
@@ -436,8 +445,10 @@ test('README screenshots', async ({ browser }) => {
   await openTab(page, 'Activity');
   await openTab(page, 'Summaries');
   await page.getByRole('button', { name: 'This month' }).click();
+  // With budgets set the disclosure starts closed: open it for the picture.
+  await budget.getByText(/^Budgets \(2\)/).click();
   await expect(budget.getByRole('img', { name: /^Whole group: / })).toBeVisible();
-  await shot(page, '13-budget', { scrollTo: 'Budget', offset: 70 });
+  await shot(page, '13-budget', { scrollTo: 'Budgets (2)', offset: 70 });
 
   await openTab(page, 'More');
   await page.getByRole('link', { name: 'Settings and privacy' }).click();
@@ -455,7 +466,7 @@ test('README screenshots', async ({ browser }) => {
     category: 'Transport',
     day: end,
   });
-  await shot(page, '10-offline', { pill: 'Offline', scrollTo: 'Taxi to the airport', offset: 100 });
+  await shot(page, '10-offline', { pill: 'Offline' });
   await page.context().setOffline(false);
 
   // ---- A flat with recurring bills ----
@@ -493,7 +504,7 @@ test('README screenshots', async ({ browser }) => {
     await flat.page.getByLabel('Amount', { exact: true }).fill(bill.amount);
     await flat.page.getByLabel('Description').fill(bill.title);
     await flat.page.locator('label.chip', { hasText: bill.every }).click();
-    await flat.page.locator('label.chip', { hasText: bill.category }).click();
+    await pickCategory(flat.page, bill.category);
     await flat.page.getByLabel('First date').fill(bill.first);
     await flat.page.getByRole('button', { name: 'Save recurring bill' }).click();
     await expect(flat.page.getByText(`The recurring bill ${bill.title} was saved.`)).toBeVisible();

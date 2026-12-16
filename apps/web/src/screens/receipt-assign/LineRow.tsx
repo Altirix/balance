@@ -10,6 +10,7 @@ import {
   type AssignMember,
   type ReceiptLineView,
 } from '../../features/receipt-assign/model';
+import { lineCouponText, lineTaxText } from '../../features/receipt-assign/line-text';
 import { Avatar } from '../expenses/fields';
 
 interface LineRowProps {
@@ -37,7 +38,11 @@ export function LineRow(props: LineRowProps) {
   const longPressed = useRef(false);
   // The name is typed text: isolate it so right to left letters cannot reorder the sentence.
   const item = isolateRtl(line.label);
-  const price = formatAmount(line.price, currency);
+  // What the taker pays: with tax on top and a tax code this includes the tax of the line.
+  const price = formatAmount(line.gross, currency);
+  const taxText = lineTaxText(line, currency);
+  const couponText = lineCouponText(line, currency);
+  const extra = [couponText, taxText].filter((x): x is string => x !== null).join(', ');
   const on = line.assignees.some((a) => a.memberId === chosen.id);
   const assigned = line.assignees.length > 0;
   const panelId = `assign-shares-${line.id}`;
@@ -49,13 +54,13 @@ export function LineRow(props: LineRowProps) {
   };
 
   return (
-    <li className={`assign-line${assigned ? '' : ' assign-line--open'}`}>
+    <li className={`assign-line${assigned ? '' : ' assign-line--free'}`}>
       <div className="assign-line__row">
         <button
           type="button"
           className="assign-line__toggle"
           aria-pressed={on}
-          aria-label={s.lineLabel(item, price, whoText(line))}
+          aria-label={`${s.lineLabel(item, price, whoText(line))}${extra === '' ? '' : `, ${extra}`}`}
           aria-describedby={hintId}
           disabled={disabled}
           onPointerDown={() => {
@@ -88,20 +93,30 @@ export function LineRow(props: LineRowProps) {
                 <span className="assign-line__qty"> {s.quantityOf(line.quantity)}</span>
               ) : null}
             </span>
-            <span className="assign-line__who">
-              {assigned ? whoText(line) : <span className="assign-line__none">{s.noOne}</span>}
-            </span>
+            {couponText !== null ? <span className="assign-line__note">{couponText}</span> : null}
           </span>
-          <span className="assign-line__side" aria-hidden="true">
-            <span className="assign-line__price">{price}</span>
-            <span className="assign-line__avatars">
-              {line.assignees.slice(0, 4).map((a) => (
-                <Avatar key={a.memberId} letter={initialOf(a.name)} />
-              ))}
-              {line.assignees.length > 4 ? (
-                <span className="assign-line__more">+{line.assignees.length - 4}</span>
-              ) : null}
+          {line.taxCode !== null ? (
+            <span className="assign-line__tax" aria-hidden="true" title={taxText ?? undefined}>
+              {line.taxCode}
+              {line.rate !== null ? <span className="assign-line__rate"> {line.rate}%</span> : null}
             </span>
+          ) : null}
+          <span className="assign-line__avatars" aria-hidden="true">
+            {assigned ? (
+              <>
+                {line.assignees.slice(0, 3).map((a) => (
+                  <Avatar key={a.memberId} letter={initialOf(a.name)} />
+                ))}
+                {line.assignees.length > 3 ? (
+                  <span className="assign-line__more">+{line.assignees.length - 3}</span>
+                ) : null}
+              </>
+            ) : (
+              <span className="assign-line__mark" title={s.noOne} />
+            )}
+          </span>
+          <span className="assign-line__price" aria-hidden="true">
+            {price}
           </span>
         </button>
         <button

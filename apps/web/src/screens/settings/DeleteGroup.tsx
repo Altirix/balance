@@ -75,7 +75,7 @@ export function DeleteGroup({ groupId, exportPath = EXPORT_PATH }: DeleteGroupPr
         <p>
           <button
             type="button"
-            className="button button--secondary"
+            className="button button--danger"
             disabled={name === ''}
             onClick={() => void ask()}
           >
@@ -87,7 +87,7 @@ export function DeleteGroup({ groupId, exportPath = EXPORT_PATH }: DeleteGroupPr
           role="alertdialog"
           aria-labelledby="delete-confirm-title"
           aria-describedby="delete-confirm-body"
-          className="notice stack"
+          className="notice notice--error stack"
           onSubmit={(e) => void onSubmit(e)}
           noValidate
         >
@@ -116,7 +116,7 @@ export function DeleteGroup({ groupId, exportPath = EXPORT_PATH }: DeleteGroupPr
             />
           </div>
           <div className="button-row">
-            <button type="submit" className="button" disabled={!matches || busy}>
+            <button type="submit" className="button button--danger" disabled={!matches || busy}>
               {busy ? s.confirm.busy : s.confirm.submit}
             </button>
             <button

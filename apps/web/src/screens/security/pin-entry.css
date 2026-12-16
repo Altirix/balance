@@ -1,0 +1,6 @@
+/* The PIN screen is shown once a link has been accepted (or when the PIN is the only thing left).
+   The sync banner about a link that no longer works, or a PIN that is needed, is then stale or
+   says the same thing as the form: hide it while the form is on screen. */
+body:has(.pin-entry) section.update-banner {
+  display: none;
+}

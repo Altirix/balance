@@ -5,29 +5,48 @@ export const FIXTURE_CODES = CURRENCIES.map((c) => c.code)
   .filter((c) => c !== 'EUR')
   .slice(0, 30);
 
-/** Raw JSON text of a rates object. `overrides` replaces the text of single rates. */
-export function ratesText(overrides: Record<string, string> = {}): string {
-  const entries = FIXTURE_CODES.map((code, i) => [code, `${1 + i}.${i + 1}5`] as const);
-  const all = new Map<string, string>(entries);
-  for (const [k, v] of Object.entries(overrides)) all.set(k, v);
-  return `{${[...all].map(([k, v]) => `"${k}":${v}`).join(',')}}`;
+/** Codes that the reference answer of the fixture lacks: known currencies after the first 30. */
+export const BLEND_CODES = CURRENCIES.map((c) => c.code)
+  .filter((c) => c !== 'EUR')
+  .slice(30, 36);
+
+/** Text of one record of a v2 answer. `rate` is raw JSON text. */
+export function record(date: string, quote: string, rate: string, base = 'EUR'): string {
+  return `{"date":"${date}","base":"${base}","quote":"${quote}","rate":${rate}}`;
 }
 
-/** Raw JSON text of a single-day Frankfurter answer. */
+/** Raw JSON text of the records of one day for `FIXTURE_CODES`. `overrides` replaces rate text. */
+function dayRecords(
+  date: string,
+  overrides: Record<string, string>,
+  base: string,
+  codes: readonly string[],
+): string[] {
+  const all = new Map<string, string>(
+    codes.map((code, i) => [code, `${1 + i}.${i + 1}5`] as const),
+  );
+  for (const [k, v] of Object.entries(overrides)) all.set(k, v);
+  // The identity record that v2 sends for the base itself.
+  return [record(date, base, '1.0', base), ...[...all].map(([k, v]) => record(date, k, v, base))];
+}
+
+/** Raw JSON text of a single-day v2 answer: a flat array of `{date, base, quote, rate}`. */
 export function dayBody(
   date: string,
   overrides: Record<string, string> = {},
   base = 'EUR',
+  codes: readonly string[] = FIXTURE_CODES,
 ): string {
-  return `{"amount":1.0,"base":"${base}","date":"${date}","rates":${ratesText(overrides)}}`;
+  return `[${dayRecords(date, overrides, base, codes).join(',')}]`;
 }
 
-/** Raw JSON text of a time series answer for `dates`. */
-export function rangeBody(dates: string[], base = 'EUR'): string {
-  const days = dates.map((d) => `"${d}":${ratesText()}`).join(',');
-  const first = dates[0] ?? '';
-  const last = dates.at(-1) ?? '';
-  return `{"amount":1.0,"base":"${base}","start_date":"${first}","end_date":"${last}","rates":{${days}}}`;
+/** Raw JSON text of an answer for `dates`, day after day. */
+export function rangeBody(
+  dates: string[],
+  base = 'EUR',
+  codes: readonly string[] = FIXTURE_CODES,
+): string {
+  return `[${dates.flatMap((d) => dayRecords(d, {}, base, codes)).join(',')}]`;
 }
 
 /** A recorded call of the fake fetch. */

@@ -96,3 +96,36 @@ export function categoryIconProblem(raw: string): NameProblem | null {
 export function categoryIconValue(raw: string): string {
   return raw.trim() === '' ? DEFAULT_CUSTOM_ICON : normalizeLabel(raw);
 }
+
+/**
+ * Quick picks of the category picker: the categories this member paid for most recently in the
+ * group (newest expense date first, each category once), then the first default categories to
+ * fill up to `limit`. Only categories in `options` count, so an archived one never shows.
+ */
+export function quickCategoryIds(
+  state: Pick<ProjectionState, 'expenses'>,
+  memberId: string,
+  options: readonly CategoryOption[],
+  limit: number,
+): string[] {
+  const allowed = new Set(options.filter((o) => !o.archived).map((o) => o.id));
+  const mine = Object.values(state.expenses)
+    .filter((e) => !e.deleted && e.data.payers.some((p) => p.member_id === memberId))
+    .sort(
+      (a, b) =>
+        b.data.expense_date.localeCompare(a.data.expense_date) ||
+        (b.lastSeq ?? Number.MAX_SAFE_INTEGER) - (a.lastSeq ?? Number.MAX_SAFE_INTEGER),
+    );
+  const out: string[] = [];
+  for (const e of mine) {
+    const id = e.data.category_id;
+    if (allowed.has(id) && !out.includes(id)) out.push(id);
+    if (out.length >= limit) return out;
+  }
+  for (const o of options) {
+    if (o.archived || out.includes(o.id)) continue;
+    out.push(o.id);
+    if (out.length >= limit) break;
+  }
+  return out;
+}

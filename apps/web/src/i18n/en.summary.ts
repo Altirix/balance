@@ -1,6 +1,8 @@
 /** Strings of the Summaries screen (F15). Merged into `en` as `summary`. */
 export const summary = {
   loading: 'Loading summary.',
+  /** Name of a box around a wide table that scrolls sideways. */
+  tableScroll: (name: string) => `${name}, scrolls sideways`,
   rangeLabel: 'Date range',
   ranges: {
     thisMonth: 'This month',
@@ -20,17 +22,23 @@ export const summary = {
   emptyAll: 'Show all time',
   noPositive: 'Refunds cancel all spending in this range, so there is no chart.',
   byCategory: 'By category',
+  otherSlice: 'Other categories',
   categoryChart: (total: string) => `Spending by category. Total ${total}.`,
   categoryTable: 'Spending by category',
   columnCategory: 'Category',
   columnAmount: 'Amount',
   columnShare: 'Share',
   byMonth: 'By month',
+  monthCaption: 'Spending by month',
+  monthScrollLabel: 'Chart of spending by month',
+  monthPicked: (month: string, amount: string) => `${month}: ${amount}`,
+  monthBar: (month: string, amount: string) => `${month}, ${amount}`,
   monthChart: (first: string, last: string) => `Spending by month, ${first} to ${last}.`,
   monthTable: 'Spending by month',
   columnMonth: 'Month',
   monthsShown: (shown: number, total: number) => `Showing the newest ${shown} of ${total} months.`,
   byMember: 'By member',
+  byBudget: 'Budgets',
   memberTable: 'Share and payments by member',
   columnMember: 'Member',
   columnShareOwed: 'Share',

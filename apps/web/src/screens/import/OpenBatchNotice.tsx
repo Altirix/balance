@@ -57,7 +57,7 @@ export function OpenBatchNotice({ groupId, memberId, state, deviceId, timeZone }
         return (
           <section
             key={batch.batchId}
-            className="notice stack"
+            className="notice notice--warning stack"
             aria-label={s.title}
             data-testid="open-batch"
           >

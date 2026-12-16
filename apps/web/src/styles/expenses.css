@@ -1,24 +1,4 @@
 /* Expense screens: list, form, split editor, item assignment, detail. Tokens from tokens.css. */
-.screen-top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.screen-top h1 {
-  margin: 0;
-  font-size: var(--text-xl);
-  overflow-wrap: anywhere;
-}
-
-.screen-top__back {
-  flex: none;
-  padding: 0;
-  font-size: var(--text-xl);
-  line-height: 1;
-}
-
 /* Money field */
 .money-field {
   position: relative;
@@ -362,27 +342,19 @@ select.input {
   align-self: center;
 }
 
-/* Totals bar */
+/* Totals bar: a notice (info, success or error) with a mark at the start. */
 .totals-bar {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
   margin: var(--space-3) 0;
-  padding: var(--space-3) var(--space-4);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
   font-weight: 700;
-}
-
-.totals-bar--bad {
-  border-color: var(--color-error);
-  color: var(--color-error);
 }
 
 .totals-bar__icon {
   flex: none;
   width: 1.5em;
+  color: var(--notice-color, currentColor);
   text-align: center;
 }
 
@@ -451,7 +423,7 @@ select.input {
 
 .item-line__name {
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .item-line__price {
@@ -534,16 +506,21 @@ select.input {
 .expense-list {
   list-style: none;
   margin: 0;
-  padding: 0 0 calc(var(--size-touch) + var(--space-5));
+  padding: 0 0 var(--space-4);
   display: grid;
   gap: var(--space-2);
 }
 
+.button--block + .expense-list {
+  margin-top: var(--space-3);
+}
+
 .expense-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   min-height: var(--size-touch);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
@@ -560,15 +537,37 @@ select.input {
   min-width: 0;
 }
 
+/* The text takes the room it has. When the money no longer fits beside it (large text), the
+   money wraps under the title instead of pushing sideways. */
+.expense-row__main {
+  flex: 1 1 14rem;
+}
+
 .expense-row__money {
-  flex: none;
+  flex: 0 1 auto;
+  margin-left: auto;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.expense-row__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .expense-row__title {
+  min-width: 0;
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+.expense-row__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .expense-row__meta,
@@ -581,27 +580,89 @@ select.input {
   font-weight: 700;
 }
 
-.expense-row__badges {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.expense-row__badges .badge {
+.expense-row__head .badge {
+  flex: none;
   margin-left: 0;
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 1.5;
 }
 
-.fab {
-  position: fixed;
-  right: var(--space-4);
-  bottom: calc(var(--size-nav) + var(--space-4) + env(safe-area-inset-bottom));
-  z-index: 9;
-  min-height: 52px;
-  width: max-content;
-  white-space: nowrap;
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-pill);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+.expense-row__wait {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
+}
+
+/* The expenses list: month groups with a sticky head, the waiting banner, search and filters. */
+.expense-list__waiting {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-note-bg);
+  font-size: var(--text-sm);
+}
+
+.expense-list__count {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.expense-filters {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.expense-filters__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.expense-filters__select {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: var(--size-touch);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.expense-month {
+  margin-top: var(--space-3);
+}
+
+.expense-month__head {
+  position: sticky;
+  top: calc(var(--size-header) + env(safe-area-inset-top));
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) 0;
+  background: var(--color-bg);
+  font-size: var(--text-md);
+}
+
+.expense-month__total {
+  color: var(--color-text-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-shares {
+  padding: var(--space-2) var(--space-4);
 }
 
 .empty {
@@ -659,8 +720,9 @@ select.input {
 }
 
 /* Several payers */
-.payers {
-  padding: var(--space-3);
+.fieldset.payers {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -684,4 +746,290 @@ select.input {
 
 .split-row__who--static {
   cursor: default;
+}
+
+/* Split editor actions: one group. Save as preset is a secondary line, then Cancel and Apply. */
+.split-actions {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.split-actions__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-2);
+}
+
+.split-actions__main .button {
+  width: 100%;
+  text-align: center;
+}
+
+/* Compact category picker: one row, then an inline chooser */
+.cat-picker {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cat-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cat-row__label {
+  flex: none;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.cat-trigger,
+.cat-quick__btn,
+.cat-option,
+.cat-panel__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cat-trigger {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+.cat-trigger__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cat-quick {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+.cat-quick__btn {
+  min-width: var(--size-touch);
+  padding: 0;
+}
+
+/* Three quick picks on a narrow phone, four from 420px. */
+.cat-quick__btn:nth-child(4) {
+  display: none;
+}
+
+@media (min-width: 420px) {
+  .cat-quick__btn:nth-child(4) {
+    display: inline-flex;
+  }
+}
+
+.cat-panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.cat-panel__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cat-panel__search {
+  flex: 1;
+  min-width: 0;
+}
+
+.cat-panel__spacer {
+  flex: 1;
+}
+
+.cat-panel__close {
+  flex: none;
+  padding: 0 var(--space-4);
+}
+
+.cat-panel__list {
+  max-height: 40vh;
+  max-height: min(40dvh, 16rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: var(--space-2);
+}
+
+.cat-panel__group {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.cat-panel__empty {
+  margin: var(--space-3) 0;
+}
+
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (min-width: 420px) {
+  .cat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cat-option {
+  justify-content: flex-start;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: start;
+}
+
+.cat-option__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cat-option[aria-checked='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+
+.cat-trigger:focus-visible,
+.cat-quick__btn:focus-visible,
+.cat-option:focus-visible,
+.cat-panel__close:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* "More options": one row that opens the rarely used switches. */
+.more-options {
+  display: grid;
+}
+
+.more-options__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--size-touch);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.more-options__toggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.more-options__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more-options__label {
+  flex: none;
+}
+
+.more-options__chevron {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-left: auto;
+  border-right: 2px solid var(--color-text-muted);
+  border-bottom: 2px solid var(--color-text-muted);
+  transform: rotate(45deg);
+}
+
+.more-options__summary + .more-options__chevron {
+  margin-left: 0;
+}
+
+.more-options__toggle[aria-expanded='true'] .more-options__chevron {
+  transform: rotate(-135deg);
+}
+
+.more-options__panel {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-1) 0;
+}
+
+.more-options__panel[hidden] {
+  display: none;
+}
+
+/* Save bar: stays above the bottom navigation while the form scrolls. It never covers a field
+   (it sits in the flow after the last one) and gives way while a field has focus, so the
+   on-screen keyboard keeps the room. */
+.form-actions {
+  position: sticky;
+  bottom: calc(var(--size-nav) + env(safe-area-inset-bottom));
+  z-index: 5;
+  margin: 0 calc(var(--space-4) * -1);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+form:has(:is(input, select, textarea):focus) .form-actions {
+  position: static;
+}
+
+@media (max-height: 480px) {
+  .form-actions {
+    position: static;
+  }
+}
+
+/* Focus and scrolling into view keep clear of the save bar and the navigation under it. */
+html:has(.form-actions) {
+  scroll-padding-bottom: calc(var(--size-nav) + 5rem + env(safe-area-inset-bottom));
 }

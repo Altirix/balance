@@ -12,6 +12,8 @@ import {
   type SplitEvaluation,
 } from '../../features/expenses/split-draft';
 import { Avatar, MoneyField, Notice, Switch } from './fields';
+import { MemberTools, filterMembers, needsMemberTools } from './MemberTools';
+import '../../styles/split.css';
 
 interface ItemEditorProps {
   items: ItemsDraft;
@@ -20,6 +22,8 @@ interface ItemEditorProps {
   evaluation: SplitEvaluation;
   currency: string;
   refund: boolean;
+  /** Signed total of the expense, or null while the amount is not valid. */
+  expenseTotal?: number | null;
 }
 
 /** Message of an optional money field (discount, tax, tip). */
@@ -42,6 +46,7 @@ export function ItemEditor(props: ItemEditorProps) {
   const { items, onChange, members, evaluation, currency } = props;
   const s = t.expenses.items;
   const [selected, setSelected] = useState<string | undefined>(members[0]?.id);
+  const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? '?';
 
@@ -78,6 +83,10 @@ export function ItemEditor(props: ItemEditorProps) {
     setEditingFor(line.id, true);
   };
 
+  const tools = needsMemberTools(members.length);
+  const shownMembers = tools ? filterMembers(members, query) : members;
+  const expenseTotal = props.expenseTotal ?? null;
+
   const preview = evaluation.preview;
   const unassignedCount = preview?.unassignedItemIds.length ?? 0;
   const lineError = (id: string) => evaluation.itemErrors.lines[id];
@@ -86,22 +95,34 @@ export function ItemEditor(props: ItemEditorProps) {
     <div className="item-editor">
       <p className="field__hint">{s.hint}</p>
 
-      <div role="group" aria-label={s.memberPicker} className="chip-row">
-        {members.map((m) => (
+      {tools ? <MemberTools query={query} onQuery={setQuery} total={members.length} /> : null}
+      <div role="group" aria-label={s.memberPicker} className="chip-strip">
+        {shownMembers.map((m) => (
           <button
             key={m.id}
             type="button"
             className="chip"
             aria-pressed={selected === m.id}
+            title={m.name}
             onClick={() => setSelected(m.id)}
           >
             <Avatar letter={initialOf(m.name)} />
-            {m.name}
+            <span className="chip__name">{m.name}</span>
           </button>
         ))}
       </div>
+      {shownMembers.length === 0 ? (
+        <p className="member-empty field__hint">{t.expenses.split.noMatch}</p>
+      ) : null}
 
-      {items.lines.length === 0 ? <p className="field__hint">{s.emptyLines}</p> : null}
+      {items.lines.length === 0 ? (
+        <p className="field__hint">
+          {s.emptyLines}
+          {expenseTotal !== null && expenseTotal !== 0
+            ? ` ${s.amountNote(formatAmount(Math.abs(expenseTotal), currency))}`
+            : ''}
+        </p>
+      ) : null}
       <ul className="item-lines" aria-label={s.lines}>
         {items.lines.map((line, index) => {
           const open = editing.has(line.id);
@@ -243,56 +264,65 @@ export function ItemEditor(props: ItemEditorProps) {
           checked={items.taxIncluded}
           onChange={(taxIncluded) => onChange({ ...items, taxIncluded })}
         />
-        <MoneyField
-          label={s.service}
-          unit={currency}
-          value={items.service ?? ''}
-          onChange={(service) => onChange({ ...items, service })}
-          error={optionalError(items.service ?? '', currency)}
-        />
-        <MoneyField
-          label={s.tip}
-          unit={currency}
-          value={items.tip}
-          onChange={(tip) => onChange({ ...items, tip })}
-          error={optionalError(items.tip, currency)}
-        />
+        <fieldset className="item-extras__group">
+          <legend>{s.extras}</legend>
+          <MoneyField
+            label={s.service}
+            hint={s.serviceHint}
+            unit={currency}
+            value={items.service ?? ''}
+            onChange={(service) => onChange({ ...items, service })}
+            error={optionalError(items.service ?? '', currency)}
+          />
+          <MoneyField
+            label={s.tip}
+            hint={s.tipHint}
+            unit={currency}
+            value={items.tip}
+            onChange={(tip) => onChange({ ...items, tip })}
+            error={optionalError(items.tip, currency)}
+          />
+        </fieldset>
       </div>
 
       {props.refund ? <Notice tone="error">{s.refundNotice}</Notice> : null}
 
-      <section aria-labelledby="owes-heading" className="owes">
-        <h2 id="owes-heading" className="owes__heading">
-          {s.owes}
-        </h2>
-        {preview !== null ? (
-          <ul className="owes__list">
-            {preview.members.map((m) => (
-              <li key={m.member_id} className="owes__row">
-                <span>{nameOf(m.member_id)}</span>
-                <span className="owes__amount">{formatAmount(m.total, currency)}</span>
-              </li>
-            ))}
-            {preview.unassigned.total !== 0 ? (
-              <li className="owes__row owes__row--warn">
-                <span>{s.unassignedRow}</span>
+      {items.lines.length > 0 ? (
+        <section aria-labelledby="owes-heading" className="owes">
+          <h2 id="owes-heading" className="owes__heading">
+            {s.owes}
+          </h2>
+          {preview !== null ? (
+            <ul className="owes__list">
+              {preview.members.map((m) => (
+                <li key={m.member_id} className="owes__row">
+                  <span>{nameOf(m.member_id)}</span>
+                  <span className="owes__amount">{formatAmount(m.total, currency)}</span>
+                </li>
+              ))}
+              {preview.unassigned.total !== 0 ? (
+                <li className="owes__row owes__row--warn">
+                  <span>{s.unassignedRow}</span>
+                  <span className="owes__amount">
+                    {formatAmount(preview.unassigned.total, currency)}
+                  </span>
+                </li>
+              ) : null}
+              <li className="owes__row owes__row--total">
+                <span>{s.receiptTotal}</span>
                 <span className="owes__amount">
-                  {formatAmount(preview.unassigned.total, currency)}
+                  {formatAmount(preview.receipt.total, currency)}
                 </span>
               </li>
-            ) : null}
-            <li className="owes__row owes__row--total">
-              <span>{s.receiptTotal}</span>
-              <span className="owes__amount">{formatAmount(preview.receipt.total, currency)}</span>
-            </li>
-          </ul>
-        ) : null}
-        {unassignedCount > 0 ? (
-          <p className="field__error" role="status">
-            {s.itemsLeft(unassignedCount)}
-          </p>
-        ) : null}
-      </section>
+            </ul>
+          ) : null}
+          {unassignedCount > 0 ? (
+            <p className="field__error" role="status">
+              {s.itemsLeft(unassignedCount)}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }

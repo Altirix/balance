@@ -100,6 +100,11 @@ export default tseslint.config(
             // the harness reads its source by path. This is the one allowed path. Keep it short.
             'tests/e2e/harness/server.ts -> apps/worker/src/index.ts',
             'tests/e2e/harness/server.ts -> apps/worker/src/rates/index.ts',
+            // The web tests use the item data of the Costco UK receipt of core. One copy of the
+            // data, read as JSON (the node:fs reader of costco-uk.ts does not load under jsdom).
+            'apps/web/test/costco-support.ts -> packages/core/test/receipt/fixtures/uk-warehouse.truth.json',
+            // The stitch tests read the synthetic OCR pages of the same receipt (7 photos).
+            'apps/web/test/stitch-support.ts -> packages/core/test/receipt/fixtures/uk-warehouse-pages',
           ],
         },
       ],

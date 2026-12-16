@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { validatePreset } from '@balance/core';
+import { validatePreset, type PresetRecord } from '@balance/core';
 import { MAX_PRESET_NAME_LENGTH, normalizeLabel, type PresetCreatedPayload } from '@balance/schema';
 import { initialOf, selectableMembers, type MemberOption } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
@@ -21,9 +21,13 @@ import {
 import { defaultParticipantIds } from '../../features/expenses/members';
 import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { Avatar, MoneyField } from '../expenses/fields';
+import { MemberTools, filterMembers, needsMemberTools } from '../expenses/MemberTools';
 import { splitProblem } from '../expenses/messages';
+import '../../styles/split.css';
 import { presetIssueMessage } from './messages';
+import { PresetActions } from './PresetActions';
 
 type PresetMethod = 'percent' | 'weight';
 const METHODS: readonly PresetMethod[] = ['percent', 'weight'];
@@ -38,13 +42,14 @@ export function PresetEditor() {
   if (record === undefined || record.deleted) {
     return (
       <section aria-labelledby="screen-title" className="stack">
-        <h1 id="screen-title">{t.presets.form.titleEdit}</h1>
-        <p role="alert" className="notice">
+        <PageHeader
+          title={t.presets.form.titleEdit}
+          backTo="/more/presets"
+          backLabel={t.presets.back}
+        />
+        <p role="alert" className="notice notice--warning">
           {t.presets.form.notFound}
         </p>
-        <Link className="button button--secondary" to="/more/presets">
-          {t.presets.back}
-        </Link>
       </section>
     );
   }
@@ -75,6 +80,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
   const { state, currency } = ctx;
   const [name, setName] = useState(preset?.data.name ?? '');
   const [split, setSplit] = useState<SplitDraft>(() => initialSplit(ctx, preset));
+  const [query, setQuery] = useState('');
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -153,16 +159,11 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
 
   return (
     <section aria-labelledby="screen-title" className="stack presets">
-      <div className="screen-top">
-        <Link
-          className="button button--secondary screen-top__back"
-          to="/more/presets"
-          aria-label={t.presets.back}
-        >
-          {'‹'}
-        </Link>
-        <h1 id="screen-title">{preset ? f.titleEdit : f.titleNew}</h1>
-      </div>
+      <PageHeader
+        title={preset ? f.titleEdit : f.titleNew}
+        backTo="/more/presets"
+        backLabel={t.presets.back}
+      />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <div className="field">
@@ -212,8 +213,25 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
         </fieldset>
 
         <h2>{f.membersHeading}</h2>
+        {needsMemberTools(members.length) ? (
+          <MemberTools
+            query={query}
+            onQuery={setQuery}
+            onEveryone={() =>
+              setSplit(
+                order.reduce(
+                  (d, id) => (d.included.includes(id) ? d : toggleIncluded(d, id, order)),
+                  split,
+                ),
+              )
+            }
+            onNoOne={() => setSplit({ ...split, included: [] })}
+            selected={split.included.length}
+            total={members.length}
+          />
+        ) : null}
         <ul className="split-rows" aria-label={f.membersList}>
-          {members.map((m) => {
+          {(needsMemberTools(members.length) ? filterMembers(members, query) : members).map((m) => {
             const included = split.included.includes(m.id);
             const fieldError = evaluation.fieldErrors[m.id];
             return (
@@ -257,7 +275,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
           tabIndex={-1}
           role="status"
           aria-label={t.expenses.split.totalCheck}
-          className={`totals-bar${splitMessage === null && splitOk ? ' totals-bar--ok' : ' totals-bar--bad'}`}
+          className={`notice totals-bar ${splitMessage === null && splitOk ? 'notice--success totals-bar--ok' : 'notice--error totals-bar--bad'}`}
         >
           <span className="totals-bar__icon" aria-hidden="true">
             {splitMessage === null && splitOk ? '✓' : '!'}
@@ -292,6 +310,9 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
           </button>
         </div>
       </form>
+      {preset && ctx.state.presets[preset.id] ? (
+        <PresetActions ctx={ctx} preset={ctx.state.presets[preset.id] as PresetRecord} />
+      ) : null}
     </section>
   );
 }

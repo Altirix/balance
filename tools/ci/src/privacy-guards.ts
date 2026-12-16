@@ -6,6 +6,8 @@ export interface AllowedPrefix {
   prefix: string;
   /** When set, the prefix is allowed only in these files (relative to the repository root). */
   onlyIn?: string[];
+  /** When true, the text must be the prefix and nothing more (a bare scheme in a message). */
+  exact?: boolean;
   reason: string;
 }
 
@@ -22,6 +24,15 @@ export interface PrivacyConfig {
   /** Built output of the web app. Optional so an older config still loads. */
   builtOutputScan?: {
     path: string;
+    extensions: string[];
+    allowedPrefixes: AllowedPrefix[];
+  };
+  /**
+   * The server code (API and worker): every outbound host it may name. Optional so an older
+   * config still loads. A test requires it in the repository config.
+   */
+  serverOutboundScan?: {
+    paths: string[];
     extensions: string[];
     allowedPrefixes: AllowedPrefix[];
   };
@@ -147,7 +158,9 @@ export function scanOrigins(text: string, file: string, allowed: AllowedPrefix[]
     for (const pattern of [SCHEME_URL, RELATIVE_URL, JOINED_SCHEME]) {
       for (const m of lineText.matchAll(pattern)) {
         const url = m[0];
-        if (!prefixes.some((a) => url.startsWith(a.prefix))) {
+        if (
+          !prefixes.some((a) => (a.exact === true ? url === a.prefix : url.startsWith(a.prefix)))
+        ) {
           findings.push({ file, line: i + 1, url });
         }
       }
@@ -179,10 +192,13 @@ async function collectFiles(path: string, extensions: string[], out: string[]): 
   }
 }
 
-/** Scans the configured paths of the repository for origins that are not allowed. */
+/**
+ * Scans the configured paths of the repository for origins that are not allowed. Used for the web
+ * source (`originScan`) and the server source (`serverOutboundScan`).
+ */
 export async function scanRepositoryOrigins(
   root: string,
-  config: PrivacyConfig['originScan'],
+  config: Pick<PrivacyConfig['originScan'], 'paths' | 'extensions' | 'allowedPrefixes'>,
 ): Promise<{ findings: OriginFinding[]; filesScanned: number }> {
   const files: string[] = [];
   for (const p of config.paths) await collectFiles(resolve(root, p), config.extensions, files);

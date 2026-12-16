@@ -188,6 +188,50 @@
       }
     ]
   },
+  "serverOutboundScan": {
+    "_doc": "Hosts that the server code (API and worker) may name, read as text like originScan. Every outbound host of the server is here, with the files it may appear in, so a new outbound call needs a reviewed change of this list. The hosted receipt scan (api.anthropic.com) sends receipt photos to a third party when the operator turns it on (06 Privacy section 3).",
+    "paths": ["apps/api/src", "apps/worker/src"],
+    "extensions": [".ts", ".js", ".mjs", ".json"],
+    "allowedPrefixes": [
+      {
+        "prefix": "https://api.anthropic.com",
+        "onlyIn": ["apps/api/src/scan/config.ts", "apps/api/src/scan/anthropic.ts"],
+        "reason": "Hosted receipt scan (SCAN_PROVIDER=anthropic). Off by default. Sends the photos of one scan to Anthropic (06 Privacy section 3)."
+      },
+      {
+        "prefix": "https://api.frankfurter.dev/",
+        "onlyIn": ["apps/worker/src/config.ts", "apps/worker/src/rates/frankfurter.ts"],
+        "reason": "Exchange rate provider of the worker (D12). Date and currency codes only."
+      },
+      {
+        "prefix": "https://github.com/altirix/balance",
+        "onlyIn": ["apps/worker/src/rates/frankfurter.ts"],
+        "reason": "Project address inside the fixed User-Agent of the rate fetch. Never contacted."
+      },
+      {
+        "prefix": "http://minio:9000",
+        "onlyIn": ["apps/api/src/storage/s3.ts"],
+        "reason": "Example object storage address in a comment. The real address is the operator's OBJECT_STORAGE_ENDPOINT."
+      },
+      {
+        "prefix": "http://ns.adobe.com/xap",
+        "onlyIn": ["apps/api/src/attachments/image.ts"],
+        "reason": "XMP namespace name that the photo check looks for in a file. A label, not a request."
+      },
+      {
+        "prefix": "http://",
+        "onlyIn": ["apps/api/src/storage/config.ts"],
+        "exact": true,
+        "reason": "Bare scheme in the error text of the operator storage address check."
+      },
+      {
+        "prefix": "https://",
+        "onlyIn": ["apps/api/src/storage/config.ts", "apps/worker/src/config.ts"],
+        "exact": true,
+        "reason": "Bare scheme in the error text of an operator address check."
+      }
+    ]
+  },
   "cspFile": "config/security-headers.caddy",
   "cspAllowedSources": ["'self'", "'none'", "data:", "blob:", "'wasm-unsafe-eval'"],
   "_cspAllowedSources": "'wasm-unsafe-eval' is for the on-device receipt reader (D33): it compiles WebAssembly and allows no eval().",

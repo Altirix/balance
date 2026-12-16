@@ -153,7 +153,15 @@
     "maxActiveJobsPerGroup": 2,
     "_maxActiveJobsPerGroup": "Most jobs that wait or run for each group. Over it gives 429 rate_limited with Retry-After, before the image is read. Most 100.",
     "gpuSecondsPerIp": { "max": 600, "windowSeconds": 3600 },
-    "_gpuSecondsPerIp": "GPU seconds for each client IP key (IPv4 address, or IPv6 /56). Each job takes the seconds it ran when it ends. An empty bucket gives 429 rate_limited with Retry-After to new scans of that key. Queued jobs run in turn across IP keys, so one key never holds the whole queue."
+    "_gpuSecondsPerIp": "GPU seconds for each client IP key (IPv4 address, or IPv6 /56). Each job takes the seconds it ran when it ends. An empty bucket gives 429 rate_limited with Retry-After to new scans of that key. Queued jobs run in turn across IP keys, so one key never holds the whole queue. Used by the local runtime only.",
+    "maxPhotos": 12,
+    "_maxPhotos": "Most photos of one receipt in one scan job, sent as one multipart upload. The hosted provider (SCAN_PROVIDER=anthropic) takes up to 12. The local runtime always takes 1, whatever this value. From 1 to 12.",
+    "maxTotalImageBytes": 12000000,
+    "_maxTotalImageBytes": "Most bytes of all photos of one job, counted while the body streams. Each photo still obeys maxImageBytes. Over it gives 413 scan_image_too_large. Most 20000000, because Caddy refuses a scan upload over 21 MB (config/Caddyfile).",
+    "apiImagesPerIp": { "max": 60, "windowSeconds": 3600 },
+    "_apiImagesPerIp": "Photos sent to the hosted provider for each client IP key (IPv4 address, or IPv6 /56). A job takes one for each photo when it is queued. An empty bucket gives 429 rate_limited with Retry-After. Used only with SCAN_PROVIDER=anthropic, in place of gpuSecondsPerIp. The provider bills each photo: this caps the cost one client can cause.",
+    "apiImagesPerGroup": { "max": 120, "windowSeconds": 3600 },
+    "_apiImagesPerGroup": "Photos sent to the hosted provider for each group. Same rules as apiImagesPerIp."
   },
   "rateFetch": {
     "_doc": "Optional section. Settings of the worker rate job (M3 security review, S12).",

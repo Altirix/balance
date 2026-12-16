@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -15,6 +16,7 @@ import { billOfExpense } from '../../features/recurring';
 import { isOpenReceipt } from '@balance/core';
 import { Avatar, Notice } from './fields';
 import { NotFound } from './NotFound';
+import { RESTORE_LIST } from './list-model';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
 
@@ -63,16 +65,12 @@ export function ExpenseDetail() {
 
   return (
     <section aria-labelledby="screen-title">
-      <div className="screen-top">
-        <Link
-          className="button button--secondary screen-top__back"
-          to="/expenses"
-          aria-label={t.expenses.common.back}
-        >
-          {'‹'}
-        </Link>
-        <h1 id="screen-title">{data.title}</h1>
-      </div>
+      <PageHeader
+        title={data.title}
+        backTo="/expenses"
+        backState={RESTORE_LIST}
+        backLabel={t.expenses.common.back}
+      />
 
       <p className="detail-amount">
         {both(data.amount, data.base_amount)}
@@ -147,7 +145,7 @@ export function ExpenseDetail() {
       {severalPayers ? (
         <>
           <h2>{d.payers}</h2>
-          <ul className="card__rows card">
+          <ul className="card__rows card detail-shares">
             {data.payers.map((p) => (
               <li key={p.member_id} className="card__row">
                 <span className="card__who">
@@ -164,7 +162,7 @@ export function ExpenseDetail() {
       {itemInputs !== null && isOpenReceipt(data.split) ? null : (
         <>
           <h2>{d.shares}</h2>
-          <ul className="card__rows card">
+          <ul className="card__rows card detail-shares">
             {data.shares.map((s) => (
               <li key={s.member_id} className="card__row">
                 <span className="card__who">
@@ -203,7 +201,12 @@ export function ExpenseDetail() {
             </Notice>
           ) : null}
           <div className="button-row">
-            <button type="button" className="button" disabled={busy} onClick={() => void remove()}>
+            <button
+              type="button"
+              className="button button--danger"
+              disabled={busy}
+              onClick={() => void remove()}
+            >
               {d.confirmYes}
             </button>
             <button
@@ -224,7 +227,7 @@ export function ExpenseDetail() {
           </Link>
           <button
             type="button"
-            className="button button--secondary"
+            className="button button--danger"
             onClick={() => setConfirming(true)}
           >
             {d.delete}

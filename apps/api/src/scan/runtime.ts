@@ -1,5 +1,6 @@
 import {
   SCAN_MAX_OUTPUT_TOKENS,
+  SCAN_MAX_PHOTOS,
   SCAN_MAX_RESPONSE_BYTES,
   scanModelJsonSchema,
   type ScanFailureReason,
@@ -15,27 +16,51 @@ export interface ScanImage {
 }
 
 /**
- * The port to the local vision runtime (D20). One call sends one image with the fixed
- * instructions and returns the text that the model wrote. It throws `ScanRuntimeError` for a
- * failure of the runtime, and rethrows an abort of `signal` as it is.
+ * The port to the vision runtime (D20). One call sends the photos of one receipt, in order, with
+ * the fixed instructions, and returns the text that the model wrote. It throws `ScanRuntimeError`
+ * for a failure of the runtime, and rethrows an abort of `signal` as it is.
  */
 export interface ScanRuntime {
-  infer(image: ScanImage, signal: AbortSignal): Promise<string>;
+  /** Most photos that one call takes. Left out: 1. The route refuses more before the job. */
+  readonly maxPhotos?: number;
+  infer(images: readonly ScanImage[], signal: AbortSignal): Promise<string>;
 }
+
+/**
+ * A short operator detail of a failure, for the log only. A fixed word: never provider text,
+ * never a key, never an answer. The client sees only the reason.
+ */
+export type ScanFailureDetail =
+  | 'network'
+  | 'auth'
+  | 'forbidden'
+  | 'rate_limited'
+  | 'overloaded'
+  | 'server'
+  | 'request_refused'
+  | 'request_timeout'
+  | 'refusal'
+  | 'max_tokens'
+  | 'empty'
+  | 'stop_reason'
+  | 'photo_count';
 
 /** A failure of the runtime. The message is the reason code only: it never holds runtime text. */
 export class ScanRuntimeError extends Error {
   readonly reason: ScanFailureReason;
-  constructor(reason: ScanFailureReason) {
+  readonly detail: ScanFailureDetail | null;
+  constructor(reason: ScanFailureReason, detail: ScanFailureDetail | null = null) {
     super(reason);
     this.name = 'ScanRuntimeError';
     this.reason = reason;
+    this.detail = detail;
   }
 }
 
 /** Options of `createOpenAiRuntime`. */
 export interface OpenAiRuntimeOptions {
-  config: Pick<ScanRuntimeConfig, 'baseUrl' | 'model' | 'apiKey' | 'responseFormat'>;
+  config: Pick<ScanRuntimeConfig, 'baseUrl' | 'model' | 'apiKey' | 'responseFormat'> &
+    Partial<Pick<ScanRuntimeConfig, 'maxPhotos'>>;
   /** The fetch function. Tests inject one. Default: the global `fetch`. */
   fetch?: typeof fetch;
   /** Most bytes read from the response. Default: `SCAN_MAX_RESPONSE_BYTES`. */
@@ -72,7 +97,7 @@ function answerText(body: unknown): string | null {
 }
 
 /** Reads a response body up to `max` bytes, then stops and cancels. */
-async function readText(response: Response, max: number): Promise<string> {
+export async function readText(response: Response, max: number): Promise<string> {
   const announced = Number(response.headers.get('content-length') ?? '');
   if (Number.isFinite(announced) && announced > max) {
     await response.body?.cancel().catch(() => undefined);
@@ -135,16 +160,22 @@ export function createOpenAiRuntime(options: OpenAiRuntimeOptions): ScanRuntime 
   let formatUnsupported = config.responseFormat === 'none';
 
   async function call(
-    image: ScanImage,
+    images: readonly ScanImage[],
     withFormat: boolean,
     signal: AbortSignal,
   ): Promise<Response> {
-    const dataUrl = `data:${image.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
+    // One image part for each photo, in receipt order (top first).
+    const parts = images.map((image) => ({
+      type: 'image_url',
+      image_url: {
+        url: `data:${image.mime};base64,${Buffer.from(image.bytes).toString('base64')}`,
+      },
+    }));
     const body = {
       model: config.model,
       messages: [
         { role: 'system', content: SCAN_SYSTEM_PROMPT },
-        { role: 'user', content: [{ type: 'image_url', image_url: { url: dataUrl } }] },
+        { role: 'user', content: parts },
       ],
       temperature: 0,
       max_tokens: SCAN_MAX_OUTPUT_TOKENS,
@@ -170,16 +201,23 @@ export function createOpenAiRuntime(options: OpenAiRuntimeOptions): ScanRuntime 
       });
     } catch (err) {
       if (signal.aborted) throw err;
-      throw new ScanRuntimeError('runtime_unavailable');
+      throw new ScanRuntimeError('runtime_unavailable', 'network');
     }
   }
 
+  // The local runtime reads one photo unless the operator opted in to more. The route refuses
+  // more than this before the job.
+  const maxPhotos = Math.max(1, Math.min(config.maxPhotos ?? 1, SCAN_MAX_PHOTOS));
   return {
-    async infer(image, signal) {
-      let response = await call(image, !formatUnsupported, signal);
+    maxPhotos,
+    async infer(images, signal) {
+      if (images.length < 1 || images.length > maxPhotos) {
+        throw new ScanRuntimeError('internal', 'photo_count');
+      }
+      let response = await call(images, !formatUnsupported, signal);
       if (!formatUnsupported && FORMAT_REFUSED.has(response.status)) {
         if (await namesFormat(response)) formatUnsupported = true;
-        response = await call(image, false, signal);
+        response = await call(images, false, signal);
       }
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);

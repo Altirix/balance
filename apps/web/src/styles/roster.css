@@ -31,13 +31,66 @@
 .member-row__name,
 .preset-row__name {
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .member-row__status {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+/* Members list: the whole row is one button that opens the member. */
+.member-item {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.member-row--open {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.member-row__chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-text-muted);
+}
+
+/* Member detail: each section is a card with room around its fields. */
+.member-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.member-card h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.member-card .card__rows {
+  margin: 0;
+}
+
+/* The periods sit inside the card's padding, so no value touches a border. */
+.member-card .member-periods .card__row {
+  min-height: 0;
+  padding: var(--space-1) 0;
+}
+
+.member-card .button-row .button {
+  flex: 1 1 10rem;
 }
 
 .preset-row {
@@ -49,7 +102,7 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .preset-row__actions {
@@ -57,12 +110,6 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   flex: 1 1 100%;
-}
-
-.notice--warn {
-  border-width: 2px;
-  border-color: var(--color-primary);
-  font-weight: 700;
 }
 
 .preset-notes {
@@ -76,5 +123,12 @@
 .save-preset {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-3);
+}
+
+.save-preset > div:has(> .button) {
+  display: flex;
+}
+
+.save-preset .button-row .button {
+  flex: 1 1 0;
 }

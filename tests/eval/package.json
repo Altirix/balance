@@ -4,10 +4,13 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "eval": "tsx src/run.ts"
+    "eval": "tsx src/run.ts",
+    "receipt-photos": "tsx src/receipt-photos.ts",
+    "claude-receipts": "tsx src/claude-receipts.ts"
   },
   "dependencies": {
     "@balance/api": "workspace:*",
+    "@balance/core": "workspace:*",
     "@balance/schema": "workspace:*",
     "zod": "^4.6.7"
   },

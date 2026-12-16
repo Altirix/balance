@@ -19,7 +19,7 @@ export function BottomNav() {
           <li key={item.to} className="bottom-nav__item">
             <NavLink to={item.to} end={item.end} className="bottom-nav__link">
               <item.Icon className="bottom-nav__icon" />
-              {item.label}
+              <span className="bottom-nav__label">{item.label}</span>
             </NavLink>
           </li>
         ))}

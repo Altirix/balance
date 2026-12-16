@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount, formatDeduction } from '../../features/expenses/format';
 import { initialOf, memberName } from '../../features/expenses/members';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
@@ -40,7 +40,7 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
       {status !== null ? (
         <p
           role="status"
-          className={`assign-status assign-status--${status.kind === 'counted' ? 'counted' : 'open'}`}
+          className={`notice assign-status ${status.kind === 'counted' ? 'notice--success' : 'notice--warning'}`}
         >
           {status.kind === 'open'
             ? d.openNotice(status.unassigned)
@@ -49,7 +49,7 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
               : d.openProblem}
         </p>
       ) : null}
-      <ul className="card__rows card" aria-label={d.itemsHeading}>
+      <ul className="card__rows card detail-shares" aria-label={d.itemsHeading}>
         {lines.map((line) => (
           <li key={line.id} className="card__row card__row--stack">
             <span className="card__who">{line.label}</span>
@@ -57,6 +57,16 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
             <span className="field__hint card__sub">
               {line.assignees.length === 0 ? d.noOne : whoText(line)}
             </span>
+            {line.taxCode !== null || line.coupon > 0 ? (
+              <span className="field__hint card__sub" data-testid="receipt-line-tax">
+                {[
+                  line.taxCode === null ? null : d.taxCode(line.taxCode, line.rate),
+                  line.coupon > 0 ? d.coupon(formatDeduction(line.coupon, currency)) : null,
+                ]
+                  .filter((x): x is string => x !== null)
+                  .join(', ')}
+              </span>
+            ) : null}
           </li>
         ))}
         {extras.map((r) => (
@@ -74,7 +84,7 @@ export function ReceiptSummary(props: { state: ProjectionState; record: ExpenseR
       {open && view !== null ? (
         <>
           <h2>{d.totalsOpenHeading}</h2>
-          <ul className="card__rows card">
+          <ul className="card__rows card detail-shares">
             {view.members
               .filter((m) => m.total !== 0)
               .map((m) => (

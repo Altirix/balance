@@ -165,6 +165,9 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       target: api
+    # The optional hosted receipt scan (SCAN_PROVIDER=anthropic, ANTHROPIC_API_KEY, and the other
+    # SCAN_ANTHROPIC_* keys) is set in config/api.env too. It then needs outbound HTTPS to
+    # api.anthropic.com through the edge network, and no GPU, no scan overlay, no scan network.
     env_file: ../config/api.env
     environment:
       LIMITS_FILE: /etc/balance/limits.json

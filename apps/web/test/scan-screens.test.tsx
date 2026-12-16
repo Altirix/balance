@@ -188,7 +188,7 @@ describe('capture and progress', () => {
     expect(await screen.findByRole('heading', { name: s.progress.title })).toBeVisible();
     await waitFor(() => expect(screen.getByText(s.progress.running)).toBeVisible());
     expect(scan).toHaveBeenCalledWith(
-      expect.objectContaining({ groupId: world.groupId, file, limits: ENABLED }),
+      expect.objectContaining({ groupId: world.groupId, files: [file], limits: ENABLED }),
     );
     expect(screen.getByRole('progressbar', { name: s.progress.label })).toBeInTheDocument();
     finish({ kind: 'done', draft: gbpDraft(), warnings: [] });
@@ -302,7 +302,9 @@ describe('the reader on the device', () => {
     await pickPhoto(file, 'device');
     expect(await screen.findByText(r.serverOffer)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: r.tryServer }));
-    await waitFor(() => expect(scan).toHaveBeenCalledWith(expect.objectContaining({ file })));
+    await waitFor(() =>
+      expect(scan).toHaveBeenCalledWith(expect.objectContaining({ files: [file] })),
+    );
     await waitFor(() => expect(screen.getByTestId('scan-path')).toHaveTextContent(r.pathServer));
     expect(screen.queryByText(r.serverOffer)).toBeNull();
   });
@@ -355,6 +357,8 @@ describe('messages for every refusal and failure', () => {
     [{ kind: 'quota', retryAfterSeconds: null, limit: null }, /Try again tomorrow/],
     [{ kind: 'busy', retryAfterSeconds: 15 }, /Try again in about 15 seconds/],
     [{ kind: 'too_large' }, s.failure.too_large.body],
+    [{ kind: 'photos_too_large' }, s.failure.photos_too_large.body],
+    [{ kind: 'too_many_photos' }, s.failure.too_many_photos.body],
     [{ kind: 'not_image' }, s.failure.not_image.body],
     [{ kind: 'timeout' }, s.failure.timeout.body],
     [{ kind: 'runtime_unavailable' }, s.failure.runtime_unavailable.body],
@@ -441,10 +445,11 @@ describe('the review screen', () => {
       { name: 'Surf lessons', icon: '🏄' },
     );
     await openReview();
+    await userEvent.click(await screen.findByRole('button', { name: /^Category: .*, change$/ }));
     expect(await screen.findByRole('radio', { name: 'Surf lessons' })).toBeVisible();
     expect(screen.getByRole('radio', { name: 'Food' })).toBeVisible();
     await userEvent.click(screen.getByRole('radio', { name: 'Surf lessons' }));
-    expect(screen.getByRole('radio', { name: 'Surf lessons' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Category: Surf lessons, change' })).toBeVisible();
   });
 
   it('edits a line and updates the total check live', async () => {
@@ -571,6 +576,7 @@ describe('the review screen', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(r.description), 'Cafe');
     await user.selectOptions(screen.getByLabelText(r.paidBy), world.ben);
+    await user.click(screen.getByRole('button', { name: /^Category: .*, change$/ }));
     await user.click(screen.getByRole('radio', { name: /Food/ }));
     await user.click(screen.getByRole('button', { name: r.save }));
     await waitFor(() =>
@@ -656,6 +662,9 @@ describe('the review screen', () => {
     await user.click(screen.getByRole('switch', { name: en.expenses.form.payers.several }));
     const fields = await screen.findAllByLabelText(/paid/i);
     expect(fields.length).toBeGreaterThan(0);
+    await user.click(
+      screen.getByRole('checkbox', { name: en.expenses.form.payers.include('Ben') }),
+    );
     const ana = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ben'));
     await user.type(ana, '3.40');
     const own = screen.getByLabelText(en.expenses.form.payers.amountLabel('Ana'));

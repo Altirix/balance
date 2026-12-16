@@ -11,6 +11,7 @@ import {
 } from '@balance/schema';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { PageHeader } from '../../components/PageHeader';
 import { formatAmount } from '../../features/currency/format';
 import {
   defaultParticipantIds,
@@ -39,6 +40,7 @@ import { t } from '../../i18n';
 import { amountMessage, splitProblem, titleMessage } from '../expenses/messages';
 import { Avatar, MoneyField, Notice, Switch } from '../expenses/fields';
 import { SplitEditor } from '../expenses/SplitEditor';
+import { BillActions } from './BillActions';
 import { recurrenceIssueMessage } from './messages';
 
 const MIN_DATE = `${MIN_YEAR}-01-01`;
@@ -71,13 +73,14 @@ export function RecurringEditor() {
   if (record === undefined || record.deleted) {
     return (
       <section aria-labelledby="screen-title" className="stack">
-        <h1 id="screen-title">{t.recurring.form.titleEdit}</h1>
-        <p role="alert" className="notice">
+        <PageHeader
+          title={t.recurring.form.titleEdit}
+          backTo="/more/recurring"
+          backLabel={t.recurring.back}
+        />
+        <p role="alert" className="notice notice--warning">
           {t.recurring.form.notFound}
         </p>
-        <Link className="button button--secondary" to="/more/recurring">
-          {t.recurring.back}
-        </Link>
       </section>
     );
   }
@@ -257,16 +260,11 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
   return (
     <section aria-labelledby="screen-title" className="stack recurring-form">
-      <div className="screen-top">
-        <Link
-          className="button button--secondary screen-top__back"
-          to="/more/recurring"
-          aria-label={t.recurring.back}
-        >
-          {'‹'}
-        </Link>
-        <h1 id="screen-title">{bill ? f.titleEdit : f.titleNew}</h1>
-      </div>
+      <PageHeader
+        title={bill ? f.titleEdit : f.titleNew}
+        backTo="/more/recurring"
+        backLabel={t.recurring.back}
+      />
 
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <div className="amount-row">
@@ -277,6 +275,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
               label={f.amount}
               unit=""
               hint={f.amountHint}
+              hintWhen="focus"
               value={draft.amount}
               onChange={(amount) => patch({ amount })}
               error={amountError}
@@ -309,11 +308,9 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
             autoComplete="off"
             onChange={(e) => patch({ title: e.target.value })}
             aria-invalid={titleError ? true : undefined}
-            aria-describedby={`${IDS.title}-hint${titleError ? ` ${IDS.title}-error` : ''}`}
+            placeholder={f.descriptionHint}
+            aria-describedby={titleError ? `${IDS.title}-error` : undefined}
           />
-          <p id={`${IDS.title}-hint`} className="field__hint">
-            {f.descriptionHint}
-          </p>
           {titleError ? (
             <p id={`${IDS.title}-error`} className="field__error">
               {titleError}
@@ -349,6 +346,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
         <CategoryPicker
           legend={f.category}
           name="recurring-category"
+          memberId={ctx.memberId}
           state={state}
           value={draft.categoryId}
           onChange={(categoryId) => patch({ categoryId })}
@@ -540,6 +538,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
         <Switch
           label={f.proRata}
           hint={f.proRataHint}
+          hintWhen="focus"
           checked={draft.proRata}
           onChange={(proRata) => patch({ proRata })}
         />
@@ -595,6 +594,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           </button>
         </div>
       </form>
+      {bill ? <BillActions ctx={ctx} bill={bill} /> : null}
     </section>
   );
 }

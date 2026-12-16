@@ -29,6 +29,14 @@ async function seedFlat(): Promise<Seeded & { who: { groupId: string; memberId: 
 }
 
 /** Percent preset: Ana 50, Ben 30, Chloe 20. */
+/** Opens the compact preset field and picks one preset by name. */
+async function choosePreset(name: string) {
+  await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
+  await userEvent.click(
+    within(screen.getByRole('group', { name: p.picker.group })).getByRole('button', { name }),
+  );
+}
+
 async function savePercentPreset(g: Awaited<ReturnType<typeof seedFlat>>, name = 'Rent 50/30/20') {
   return createPreset(g.who, {
     name,
@@ -168,7 +176,8 @@ describe('preset screens', () => {
       payload: { name: 'Rent now' },
     });
 
-    await userEvent.click(screen.getByRole('button', { name: p.remove('Rent now') }));
+    await userEvent.click(screen.getByRole('link', { name: p.edit('Rent now') }));
+    await userEvent.click(await screen.findByRole('button', { name: p.remove('Rent now') }));
     expect(screen.getByText(p.confirmDelete('Rent now'))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: p.confirmYes }));
     expect(await screen.findByText(p.empty)).toBeVisible();
@@ -185,7 +194,7 @@ describe('preset in the expense form', () => {
     await userEvent.type(await screen.findByLabelText(e.form.amount), '48.00');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Rent');
     setDate('2025-11-20');
-    await userEvent.click(screen.getByRole('button', { name: 'Rent 50/30/20' }));
+    await choosePreset('Rent 50/30/20');
 
     const notes = screen.getByRole('status', { name: p.picker.warningsLabel });
     expect(notes).toHaveTextContent(/Chloe is not active on 20 Nov.* left out of the split/);
@@ -232,7 +241,7 @@ describe('preset in the expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '10.00');
     setDate('2025-11-20');
-    await userEvent.click(screen.getByRole('button', { name: 'Chloe only' }));
+    await choosePreset('Chloe only');
     expect(screen.getByRole('status', { name: p.picker.warningsLabel })).toHaveTextContent(
       p.picker.fallbackEqual,
     );
@@ -244,7 +253,7 @@ describe('preset in the expense form', () => {
     await savePercentPreset(g);
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(e.form.amount), '100.00');
-    await userEvent.click(screen.getByRole('button', { name: 'Rent 50/30/20' }));
+    await choosePreset('Rent 50/30/20');
     await userEvent.click(screen.getByRole('button', { name: e.form.splitEditLabel }));
     // The editor opens on the percent split of the preset.
     expect(screen.getByRole('tab', { name: e.methods.percent })).toHaveAttribute(
@@ -312,6 +321,7 @@ describe('preset in the expense form', () => {
       payload: { name: 'Flat split', split: { method: 'percent' } },
     });
     await userEvent.click(screen.getByRole('button', { name: e.split.apply }));
+    await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
     expect(screen.getByRole('button', { name: 'Flat split' })).toHaveAttribute(
       'aria-pressed',
       'false',

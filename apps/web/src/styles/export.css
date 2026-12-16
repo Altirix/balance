@@ -1,27 +1,32 @@
 /* Export, restore, and print view (F13). Tokens only. No inline styles (CSP). */
-.export__ranges {
-  display: flex;
-  flex-wrap: wrap;
+.export {
+  gap: var(--space-5);
+}
+
+.export > section.stack {
+  gap: var(--space-3);
+}
+
+.export h1,
+.export h2,
+.export p {
+  margin: 0;
+}
+
+.export h2 {
+  font-size: var(--text-lg);
+}
+
+/* Action buttons: one full-width column, equal heights. */
+.export .button-row {
+  display: grid;
   gap: var(--space-2);
 }
 
-.export__range {
-  flex: 1 1 auto;
-  min-height: var(--size-touch);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.export__range[aria-pressed='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 700;
+.export p > .button,
+.export .button-row > .button {
+  display: flex;
+  width: 100%;
 }
 
 .export__custom {
@@ -43,7 +48,7 @@
 
 .export__facts dd {
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .export__balances {
@@ -73,10 +78,13 @@
   gap: var(--space-2);
 }
 
+/* On paper the group name leads the document. On screen the page header already shows it. */
 .print__title {
+  display: none;
   margin: 0;
   font-size: var(--text-xl);
-  overflow-wrap: anywhere;
+  font-weight: 700;
+  overflow-wrap: break-word;
 }
 
 .print__sub,
@@ -108,12 +116,51 @@
   border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .print__table .print__num {
   text-align: right;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow screens: each expense is a small stacked block, a label in front of each value. */
+@media screen and (max-width: 520px) {
+  .print__table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .print__table--stack,
+  .print__table--stack tbody {
+    display: block;
+  }
+
+  .print__table--stack tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0 var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .print__table--stack td {
+    display: contents;
+  }
+
+  .print__table--stack td::before {
+    content: attr(data-label);
+    padding: var(--space-1) 0;
+    color: var(--color-text-muted);
+  }
+
+  .print__table--stack td > * {
+    min-width: 0;
+  }
 }
 
 .print__list {
@@ -131,6 +178,10 @@
   .skip-link,
   .print__toolbar {
     display: none !important;
+  }
+
+  .print__title {
+    display: block;
   }
 
   body,
