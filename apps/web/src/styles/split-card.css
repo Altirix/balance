@@ -514,7 +514,9 @@ li:not(:first-child) > .add-row {
 /* An ActionRow inside a card: the card's row height and rules, no inset. */
 .split-line > .more__row {
   flex: 1;
+  width: auto;
   min-height: 46px;
+  margin-inline: 0;
   padding-inline: 0;
   border-radius: 0;
 }

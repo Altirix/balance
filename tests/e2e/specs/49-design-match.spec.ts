@@ -218,6 +218,8 @@ async function scannedForm(page: Page): Promise<void> {
   await reopenScan(page);
   await page.getByRole('button', { name: 'Use these items' }).click();
   await page.getByLabel('Description').fill('Corner Cafe');
+  // A focused field drops the save footer out of its floating place; the board shows it floating.
+  await page.getByLabel('Description').blur();
 }
 
 /**
@@ -354,6 +356,9 @@ const REACH: Record<string, Reach> = {
     await expect(own.or(open)).toBeVisible();
     if (!(await own.isVisible())) await open.click();
     await own.fill('1.085');
+    // A focused field drops the save footer out of its floating place (room for the phone's
+    // keyboard); the board shows the footer floating.
+    await own.blur();
   },
   'add-expense-date': async (page) => {
     await newExpense(page, '38.00', 'Cocktails in Bairro Alto');
@@ -370,16 +375,22 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('tab', { name: 'Items' }).click();
     await page.getByRole('button', { name: 'Add item' }).waitFor();
   },
+  // The board's items (ScanItemsSheet: Latte, Croissant ×3, Club Sandwich), typed by hand; the
+  // Croissant sheet stays open. A typed item has no receipt picture or places, unlike the board.
   'add-expense-items-typing': async (page) => {
-    await newExpense(page, '38.00');
+    await newExpense(page, '20.70');
     await page.getByRole('tab', { name: 'Items' }).click();
     await page.getByRole('button', { name: 'Add item' }).click();
-    await typeItem(page, 'Bacalhau 2x', '12.40');
-    await typeItem(page, 'Vinho verde', '6.90');
-    for (const item of ['Bacalhau 2x', 'Vinho verde']) {
+    await typeItem(page, 'Latte', '3.50');
+    await typeItem(page, 'Club Sandwich', '8.95');
+    for (const item of ['Latte', 'Club Sandwich']) {
       await page.getByRole('button', { name: new RegExp(`^${item}, `) }).click();
     }
-    await typeItem(page, 'Sardinhas', '');
+    await typeItem(page, 'Croissant', '');
+    const sheet = page.getByRole('dialog', { name: 'Item' });
+    for (let n = 1; n < 3; n += 1) await sheet.getByRole('button', { name: 'One more' }).click();
+    await sheet.getByRole('textbox', { name: 'Total' }).fill('8.25');
+    await sheet.getByRole('textbox', { name: 'Total' }).blur();
   },
   'scan-scanned-clear': async (page) => {
     await reopenScan(page);
@@ -459,10 +470,14 @@ const REACH: Record<string, Reach> = {
   'settle-up-partial': async (page) => {
     await openSettleUp(page);
     await page.getByLabel('Amount to pay').fill('10.00');
+    // The focus ring shows only while typing; the board shows the amount typed in.
+    await page.getByLabel('Amount to pay').blur();
   },
   'settle-up-over': async (page) => {
     await openSettleUp(page);
     await page.getByLabel('Amount to pay').fill('1000.00');
+    // The focus ring shows only while typing; the board shows the amount typed in.
+    await page.getByLabel('Amount to pay').blur();
   },
   'settle-up-over-confirm': async (page) => {
     await openSettleUp(page);

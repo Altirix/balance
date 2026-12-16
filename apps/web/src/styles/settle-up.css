@@ -2,7 +2,12 @@
 
 .settle-after__people,
 .settle-after__transfers,
-.settle-photos,
+.settle-photos {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .settle-after,
 .settled-last,
 .settle-pick__card,
