@@ -330,7 +330,7 @@ The balances and the transfers update at once. A part payment leaves a smaller t
 A member can save payment details: Monzo, Revolut, PayPal, Venmo, an IBAN, or other bank details.
 
 1. On **Balances**, tap the person you pay, for example Ana, then tap your transfer to Ana. When Ana has saved payment details, the **Pay** screen opens with the amount. Otherwise Settle up opens.
-2. Tap **"Pay with"** a provider, for example **"Pay with PayPal"**. Your payment app opens with the amount filled in. For an IBAN, tap **"Copy IBAN"**.
+2. Tap **"Pay with"** a provider, for example **"Pay with PayPal"**. Your payment app opens with the amount filled in. For an IBAN, tap the IBAN to copy it.
 3. Pay in your payment app, then come back.
 4. Tap **"Mark as paid"**, then **"Yes, mark as paid"**.
 
