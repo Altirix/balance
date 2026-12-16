@@ -8,7 +8,7 @@
 [![Lighthouse accessibility](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/lighthouse-accessibility.json)](docs/guide/developer-guide.md#11-making-a-release)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
 
-Split bills with a link. No sign up, no ads, works offline.
+A web app for splitting shared costs in a group. Source-available under PolyForm Noncommercial 1.0.0, self-hosted.
 
 <p align="center">
   <img src="docs/design/app/light/mobile/balances.webp" width="190" alt="Balances: what you owe and who you pay">
@@ -17,20 +17,20 @@ Split bills with a link. No sign up, no ads, works offline.
   <img src="docs/design/app/light/mobile/settle-up.webp" width="190" alt="Settle up with the balances after the payment">
 </p>
 
-Balance is a web app for sharing costs with friends, family and flatmates. Make a group, share the link, and everyone adds what they paid. Balance shows who owes whom with the fewest payments. It installs on a phone like an app and keeps working with no signal. It is free software: run it on your own server, or use one run by someone you trust.
+Make a group, share its link, and add what each person paid. Balance works out who owes whom with the fewest payments. It installs as a phone app and works offline.
 
 ## Features
 
-- **Splits your way.** Equal, shares, exact amounts or by item, with several payers and saved presets.
-- **Receipt scan.** Photo, PDF or screenshot of a receipt, read on your phone. Tap who had what; tax, tip and fees are shared by item value.
-- **Fewest transfers.** Settle up opens on your next payment. Part payments, any member to any member, and pay links for PayPal, Monzo, Revolut and Venmo.
-- **Many currencies.** Enter costs in any currency at the day's rate or your own.
-- **Recurring bills.** Rent and subscriptions post themselves every week, month or year.
-- **Summary, categories and budgets.** Where the money goes by day, category and member, with monthly budgets.
-- **Activity and undo.** See every change and undo any of them. Offline edits that clash are kept side by side.
-- **Offline first.** Add expenses with no signal; they sync when it returns.
-- **Private.** No account, email, ads or trackers. An optional passkey locks your payment details.
-- **Your data.** Export CSV, PDF or JSON, and import from Splitwise or Settle Up.
+- Split equally, by shares, by exact amounts or by item, with several payers and saved presets.
+- Scan a receipt (photo, PDF or screenshot) on the phone and assign items to people. Tax, tip and fees are split by item value.
+- Settle up with the fewest transfers, part payments, and pay links for PayPal, Monzo, Revolut and Venmo.
+- Expenses in any currency, at the day's rate or a rate you set.
+- Recurring bills: weekly, monthly or yearly.
+- Summary by day, category and member, with monthly budgets.
+- Activity log with undo. Conflicting offline edits are kept side by side.
+- Offline: changes sync when the connection returns.
+- No account, email, ads or trackers. An optional passkey locks your payment details.
+- Export to CSV, PDF or JSON. Import from Splitwise or Settle Up.
 
 <p align="center">
   <img src="docs/design/app/light/mobile/expenses.webp" width="190" alt="The expense list with search">
