@@ -5,7 +5,8 @@ import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { CategoryRow } from '../../components/CategoryRow';
 import { Card, Rows } from '../../components/Card';
-import { classes, fieldAsk } from '../../components/field-ask';
+import { categoryVisual } from '../../features/categories/visual';
+import { FieldProblems, FieldRow, problemsOf } from '../../components/FieldRow';
 import { FIELD_IDS } from './expense-form-model';
 import '../../styles/details-card.css';
 
@@ -40,41 +41,40 @@ interface DetailsCardProps {
 export function DetailsCard(props: DetailsCardProps) {
   const { errors, date, onDate } = props;
   return (
-    <Card id="details-card-title" title={t.expenses.form.details}>
-      <Rows>
-        <TextRow
-          id={FIELD_IDS.title}
-          label={t.common.description}
-          value={props.title}
-          maxLength={MAX_TITLE_LENGTH}
-          placeholder={props.titleHint ?? t.expenses.form.descriptionHint}
-          ask={t.common.ask.description}
-          error={errors.title}
-          onChange={props.onTitle}
-        />
-        {date === undefined || onDate === undefined ? null : (
-          <DateRow
-            id={FIELD_IDS.date}
-            label={t.common.date}
-            date={date}
-            error={errors.date ?? null}
-            today={props.today}
-            state={props.state}
-            onDate={onDate}
+    <>
+      <Card id="details-card-title" title={t.expenses.form.details}>
+        <Rows>
+          <TextRow
+            id={FIELD_IDS.title}
+            label={t.common.description}
+            value={props.title}
+            maxLength={MAX_TITLE_LENGTH}
+            placeholder={props.titleHint ?? t.expenses.form.descriptionHint}
+            ask={t.common.ask.description}
+            error={errors.title}
+            onChange={props.onTitle}
           />
-        )}
-        <CategoryRow
-          id="expense-category"
-          legend={t.common.category}
-          categoryId={props.categoryId}
-          state={props.state}
-          recent={props.recent}
-          suggested={props.suggested}
-          onCategory={props.onCategory}
-          onCreate={props.onCreate}
-        />
-      </Rows>
-    </Card>
+          {date === undefined || onDate === undefined ? null : (
+            <DateRow
+              id={FIELD_IDS.date}
+              label={t.common.date}
+              date={date}
+              error={errors.date ?? null}
+              today={props.today}
+              state={props.state}
+              onDate={onDate}
+            />
+          )}
+          <CategoryRow {...props} />
+        </Rows>
+      </Card>
+      <FieldProblems
+        problems={problemsOf([
+          { id: FIELD_IDS.title, value: props.title, error: errors.title },
+          { id: FIELD_IDS.date, error: errors.date },
+        ])}
+      />
+    </>
   );
 }
 
@@ -93,49 +93,25 @@ interface TextRowProps {
   onBlur?: () => void;
 }
 
-/** A Details row typed in place (Description, a preset's Name), and its error line. */
+/**
+ * A Details row typed in place (Description, a preset's Name): the shared FieldRow. Its card lists
+ * a typed value's error under it (`problemsOf`, FieldProblems); an empty one asks in place.
+ */
 export function TextRow(props: TextRowProps) {
-  const { id, error } = props;
-  const ask = fieldAsk(props.value, error, props.ask);
   return (
-    <>
-      <li className="split-line details-card__row">
-        <label className="split-line__name" htmlFor={id}>
-          {props.label}
-        </label>
-        <input
-          id={id}
-          className={classes('details-card__input', ask.input)}
-          value={props.value}
-          maxLength={props.maxLength}
-          autoComplete="off"
-          placeholder={ask.placeholder ?? props.placeholder}
-          inputMode={props.inputMode}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          onChange={(e) => props.onChange(e.target.value)}
-          onBlur={props.onBlur}
-        />
-      </li>
-      <RowError id={id} error={error} className={ask.error} />
-    </>
-  );
-}
-
-function RowError({
-  id,
-  error,
-  className = 'field__error',
-}: {
-  id: string;
-  error: string | null;
-  className?: string;
-}) {
-  if (!error) return null;
-  return (
-    <li id={`${id}-error`} className={classes(className, 'details-card__error')}>
-      {error}
-    </li>
+    <FieldRow
+      id={props.id}
+      label={props.label}
+      value={props.value}
+      maxLength={props.maxLength}
+      autoComplete="off"
+      placeholder={props.placeholder}
+      inputMode={props.inputMode}
+      error={props.error}
+      ask={props.ask}
+      onChange={(e) => props.onChange(e.target.value)}
+      onBlur={props.onBlur}
+    />
   );
 }
 
@@ -157,47 +133,44 @@ interface DateRowProps {
   none?: { label: string; onUse: () => void };
 }
 
-/** A date row: the day and ▾, opening the date sheet titled like the row. */
+/** A date row: the day and ▾, opening the date sheet titled like the row. Its card lists its error. */
 export function DateRow(props: DateRowProps) {
   const { id, date, error, today } = props;
   const [open, setOpen] = useState(false);
   return (
-    <>
-      <li className="split-line details-card__row">
-        <span className="split-line__who">
-          <label className="split-line__name" htmlFor={id}>
-            {props.label}
-          </label>
-          {props.sub === undefined ? null : <span className="split-line__sub">{props.sub}</span>}
-        </span>
-        <button
-          id={id}
-          type="button"
-          className="details-card__value details-card__date"
-          aria-haspopup="dialog"
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          onClick={() => setOpen(true)}
-        >
-          {date === '' ? (props.emptyText ?? '') : formatShortDate(date, today)}
-          <span aria-hidden="true"> ▾</span>
-        </button>
-        {open ? (
-          <Suspense fallback={null}>
-            <FormDateSheet
-              value={date}
-              today={today}
-              state={props.state}
-              title={props.label}
-              later={props.later}
-              none={props.none}
-              onUse={props.onDate}
-              onClose={() => setOpen(false)}
-            />
-          </Suspense>
-        ) : null}
-      </li>
-      <RowError id={id} error={error} />
-    </>
+    <li className="split-line details-card__row">
+      <span className="split-line__who">
+        <label className="split-line__name" htmlFor={id}>
+          {props.label}
+        </label>
+        {props.sub === undefined ? null : <span className="split-line__sub">{props.sub}</span>}
+      </span>
+      <button
+        id={id}
+        type="button"
+        className="details-card__value details-card__date"
+        aria-haspopup="dialog"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onClick={() => setOpen(true)}
+      >
+        {date === '' ? (props.emptyText ?? '') : formatShortDate(date, today)}
+        <span aria-hidden="true"> ▾</span>
+      </button>
+      {open ? (
+        <Suspense fallback={null}>
+          <FormDateSheet
+            value={date}
+            today={today}
+            state={props.state}
+            title={props.label}
+            later={props.later}
+            none={props.none}
+            onUse={props.onDate}
+            onClose={() => setOpen(false)}
+          />
+        </Suspense>
+      ) : null}
+    </li>
   );
 }

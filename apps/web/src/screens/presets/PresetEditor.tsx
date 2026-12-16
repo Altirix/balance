@@ -35,6 +35,7 @@ import { dateInZone } from '../../group/events';
 import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
+import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../expenses/DetailsCard';
 import { FIELD_IDS } from '../expenses/expense-form-model';
 import { splitProblem } from '../expenses/messages';
@@ -194,6 +195,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
             />
           </Rows>
         </Card>
+        <FieldProblems problems={problemsOf([{ id: NAME_ID, value: name, error: nameError }])} />
 
         <SplitPanel
           split={split}

@@ -108,7 +108,8 @@
   height: 18px;
 }
 
-.details-card__error {
+/* A notice inside a card, under the row it is about (a member's rename). */
+.details-card__notice {
   padding-bottom: var(--space-2);
   list-style: none;
 }

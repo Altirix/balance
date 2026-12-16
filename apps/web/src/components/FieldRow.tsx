@@ -11,14 +11,17 @@ interface FieldRowProps extends InputHTMLAttributes<HTMLInputElement> {
    * card, which this input points to.
    */
   error?: string | null;
+  /** The short ask an empty field shows in place of `error` ("Enter a description"). */
+  ask?: string;
 }
 
 /**
  * A card row typed in place (Details card): the label on the left, the input on the right and an
  * optional unit after it.
  */
-export function FieldRow({ id, label, unit, error, ...input }: FieldRowProps) {
+export function FieldRow({ id, label, unit, error, ask, ...input }: FieldRowProps) {
   const empty = !input.value;
+  const asking = Boolean(error) && empty;
   return (
     <li className={`split-line details-card__row${error ? ' details-card__row--error' : ''}`}>
       <label className="split-line__name" htmlFor={id}>
@@ -29,21 +32,45 @@ export function FieldRow({ id, label, unit, error, ...input }: FieldRowProps) {
           id={id}
           className="details-card__input"
           aria-invalid={error ? true : undefined}
-          aria-describedby={error && !empty ? `${id}-error` : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           {...input}
-          placeholder={error && empty ? error : input.placeholder}
+          placeholder={asking ? (ask ?? error ?? undefined) : input.placeholder}
         />
         {unit && <span className="details-card__unit">{unit}</span>}
       </span>
+      {asking ? (
+        // The ask is short; screen readers still hear the whole error.
+        <span id={`${id}-error`} className="sr-only">
+          {error}
+        </span>
+      ) : null}
     </li>
   );
 }
 
-interface FieldProblem {
+export interface FieldProblem {
   /** The FieldRow's id: the message gets `<id>-error`, which the input points to. */
   id: string;
-  label: string;
+  /** Left out when the message already names its field ("Description: use 80 characters…"). */
+  label?: string;
   error: string;
+}
+
+/**
+ * The problems a card lists under it: rows with an error, less typed rows left empty, which ask in
+ * place. A row with no `value` (a date button) always lists its error.
+ */
+export function problemsOf(
+  rows: readonly {
+    id: string;
+    label?: string;
+    value?: string;
+    error: string | null | undefined;
+  }[],
+): FieldProblem[] {
+  return rows.flatMap(({ id, label, value, error }) =>
+    error && value !== '' ? [{ id, label, error }] : [],
+  );
 }
 
 /**
@@ -56,7 +83,7 @@ export function FieldProblems({ problems }: { problems: readonly FieldProblem[] 
     <p role="alert" className="details-card__problems">
       {problems.map((p) => (
         <span key={p.id} id={`${p.id}-error`}>
-          {p.label}: {p.error}
+          {p.label === undefined ? p.error : `${p.label}: ${p.error}`}
         </span>
       ))}
     </p>

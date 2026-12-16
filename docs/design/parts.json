@@ -331,7 +331,7 @@
           "file": "apps/web/src/components/Field.tsx"
         }
       ],
-      "css": ["details-card", "field", "input", "fieldset", "field-ask"],
+      "css": ["details-card", "field", "input", "fieldset"],
       "measure": [
         {
           "label": "Row",

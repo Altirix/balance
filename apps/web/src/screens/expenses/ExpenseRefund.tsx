@@ -1,3 +1,4 @@
+import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Card, Row, Rows } from '../../components/Card';
 import { useNavigate, useParams } from '../../app/router';
@@ -188,6 +189,12 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
             />
           </Rows>
         </Card>
+        <FieldProblems
+          problems={problemsOf([
+            { id: FIELD_IDS.date, error: attempted ? dateError : null },
+            { id: FIELD_IDS.note, value: note, error: noteError },
+          ])}
+        />
 
         {receivers === null ? (
           <DefaultReceivers

@@ -29,7 +29,7 @@ import type { lazyCopy } from './en.lazy';
 const eager = {
   /** Words and sentences that several screens show the same way. */
   common: {
-    /** What an empty required field asks in place of its placeholder (components/field-ask.ts). */
+    /** What an empty required field asks in place of its placeholder (FieldRow and Field `ask`). */
     ask: {
       description: 'Enter a description',
       groupName: 'Enter a group name',

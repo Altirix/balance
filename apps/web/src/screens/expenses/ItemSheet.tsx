@@ -17,6 +17,7 @@ import {
 } from '../../features/expenses/item-numbers';
 import type { ItemLineDraft } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
+import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from './DetailsCard';
 import '../../styles/item-sheet.css';
 
@@ -202,6 +203,16 @@ function ItemBody(props: ItemSheetProps) {
           {props.combine}
         </Rows>
       </Card>
+      <FieldProblems
+        problems={problemsOf(
+          (['each', 'total', 'discount'] as const).map((field) => ({
+            id: `${uid}-${field}`,
+            label: { each: s.eachLabel, total: s.total, discount: s.discount }[field],
+            value: typing[field] ?? shown[field],
+            error: errorOf(field),
+          })),
+        )}
+      />
       {props.who}
       <button type="button" className="card-button card-button--danger" onClick={props.onDelete}>
         <TrashIcon className="icon" />

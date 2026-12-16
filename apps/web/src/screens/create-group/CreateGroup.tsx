@@ -1,3 +1,4 @@
+import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { AddRow, Card, Rows, SelectRow } from '../../components/Card';
 import { CloseIcon } from '../../components/icons';
@@ -251,6 +252,13 @@ export function CreateGroup() {
           </Rows>
         </Card>
 
+        <FieldProblems
+          problems={problemsOf([
+            { id: 'group-name', value: name, error: errors.name },
+            { id: 'your-name', value: yourName, error: errors.yourName },
+          ])}
+        />
+
         <Card
           id="members-title"
           title={t.common.members}
@@ -289,9 +297,6 @@ export function CreateGroup() {
                 </button>
               </li>
             ))}
-            {errors.otherMembers ? (
-              <li className="field__error details-card__error">{errors.otherMembers}</li>
-            ) : null}
             {others.length < MAX_OTHER_MEMBERS ? (
               <li className="split-line">
                 <AddRow label={t.common.addAMember} onClick={addOther} />
@@ -299,6 +304,9 @@ export function CreateGroup() {
             ) : null}
           </Rows>
         </Card>
+        <FieldProblems
+          problems={problemsOf([{ id: 'other-members', error: errors.otherMembers }])}
+        />
         <p className="field__hint">{s.otherMembersHint}</p>
 
         <Notice tone="error" role="alert">

@@ -477,14 +477,15 @@ function FieldsPart() {
           </Rows>
         </Card>
       </State>
-      <State name="Errors: empty (the ask in red), typed (red value, what is wrong under the card)">
+      <State name="Errors: empty (the short ask in red; the full error for screen readers), typed (red value, what is wrong under the card)">
         <Card id="parts-fields-error" title="Details">
           <Rows>
             <FieldRow
               id="parts-ask"
               label="Your name"
               value=""
-              error="Enter a name"
+              error="Enter a name. Use 1 to 40 characters."
+              ask="Enter a name"
               onChange={noop}
             />
             <FieldRow
@@ -533,7 +534,8 @@ function AmountsPart() {
               inputMode="decimal"
               value=""
               unit="GBP"
-              error="Enter an amount"
+              error="Enter an amount, for example 12.50"
+              ask="Enter an amount"
               onChange={noop}
             />
             <FieldRow
