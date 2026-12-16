@@ -52,7 +52,6 @@ export function lookalikeCode(read: string, codes: readonly string[]): string | 
   return fits.length === 1 ? (fits[0] as string) : null;
 }
 
-/** Options of the checks. */
 export interface LayoutCheckOptions {
   /** Currency of the receipt: sets the decimal places of the amounts in the messages. */
   readonly currency: string;
@@ -314,7 +313,6 @@ function partOf(part: Part, line: LayoutLine, amount: number): number {
   }
 }
 
-/** What a choice changes in each printed sum. */
 function choiceDelta(
   lines: readonly LayoutLine[],
   choice: Choice,
@@ -632,7 +630,6 @@ function inferLineCodes(
   return out;
 }
 
-/** The warning of a failed check. */
 function checkWarning(
   c: LayoutCheck,
   mode: boolean | null,
@@ -701,7 +698,6 @@ function finalChecks(
   return { mode, checks: okCount(onTop) >= okCount(inside) ? onTop : inside };
 }
 
-/** Warnings of the totals and the checks that failed. */
 function checkWarnings(
   lines: readonly LayoutLine[],
   totals: LayoutTotals,

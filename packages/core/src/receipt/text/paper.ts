@@ -191,7 +191,6 @@ export function findPaperEdges(
   return { left, right, y0: Math.floor(y0), y1: Math.ceil(y1) };
 }
 
-/** A coarse map of square cells over a picture. */
 interface CellGrid {
   readonly cols: number;
   readonly rows: number;

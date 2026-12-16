@@ -24,9 +24,7 @@ const EXTEND = 0.05;
 const EDGE_ROWS = 5;
 /** Lines this close to the top or bottom of a photo lie at its edge, where print is least sharp. */
 export const EDGE_LINES = 2;
-/** Fewest matched lines of a placement. */
 const MIN_MATCHED = 2;
-/** Lowest score of a placement. */
 const MIN_SCORE = 6;
 /** Placements traced back at most, best first, when looking for alternatives. */
 const MAX_TRACES = 40;

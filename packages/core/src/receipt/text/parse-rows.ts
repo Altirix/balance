@@ -41,7 +41,6 @@ export interface Extra {
   readonly label: string;
 }
 
-/** What the row walk found. */
 export interface RowWalk {
   readonly items: WorkItem[];
   readonly extras: Extra[];
@@ -88,7 +87,6 @@ function startsLower(text: string): boolean {
   return first !== undefined && first >= 'a' && first <= 'z';
 }
 
-/** The names of name rows, joined with spaces. */
 function joinNames(rowIndexes: readonly number[], facts: readonly RowFacts[]): string {
   const parts: string[] = [];
   for (const r of rowIndexes) {

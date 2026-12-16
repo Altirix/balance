@@ -51,11 +51,9 @@ export interface ReceiptAssignView {
   readonly memberTaxes: readonly ItemMemberTax[];
   /** Net, tax, and total of the part no member carries yet. */
   readonly unassignedTax: ItemTaxTotals;
-  /** Net, tax, and total of the receipt. */
   readonly receiptTax: ItemTaxTotals;
   /** One row for each tax group, as the VAT summary of the receipt. */
   readonly taxGroups: readonly ItemTaxGroupSummary[];
-  /** The tax that no group holds. */
   readonly untypedTax: number;
 }
 

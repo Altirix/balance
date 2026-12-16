@@ -21,7 +21,6 @@ import { amountReadings, key, LINE_MATCH_MIN, lineSimilarity, nameRatio } from '
 /** A line of one reading in a group of readings of the same printed line. */
 interface Member {
   readonly line: LayoutLine;
-  /** Index of the reading. */
   readonly reading: number;
 }
 

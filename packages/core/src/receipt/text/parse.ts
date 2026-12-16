@@ -131,13 +131,11 @@ function sumExtras(walk: RowWalk, warnings: ReceiptTextWarning[]): Sums {
   return sums;
 }
 
-/** Draft items and the work item of each. */
 interface DraftItems {
   readonly draftItems: ScanDraftItem[];
   readonly itemSources: WorkItem[];
 }
 
-/** A negative item line as a discount row. */
 function itemAsDiscount(item: WorkItem): Extra {
   return {
     label: item.name,
@@ -304,7 +302,6 @@ function checkExtra(
   }
 }
 
-/** The lines to check and the confidence summary. */
 function confidenceOf(
   source: SourceText,
   sources: DraftItems,

@@ -106,7 +106,6 @@ export interface ReceiptLayoutPage {
   readonly totalsEnd?: number | null;
 }
 
-/** Codes of the merge and check warnings. */
 type ReceiptLayoutWarningCode =
   /** Two neighbouring photos share no run of lines: something may be missing between them. */
   | 'pages_not_overlapping'
@@ -167,7 +166,6 @@ export interface ReceiptLayoutWarning {
   readonly message: string;
   /** Pages (0-based photo indexes in the input order) the warning is about. */
   readonly pages?: readonly number[];
-  /** Line index in the merged list. */
   readonly line?: number;
   readonly taxCode?: string;
   /** The printed value. */
@@ -178,7 +176,6 @@ export interface ReceiptLayoutWarning {
   readonly difference?: number;
 }
 
-/** One check of the lines against the printed numbers. */
 export interface LayoutCheck {
   readonly name:
     'items_sold' | 'total' | 'totals' | 'payment' | 'tax_group' | 'coupon_count' | 'savings';
@@ -188,7 +185,6 @@ export interface LayoutCheck {
   readonly ok: boolean;
 }
 
-/** Result of the checks. */
 export interface LayoutCheckResult {
   /** The lines after the repairs (doubtful lines that were dropped are gone). */
   readonly lines: readonly LayoutLine[];

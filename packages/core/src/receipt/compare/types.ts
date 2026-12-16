@@ -43,7 +43,6 @@ export interface CompareRow {
   readonly fields: readonly CompareField[];
 }
 
-/** What one draft says about itself. */
 export interface DraftChecks {
   readonly lineCount: number;
   /** Sum of the lines after their coupons, minor units. */

@@ -94,7 +94,6 @@ function legacy(
   return { image, paper, scale, straightened: false };
 }
 
-/** The bounding box of the paper between its edges. */
 function edgeBox(edges: PaperEdges, width: number): PixelBox {
   const xs = [
     edges.left.a + edges.left.b * edges.y0,

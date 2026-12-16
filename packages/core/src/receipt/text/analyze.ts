@@ -26,7 +26,6 @@ import {
  * the rows is used later, in parse.ts.
  */
 
-/** The meaning of one row. */
 type RowShape =
   | { readonly t: 'blank' }
   /** No letters and no amount: a rule line such as `-----`. */
@@ -79,18 +78,38 @@ export interface RowFacts {
   /** Amounts of the words that read as an amount on their own, in order. */
   readonly amounts: readonly number[];
   readonly percent: boolean;
-  /** Folded words of the label. */
   readonly folded: readonly string[];
 }
 
-/** A keyword phrase in folded words. */
-interface CompiledPhrase {
-  readonly kind: RowKeyword;
+/** A folded phrase, matched anywhere in the row or (with a leading `^`) at the first word. */
+export interface Phrase {
   readonly words: readonly string[];
   readonly anchored: boolean;
 }
 
-/** The locale table, prepared once. */
+interface CompiledPhrase extends Phrase {
+  readonly kind: RowKeyword;
+}
+
+export function compilePhrases(list: readonly string[]): Phrase[] {
+  const out: Phrase[] = [];
+  for (const text of list) {
+    const anchored = text.startsWith('^');
+    const words = foldWords(anchored ? text.slice(1) : text);
+    if (words.length > 0) out.push({ words, anchored });
+  }
+  return out;
+}
+
+/** True when the phrase starts at a word up to `lastStart` (one wrong letter in a long word). */
+export function phraseIn(folded: readonly string[], phrase: Phrase, lastStart: number): boolean {
+  const last = phrase.anchored ? 0 : lastStart;
+  for (let at = 0; at <= last && at + phrase.words.length <= folded.length; at += 1) {
+    if (phrase.words.every((word, k) => wordMatches(word, folded[at + k] ?? ''))) return true;
+  }
+  return false;
+}
+
 export interface PreparedLocale {
   readonly table: ReceiptTextLocaleTable;
   readonly phrases: readonly CompiledPhrase[];
@@ -110,14 +129,9 @@ const PREPARED = new WeakMap<ReceiptTextLocaleTable, PreparedLocale>();
 export function prepareLocale(table: ReceiptTextLocaleTable): PreparedLocale {
   const cached = PREPARED.get(table);
   if (cached !== undefined) return cached;
-  const phrases: CompiledPhrase[] = [];
-  for (const rule of table.rules) {
-    for (const phrase of rule.phrases) {
-      const anchored = phrase.startsWith('^');
-      const words = foldWords(anchored ? phrase.slice(1) : phrase);
-      if (words.length > 0) phrases.push({ kind: rule.kind, words, anchored });
-    }
-  }
+  const phrases: CompiledPhrase[] = table.rules.flatMap((rule) =>
+    compilePhrases(rule.phrases).map((phrase) => ({ ...phrase, kind: rule.kind })),
+  );
   const prepared: PreparedLocale = {
     table,
     phrases,
@@ -150,20 +164,8 @@ export function wordMatches(keyword: string, word: string): boolean {
 
 /** R5: the first keyword rule with a phrase in the label, or null. */
 export function matchKeyword(folded: readonly string[], locale: PreparedLocale): RowKeyword | null {
-  for (const phrase of locale.phrases) {
-    const last = phrase.anchored ? 0 : KEYWORD_START_WORDS - 1;
-    for (let p = 0; p <= last && p + phrase.words.length <= folded.length; p += 1) {
-      let all = true;
-      for (let k = 0; k < phrase.words.length; k += 1) {
-        if (!wordMatches(phrase.words[k] ?? '', folded[p + k] ?? '')) {
-          all = false;
-          break;
-        }
-      }
-      if (all) return phrase.kind;
-    }
-  }
-  return null;
+  const phrase = locale.phrases.find((p) => phraseIn(folded, p, KEYWORD_START_WORDS - 1));
+  return phrase === undefined ? null : phrase.kind;
 }
 
 function countIn(words: readonly string[], set: ReadonlySet<string>): number {

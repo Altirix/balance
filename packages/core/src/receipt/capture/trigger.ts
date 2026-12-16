@@ -19,7 +19,6 @@
 
 import type { CaptureConfig } from './config';
 
-/** One look as the trigger sees it. */
 export interface TriggerLook {
   readonly time: number;
   /** True when paper is in view. */
@@ -206,7 +205,6 @@ function lookQuality(
   };
 }
 
-/** The sharpest recent look with paper. */
 function sharpest(
   samples: readonly TriggerSample[],
   now: number,

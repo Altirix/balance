@@ -345,13 +345,11 @@ function combine(readings: readonly LayoutLine[], doubtful: boolean): LayoutLine
   return { ...voted, name, doubtful, place };
 }
 
-/** One placed photo of a candidate merge. */
 interface MergeStep {
   readonly page: number;
   /** Placements the photo had to choose from (0: it shares nothing, joined in capture order). */
   readonly options: number;
   readonly matched: number;
-  /** New lines it added. */
   readonly added: number;
 }
 
@@ -871,7 +869,6 @@ function seamsOf(
   return { pairs: seamPairs, info };
 }
 
-/** Warnings about how the chosen merge joined the photos. */
 function seamWarnings(
   chosen: MergeState,
   lineOrder: readonly number[],

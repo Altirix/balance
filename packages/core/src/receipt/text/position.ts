@@ -87,7 +87,6 @@ export function betterPlace(a: LinePlace | null, b: LinePlace | null): LinePlace
   return edgeDistance(b.box) > edgeDistance(a.box) ? b : a;
 }
 
-/** One OCR line as the position helpers see it. */
 export interface PlacedOcrLine {
   readonly page: number;
   readonly box: OcrBox | null;
@@ -125,7 +124,6 @@ export function toStoredBox(box: NormBox): ReceiptBox | null {
   return out.x1 > out.x0 && out.y1 > out.y0 ? out : null;
 }
 
-/** A stored box as a normalised box. */
 export function fromStoredBox(box: ReceiptBox): NormBox {
   return {
     x0: box.x0 / RECEIPT_BOX_SCALE,

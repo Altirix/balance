@@ -5,7 +5,6 @@
  * the stream. No picture and nothing from the receipt is in it, and nothing is sent anywhere.
  */
 
-/** The range of one number over a session. */
 export interface StatRange {
   readonly min: number;
   readonly max: number;

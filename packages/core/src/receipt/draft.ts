@@ -74,7 +74,6 @@ export interface ReceiptScanInput {
   readonly total_minor?: number | null;
   /** The printed tax summary, one row for each code. */
   readonly tax_groups?: readonly ReceiptScanTaxGroup[] | null;
-  /** Printed number of items. */
   readonly item_count?: number | null;
   /** Printed savings, positive. */
   readonly savings_minor?: number | null;
@@ -89,7 +88,6 @@ export interface ReceiptTaxGroup {
   readonly amount: number;
 }
 
-/** One line of a receipt draft. */
 export interface ReceiptLine {
   readonly item_id: ItemId;
   /** Line name after white space clean up. May be empty: the expense then uses `unnamedItem`. */
@@ -261,7 +259,6 @@ export function receiptDraftFromScan(
   };
 }
 
-/** The amount of a line after its coupon. */
 function lineNet(l: DraftLine): number {
   return l.line_minor - (l.coupon_minor ?? 0);
 }

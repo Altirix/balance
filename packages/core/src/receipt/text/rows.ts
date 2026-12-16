@@ -14,7 +14,6 @@ import type { OcrBox, OcrPage } from './types';
  * row, in text order.
  */
 
-/** One input line after clean up. */
 export interface SourceLine {
   readonly index: number;
   readonly text: string;
@@ -93,7 +92,6 @@ function readText(input: string): SourceText {
   return { lines: out, truncated };
 }
 
-/** OCR lines of any shape, within the caps. */
 function readOcrLines(lines: readonly unknown[]): SourceText {
   const out: SourceLine[] = [];
   let truncated = lines.length > SCAN_TEXT_MAX_LINES;

@@ -48,7 +48,6 @@ export type GuidanceCode =
   /** The most photos are taken: tap Done. */
   | 'full';
 
-/** Where the capture is. */
 export interface CaptureState {
   /** Photos taken so far. */
   readonly taken: number;
@@ -80,7 +79,6 @@ export interface CaptureOptions {
   readonly mode?: 'pan' | 'retake';
 }
 
-/** The result of one step. */
 export interface CaptureStep {
   readonly state: CaptureState;
   readonly guidance: GuidanceCode;
