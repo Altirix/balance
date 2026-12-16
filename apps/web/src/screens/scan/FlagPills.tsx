@@ -1,6 +1,7 @@
 import { formatAmount } from '../../features/expenses/format';
 import { parseAmountText } from '../../features/expenses/money-input';
-import { Card, Rows } from '../../components/Card';
+import { Card, Row, Rows } from '../../components/Card';
+import type { CopyFacts } from '../../features/scan/duplicates';
 import type { GhostLine, LineFlag, ReadValue, Reader } from '../../features/scan/flags';
 import { t } from '../../i18n';
 import '../../styles/scan-flags.css';
@@ -142,4 +143,56 @@ function readsOfFlags(flags: readonly LineFlag[]): Record<Reader, ReadValue | nu
     }
   }
   return null;
+}
+
+/**
+ * A line flagged "Read twice?" (a stretch of the receipt listed twice): what the list holds now,
+ * without the copy, and on the receipt, then "Remove the copy" or "Keep both".
+ */
+export function TwiceCard(props: {
+  facts: CopyFacts | null;
+  currency: string;
+  onRemove: () => void;
+  onKeep: () => void;
+}) {
+  const s = t.scan.scanned.twice;
+  const { facts, currency } = props;
+  const figures = (items: number, total: number) => s.figures(items, formatAmount(total, currency));
+  return (
+    <Card id="item-twice" title={s.title}>
+      <Rows>
+        {facts === null ? null : (
+          <>
+            <Row label={s.now}>
+              <span className="twice-row__value">
+                {figures(facts.itemsBefore, facts.totalBefore)}
+              </span>
+            </Row>
+            <Row label={s.without}>
+              <span className="twice-row__value">
+                {figures(facts.itemsAfter, facts.totalAfter)}
+              </span>
+            </Row>
+            {facts.printedTotal === null ? null : (
+              <Row label={s.printed}>
+                <span className="twice-row__value">
+                  {facts.printedItems === null
+                    ? formatAmount(facts.printedTotal, currency)
+                    : figures(facts.printedItems, facts.printedTotal)}
+                </span>
+              </Row>
+            )}
+          </>
+        )}
+        <li className="twice-row__actions">
+          <button type="button" className="flag-action" onClick={props.onRemove}>
+            {s.remove}
+          </button>
+          <button type="button" className="flag-action" onClick={props.onKeep}>
+            {s.keep}
+          </button>
+        </li>
+      </Rows>
+    </Card>
+  );
 }

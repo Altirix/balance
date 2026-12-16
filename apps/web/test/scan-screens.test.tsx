@@ -495,7 +495,8 @@ describe('messages for every refusal and failure', () => {
 });
 
 describe('the Scanned receipt screen', () => {
-  const totalCard = () => screen.queryByRole('region', { name: r.total });
+  const totalCard = () => document.querySelector<HTMLElement>('.total-check');
+  const tc = sc.totalCheck;
 
   it('shows the items, the charges, and the sums against the printed total', async () => {
     await openReview();
@@ -529,7 +530,7 @@ describe('the Scanned receipt screen', () => {
     await user.type(sheet.getByRole('textbox', { name: en.sheets.item.name }), 'Green tea');
     await closeItem(user);
     expect(itemRowNames()[0]).toBe('Green tea ×2 6.00');
-    expect(totalCard()).toHaveTextContent(r.mismatchLower('£ 1.00'));
+    expect(totalCard()).toHaveTextContent(tc.more('£ 1.00'));
   });
 
   it('adds an item, and deletes one', async () => {
@@ -540,7 +541,7 @@ describe('the Scanned receipt screen', () => {
     await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.total }), '1.00');
     await closeItem(user);
     expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00', 'Water 1.00']);
-    expect(totalCard()).toHaveTextContent(r.mismatchLower('£ 1.00'));
+    expect(totalCard()).toHaveTextContent(tc.more('£ 1.00'));
     await openItem('Water', user);
     await user.click(itemSheet().getByRole('button', { name: en.sheets.item.delete }));
     expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
@@ -557,15 +558,15 @@ describe('the Scanned receipt screen', () => {
 
   it('"Add an adjustment line" fixes a mismatch with one new line', async () => {
     await openReview(gbpDraft({ total_minor: 1000 }));
-    expect(totalCard()).toHaveTextContent(r.mismatchHigher('£ 1.60'));
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${r.fixAdjustment}`) }));
+    expect(totalCard()).toHaveTextContent(tc.less('£ 1.60'));
+    await userEvent.click(screen.getByRole('button', { name: /^Add an adjustment line/ }));
     expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00', `${r.adjustmentName} 1.60`]);
     expect(totalCard()).toBeNull();
   });
 
   it('"Use the sum of the lines" sets the printed total to the sum', async () => {
     await openReview(gbpDraft({ total_minor: 1000 }));
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${r.fixUseSum}`) }));
+    await userEvent.click(screen.getByRole('button', { name: tc.useSum }));
     expect(itemRowNames()).toHaveLength(2);
     expect(totalCard()).toBeNull();
     expect(footerText()).toBe(`${sc.footer} £ 8.40`);

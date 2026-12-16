@@ -101,7 +101,7 @@ test('a receipt with VAT codes: scanned, assigned, and a member of zero rated li
   await chicken.getByRole('button', { name: 'Done' }).click();
 
   // Everything adds up: no total card, and the footer shows both totals.
-  await expect(page.locator('.scanned__total')).toHaveCount(0);
+  await expect(page.locator('.total-check')).toHaveCount(0);
   await expect(scannedFooter(page)).toHaveText('Items £\u202f29.60 · receipt total £\u202f29.60');
 
   // Saved open, then assigned from the list.

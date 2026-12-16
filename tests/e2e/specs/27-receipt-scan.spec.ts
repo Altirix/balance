@@ -107,8 +107,8 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
   const lines = await scannedLines(a.page);
   expect(lines.map((l) => l.name)).toEqual(['Margherita', 'Carbonara', 'Red wine']);
   expect(lines[1]?.price).toBe('14.50');
-  const check = a.page.locator('.scanned__total');
-  await expect(check).toContainText('The receipt total is £\u202f1.50 more than the lines.');
+  const check = a.page.locator('.total-check');
+  await expect(check).toContainText('£\u202f1.50 less than the receipt.');
 
   await a.page.getByRole('button', { name: /^Add an adjustment line/ }).click();
   await expect(scannedRows(a.page)).toHaveCount(4);

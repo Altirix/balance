@@ -12,7 +12,7 @@
   {
     "name": "Receipt scan script (loaded when a scan starts)",
     "path": "dist/assets/scan-*.js",
-    "limit": "80 kB"
+    "limit": "81 kB"
   },
   {
     "name": "All app scripts, without the PDF and OCR libraries",

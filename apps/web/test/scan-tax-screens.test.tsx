@@ -73,7 +73,7 @@ describe('Scanned receipt with tax codes (Costco UK)', () => {
     expect(itemRowNames()).toHaveLength(39);
     expect(itemRowNames()).toContain('PITD MEDJOOL DATE ×2 8.98');
     expect(footerText()).toBe(`${sc.footer} £ 454.75 · ${sc.footerTotal} £ 454.75`);
-    expect(screen.queryByRole('region', { name: en.scan.review.total })).toBeNull();
+    expect(document.querySelector('.total-check')).toBeNull();
   });
 
   it('shows the code of an item, its coupon, and its rate in the item sheet', async () => {
