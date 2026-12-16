@@ -1,7 +1,7 @@
 import { useRef, type ChangeEvent } from 'react';
 import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
-import { SegmentedControl } from '../../components/SegmentedControl';
+import { Segments } from '../../components/Card';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/device';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
@@ -101,20 +101,21 @@ export function CaptureView({
         <p>{c.intro}</p>
         {note === null ? null : <Notice role="status">{note}</Notice>}
         {serverAvailable ? (
-          <SegmentedControl<ScanMode>
-            multiple
-            legend={c.modeLegend}
-            options={[
-              { value: 'device', label: t.common.onDeviceOcr },
-              { value: 'server', label: t.common.externalLlm },
-            ]}
-            values={[
-              ...(deviceOn ? ['device' as const] : []),
-              ...(serverOn ? ['server' as const] : []),
-            ]}
-            onToggle={toggle}
-            testId="scan-mode"
-          />
+          <div data-testid="scan-mode">
+            <p className="field__label" aria-hidden="true">
+              {c.modeLegend}
+            </p>
+            <Segments<ScanMode>
+              label={c.modeLegend}
+              options={['device', 'server']}
+              value={[
+                ...(deviceOn ? ['device' as const] : []),
+                ...(serverOn ? ['server' as const] : []),
+              ]}
+              name={(mode) => (mode === 'device' ? t.common.onDeviceOcr : t.common.externalLlm)}
+              onChange={toggle}
+            />
+          </div>
         ) : null}
         <p className="field__hint" data-testid="scan-privacy">
           {privacyHint(bothWays, active, hosted)}

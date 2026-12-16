@@ -4,7 +4,7 @@
  */
 .split-card {
   position: relative;
-  padding: var(--space-1) var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -95,10 +95,28 @@
   cursor: pointer;
 }
 
-.split-card__methods button[aria-selected='true'] {
+.split-card__methods button[aria-selected='true'],
+.split-card__methods button[aria-pressed='true'] {
   background: var(--color-surface);
   box-shadow: var(--shadow-thumb);
   color: var(--color-text);
+}
+
+.split-card__methods button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Segments that do not fit (five periods on a narrow phone) scroll sideways. */
+.segments--scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.segments--scroll button {
+  flex: 1 0 auto;
+  white-space: nowrap;
 }
 
 .split-card__methods button:focus-visible {

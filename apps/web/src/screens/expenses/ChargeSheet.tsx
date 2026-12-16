@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import type { ServiceSplitMode } from '@balance/schema';
 import { BottomSheet } from '../../components/BottomSheet';
-import { Card, Row, Rows } from '../../components/Card';
+import { Card, Row, Rows, Segments } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { CheckIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
@@ -411,31 +411,5 @@ function ServiceSplit(props: ChargeSheetProps & { fee: FeeDraft }) {
             </li>
           ))}
     </>
-  );
-}
-
-/** A segmented choice (All items | Some items; By item value | Equally | One person). */
-function Segments<T extends string>(props: {
-  label: string;
-  options: readonly T[];
-  value: T;
-  name: (option: T) => string;
-  disabled?: (option: T) => boolean;
-  onChange: (option: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={props.label} className="items-extra__segments">
-      {props.options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={props.value === option}
-          disabled={props.disabled?.(option) === true}
-          onClick={() => props.onChange(option)}
-        >
-          {props.name(option)}
-        </button>
-      ))}
-    </div>
   );
 }

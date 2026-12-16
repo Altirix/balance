@@ -85,7 +85,7 @@
 }
 
 /* A bad payer amount: a red outline on its box; the words go in the one line under the rows. */
-.payer-row .split-line__money:has(input[aria-invalid='true']) {
+.payers-line .split-line__money:has(input[aria-invalid='true']) {
   outline: 1.5px solid var(--color-error);
   outline-offset: 1px;
 }

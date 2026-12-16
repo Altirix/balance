@@ -921,6 +921,50 @@ function describeElement(element: DesignElement): string {
     : `text "${element.text}"`;
 }
 
+/**
+ * Card rows whose content is not centred: in a `.split-line`, `.more__row`, `.add-row` or
+ * `.open-row`, and in every flex row nested in one (a Category button, a value with a tile), each
+ * visible child in the flow must have its middle within 1.5px of the middle of its row's content
+ * box. Runs in the page.
+ */
+function offCentreRows(): string[] {
+  const out: string[] = [];
+  const isRow = (el: Element) => {
+    const c = getComputedStyle(el);
+    return (
+      (c.display === 'flex' || c.display === 'inline-flex') &&
+      c.flexDirection === 'row' &&
+      c.flexWrap === 'nowrap'
+    );
+  };
+  const check = (row: Element, root: Element): void => {
+    const box = row.getBoundingClientRect();
+    if (box.height === 0) return;
+    const style = getComputedStyle(row);
+    const top = box.top + parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
+    const bottom =
+      box.bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth);
+    const middle = (top + bottom) / 2;
+    for (const child of row.children) {
+      const c = getComputedStyle(child);
+      if (c.position === 'absolute' || c.position === 'fixed' || c.display === 'none') continue;
+      const r = child.getBoundingClientRect();
+      if (r.height === 0) continue;
+      const off = (r.top + r.bottom) / 2 - middle;
+      if (Math.abs(off) > 1.5) {
+        const text = (root.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+        out.push(`"${text}": ${child.getAttribute('class') ?? child.tagName} ${off.toFixed(1)}px`);
+        return;
+      }
+      if (isRow(child)) check(child, root);
+    }
+  };
+  for (const row of document.querySelectorAll('.split-line, .more__row, .add-row, .open-row')) {
+    if (isRow(row)) check(row, row);
+  }
+  return out;
+}
+
 async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
   // Nothing may push the page wider than the phone: a card's min-content once did (PR 81).
   const width = await page.evaluate(() => ({
@@ -930,6 +974,10 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
   expect
     .soft(width.scroll, `${screen.id}: the page scrolls sideways`)
     .toBeLessThanOrEqual(width.client);
+  // A row's label and its controls sit on one centre line (the person found rows whose label sat
+  // at the top while the field beside it was centred).
+  const offCentre = await page.evaluate(offCentreRows);
+  expect.soft(offCentre, `${screen.id}: row content not centred`).toEqual([]);
   const required = (screen.elements ?? []).filter((e) => e.drift === undefined);
   for (const element of required) {
     await expect

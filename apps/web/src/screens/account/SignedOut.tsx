@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { MAX_PASSKEY_LABEL_LENGTH } from '@balance/schema';
 import { ActionRow, Card, Row, RowGroup, Rows } from '../../components/Card';
-import { KeyIcon, PhoneIcon, UndoIcon } from '../../components/icons';
+import { CameraIcon, KeyIcon, QrCodeIcon, UndoIcon } from '../../components/icons';
 import { claimPair, createAccount, recover, signIn } from '../../features/account/account';
 import { clearPair, pendingPair } from '../../features/account/pending';
 import { t } from '../../i18n';
@@ -107,13 +107,13 @@ const SIGN_IN_ROWS = [
   { view: 'home', Icon: KeyIcon, label: t.account.signIn.submit, sub: t.account.signIn.hint },
   {
     view: 'scan',
-    Icon: PhoneIcon,
+    Icon: CameraIcon,
     label: t.common.scanACode,
     sub: t.account.device.scanHintSignedOut,
   },
   {
     view: 'show',
-    Icon: PhoneIcon,
+    Icon: QrCodeIcon,
     label: t.account.device.show,
     sub: t.account.device.showHintSignedOut,
   },

@@ -78,6 +78,8 @@ export function Rows({ label, children }: { label?: string; children: ReactNode 
 }
 
 interface RowProps {
+  /** A mark before the label, as on More rows (a passkey's device). */
+  Icon?: ComponentType<{ className?: string }>;
   label: ReactNode;
   /** A short muted line under the label. */
   sub?: ReactNode;
@@ -87,9 +89,10 @@ interface RowProps {
 }
 
 /** One row: the label (and its second line) on the left, the value on the right. */
-export function Row({ label, sub, className, children }: RowProps) {
+export function Row({ Icon, label, sub, className, children }: RowProps) {
   return (
     <li className={className === undefined ? 'split-line' : `split-line ${className}`}>
+      {Icon === undefined ? null : <Icon className="icon more__row-icon" />}
       <span className="split-line__who">
         <span className="split-line__name">{label}</span>
         {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
@@ -443,6 +446,55 @@ export function FieldRow({
     <div className={className === undefined ? 'more__row' : `more__row ${className}`}>
       <RowText {...text} />
       {children}
+    </div>
+  );
+}
+
+interface SegmentsProps<T extends string> {
+  label: string;
+  options: readonly T[];
+  /** The chosen option, or every option that is on when several can be. */
+  value: T | readonly T[];
+  /** The words on each option. */
+  name: (option: T) => string;
+  disabled?: (option: T) => boolean;
+  /** Lets a long row (five periods) scroll sideways instead of squeezing. */
+  scroll?: boolean;
+  /** A class for where the screen places the row, such as `period-control`. */
+  className?: string;
+  onChange: (option: T) => void;
+}
+
+/**
+ * A choice as the same segmented row as Tabs, for a choice that shows no panel of its own
+ * (All items / Some items, the summary period, the scan readers). Pressed buttons in a group.
+ */
+export function Segments<T extends string>(props: SegmentsProps<T>) {
+  const on = (option: T) =>
+    typeof props.value === 'string' ? props.value === option : props.value.includes(option);
+  return (
+    <div
+      role="group"
+      aria-label={props.label}
+      className={[
+        'split-card__methods',
+        props.scroll === true ? 'segments--scroll' : '',
+        props.className ?? '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {props.options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={on(option)}
+          disabled={props.disabled?.(option) === true}
+          onClick={() => props.onChange(option)}
+        >
+          {props.name(option)}
+        </button>
+      ))}
     </div>
   );
 }
