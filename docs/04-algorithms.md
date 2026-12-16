@@ -188,7 +188,7 @@ Refund on a saved expense makes a new expense with a negative total that names t
 |---|---|
 | Amount | `-R`. `R` is 1 to what is left: the original amount minus its live refunds. The step offers all that is left. |
 | Currency and rate | The original's. In another currency than the group's the rate is stored as an own rate (`manual`), so a later rate update never moves it. Base amounts follow from it (4.3). |
-| Title, category | The original's. Summaries and budgets count the refund in that category, in the month of the refund date. |
+| Title, category | The original's, a sub-category included (D37). Summaries and budgets count the refund in that category and its parent, in the month of the refund date. |
 | Date, note | From the step. Today by default. |
 | Split | `exact`, with the share lines below. Item lines are not copied: scaling applies to the computed shares. |
 | Shares | `allocate(-R)` with each member's weight = their original share minus what live refunds already gave them back. |
@@ -1946,7 +1946,7 @@ The summary (`packages/core/src/summary`) and the budget report (`packages/core/
 
 | Rule | Detail |
 |---|---|
-| Expenses counted | Not deleted, expense date in the range, not an open receipt (I21). Base amounts. Refunds reduce the totals. |
+| Expenses counted | Not deleted, expense date in the range, not an open receipt (I21). Base amounts. Refunds reduce the totals. A linked refund (D39) has the category of its original, so it lowers the same sub-category and its parent. |
 | Top level | `byCategory` has one entry for each top-level category: the expenses filed under it plus those of its sub-categories. Largest total first, ties by id. |
 | Breakdown | `subcategories` of an entry lists each sub-category with expenses in the range, largest first, then the remainder (`remainder: true`): the expenses filed under the category itself. Empty when no sub-category has expenses. |
 | Sums | The breakdown totals and counts sum to the entry. The entries sum to the summary total. |
@@ -1978,7 +1978,7 @@ A budget of 90.00 on Utilities is over by 10.00. A budget of 25.00 on Water is o
 
 | Export | Rule |
 |---|---|
-| CSV of expenses | `Category` holds the top-level name, `Sub-category` (right after it) the sub-category name, or nothing. Payments have `Payment` and nothing. |
+| CSV of expenses | `Category` holds the top-level name, `Sub-category` (right after it) the sub-category name, or nothing. Payments have `Payment` and nothing. `Refund of` (2.7) stays the last column. |
 | JSON copy and restore | `parent_id` is mapped like every other ID; default IDs, sub-categories included, keep their value. |
 | Print page | Totals by top-level category. Each expense shows "Parent › Sub". |
 

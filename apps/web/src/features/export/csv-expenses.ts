@@ -103,11 +103,13 @@ export interface CsvResult {
 
 /**
  * CSV of all expenses and settlements (F13-A1). One row for each entry that is not
- * deleted, oldest first. Columns: date, type, description, category, original amount with its
- * currency, base amount, payers, note, then one column for each member with the net effect in
- * base currency (+ is owed to the member, - means the member owes), and last "Refund of": the
- * date and description of the expense a linked refund gives money back for (D39), so the columns
- * before it keep their places. The last row holds the balances, so the file ties out with the app. Amounts come from minor units with no float.
+ * deleted, oldest first. Columns: date, type, description, category (the top-level category),
+ * sub-category (empty for an expense filed under a top-level category, D37), original amount with
+ * its currency, base amount, payers, note, then one column for each member with the net effect in
+ * base currency (+ is owed to the member, - means the member owes), and last "Refund of": the date
+ * and description of the expense a linked refund gives money back for (D39), so the columns before
+ * it keep their places. The last row holds the balances, so the file ties out with the app.
+ * Amounts come from minor units with no float.
  */
 export function buildExpensesCsv(state: ProjectionState): CsvResult {
   const baseCurrency = state.group?.data.base_currency ?? '';

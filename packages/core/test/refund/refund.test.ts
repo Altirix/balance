@@ -1,7 +1,11 @@
 import fc from 'fast-check';
+import { categoryById } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   allocate,
+  budgetIdFor,
+  budgetReport,
+  categoryParentId,
   computeBalances,
   planRefund,
   project,
@@ -452,5 +456,71 @@ describe('refunds in summaries', () => {
       { month: '2026-01', total: 10_000 },
       { month: '2026-02', total: -2_500 },
     ]);
+  });
+
+  it('keep the sub-category of the original and lower it and its parent (D37)', () => {
+    const { log, ana } = flatGroup();
+    const utilities = categoryById('utilities').entityId;
+    const water = categoryById('water').entityId;
+    const bins = fresh();
+    log.add(bins, body('category.created', { name: 'Bins', icon: 'tag', parent_id: utilities }));
+    const bill = (id: string, amount: number, category: string) =>
+      log.add(
+        id,
+        body(
+          'expense.created',
+          expensePayload(amount, ana, [[ana, amount]], { category_id: category }),
+        ),
+      );
+    const waterBill = fresh();
+    const binFee = fresh();
+    bill(waterBill, 6_000, water);
+    bill(binFee, 1_500, bins);
+    bill(fresh(), 2_000, utilities);
+    log.add(
+      budgetIdFor(log.state, water),
+      body('budget.set', { category_id: water, amount: 5_000 }),
+    );
+    log.add(
+      budgetIdFor(log.state, utilities),
+      body('budget.set', { category_id: utilities, amount: 8_000 }),
+    );
+    const month = { from: '2026-01-01', to: '2026-01-31' };
+    const before = budgetReport(log.state, summarize(log.state, month));
+    expect(before.categories.map((l) => [l.name, l.spent, l.over])).toEqual([
+      ['Utilities', 9_500, true],
+      ['Water', 6_000, true],
+    ]);
+
+    const waterBack = refund(log, waterBill, 2_000, '2026-01-20');
+    const binsBack = refund(log, binFee, 1_500, '2026-01-21');
+    for (const [r, o] of [
+      [waterBack, water],
+      [binsBack, bins],
+    ] as const) {
+      expect(log.state.expenses[r]?.data.category_id).toBe(o);
+      expect(categoryParentId(log.state, log.state.expenses[r]?.data.category_id ?? '')).toBe(
+        utilities,
+      );
+    }
+
+    const s = summarize(log.state, month);
+    expect(s.total).toBe(6_000);
+    expect(s.byCategory.map((c) => [c.categoryId, c.total, c.count])).toEqual([
+      ['utilities', 6_000, 5],
+    ]);
+    expect(
+      s.byCategory[0]?.subcategories.map((c) => [c.categoryId, c.total, c.count, c.remainder]),
+    ).toEqual([
+      ['water', 4_000, 2, false],
+      [bins, 0, 2, false],
+      ['utilities', 2_000, 1, true],
+    ]);
+    const after = budgetReport(log.state, s);
+    expect(after.categories.map((l) => [l.name, l.spent, l.over])).toEqual([
+      ['Utilities', 6_000, false],
+      ['Water', 4_000, false],
+    ]);
+    expect(validateStateInvariants(log.state)).toEqual([]);
   });
 });

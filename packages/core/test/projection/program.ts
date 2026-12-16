@@ -1,12 +1,14 @@
 import fc from 'fast-check';
-import { DEFAULT_CATEGORIES } from '@balance/schema';
+import { DEFAULT_CATEGORIES, categoryById } from '@balance/schema';
 import {
   allocate,
   budgetIdFor,
+  categoryParentProblem,
   liveRefunds,
   planRefund,
   refundLinkViolations,
   refundStatus,
+  type CategoryRecord,
   type ProjectionState,
 } from '../../src/index';
 import {
