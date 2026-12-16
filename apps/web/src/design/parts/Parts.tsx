@@ -1,0 +1,711 @@
+import { useState, type ReactNode } from 'react';
+import { AmountHero, Money } from '../../components/AmountHero';
+import { BottomSheet } from '../../components/BottomSheet';
+import {
+  ActionRow,
+  AddRow,
+  Card,
+  FieldRow as IconFieldRow,
+  InfoRow,
+  NavRow,
+  OpenRow,
+  PickRow,
+  Row,
+  Rows,
+  SectionLabel,
+  Segments,
+  SelectRow,
+  Tabs,
+} from '../../components/Card';
+import { CategoryTile, type TileSize } from '../../components/CategoryTile';
+import { DayGap } from '../../components/DayGap';
+import { EmptyState } from '../../components/EmptyState';
+import { Field } from '../../components/Field';
+import { FieldRow } from '../../components/FieldRow';
+import {
+  AlertCircleIcon,
+  CalendarIcon,
+  ChipCloseIcon,
+  DownloadIcon,
+  PencilIcon,
+  PlusIcon,
+  ReceiptIcon,
+  SearchIcon,
+  TrashIcon,
+  UsersIcon,
+} from '../../components/icons';
+import { LinkPill } from '../../components/LinkPill';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { FieldError, Notice } from '../../components/Notice';
+import { PageHeader } from '../../components/PageHeader';
+import type { CategoryVisual } from '../../features/categories/visual';
+import { AmountField } from '../../screens/balances/shared';
+import { MoneyField, SwitchRow } from '../../screens/expenses/fields';
+import '../../styles/split-card.css';
+import '../../styles/sheet.css';
+import '../../styles/category-tile.css';
+import '../../styles/category-picker.css';
+import '../../styles/details-card.css';
+import '../../styles/expenses.css';
+import '../../styles/balances.css';
+import '../../styles/money-hero.css';
+import '../../styles/receipt.css';
+import '../../styles/export.css';
+import '../../styles/summary.css';
+
+/*
+ * The shared parts gallery (`pnpm --filter @balance/web dev`, then /parts.html). Each section is
+ * one part of design/parts.json with its states, drawn by the app's own components and CSS.
+ * `pnpm design:parts` takes a picture of each section, light and dark, for
+ * docs/design/components.md and the canvas page "Shared parts". A state that needs keyboard focus
+ * marks its element with `data-focus`; the picture script focuses it.
+ */
+
+const noop = () => undefined;
+
+/** One labelled state of a part. */
+function State({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <figure className="parts__state">
+      <figcaption className="parts__state-name">{name}</figcaption>
+      {children}
+    </figure>
+  );
+}
+
+function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section className="parts__part" id={`part-${id}`} data-part={id} aria-label={title}>
+      <h2 className="parts__title">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+const SPLIT = ['equal', 'shares', 'exact', 'items'] as const;
+const SPLIT_NAMES: Record<(typeof SPLIT)[number], string> = {
+  equal: 'Equal',
+  shares: 'Shares',
+  exact: 'Exact',
+  items: 'Items',
+};
+const PERIODS = ['month', 'year', 'all', 'custom'] as const;
+const PERIOD_NAMES: Record<(typeof PERIODS)[number], string> = {
+  month: 'This month',
+  year: 'This year',
+  all: 'All',
+  custom: 'Custom',
+};
+const MEMBERS = ['Ana', 'Ben', 'Cleo', 'Dev'];
+const FOOD: CategoryVisual = { tone: 'orange', icon: 'utensils' };
+const TILE_SIZES: readonly TileSize[] = ['chip', 'sheet', 'row', 'summary', 'head', 'detail'];
+const CATEGORY_VISUALS: readonly CategoryVisual[] = [
+  FOOD,
+  { tone: 'teal', icon: 'house' },
+  { tone: 'blue', icon: 'car' },
+  { tone: 'group', icon: 'tag' },
+];
+
+function CardPart() {
+  return (
+    <Part id="card" title="Card and section label">
+      <State name="Label above, text rows (dividers)">
+        <Card id="parts-card-details" title="Details" count="3 rows">
+          <Rows>
+            <Row label="Paid by" sub="You">
+              <span>£ 42.00</span>
+            </Row>
+            <Row label="Date">
+              <span>Today</span>
+            </Row>
+            <Row label="Category">
+              <span>Food</span>
+            </Row>
+          </Rows>
+        </Card>
+      </State>
+      <State name="Label with an action">
+        <SectionLabel
+          id="parts-label-action"
+          action={<button className="button button--ghost">Preset ▾</button>}
+        >
+          Split
+        </SectionLabel>
+      </State>
+      <State name="Empty card (one muted line)">
+        <Card id="parts-card-empty" title="Recurring bills">
+          <p className="empty-line">No recurring bills yet.</p>
+        </Card>
+      </State>
+    </Part>
+  );
+}
+
+function RowsPart() {
+  return (
+    <Part id="rows" title="Rows: Row, OpenRow, SelectRow, FieldRow, SwitchRow, AddRow">
+      <State name="Text rows in one card">
+        <Card id="parts-rows" title="Rows">
+          <Rows>
+            <Row label="Row" sub="A muted second line">
+              <span>Value</span>
+            </Row>
+            <OpenRow label="OpenRow" sub="Opens something" onClick={noop} />
+            <SelectRow
+              id="parts-select"
+              label="SelectRow"
+              value="all"
+              options={PERIODS}
+              name={(p) => PERIOD_NAMES[p]}
+              onChange={noop}
+            />
+            <FieldRow id="parts-fieldrow" label="FieldRow" defaultValue="Dinner" />
+            <SwitchRow id="parts-switch" label="SwitchRow" sub="Pro-rata" checked onChange={noop} />
+            <li>
+              <AddRow label="AddRow" onClick={noop} />
+            </li>
+          </Rows>
+        </Card>
+      </State>
+      <State name="AddRow states">
+        <Card id="parts-addrows" title="Actions">
+          <Rows>
+            <li>
+              <AddRow label="Add a member" onClick={noop} />
+            </li>
+            <li>
+              <AddRow label="Disabled" disabled onClick={noop} />
+            </li>
+            <li>
+              <AddRow label="Delete" Icon={TrashIcon} danger onClick={noop} />
+            </li>
+          </Rows>
+        </Card>
+      </State>
+      <State name="Focus (keyboard)">
+        <Card id="parts-rows-focus" title="Focus">
+          <Rows>
+            <OpenRow label="Focused row" sub="Ring inside the card" onClick={noop} />
+          </Rows>
+        </Card>
+      </State>
+    </Part>
+  );
+}
+
+function NavRowsPart() {
+  return (
+    <Part id="nav-rows" title="Icon rows: NavRow, ActionRow, InfoRow, PickRow">
+      <State name="Icon rows (no dividers)">
+        <Card id="parts-navrows" title="Group">
+          <Rows>
+            <li>
+              <NavRow
+                to="/members"
+                Icon={UsersIcon}
+                label="NavRow"
+                sub="Opens a screen"
+                value="4"
+              />
+            </li>
+            <li>
+              <ActionRow
+                Icon={DownloadIcon}
+                label="ActionRow"
+                sub="Does something here"
+                onClick={noop}
+              />
+            </li>
+            <li>
+              <InfoRow Icon={ReceiptIcon} label="InfoRow" value="GBP" />
+            </li>
+            <li>
+              <PickRow
+                id="parts-pick"
+                Icon={CalendarIcon}
+                label="PickRow"
+                value="all"
+                options={PERIODS}
+                name={(p) => PERIOD_NAMES[p]}
+                onChange={noop}
+              />
+            </li>
+            <li>
+              <IconFieldRow Icon={PencilIcon} label={<label htmlFor="parts-from">From</label>}>
+                <input
+                  id="parts-from"
+                  className="export__date"
+                  type="date"
+                  defaultValue="2026-12-01"
+                />
+              </IconFieldRow>
+            </li>
+          </Rows>
+        </Card>
+      </State>
+      <State name="Disabled and danger">
+        <Card id="parts-navrows-states" title="States">
+          <Rows>
+            <li>
+              <NavRow
+                to="/x"
+                disabled
+                Icon={CalendarIcon}
+                label="Disabled"
+                sub="Muted, not a link"
+              />
+            </li>
+            <li>
+              <ActionRow Icon={TrashIcon} danger label="Delete group" End={null} onClick={noop} />
+            </li>
+          </Rows>
+        </Card>
+      </State>
+    </Part>
+  );
+}
+
+function TabsPart() {
+  const [split, setSplit] = useState<(typeof SPLIT)[number]>('equal');
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>('month');
+  return (
+    <Part id="tabs" title="Tabs and Segments">
+      <State name="Tabs: switches a panel">
+        <Tabs
+          label="Split"
+          options={SPLIT}
+          value={split}
+          name={(o) => SPLIT_NAMES[o]}
+          tabId={(o) => `parts-tab-${o}`}
+          controls="parts-tab-panel"
+          onChange={setSplit}
+        />
+      </State>
+      <State name="Segments: a choice with no panel">
+        <Segments
+          label="Period"
+          options={PERIODS}
+          value={period}
+          name={(o) => PERIOD_NAMES[o]}
+          scroll
+          className="period-control"
+          onChange={setPeriod}
+        />
+      </State>
+      <State name="Segments, several on, one disabled">
+        <Segments
+          label="Readers"
+          options={['phone', 'server', 'manual'] as const}
+          value={['phone', 'server']}
+          name={(o) => ({ phone: 'Phone', server: 'Server', manual: 'Manual' })[o]}
+          disabled={(o) => o === 'manual'}
+          onChange={noop}
+        />
+      </State>
+      <State name="Focus (keyboard)">
+        <div data-focus-within>
+          <Segments
+            label="Items"
+            options={['all', 'some'] as const}
+            value="all"
+            name={(o) => (o === 'all' ? 'All items' : 'Some items')}
+            onChange={noop}
+          />
+        </div>
+      </State>
+    </Part>
+  );
+}
+
+function ButtonsPart() {
+  return (
+    <Part id="buttons" title="Buttons">
+      <State name="Primary, secondary, danger, ghost">
+        <div className="parts__line">
+          <button type="button" className="button">
+            Save
+          </button>
+          <button type="button" className="button button--secondary">
+            Cancel
+          </button>
+          <button type="button" className="button button--danger">
+            Delete
+          </button>
+          <button type="button" className="button button--ghost">
+            Ghost
+          </button>
+        </div>
+      </State>
+      <State name="Disabled">
+        <div className="parts__line">
+          <button type="button" className="button" disabled>
+            Save
+          </button>
+          <button type="button" className="button button--secondary" disabled>
+            Cancel
+          </button>
+        </div>
+      </State>
+      <State name="Block (full width)">
+        <button type="button" className="button button--block">
+          Add expense
+        </button>
+      </State>
+      <State name="Icon buttons: plain, framed, header add">
+        <div className="parts__line">
+          <button type="button" className="icon-button" aria-label="Search">
+            <SearchIcon className="icon" />
+          </button>
+          <button type="button" className="icon-button icon-button--framed" aria-label="Close">
+            <ChipCloseIcon className="icon" />
+          </button>
+          <button
+            type="button"
+            className="icon-button icon-button--framed header-add"
+            aria-label="Add"
+          >
+            <PlusIcon className="icon" />
+          </button>
+        </div>
+      </State>
+      <State name="Focus (keyboard)">
+        <button type="button" className="button" data-focus>
+          Focused
+        </button>
+      </State>
+    </Part>
+  );
+}
+
+/** The markup of a search chip (screens/expenses/SearchPanel.tsx), which has no component yet. */
+function SearchChip({ label, error }: { label: string; error?: boolean }) {
+  return (
+    <span className="search-chip" data-error={error}>
+      {error === true ? <AlertCircleIcon className="icon search-chip__alert" /> : null}
+      <button type="button" className="search-chip__label">
+        {label}
+      </button>
+      <button type="button" className="search-chip__remove" aria-label={`Remove ${label}`}>
+        <ChipCloseIcon className="icon" />
+      </button>
+    </span>
+  );
+}
+
+function ChipsPart() {
+  return (
+    <Part id="chips" title="Chips">
+      <State name="Chip (cat-chip): add a member, pick a category or a day">
+        <div className="parts__line">
+          <button type="button" className="cat-chip split-chip--all">
+            Everyone
+          </button>
+          <button type="button" className="cat-chip">
+            + Ana
+          </button>
+          <button type="button" className="cat-chip">
+            Yesterday
+          </button>
+          <button type="button" className="cat-chip cat-chip--more">
+            All 9 members
+          </button>
+        </div>
+      </State>
+      <State name="Member chip (Assign items)">
+        <div className="parts__line">
+          <button type="button" className="chip assign-chip" aria-pressed="true">
+            <MemberAvatar name="Ana" index={0} />
+            <span className="assign-chip__name">Ana</span>
+          </button>
+          <button type="button" className="chip assign-chip" aria-pressed="false">
+            <MemberAvatar name="Ben" index={1} />
+            <span className="assign-chip__name">Ben</span>
+          </button>
+        </div>
+      </State>
+      <State name="Search chip (filter): normal, error">
+        <div className="search-row">
+          <SearchChip label="category:food" />
+          <SearchChip label="date:yestrday" error />
+          <button type="button" className="search-add">
+            + Filter
+          </button>
+        </div>
+      </State>
+    </Part>
+  );
+}
+
+function AvatarsPart() {
+  return (
+    <Part id="avatars" title="Member avatars and category tiles">
+      <State name="MemberAvatar: four tones by join order">
+        <div className="parts__line">
+          {MEMBERS.map((m, i) => (
+            <MemberAvatar key={m} name={m} index={i} />
+          ))}
+        </div>
+      </State>
+      <State name="CategoryTile: tones">
+        <div className="parts__line">
+          {CATEGORY_VISUALS.map((v) => (
+            <CategoryTile key={`${v.tone}-${v.icon}`} visual={v} />
+          ))}
+        </div>
+      </State>
+      <State name="CategoryTile: sizes">
+        <div className="parts__line">
+          {TILE_SIZES.map((s) => (
+            <CategoryTile key={s} visual={FOOD} size={s} />
+          ))}
+        </div>
+      </State>
+    </Part>
+  );
+}
+
+function FieldsPart() {
+  return (
+    <Part id="fields" title="Text field">
+      <State name="Empty, with a hint">
+        <Field id="parts-name" label="Group name" hint="Everyone in the group sees it.">
+          {(aria) => <input id="parts-name" className="input" placeholder="Flat 4B" {...aria} />}
+        </Field>
+      </State>
+      <State name="Focus">
+        <Field id="parts-name-focus" label="Your name">
+          {(aria) => (
+            <input
+              id="parts-name-focus"
+              className="input"
+              defaultValue="Ana"
+              data-focus
+              {...aria}
+            />
+          )}
+        </Field>
+      </State>
+      <State name="Error">
+        <Field id="parts-name-error" label="Your name" error="Enter a name.">
+          {(aria) => <input id="parts-name-error" className="input" {...aria} />}
+        </Field>
+      </State>
+      <State name="Disabled">
+        <Field id="parts-name-off" label="Currency">
+          {(aria) => (
+            <input id="parts-name-off" className="input" defaultValue="GBP" disabled {...aria} />
+          )}
+        </Field>
+      </State>
+    </Part>
+  );
+}
+
+function AmountsPart() {
+  return (
+    <Part id="amounts" title="Amount field and amount hero">
+      <State name="MoneyField hero (Add expense, Refund)">
+        <MoneyField label="Amount" hero large prefix="£" unit="" value="42.00" onChange={noop} />
+      </State>
+      <State name="MoneyField in a form, with error">
+        <MoneyField
+          label="Tip"
+          unit="GBP"
+          value=""
+          error="Enter an amount, for example 12.50."
+          onChange={noop}
+        />
+      </State>
+      <State name="AmountField (Pay, payment)">
+        <AmountField
+          id="parts-amount"
+          label="Amount"
+          value="16.00"
+          currency="GBP"
+          onChange={noop}
+        />
+      </State>
+      <State name="AmountHero: owes, owed, settled">
+        <div className="parts__stack">
+          <AmountHero label="You owe the group" tone="owes">
+            <Money text="−£ 16.00" />
+          </AmountHero>
+          <AmountHero label="You are owed" tone="owed">
+            <Money text="£ 24.50" />
+          </AmountHero>
+          <AmountHero label="All settled" tone="settled" sub="Nothing to pay">
+            <Money text="£ 0.00" />
+          </AmountHero>
+        </div>
+      </State>
+    </Part>
+  );
+}
+
+function PillsPart() {
+  return (
+    <Part id="pills" title="Copy pill">
+      <State name="LinkPill: tap to copy">
+        <LinkPill
+          link="balance.local/j/4F7K-9TQ2"
+          label="Group link"
+          copyLabel="Copy group link"
+          copied="Link copied."
+          copyFailed="Could not copy."
+          hint="Anyone with the link can join."
+        />
+      </State>
+    </Part>
+  );
+}
+
+function NoticesPart() {
+  return (
+    <Part id="notices" title="Notices and errors">
+      <State name="Notice: info, warning, error">
+        <div className="parts__stack">
+          <Notice>Rates are from 15 Dec.</Notice>
+          <Notice tone="warning">2 changes are waiting to sync.</Notice>
+          <Notice tone="error">Could not save. Try again.</Notice>
+        </div>
+      </State>
+      <State name="FieldError (under a field or a form)">
+        <FieldError>Ana and Ben: enter an amount, for example 12.50.</FieldError>
+      </State>
+    </Part>
+  );
+}
+
+function EmptyPart() {
+  return (
+    <Part id="empty" title="Empty state">
+      <State name="EmptyState (whole page)">
+        <EmptyState
+          icon={<ReceiptIcon className="icon" />}
+          title="No expenses yet"
+          text="Add the first one and Balance works out who owes whom."
+          action={
+            <button type="button" className="button button--secondary">
+              Add expense
+            </button>
+          }
+        />
+      </State>
+    </Part>
+  );
+}
+
+function HeaderPart() {
+  return (
+    <Part id="header" title="Screen header">
+      <State name="PageHeader: back, title, action">
+        <PageHeader
+          title="Categories"
+          onBack={noop}
+          action={
+            <button
+              type="button"
+              className="icon-button icon-button--framed header-add"
+              aria-label="Add"
+            >
+              <PlusIcon className="icon" />
+            </button>
+          }
+        />
+      </State>
+    </Part>
+  );
+}
+
+function ListPart() {
+  return (
+    <Part id="day-list" title="Day head and day gap">
+      <State name="Dated list (Expenses, Activity)">
+        <h3 className="day-head">Today</h3>
+        <DayGap />
+        <h3 className="day-head">Mon 14 Dec</h3>
+      </State>
+    </Part>
+  );
+}
+
+function FooterPart() {
+  return (
+    <Part id="footer" title="Sticky form footer">
+      <State name="Summary line and the action">
+        <div className="parts__frame">
+          <div className="form-actions">
+            <p className="form-actions__summary">Split equally between 3 people</p>
+            <button type="button" className="button button--block">
+              Save expense
+            </button>
+          </div>
+        </div>
+      </State>
+      <State name="A problem replaces the summary">
+        <div className="parts__frame">
+          <div className="form-actions">
+            <p role="alert" className="form-actions__problem">
+              Fix the fields marked in red.
+            </p>
+            <button type="button" className="button button--block">
+              Save expense
+            </button>
+          </div>
+        </div>
+      </State>
+    </Part>
+  );
+}
+
+function SheetPart() {
+  const modal = { rootRef: { current: null }, onKeyDown: noop };
+  return (
+    <Part id="sheet" title="Bottom sheet">
+      <State name="BottomSheet: grab, title, ×, content">
+        <div className="parts__frame parts__frame--sheet">
+          <BottomSheet
+            modal={modal}
+            titleId="parts-sheet-title"
+            title="Paid by"
+            closeLabel="Close"
+            portal={false}
+            onClose={noop}
+          >
+            <Rows>
+              {MEMBERS.slice(0, 3).map((m, i) => (
+                <Row key={m} label={m}>
+                  <MemberAvatar name={m} index={i} />
+                </Row>
+              ))}
+            </Rows>
+          </BottomSheet>
+        </div>
+      </State>
+    </Part>
+  );
+}
+
+/** Every part, in the order of design/parts.json. */
+export function Parts() {
+  return (
+    <main className="parts">
+      <CardPart />
+      <RowsPart />
+      <NavRowsPart />
+      <TabsPart />
+      <ButtonsPart />
+      <ChipsPart />
+      <AvatarsPart />
+      <FieldsPart />
+      <AmountsPart />
+      <PillsPart />
+      <NoticesPart />
+      <EmptyPart />
+      <HeaderPart />
+      <ListPart />
+      <FooterPart />
+      <SheetPart />
+    </main>
+  );
+}

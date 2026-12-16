@@ -17,6 +17,28 @@ export interface ReviewConfig {
   diff: { cell: number; threshold: number; merge: number; minCells: number };
   /** `pnpm design:docs`: the Board vs app page. */
   docs: DocsConfig;
+  /** `pnpm design:parts`: the shared parts page. */
+  parts: PartsConfig;
+}
+
+export interface PartsConfig {
+  /** The parts and their one-off copies. */
+  manifest: string;
+  /** The page, relative to the repository root. */
+  page: string;
+  /** Folder of the part pictures (WebP) and their measured spacing (specs.json). */
+  picturesDir: string;
+  /** The gallery page, served by the web app's dev server. */
+  gallery: string;
+  /** The web app, where its dev server starts. */
+  webDir: string;
+  /** Where "used in" looks for imports, and the paths it leaves out (the gallery itself). */
+  srcRoot: string;
+  usesSkip: string;
+  /** Width of each picture on the page, and of the gallery column. */
+  width: number;
+  /** Largest total size of the part pictures, in bytes. */
+  maxBytes: number;
 }
 
 export interface DocsConfig {

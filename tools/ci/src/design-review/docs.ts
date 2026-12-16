@@ -39,7 +39,7 @@ export interface DocsOptions {
 }
 
 /** In the browser: the new PNG as WebP, or null when it matches the old picture. */
-async function encode(
+export async function encode(
   page: Page,
   png: Buffer,
   old: Buffer | undefined,
@@ -90,7 +90,7 @@ async function encode(
 }
 
 /** The file's bytes, or undefined when there is none (one read, no check-then-read race). */
-function readIfThere(path: string): Buffer | undefined {
+export function readIfThere(path: string): Buffer | undefined {
   try {
     return readFileSync(path);
   } catch (error) {

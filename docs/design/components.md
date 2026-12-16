@@ -1,0 +1,866 @@
+# Shared parts
+
+<!-- Written by `pnpm design:parts` from design/parts.json and the component sources. Do not edit by hand. -->
+
+The modules every screen is built from, as they are in the app: what each is, where it lives, its props,
+where screens use it, its spacing, and the screens that still copy it. The design canvas has the same parts
+on its page "Shared parts" (one board per part), and that page is the reference: change a part there first,
+then here. Pictures come from the parts gallery (`apps/web/parts.html`, run `pnpm --filter @balance/web dev`
+and open `/parts.html`), which draws each part with the real components and CSS.
+
+New screen work uses these parts. `pnpm style:check` fails when a screen stylesheet restyles a part or adds
+its own chip, pill, tabs, avatar, notice or footer; the known ones are the follow-ups below
+(45 now). Screens: [Board vs app](README.md).
+
+- [Card and section label](#part-card) · 7 follow-ups
+- [Text rows](#part-rows) · 2 follow-ups
+- [Icon rows](#part-nav-rows)
+- [Tabs and Segments](#part-tabs) · 2 follow-ups
+- [Buttons](#part-buttons) · 6 follow-ups
+- [Chips](#part-chips) · 3 follow-ups
+- [Member avatars and category tiles](#part-avatars) · 8 follow-ups
+- [Text field](#part-fields) · 2 follow-ups
+- [Amount field and amount hero](#part-amounts) · 1 follow-up
+- [Copy pill](#part-pills)
+- [Notices and errors](#part-notices) · 4 follow-ups
+- [Empty state](#part-empty) · 1 follow-up
+- [Screen header](#part-header) · 1 follow-up
+- [Day head and day gap](#part-day-list) · 1 follow-up
+- [Sticky form footer](#part-footer) · 3 follow-ups
+- [Bottom sheet](#part-sheet) · 4 follow-ups
+
+## Card and section label
+
+<a id="part-card"></a>
+
+A section's name in mono caps above a rounded card. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside.
+
+Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.section-label`, `.split-card`, `.empty-line`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/card.light.webp" width="300" alt="Card and section label, light"></td><td><img src="parts/card.dark.webp" width="300" alt="Card and section label, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Card | padding 8px 16px · border-radius 20px · border-width 1px |
+| Label | font-size 12px · letter-spacing 0.96px · margin-bottom 0px |
+| Empty line | font-size 14px · padding 12px 0px |
+
+### `Card`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 40 files: screens/account (4), screens/activity, screens/balances (4), screens/categories, screens/create-group, screens/expenses (8), screens/export, screens/import (4), screens/members (3), screens/presets (3), screens/recurring (4), screens/scan (3), screens/security, screens/settings, screens/summary.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` | Id of the title, for `aria-labelledby` of the card and of controls inside it. |
+| `title` | `ReactNode` |  |
+| `count?` | `ReactNode` | The muted part after the title: "· 3 people". |
+| `action?` | `ReactNode` | Something at the right end of the name's line, such as "Preset ▾". |
+| `className?` | `string` |  |
+| `children` | `ReactNode` |  |
+
+### `SectionLabel`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 7 files: screens/attachments, screens/balances, screens/categories (4), screens/expenses.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id?` | `string` |  |
+| `action?` | `ReactNode` |  |
+| `children` | `ReactNode` |  |
+
+### `RowGroup`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 5 files: screens/More.tsx, screens/account (2), screens/export, screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `heading` | `string` |  |
+| `children` | `ReactNode` |  |
+
+**Variants** (part of the design):
+
+- `styles/components.css` `.split-card`: An empty line as the first child keeps the card padding.
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/expenses.css` `.expense-empty`: Own empty line: use .empty-line.
+- [ ] `styles/account.css` `.split-card`: Recovery code card changes the card padding.
+- [ ] `styles/categories.css` `.split-card`: Category editor card changes the card padding.
+- [ ] `styles/group-card.css` `.split-card`: Group card changes the card padding.
+- [ ] `styles/summary.css` `.split-card`: Summary cards change the card padding.
+- [ ] `styles/items-view.css` `.card-section`: Items view changes the gap between cards.
+- [ ] `styles/item-sheet.css` `.split-card`: Preset row in the item sheet drops the card look.
+
+## Text rows
+
+<a id="part-rows"></a>
+
+Label on the left, value or control on the right, an optional muted second line. Rows in a text card are divided by a line; there is no line above the first row. AddRow is an action as a row: a round tile, then the words.
+
+Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open-row`, `.link-row`, `.pick-row`, `.details-card`, `.add-row`, `.switch`, `.stepper`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/rows.light.webp" width="300" alt="Text rows, light"></td><td><img src="parts/rows.dark.webp" width="300" alt="Text rows, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Row | min-height 46px · padding 0px · gap 12px |
+| Row label | font-size 15px · line-height 22.5px |
+| Second line | font-size 12px · color rgb(102, 100, 110) |
+| AddRow | min-height 0px · gap 12px · padding 0px |
+| AddRow tile | width 28px · height 28px · border-radius 50% |
+
+### `Rows`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 29 files: screens/account (4), screens/categories (2), screens/create-group, screens/expenses (5), screens/export, screens/import (4), screens/members (3), screens/presets (2), screens/recurring (3), screens/scan (2), screens/security, screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label?` | `string` |  |
+| `children` | `ReactNode` |  |
+
+### `Row`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 17 files: screens/account (3), screens/expenses (5), screens/export, screens/import (2), screens/members (2), screens/recurring (2), screens/scan (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `Icon?` | `ComponentType<{ className?: string }>` | A mark before the label, as on More rows (a passkey's device). |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` | A short muted line under the label. |
+| `className?` | `string` |  |
+| `children?` | `ReactNode` | The value or control on the right. |
+
+### `OpenRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 3 files: screens/import, screens/members, screens/scan.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `to?` | `string` | A link to this path; without it the row is a button. |
+| `onClick?` | `() => void` |  |
+| `disabled?` | `boolean` | Shown muted and not usable. |
+| `aside?` | `ReactNode` | Shown before the ›, such as small pictures. |
+
+### `LinkRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 2 files: screens/presets, screens/recurring.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `to` | `string` |  |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `value?` | `ReactNode` | The value on the right, before the ›. |
+| `name?` | `string` | The link's name when the visible words are not enough ("Edit Rent"). |
+
+### `SelectRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/create-group, screens/expenses, screens/import (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `value` | `T` |  |
+| `options` | `readonly T[]` |  |
+| `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
+| `name` | `(option: T) => string` | The words of each option; the chosen one shows on the right with a ▾. |
+| `selectLabel?` | `string` | The select's own name when the visible label is not enough ("Match for Ana"). |
+| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `invalid?` | `boolean` |  |
+| `disabled?` | `boolean` |  |
+| `onChange` | `(option: T) => void` |  |
+
+### `FileRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 2 files: screens/export, screens/import.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `value` | `string` | The chosen file's name, or "Choose a CSV" before one is picked. |
+| `accept` | `string` |  |
+| `disabled?` | `boolean` |  |
+| `onFile` | `(file: File) => void` |  |
+
+### `FieldRow`
+
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 2 files: screens/security, screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `ReactNode` |  |
+
+### `SwitchRow`
+
+[screens/expenses/fields.tsx](../../apps/web/src/screens/expenses/fields.tsx). 2 files: screens/recurring, screens/scan.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `string` |  |
+| `sub?` | `string` | The short muted line under the label. |
+| `checked` | `boolean` |  |
+| `onChange` | `(checked: boolean) => void` |  |
+
+### `AddRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 14 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (2), screens/presets (2), screens/recurring (2), screens/scan.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `ReactNode` |  |
+| `Icon?` | `ComponentType<{ className?: string }>` | The mark in the round tile; + by default. |
+| `disabled?` | `boolean` |  |
+| `danger?` | `boolean` | A red row for Delete; it opens the confirm sheet. |
+| `name?` | `string` | The name when the visible words are not enough ("Delete Rent"). |
+| `ref?` | `Ref<HTMLButtonElement>` | The button, for focus to come back to when a sheet it opened closes. |
+| `onClick` | `() => void` |  |
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/category-picker.css` `.cat-field`: Category row drawn by hand: use OpenRow with a CategoryTile.
+- [ ] `styles/item-sheet.css` `.split-line`: Item sheet rows restyle the row label.
+
+## Icon rows
+
+<a id="part-nav-rows"></a>
+
+More-style rows: a line icon, the label and second line, a value, then › or another end mark. Cards of icon rows have no dividers. NavRow opens a screen, ActionRow does something here, InfoRow only shows, PickRow chooses, FieldRow (Card.tsx) holds a control.
+
+Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/nav-rows.light.webp" width="300" alt="Icon rows, light"></td><td><img src="parts/nav-rows.dark.webp" width="300" alt="Icon rows, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Icon row | min-height 54px · padding 0px 8px · gap 12px |
+| Icon | width 19px · height 19px · color rgb(107, 90, 158) |
+
+### `NavRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/More.tsx, screens/export, screens/members, screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
+| `Icon?` | `ComponentType<{ className?: string }>` | The mark on the left; without it an empty slot keeps the text in line with the rows above. |
+| `to` | `string` |  |
+| `disabled?` | `boolean` | Shown muted and not a link, such as Open the summary while the period runs backwards. |
+
+### `ActionRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 8 files: screens/account (4), screens/export, screens/members (2), screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
+| `Icon?` | `ComponentType<{ className?: string }>` | The mark on the left; without it an empty slot keeps the text in line with the rows above. |
+| `End?` | `ComponentType<{ className?: string }> \| null` | The mark on the right: › by default, a download arrow for a file, none for a step done here. |
+| `danger?` | `boolean` | Red: a step that removes something, such as Delete account. |
+| `disabled?` | `boolean` |  |
+| `name?` | `string` | The button's name when the label alone does not say what it does; the sub line describes it. |
+| `onClick` | `() => void` |  |
+
+### `InfoRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 1 files: screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
+| `Icon?` | `ComponentType<{ className?: string }>` | The mark on the left; without it an empty slot keeps the text in line with the rows above. |
+
+### `PickRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 1 files: screens/export.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `value` | `T` |  |
+| `options` | `readonly T[]` |  |
+| `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
+| `name` | `(option: T) => string` | The words of each option; the chosen one shows on the right with a ▾. |
+| `selectLabel?` | `string` | The select's own name when the visible label is not enough ("Match for Ana"). |
+| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `invalid?` | `boolean` |  |
+| `disabled?` | `boolean` |  |
+| `onChange` | `(option: T) => void` |  |
+
+**Variants** (part of the design):
+
+- `styles/split-card.css` `.more`: An icon row inside a text row list keeps the text row inset.
+
+## Tabs and Segments
+
+<a id="part-tabs"></a>
+
+One segmented row: a grey track, the chosen option a raised white pill. Tabs switch a panel under them (Equal / Shares / Exact / Items, Repeats every). Segments are the same row for a choice with no panel (period, All / Some items, scan readers), single or several on.
+
+Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods`, `.segments--scroll`, `.period-control`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/tabs.light.webp" width="300" alt="Tabs and Segments, light"></td><td><img src="parts/tabs.dark.webp" width="300" alt="Tabs and Segments, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Track | padding 4px · border-radius 999px · background-color rgb(245, 244, 241) |
+| Option | min-height auto · font-size 12px · border-radius 16px |
+
+### `Tabs`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 2 files: screens/expenses, screens/recurring.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `string` |  |
+| `options` | `readonly T[]` |  |
+| `value` | `T` |  |
+| `name` | `(option: T) => string` | The words on each tab. |
+| `tabId` | `(option: T) => string` | Id of each tab button. |
+| `focusable?` | `T` | The tab that takes focus on Tab: the chosen one by default. |
+| `controls` | `string` | Id of the panel the tabs control. |
+| `onChange` | `(option: T) => void` |  |
+
+### `Segments`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 3 files: components, screens/expenses, screens/scan.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `string` |  |
+| `options` | `readonly T[]` |  |
+| `value` | `T \| readonly T[]` | The chosen option, or every option that is on when several can be. |
+| `name` | `(option: T) => string` | The words on each option. |
+| `disabled?` | `(option: T) => boolean` |  |
+| `scroll?` | `boolean` | Lets a long row (five periods) scroll sideways instead of squeezing. |
+| `className?` | `string` | A class for where the screen places the row, such as `period-control`. |
+| `onChange` | `(option: T) => void` |  |
+
+### `PeriodControl`
+
+[components/PeriodControl.tsx](../../apps/web/src/components/PeriodControl.tsx). 1 files: screens/summary.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `value` | `RangeKey \| null` | The chosen period; null when none is (a month opened from By month). |
+| `label` | `string` |  |
+| `onChange` | `(key: RangeKey) => void` |  |
+| `keys?` | `readonly RangeKey[]` | The periods offered, in order. Default: all five, with Custom. |
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/activity.css` `.activity-pills`: Activity filter (All / Mine / Edits) is its own pill row: use Segments.
+- [ ] `styles/activity.css` `.activity-pill`: Same row: one Segments option each.
+
+## Buttons
+
+<a id="part-buttons"></a>
+
+Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity.
+
+Canvas board: **PartButtons** (page "Shared parts"). Classes: `.button`, `.icon-button`, `.header-add`, `.button-row`, `.card-button`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/buttons.light.webp" width="300" alt="Buttons, light"></td><td><img src="parts/buttons.dark.webp" width="300" alt="Buttons, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Button | min-height 52px · padding 8px 22px · border-radius 999px · font-size 15px |
+| Icon button | width 44px · height 44px |
+| Focus ring | outline-width 3px · outline-offset 0px · outline-color rgb(255, 255, 255) |
+
+No component yet: screens write the classes above by hand.
+
+**Variants** (part of the design):
+
+- `styles/forms.css` `.button`: button-row and the actions of a notice lay buttons out.
+- `styles/photos-sheet.css` `.card-button`: Photo viewer actions in one row.
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/balances.css` `.home-actions`: Add expense row restyles .button: use button--block.
+- [ ] `styles/desktop.css` `.home-actions`: Desktop copy of the same row.
+- [ ] `styles/balances.css` `.share-button`: Share button sizes its own icon: use icon-button--framed.
+- [ ] `styles/balances.css` `.button`: Restyles .button inside home-actions.
+- [ ] `styles/expenses.css` `.button`: Restyles .button for detail delete and the list: use button--danger / button--ghost.
+- [ ] `styles/receipt.css` `.button`: Shares button in an Assign items row restyles .button.
+
+## Chips
+
+<a id="part-chips"></a>
+
+Small pills that add or pick one thing. Today there are three looks with no shared component: the cat-chip (add a member, a category, a day), the member chip of Assign items, and the search filter chip.
+
+Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-chips`, `.split-chip`, `.chip`, `.assign-chip`, `.search-chip`, `.search-add`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/chips.light.webp" width="300" alt="Chips, light"></td><td><img src="parts/chips.dark.webp" width="300" alt="Chips, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Chip | min-height auto · padding 0px 16px 0px 12px · font-size 13px |
+| Member chip | min-height 44px · padding 0px 16px · font-size 14px |
+| Search chip | min-height auto · padding 0px 4px 0px 0px · font-size 13px |
+
+No component yet: screens write the classes above by hand.
+
+**Variants** (part of the design):
+
+- `styles/split-card.css` `.cat-chip`: Chips in the add-people row of a split card wrap tighter.
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/scan-flags.css` `.flag-pills`: Scan flag pills are a fourth chip look: use the shared chip.
+- [ ] `styles/scan-flags.css` `.flag-pill`: Same.
+- [ ] `styles/split.css` `.chip-strip`: Old chip strip: check if still used, else use cat-chip row.
+
+## Member avatars and category tiles
+
+<a id="part-avatars"></a>
+
+A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. Both are decorative: the name is always written beside them.
+
+Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, `.cat-tile`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/avatars.light.webp" width="300" alt="Member avatars and category tiles, light"></td><td><img src="parts/avatars.dark.webp" width="300" alt="Member avatars and category tiles, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Avatar | width 40px · height 40px · font-size 15px |
+| Category tile (row) | width 36px · height 36px |
+
+### `MemberAvatar`
+
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 11 files: screens/More.tsx, screens/activity, screens/balances (3), screens/expenses (5), screens/who-are-you.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `name` | `string` |  |
+| `index` | `number` | Position of the member in join order: picks the tone, so a member keeps one colour. |
+| `className?` | `string` |  |
+
+### `CategoryTile`
+
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 10 files: components, screens/categories (5), screens/expenses (3), screens/summary.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `visual` | `CategoryVisual` |  |
+| `size?` | `TileSize` |  |
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/activity.css` `.member-avatar`: Avatar resized to 32px: give MemberAvatar a size prop (sm 32).
+- [ ] `styles/balances.css` `.member-avatar`: Avatar resized to 56px on Member: MemberAvatar size lg.
+- [ ] `styles/filter-sheet.css` `.member-avatar`: Avatar resized to 32px: MemberAvatar size sm.
+- [ ] `styles/group-card.css` `.member-avatar`: Avatar resized to 34px: snap to sm 32.
+- [ ] `styles/items-view.css` `.member-avatar`: Avatars resized to 32px and 22px: sizes sm and xs.
+- [ ] `styles/settle-up.css` `.member-avatar`: Avatar resized to 48px: snap to lg.
+- [ ] `styles/expenses.css` `.avatar`: Own 28px .avatar (fields.tsx Avatar) with other tones: use MemberAvatar.
+- [ ] `styles/receipt.css` `.avatar`: Stacked .avatar in Assign items: use MemberAvatar xs.
+
+## Text field
+
+<a id="part-fields"></a>
+
+Label above, a pill input, a muted hint under it, the error in red under the hint. Error also outlines the input red.
+
+Canvas board: **PartFields** (page "Shared parts"). Classes: `.field`, `.input`, `.fieldset`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/fields.light.webp" width="300" alt="Text field, light"></td><td><img src="parts/fields.dark.webp" width="300" alt="Text field, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Input | min-height 48px · padding 8px 16px · border-radius 24px · border-width 1px |
+| Label | font-size 14px · margin-bottom 0px |
+| Focus | outline-width 3px · outline-offset 0px · border-color rgb(227, 225, 219) |
+
+### `Field`
+
+[components/Field.tsx](../../apps/web/src/components/Field.tsx). 2 files: screens/members (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `string` |  |
+| `hint?` | `string \| null` |  |
+| `error?` | `string \| null` |  |
+| `children` | `(aria: { 'aria-invalid': true \| undefined; 'aria-describedby': string \| undefined; }) => ReactNode` | The control, given its `aria-invalid` and `aria-describedby`. |
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/settle-up.css` `.field`: Settle pick restyles field label and hint.
+- [ ] `styles/settle-up.css` `.input`: Settle pick restyles the select input.
+
+## Amount field and amount hero
+
+<a id="part-amounts"></a>
+
+Money typed in: one size-40 mono amount for the hero of Add expense, Refund and Settle up; a pill money field in forms. The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.
+
+Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.money-hero`, `.amount-field`, `.amount-hero`, `.amount-hero-text`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/amounts.light.webp" width="300" alt="Amount field and amount hero, light"></td><td><img src="parts/amounts.dark.webp" width="300" alt="Amount field and amount hero, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Hero amount | font-size 40px · line-height 48px |
+| Money field | min-height 48px · border-radius 24px |
+| Amount field | min-height auto · border-radius 0px |
+
+### `MoneyField`
+
+[screens/expenses/fields.tsx](../../apps/web/src/screens/expenses/fields.tsx). 5 files: screens/balances, screens/expenses (3), screens/recurring.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `string` |  |
+| `value` | `string` |  |
+| `onChange` | `(value: string) => void` |  |
+| `unit` | `string` | Unit shown beside the number: a currency code or "%". Empty for none. |
+| `hint?` | `string` |  |
+| `hintWhen?` | `'always' \| 'focus'` | `focus`: the hint shows only while the field has focus (it stays readable by screen readers). |
+| `error?` | `string \| null` | Error text. When set, the field is marked invalid and the text is linked to the input. |
+| `id?` | `string` | Id for the input, so a screen can move focus to it. |
+| `large?` | `boolean` | Large number style for the main amount. |
+| `hero?` | `boolean` | The big centred amount of New expense (board AddExpense): label as an eyebrow, no box. |
+| `prefix?` | `string` | Text before the number, such as the currency symbol. |
+| `placeholder?` | `string` |  |
+| `hideLabel?` | `boolean` | Hide the visible label. The label stays for screen readers. |
+| `disabled?` | `boolean` |  |
+| `onFocus?` | `(input: HTMLInputElement) => void` |  |
+| `onBlur?` | `() => void` |  |
+
+### `AmountField`
+
+[screens/balances/shared.tsx](../../apps/web/src/screens/balances/shared.tsx). 2 files: screens/balances, screens/pay.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `string` |  |
+| `value` | `string` |  |
+| `currency` | `string` |  |
+| `onChange` | `(value: string) => void` |  |
+| `error?` | `string \| null` |  |
+| `hint?` | `string` |  |
+| `inputRef?` | `Ref<HTMLInputElement>` |  |
+
+### `AmountHero`
+
+[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 4 files: screens/balances (2), screens/expenses, screens/summary.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `ReactNode` |  |
+| `labelKind?` | `'caps' \| 'line' \| { title: string }` | How the line above the amount reads: mono caps ("YOU OWE THE GROUP", the default), a plain line (Member: "Member since 15 Dec · is owed overall"), or the screen's title (Expense detail). |
+| `tone?` | `'owes' \| 'owed' \| 'settled'` | Red for owes, green for owed; plain otherwise. |
+| `sub?` | `ReactNode` | The muted line under the amount. |
+| `children?` | `ReactNode` | The amount, usually `<Money />`; none while there is nothing to show yet. |
+
+### `Money`
+
+[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 5 files: screens/balances (2), screens/expenses (2), screens/summary.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `text` | `string` |  |
+
+**Variants** (part of the design):
+
+- `styles/money-hero.css` `.money-field`: The typed hero amount shares AmountHero sizes (sweep 02b).
+- `styles/money-hero.css` `.field`: The hero amount label is the AmountHero mono caps label.
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/settle-up.css` `.amount-hero`: Adds a hint line inside the hero: use AmountHero sub.
+
+## Copy pill
+
+<a id="part-pills"></a>
+
+Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it.
+
+Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/pills.light.webp" width="300" alt="Copy pill, light"></td><td><img src="parts/pills.dark.webp" width="300" alt="Copy pill, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Pill | min-height 48px · padding 5px 5px 5px 16px · border-radius 24px |
+
+### `LinkPill`
+
+[components/LinkPill.tsx](../../apps/web/src/components/LinkPill.tsx). 4 files: screens/create-group, screens/members, screens/pay, screens/security.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `link` | `string` | The link to show and copy. |
+| `label` | `string` | Visible label above the pill, such as "Group link". |
+| `copyLabel` | `string` | Accessible name of the pill button, such as "Copy group link". |
+| `copied` | `string` | Status text after a copy, such as "Link copied." |
+| `copyFailed` | `string` | Status text when the clipboard refused, such as "Could not copy. ..." |
+| `hint?` | `string` | Optional hint under the pill before any copy (a warning to keep the link private). |
+| `tapHint?` | `string` | The status line before a copy; "Tap the link to copy it." by default. |
+
+## Notices and errors
+
+<a id="part-notices"></a>
+
+A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. The header's sync pill and notice cards are on board HeaderNotices.
+
+Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.field__error`, `.sync-pill`, `.sync-notices`, `.app-notices`, `.update-banner`, `.sync-pill-wrap`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/notices.light.webp" width="300" alt="Notices and errors, light"></td><td><img src="parts/notices.dark.webp" width="300" alt="Notices and errors, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Notice | padding 16px · border-radius 20px · font-size 15px |
+
+### `Notice`
+
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 31 files: components, screens/account (3), screens/attachments, screens/categories (3), screens/create-group, screens/expenses (4), screens/members (4), screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (9).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `children?` | `ReactNode` |  |
+| `tone?` | `'info' \| 'warning' \| 'error'` |  |
+| `role?` | `'alert' \| 'status'` |  |
+| `id?` | `string` |  |
+| `className?` | `string` |  |
+
+### `FieldError`
+
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 12 files: features/retention, screens/balances (2), screens/expenses, screens/export, screens/import (3), screens/members, screens/pay, screens/settings, screens/who-are-you.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `children?` | `ReactNode` |  |
+| `id?` | `string` |  |
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/activity.css` `.activity-notice`: Own notice box: use Notice.
+- [ ] `styles/receipt.css` `.receipt-home-notice`: Own notice box on the scan home: use Notice.
+- [ ] `styles/conflict-notice.css` `.conflict-notice`: Conflict card has its own title/body/actions: build it as a Notice with actions.
+- [ ] `styles/conflict-notice.css` `.notice`: Restyles the notice list inside the conflict box.
+
+## Empty state
+
+<a id="part-empty"></a>
+
+A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card).
+
+Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/empty.light.webp" width="300" alt="Empty state, light"></td><td><img src="parts/empty.dark.webp" width="300" alt="Empty state, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Tile | width 64px · height 64px · border-radius 20px |
+
+### `EmptyState`
+
+[components/EmptyState.tsx](../../apps/web/src/components/EmptyState.tsx). 4 files: screens/activity, screens/expenses, screens/members, screens/summary.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `icon` | `ReactNode` | A line icon from components/icons, shown on a soft accent tile. |
+| `title` | `string` |  |
+| `text?` | `string` | One line under the title: what is missing or what is wrong. |
+| `action?` | `ReactNode` | One action, drawn as a secondary button (sweep 03). |
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/settle-up.css` `.settled-hero`: "All settled" is its own tile + title: use EmptyState.
+
+## Screen header
+
+<a id="part-header"></a>
+
+The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add).
+
+Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.page-header`, `.app-header`, `.header-tabs`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/header.light.webp" width="300" alt="Screen header, light"></td><td><img src="parts/header.dark.webp" width="300" alt="Screen header, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Bar | min-height 0px · gap 12px · padding 0px |
+
+### `PageHeader`
+
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 45 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (7), screens/export (3), screens/import, screens/index.tsx, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/settings (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `title` | `ReactNode` | The screen title. Drawn as the page's h1. |
+| `titleId?` | `string` | Id of the h1, for `aria-labelledby` on the screen section. Default `screen-title`. |
+| `backTo?` | `string` | The fixed parent of this screen. Omit it on a top-level screen: no back button. Back is "up" (features/navigation/up.ts): to the origin a link passed, else to this parent; it pops the history when the parent is the entry below, and replaces this entry otherwise. |
+| `backState?` | `unknown` | Router state given to the parent when Back has to open it again (not a pop). |
+| `onBack?` | `() => void` | For a view that is not a route: a back button that calls this instead of a link. |
+| `backLabel?` | `string` | Accessible name of the back button. Default "Back". |
+| `action?` | `ReactNode` | Optional trailing control (a button or link). Wraps under the title at large text sizes. |
+| `titleFocusable?` | `boolean` | Makes the h1 focusable by script (tabIndex -1) so a screen can move focus to it. |
+| `titleRef?` | `Ref<HTMLHeadingElement>` |  |
+| `plainTitle?` | `boolean` | The pill shows a kind ("Expense") and the screen draws its own h1 below (board ExpenseDetail): the pill title is then plain text, not a heading. |
+
+### `ScreenBar`
+
+[components/HeaderSlot.tsx](../../apps/web/src/components/HeaderSlot.tsx). 5 files: components, screens/balances, screens/landing, screens/summary, screens/who-are-you.
+
+### `SyncPill`
+
+[components/SyncPill.tsx](../../apps/web/src/components/SyncPill.tsx). 1 files: components.
+
+**Variants** (part of the design):
+
+- `styles/desktop.css` `.app-header`: The desktop top bar: wider, with the header tabs.
+- `styles/landing.css` `.app-header`: Landing on a wide screen: the header spans the hero.
+- `styles/balances.css` `.home-hero`: The group title block of Balances, not an amount.
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `screens/who-are-you/who-are-you.css` `.screen-bar`: Text back link instead of the framed back button.
+
+## Day head and day gap
+
+<a id="part-day-list"></a>
+
+Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other.
+
+Canvas board: **PartDayList** (page "Shared parts"). Classes: `.day-head`, `.day-gap`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/day-list.light.webp" width="300" alt="Day head and day gap, light"></td><td><img src="parts/day-list.dark.webp" width="300" alt="Day head and day gap, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Day head | font-size 12px · letter-spacing 0.24px · color rgb(107, 90, 158) |
+
+### `DayGap`
+
+[components/DayGap.tsx](../../apps/web/src/components/DayGap.tsx). 2 files: screens/activity, screens/expenses.
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/activity.css` `.day-head`: Activity day head changes size.
+
+## Sticky form footer
+
+<a id="part-footer"></a>
+
+The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted summary line, then the block button. A problem replaces the summary line.
+
+Canvas board: **PartFooter** (page "Shared parts"). Classes: `.form-actions`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/footer.light.webp" width="300" alt="Sticky form footer, light"></td><td><img src="parts/footer.dark.webp" width="300" alt="Sticky form footer, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Footer | padding 8px 24px · gap normal |
+| Summary | font-size 12px · color rgb(102, 100, 110) |
+
+No component yet: screens write the classes above by hand.
+
+**Variants** (part of the design):
+
+- `styles/desk-panel.css` `.form-actions`: In a desktop panel the footer sits at the panel bottom.
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/compare.css` `.compare-footer`: Own sticky footer: use form-actions.
+- [ ] `styles/receipt.css` `.assign-actions`: Assign items bottom bar: use form-actions.
+- [ ] `styles/expenses.css` `.detail-actions`: Expense detail footer adds its own button row: use form-actions.
+
+## Bottom sheet
+
+<a id="part-sheet"></a>
+
+A modal sheet from the bottom: grab handle, title and ×, then content (usually rows). ConfirmSheet is the delete / overpay confirm built on it.
+
+Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-backdrop`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/sheet.light.webp" width="300" alt="Bottom sheet, light"></td><td><img src="parts/sheet.dark.webp" width="300" alt="Bottom sheet, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Sheet | padding 10px 20px 24px · border-top-left-radius 28px |
+| Title | font-size 18px |
+
+### `BottomSheet`
+
+[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 15 files: components (3), screens/balances, screens/categories (2), screens/expenses (5), screens/import, screens/members, screens/security (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `modal` | `Pick<ModalFocus<HTMLElement>, 'rootRef' \| 'onKeyDown'>` | From `useModal`: the dialog's ref and keys. |
+| `look?` | `'filter' \| 'cat'` | `filter`: the sheets of the filter row and the date sheets; `cat`: the category sheet look. |
+| `role?` | `'dialog' \| 'alertdialog'` | `alertdialog` for a sheet that confirms a delete or an overpayment. |
+| `titleId` | `string` |  |
+| `title` | `ReactNode` |  |
+| `describedBy?` | `string` |  |
+| `closeLabel` | `string` |  |
+| `closeRef?` | `Ref<HTMLButtonElement>` |  |
+| `hideClose?` | `boolean` | A sheet that closes by its backdrop or a swipe: the × is there for screen readers only. |
+| `className?` | `string` | Classes after the look's own class. |
+| `busy?` | `boolean` | A save runs: the backdrop does not close the sheet, and the `cat` × is disabled. |
+| `portal?` | `boolean` | False when the caller already renders the sheet in a portal or inside the page. |
+| `onClose` | `() => void` |  |
+| `children` | `ReactNode` |  |
+
+### `ConfirmSheet`
+
+[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 9 files: screens/account, screens/expenses, screens/members (2), screens/presets, screens/recurring, screens/scan, screens/security, screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `title` | `string` |  |
+| `closeLabel` | `string` |  |
+| `name?` | `string` | What the step is about, in a card: a name, a line under it, and an amount on the right. |
+| `meta?` | `string` |  |
+| `amount?` | `string` |  |
+| `children` | `ReactNode` | What happens, and what stays. |
+| `yes` | `string` |  |
+| `yesIcon?` | `ReactNode` |  |
+| `ready?` | `boolean` | False keeps the red button off, for example until the group name is typed. |
+| `failed` | `string` | Shown when `onYes` throws; the sheet stays open. |
+| `onYes` | `() => Promise<void>` |  |
+| `onClose` | `() => void` |  |
+| `returnRef?` | `RefObject<HTMLElement \| null>` |  |
+
+**Follow-ups:** screens that copy or restyle this part instead of using it.
+
+- [ ] `styles/delete-sheet.css` `.sheet`: Delete sheet restyles the sheet head: use ConfirmSheet.
+- [ ] `styles/item-sheet.css` `.sheet`: Item sheet restyles the sheet head and ×.
+- [ ] `styles/photos-sheet.css` `.sheet`: Photos sheet restyles the sheet head.
+- [ ] `styles/versions-sheet.css` `.sheet`: Versions sheet restyles the sheet head.

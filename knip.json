@@ -5,7 +5,12 @@
       "ignoreDependencies": ["@swc/core"]
     },
     "apps/web": {
-      "entry": ["ocr-assets.ts", "src/features/scan/pdf/eval-entry.ts", "tools/category-icons.mjs"],
+      "entry": [
+        "ocr-assets.ts",
+        "src/features/scan/pdf/eval-entry.ts",
+        "tools/category-icons.mjs",
+        "src/design/parts/main.tsx"
+      ],
       "ignoreDependencies": ["onnxruntime-web"]
     },
     "tests/e2e": {
@@ -27,7 +32,8 @@
     },
     "tools/ci": {
       "entry": ["src/coverage-summary.ts"],
-      "ignore": ["test/fixtures/**"]
+      "ignore": ["test/fixtures/**"],
+      "ignoreBinaries": ["vite"]
     },
     "tools/docs": {
       "ignoreDependencies": ["@mermaid-js/mermaid-cli"]
