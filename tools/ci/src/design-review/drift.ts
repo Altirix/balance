@@ -30,9 +30,11 @@ export const SCORES_MARK = 'DESIGN_DRIFT_SCORES ';
  * are set from CI's own pictures, because its browser draws text a little differently.
  */
 export function scoresFromLog(log: string): Scores {
-  const line = log.split('\n').find((l) => l.includes(SCORES_MARK));
+  // The step's own script is echoed into the log too (`echo "DESIGN_DRIFT_SCORES $(jq ...)"`):
+  // only a line whose mark is followed by a JSON object holds the scores.
+  const line = log.split('\n').find((l) => l.includes(`${SCORES_MARK}{`));
   if (line === undefined) throw new Error(`No "${SCORES_MARK.trim()}" line in the log.`);
-  return JSON.parse(line.slice(line.indexOf(SCORES_MARK) + SCORES_MARK.length)) as Scores;
+  return JSON.parse(line.slice(line.indexOf(`${SCORES_MARK}{`) + SCORES_MARK.length)) as Scores;
 }
 
 /** `pnpm design:drift --log <file>`: the same report from the scores in a CI job log. */
