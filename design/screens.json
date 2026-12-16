@@ -904,7 +904,7 @@
         },
         {
           "role": "button",
-          "name": "Add photo"
+          "name": "Add a photo"
         },
         {
           "role": "button",
@@ -1842,6 +1842,55 @@
         {
           "role": "button",
           "name": "Delete expense"
+        }
+      ]
+    },
+    {
+      "id": "expense-detail-photos",
+      "route": "/expenses/:expenseId",
+      "state": "two saved photos before the + tile",
+      "boards": {
+        "light": "ExpenseDetailPhotos",
+        "dark": "ExpenseDetailPhotosDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Photos"
+        },
+        {
+          "role": "button",
+          "name": "Open photo 2 of 2"
+        },
+        {
+          "role": "button",
+          "name": "Add a photo"
+        }
+      ]
+    },
+    {
+      "id": "expense-photos",
+      "route": "/expenses/:expenseId",
+      "state": "a thumbnail tapped: the Photos sheet",
+      "boards": {
+        "light": "ExpensePhotos",
+        "dark": "ExpensePhotosDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Photos"
+        },
+        {
+          "text": "1 of 2"
+        },
+        {
+          "role": "button",
+          "name": "Retake photo 1"
+        },
+        {
+          "role": "button",
+          "name": "Remove"
         }
       ]
     },

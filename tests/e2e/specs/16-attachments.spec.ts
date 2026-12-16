@@ -66,9 +66,10 @@ test('a photo added with an expense reaches the other phone, with no metadata an
   await expect(a.page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
 
-  // The expense detail on A shows the photo as sent.
+  // The expense detail on A shows the photo as sent: no state dot, as for a photo from B.
   await openExpense(a.page, 'Dinner');
-  await expect(a.page.getByText('Sent', { exact: true })).toBeVisible();
+  await expect(a.page.getByRole('button', { name: 'Open photo 1 of 1' })).toBeVisible();
+  await expect(a.page.locator('.photos__dot')).toHaveCount(0);
 
   // B reads the log, then loads the file on demand.
   await syncByReload(b.page);
@@ -146,7 +147,8 @@ test('a photo added offline uploads after the signal returns, then the other pho
   await expect(a.page.getByText('Waiting', { exact: true })).toBeVisible();
 
   await a.context.setOffline(false);
-  await expect(a.page.getByText('Sent', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(a.page.getByText('Waiting', { exact: true })).toBeHidden({ timeout: 30_000 });
+  await expect(a.page.locator('.photos__dot')).toHaveCount(0);
   await expect(pill(a.page)).toHaveText('Synced');
   expect((await serverLog(apiUrl, link)).filter((e) => e.type === 'attachment.added')).toHaveLength(
     1,

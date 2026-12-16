@@ -21,10 +21,6 @@
       "reason": "Scrim behind the change panel, the same over both themes.",
       "values": ["rgb(27 31 36 / 60%)"]
     },
-    "src/styles/attachments.css": {
-      "reason": "Photo viewer: always black, white controls on the photo.",
-      "values": ["#000", "#fff"]
-    },
     "src/styles/currency.css": {
       "reason": "Menu shadow.",
       "values": ["rgb(0 0 0 / 0.2)"]

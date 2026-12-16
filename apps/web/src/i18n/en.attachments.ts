@@ -12,7 +12,7 @@ export const attachments = {
   },
   section: {
     title: 'Photos',
-    add: 'Add photo',
+    add: 'Add a photo',
     take: 'Take photo',
     empty: 'No photos yet.',
     limit: (max: number) => `You can add up to ${max} photos. Remove one to add another.`,
@@ -58,6 +58,8 @@ export const attachments = {
   viewer: {
     title: 'Photo',
     previous: 'Previous',
+    retake: (n: number) => `Retake photo ${n}`,
+    remove: 'Remove',
     counter: (n: number, total: number) => `${n} of ${total}`,
     loading: 'Loading photo',
     unavailable: 'This photo is not available.',

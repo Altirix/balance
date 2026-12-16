@@ -150,6 +150,29 @@ async function scannedForm(page: Page): Promise<void> {
   await page.getByLabel('Description').fill('Corner Cafe');
 }
 
+/** The detail of Groceries with two saved photos (board ExpenseDetailPhotos). */
+async function expenseWithPhotos(page: Page): Promise<void> {
+  await openExpense(page, 'Groceries');
+  await page.evaluate(installImageFixtures);
+  // Screens share one group, so the photos of an earlier screen may be there already.
+  const saved = page.getByRole('button', { name: /^Open photo / });
+  for (let n = (await saved.count()) + 1; n <= 2; n++) {
+    const bytes = await page.evaluate(async () =>
+      Array.from(await window.imageFixtures.jpeg({ width: 600, height: 800, orientation: 1 })),
+    );
+    await page.getByTestId('photo-file-input').setInputFiles({
+      name: `receipt-${n}.jpg`,
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from(bytes),
+    });
+    await page.getByRole('button', { name: `Open photo ${n} of ${n}` }).waitFor();
+  }
+  // Saved photos: wait until both are sent, then back to the top of the screen.
+  await expect(page.locator('.photos__dot')).toHaveCount(0);
+  await expect(page.getByText('Syncing')).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 /** Back into the scan: its draft is kept, so it opens where it was left. */
 async function reopenScan(page: Page): Promise<void> {
   await newExpense(page);
@@ -565,6 +588,12 @@ const REACH: Record<string, Reach> = {
   'category-new': async (page) => {
     await openCategories(page);
     await page.getByRole('link', { name: 'New category' }).click();
+  },
+  'expense-detail-photos': expenseWithPhotos,
+  'expense-photos': async (page) => {
+    await expenseWithPhotos(page);
+    await page.getByRole('button', { name: 'Open photo 1 of 2' }).click();
+    await page.getByRole('dialog', { name: 'Photos' }).getByRole('img').waitFor();
   },
   'expense-detail': async (page) => {
     await openExpense(page, 'Groceries');
