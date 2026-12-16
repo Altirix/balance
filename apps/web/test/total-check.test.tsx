@@ -11,7 +11,7 @@ function check(folded: boolean, onAdd = vi.fn()) {
       printed={1000}
       suspect={false}
       currency="GBP"
-      adds={[{ label: 'Add Water £1.50', onAdd }]}
+      onAddItem={onAdd}
       folded={folded}
       onAddLine={vi.fn()}
       onUseSum={vi.fn()}
@@ -20,13 +20,13 @@ function check(folded: boolean, onAdd = vi.fn()) {
 }
 
 describe('the total check', () => {
-  it('puts the quick adds over the two fixes', async () => {
+  it('puts the quick add over the two fixes', async () => {
     const onAdd = vi.fn();
     render(check(false, onAdd));
     const names = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(names[0]).toBe('Add Water £1.50');
+    expect(names[0]).toMatch(/^Add an item of £\s1\.50$/);
     expect(names).toHaveLength(3);
-    await userEvent.click(screen.getByRole('button', { name: 'Add Water £1.50' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add an item of/ }));
     expect(onAdd).toHaveBeenCalledOnce();
   });
 

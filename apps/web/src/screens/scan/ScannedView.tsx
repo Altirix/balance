@@ -23,7 +23,6 @@ import {
   scanFlags,
   useRead as readInto,
   type LineFlag,
-  type ScanFlags,
 } from '../../features/scan/flags';
 import type { ReviewState } from '../../features/scan/review';
 import { scanKeepSummary } from '../../features/scan/save';
@@ -118,7 +117,7 @@ export function ScannedView(props: ScannedViewProps) {
     />
   );
   const fold = desk.wide && openId !== null;
-  const totalCheck = footerCheck({ form, receiptTotal, session, flags, slots, fold, setOpenId });
+  const totalCheck = footerCheck({ form, receiptTotal, session, slots, fold, setOpenId });
   const checks = (
     <>
       {demo ? <DemoRefusal reason={t.demo.refused.pictures} /> : <KeepNotices keep={keep} />}
@@ -192,7 +191,6 @@ function footerCheck(p: {
   form: ScanHandOff;
   receiptTotal: number | null;
   session: ScanFlowState['session'];
-  flags: ScanFlags;
   slots: { flagsOf: (line: ItemLineDraft) => LineFlag[] };
   fold: boolean;
   setOpenId: (id: string) => void;
@@ -200,29 +198,6 @@ function footerCheck(p: {
   const { form, receiptTotal, session } = p;
   const gap = printedTotalGap(form, receiptTotal);
   if (gap.kind === 'even' || receiptTotal === null) return undefined;
-  const s = t.scan.scanned.totalCheck;
-  const diff = amountToInputText(gap.gap, form.currency);
-  const money = formatAmount(gap.gap, form.currency);
-  // Lines a reader found at just the missing amount, else a new item for it to name.
-  const found = gap.kind === 'left' ? p.flags.ghosts.filter((g) => g.value.price === diff) : [];
-  const adds = found.map((g) => ({
-    label: s.addFound(g.value.name, money),
-    onAdd: () => session.editForm((f) => addGhost(f, g)),
-  }));
-  if (gap.kind === 'left' && adds.length === 0) {
-    adds.push({
-      label: s.addItem(money),
-      onAdd: () => {
-        let id: string | undefined;
-        session.editForm((f) => {
-          const next = addDifferenceLine(f, receiptTotal, '');
-          id = next.draft.split.items.lines.at(-1)?.id;
-          return next;
-        });
-        if (id !== undefined) p.setOpenId(id);
-      },
-    });
-  }
   return (
     <TotalCheck
       gap={gap}
@@ -232,7 +207,15 @@ function footerCheck(p: {
         p.slots.flagsOf(l).some((f) => f.reason === 'total'),
       )}
       currency={form.currency}
-      adds={adds}
+      onAddItem={() => {
+        let id: string | undefined;
+        session.editForm((f) => {
+          const next = addDifferenceLine(f, receiptTotal, '');
+          id = next.draft.split.items.lines.at(-1)?.id;
+          return next;
+        });
+        if (id !== undefined) p.setOpenId(id);
+      }}
       folded={p.fold}
       onAddLine={() =>
         session.editForm((f) => addDifferenceLine(f, receiptTotal, t.scan.review.adjustmentName))

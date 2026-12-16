@@ -13,15 +13,15 @@ interface TotalCheckProps {
   currency: string;
   onAddLine: () => void;
   onUseSum: () => void;
-  /** Quick adds over the fixes: lines a reader found at the missing amount, else a new item. */
-  adds: readonly { label: string; onAdd: () => void }[];
+  /** Quick add over the fixes: an unnamed item at the missing amount, opened to name it. */
+  onAddItem: () => void;
   /** An item is open beside it (desktop): only the first line shows until it is clicked. */
   folded?: boolean;
 }
 
 /**
  * The red total card of a scan, in the footer over "Use these items" (board ScanItemsFlags): the
- * items do not add up to the printed total. Quick adds put in what is missing, one fix adds a line
+ * items do not add up to the printed total. A quick add puts in the missing item, one fix adds a line
  * for the difference, the other trusts the items. It folds to its first line while an item is open.
  */
 export function TotalCheck(props: TotalCheckProps) {
@@ -39,11 +39,11 @@ export function TotalCheck(props: TotalCheckProps) {
         {gap.kind === 'left' ? s.less(diff) : s.more(diff)}
         {props.suspect ? ` ${s.suspect}` : ''}
       </p>
-      {props.adds.map((a) => (
-        <button key={a.label} type="button" className="total-check__fix" onClick={a.onAdd}>
-          {a.label}
+      {gap.kind === 'left' ? (
+        <button type="button" className="total-check__fix" onClick={props.onAddItem}>
+          {s.addItem(diff)}
         </button>
-      ))}
+      ) : null}
       <button type="button" className="total-check__fix" onClick={props.onAddLine}>
         {s.addLine(diff)}
       </button>
