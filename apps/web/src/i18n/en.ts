@@ -234,7 +234,6 @@ export const en = {
   lazy: {
     failed: 'This screen could not be loaded. Check your connection and try again.',
   },
-  header: {},
   sync: {
     label: 'Sync status',
     synced: 'Synced',
@@ -306,9 +305,6 @@ export const en = {
         'There is no signal, or the server is busy. Check your signal and try again.',
     },
     whoAreYou,
-    groupHome: {},
-    expenses: {},
-    activity: {},
     summaries: { title: 'Summaries' },
     more: {
       dataHeading: 'Data',
