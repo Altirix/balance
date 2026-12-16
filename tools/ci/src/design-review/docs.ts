@@ -89,6 +89,16 @@ async function encode(
   return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 }
 
+/** The file's bytes, or undefined when there is none (one read, no check-then-read race). */
+function readIfThere(path: string): Buffer | undefined {
+  try {
+    return readFileSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
 function folderBytes(dir: string): number {
   return readdirSync(dir).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0);
 }
@@ -137,11 +147,10 @@ export async function designDocs(options: DocsOptions, config: ReviewConfig): Pr
     await page.evaluate('globalThis.__name = (f) => f');
     for (const screen of map.screens) {
       for (const theme of THEMES) {
-        const png = join(shots, `${screen.id}.${theme}.png`);
-        if (!existsSync(png)) continue;
+        const png = readIfThere(join(shots, `${screen.id}.${theme}.png`));
+        if (png === undefined) continue;
         const out = join(appDir, shotName(screen.id, theme));
-        const old = existsSync(out) ? readFileSync(out) : undefined;
-        const webp = await encode(page, readFileSync(png), old, config);
+        const webp = await encode(page, png, readIfThere(out), config);
         if (webp === null) kept++;
         else {
           writeFileSync(out, webp);
