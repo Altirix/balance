@@ -1,5 +1,6 @@
 import { categoryById, CATEGORY_PALETTE, type CategoryColor } from '@balance/schema';
 import { allocate, compareMemberIds } from '../money/allocate';
+import { isOpenReceipt } from '../projection/invariants';
 import type { ProjectionState } from '../projection/state';
 import { OTHER_CATEGORY_ID, PERCENT_TOTAL } from './constants';
 import type {
@@ -97,7 +98,8 @@ function percents(totals: readonly number[], ids: readonly string[]): number[] {
 }
 
 /**
- * Summary of non-deleted expenses with an expense date in `range` (F15, D23). All amounts are
+ * Summary of non-deleted expenses with an expense date in `range` (F15, D23). An open receipt
+ * (I21) is left out until every line has a member: it does not count yet. All amounts are
  * base-currency minor units, as stored on the expense. Refunds are negative expenses and reduce
  * the totals. Settlements are not spending and are ignored. Pure: same input, same output.
  * Expense dates are calendar dates in the group time zone (D28), so months need no conversion.
@@ -120,6 +122,7 @@ export function summarize(
     if (expense.deleted) continue;
     const data = expense.data;
     if (!inRange(data.expense_date, range)) continue;
+    if (isOpenReceipt(data.split)) continue;
     count += 1;
     total += data.base_amount;
     const info = resolveCategory(state, data.category_id, options.categoryAliases);

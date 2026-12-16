@@ -27,6 +27,7 @@ import {
 import { keepGroup, type RetentionSettings } from '../db/retention';
 import { errorBody } from '../http/errors';
 import { parseJsonBody } from '../http/request';
+import type { ScanService } from '../scan/service';
 import type { RateLimits } from '../security/rate-limit';
 import type { ObjectStorage } from '../storage/types';
 import type { GroupStateLoader } from '../sync/state-loader';
@@ -45,6 +46,8 @@ export interface GroupDeleteRoutesOptions {
    * deleted for every client; the worker finishes the purge. Report only safe fields.
    */
   onPurgeError?: (err: Error) => void;
+  /** The scan service, when the scan is on. A delete drops the scan jobs of the group. */
+  scan?: Pick<ScanService, 'dropGroup'>;
 }
 
 /** Maps a store error to its response, or rethrows. */
@@ -94,6 +97,8 @@ export function groupDeleteRoutes(
       }
       return errorResponse(c, err);
     }
+    // No scan job of a deleted group goes on to the GPU or waits in memory (M5-13 U12).
+    options.scan?.dropGroup(group.id);
     // The group is gone for every client from the commit above. The purge of files and rows runs
     // now; if it fails, the marked row stays and the worker finishes it on its next tick.
     try {

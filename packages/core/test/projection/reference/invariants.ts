@@ -1,4 +1,12 @@
-import type { ExpenseCreatedPayload, MemberPeriod, Payer, Share, Split } from '@balance/schema';
+import {
+  MAX_RECEIPT_ASSIGNEE_ENTRIES,
+  type ExpenseCreatedPayload,
+  type MemberPeriod,
+  type Payer,
+  type Share,
+  type Split,
+} from '@balance/schema';
+import { allocate } from '../../../src/money/allocate';
 import { isCurrencyCode } from '../../../src/money/currency';
 import { validateBaseMatchesRate } from '../../../src/projection/invariants';
 import { computeShares } from '../../../src/split/compute';
@@ -63,11 +71,17 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
       break;
     }
     case 'item': {
+      // M5-13 U1: at most MAX_RECEIPT_ASSIGNEE_ENTRIES assignee entries over all lines.
+      const entries = split.inputs.items.reduce((n, i) => n + i.assignees.length, 0);
+      if (entries > MAX_RECEIPT_ASSIGNEE_ENTRIES) {
+        out.push({ invariant: 'SHARES_MATCH_SPLIT', message: 'RECEIPT_TOO_LARGE' });
+        break;
+      }
       if (amount !== undefined) {
         const { items, discount, tax, tax_included, tip } = split.inputs;
         const receipt =
           total(items.map((i) => i.price)) - BigInt(discount) + BigInt(tax_included ? 0 : tax);
-        const sum = receipt + BigInt(tip);
+        const sum = receipt + BigInt(split.inputs.service ?? 0) + BigInt(tip);
         const expected = BigInt(Math.abs(amount));
         if (sum !== expected) {
           out.push({ invariant: 'I14', message: `receipt total ${sum} is not ${expected}` });
@@ -144,9 +158,56 @@ export function validateExpenseInvariants(
   const splitViolations = validateSplitInvariants(expense.split, expense.amount);
   out.push(...splitViolations);
   if (expense.amount !== 0 && splitViolations.length === 0) {
-    out.push(...validateSharesMatchSplit(expense));
+    if (isOpenReceipt(expense.split)) out.push(...validateOpenReceipt(expense));
+    else out.push(...validateSharesMatchSplit(expense));
   }
   return out;
+}
+
+/**
+ * Open receipt (I21): an item split with a line that has no member (or weights that sum to 0), or
+ * a member whose item subtotal is below 0. Written out plainly: one allocate for each line.
+ */
+export function isOpenReceipt(split: Split): boolean {
+  if (split.method !== 'item') return false;
+  const subtotal = new Map<string, number>();
+  for (const line of split.inputs.items) {
+    const weights = line.assignees.map((a) => a.weight);
+    if (weights.reduce((a, b) => a + b, 0) <= 0) return true;
+    const parts = allocate(
+      line.price,
+      line.assignees.map((a) => a.member_id),
+      weights,
+    );
+    line.assignees.forEach((a, i) => {
+      subtotal.set(a.member_id, (subtotal.get(a.member_id) ?? 0) + (parts[i] ?? 0));
+    });
+  }
+  return [...subtotal.values()].some((v) => v < 0);
+}
+
+/** I21: receipt rules without the assignment, and shares equal to the payer lines. */
+export function validateOpenReceipt(expense: ExpenseCreatedPayload): InvariantViolation[] {
+  if (expense.split.method !== 'item') return [];
+  const { items, discount } = expense.split.inputs;
+  const itemSum = total(items.map((i) => i.price));
+  if (expense.amount <= 0 || itemSum <= 0n || BigInt(discount) > itemSum) {
+    return [{ invariant: 'I21', message: 'open receipt breaks the receipt rules' }];
+  }
+  const shares = [...expense.shares].sort((a, b) => (a.member_id < b.member_id ? -1 : 1));
+  const payers = [...expense.payers].sort((a, b) => (a.member_id < b.member_id ? -1 : 1));
+  const same =
+    shares.length === payers.length &&
+    shares.every((s, i) => {
+      const p = payers[i];
+      return (
+        p !== undefined &&
+        p.member_id === s.member_id &&
+        p.amount === s.amount &&
+        p.base_amount === s.base_amount
+      );
+    });
+  return same ? [] : [{ invariant: 'I21', message: 'shares of an open receipt are not payers' }];
 }
 
 /**

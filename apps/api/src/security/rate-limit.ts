@@ -288,6 +288,12 @@ export interface RateLimits {
   /** Most units that one push may take: the smaller capacity of the two commit budgets. */
   commitWorkCapacity: number;
   /**
+   * Takes `units` of receipt work from the IP and the group budgets (`receiptWorkPerIp`,
+   * `receiptWorkPerGroup`), in one step, or none (security review M5-13, U1). Buckets of their
+   * own, never the push buckets.
+   */
+  takeReceiptWork(c: Context, groupId: string, units: number): TakeResult;
+  /**
    * Holds what a PIN request needs before its slow scrypt work, in this order (M2-14 R1):
    *
    * | Step | Refused with |
@@ -365,6 +371,8 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const deleteIp = make(limits.groupDeletePerIp);
   const commitGroup = make(limits.batchCommitEventsPerGroup);
   const commitIp = make(limits.batchCommitEventsPerIp);
+  const receiptGroup = make(limits.receiptWorkPerGroup);
+  const receiptIp = make(limits.receiptWorkPerIp);
   const pinGate = createWorkGate(limits.pinHashSlots);
 
   const both = (byGroup: RateLimiter, byIp: RateLimiter, groupKeyPrefix = '') =>
@@ -422,6 +430,13 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
       limits.batchCommitEventsPerGroup.max,
       limits.batchCommitEventsPerIp.max,
     ),
+    takeReceiptWork(c, groupId, units) {
+      // The IP first, so a refused IP never uses the budget that the whole group shares.
+      return takeAll([
+        [receiptIp, clientIpKey(c, trustedProxyHops), units],
+        [receiptGroup, groupId, units],
+      ]);
+    },
     reservePinWork(c, groupId, kind) {
       // The slot first: a request refused for load uses no budget.
       const slot = pinGate.enter();

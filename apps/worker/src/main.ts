@@ -61,6 +61,7 @@ async function main(): Promise<void> {
             log,
             backfillDays: config.ratesBackfillDays,
             publishAt: config.ratesPublishAt,
+            maxDailyMoveFactor: limits.rateFetch.maxDailyMoveFactor,
           }),
         }
       : {}),

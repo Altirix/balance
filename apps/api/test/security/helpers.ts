@@ -21,6 +21,8 @@ export function limitsWith(
     stream: PERMISSIVE_TEST_LIMITS.stream,
     upload: PERMISSIVE_TEST_LIMITS.upload,
     retention: PERMISSIVE_TEST_LIMITS.retention,
+    scan: PERMISSIVE_TEST_LIMITS.scan,
+    rateFetch: PERMISSIVE_TEST_LIMITS.rateFetch,
   };
 }
 

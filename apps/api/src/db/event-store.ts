@@ -6,6 +6,7 @@ import {
   ProjectionBuilder,
   ProjectionError,
   providerRateClaim,
+  receiptAssigneeEntries,
   stampEvent,
   type AppliedEvent,
   type ProjectionErrorCode,
@@ -24,7 +25,14 @@ import {
   type ClientEvent,
   type PushErrorCode,
 } from '@balance/schema';
-import { ATTACHMENT_MISSING_REASON, missingAttachmentEvents } from '../attachments/presence';
+import {
+  ATTACHMENT_IN_BATCH_REASON,
+  ATTACHMENT_LIMIT_REASON,
+  ATTACHMENT_MISSING_REASON,
+  attachmentInBatch,
+  missingAttachmentEvents,
+  ownerPhotoLimitReached,
+} from '../attachments/presence';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import type { TakeResult } from '../security/rate-limit';
@@ -125,11 +133,18 @@ export type AppendOptions = AppendBase &
          * what its staged bytes cost on top (`commitWorkUnits`). Refused: `CommitWorkRefusedError`.
          */
         commitWork?: (units: number) => TakeResult;
+        /**
+         * Takes units of receipt work (security review M5-13, U1): just before an
+         * `expense.items_assigned` applies, the assignee entries of its target receipt in the
+         * working state, at least 1 (`receiptWorkUnits`). Refused: `ReceiptWorkRefusedError`.
+         */
+        receiptWork?: (units: number) => TakeResult;
       }
     | {
         caller: Extract<AppendCaller, { kind: 'server' }>;
         allowSystemAuthor?: boolean;
         commitWork?: undefined;
+        receiptWork?: undefined;
       }
   );
 
@@ -178,6 +193,20 @@ export class CommitWorkRefusedError extends Error {
   constructor(retryAfterSeconds: number) {
     super('Import commit budget is spent');
     this.name = 'CommitWorkRefusedError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/**
+ * Thrown inside the append transaction when the receipt work budgets cannot pay for an
+ * `expense.items_assigned` (security review M5-13, U1). Nothing was applied; the route answers
+ * 429 with `Retry-After`.
+ */
+export class ReceiptWorkRefusedError extends Error {
+  readonly retryAfterSeconds: number;
+  constructor(retryAfterSeconds: number) {
+    super('Receipt work budget is spent');
+    this.name = 'ReceiptWorkRefusedError';
     this.retryAfterSeconds = retryAfterSeconds;
   }
 }
@@ -336,6 +365,18 @@ export function commitWorkUnits(eventCount: number, stagedBytes: number): number
 export function commitEventUnits(event: ClientEvent): number {
   if (event.type !== 'import.committed') return 0;
   return Math.min(event.payload.event_count, MAX_IMPORT_BATCH_EVENTS);
+}
+
+/**
+ * Work units of one `expense.items_assigned` (security review M5-13, U1): the assignee entries of
+ * its target receipt in `state`, at least 1. The fold derives the whole receipt for each such
+ * event, so its cost follows the receipt, not the event. Any other event costs 0.
+ */
+export function receiptWorkUnits(state: ProjectionState, e: ClientEvent): number {
+  if (e.type !== 'expense.items_assigned') return 0;
+  const split = state.expenses[e.entity_id]?.data.split;
+  if (split?.method !== 'item') return 1;
+  return Math.max(1, receiptAssigneeEntries(split.inputs));
 }
 
 function fromStored(row: EventRow, groupId: string, hash: Uint8Array): AppendResult {
@@ -546,6 +587,16 @@ export async function appendInTransaction(
       results.push(failure(e.id, 'invalid', 'ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON));
       continue;
     }
+    if (attachmentInBatch(e)) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'BATCH_INVALID', ATTACHMENT_IN_BATCH_REASON));
+      continue;
+    }
+    if (ownerPhotoLimitReached(builder.state, e)) {
+      failed = true;
+      results.push(failure(e.id, 'invalid', 'ATTACHMENT_LIMIT', ATTACHMENT_LIMIT_REASON));
+      continue;
+    }
     if (opensBatchOverLimit(builder.state, e, maxOpenBatches, staleBefore)) {
       failed = true;
       results.push(failure(e.id, 'invalid', 'BATCH_OPEN_LIMIT', BATCH_OPEN_LIMIT_REASON));
@@ -600,6 +651,12 @@ export async function appendInTransaction(
         const paid = options.commitWork(extra);
         if (!paid.allowed) throw new CommitWorkRefusedError(paid.retryAfterSeconds);
       }
+    }
+    // An assignment derives its whole receipt (M5-13, U1): its work is charged before it applies.
+    const receiptUnits = receiptWorkUnits(builder.state, e);
+    if (receiptUnits > 0 && options.receiptWork !== undefined) {
+      const paid = options.receiptWork(receiptUnits);
+      if (!paid.allowed) throw new ReceiptWorkRefusedError(paid.retryAfterSeconds);
     }
     try {
       builder.apply(stored);

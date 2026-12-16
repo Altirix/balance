@@ -86,12 +86,20 @@ describe('section 3.3 worked receipt (EUR, A, B, C)', () => {
   it('shows every part of the table in the preview', () => {
     const p = itemSplitPreview(worked, abc);
     expect(p.members).toEqual([
-      { member_id: 'A', items: 2050, discount: -155, tax: 152, tip: 371, total: 2418 },
-      { member_id: 'B', items: 2775, discount: -209, tax: 205, tip: 503, total: 3274 },
-      { member_id: 'C', items: 1800, discount: -136, tax: 133, tip: 326, total: 2123 },
+      { member_id: 'A', items: 2050, discount: -155, tax: 152, service: 0, tip: 371, total: 2418 },
+      { member_id: 'B', items: 2775, discount: -209, tax: 205, service: 0, tip: 503, total: 3274 },
+      { member_id: 'C', items: 1800, discount: -136, tax: 133, service: 0, tip: 326, total: 2123 },
     ]);
-    expect(p.receipt).toEqual({ items: 6625, discount: -500, tax: 490, tip: 1200, total: 7815 });
-    expect(p.unassigned).toEqual({ items: 0, discount: 0, tax: 0, tip: 0, total: 0 });
+    expect(p.receipt).toEqual({
+      items: 6625,
+      discount: -500,
+      tax: 490,
+      service: 0,
+      tip: 1200,
+      total: 7815,
+    });
+    expect(p.unassigned).toEqual({ items: 0, discount: 0, tax: 0, service: 0, tip: 0, total: 0 });
+    expect(p.assignmentIssue).toBeNull();
     expect(p.unassignedItemIds).toEqual([]);
     expect(p.saveError).toBeNull();
   });
@@ -223,10 +231,10 @@ describe('item split validation', () => {
     expect(computeShares(10, itemSplit(whole), abc).map((s) => s.amount)).toEqual([5, 5]);
   });
 
-  it('rejects negative prices and adjustments with ITEM_AMOUNT_NEGATIVE', () => {
+  it('rejects negative adjustments with ITEM_AMOUNT_NEGATIVE', () => {
     const bad: ItemSplitInputs[] = [
-      receipt([['Pizza', -1000, ['A']]]),
       receipt([['Pizza', 1000, ['A']]], { discount: -1 }),
+      receipt([['Pizza', 1000, ['A']]], { service: -1 }),
       receipt([['Pizza', 1000, ['A']]], { tax: -1 }),
       receipt([['Pizza', 1000, ['A']]], { tip: -1 }),
     ];
@@ -272,10 +280,18 @@ describe('itemSplitPreview for the item assignment screen', () => {
     expect(p.unassignedItemIds).toEqual(['Pepperoni', 'Cola x2']);
     expect(p.saveError).toBe('ITEM_UNASSIGNED');
     expect(p.members).toEqual([
-      { member_id: 'Ana', items: 1325, discount: 0, tax: 0, tip: 133, total: 1458 },
-      { member_id: 'Chloe', items: 225, discount: 0, tax: 0, tip: 22, total: 247 },
+      { member_id: 'Ana', items: 1325, discount: 0, tax: 0, service: 0, tip: 133, total: 1458 },
+      { member_id: 'Chloe', items: 225, discount: 0, tax: 0, service: 0, tip: 22, total: 247 },
     ]);
-    expect(p.unassigned).toEqual({ items: 1750, discount: 0, tax: 0, tip: 175, total: 1925 });
+    expect(p.unassigned).toEqual({
+      items: 1750,
+      discount: 0,
+      tax: 0,
+      service: 0,
+      tip: 175,
+      total: 1925,
+    });
+    expect(p.assignmentIssue).toBe('ITEM_UNASSIGNED');
     expect(p.members.reduce((a, m) => a + m.total, 0) + p.unassigned.total).toBe(3630);
   });
 

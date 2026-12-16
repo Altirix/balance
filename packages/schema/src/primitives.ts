@@ -3,6 +3,7 @@ import { ItemId, MemberId } from './ids';
 import {
   ISO_DATE_LENGTH,
   MAX_EXPENSE_ITEM_ROWS,
+  MAX_ITEM_QUANTITY,
   MAX_MEMBERS_PER_GROUP,
   MAX_NOTE_LENGTH,
   MAX_RATE_LENGTH,
@@ -247,19 +248,33 @@ export const ItemAssignee = z.strictObject({
   weight: z.int().min(1).max(MAX_WEIGHT_THOUSANDTHS).default(1),
 });
 
-/** One receipt line for the item split. Price is after any line discount (04 section 3.2). */
+/**
+ * One receipt line for the item split (04 section 3.2). `price` is the line total in minor units
+ * (all units of the line, after any line discount). A negative price is a discount line
+ * (M5-04). `quantity` is for display only: weights carry who had how many. The assignee list may
+ * be empty while members still assign items (M5-05): such an expense is an open receipt
+ * (I21) and does not count in balances. Sum rules and sign rules are checked in core.
+ */
 export const ItemSplitLine = z.strictObject({
   item_id: ItemId,
-  price: NonNegativeMinorAmount,
-  assignees: memberRows(ItemAssignee),
+  price: MinorAmount,
+  quantity: z.int().min(1).max(MAX_ITEM_QUANTITY).optional(),
+  assignees: z
+    .array(ItemAssignee)
+    .max(MAX_MEMBERS_PER_GROUP, { abort: true })
+    .refine(uniqueMembers, 'Duplicate member'),
 });
 
-/** Item split input: receipt lines plus receipt-level discount, tax, and tip (04 section 3). */
+/**
+ * Item split input: receipt lines plus receipt-level discount, tax, service charge, and tip
+ * (04 section 3). `service` is optional, so events from before M5-04 stay valid; absent means 0.
+ */
 export const ItemSplitInputs = z.strictObject({
   items: z.array(ItemSplitLine).max(MAX_RECEIPT_ITEMS, { abort: true }).min(1),
   discount: NonNegativeMinorAmount,
   tax: NonNegativeMinorAmount,
   tax_included: z.boolean(),
+  service: NonNegativeMinorAmount.optional(),
   tip: NonNegativeMinorAmount,
 });
 
@@ -301,7 +316,7 @@ export const Payer = z.strictObject({
 export type Payer = z.infer<typeof Payer>;
 
 /** Kinds of expense item rows (data model `expense_items.kind`). */
-export const ItemKind = z.enum(['item', 'discount', 'tax', 'tip']);
+export const ItemKind = z.enum(['item', 'discount', 'tax', 'service', 'tip']);
 /** Item kind type. */
 export type ItemKind = z.infer<typeof ItemKind>;
 
@@ -321,5 +336,5 @@ export function uniqueMemberList<T extends z.ZodType<{ member_id: string }>>(row
   return memberRows(row);
 }
 
-/** Expense item rows: receipt lines plus discount, tax, and tip rows. */
+/** Expense item rows: receipt lines plus discount, tax, service, and tip rows. */
 export const ExpenseItems = z.array(Item).max(MAX_EXPENSE_ITEM_ROWS, { abort: true });

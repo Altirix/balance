@@ -7,6 +7,7 @@ import {
   CurrencyCode,
   DeviceId,
   ExpenseItems,
+  ExpenseItemsAssignedPayload,
   ExpenseRateConfirmedPayload,
   ExpenseStatePayload,
   GroupResponse,
@@ -16,6 +17,7 @@ import {
   MAX_EXPENSE_ITEM_ROWS,
   MAX_GROUP_NAME_LENGTH,
   MAX_INITIAL_MEMBERS,
+  MAX_ITEM_ASSIGNMENTS_PER_EVENT,
   MAX_MEMBER_PERIODS,
   MAX_MEMBERS_PER_GROUP,
   MAX_NOTE_LENGTH,
@@ -176,6 +178,19 @@ describe('every list has an item bound that aborts before items are parsed', () 
     expectOnlyTooBig(ItemSplitInputs, { ...base, items: [crowded] }, ['items', 0, 'assignees']);
   });
 
+  it('item assignment rows of one event', () => {
+    const item = newId();
+    const rows = members(MAX_ITEM_ASSIGNMENTS_PER_EVENT + 1).map((member_id) => ({
+      item_id: item,
+      member_id,
+      weight: 1,
+    }));
+    expectOnlyTooBig(ExpenseItemsAssignedPayload, { assignments: rows }, ['assignments']);
+    expect(
+      ExpenseItemsAssignedPayload.safeParse({ assignments: rows.slice(1) }).error?.issues ?? [],
+    ).toEqual([]);
+  });
+
   it('expense payers, shares, item rows, and assignee IDs', () => {
     const lines = members(MAX_MEMBERS_PER_GROUP + 1).map((member_id) => ({
       member_id,
@@ -278,5 +293,24 @@ describe('import and rate check bounds (security review M4-13)', () => {
     expect(l.DEFAULT_OPEN_BATCH_MAX_AGE_DAYS).toBeLessThanOrEqual(l.MAX_OPEN_BATCH_MAX_AGE_DAYS);
     expect(l.RATE_FINAL_SEARCH_DAYS).toBeGreaterThan(l.MAX_RATE_LOOKBACK_DAYS);
     expect(l.DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT).toBeLessThanOrEqual(100);
+  });
+});
+
+describe('receipt size bound (security review M5-13, U1)', () => {
+  it('keeps the assignee entries of a receipt far below what the schema lets a split hold', () => {
+    // Every honest tap fits: one event of rows, and a busy receipt of 50 lines and 10 members.
+    expect(l.MAX_RECEIPT_ASSIGNEE_ENTRIES).toBeGreaterThanOrEqual(l.MAX_ITEM_ASSIGNMENTS_PER_EVENT);
+    expect(l.MAX_RECEIPT_ASSIGNEE_ENTRIES).toBeGreaterThanOrEqual(50 * 10);
+    // The schema alone allows 200 lines of 200 members: the cap is what bounds the work.
+    expect(l.MAX_RECEIPT_ASSIGNEE_ENTRIES * 10).toBeLessThanOrEqual(
+      l.MAX_RECEIPT_ITEMS * l.MAX_MEMBERS_PER_GROUP,
+    );
+  });
+});
+
+describe('stored event byte count (shared by the API and the import wizard)', () => {
+  it('holds the ratio and the row overhead that the server counts with', () => {
+    expect(l.PAYLOAD_STORAGE_RATIO).toEqual([4, 3]);
+    expect(l.EVENT_ROW_OVERHEAD_BYTES).toBe(400);
   });
 });

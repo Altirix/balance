@@ -14,12 +14,15 @@
 | `config/minio.env.example` | Template for object storage settings. |
 | `config/worker.env.example` | Template for the worker: tick interval, batch size, health file, exchange rate fetch, attachment clean up. |
 | `config/web.env.example` | Template for Caddy: the site address (your domain) and the API upstream. |
+| `deploy/compose.scan.yaml` | Optional overlay: a vision runtime (Ollama) on your GPU for the receipt scan. Never started. |
+| `config/scan.env.example` | Template for the scan: runtime URL, model, timeout, queue. Without it the scan is off. |
 | `config/postgres.env` | Real database settings. Not committed. |
 | `config/minio.env` | Real object storage settings. Not committed. |
 | `config/worker.env` | Real worker settings. Not committed. |
 | `config/api.env` | Real API settings. Not committed. |
 | `config/migrate.env` | Real migration job settings. Not committed. |
 | `config/web.env` | Real Caddy settings. Not committed. |
+| `config/scan.env` | Real scan settings. Not committed. Only for the scan overlay. |
 
 ## Not tested
 
@@ -28,6 +31,7 @@
 | Images | Never built. The machine that wrote `deploy/Dockerfile` has no Docker daemon. |
 | Stack | Never started. No health check, no Caddy config, and no MinIO check ever ran. The stack was never built or run, also after the port change below. |
 | Caddyfile | Never loaded by a Caddy binary. `caddy validate` was not run (no Caddy binary on the machine). The new global block (`admin off`, ports 8080 and 8443, `auto_https disable_redirects`), the `http://` site, and `request_body` are untested. |
+| Scan overlay | `deploy/compose.scan.yaml` was never started. The machine has no GPU. `docker compose config` parses it. The GPU reservation, the Ollama health check, the model pull, and the scan itself are untested. See the section "Receipt scan". |
 | What was checked | `docker compose config` parses `compose.yaml`. Every `COPY` path in the Dockerfile was read against the real file layout. The ESLint rules and the dependency graph test pass. |
 | What may break | A pnpm install error, a missing file in an image, a health check that fails, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
 
@@ -49,7 +53,7 @@ Please run the build and the start below once, and report what failed.
 | Source is part of the image | A code change needs `docker compose build`. The old setup mounted the checkout. |
 | Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
 | Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. |
-| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`), not `api.env`. It gets no object storage secret. The script reads the whole API configuration, so compose sets harmless values for `API_PORT` and the storage driver. |
+| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`), not `api.env`. It gets no object storage secret and no other API setting. The script reads `DATABASE_URL` only (`loadMigrateConfig`), and refuses a placeholder password. |
 | Caddy admin | The admin API is off (`admin off`). The health check asks `http://127.0.0.1:8080/healthz`. |
 | Request size | Caddy refuses a `/v1` body over 3 MB (the largest API body is a 2 MiB photo). |
 
@@ -66,7 +70,7 @@ cp config/worker.env.example config/worker.env
 cp config/web.env.example config/web.env
 ```
 
-Set `SITE_ADDRESS` in `config/web.env` to your domain. Set the same database password in `DATABASE_URL` of `api.env`, `migrate.env`, and `worker.env`, and the same MinIO password in both `OBJECT_STORAGE_SECRET_KEY` lines. Then build the images:
+Set `SITE_ADDRESS` in `config/web.env` to your domain. Set the same database password in `DATABASE_URL` of `api.env`, `migrate.env`, and `worker.env`, and the bucket user from `minio.env` (`MINIO_APP_USER`, `MINIO_APP_PASSWORD`) in the `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY` lines of `api.env` and `worker.env`. Never put the MinIO root user there. Then build the images:
 
 ```bash
 docker compose -f deploy/compose.yaml build
@@ -99,8 +103,9 @@ docker compose -f deploy/compose.yaml down
 | 1 | `preflight` | nothing. Fails when an env file has a placeholder password. |
 | 2 | `postgres`, `minio` | `preflight` finished |
 | 3 | `migrate` | `postgres` healthy. Runs once, then exits. |
-| 4 | `api` | `migrate` finished, `postgres` and `minio` healthy |
-| 4 | `worker` | `migrate` finished, `postgres` healthy, `minio` started |
+| 3 | `minio-init` | `minio` healthy. Runs once, then exits. |
+| 4 | `api` | `migrate` and `minio-init` finished, `postgres` and `minio` healthy |
+| 4 | `worker` | `migrate` and `minio-init` finished, `postgres` healthy, `minio` started |
 | 5 | `web` | `api` healthy |
 
 | Port | Service | Published |
@@ -127,9 +132,24 @@ For a local run without a domain, leave `SITE_ADDRESS=localhost` (Caddy makes a 
 | Two API replicas? | They start after `migrate`. Each still runs the same migration at start, and finds nothing to apply. A race is only possible on a start that has a pending migration, and `migrate` has applied it by then. |
 | After an upgrade | `docker compose build`, then `up -d`. Compose runs `migrate` again before the new `api`. |
 
-### The attachment bucket
+### The attachment bucket and its user
 
-The API makes the bucket named by `OBJECT_STORAGE_BUCKET` when it is missing, at its start. MinIO buckets are private until a policy is set, and nothing here sets one. So the stack needs no extra bucket step.
+The API and the worker must not hold the MinIO root login (security review M3-14, S13). The one-shot `minio-init` service makes a user for them.
+
+| Step | What `minio-init` does, with the root login of `config/minio.env` |
+|---|---|
+| 1 | Makes the bucket `MINIO_BUCKET`, when it is missing. MinIO buckets are private until a policy is set, and nothing here sets a public one. |
+| 2 | Makes the policy `balance-bucket`. It allows get, put, and delete of objects in that bucket, and list, location, and create for that bucket. Nothing else. |
+| 3 | Makes the user `MINIO_APP_USER` with the password `MINIO_APP_PASSWORD`, and attaches the policy. |
+
+| Who | Login |
+|---|---|
+| `minio`, `minio-init` | Root user and password (`MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`). |
+| `api`, `worker` | `MINIO_APP_USER` and `MINIO_APP_PASSWORD`, as `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY`. |
+
+The API still asks for the bucket at its start. The policy allows that request, and an existing bucket answers with a conflict, which the API accepts. To change the app password, edit `minio.env`, `api.env`, and `worker.env`, then run `docker compose -f deploy/compose.yaml up -d minio-init api worker`. The init service sets the new password.
+
+**Never run.** The work container has no Docker daemon and no MinIO, so `minio-init` was never started. `docker compose config -q` passes. If your MinIO image is older than 2023, `mc admin policy create` and `mc admin policy attach` are called `mc admin policy add` and `mc admin policy set`. If you prefer commands by hand, run the same `mc` lines of the service from any shell that holds `mc` and the root login.
 
 ## Update the pinned images
 
@@ -140,14 +160,16 @@ F9 asks for images pinned by digest. This is the state:
 | `node:22-alpine` | `deploy/Dockerfile` (`NODE_IMAGE`) | tag and digest | `sha256:4e5e4d77...` read on 2026-12-05 |
 | `caddy:2-alpine` | `deploy/Dockerfile` (`CADDY_IMAGE`) | tag and digest | `sha256:003a9780...` read on 2026-12-05 |
 | `postgres:17-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:f9cf3e1f...` read on 2026-12-05 |
-| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`) | exact release tag only | Open. Could not be read. |
+| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`, `minio-init`) | exact release tag only | Open. Could not be read. |
+| GitHub Actions | `.github/workflows/ci.yml` | tag only (`actions/checkout@v4` and others) | Open. The commit SHAs could not be read here: GitHub access to those repositories was refused. |
 
 Notes:
 
 - The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
 - The tags `22-alpine`, `2-alpine`, `17-alpine` move to new minor versions. The digest does not. Docker uses the digest.
 - The MinIO tag and the registry `quay.io` come from memory of the last public release. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.
-- Dependabot or Renovate can update the digests. Neither is set up yet.
+- Dependabot is set up (`.github/dependabot.yml`): each week it proposes updates for GitHub Actions, npm, Docker, and the compose images. It keeps a digest or a SHA current once one is there.
+- To pin an action, read the commit of its tag, for example `gh api repos/actions/checkout/git/ref/tags/v4`, and write `uses: actions/checkout@<full commit SHA> # v4`. If the tag is an annotated tag, read the commit behind it.
 
 To read a digest and pin it:
 
@@ -171,8 +193,8 @@ openssl rand -base64 24
 
 Two checks stop a start with a placeholder:
 
-- The API refuses to start when `DATABASE_URL` (or `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, `OBJECT_STORAGE_SECRET_KEY`) still holds one. The error names the setting, never the value.
-- Compose runs a small `preflight` service first. If an env file still holds a placeholder, it fails and Postgres and MinIO do not start.
+- The API refuses to start when `DATABASE_URL` (or `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, `OBJECT_STORAGE_SECRET_KEY`) still holds one. `migrate` reads only `DATABASE_URL`, and checks that one. The error names the setting, never the value.
+- Compose runs a small `preflight` service first. If an env file still holds a placeholder (also `MINIO_APP_PASSWORD`), it fails and Postgres and MinIO do not start.
 
 For local work only, set `API_ENV=development` for the API and `BALANCE_ENV=development` for compose. Never do that on a server.
 
@@ -203,6 +225,8 @@ The worker also fills a cache of public exchange rates (D12, ECB reference rates
 | `RATES_BACKFILL_DAYS` | `90` | Days of history loaded at start (1 to 365). Weekends and holidays have no rate. |
 | `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
 
+A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `config/limits.json`, default `1.5`). A quote that moves by more than this factor against the last stored day of its currency is not stored. The worker logs `rate refused` with the currency code and the date, and the previous day stays. A real jump, such as a devaluation, is refused on every run until you raise the factor. Raise it, wait for one run, then set it back. Restart the worker after you edit the file.
+
 ### Bills in a foreign currency
 
 When a recurring bill is in another currency than the group base currency, the worker reads the stored rates and locks the rate of each run date (D11, D12) before it posts the run. The expense gets that rate with source `provider`, and its base amounts follow section 4.3 of `docs/04-algorithms.md`: the total converts once, then the payer and share lines split the result.
@@ -221,7 +245,7 @@ Attachment files (receipt photos, at most 2 MiB each) live in object storage. Th
 | `filesystem` | One box with no MinIO. Files go in a folder. Back up this folder with the database. | `OBJECT_STORAGE_PATH` |
 | `memory` | Development only. Every file is lost at restart. The API refuses it unless `API_ENV=development`. | none |
 
-For `s3`: set the access key and secret to the MinIO root user and password of `config/minio.env`, or make a MinIO service account that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
+For `s3`: set the access key and secret to the bucket user of `config/minio.env` (`MINIO_APP_USER`, `MINIO_APP_PASSWORD`, made by `minio-init`), never to the MinIO root user. With another S3 store, make a user that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
 
 Rules the API applies on every upload (details in `docs/02-architecture.md`, section 5g): type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
 
@@ -315,7 +339,8 @@ The API refuses to start when `API_HOST` is not a loopback address (for example 
 | `pushPerIp`, `pullPerIp` | A flood from one IP. | People behind one shared IP, and only holders of a valid link. |
 | `pushPerGroup`, `pullPerGroup` | A flood on one group. | Members of that group. Any holder of the link can use it up. This is by design. |
 | `maxInstanceGroups` | Number of groups on the server. Exact. | New groups get `413 instance_full`. |
-| `maxInstanceStorageBytes` | Total stored bytes, events and attachment files together. Approximate (read every 30 seconds). | New groups, pushes that add events, and new attachment files get `413 instance_full`. Reads and downloads keep working. |
+| `maxInstanceStorageBytes` | Counted event bytes on the server. Approximate (read every 30 seconds). | New groups and pushes that add events get `413 instance_full`. Uploads, reads, and downloads keep working. |
+| `maxInstanceAttachmentBytes` | Attachment file bytes on the server. Approximate (read every 30 seconds). | A new attachment file gets `413 instance_full`. Pushes, reads, and downloads keep working. |
 | `pinAttemptPerIp`, `pinAttemptPerGroup` | Wrong group PIN entries. A right PIN gives its token back. | Holders of the link who try PINs. A device that holds a PIN grant never needs it to sync. |
 | `pinCheckPerIp`, `pinCheckPerGroup` | Slow PIN hash work. Every unlock, PIN set, change, or removal uses one token, right PIN or wrong. Nothing gives it back. | Devices that enter a PIN. Sync of a device that holds a grant never uses it. A link rotation refills the group budget. |
 | `pinHashSlots` | Memory and CPU: PIN hashes that run at once (`running`, 32 MiB each) and PIN requests that may wait (`queued`). | Over both, a PIN request gets `429` at once, before any hash runs. |
@@ -336,7 +361,7 @@ The API refuses to start when `API_HOST` is not a loopback address (for example 
 | `bodyDeadlineSeconds` | `20` | Most seconds to receive one body after it got a slot. A slower body gets `408 attachment_timeout`. Most 300. |
 | `busyRetrySeconds` | `3` | `Retry-After` of a `429` for a full slot. Most 3600. |
 
-Set `maxInstanceStorageBytes` below the size of your disk. Counted bytes are an estimate of disk use, not an exact count.
+Set `maxInstanceStorageBytes` and `maxInstanceAttachmentBytes` so that the two together stay below the size of your disk. Counted bytes are an estimate of disk use, not an exact count. A full file store refuses uploads only, so people can still add and sync expenses.
 
 ### Request timeouts
 
@@ -387,6 +412,165 @@ What to know:
 | Shutdown or reload | The API closes every stream. Devices reconnect after `retrySeconds`, with backoff if it keeps failing. |
 | Many people behind one IP | Raise `maxPerIp`. Each open app with a visible tab holds one stream. |
 
+## Receipt scan (optional, your own GPU)
+
+The scan reads a receipt photo with a vision model that runs on your own GPU (decision D20). The photo goes to the runtime and nowhere else. There is no hosted service, no third party key, and no default address.
+
+```mermaid
+flowchart LR
+  app["App"] -->|"photo, HTTPS"| caddy["Caddy"]
+  caddy --> api["API (one process)"]
+  api -->|"photo, internal network"| rt["scan-runtime<br/>Ollama on your GPU"]
+  rt -->|"items, tax, tip, total"| api
+  api -->|"draft after the poll"| app
+```
+
+| Fact | Detail |
+|---|---|
+| Status | **Never run.** The machine that wrote the overlay has no GPU and no Docker daemon. `docker compose config` parses it. The scan code ran only against fake runtimes. |
+| Model | `config/scan.env.example` names `qwen2.5vl:7b` as a starting point for a consumer GPU. It was not chosen by a test. Run the evaluation below on your own receipts and change `SCAN_MODEL`. |
+| Off by default | No `SCAN_RUNTIME_URL` means the scan is off. The scan routes answer `404` and `GET /v1/scan/status` says `{"enabled":false}`. The app hides the button. |
+| Where jobs live | In the memory of the API process. Never in the database, object storage, or a log. A restart loses the jobs that run, and the app shows a failed scan. |
+| **One API process** | A job exists only in the process that took it. With two API processes, a poll can reach the other one and get `404`. Run one API process, or make the proxy send one client to one process (sticky routing by client IP or by the `Authorization` header). The scan has no shared queue. The shipped compose stack runs one `api` service. Do not scale it with `--scale api=2` while the scan is on. |
+| Network | The runtime has no auth and an open management API (pull, create, delete a model). It sits on its own `scan` network, which only `api` and `scan-runtime` join. Postgres, MinIO, the worker, and `migrate` cannot reach it. The runtime has `mem_limit` (`SCAN_MEM_LIMIT`, default 16g) and `pids_limit` (`SCAN_PIDS_LIMIT`, default 512). Not tuned on a real GPU. |
+| **Pin the image digest** | The overlay uses the version tag `ollama/ollama:0.12.6`, not `latest`. The digest could not be resolved where the overlay was written, so **you must pin it**: `docker pull ollama/ollama:0.12.6`, then `docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.12.6`, then set `SCAN_RUNTIME_IMAGE=ollama/ollama:0.12.6@sha256:<digest>` for the compose command. |
+| Image size | The API takes at most 2 MiB by default (`scan.maxImageBytes`). Caddy refuses a `/v1` body over 3 MB, so do not set it above 3,000,000. |
+
+### Start the scan
+
+You need an NVIDIA GPU, the NVIDIA driver, and the NVIDIA Container Toolkit on the host. Check the driver:
+
+```bash
+nvidia-smi
+```
+
+Copy the template. It is already set to the overlay service and to the starting model:
+
+```bash
+cp config/scan.env.example config/scan.env
+```
+
+Start the stack with the overlay:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
+Pull the model into the volume `scanmodels`. Use the name from `SCAN_MODEL`. The runtime needs outbound internet for this step only:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull qwen2.5vl:7b
+```
+
+Then cut the route out: restart with the `scan` network internal, so the runtime has no way to the internet. Use the same `SCAN_RUNTIME_IMAGE` as before:
+
+```bash
+SCAN_NETWORK_INTERNAL=true docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
+To pull another model later, start again without that variable, pull, and set it again. Changing `internal` may make Compose recreate the network. The models stay in the volume `scanmodels`. This was not tested.
+
+Check that the model is there and that it runs on the GPU:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama list
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime nvidia-smi
+```
+
+Check that the API has the scan on. The log shows `receipt scan is on`, and the status route answers `enabled: true`:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml logs --no-log-pipe api
+```
+
+```bash
+curl -s https://your.domain.example/v1/scan/status
+```
+
+Turn the scan off again by starting the stack without the overlay:
+
+```bash
+docker compose -f deploy/compose.yaml up -d --remove-orphans
+```
+
+### Settings
+
+| Where | Key | Default | Meaning |
+|---|---|---|---|
+| `config/scan.env` | `SCAN_RUNTIME_URL` | none | Base URL of the OpenAI-compatible API, with `/v1`. The scan is on only when it is set. Only an operator can set it: no request can change it. |
+| `config/scan.env` | `SCAN_MODEL` | none | Model name. Required with the URL. |
+| `config/scan.env` | `SCAN_API_KEY` | none | Optional Bearer key for a runtime that checks one. Ollama needs none. |
+| `config/scan.env` | `SCAN_TIMEOUT_SECONDS` | `90` | Most seconds for one scan. Then the job is `failed` with `timeout`. |
+| `config/scan.env` | `SCAN_CONCURRENCY` | `1` | Scans that run at once. One for one consumer GPU. |
+| `config/scan.env` | `SCAN_QUEUE_LENGTH` | `8` | Scans that may wait. A new scan over it gets `503 scan_busy`. |
+| `config/scan.env` | `SCAN_RESPONSE_FORMAT` | `json_schema` | `none` never asks the runtime for structured output. |
+| `config/limits.json` `scan` | `perGroupPerDay` | `20` | Scans for each group in a day. Over it: `429 scan_quota_exceeded`. In memory, resets on restart. |
+| `config/limits.json` `scan` | `perIp` | `20` in `3600` s | Scan requests for each client IP: `429 rate_limited`. |
+| `config/limits.json` `scan` | `maxActiveJobsPerIp`, `maxActiveJobsPerGroup` | `1`, `2` | Jobs that wait or run for each client IP key (IPv4 address, or IPv6 /56) and for each group: `429 rate_limited`. |
+| `config/limits.json` `scan` | `gpuSecondsPerIp` | `600` in `3600` s | Run time on the scan runtime for each client IP key: `429 rate_limited`. |
+| `config/limits.json` `scan` | `maxImageBytes`, `maxImageSide`, `maxImagePixels` | 2 MiB, 4096, 8,000,000 | Image limits. |
+| `config/limits.json` `scan` | `maxInFlight`, `maxInFlightPerIp`, `bodyDeadlineSeconds` | `4`, `1`, `20` | Image bodies read at once, and the body deadline. |
+| `config/limits.json` `scan` | `jobTtlSeconds`, `maxRetainedJobs` | `600`, `200` | A job is deleted this long after it was made, if no one read it. |
+
+The API refuses to start if `SCAN_MODEL` or another scan key is set with no `SCAN_RUNTIME_URL`. Restart `api` after you edit either file.
+
+### Reasons that a scan fails
+
+The app polls the job and shows a fixed text for the reason. No text of the model or the runtime reaches the app.
+
+| Reason | Meaning | What to check |
+|---|---|---|
+| `runtime_unavailable` | The API could not reach the runtime. The scan is not counted for the group. | Is `scan-runtime` running? Is the URL right? |
+| `runtime_error` | The runtime answered with an error. | `docker compose logs scan-runtime`. Is the model pulled? Does the GPU have memory? |
+| `timeout` | The scan ran past `SCAN_TIMEOUT_SECONDS`. | The first scan loads the model and is slow. Raise the timeout or use a smaller model. |
+| `bad_output` | The answer was not the expected JSON. | Try another model, or run the evaluation. |
+| `response_too_large` | The runtime sent more than 256 KiB. | A model that does not stop. Try another model. |
+| `internal` | The API failed on its own. | The API log. |
+
+The API log has one line for each failed job with the reason only: `scan job failed: timeout`. It never holds an image, an answer, or a key.
+
+### Choose a model: the evaluation
+
+`tests/eval` sends a folder of receipt images to the runtime and prints a table of how many items, taxes, tips, and totals each model got right. **It was never run against a model.** Its scoring has unit tests only.
+
+The runtime has no published port. For the run, publish it on the loopback of the host only. Save this as `deploy/compose.scan-eval.yaml` (do not commit it) and remove it afterwards:
+
+```yaml
+services:
+  scan-runtime:
+    ports:
+      - '127.0.0.1:11434:11434'
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml -f deploy/compose.scan-eval.yaml up -d scan-runtime
+```
+
+Pull each model that you want to compare:
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull gemma3:12b
+```
+
+Put your receipt images in a folder. Each `name.jpg`, `name.png`, or `name.webp` needs a `name.expected.json` next to it. The format is in `tests/fixtures/receipts/images`. Then run, from the repository root on a machine with `pnpm install` done:
+
+```bash
+SCAN_RUNTIME_URL=http://127.0.0.1:11434/v1 pnpm --filter @balance/eval eval -- --dir tests/fixtures/receipts/images --models qwen2.5vl:7b,gemma3:12b
+```
+
+The three images in the fixtures are synthetic and tiny. They only show the format. Use your own receipts for a real choice, and never commit them. When you are done, set `SCAN_MODEL` in `config/scan.env`, then remove the temporary file:
+
+```bash
+rm deploy/compose.scan-eval.yaml
+```
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
+```
+
 ## Same origin only
 
 The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.
@@ -400,4 +584,6 @@ The web app and the API must share one origin. The Caddyfile does this: it serve
 | `413 instance_full` | The whole server is full. Try later or tell the operator. |
 | `429 rate_limited` | Too many requests. Wait for `Retry-After` seconds. |
 | `503 storage_unavailable` | The object store did not answer. The upload can be sent again. |
+| `503 scan_busy` | The scan queue is full. Wait for `Retry-After` seconds. |
+| `429 scan_quota_exceeded` | This group used its scans for the day. Wait for `Retry-After` seconds. |
 | `410 group_deleted` | The group was deleted. The app removes it from the device. |

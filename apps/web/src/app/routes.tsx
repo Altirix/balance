@@ -29,7 +29,9 @@ import {
   WhoAreYou,
 } from '../screens';
 import { Export, JsonImport, PrintView } from '../screens/export';
+import { ReceiptAssign } from '../screens/receipt-assign';
 import { SplitwiseImport } from '../screens/import';
+import { ScanReceipt } from '../screens/scan';
 
 /**
  * Route table. To add a screen: export it from src/screens, add a child route here.
@@ -62,8 +64,10 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/group', element: <GroupHome /> },
           { path: '/group/add', element: <AddExpense /> },
+          { path: '/group/scan', element: <ScanReceipt /> },
           { path: '/group/settle', element: <SettleUp /> },
           { path: '/group/pay', element: <Pay /> },
+          { path: '/group/expenses/:expenseId/assign', element: <ReceiptAssign /> },
           { path: '/expenses', element: <Expenses /> },
           { path: '/expenses/:expenseId', element: <ExpenseDetail /> },
           { path: '/expenses/:expenseId/edit', element: <EditExpense /> },

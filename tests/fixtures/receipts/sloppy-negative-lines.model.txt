@@ -1,0 +1,22 @@
+{
+  "currency": "GBP",
+  "items": [
+    {
+      "name": "Sandwich",
+      "quantity": 1,
+      "line_price": "4.50"
+    },
+    {
+      "name": "Coupon",
+      "quantity": 1,
+      "line_price": "-1.00"
+    },
+    {
+      "name": "Crisps",
+      "quantity": 1,
+      "line_price": "1.20"
+    }
+  ],
+  "discount": "-0.50",
+  "total": "4.20"
+}

@@ -78,6 +78,14 @@ export function PhotoSection(props: Props) {
     };
   }, [db, draft, ownerId]);
 
+  // A photo that reads `uploading` when the screen opens may be a leftover of a reload or a closed
+  // tab mid upload. The queue puts it back to `queued` (it holds the upload lock, so it never
+  // touches a real upload of another tab), also offline.
+  const leftover = rows.some((r) => r.state === 'uploading');
+  useEffect(() => {
+    if (leftover) kickUploads(groupId);
+  }, [groupId, leftover]);
+
   const items = useMemo<Item[]>(() => {
     const local = new Map(rows.map((r) => [r.id, r]));
     const out: Item[] = [];

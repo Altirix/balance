@@ -1,0 +1,21 @@
+{
+  "currency": "JPY",
+  "items": [
+    {
+      "name": "Ramen",
+      "quantity": 2,
+      "unit_price": "900",
+      "line_price": "1800"
+    },
+    {
+      "name": "Gyoza",
+      "quantity": 1,
+      "unit_price": null,
+      "line_price": "450"
+    }
+  ],
+  "tax": "225",
+  "tip": null,
+  "discount": null,
+  "total": "2475"
+}

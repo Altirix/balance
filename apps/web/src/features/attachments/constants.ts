@@ -1,8 +1,10 @@
+import { MAX_ATTACHMENTS_PER_OWNER } from '@balance/schema';
+
 /**
- * Photos on one expense or settlement. The schema sets no per-owner limit (only the server quota
- * in `config/limits.json`), so the app keeps its own small one. It is checked on this device only.
+ * Photos on one expense or settlement: the limit of the schema package, which the server checks
+ * too. The app checks it on this device first, so the member sees it before an upload.
  */
-export const MAX_PHOTOS_PER_OWNER = 5;
+export const MAX_PHOTOS_PER_OWNER = MAX_ATTACHMENTS_PER_OWNER;
 
 /**
  * Most bytes of photo files that stay in the local cache (`blobs`) of this device. Past it, the

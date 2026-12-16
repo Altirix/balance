@@ -25,9 +25,12 @@ const splitErrors = {
   RECEIPT_TOTAL_MISMATCH: 'Split: the receipt total differs from the amount. Open Edit and apply.',
   ITEM_UNASSIGNED: 'Split: give every item at least one member.',
   ITEM_WEIGHT_SUM_ZERO: 'Split: give every item at least one member.',
-  ITEM_AMOUNT_NEGATIVE: 'Split: item, tax, tip, and discount cannot be negative.',
+  ITEM_AMOUNT_NEGATIVE: 'Split: tax, service, tip, and discount cannot be negative.',
   ITEM_DISCOUNT_EXCEEDS_ITEMS: 'Discount: it cannot be more than the items add up to.',
   ITEM_REFUND_UNSUPPORTED: 'Split: a refund cannot use the Item method. Choose another method.',
+  ITEM_SUBTOTAL_NEGATIVE: 'Split: a member has only discount lines. Give them an item too.',
+  RECEIPT_TOO_LARGE:
+    'Split: a receipt holds at most 2,000 item and member pairs. Put fewer members on each item.',
 } as const satisfies Record<SplitErrorCode, string>;
 
 /** Codes that core `validatePayerLines` and `splitAmongPayers` can throw. */
@@ -195,7 +198,7 @@ export const expenses = {
   },
   items: {
     receipt: 'Receipt',
-    hint: 'Tap a name, then tap items.',
+    hint: 'Tap a name, then tap items. A price with a minus sign is a discount line.',
     memberPicker: 'Assign to',
     lines: 'Items',
     emptyLines: 'No items yet. Add the first item.',
@@ -217,6 +220,7 @@ export const expenses = {
     discountHint: 'Optional. Money off the whole receipt.',
     tax: 'Tax',
     taxIncluded: 'Tax is already in the prices',
+    service: 'Service charge',
     tip: 'Tip or service',
     owes: 'Each member owes',
     owesRow: (name: string, amount: string) => `${name} ${amount}`,
@@ -231,7 +235,7 @@ export const expenses = {
     errorNameLong: (max: number) => `Item name: use ${max} characters or fewer.`,
     errorNameChars:
       'Item name: remove hidden or special characters. Use plain letters, numbers, and emoji.',
-    errorPrice: 'Price: enter a number above 0.',
+    errorPrice: 'Price: enter a number. A minus sign makes it a discount line.',
     errorOptional: 'Enter a number, or leave it empty.',
     autoAmountNote: 'Applying sets the expense amount to the receipt total.',
     noItems: 'Add at least one item to continue.',

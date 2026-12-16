@@ -1,0 +1,27 @@
+{
+  "currency": "USD",
+  "items": [
+    {
+      "name": "Pasta",
+      "quantity": 1,
+      "unit_price": "14.50",
+      "line_price": "14.50"
+    },
+    {
+      "name": "Steak",
+      "quantity": 1,
+      "unit_price": "16.00",
+      "line_price": "16.00"
+    },
+    {
+      "name": "Lemonade",
+      "quantity": 2,
+      "unit_price": "4.20",
+      "line_price": "8.40"
+    }
+  ],
+  "tax": null,
+  "tip": "4.00",
+  "discount": "3.00",
+  "total": "39.90"
+}

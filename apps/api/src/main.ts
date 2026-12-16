@@ -3,6 +3,8 @@ import { createApp } from './app';
 import { ConfigError, loadConfig, loadLimits, LOG_LEVELS, type LogLevel } from './config';
 import { createDbClient } from './db/client';
 import { runMigrations } from './db/migrate';
+import { createOpenAiRuntime } from './scan/runtime';
+import { createScanService } from './scan/service';
 import { safeErrorLabel } from './security/safe-error';
 import { createPgHeadListener } from './sync/head-listener';
 import { createStreamHub, streamSettings } from './sync/stream-hub';
@@ -49,12 +51,26 @@ async function main(): Promise<void> {
     }),
     onError: (label) => log('warn', `stream check: ${label}`),
   });
+  // Receipt scan (D20): on only when the operator set SCAN_RUNTIME_URL. Jobs are in memory of
+  // this process. The log gets a reason code of a failed job, never an image or an answer.
+  const scan =
+    config.scan === null
+      ? undefined
+      : createScanService({
+          runtime: createOpenAiRuntime({ config: config.scan }),
+          settings: config.scan,
+          limits: limits.scan,
+          maxTrackedKeys: limits.rate.maxTrackedKeys,
+          onFailure: (reason) => log('warn', `scan job failed: ${reason}`),
+        });
+  log('info', scan === undefined ? 'receipt scan is off' : 'receipt scan is on');
   const app = createApp({
     config,
     limits,
     db: dbClient.db,
     streamHub,
     storage,
+    scan,
     // Log the error name and SQLSTATE only: messages of database errors can hold query parameters.
     onUnhandledError: (err) => log('error', `unhandled error: ${safeErrorLabel(err)}`),
   });
@@ -86,6 +102,7 @@ async function main(): Promise<void> {
     timer.unref();
     // Open streams would keep the server from closing. End them first; devices reconnect.
     void streamHub.close();
+    scan?.close();
     server.close((err) => {
       dbClient.close().then(
         () => process.exit(err ? 1 : 0),

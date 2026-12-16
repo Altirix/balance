@@ -13,10 +13,12 @@ import { groupSecurityRoutes } from './routes/group-security';
 import { groupRoutes } from './routes/groups';
 import { streamRoutes } from './routes/stream';
 import { rateRoutes } from './routes/rates';
+import { scanRoutes, SCAN_PATH } from './routes/scan';
 import { cors } from './security/cors';
 import { createInstanceGuard } from './security/instance';
 import { createRateLimits } from './security/rate-limit';
 import { BATCH_TOO_LARGE_CODE } from './security/quota';
+import type { ScanService } from './scan/service';
 import type { ObjectStorage } from './storage/types';
 import { RateQuoteDirectory } from './sync/rate-check';
 import { RefusedCommits } from './sync/refused-commits';
@@ -28,7 +30,7 @@ export type { ErrorBody } from './http/errors';
 /** Dependencies of the app. Tests inject a PGlite database; `main.ts` injects node-postgres. */
 export interface AppDeps {
   config: Pick<ApiConfig, 'maxBodyBytes' | 'version'> &
-    Partial<Pick<ApiConfig, 'trustProxy' | 'trustedProxyHops'>> & {
+    Partial<Pick<ApiConfig, 'trustedProxyHops'>> & {
       /** Origins that may call from another origin. Tests only: the shipped config is same-origin. */
       corsAllowedOrigins?: string[];
     };
@@ -54,6 +56,12 @@ export interface AppDeps {
    * and closes it on shutdown. Left out, the app makes a hub that polls the heads.
    */
   streamHub?: StreamHub;
+  /**
+   * Receipt scan (M5, D20). Left out: the scan is off, the scan routes answer 404, and
+   * `GET /v1/scan/status` says `enabled: false`. `main.ts` sets it only when `SCAN_RUNTIME_URL`
+   * is set. The caller closes it on shutdown.
+   */
+  scan?: ScanService;
 }
 
 /** Path prefix of every API route. */
@@ -64,8 +72,7 @@ export function createApp(deps: AppDeps): Hono {
   const { config, db } = deps;
   const loader = deps.stateLoader ?? createFoldingStateLoader();
   const limits = deps.limits ?? DEFAULT_LIMITS;
-  // Proxy hops: the explicit count wins. `trustProxy: true` is the old name for one hop.
-  const hops = config.trustedProxyHops ?? (config.trustProxy === true ? 1 : 0);
+  const hops = config.trustedProxyHops ?? 0;
   const rate = createRateLimits({ limits: limits.rate, trustedProxyHops: hops, now: deps.now });
   const instance = createInstanceGuard({ quota: limits.quota, now: deps.now });
   const streams =
@@ -95,8 +102,14 @@ export function createApp(deps: AppDeps): Hono {
   const uploadPath = new RegExp(
     `^${API_PREFIX}${ATTACHMENT_PATH.replace(/:[a-zA-Z]+/g, '[^/]+')}$`,
   );
+  // The scan image is a raw file too. Its route reads the body in chunks and stops at its own
+  // limit (`scan.maxImageBytes`).
+  const scanUploadPath = new RegExp(`^${API_PREFIX}${SCAN_PATH.replace(/:[a-zA-Z]+/g, '[^/]+')}$`);
   app.use('*', (c, next) =>
-    c.req.method === 'PUT' && uploadPath.test(c.req.path) ? next() : jsonBodyLimit(c, next),
+    (c.req.method === 'PUT' && uploadPath.test(c.req.path)) ||
+    (c.req.method === 'POST' && scanUploadPath.test(c.req.path))
+      ? next()
+      : jsonBodyLimit(c, next),
   );
 
   const v1 = new Hono();
@@ -134,7 +147,7 @@ export function createApp(deps: AppDeps): Hono {
     }),
   );
   // Group PIN (D03) and link rotation (D26).
-  v1.route('/', groupSecurityRoutes(db, limits.quota, rate));
+  v1.route('/', groupSecurityRoutes(db, limits.quota, rate, { scan: deps.scan }));
   // Group delete (D27) and "Keep group" of the inactive group rule (O3).
   v1.route(
     '/',
@@ -142,10 +155,21 @@ export function createApp(deps: AppDeps): Hono {
       storage: deps.storage ?? null,
       retention: limits.retention,
       onPurgeError: deps.onUnhandledError,
+      scan: deps.scan,
     }),
   );
   // Public rate table filled by the worker (D12). Clients never call the provider.
   v1.route('/', rateRoutes(db, rate));
+  // Receipt scan (D20): the status read always exists. The job routes need a scan service.
+  v1.route(
+    '/',
+    scanRoutes(db, deps.scan, rate, {
+      trustedProxyHops: hops,
+      limits: limits.scan,
+      maxTrackedKeys: limits.rate.maxTrackedKeys,
+      now: deps.now,
+    }),
+  );
   if (deps.storage !== undefined) {
     v1.route(
       '/',

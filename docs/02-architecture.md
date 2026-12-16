@@ -5,7 +5,7 @@ Status: this file was checked against the code on 2026-12-05. [09 Application ar
 
 | Planned, not built | Where |
 |---|---|
-| Receipt scan, scan runtime, scan routes, scan config (M5, F14) | Sections 1, 5h, 7, 8, 9 |
+| Receipt scan screens in the web app, and item assignment (M5-04 to M5-07, F14) | Sections 5h, 10 |
 | Second rate provider (O5) | Sections 1, 9 |
 | Persisted projection stores in IndexedDB, for speed | Section 3 |
 | Server `/export` | Section 7 |
@@ -27,8 +27,8 @@ flowchart LR
   obj[("Object storage<br/>S3 or MinIO")]
   rates["Rate provider<br/>Frankfurter"]
   pay["Payment apps"]
-  subgraph operator["Operator hardware, planned M5, not built"]
-    scanrt["Scan runtime (optional)<br/>Ollama, local vision model, GPU"]
+  subgraph operator["Operator hardware (optional, never run)"]
+    scanrt["Scan runtime<br/>Ollama, local vision model, GPU"]
   end
 
   d1 --> pwa
@@ -37,7 +37,7 @@ flowchart LR
   api -->|"SSE"| pwa
   api --> db
   api --> obj
-  api -.->|"planned, internal network"| scanrt
+  api -.->|"scan only, internal network"| scanrt
   worker --> db
   worker -->|"daily fetch"| rates
   pwa -.->|"deep link only, no server call"| pay
@@ -51,7 +51,7 @@ flowchart LR
 | PostgreSQL | Event log and the tables around it (groups, grants, rates, file ledger, recurring bills). The server folds the group state from the log in memory (a cache with limits). It has no projection table. | D04 |
 | Object storage | Attachment files. | D19 |
 | Rate provider | Daily exchange rates. No key. Only the worker calls it. One provider (Frankfurter) is built. A second provider is planned (O5), not built. | D12 |
-| Scan runtime | Planned, M5, not built. Optional. Would run a local vision model on the operator GPU. Reads receipt images. No key. No external call. | D20 |
+| Scan runtime | Optional. Runs a local vision model on the operator GPU (Ollama, OpenAI-compatible API). Reads receipt images. No key. No external call. Built as an overlay and an adapter, never run. | D20 |
 | Payment apps | Opened by deep link on the device. The server never contacts them. | D22 |
 
 ## 2. Monorepo containers and dependencies
@@ -403,6 +403,17 @@ sequenceDiagram
 | Failure | A core error stops that bill at that run. It is logged by code only. Other bills and groups go on. |
 | Settings | `config/worker.env`: tick interval, batch size, health file. |
 
+**Rate plausibility band (M3-14 S12).** The rate job checks every published quote before it stores it.
+
+| Question | Answer |
+|---|---|
+| What is compared? | The new rate against the last stored day of the same currency, strictly before the new day. |
+| What is refused? | A ratio above `rateFetch.maxDailyMoveFactor` (default 1.5), or below its inverse. |
+| What happens then? | The quote is not stored and the previous day stays. The worker logs `rate refused` with the currency code, the date, and the factor. The other quotes of the day are stored. |
+| First day of a currency? | No band. |
+| A range of days? | Checked day by day. A refused quote is not the reference of the next day. |
+| A real jump, for example a devaluation? | It is refused on every run until the operator raises the factor. Raise it, wait one run, set it back. |
+
 ### 5g. Attachment upload with offline blob queue (D19)
 
 ```mermaid
@@ -464,7 +475,7 @@ sequenceDiagram
 | Structure and size | The file is whole. The width and height read from its header are at most 1600. | 422 `attachment_invalid`, `attachment_dimensions` |
 | Recheck | Under the group row lock: the token, and the PIN grant, still open the group. The body can arrive after a link rotation or a PIN change (M2-14 R2). | 401, 403 |
 | Same ID | Same hash: nothing changes, answer 200 (a missing object is put again, then the row is checked as on a new upload). Other hash: the first file stays. | 200, 409 `attachment_conflict` |
-| Quota | Per group: file count and bytes. Instance: total bytes. | 413 `quota_exceeded`, 413 `instance_full` |
+| Quota | Per group: file count and bytes. Instance: attachment bytes, a cap of its own (M3-14 S2). | 413 `quota_exceeded`, 413 `instance_full` |
 | Store | Put the object. If this fails, the ledger row is deleted again. If the row is gone after the put (group deleted, clean up), the object is deleted again (M3-14 S10). | 503 `storage_unavailable`, 401 |
 
 The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, never user text. Every storage adapter also refuses any key that is not letters, digits, `_`, `-`, and `/`.
@@ -479,16 +490,36 @@ The object key is `<groupId>/<attachmentId>`. Both parts are validated UUIDs, ne
 |---|---|---|
 | `quota.maxAttachmentsPerGroup` | 500 | Files in one group. |
 | `quota.maxAttachmentBytesPerGroup` | 52428800 | Attachment bytes in one group (50 MiB). Apart from `maxGroupStorageBytes`, which counts events. |
-| `quota.maxInstanceStorageBytes` | 10 GiB | Events and attachment files together. Approximate. |
+| `quota.maxInstanceStorageBytes` | 10 GiB | Counted event bytes on the instance. Approximate. Over it: a create or a push that adds events gets 413 `instance_full`. Uploads still work. |
+| `quota.maxInstanceAttachmentBytes` | 10 GiB | Attachment file bytes on the instance (M3-14 S2). Approximate. Over it: a new upload gets 413 `instance_full`. Pushes still work. Set both instance caps below the disk size together. |
+| `MAX_ATTACHMENTS_PER_OWNER` | 5 | Photos on one expense or settlement. Fixed in `packages/schema/src/limits.ts`, not in the file. The append path refuses a sixth `attachment.added` (`ATTACHMENT_LIMIT`). A removed photo frees a place. The web picker has its own copy of the number (`MAX_PHOTOS_PER_OWNER`); it should import the shared one. |
 | `rate.uploadPerGroup`, `rate.uploadPerIp` | 30 and 60 for each minute | Upload buckets. Downloads use the pull budgets in their own group bucket. |
 | `upload.maxInFlight` | 8 | Bodies read at once in one API process. With 2 MiB each, about 16 MiB. |
 | `upload.maxInFlightPerIp` | 2 | Bodies read at once for one client IP (an IPv4 address or an IPv6 /64). |
 | `upload.bodyDeadlineSeconds` | 20 | Most seconds for one body. Then 408. |
 | `upload.busyRetrySeconds` | 3 | `Retry-After` of the 429 for a full slot. |
 
-### 5h. Receipt scan (D20)
+### 5h. Receipt scan (D33 on the device, D20 on the server)
 
-Planned, M5, not built. No `/scan` route, no scan code, no scan config, and no scan quota in `limits.json` exist. This section is the design.
+**On-device reader (D33, default).** The browser reads the photo. Tesseract compiled to WebAssembly runs in a worker and finds the text lines. Then `parseReceiptText` in core makes the same draft as the server scan. So the review screen is the same. No request carries the photo. English only at first.
+
+| Part | Detail |
+|---|---|
+| Files | `/ocr/<version>/`: `engine.js` (63 KB, the `tesseract.js` loader), `worker.min.js` (111 KB), a core build `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB, the device picks), and `eng.traineddata.gz` (2.95 MB, the integer English model). About 7 MB on first use. All from the app origin. No CDN. |
+| Build | `apps/web/ocr-assets.ts` copies the files from `node_modules` into the build (and serves them in `vite dev`). The build stops if the `tesseract.js` version is not `OCR_VERSION`. |
+| Load | Lazy. Not in the main bundle and not in the precache. The first scan fetches the files, with progress, into Cache Storage (`balance-ocr-<version>`). The service worker has a `CacheFirst` route for `/ocr/`. Later scans work offline. |
+| Worker | `createWorker` with `workerPath`, `corePath`, `langPath` on the app origin, `workerBlobURL: false`, `cacheMethod: 'none'`. One worker. It ends after 30 s idle, on cancel, on a timeout (2 minutes), and when the member leaves the screen. |
+| Security policy | `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'`, `connect-src 'self'`. Full text below. No `unsafe-eval`, no `blob:` for scripts or workers. |
+
+The content security policy, set once in `config/security-headers.caddy` (read by the e2e harness too):
+
+`default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`
+
+`'wasm-unsafe-eval'` lets the engine compile its WebAssembly. It does not allow `eval()` or `new Function()`. A test asserts the exact text (`apps/web/test/csp.test.ts`).
+
+**Server scan (D20, optional).** The rest of this section.
+
+Built in M5 (units M5-01, M5-02, M5-03, M5-09, M5-10, M5-15) for the API and the operator files. **Never run against a real model**: the work machine has no GPU. The web scan screens (capture, progress, review, failure messages) and item assignment are built in `apps/web`. The on-device reader (D33) is the default path. The server scan is optional.
 
 The scan is a job. The client polls the job status. The API holds no request open during inference.
 
@@ -497,32 +528,87 @@ sequenceDiagram
   actor U as Member
   participant App as Web app
   participant API as API
-  participant Q as Scan queue
+  participant Q as Scan queue (memory)
   participant SR as Scan runtime (local GPU)
+  App->>API: GET /v1/scan/status
+  API-->>App: enabled true or false
   U->>App: Tap Scan receipt
   App->>App: Resize image, drop EXIF
-  App->>API: POST /v1/scan with image
-  API->>API: Check scan on, quota, rate limit, queue length
+  App->>API: POST /v1/groups/id/scan with image
+  API->>API: Token and grant, IP budget, type, size, queue and quota check
+  API->>API: Read body, magic bytes, no metadata, pixel limits
   API->>Q: Add job with image in memory
   API-->>App: 202 with job id, status queued
   loop Every 2 seconds until done
-    App->>API: GET /v1/scan/job id
+    App->>API: GET /v1/groups/id/scan/jobId
     API-->>App: queued, running, done, or failed
   end
-  App-->>U: Progress screen
-  Q->>SR: Image plus fixed instructions and JSON output schema
-  SR-->>Q: Items, tax, tip, total
-  Q->>Q: Zod check, numbers to minor units, sum check
+  Q->>SR: System message with rules, user message with the image only
+  SR-->>Q: Items, tax, tip, total as JSON text
+  Q->>Q: Drop image. Strict check, text clean up, minor units, sum check
   API-->>App: Status done with draft and warnings
-  API->>API: Delete image and job data after first read or 10 minutes
+  API->>Q: Delete job data at the first read
   App-->>U: Review screen, then assign items
-  U->>App: Fix items, assign items to members, save
-  App->>App: core splits items, tax and tip in proportion (D21)
-  App->>API: POST /v1/groups/{id}/events with expense.created, split method item
 ```
 
-A job that runs past the timeout in `config/scan.env` ends as `failed`. The member then types items by hand.
-If scan is off, the API returns `404` for `/scan`. The app hides the scan button.
+| Part | Where | Rule |
+|---|---|---|
+| Config | `config/scan.env` (process env), `scan` section of `config/limits.json` | `SCAN_RUNTIME_URL` set means on. No default runtime. Only the operator sets the URL. |
+| Routes | `apps/api/src/routes/scan.ts` | Section 7 has the table. With scan off, the job routes do not exist and answer 404. |
+| Upload checks | `scan/image.ts`, `http/capped-body.ts` | Same order as an attachment upload. JPEG, PNG, or WebP by magic bytes. No metadata. Size counted while the body streams. Body slots and a deadline. |
+| Job table | `scan/service.ts` | Memory only. A fair queue: one list for each client IP key, taken in turn, so a new client waits behind at most one job of each other client. `SCAN_CONCURRENCY` runs at once, `SCAN_QUEUE_LENGTH` wait. A timer ends a job at `SCAN_TIMEOUT_SECONDS`. A group delete or a link rotation drops every job of the group at once (`dropGroup`). |
+| Runtime adapter | `scan/runtime.ts` | OpenAI-compatible `POST {url}/chat/completions` with an image part. No redirect. Response read up to 256 KiB. A 400, 415, or 422 to the JSON schema `response_format` gets one retry without it, for that call only. The adapter keeps the switch for later calls only when the error body names `response_format` or `json_schema`. |
+| Prompt and schema | `scan/prompt.ts`, `packages/schema/src/scan.ts` | Rules in the system message. The user message holds the image only. Output checked by a strict Zod schema. |
+| Draft | `scan/output.ts` | Integer minor units through `parseDecimalMinor`. Text cleaned. Sum check gives warnings, never a failure. A difference out of the money range gives the warning without `difference_minor`. The service parses the whole job answer with `ScanJobResponse` before it stores it; a failed parse is `bad_output`. |
+
+| Budget | Value | Answer when it is hit |
+|---|---|---|
+| Per group, per day | `scan.perGroupPerDay` (20) | `429 scan_quota_exceeded` with `Retry-After` |
+| Per IP | `scan.perIp` (20 each hour) | `429 rate_limited` with `Retry-After` |
+| Jobs that wait or run | `scan.maxActiveJobsPerIp` (1), `scan.maxActiveJobsPerGroup` (2) | `429 rate_limited` with `Retry-After`, before the body is read |
+| GPU time per IP | `scan.gpuSecondsPerIp` (600 seconds each hour). Each job takes the seconds it ran when it ends. | `429 rate_limited` with `Retry-After`, before the body is read |
+| Image bodies at once | `scan.maxInFlight` (4), `maxInFlightPerIp` (1) | `429 rate_limited`, before the body is read |
+| Queue | `SCAN_QUEUE_LENGTH` (8) and `scan.maxRetainedJobs` (200) | `503 scan_busy` with `Retry-After` |
+| Inferences at once | `SCAN_CONCURRENCY` (1) | Jobs wait in the queue |
+| Time for one scan | `SCAN_TIMEOUT_SECONDS` (90) | Job ends as `failed`, reason `timeout` |
+| Image | 2 MiB, 4096 px a side, 8 megapixels | `413 scan_image_too_large`, `422 scan_image_dimensions` |
+
+The scan budgets of a client are keyed by IP: requests, body slots, active jobs, and GPU seconds. They key IPv6 by its `/56`, not its `/64`. A home line often gets a `/56`. Other budgets keep the `/64`.
+
+A job that runs past the timeout ends as `failed`. The member then types items by hand. If scan is off, the app hides the scan button.
+
+| Memory rule | Detail |
+|---|---|
+| Image | Held while the job is queued or running. Dropped when the inference ends, whatever the result. |
+| Draft | Held until the first read of a finished job, or `scan.jobTtlSeconds` (600) after the job was made. Then the job is gone. |
+| Not stored | No database row, no object storage, no log line holds an image, a draft, or a model answer. The log has the reason code of a failed job only. |
+| Restart | A restart loses all jobs. The app shows a failed scan. |
+| Several API processes | A job is only in the process that took it. Run **one** API process, or route a client to one process. There is no shared queue. See [deploy README](../deploy/README.md). |
+
+The app learns that the scan exists from `GET /v1/scan/status` (no auth, per IP budget). It answers `{"enabled": false}` or `{"enabled": true, "max_image_bytes", "max_image_side", "scans_per_group_per_day"}`. The group read has no scan field. The scan routes are not mounted when the scan is off.
+
+Hostile receipts. A receipt can carry text that tries to steer the model. The controls are outside the model:
+
+| Control | Effect |
+|---|---|
+| System message and image apart | The rules are in the system message. The user message has the image and no text of ours. |
+| Strict schema | An extra key, a wrong type, or too many items makes the job `failed` with `bad_output`. Only the first JSON object of an answer is read. |
+| Integer money | Amounts are decimal text read digit by digit. Symbols, formulas, exponents, and too many digits are warnings. |
+| Text clean up | No control, bidi, or zero width characters. At most 200 characters. The text is shown as text only. |
+| No action | The answer is never run, never fetched, and never sent on. The API calls only the runtime of the operator. |
+| Draft only | The user reviews and edits the draft. Only the saved expense becomes an event. |
+
+The shape of the draft is in `ScanDraft` in `packages/schema/src/scan.ts`:
+
+| Field | Meaning |
+|---|---|
+| `currency` | The currency of the receipt when the model named a known code, else the group currency |
+| `items[]` | `name` (cleaned), `quantity` (whole, 1 to 99), `unit_minor` (or null), `line_minor` (the amount to split, never negative) |
+| `tax_minor`, `tip_minor`, `discount_minor` | Integer minor units, 0 when the receipt has none. A discount is positive. |
+| `tax_included` | True when item prices already contain the tax. The model says so, else the sum check tells. Absent when unknown (warning `tax_included_unknown`). |
+| `service_minor` | A service charge, apart from the tip. Absent when none. |
+| `total_minor` | The printed total, or null |
+| `warnings[]` | Codes such as `total_mismatch` (with `difference_minor`), `total_missing`, `item_price_invalid`, `currency_differs` |
 
 The scan draft is not an event. Only the saved expense goes into the log.
 
@@ -740,9 +826,10 @@ A conflict is not a rejection. The server accepts it and sets the conflict flag.
 |---|---|---|
 | `413 batch_too_large` | The request holds too many events or bytes, more provider rate lookups than `sync.maxRateLookupsPerPush`, or import commits that no commit budget can pay in one push. | Send smaller batches. |
 | `413 quota_exceeded` | The group reached its own limit. | Stop the push. Tell the member. |
-| `413 instance_full` | The server reached its total limit. | Keep events in the outbox. Try again later. |
+| `413 instance_full` | The server reached an instance limit: groups, event bytes (`quota.maxInstanceStorageBytes`), or, for an upload only, attachment bytes (`quota.maxInstanceAttachmentBytes`). | Keep events in the outbox. Try again later. |
 | `429` | Too many requests. Also when the import commit budgets (`batchCommitEventsPerGroup`, `batchCommitEventsPerIp`) cannot pay for an `import.committed`. Nothing was applied. | Wait for the time in `Retry-After`. |
 | `422 events_rejected`, result `invalid` with `ATTACHMENT_MISSING` | The server does not hold the file of an `attachment.added` (section 5g). | The upload queue puts the photo back to `queued`, uploads it again, and sends the same event again. |
+| `422 events_rejected`, result `invalid` with `ATTACHMENT_LIMIT` | The expense or settlement of an `attachment.added` already holds `MAX_ATTACHMENTS_PER_OWNER` (5) photos that are not removed. Photos of the same push count. | Tell the member. Remove a photo first. The uploaded file stays an orphan and the clean up deletes it. |
 | `422 events_rejected`, result `invalid` with `RATE_MISMATCH` | A member event claims a `provider` rate that is not the final rate of the server table for its date (04 Algorithms 4.7, M3-14 S3). | For a `*.rate_confirmed`: drop it. The record stays provisional and the next plan sends a new one. For a create or edit: the member picks a manual rate. |
 | `422 events_rejected`, result `invalid` with `RATE_UNAVAILABLE` | The server table has no final rate for that date yet: no day that publishes both currencies within 14 days after it, or a currency the table never had. | Same as `RATE_MISMATCH`. Plan again after the next rate refresh. |
 | `422 events_rejected`, result `aborted` after another event failed | The push stores nothing, so the server reads no more rate claims for it. | Send the event again without the failed ones. |
@@ -796,8 +883,9 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | PUT | `/groups/{id}/attachments/{attId}` | Upload one WebP or JPEG file as the raw body, with `X-Attachment-Sha256`. Idempotent by ID and SHA-256. 201 new, 200 same file, 409 other file. | Group token and grant, upload rate bucket |
 | GET | `/groups/{id}/attachments/{attId}` | Download one file. | Group token and grant |
 | GET | `/rates?from=&to=` | Cached public rates against the provider base, as decimal strings by date. Reads the table the worker fills; the API never calls the provider. Range up to 120 days, `ETag` and `max-age`. | None. Budget for each IP |
-| POST | `/scan` | Planned, M5, not built. Receipt image to scan job. Returns 202 and a job ID. Image not stored. | Group token, scan quota |
-| GET | `/scan/{job}` | Planned, M5, not built. Job status. Returns the draft when done. Draft is deleted after the first read. | Group token |
+| GET | `/scan/status` | Whether this server scans: `enabled` and the public image limits. | None. Budget for each IP |
+| POST | `/groups/{id}/scan` | Receipt image as the raw body (`image/jpeg`, `image/png`, or `image/webp`). Returns 202 `{job_id, status: queued}`. The image stays in memory only. 404 when the scan is off. Section 5h has the refusals. | Group token and grant, IP budget, active jobs of the IP key and the group, GPU seconds of the IP key, group quota |
+| GET | `/groups/{id}/scan/{jobId}` | Job status: `queued`, `running`, `done` (with `draft` and `warnings`), or `failed` (with `reason`). A `done` or `failed` job answers once. Then 404. | Group token and grant, pull budget |
 | GET | `/export?format=json\|csv` | Not built. CSV, print summary, and JSON are all made on the device. | Group token |
 | POST | `/groups/{id}/unlock` | Body: PIN, new grant, device ID. A right PIN stores the grant. | Group token, PIN budget |
 | POST | `/groups/{id}/pin` | Set or change the PIN. Body: current PIN (when set), new PIN, new grant, device ID. Revokes all grants. | Group token and grant, PIN budget |
@@ -830,11 +918,12 @@ SSE carries only a head seq. Data always comes by pull. This keeps one data path
 | Upload abuse | Max 2 MiB for each file, counted while the body streams (not from `Content-Length`). Magic byte check for WebP and JPEG, SHA-256 check, allowlist scan that refuses EXIF, XMP, and ICC, size at most 1600 px. Group quota for files and bytes, and an instance cap (D25). Own rate buckets. Body slots for each process and each IP before any body byte is read, and a body deadline, so stalled uploads cannot fill the memory. Credentials checked again after the body is read. Object key built from two UUIDs only. Download: `nosniff`, `Content-Disposition: inline` with a fixed name, CSP `default-src 'none'; sandbox`, `Cache-Control: no-store`. |
 | XSS by member names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Text cells that start with `=`, `+`, `-`, `@`, tab, or carriage return get a leading apostrophe. Amount cells that the app formats itself are plain decimals and are left as they are. |
-| Prompt injection from receipt text | Planned, M5, not built. Model has no tools. Output must match a strict schema. Numbers checked. Text shown as plain text. Member reviews before save. |
-| GPU exhaustion by scan abuse | Planned, M5, not built. Scan quota for each group. One job at a time on the GPU. Queue length limit in `config/scan.env`. Job timeout. Full queue gives a clear refusal. Rate limit for each group and IP. |
-| Scan runtime exposed to the internet | Planned, M5, not built. Runtime listens on the internal network only. Caddy has no route to it. No API key, so no outside access. |
+| GPU exhaustion by scan abuse | Scan quota for each group each day and a budget for each IP (`scan` in `config/limits.json`). At most 1 job that waits or runs for each IP key and 2 for each group, a fair queue across IP keys, and 600 GPU seconds an hour for each IP key. IPv6 is keyed by `/56` for the scan. Body slots and a body deadline before any image is read. Image size and pixel limits. `SCAN_CONCURRENCY` jobs at once, a bounded queue (`SCAN_QUEUE_LENGTH`), a cap on held jobs, and a job timeout. A full queue gives 503 `scan_busy`, a spent quota gives 429. Never run on a real GPU. |
+| Prompt injection by a receipt | Rules in the system message, the image alone in the user message, a strict output schema, integer money, cleaned text, and a draft that the user reviews. The answer is never run or fetched. No redirect, response size cap, and a runtime URL that only the operator sets (no SSRF). Section 5h. |
+| Image kept after the scan | Image and draft live in process memory only. The image is dropped when the inference ends. The job is dropped at its first read or after `jobTtlSeconds`. Nothing in the database, in object storage, or in a log. |
+| Scan runtime exposed to the internet | `compose.scan.yaml` publishes no port. The runtime listens on the internal `backend` network only. Caddy has no route to it. The URL is set by the operator only. Never run. |
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
-| Quota exhaustion and DoS | Rate limits for events, uploads, and rates for each group and IP (scans are planned). Body size limits. Page limit 500. Stream caps for each group, IP, and process, and an open budget for each IP (section 5i). Import commits use work budgets of their own and a byte cap for each batch, and a refused commit is remembered (03 Data model 5b). Rate claims read at most `sync.maxRateLookupsPerPush` bounded windows for each push. |
+| Quota exhaustion and DoS | Rate limits for events, uploads, rates, and scans for each group and IP. Body size limits. Page limit 500. Stream caps for each group, IP, and process, and an open budget for each IP (section 5i). Import commits use work budgets of their own and a byte cap for each batch, and a refused commit is remembered (03 Data model 5b). Rate claims read at most `sync.maxRateLookupsPerPush` bounded windows for each push. |
 | Open stream after a new link or PIN | Each stream checks its token and grant on every notice and every `recheckSeconds`. Rotation and PIN changes send a notice, so the stream closes at once. |
 | Data leak through the stream | The stream sends the head seq only. Data comes by pull, behind the same auth. |
 | Payment deep link tampering | Links built from fixed templates for each provider. Handles validated by pattern. |
@@ -856,6 +945,7 @@ flowchart LR
     web["web<br/>Caddy: TLS, static PWA, reverse proxy"]
     api["api<br/>Hono on Node.js"]
     mig["migrate<br/>one-shot"]
+    minit["minio-init<br/>one-shot, bucket user"]
     worker["worker"]
     pg[("postgres")]
     minio[("minio")]
@@ -864,15 +954,18 @@ flowchart LR
     v3[("volumes caddydata, caddyconfig")]
   end
   ext1["Rate provider<br/>Frankfurter"]
-  subgraph gpuhost["Planned, M5, not built: operator GPU host (compose.scan.yaml)"]
+  subgraph gpuhost["Optional, never run: GPU overlay (compose.scan.yaml)"]
     scanrt["scan-runtime<br/>Ollama, local vision model"]
-    v4[("volume modeldata")]
+    v4[("volume scanmodels")]
   end
   pre --> pg
   pre --> minio
   pg --> mig
   mig --> api
   mig --> worker
+  minio --> minit
+  minit --> api
+  minit --> worker
   user -->|"443"| web
   web -->|"/v1"| api
   api --> pg
@@ -883,7 +976,7 @@ flowchart LR
   minio --- v2
   web --- v3
   worker --> ext1
-  api -.->|"planned"| scanrt
+  api -.->|"scan only"| scanrt
   scanrt --- v4
 ```
 
@@ -892,7 +985,8 @@ flowchart LR
 | `preflight` | `postgres` image | Stops the stack when an env file holds a placeholder password. Exits at once. |
 | `postgres` | `postgres` image | Database. Volume `pgdata`. |
 | `minio` | `minio` image | Object storage. Volume `miniodata`. |
-| `migrate` | `api` | One-shot. Applies migrations before `api` and `worker` start. |
+| `migrate` | `api` | One-shot. Applies migrations before `api` and `worker` start. Reads `DATABASE_URL` only. |
+| `minio-init` | `minio` image | One-shot. Makes the bucket, a policy for that bucket only, and the user that `api` and `worker` use (M3-14 S13). Never run. |
 | `api` | `api` | HTTP API. No published port. |
 | `worker` | `worker` | Recurring bills, rates, attachment clean up, retention. No port. |
 | `web` | `web` | Caddy with the built PWA. The only service with published ports (80, 443, 443/udp). |
@@ -907,23 +1001,22 @@ flowchart LR
 | `config/worker.env.example` | Tick interval, batch size, health file, rate fetch (on or off, provider URL, backfill days, publish time), attachment clean up, group retention (on or off), object storage. The catch-up limit is fixed in `packages/schema`. |
 | `config/web.env.example` | `SITE_ADDRESS` (the domain Caddy serves) and `API_UPSTREAM` (where `/v1` goes). |
 | `config/postgres.env.example` | Database name, user, password. |
-| `config/minio.env.example` | Root user, password, bucket name. |
-| `config/limits.json` | Rate limits, storage quota, body sizes, stream and upload limits, group retention periods. It has no scan quota. |
+| `config/minio.env.example` | Root user and password (only `minio` and `minio-init` read them), bucket name, and the bucket user and password for `api` and `worker`. |
+| `config/limits.json` | Rate limits, storage quota, body sizes, stream and upload limits, group retention periods, and the `scan` section (quota, IP budget, image limits, job time limit). |
+| `config/scan.env.example` | Optional. Scan runtime URL, model, timeout, concurrency, queue length. Copy to `config/scan.env`. Without it the scan is off. |
+| `deploy/compose.scan.yaml` | Optional overlay. The `scan-runtime` service (Ollama) on its own `scan` network (only `api` and `scan-runtime` join; `internal` after the model pull), `mem_limit` and `pids_limit`, a version tag whose digest the operator pins, a GPU reservation, volume `scanmodels`, no published port. Never started. |
 
 The real files `config/*.env` are not committed. Copy each example and edit it.
 
 | Planned, not built | Design |
 |---|---|
 | `config/rates.yaml` | With a second provider (O5): provider order and base URLs. Until then the rate settings are in `config/worker.env`. |
-| `config/scan.env` | Scan on or off, runtime URL (OpenAI-compatible API), model name, timeout, queue length. No API key. |
-| `compose.scan.yaml` | Optional. The `scan-runtime` service (Ollama) with GPU access. Not needed when scan is off. |
-| Scan quota in `limits.json` | Scan quota for each group. |
 
-Only `web` publishes ports. Other services use the internal networks. The planned `scan-runtime` service can run on the same host or on another GPU host that the internal network reaches.
+Only `web` publishes ports. Other services use the internal networks. The optional `scan-runtime` service can run on the same host or on another GPU host that the internal network reaches. Set `SCAN_RUNTIME_URL` to its address.
 
 ## 10. Feature to component traceability
 
-Key: X = main work, o = supporting work. The scan runtime column and the F14 row are planned, M5, not built.
+Key: X = main work, o = supporting work. F14 is partly built: the API, the schema, and the scan runtime overlay exist. The web screens and the item assignment in core are not built.
 
 | Feature | core | schema | web UI | local store and outbox | service worker | api | worker | PostgreSQL | object storage | rate provider | scan runtime |
 |---|---|---|---|---|---|---|---|---|---|---|---|

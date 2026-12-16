@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import {
   DEFAULT_MAX_BATCH_BYTES,
+  DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES,
+  DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
+  MAX_RATE_MAX_DAILY_MOVE_FACTOR,
+  MIN_RATE_MAX_DAILY_MOVE_FACTOR,
   DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
   DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
   DEFAULT_OPEN_BATCH_MAX_AGE_DAYS,
@@ -9,11 +13,29 @@ import {
   DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
   DEFAULT_RETENTION_WARNING_DAYS,
+  DEFAULT_SCAN_BODY_DEADLINE_SECONDS,
+  DEFAULT_SCAN_BUSY_RETRY_SECONDS,
+  DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX,
+  DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS,
+  DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP,
+  DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP,
+  DEFAULT_SCAN_JOB_TTL_SECONDS,
+  DEFAULT_SCAN_MAX_IMAGE_BYTES,
+  DEFAULT_SCAN_MAX_IMAGE_PIXELS,
+  DEFAULT_SCAN_MAX_IMAGE_SIDE,
+  DEFAULT_SCAN_MAX_IN_FLIGHT,
+  DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP,
+  DEFAULT_SCAN_MAX_RETAINED_JOBS,
+  DEFAULT_SCAN_PER_GROUP_PER_DAY,
+  DEFAULT_SCAN_PER_IP_MAX,
+  DEFAULT_SCAN_PER_IP_WINDOW_SECONDS,
+  DEFAULT_SCAN_QUEUE_RETRY_SECONDS,
   DEFAULT_UPLOAD_BODY_DEADLINE_SECONDS,
   DEFAULT_UPLOAD_BUSY_RETRY_SECONDS,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT,
   DEFAULT_UPLOAD_MAX_IN_FLIGHT_PER_IP,
   MAX_IMPORT_BATCH_EVENTS,
+  MAX_RECEIPT_ASSIGNEE_ENTRIES,
   MAX_OPEN_BATCH_MAX_AGE_DAYS,
   MAX_OPEN_BATCHES_PER_GROUP,
   MAX_PUSH_EVENTS,
@@ -21,11 +43,21 @@ import {
   MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS,
   MAX_RETENTION_MAX_DELETES_PER_TICK,
   MAX_RETENTION_WARNING_DAYS,
+  MAX_SCAN_ACTIVE_JOBS,
+  MAX_SCAN_IMAGE_BYTES,
+  MAX_SCAN_IMAGE_PIXELS,
+  MAX_SCAN_IMAGE_SIDE,
+  MAX_SCAN_JOB_TTL_SECONDS,
+  MAX_SCAN_PER_GROUP_PER_DAY,
+  MAX_SCAN_RETAINED_JOBS,
+  MAX_SCAN_RETRY_SECONDS,
   MAX_UPLOAD_BUSY_RETRY_SECONDS,
   MIN_RETENTION_INACTIVE_MONTHS,
   MIN_RETENTION_WARNING_DAYS,
+  MIN_SCAN_JOB_TTL_SECONDS,
 } from '@balance/schema';
 import { z } from 'zod';
+import { parseScanConfig, type ScanRuntimeConfig } from './scan/config';
 import { parseObjectStorageConfig, type ObjectStorageConfig } from './storage/config';
 
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
@@ -64,8 +96,6 @@ export interface ApiConfig {
    * The shipped Caddyfile is one hop.
    */
   trustedProxyHops: number;
-  /** True when `trustedProxyHops` is above 0. Kept for callers that only need the yes or no. */
-  trustProxy: boolean;
   /** Operator confirmed that clients reach a non-loopback API directly, with no proxy. */
   ackNoProxy: boolean;
   /** `development` allows the placeholder passwords of the example env files. */
@@ -79,6 +109,11 @@ export interface ApiConfig {
   requestTimeoutMs: number;
   /** Most milliseconds to receive the request headers (Node `headersTimeout`). */
   headersTimeoutMs: number;
+  /**
+   * Receipt scan runtime (M5, D20), or null when the scan is off. Off is the default: with no
+   * `SCAN_RUNTIME_URL` the scan routes answer 404. Holds the optional runtime key: never log it.
+   */
+  scan: ScanRuntimeConfig | null;
 }
 
 export class ConfigError extends Error {
@@ -123,6 +158,43 @@ function parseInteger(raw: string, min: number, max: number): number | undefined
   if (!/^\d+$/.test(raw)) return undefined;
   const n = Number(raw);
   return n >= min && n <= max ? n : undefined;
+}
+
+/** What the migration job needs: the database address and nothing else. */
+export interface MigrateConfig {
+  databaseUrl: string;
+}
+
+/**
+ * Reads the settings of the migration job (`db/migrate.ts`): `DATABASE_URL`, and `API_ENV` for the
+ * placeholder password rule. It never reads the other API settings, so the `migrate` service
+ * needs no filler values and holds no object storage secret. Throws ConfigError.
+ */
+export function loadMigrateConfig(env: Env = process.env): MigrateConfig {
+  const issues: string[] = [];
+  const get = (key: string): string | undefined => {
+    const v = env[key]?.trim();
+    return v === undefined || v === '' ? undefined : v;
+  };
+  const databaseUrl = get('DATABASE_URL');
+  if (databaseUrl === undefined) issues.push('DATABASE_URL is required');
+  else if (!parseUrl(databaseUrl, ['postgres:', 'postgresql:'])) {
+    issues.push('DATABASE_URL must be a postgres:// or postgresql:// URL');
+  }
+  const appEnvRaw = (get('API_ENV') ?? 'production').toLowerCase();
+  const appEnv = APP_ENVS.find((e) => e === appEnvRaw);
+  if (appEnv === undefined) issues.push(`API_ENV must be one of: ${APP_ENVS.join(', ')}`);
+  if (appEnv !== 'development' && databaseUrl !== undefined) {
+    const password = urlPassword(databaseUrl);
+    if (password !== null && password.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
+      issues.push(
+        'DATABASE_URL still holds a placeholder password from the example file. Set a real one ' +
+          '(for example: openssl rand -base64 24), or set API_ENV=development for local work',
+      );
+    }
+  }
+  if (issues.length > 0 || databaseUrl === undefined) throw new ConfigError(issues);
+  return { databaseUrl };
 }
 
 /** Reads and validates configuration. Throws ConfigError listing every problem. */
@@ -222,6 +294,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   }
 
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
+  const scan = parseScanConfig(get, issues);
 
   // Request timeouts (M2-14 R2). Headers may not take longer than the whole request.
   const timeout = (key: string): number | undefined => {
@@ -264,12 +337,12 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     version,
     host,
     trustedProxyHops,
-    trustProxy: trustedProxyHops > 0,
     ackNoProxy,
     appEnv,
     limitsFile,
     requestTimeoutMs: requestTimeoutSeconds * 1000,
     headersTimeoutMs: headersTimeoutSeconds * 1000,
+    scan,
   };
 }
 
@@ -311,7 +384,7 @@ export const DEFAULT_RATES_PER_IP = { max: 60, windowSeconds: 60 } as const;
 export const DEFAULT_MAX_PIN_GRANTS_PER_GROUP = 500;
 /** Default of `quota.maxInstanceGroups`. */
 export const DEFAULT_MAX_INSTANCE_GROUPS = 100_000;
-/** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted bytes. */
+/** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted event bytes. */
 export const DEFAULT_MAX_INSTANCE_STORAGE_BYTES = 10_737_418_240;
 /**
  * Defaults of the attachment upload budgets (M3-09). Optional in the file. Uploads have their own
@@ -354,6 +427,22 @@ export const DEFAULT_BATCH_COMMIT_EVENTS_PER_IP = {
  */
 const CommitBudget = Budget.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
   message: `max must be at least ${MAX_IMPORT_BATCH_EVENTS}, the largest import batch`,
+});
+/**
+ * Defaults of the receipt work budgets (security review M5-13, U1), in work units: an
+ * `expense.items_assigned` costs the assignee entries of its target receipt (at least 1), taken
+ * just before it applies. Optional in the file. A tap on a receipt of 20 lines shared by two
+ * members costs about 40 units. Buckets of their own, never the push buckets.
+ */
+export const DEFAULT_RECEIPT_WORK_PER_GROUP = { max: 40_000, windowSeconds: 60 } as const;
+/** Default of `rate.receiptWorkPerIp`. */
+export const DEFAULT_RECEIPT_WORK_PER_IP = { max: 40_000, windowSeconds: 60 } as const;
+/**
+ * A receipt work budget must hold one event on the largest receipt
+ * (`MAX_RECEIPT_ASSIGNEE_ENTRIES`), or a legal tap could never apply.
+ */
+const ReceiptWorkBudget = Budget.refine((b) => b.max >= MAX_RECEIPT_ASSIGNEE_ENTRIES, {
+  message: `max must be at least ${MAX_RECEIPT_ASSIGNEE_ENTRIES}, the largest receipt`,
 });
 /** Default of `sync.maxClientClockAheadSeconds`: one day. */
 export const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
@@ -448,6 +537,72 @@ const RetentionLimitsSchema = z
     message: 'warningDays must be shorter than inactiveMonths',
   });
 
+/**
+ * Defaults of the optional `rateFetch` section (security review M3-14, S12): settings of the
+ * worker rate job. They match config/limits.json, which a test keeps in step.
+ */
+export const DEFAULT_RATE_FETCH_LIMITS = {
+  maxDailyMoveFactor: DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
+} as const;
+/** The `rateFetch` section. The factor is a ratio above 1, so it is a plain number, never money. */
+const RateFetchLimitsSchema = z.strictObject({
+  maxDailyMoveFactor: z
+    .number()
+    .gt(MIN_RATE_MAX_DAILY_MOVE_FACTOR)
+    .max(MAX_RATE_MAX_DAILY_MOVE_FACTOR)
+    .default(DEFAULT_RATE_FETCH_LIMITS.maxDailyMoveFactor),
+});
+
+/**
+ * Defaults of the optional `scan` section (M5-03): the GPU budget of the receipt scan. They match
+ * config/limits.json, which a test keeps in step. The runtime settings (URL, model, timeout,
+ * queue, concurrency) are not here: they are in config/scan.env.
+ */
+export const DEFAULT_SCAN_LIMITS = {
+  perGroupPerDay: DEFAULT_SCAN_PER_GROUP_PER_DAY,
+  perIp: { max: DEFAULT_SCAN_PER_IP_MAX, windowSeconds: DEFAULT_SCAN_PER_IP_WINDOW_SECONDS },
+  maxImageBytes: DEFAULT_SCAN_MAX_IMAGE_BYTES,
+  maxImageSide: DEFAULT_SCAN_MAX_IMAGE_SIDE,
+  maxImagePixels: DEFAULT_SCAN_MAX_IMAGE_PIXELS,
+  maxInFlight: DEFAULT_SCAN_MAX_IN_FLIGHT,
+  maxInFlightPerIp: DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP,
+  bodyDeadlineSeconds: DEFAULT_SCAN_BODY_DEADLINE_SECONDS,
+  busyRetrySeconds: DEFAULT_SCAN_BUSY_RETRY_SECONDS,
+  queueRetrySeconds: DEFAULT_SCAN_QUEUE_RETRY_SECONDS,
+  jobTtlSeconds: DEFAULT_SCAN_JOB_TTL_SECONDS,
+  maxRetainedJobs: DEFAULT_SCAN_MAX_RETAINED_JOBS,
+  maxActiveJobsPerIp: DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP,
+  maxActiveJobsPerGroup: DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP,
+  gpuSecondsPerIp: {
+    max: DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX,
+    windowSeconds: DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS,
+  },
+} as const;
+const SC = DEFAULT_SCAN_LIMITS;
+/** The `scan` section. */
+const ScanLimitsSchema = z.strictObject({
+  perGroupPerDay: positiveInt.max(MAX_SCAN_PER_GROUP_PER_DAY).default(SC.perGroupPerDay),
+  perIp: Budget.default({ ...SC.perIp }),
+  maxImageBytes: positiveInt.max(MAX_SCAN_IMAGE_BYTES).default(SC.maxImageBytes),
+  maxImageSide: positiveInt.max(MAX_SCAN_IMAGE_SIDE).default(SC.maxImageSide),
+  maxImagePixels: positiveInt.max(MAX_SCAN_IMAGE_PIXELS).default(SC.maxImagePixels),
+  maxInFlight: positiveInt.default(SC.maxInFlight),
+  maxInFlightPerIp: positiveInt.default(SC.maxInFlightPerIp),
+  bodyDeadlineSeconds: positiveInt
+    .max(MAX_UPLOAD_BODY_DEADLINE_SECONDS)
+    .default(SC.bodyDeadlineSeconds),
+  busyRetrySeconds: positiveInt.max(MAX_SCAN_RETRY_SECONDS).default(SC.busyRetrySeconds),
+  queueRetrySeconds: positiveInt.max(MAX_SCAN_RETRY_SECONDS).default(SC.queueRetrySeconds),
+  jobTtlSeconds: positiveInt
+    .min(MIN_SCAN_JOB_TTL_SECONDS)
+    .max(MAX_SCAN_JOB_TTL_SECONDS)
+    .default(SC.jobTtlSeconds),
+  maxRetainedJobs: positiveInt.max(MAX_SCAN_RETAINED_JOBS).default(SC.maxRetainedJobs),
+  maxActiveJobsPerIp: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerIp),
+  maxActiveJobsPerGroup: positiveInt.max(MAX_SCAN_ACTIVE_JOBS).default(SC.maxActiveJobsPerGroup),
+  gpuSecondsPerIp: Budget.default({ ...SC.gpuSecondsPerIp }),
+});
+
 /** Schema of config/limits.json. Keys that start with an underscore are comments. */
 const LimitsSchema = z.strictObject({
   rate: z.strictObject({
@@ -471,6 +626,8 @@ const LimitsSchema = z.strictObject({
     groupDeletePerIp: Budget.default({ ...DEFAULT_GROUP_DELETE_PER_IP }),
     batchCommitEventsPerGroup: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP }),
     batchCommitEventsPerIp: CommitBudget.default({ ...DEFAULT_BATCH_COMMIT_EVENTS_PER_IP }),
+    receiptWorkPerGroup: ReceiptWorkBudget.default({ ...DEFAULT_RECEIPT_WORK_PER_GROUP }),
+    receiptWorkPerIp: ReceiptWorkBudget.default({ ...DEFAULT_RECEIPT_WORK_PER_IP }),
   }),
   quota: z.strictObject({
     maxEventsPerGroup: positiveInt,
@@ -479,6 +636,7 @@ const LimitsSchema = z.strictObject({
     maxGroupStorageBytes: positiveInt,
     maxInstanceGroups: positiveInt.default(DEFAULT_MAX_INSTANCE_GROUPS),
     maxInstanceStorageBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_STORAGE_BYTES),
+    maxInstanceAttachmentBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES),
     maxPinGrantsPerGroup: positiveInt.default(DEFAULT_MAX_PIN_GRANTS_PER_GROUP),
     maxAttachmentsPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENTS_PER_GROUP),
     maxAttachmentBytesPerGroup: positiveInt.default(DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP),
@@ -504,6 +662,8 @@ const LimitsSchema = z.strictObject({
   stream: StreamLimitsSchema.default({ ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } }),
   upload: UploadLimitsSchema.default({ ...DEFAULT_UPLOAD_LIMITS }),
   retention: RetentionLimitsSchema.default({ ...DEFAULT_RETENTION_LIMITS }),
+  scan: ScanLimitsSchema.default({ ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } }),
+  rateFetch: RateFetchLimitsSchema.default({ ...DEFAULT_RATE_FETCH_LIMITS }),
 });
 
 /** Validated rate limits and group quota (D25). */
@@ -536,6 +696,8 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     groupDeletePerIp: { ...DEFAULT_GROUP_DELETE_PER_IP },
     batchCommitEventsPerGroup: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_GROUP },
     batchCommitEventsPerIp: { ...DEFAULT_BATCH_COMMIT_EVENTS_PER_IP },
+    receiptWorkPerGroup: { ...DEFAULT_RECEIPT_WORK_PER_GROUP },
+    receiptWorkPerIp: { ...DEFAULT_RECEIPT_WORK_PER_IP },
   },
   quota: {
     maxEventsPerGroup: 100_000,
@@ -544,6 +706,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
     maxGroupStorageBytes: 104_857_600,
     maxInstanceGroups: DEFAULT_MAX_INSTANCE_GROUPS,
     maxInstanceStorageBytes: DEFAULT_MAX_INSTANCE_STORAGE_BYTES,
+    maxInstanceAttachmentBytes: DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES,
     maxPinGrantsPerGroup: DEFAULT_MAX_PIN_GRANTS_PER_GROUP,
     maxAttachmentsPerGroup: DEFAULT_MAX_ATTACHMENTS_PER_GROUP,
     maxAttachmentBytesPerGroup: DEFAULT_MAX_ATTACHMENT_BYTES_PER_GROUP,
@@ -558,6 +721,8 @@ export const DEFAULT_LIMITS: LimitsConfig = {
   stream: { ...DEFAULT_STREAM_LIMITS, openPerIp: { ...STREAM_OPEN } },
   upload: { ...DEFAULT_UPLOAD_LIMITS },
   retention: { ...DEFAULT_RETENTION_LIMITS },
+  scan: { ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } },
+  rateFetch: { ...DEFAULT_RATE_FETCH_LIMITS },
 };
 
 function stripComments(value: unknown): unknown {

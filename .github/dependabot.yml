@@ -1,0 +1,28 @@
+# Weekly update pull requests for every kind of dependency (F9). Nothing is merged on its own.
+# GitHub Actions are pinned by commit SHA once the SHAs can be read (see docs/09 section 14), and
+# Dependabot then keeps the SHA and the version comment current.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly

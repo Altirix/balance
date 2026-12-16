@@ -1,5 +1,5 @@
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
-import type { TickResult } from '../harness/control-server.ts';
+import type { ScanControl, TickResult } from '../harness/control-server.ts';
 import { ENV_API_URL, ENV_BASE_URL, ENV_CONTROL_URL } from '../harness/paths.ts';
 
 /** Phone viewport of every device. */
@@ -46,6 +46,14 @@ interface Fixtures {
    * { GBP: '0.8571' } }`. The rates route serves them to the devices. Test-only, like the tick.
    */
   seedRates: (days: Record<string, Record<string, string>>) => Promise<void>;
+  /**
+   * Sets the fake scan runtime of the harness (M5). The scan is OFF unless a test turns it on:
+   * `setScan({ on: true, answer: '{"items":[...]}' })`. The fake model returns `answer` for every
+   * image. `failure` (a reason code) fails jobs, and `delayMs` keeps them running. The scan goes
+   * back to off when the test ends. The API of the harness is shared by parallel tests, so a spec
+   * that turns the scan on should be the only one that reads the scan state.
+   */
+  setScan: (control: ScanControl) => Promise<void>;
 }
 
 function required(name: string): string {
@@ -94,6 +102,21 @@ export const test = base.extend<Fixtures>({
       });
       if (!response.ok) throw new Error(`seeding rates failed with status ${response.status}`);
     });
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  setScan: async ({}, use) => {
+    const control = required(ENV_CONTROL_URL);
+    const send = async (body: ScanControl): Promise<void> => {
+      const response = await fetch(`${control}/scan`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      if (!response.ok)
+        throw new Error(`setting the fake scan failed with status ${response.status}`);
+    };
+    await use(send);
+    await send({ on: false });
   },
 
   watch: [

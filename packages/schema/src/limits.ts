@@ -34,8 +34,31 @@ export const MAX_MEMBERS_PER_GROUP = 200;
 /** Largest number of receipt lines in an item split (04 Algorithms section 3). A chosen guard. */
 export const MAX_RECEIPT_ITEMS = 200;
 
-/** Largest number of item rows on an expense: the receipt lines plus discount, tax, and tip. */
-export const MAX_EXPENSE_ITEM_ROWS = MAX_RECEIPT_ITEMS + 3;
+/**
+ * Largest number of item rows on an expense: the receipt lines plus discount, tax, service, and
+ * tip.
+ */
+export const MAX_EXPENSE_ITEM_ROWS = MAX_RECEIPT_ITEMS + 4;
+
+/**
+ * Largest quantity of one receipt line (M5-04). Display only; above `SCAN_MAX_QUANTITY`, so every
+ * scan draft fits. A chosen guard.
+ */
+export const MAX_ITEM_QUANTITY = 9_999;
+
+/**
+ * Most (item, member) rows in one `expense.items_assigned` event (M5-05). A tap sends 1 row. A
+ * "split the rest among everyone" action on a large receipt sends several events. A chosen guard.
+ */
+export const MAX_ITEM_ASSIGNMENTS_PER_EVENT = 400;
+
+/**
+ * Most assignee entries of one item split: the sum of `assignees.length` over all receipt lines
+ * (M5-13 U1). The cost of deriving a receipt follows this number, so the fold refuses a split over
+ * it (`RECEIPT_TOO_LARGE`) on create, update, and assignment. A busy receipt of 50 lines shared by
+ * 10 members holds 500 entries. A chosen guard.
+ */
+export const MAX_RECEIPT_ASSIGNEE_ENTRIES = 2_000;
 
 /** Largest number of active periods of one member (D14). A chosen guard. */
 export const MAX_MEMBER_PERIODS = 50;
@@ -196,6 +219,22 @@ export const MAX_OPEN_BATCH_MAX_AGE_DAYS = 365;
 export const DEFAULT_MAX_BATCH_BYTES = 32 * 1024 * 1024;
 
 /**
+ * How the server counts the stored bytes of one event (`eventStorageBytes` in the API): the
+ * payload as compact JSON times this ratio (numerator, denominator), rounded up, plus
+ * `EVENT_ROW_OVERHEAD_BYTES`. The API counts with it and the import wizard of the web app
+ * predicts with it, so the two never drift apart. jsonb takes about a third more bytes than the
+ * compact JSON text.
+ */
+export const PAYLOAD_STORAGE_RATIO = [4, 3] as const;
+
+/**
+ * Fixed bytes that the server adds for each stored event: the tuple header, about fifteen fixed
+ * columns, the payload hash, and the four index entries of an event. Measured, see
+ * `apps/api/src/security/quota.ts`. Groups made before this rule used 256 and are not recounted.
+ */
+export const EVENT_ROW_OVERHEAD_BYTES = 400;
+
+/**
  * Counted bytes of staged batch events that cost one unit of the batch commit budgets (T1). A
  * commit costs `max(event_count, staged bytes / this)` units, at most `MAX_IMPORT_BATCH_EVENTS`.
  * So a batch of a few very wide events costs as much as its work, not as its count.
@@ -226,6 +265,36 @@ export const RATE_FINAL_SEARCH_DAYS = 14;
  * claim in a currency outside the list gets `RATE_UNAVAILABLE` with no further read.
  */
 export const RATE_QUOTES_REFRESH_SECONDS = 600;
+
+/**
+ * Default of `quota.maxInstanceAttachmentBytes` (security review M3-14, S2): most attachment file
+ * bytes on the whole instance, 10 GiB. It is a cap of its own, apart from
+ * `quota.maxInstanceStorageBytes` (event bytes). A full file store then refuses only new uploads
+ * (413 `instance_full`), and every push of events still works. Set the two caps below the disk
+ * size together.
+ */
+export const DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES = 10_737_418_240;
+
+/**
+ * Most photos (`attachment.added` events that are not removed) that one expense or settlement may
+ * hold. The server refuses an `attachment.added` over it with the push code `ATTACHMENT_LIMIT`.
+ * The web app stops its picker at the same number, but still holds its own copy of the value
+ * (`MAX_PHOTOS_PER_OWNER` in `apps/web/src/features/attachments/constants.ts`).
+ */
+export const MAX_ATTACHMENTS_PER_OWNER = 5;
+
+/**
+ * Default of `rateFetch.maxDailyMoveFactor` (security review M3-14, S12): the plausibility band of
+ * the worker rate job. A published rate whose ratio to the last stored day of the same currency
+ * is above this factor, or below its inverse, is not stored. 1.5 lets a rate move up by 50
+ * percent or down by a third in one step. Real daily moves are far smaller, so a hit is a
+ * provider error or a redenomination that an operator must look at.
+ */
+export const DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR = 1.5;
+
+/** Smallest (exclusive) and largest `rateFetch.maxDailyMoveFactor`. The largest turns the band off. */
+export const MIN_RATE_MAX_DAILY_MOVE_FACTOR = 1;
+export const MAX_RATE_MAX_DAILY_MOVE_FACTOR = 1_000_000;
 
 /**
  * Default of `upload.maxInFlight` in config/limits.json (security review M3-14, S1): attachment
@@ -325,3 +394,101 @@ export const MAX_EXPORT_EVENTS = 100_000;
  * (M4-06). The sync engine then sends them in pushes of at most `MAX_PUSH_EVENTS`.
  */
 export const IMPORT_QUEUE_CHUNK = 2_000;
+
+/*
+ * Receipt scan (M5, D20). Shape limits are fixed here. The defaults of the operator limits are
+ * the values of the optional `scan` section of config/limits.json, which a test keeps in step.
+ */
+
+/**
+ * Most items that the model output may hold and still be read. A guard on the size of the parse,
+ * above `SCAN_MAX_ITEMS`. A longer list is a bad output, not a long receipt.
+ */
+export const SCAN_MAX_MODEL_ITEMS = 500;
+
+/** Most items in a scan draft. Same as `MAX_RECEIPT_ITEMS`. The rest are dropped with a warning. */
+export const SCAN_MAX_ITEMS = MAX_RECEIPT_ITEMS;
+
+/** Largest length of a text in the model output (item name, currency guess), before cleaning. */
+export const SCAN_MAX_MODEL_TEXT_LENGTH = 1_000;
+
+/** Largest length of an amount written as text in the model output. */
+export const SCAN_MAX_AMOUNT_TEXT_LENGTH = 32;
+
+/**
+ * Largest quantity of one item in a draft. With an amount of at most `MAX_MINOR_AMOUNT`, a unit
+ * price times this quantity stays an exact integer in a double.
+ */
+export const SCAN_MAX_QUANTITY = 99;
+
+/** Most warnings in a scan draft. The API cuts a longer list. */
+export const SCAN_MAX_WARNINGS = 1_000;
+
+/** Length of a scan job ID: 16 random bytes in base64url. */
+export const SCAN_JOB_ID_LENGTH = 22;
+
+/**
+ * Most bytes that the API reads from the response of the scan runtime. A receipt answer is a few
+ * kilobytes. A longer body is cancelled and the job fails.
+ */
+export const SCAN_MAX_RESPONSE_BYTES = 262_144;
+
+/** Largest allowed `scan.maxImageBytes`: below the 3 MB body limit of the Caddyfile. */
+export const MAX_SCAN_IMAGE_BYTES = 3_000_000;
+
+/** Largest allowed `scan.maxImageSide`. */
+export const MAX_SCAN_IMAGE_SIDE = 16_384;
+
+/** Largest allowed `scan.maxImagePixels` (50 megapixels). */
+export const MAX_SCAN_IMAGE_PIXELS = 50_000_000;
+
+/** Defaults of the `scan` section of config/limits.json. */
+export const DEFAULT_SCAN_PER_GROUP_PER_DAY = 20;
+export const DEFAULT_SCAN_PER_IP_MAX = 20;
+export const DEFAULT_SCAN_PER_IP_WINDOW_SECONDS = 3_600;
+/** Same as `MAX_ATTACHMENT_BYTES`: the web app resizes a photo to this size before it uploads. */
+export const DEFAULT_SCAN_MAX_IMAGE_BYTES = 2_097_152;
+export const DEFAULT_SCAN_MAX_IMAGE_SIDE = 4_096;
+export const DEFAULT_SCAN_MAX_IMAGE_PIXELS = 8_000_000;
+export const DEFAULT_SCAN_MAX_IN_FLIGHT = 4;
+export const DEFAULT_SCAN_MAX_IN_FLIGHT_PER_IP = 1;
+export const DEFAULT_SCAN_BODY_DEADLINE_SECONDS = 20;
+export const DEFAULT_SCAN_BUSY_RETRY_SECONDS = 5;
+export const DEFAULT_SCAN_QUEUE_RETRY_SECONDS = 15;
+export const DEFAULT_SCAN_JOB_TTL_SECONDS = 600;
+export const DEFAULT_SCAN_MAX_RETAINED_JOBS = 200;
+/** Jobs that wait or run for each client IP key, and for each group (M5-13 U2). */
+export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP = 1;
+export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP = 2;
+/** GPU seconds for each client IP key in one window (M5-13 U2). */
+export const DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX = 600;
+export const DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS = 3_600;
+
+/** Largest allowed values of the `scan` section, against a typing mistake. */
+export const MAX_SCAN_PER_GROUP_PER_DAY = 10_000;
+export const MAX_SCAN_RETRY_SECONDS = 3_600;
+export const MIN_SCAN_JOB_TTL_SECONDS = 30;
+export const MAX_SCAN_JOB_TTL_SECONDS = 3_600;
+export const MAX_SCAN_RETAINED_JOBS = 10_000;
+export const MAX_SCAN_ACTIVE_JOBS = 100;
+
+/** Most tokens that the scan asks the model to write. A receipt answer is far shorter. */
+export const SCAN_MAX_OUTPUT_TOKENS = 4_096;
+
+/*
+ * Receipt text parser (on-device scan, D33). The OCR text of a photo is untrusted: it can be the
+ * text of anything. These caps bound the work of `parseReceiptText` in packages/core, so its time
+ * stays linear in the input and small for any input.
+ */
+
+/** Most OCR lines read. The rest are dropped with the warning `input_truncated`. */
+export const SCAN_TEXT_MAX_LINES = 1_000;
+
+/** Most characters kept of one OCR line. A receipt row is far shorter. The rest is cut. */
+export const SCAN_TEXT_MAX_LINE_LENGTH = 256;
+
+/** Most characters of plain text read before it is split into lines. The rest is dropped. */
+export const SCAN_TEXT_MAX_CHARS = 200_000;
+
+/** A line with an OCR confidence (0 to 100) below this value gets the warning `low_confidence`. */
+export const SCAN_TEXT_LOW_CONFIDENCE = 60;

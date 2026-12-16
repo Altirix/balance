@@ -1,0 +1,28 @@
+THE BLUE DOOR BISTRO
+123 Main Street
+Springfield, IL 62701
+Tel (217) 555-0142
+Server: Anna        Table 12
+Guests: 3
+12/05/2026 7:42 PM
+Check #4471
+--------------------------------
+2 Margherita Pizza        28.00
+Caesar Salad              11.50
+Grilled Salmon            24.95
+  no butter
+3 x Iced Tea @ 3.25        9.75
+Tiramisu                   8.50
+--------------------------------
+Subtotal                  82.70
+Sales Tax 8.25%            6.82
+Total                     89.52
+Tip                       16.00
+Total                    105.52
+
+VISA ************4421   105.52
+Suggested gratuity:
+15% = 12.41
+18% = 14.89
+20% = 16.54
+Thank you for dining with us!

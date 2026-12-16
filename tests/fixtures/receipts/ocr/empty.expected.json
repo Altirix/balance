@@ -1,0 +1,27 @@
+{
+  "currency": "USD",
+  "locale": "en",
+  "draft": {
+    "currency": "USD",
+    "items": [],
+    "tax_minor": 0,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": null
+  },
+  "warnings": [
+    {
+      "code": "no_items"
+    },
+    {
+      "code": "total_missing"
+    }
+  ],
+  "item_lines": [],
+  "confidence": {
+    "mean": null,
+    "low_lines": [],
+    "check_items": [],
+    "check_lines": []
+  }
+}

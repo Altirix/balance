@@ -178,6 +178,10 @@ function source(
         base_amount: e.amount,
         payers: [{ member_id: m1, amount: e.amount, base_amount: e.amount }],
         shares: lines(first),
+        split: {
+          method: 'equal',
+          inputs: { participants: [{ member_id: m1 }, { member_id: m2 }] },
+        },
       },
     } as unknown as ExpenseRecord;
   });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MAX_IMPORT_BATCH_EVENTS } from '@balance/schema';
+import { MAX_IMPORT_BATCH_EVENTS, MAX_RECEIPT_ASSIGNEE_ENTRIES } from '@balance/schema';
 import { ConfigError, DEFAULT_LIMITS, loadConfig, loadLimits, parseLimits } from '../../src/config';
 import { commitWorkUnits } from '../../src/db/event-store';
 
@@ -22,13 +22,18 @@ describe('limits file', () => {
     delete base.rate.ratesPerIp;
     delete base.quota.maxInstanceGroups;
     delete base.quota.maxInstanceStorageBytes;
+    delete base.quota.maxInstanceAttachmentBytes;
+    delete (base as { rateFetch?: unknown }).rateFetch;
     delete base.rate.batchCommitEventsPerGroup;
     delete base.rate.batchCommitEventsPerIp;
+    delete base.rate.receiptWorkPerGroup;
+    delete base.rate.receiptWorkPerIp;
     delete base.quota.maxBatchBytes;
     delete base.quota.openBatchMaxAgeDays;
     delete base.sync;
     delete base.stream;
     delete base.upload;
+    delete (base as { scan?: unknown }).scan;
     expect(parseLimits(JSON.stringify(base))).toEqual(DEFAULT_LIMITS);
   });
 
@@ -45,6 +50,27 @@ describe('limits file', () => {
     expect(() => parseLimits(JSON.stringify(zero))).toThrow(ConfigError);
   });
 
+  it('reads the attachment cap and the rate band, and refuses a band of 1 or less (S2, S12)', () => {
+    const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as {
+      quota: Record<string, unknown>;
+    };
+    const parsed = parseLimits(
+      JSON.stringify({
+        ...base,
+        quota: { ...base.quota, maxInstanceAttachmentBytes: 5_000_000 },
+        rateFetch: { maxDailyMoveFactor: 2.5 },
+      }),
+    );
+    expect(parsed.quota.maxInstanceAttachmentBytes).toBe(5_000_000);
+    expect(parsed.rateFetch.maxDailyMoveFactor).toBe(2.5);
+    const bad = (factor: number) =>
+      parseLimits(JSON.stringify({ ...base, rateFetch: { maxDailyMoveFactor: factor } }));
+    expect(() => bad(1)).toThrow(ConfigError);
+    expect(() => bad(0.5)).toThrow(ConfigError);
+    expect(() => bad(1_000_001)).toThrow(ConfigError);
+    expect(() => bad(1.01)).not.toThrow();
+  });
+
   it('refuses a batch commit budget below the largest batch (M4-13, T1)', () => {
     const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as { rate: object };
     const low = {
@@ -52,6 +78,20 @@ describe('limits file', () => {
       rate: { ...base.rate, batchCommitEventsPerGroup: { max: 10_199, windowSeconds: 3600 } },
     };
     expect(() => parseLimits(JSON.stringify(low))).toThrow(ConfigError);
+  });
+
+  it('refuses a receipt work budget below the largest receipt (M5-13, U1)', () => {
+    const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as { rate: object };
+    const withRate = (key: string, max: number) =>
+      JSON.stringify({ ...base, rate: { ...base.rate, [key]: { max, windowSeconds: 60 } } });
+    for (const key of ['receiptWorkPerGroup', 'receiptWorkPerIp']) {
+      expect(() => parseLimits(withRate(key, MAX_RECEIPT_ASSIGNEE_ENTRIES - 1))).toThrow(
+        ConfigError,
+      );
+      expect(parseLimits(withRate(key, MAX_RECEIPT_ASSIGNEE_ENTRIES)).rate).toMatchObject({
+        [key]: { max: MAX_RECEIPT_ASSIGNEE_ENTRIES },
+      });
+    }
   });
 
   it('lets the largest legal import commit within the default budgets (M4-13, T1)', () => {
@@ -63,6 +103,28 @@ describe('limits file', () => {
     expect(commitWorkUnits(1, DEFAULT_LIMITS.quota.maxBatchBytes)).toBeLessThan(
       MAX_IMPORT_BATCH_EVENTS,
     );
+  });
+
+  it('reads the scan section and refuses values that break its caps', () => {
+    const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as { scan: Record<string, unknown> };
+    const withScan = (patch: Record<string, unknown>) =>
+      JSON.stringify({ ...base, scan: { ...base.scan, ...patch } });
+    expect(parseLimits(withScan({ perGroupPerDay: 5 })).scan.perGroupPerDay).toBe(5);
+    // A group can use at most 10000 scans a day, an image at most 3,000,000 bytes (Caddy: 3 MB).
+    for (const patch of [
+      { perGroupPerDay: 0 },
+      { perGroupPerDay: 10_001 },
+      { maxImageBytes: 3_000_001 },
+      { maxImageSide: 16_385 },
+      { maxImagePixels: 50_000_001 },
+      { jobTtlSeconds: 29 },
+      { jobTtlSeconds: 3_601 },
+      { maxRetainedJobs: 10_001 },
+      { bodyDeadlineSeconds: 301 },
+      { unknownKey: 1 },
+    ]) {
+      expect(() => parseLimits(withScan(patch)), JSON.stringify(patch)).toThrow(ConfigError);
+    }
   });
 
   it('reports a missing file', () => {
@@ -92,7 +154,6 @@ describe('security env keys', () => {
     const c = loadConfig(good);
     expect(c.host).toBe('127.0.0.1');
     expect(c.trustedProxyHops).toBe(0);
-    expect(c.trustProxy).toBe(false);
     expect(c.appEnv).toBe('production');
     expect(c.limitsFile).toBe('config/limits.json');
   });
@@ -101,7 +162,6 @@ describe('security env keys', () => {
     expect(loadConfig({ ...good, TRUSTED_PROXY_HOPS: '2' }).trustedProxyHops).toBe(2);
     const old = loadConfig({ ...good, TRUST_PROXY: 'true' });
     expect(old.trustedProxyHops).toBe(1);
-    expect(old.trustProxy).toBe(true);
   });
 
   it('rejects a bad or conflicting proxy setting', () => {

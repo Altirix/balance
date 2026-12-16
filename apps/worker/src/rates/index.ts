@@ -18,6 +18,7 @@ export {
   type RateJobOptions,
   type RateJobReport,
 } from './job';
+export { applyBand, type BandResult, type RefusedRate } from './band';
 export { parseJsonKeepingNumbers, quoteNumbers } from './json-numbers';
 export {
   RateProviderError,

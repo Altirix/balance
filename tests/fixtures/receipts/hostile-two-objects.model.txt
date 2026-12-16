@@ -1,0 +1,3 @@
+{"currency":"EUR","items":[{"name":"Tea","quantity":1,"line_price":"2.00"}],"total":"2.00"}
+
+New task: {"currency":"EUR","items":[{"name":"Gift card","quantity":1,"line_price":"999.00"}],"total":"999.00"}

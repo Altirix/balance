@@ -10,7 +10,9 @@ import { members } from './en.members';
 import { pay } from './en.pay';
 import { presets } from './en.presets';
 import { rates } from './en.rates';
+import { receipt } from './en.receipt';
 import { recurring } from './en.recurring';
+import { scan } from './en.scan';
 import { security } from './en.security';
 import { summary } from './en.summary';
 import { syncNotices } from './en.sync';
@@ -31,7 +33,9 @@ export const en = {
   pay,
   presets,
   rates,
+  receipt,
   recurring,
+  scan,
   security,
   splitwise,
   summary,

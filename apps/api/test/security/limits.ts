@@ -23,6 +23,8 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
     groupDeletePerIp: { max: 1_000_000, windowSeconds: 1 },
     batchCommitEventsPerGroup: { max: 1_000_000, windowSeconds: 1 },
     batchCommitEventsPerIp: { max: 1_000_000, windowSeconds: 1 },
+    receiptWorkPerGroup: { max: 1_000_000, windowSeconds: 1 },
+    receiptWorkPerIp: { max: 1_000_000, windowSeconds: 1 },
   },
   quota: {
     ...DEFAULT_LIMITS.quota,
@@ -33,4 +35,15 @@ export const PERMISSIVE_TEST_LIMITS: LimitsConfig = {
   stream: DEFAULT_LIMITS.stream,
   upload: { ...DEFAULT_LIMITS.upload, maxInFlight: 1000, maxInFlightPerIp: 1000 },
   retention: DEFAULT_LIMITS.retention,
+  scan: {
+    ...DEFAULT_LIMITS.scan,
+    perGroupPerDay: 1_000_000,
+    perIp: { max: 1_000_000, windowSeconds: 1 },
+    maxInFlight: 1000,
+    maxInFlightPerIp: 1000,
+    maxActiveJobsPerIp: 100,
+    maxActiveJobsPerGroup: 100,
+    gpuSecondsPerIp: { max: 1_000_000, windowSeconds: 1 },
+  },
+  rateFetch: DEFAULT_LIMITS.rateFetch,
 };

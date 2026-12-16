@@ -1,0 +1,12 @@
+{
+  "base_currency": "EUR",
+  "draft": {
+    "currency": "EUR",
+    "items": [],
+    "tax_minor": 0,
+    "tip_minor": 0,
+    "discount_minor": 0,
+    "total_minor": null
+  },
+  "warnings": ["currency_unknown", "no_items", "total_missing"]
+}

@@ -20,6 +20,8 @@ These tests run the real web app against the real API. Two browser contexts act 
 | 14 image pipeline | A photo with EXIF orientation, GPS, XMP, and a comment comes out upright, at most 1600 px, WebP, with no metadata. Small photos are not scaled up. PNG alpha is kept. Bad input gets typed errors. The canvas, Image, and JPEG fallbacks work. The test loads the module from source through `page.route` under the real CSP. |
 | 15 live update | A adds an expense and B shows it within 3 seconds with no reload. A worker tick post reaches both phones the same way. A new link closes B's stream, and B shows the held state without a reload. |
 | 18 multi currency | A saves a EUR expense in a GBP group with no rate for today. It is provisional on both phones. After the provider has today's rate and a sync, the rate is final, a notice shows, and both phones show equal balances that sum to 0. A new EUR expense gets the final rate. |
+| 27 receipt scan | The scan is off by default: no button and no error. With a canned model answer, phone A scans a receipt, fixes a total mismatch with an adjustment line, and saves an open receipt. A and B tap items on the assign screen at the same time, both phones show the same balances, and Ben settles. A quota refusal and a busy refusal show their messages and the by hand way, which saves a typed receipt. A failed scan job shows its message. |
+| 28 assign items | Ana saves a dinner and clears her items, so it is an open receipt. Ben's phone shows the badge and balances of 0. Both phones tap different lines and one shared line at once. Both end with the same lines, totals, and balances, the receipt counts, the activity log has one row for Ben's taps, and no tap has a conflict flag. |
 
 The harness builds the web app. It starts the API on in-memory PGlite and a static server on random ports.
 The static server sends the real security headers from `config/security-headers.caddy`.
@@ -32,3 +34,5 @@ Run the suite from the repository root:
 Set `E2E_SKIP_BUILD=1` to reuse an existing `apps/web/dist`.
 
 The harness also starts a test-only control server on 127.0.0.1. It exists only in the harness process, never in `apps/api`. The `runWorkerTick(now)` fixture calls it to run one real tick of the recurring worker against the harness database, with `now` as the clock. The `seedRates(days)` fixture stores provider rates (base EUR) in the rate table of the harness database, so `GET /v1/rates` serves them.
+
+The control server also has `POST /scan`, for the fake scan runtime of the harness (M5). The scan is OFF by default: the scan routes answer 404 and `GET /v1/scan/status` says `enabled: false`. The `setScan({ on, answer, failure, delayMs })` fixture turns it on for one test and switches it off again when the test ends. The fake runtime calls no model and no network. It returns `answer` (the text of a model answer) for every image. No spec uses it yet.

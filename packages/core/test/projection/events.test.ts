@@ -147,6 +147,54 @@ describe('one test for each event type', () => {
     expect(log.state.expenses[IDS.expense]).toMatchObject({ deleted: false, version: 3 });
   });
 
+  eventTest('expense.items_assigned', () => {
+    const { log, ana, ben } = richGroup();
+    const id = uid(KIND.entity, 300);
+    const pizza = uid(KIND.item, 1);
+    const wine = uid(KIND.item, 2);
+    const line = (item_id: string, price: number) => ({ item_id, price, assignees: [] });
+    const open = {
+      ...expensePayload(3000, ana, [[ana, 3000]]),
+      split: {
+        method: 'item',
+        inputs: {
+          items: [line(pizza, 1800), line(wine, 1200)],
+          discount: 0,
+          tax: 0,
+          tax_included: false,
+          tip: 0,
+        },
+      },
+    };
+    log.add(id, body('expense.created', open));
+    // Open receipt: shares are the payer line, so it adds 0 to every balance.
+    expect(log.state.expenses[id]?.data.shares).toEqual([
+      { member_id: ana, amount: 3000, base_amount: 3000 },
+    ]);
+    log.add(
+      id,
+      body('expense.items_assigned', {
+        assignments: [{ item_id: pizza, member_id: ana, weight: 1 }],
+      }),
+    );
+    const stored = log.add(
+      id,
+      body('expense.items_assigned', {
+        assignments: [
+          { item_id: wine, member_id: ben, weight: 1 },
+          { item_id: pizza, member_id: ben, weight: 1 },
+        ],
+      }),
+      { baseVersion: 1 },
+    );
+    expect(stored.conflict).toBe(false);
+    expect(log.state.expenses[id]?.version).toBe(3);
+    expect(log.state.expenses[id]?.data.shares).toEqual([
+      { member_id: ana, amount: 900, base_amount: 900 },
+      { member_id: ben, amount: 2100, base_amount: 2100 },
+    ]);
+  });
+
   eventTest('settlement.created', () => {
     const { log } = richGroup();
     expect(log.state.settlements[IDS.settlement]).toMatchObject({ version: 1, deleted: false });
