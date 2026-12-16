@@ -1,5 +1,5 @@
 import type { Transfer } from '@balance/core';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { formatAmount } from '../../features/settlements/money';
 import { t } from '../../i18n';
 import '../../styles/pay.css';

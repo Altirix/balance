@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import { parseGroupLink, storePendingLink } from '../../app/link-token';
 import { t } from '../../i18n';
 

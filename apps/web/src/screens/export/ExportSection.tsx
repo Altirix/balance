@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { EXPORT_PATH } from '../../features/export/constants';
 import { t } from '../../i18n';
 

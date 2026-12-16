@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from '../../app/router';
 import { joinFromPendingLink, unlockPendingLink } from '../../group/join';
 import { readSession } from '../../group/session';
 import { t } from '../../i18n';

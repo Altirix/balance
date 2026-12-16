@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from '../../app/router';
 import { MAX_CUSTOM_CATEGORIES } from '@balance/schema';
 import { CategoryTile } from '../../components/CategoryTile';
 import { PageHeader } from '../../components/PageHeader';

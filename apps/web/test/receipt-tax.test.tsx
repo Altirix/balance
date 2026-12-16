@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import { createMemoryRouter } from 'react-router-dom';
+import { createMemoryRouter } from '../src/app/router';
 import { receiptAssignView } from '@balance/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';

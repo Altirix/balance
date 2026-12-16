@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router-dom';
+import type { RouteObject } from './router';
 import { AppShell } from '../components/AppShell';
 import { CrashScreen } from './ErrorBoundary';
 import { RequireMember } from './guards';

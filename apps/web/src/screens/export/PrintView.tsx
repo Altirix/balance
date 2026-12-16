@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '../../app/router';
 import { IsoDate } from '@balance/schema';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { EXPORT_PATH, PRINT_QUERY, buildPrintModel } from '../../features/export';

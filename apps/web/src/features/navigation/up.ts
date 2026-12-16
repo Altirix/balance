@@ -5,7 +5,7 @@ import {
   useNavigationType,
   type Location,
   type NavigateFunction,
-} from 'react-router-dom';
+} from '../../app/router';
 
 /**
  * The back arrow is "up", one rule for the whole app:

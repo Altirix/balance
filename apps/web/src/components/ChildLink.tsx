@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from '../app/router';
 import { originState } from '../features/navigation/up';
 
 interface ChildLinkProps {

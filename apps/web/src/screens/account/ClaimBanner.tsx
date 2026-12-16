@@ -1,6 +1,6 @@
 import '../../styles/roster.css';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { ApiError } from '../../api/client';
 import type { GroupRow } from '../../db/schema';
 import { runMemberAction } from '../../features/account/links';

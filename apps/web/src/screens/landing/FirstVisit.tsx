@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import { openDemo } from '../../features/demo';
 import { formatSigned } from '../../features/settlements/money';
 import { ChildLink } from '../../components/ChildLink';

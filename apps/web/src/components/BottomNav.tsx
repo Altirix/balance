@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink } from '../app/router';
 import { t } from '../i18n';
 import { ActivityIcon, ChartIcon, MoreIcon, ReceiptIcon, ScalesIcon } from './icons';
 

@@ -1,6 +1,6 @@
 import type { ExpenseRecord } from '@balance/core';
 import { render, screen, within } from '@testing-library/react';
-import { createMemoryRouter } from 'react-router-dom';
+import { createMemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';

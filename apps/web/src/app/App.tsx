@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
-import { createBrowserRouter, RouterProvider, type RouterProviderProps } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, type Router } from './router';
 import { watchLinkToken } from './link-token';
 import { watchOnline } from '../state/sync-status';
 import { ErrorBoundary } from './ErrorBoundary';
 import { routes } from './routes';
-
-type Router = RouterProviderProps['router'];
 
 /** Root component. Pass a router in tests (memory router); the browser router is the default. */
 export function App({ router }: { router?: Router }) {

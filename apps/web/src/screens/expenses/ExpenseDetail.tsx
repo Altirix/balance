@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from '../../app/router';
 import { isOpenReceipt, refundOriginal, refundStatus } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon } from '../../components/icons';

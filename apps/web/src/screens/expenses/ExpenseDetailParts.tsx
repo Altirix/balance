@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { isOpenReceipt, refundOriginal, refundStatus, type ProjectionState } from '@balance/core';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { useRateDirection } from '../../features/currency/rate-direction';

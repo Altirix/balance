@@ -1,4 +1,4 @@
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from '../../app/router';
 import { unlockStoredGroup } from '../../group/security';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';

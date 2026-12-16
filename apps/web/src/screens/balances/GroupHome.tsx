@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from '../../app/router';
 import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';
 import { todayOf, type ActionScope } from '../../features/settlements/actions';

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { useArrivalNotice } from '../../components/useArrivalNotice';
 import type { PresetRecord } from '@balance/core';
 import { useExpenseScreenContext } from '../../features/expenses/state';

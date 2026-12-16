@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId } from '@balance/schema';
-import { createMemoryRouter } from 'react-router-dom';
+import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, getGroup } from '../src/api/client';
 import { App } from '../src/app/App';

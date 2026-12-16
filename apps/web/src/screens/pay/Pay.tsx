@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { paymentOptions, type PaymentResult } from '@balance/core';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '../../app/router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';

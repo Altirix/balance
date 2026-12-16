@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 

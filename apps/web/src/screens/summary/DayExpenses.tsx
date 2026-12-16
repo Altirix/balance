@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import type { ProjectionState } from '@balance/core';
 import { ChevronRightIcon } from '../../components/icons';
 import { listExpenseRows } from '../../features/expenses/view';

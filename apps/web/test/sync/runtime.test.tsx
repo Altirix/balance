@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { newId } from '@balance/schema';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from '../../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveGroupId } from '../../src/db/identity';
 import { getDb } from '../../src/db/schema';

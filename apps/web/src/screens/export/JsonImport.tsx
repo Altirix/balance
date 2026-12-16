@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Field } from '../../components/Field';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '../../app/router';
 import { MAX_EXPORT_FILE_BYTES, newId } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
 import { GROUP_CREATION_CLOSED_CODE } from '@balance/schema';

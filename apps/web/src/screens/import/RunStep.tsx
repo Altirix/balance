@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import {
   OPEN_LIMIT_CODE,
   SETTINGS_PATH,

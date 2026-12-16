@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { ChevronRightIcon } from '../../components/icons';
 
 /*

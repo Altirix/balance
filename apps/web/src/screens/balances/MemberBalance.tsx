@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from '../../app/router';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { memberTones } from '../../group/local';
 import { PageHeader } from '../../components/PageHeader';

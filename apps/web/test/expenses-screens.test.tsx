@@ -3,7 +3,7 @@ import { isPickableDay } from '../src/features/expenses/date-chips';
 import { longDay } from '../src/screens/expenses/MonthCalendar';
 import { pickFormDate } from './date-sheet-support';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from 'react-router-dom';
+import { createMemoryRouter } from '../src/app/router';
 import {
   DEFAULT_CATEGORIES,
   MAX_ITEM_LABEL_LENGTH,

@@ -2,7 +2,7 @@ import { computeBalances, project } from '@balance/core';
 import { newId, type ClientEvent } from '@balance/schema';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from '../../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveGroupId } from '../../src/db/identity';
 import { BalanceDb, getDb } from '../../src/db/schema';

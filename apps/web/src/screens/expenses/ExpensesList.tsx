@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigationType } from '../../app/router';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
 import { PlusIcon } from '../../components/icons';

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { getDb } from '../../db/schema';
 import { loadJob, SPLITWISE_IMPORT_PATH } from '../../features/import';
 import { t } from '../../i18n';

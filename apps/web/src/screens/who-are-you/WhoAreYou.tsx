@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from '../../app/router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { MAX_MEMBER_NAME_LENGTH } from '@balance/schema';
 import { setSelectedMember } from '../../db/identity';

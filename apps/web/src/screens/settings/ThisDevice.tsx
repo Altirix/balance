@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router-dom';
+import { Link } from '../../app/router';
 import { loadState } from '../../group/local';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';

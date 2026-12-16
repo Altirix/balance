@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '../../app/router';
 import { groupNameConfirms, MAX_GROUP_NAME_LENGTH } from '@balance/schema';
 import { useGroupState } from '../../features/expenses/state';
 import { EXPORT_PATH } from '../../features/export/constants';

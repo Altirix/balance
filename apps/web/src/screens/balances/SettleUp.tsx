@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { newId } from '@balance/schema';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '../../app/router';
 import type { GroupRow } from '../../db/schema';
 import { useGroupState } from '../../features/expenses/state';
 import { CurrencyPicker } from '../../components/CurrencyPicker';

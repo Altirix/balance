@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { matchPath, NavLink, Outlet, useLocation } from '../app/router';
 import { useGroupSession } from '../group/session';
 import { useRecordTrail } from '../features/navigation/up';
 import { t } from '../i18n';

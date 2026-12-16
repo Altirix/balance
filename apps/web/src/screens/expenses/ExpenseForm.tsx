@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from '../../app/router';
 import { navigateUp, originState } from '../../features/navigation/up';
 import type { ExpenseRecord } from '@balance/core';
 import { IsoDate, newId, type PresetSplit } from '@balance/schema';

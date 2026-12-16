@@ -1,6 +1,6 @@
 import { DEFAULT_MAX_BATCH_BYTES, MAX_EXPORT_EVENTS } from '@balance/schema';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/schema';
 import { defaultSyncRound } from '../src/features/export';

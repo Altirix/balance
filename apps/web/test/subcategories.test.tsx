@@ -2,7 +2,7 @@ import type { ProjectionState } from '@balance/core';
 import { categoryById, newId } from '@balance/schema';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from 'react-router-dom';
+import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { CategoryPicker } from '../src/components/CategoryPicker';
