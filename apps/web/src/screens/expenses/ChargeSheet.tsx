@@ -212,6 +212,7 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
               onChange={(e) => props.onChange({ ...items, taxIncluded: e.target.checked })}
             />
           </Row>
+          <SplitByValue />
           <li className="charge-sheet__tabs">
             <Segments
               label={c().appliesTo}
@@ -246,11 +247,6 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
           </Rows>
         </Card>
       )}
-      <Card id={`${uid}-split`} title={c().splitIt}>
-        <Rows>
-          <Row label={c().serviceModes.proportional} />
-        </Rows>
-      </Card>
       <DeleteCharge
         onDelete={() => {
           props.onChange(removeTaxLine(items, code, currency));
@@ -310,9 +306,9 @@ function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: strin
           </Card>
         </>
       ) : (
-        <Card id={`${uid}-split`} title={c().splitIt}>
+        <Card id={`${uid}-details`} title={t.sheets.item.details}>
           <Rows>
-            <Row label={c().serviceModes.proportional} />
+            <SplitByValue />
           </Rows>
         </Card>
       )}
@@ -323,6 +319,15 @@ function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: strin
         }}
       />
     </>
+  );
+}
+
+/** "Split it · By item value": how tax, a tip and a discount are shared; it has no other choice. */
+function SplitByValue() {
+  return (
+    <Row label={c().splitIt}>
+      <span className="charge-sheet__value">{c().serviceModes.proportional}</span>
+    </Row>
   );
 }
 

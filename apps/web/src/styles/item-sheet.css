@@ -217,6 +217,10 @@
   outline: none;
 }
 
+.charge-sheet__value {
+  color: var(--color-text-muted);
+}
+
 .charge-sheet__check {
   width: 20px;
   height: 20px;
