@@ -97,11 +97,27 @@ describe('payment details card (F11-A1, board MemberDetail)', () => {
         ],
       },
     });
-    // The saved details are rows; the sheet offers only the kinds not saved yet.
+    // The saved details are rows. A second of a kind needs its own nickname.
     expect(await screen.findByRole('button', { name: /BenB/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: h.add }));
-    const sheet = await screen.findByRole('dialog', { name: h.add });
-    expect(within(sheet).queryByRole('button', { name: h.fields.iban })).toBeNull();
+    await addHandle(user, 'paypal', 'BenFood');
+    const sheet = screen.getByRole('dialog', { name: h.fields.paypal });
+    expect(within(sheet).getByText(h.labelTaken)).toBeInTheDocument();
+    await user.type(within(sheet).getByLabelText(h.label), 'Food');
+    await user.click(within(sheet).getByRole('button', { name: h.save }));
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(3));
+    expect((await outboxEvents())[2]).toMatchObject({
+      payload: {
+        payment_handles: [
+          { provider: 'paypal', value: 'BenB' },
+          { provider: 'paypal', value: 'BenFood', label: 'Food' },
+          { provider: 'iban', value: 'GB29NWBK60161331926819' },
+        ],
+      },
+    });
+    // The row shows the nickname, then the kind.
+    expect(await screen.findByRole('button', { name: /BenFood/ })).toHaveTextContent(
+      'Food · PayPal.me name',
+    );
   });
 
   it('refuses a pasted link, a bad IBAN and an empty value, and saves nothing', async () => {
@@ -340,20 +356,25 @@ describe('Pay screen', () => {
     expect(screen.queryByRole('link', { name: /^Pay with / })).not.toBeInTheDocument();
   });
 
-  it('copies the IBAN and the bank details', async () => {
+  it('copies the IBAN and the bank details from their sheets', async () => {
     const user = userEvent.setup();
     renderAt(await payPath());
-    await user.click(await screen.findByRole('button', { name: s.copyIban }));
-    expect(await navigator.clipboard.readText()).toBe('GB29 NWBK 6016 1331 9268 19');
-    expect(await screen.findByText(s.copied)).toBeInTheDocument();
-    // The IBAN itself is the button: its text is on the pill, the hint says to tap it.
-    expect(screen.getByRole('button', { name: s.copyIban })).toHaveTextContent(
+    // Bank details are rows; a row opens a sheet whose line copies itself.
+    await user.click(await screen.findByRole('button', { name: /^IBAN/ }));
+    let sheet = await screen.findByRole('dialog', { name: p.providers.iban });
+    expect(within(sheet).getByRole('button', { name: s.copyIban })).toHaveTextContent(
       'GB29 NWBK 6016 1331 9268 19',
     );
-    await user.click(screen.getByRole('button', { name: s.copyDetails }));
-    expect(await navigator.clipboard.readText()).toBe('Sort code 12-34-56, account 12345678');
+    await user.click(within(sheet).getByRole('button', { name: s.copyIban }));
+    expect(await navigator.clipboard.readText()).toBe('GB29 NWBK 6016 1331 9268 19');
+    expect(within(sheet).getByText(u.copied)).toBeInTheDocument();
     // The EPC text needs euros, so there is no button in pounds.
-    expect(screen.queryByRole('button', { name: s.copyEpc })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole('button', { name: s.copyEpc })).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: en.common.close }));
+    await user.click(screen.getByRole('button', { name: /^Bank details/ }));
+    sheet = await screen.findByRole('dialog', { name: p.providers.bank });
+    await user.click(within(sheet).getByRole('button', { name: s.copyDetails }));
+    expect(await navigator.clipboard.readText()).toBe('Sort code 12-34-56, account 12345678');
   });
 
   it('copies each part of a UK bank account from its sheet, or all of them with the IBAN', async () => {
@@ -369,7 +390,7 @@ describe('Pay screen', () => {
     await user.click(
       await screen.findByRole('button', { name: /Alex Sample · 00-00-00 · 12345678/ }),
     );
-    const sheet = await screen.findByRole('dialog', { name: h.fields.uk_bank });
+    const sheet = await screen.findByRole('dialog', { name: p.providers.uk_bank });
     await user.click(within(sheet).getByRole('button', { name: u.copyRow(u.sortCode) }));
     expect(await navigator.clipboard.readText()).toBe('00-00-00');
     await user.click(within(sheet).getByRole('button', { name: u.copyRow(u.account) }));
@@ -410,7 +431,7 @@ describe('Pay screen', () => {
     // The suggested account comes first, though it was saved second.
     const rows = within(energy.closest('ul')!).getAllByRole('button');
     expect(rows[0]).toBe(energy);
-    const main = screen.getByRole('button', { name: /^UK bank account/ });
+    const main = screen.getByRole('button', { name: /^UK bank transfer/ });
     expect(main).not.toHaveTextContent(en.common.suggested);
     await user.click(energy);
     const sheet = await screen.findByRole('dialog', { name: 'Energy' });
@@ -435,11 +456,11 @@ describe('Pay screen', () => {
       ],
     });
     renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
-    await screen.findByRole('link', { name: s.open(p.providers.paypal) });
-    const ways = document.querySelectorAll('.pay__way');
-    expect(ways[0]).toHaveAttribute('data-provider', 'paypal');
-    expect(ways[0]).toHaveTextContent(en.common.suggested);
-    expect(ways[1]).not.toHaveTextContent(en.common.suggested);
+    const paypal = await screen.findByRole('link', { name: s.open(p.providers.paypal) });
+    const rows = within(paypal.closest('ul')!).getAllByRole('link');
+    expect(rows[0]).toBe(paypal);
+    expect(paypal).toHaveTextContent(en.common.suggested);
+    expect(rows[1]).not.toHaveTextContent(en.common.suggested);
   });
 
   it('shows a notice when the payee has no details, and still lets you mark as paid', async () => {

@@ -3,12 +3,6 @@
 .settle-after__people,
 .settle-after__transfers,
 .settle-photos,
-.pay__ways {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 .settle-after,
 .settled-last,
 .settle-pick__card,
@@ -398,16 +392,25 @@
 }
 
 /* Pay. */
-.settle__actions,
-.pay__way {
+.settle__actions {
   display: grid;
   gap: var(--space-2);
 }
-.pay__ways {
-  gap: var(--space-3);
+/* A way to pay: its name and kind give way to the Suggested tag; its details stay on one line. */
+.pay-way__title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
-.pay__way > p {
-  margin: 0;
+.pay-way__name,
+.pay-way__sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pay-way__title .badge {
+  flex: none;
 }
 .pay__prompt h2:focus {
   outline: none;

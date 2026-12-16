@@ -45,6 +45,7 @@ const PARTS = ['name', 'sortCode', 'account'] as const;
 export function UkBankFields(props: UkBankFieldsProps) {
   const { id, form, problem, onChange } = props;
   const u = t.members.ukBank;
+  const h = t.members.handles;
   const [pasteNote, setPasteNote] = useState<string | null>(null);
   /** Fill every box the pasted text names; false when it named none. */
   function fill(text: string): boolean {
@@ -77,9 +78,9 @@ export function UkBankFields(props: UkBankFieldsProps) {
         <Rows>
           <FieldRow
             id={`${id}-label`}
-            label={u.label}
+            label={h.label}
             value={form.label}
-            placeholder={u.labelHint}
+            placeholder={h.labelHint}
             autoComplete="off"
             aria-invalid={problem === 'label' ? true : undefined}
             aria-describedby={describe('label')}
@@ -118,7 +119,7 @@ export function UkBankFields(props: UkBankFieldsProps) {
       </p>
       {problem === null ? null : (
         <p id={`${id}-error`} className="field__error">
-          {u.errors[problem]}
+          {problem === 'label' ? h.labelTaken : u.errors[problem]}
         </p>
       )}
       {props.ibanToo ? <p className="field__hint">{u.ibanToo}</p> : null}

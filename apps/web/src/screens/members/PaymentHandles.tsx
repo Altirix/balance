@@ -6,12 +6,14 @@ import {
   type ProjectionState,
 } from '@balance/core';
 import {
+  MAX_PAYMENT_HANDLE_LABEL_LENGTH,
   MAX_PAYMENT_HANDLE_LENGTH,
   MAX_PAYMENT_HANDLES,
   type PaymentHandle,
   type PaymentProvider,
 } from '@balance/schema';
 import { BottomSheet } from '../../components/BottomSheet';
+import { FieldRow } from '../../components/FieldRow';
 import { HandleLabel } from '../../components/HandleLabel';
 import { AddRow, Card, OpenRow, Row, Rows } from '../../components/Card';
 import { WarningIcon } from '../../components/icons';
@@ -39,9 +41,6 @@ function problemOf(provider: PaymentProvider, raw: string): string | null {
   if (result.reason === 'empty') return e.empty;
   return provider === 'iban' ? e.iban : e.invalid;
 }
-
-/** Kinds a member keeps several of, each with its own name. */
-const MANY: ReadonlySet<PaymentProvider> = new Set(['uk_bank']);
 
 /**
  * The handles after one change: `next` in place of the handle at `index` (-1: added), or that
@@ -77,7 +76,7 @@ type Editing = number | 'pick' | null;
 /**
  * Payment details of one member (F11-A1, D22, board MemberDetail): a row per saved detail and
  * "Add a payment detail". A row or the add row opens a sheet that edits one detail. A member may
- * keep several UK bank accounts, each with its own name.
+ * keep several of a kind, each with its own name.
  */
 export function PaymentHandles(props: PaymentHandlesProps) {
   const { groupId, authorId, member, locked = false } = props;
@@ -90,7 +89,7 @@ export function PaymentHandles(props: PaymentHandlesProps) {
   const fixed = locked || demo;
   const full = saved.length >= MAX_PAYMENT_HANDLES;
   const choices = PROVIDER_ORDER.filter(
-    (p) => !full && (MANY.has(p) || !saved.some((x) => x.provider === p)),
+    () => !full,
   );
 
   async function save(index: number, next: PaymentHandle | null, extra?: PaymentHandle) {
@@ -188,6 +187,8 @@ function HandleSheet(props: HandleSheetProps) {
   const [pastedIban, setPastedIban] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [useFor, setUseFor] = useState<string>(savedHandle?.use_for ?? '');
+  const [nick, setNick] = useState<string>(savedHandle?.label ?? '');
+  const [nickTaken, setNickTaken] = useState(false);
   // Another member's details: the step waiting for "Yes, change them".
   const [confirming, setConfirming] = useState<'save' | 'remove' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -195,10 +196,11 @@ function HandleSheet(props: HandleSheetProps) {
 
   /** The detail to save, or null after pointing at what is wrong. */
   function checked(): { next: PaymentHandle; extra?: PaymentHandle } | null {
+    // The names of the member's other details of this kind ('' for one with no name).
+    const taken = member.data.payment_handles
+      .filter((x, i) => x.provider === provider && i !== index)
+      .map((x) => x.label ?? '');
     if (provider === 'uk_bank') {
-      const taken = member.data.payment_handles
-        .filter((x, i) => x.provider === 'uk_bank' && i !== index)
-        .map((x) => x.label ?? '');
       const result = checkBankForm(bank, taken, pastedIban);
       setBankProblem('field' in result ? result.field : null);
       if ('field' in result) {
@@ -214,7 +216,14 @@ function HandleSheet(props: HandleSheetProps) {
       document.getElementById(field)?.focus();
       return null;
     }
+    const label = nick.replace(/\s+/g, ' ').trim();
+    setNickTaken(taken.includes(label));
+    if (taken.includes(label)) {
+      document.getElementById(`${field}-label`)?.focus();
+      return null;
+    }
     const next: PaymentHandle = { provider: provider!, value: result.value };
+    if (label !== '') next.label = label;
     if (useFor !== '') next.use_for = useFor as PaymentHandle['use_for'];
     return { next };
   }
@@ -298,6 +307,20 @@ function HandleSheet(props: HandleSheetProps) {
           {provider === 'uk_bank' ? null : (
             <div className="split-card">
               <Rows>
+                <FieldRow
+                  id={`${field}-label`}
+                  label={h.label}
+                  value={nick}
+                  placeholder={h.labelHint}
+                  autoComplete="off"
+                  maxLength={MAX_PAYMENT_HANDLE_LABEL_LENGTH}
+                  aria-invalid={nickTaken ? true : undefined}
+                  aria-describedby={nickTaken ? `${field}-label-error` : undefined}
+                  onChange={(e) => {
+                    setNick(e.target.value);
+                    setConfirming(null);
+                  }}
+                />
                 <UseForRows
                   id={`${field}-use-for`}
                   value={useFor}
@@ -310,6 +333,11 @@ function HandleSheet(props: HandleSheetProps) {
               </Rows>
             </div>
           )}
+          {nickTaken && provider !== 'uk_bank' ? (
+            <p id={`${field}-label-error`} className="field__error">
+              {h.labelTaken}
+            </p>
+          ) : null}
           {confirming === null ? null : <p role="alert">{h.otherQuestion(member.data.name)}</p>}
           <SheetButtons
             canRemove={savedHandle !== undefined}
