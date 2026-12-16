@@ -10,7 +10,8 @@
     "audit:requests": "tsx src/cli.ts",
     "icons": "tsx src/make-icons.ts",
     "diff-coverage": "tsx src/diff-coverage.ts",
-    "changed-mutants": "tsx src/changed-mutants.ts"
+    "changed-mutants": "tsx src/changed-mutants.ts",
+    "badges": "tsx src/badges.ts"
   },
   "devDependencies": {
     "playwright": "1.65.2",

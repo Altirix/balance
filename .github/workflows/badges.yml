@@ -1,0 +1,91 @@
+name: Badges
+
+# Updates the badges of README.md (docs/developer-guide.md, 10.7). After CI passes on main it
+# publishes the line coverage. After a release run it publishes the mutation score and the
+# Lighthouse scores. The badge files are shields.io endpoint files on the badges branch, so no
+# outside coverage service is needed. Pull request runs never reach this workflow: it reads only
+# the artifacts of runs on main, which run reviewed code.
+
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: >-
+      (github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success') ||
+      (github.event.workflow_run.name == 'Release' &&
+      github.event.workflow_run.conclusion != 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      FROM_CI: ${{ github.event.workflow_run.name == 'CI' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download the coverage report
+        if: ${{ env.FROM_CI == 'true' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage
+          path: artifacts/coverage
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+
+      # A shard or Lighthouse job that stopped early leaves no report: that badge keeps its value.
+      - name: Download the mutation reports
+        if: ${{ env.FROM_CI != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: mutation-*
+          merge-multiple: true
+          path: artifacts/mutation
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+
+      - name: Download the Lighthouse reports
+        if: ${{ env.FROM_CI != 'true' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: lighthouse
+          path: artifacts/lighthouse
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+
+      - name: Write the badge files
+        run: |
+          if [ "$FROM_CI" = 'true' ]; then
+            # The artifact keeps the coverage folder only when test-results/flaky.json is there too.
+            set -- --coverage "$(find "$GITHUB_WORKSPACE/artifacts/coverage" -name coverage-summary.json | head -n 1)"
+          else
+            set -- --mutation "$GITHUB_WORKSPACE/artifacts/mutation" \
+              --lighthouse "$GITHUB_WORKSPACE/artifacts/lighthouse/manifest.json"
+          fi
+          pnpm --silent --filter @balance/tools-ci badges "$GITHUB_WORKSPACE/badges" "$@" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to the badges branch
+        run: tools/ci/publish-badges.sh badges
+        env:
+          GH_TOKEN: ${{ github.token }}
