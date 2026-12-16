@@ -6,6 +6,7 @@ import { REPO_ROOT } from '../config.js';
 import { BOARDS_DIR, PICTURE_FOLDERS, loadDesignFixture, type Viewport } from '../design-map.js';
 import { fillBoard, type BoardPage } from './board-template.js';
 import { fromRoot, type ReviewConfig } from './config.js';
+import { readIfThere } from './docs.js';
 
 /**
  * The design boards in the repository (docs/design/canvas) and their pictures (docs/design/boards).
@@ -326,7 +327,7 @@ async function refreshBoard(
   await drawBoard(d.page, board.name, d.sources);
   const png = await d.page.screenshot({ animations: 'disabled' });
   const target = boardPicture(board.name, board.size);
-  const old = existsSync(target) ? readFileSync(target) : undefined;
+  const old = readIfThere(target);
   const moved = d.onDisk.get(board.name);
   const stale =
     old === undefined || (await pixelsDiffer(d.page, png, old, d.threshold)) >= d.keepBelow;
