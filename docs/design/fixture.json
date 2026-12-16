@@ -1,0 +1,73 @@
+{
+  "$comment": "The data every board and every app picture shows. Spec 49 seeds the app from it, and boards on the canvas are drawn with it, so a pair differs only where the layout does. See docs/design/design-map.md.",
+  "clock": "2026-12-15T18:30:00Z",
+  "timezone": "Europe/London",
+  "viewports": {
+    "phone": {
+      "width": 390,
+      "height": 900
+    },
+    "desktop": {
+      "width": 1280,
+      "height": 1080
+    }
+  },
+  "group": {
+    "name": "Flat 12",
+    "currency": "GBP",
+    "you": "Ana",
+    "others": [
+      "Ben",
+      "Chloe"
+    ],
+    "secondPhone": "Ben"
+  },
+  "expenses": [
+    {
+      "title": "Groceries",
+      "amount": "48.00",
+      "paidBy": "Ben"
+    }
+  ],
+  "laterMembers": [
+    {
+      "name": "Dan",
+      "movedInDaysAgo": 30
+    },
+    {
+      "name": "Eve"
+    },
+    {
+      "name": "Finn"
+    }
+  ],
+  "paymentDetails": {
+    "Ben": [
+      {
+        "kind": "Revolut.me tag",
+        "value": "benkerr"
+      },
+      {
+        "kind": "PayPal.me name",
+        "value": "BenKerr"
+      },
+      {
+        "kind": "IBAN",
+        "value": "GB29 NWBK 6016 1331 9268 19"
+      }
+    ]
+  },
+  "importFile": {
+    "path": "tests/fixtures/splitwise/design-boards.csv",
+    "rates": {
+      "EUR": "0.85",
+      "JPY": "0.0052",
+      "KWD": "2.6"
+    }
+  },
+  "aloneGroup": {
+    "name": "Flat 12",
+    "you": "Ana"
+  },
+  "newcomer": "Rui"
+}

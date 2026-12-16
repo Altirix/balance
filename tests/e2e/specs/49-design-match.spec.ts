@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import {
   fixtureDaysAgo,
+  fixtureFile,
   loadDesignFixture,
   loadDesignMap,
   matcher,
@@ -9,6 +12,10 @@ import {
 } from '@balance/tools-ci/design-map';
 import {
   addExpense,
+  addPaymentDetail,
+  createGroup,
+  downloadFile,
+  pill,
   addReceiptExtra,
   chooseItemsFor,
   expenseRow,
@@ -69,6 +76,50 @@ async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<voi
   if ((await page.getByRole('navigation', { name: 'Group' }).count()) === 0)
     await page.goto('/group');
   await openTab(page, name);
+}
+
+/** Import from another app with the fixture's file: step 2, matching the members. */
+async function importMembers(page: Page): Promise<void> {
+  await moreLink(page, 'Import from another app');
+  await page.getByLabel('File', { exact: true }).setInputFiles({
+    name: basename(FIXTURE.importFile.path),
+    mimeType: 'text/csv',
+    buffer: readFileSync(fixtureFile(FIXTURE.importFile.path)),
+  });
+  await page.getByRole('heading', { name: 'Match the members' }).waitFor();
+}
+
+/** Step 3: the rates for the file's other currencies. */
+async function importRates(page: Page): Promise<void> {
+  await importMembers(page);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('heading', { name: /^Rates to / }).waitFor();
+}
+
+/** The second phone of the group (the fixture's `secondPhone`), set when the group is made. */
+let secondPhone: Page | undefined;
+
+/** The second phone saves its member's payment details from the fixture. */
+async function savePaymentDetails(): Promise<void> {
+  const page = secondPhone;
+  const name = FIXTURE.group.secondPhone;
+  const details = FIXTURE.paymentDetails[name] ?? [];
+  if (page === undefined || details.length === 0) return;
+  await moreLink(page, 'Members');
+  await page.getByRole('button', { name: `Manage ${name}` }).click();
+  for (const { kind, value } of details) await addPaymentDetail(page, kind, value);
+  await expect(pill(page)).toHaveText('Synced');
+}
+
+/** More, then one of its links, from wherever the last state left the page. */
+async function moreLink(page: Page, name: string): Promise<void> {
+  await tab(page, 'More');
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: new RegExp(`^${name}`) })
+    .first()
+    .click();
+  await page.getByRole('heading', { level: 1 }).first().waitFor();
 }
 
 /** More › Settings and privacy. */
@@ -581,6 +632,99 @@ const REACH: Record<string, Reach> = {
   settings: async (page) => {
     await openSettings(page);
   },
+  // More's own pages, reached the app's way so their lazy styles load.
+  members: async (page) => {
+    await moreLink(page, 'Members');
+  },
+  presets: async (page) => {
+    await moreLink(page, 'Presets');
+  },
+  'preset-editor': async (page) => {
+    await moreLink(page, 'Presets');
+    await page.getByRole('button', { name: 'New preset' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Rent split');
+  },
+  recurring: async (page) => {
+    await moreLink(page, 'Recurring bills');
+  },
+  'recurring-editor': async (page) => {
+    await moreLink(page, 'Recurring bills');
+    await page.getByRole('button', { name: 'New recurring bill' }).click();
+    await page.getByRole('button', { name: 'Save recurring bill' }).waitFor();
+    await page.getByLabel('Amount', { exact: true }).fill('1200.00');
+    await page.getByLabel('Description').fill('Rent');
+  },
+  export: async (page) => {
+    await moreLink(page, 'Export and import');
+  },
+  'print-summary': async (page) => {
+    await moreLink(page, 'Export and import');
+    await page.getByRole('link', { name: /^Open the summary/ }).click();
+    await page.getByRole('button', { name: 'Print or save as PDF' }).waitFor();
+  },
+  'import-other': async (page) => {
+    await moreLink(page, 'Import from another app');
+  },
+  'who-are-you-from-settings': async (page) => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^You are / }).click();
+    await page.getByRole('heading', { level: 1, name: /^Who are / }).waitFor();
+  },
+  'deleted-item': async (page) => {
+    const { title } = FIXTURE.expenses[0] ?? { title: '' };
+    await openExpense(page, title);
+    await page.getByRole('button', { name: 'Delete expense' }).click();
+    await page.getByRole('button', { name: 'Yes, delete it' }).click();
+    await tab(page, 'Activity');
+    await page
+      .getByRole('link', { name: new RegExp(`^Open .*${title}`) })
+      .first()
+      .click();
+    await page.getByRole('heading', { level: 1 }).waitFor();
+  },
+  'landing-returning-closed': async (page) => {
+    await operatorOnly(page);
+    await page.goto('/');
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    return () => page.unroute('**/v1/instance');
+  },
+  'import-members': importMembers,
+  'import-rates': importRates,
+  'import-check': async (page) => {
+    await importRates(page);
+    for (const [code, rate] of Object.entries(FIXTURE.importFile.rates)) {
+      await page.getByLabel(`1 ${code} = how many ${FIXTURE.group.currency}`).fill(rate);
+    }
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByText('The check passed. The balances match the file.').waitFor();
+  },
+  'scan-receipt': async (page) => {
+    await newExpense(page);
+    await scanFromForm(page);
+  },
+  pay: async (page) => {
+    // Saved here, after the Activity boards and before the PIN states (which lock that phone out).
+    await savePaymentDetails();
+    await page.reload();
+    await tab(page, 'Balances');
+    await openMember(page, FIXTURE.group.secondPhone);
+    await page
+      .getByRole('link', { name: new RegExp(`^Pay ${FIXTURE.group.secondPhone} `) })
+      .click();
+    await page.getByRole('heading', { level: 1, name: 'Pay' }).waitFor();
+  },
+  refund: async (page) => {
+    await openExpense(page, 'Groceries');
+    await page.getByRole('link', { name: 'Refund' }).click();
+    await page.getByRole('button', { name: 'Save refund' }).waitFor();
+  },
+  'activity-empty': async (page) => {
+    await tab(page, 'Activity');
+    await page.getByRole('button', { name: 'Payments' }).click();
+  },
+  'not-found': async (page) => {
+    await page.goto('/no-such-page');
+  },
   'settings-pin': async (page) => {
     await openSettings(page);
     await page.getByRole('button', { name: /^Group PIN/ }).click();
@@ -825,6 +969,8 @@ const LATE = [
   'scan-who-big',
   'scan-who-big-sheet',
   'scan-who-preset',
+  // Deletes the fixture's expense: last of all.
+  'deleted-item',
 ];
 
 /** The fixture's later members, from More › Members. */
@@ -843,10 +989,118 @@ async function growGroup(page: Page): Promise<void> {
 }
 
 /** Screens reached on a phone that has opened the group link but not picked a name. */
-const FRESH_PHONE = new Set(['who-are-you']);
+const FRESH_PHONE: Record<string, Reach> = {
+  'who-are-you': async (page) => {
+    await page.goto(groupLink);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+  },
+  'who-are-you-add-me': async (page) => {
+    await page.getByRole('button', { name: 'I am not listed. Add me to the group' }).click();
+    await page.getByLabel('Your name').fill(FIXTURE.newcomer);
+  },
+  'who-are-you-name-taken': async (page) => {
+    // A name in the group: the error shows as it is typed, and Add me turns off.
+    if ((await page.getByLabel('Your name').count()) === 0) {
+      await page.getByRole('button', { name: 'I am not listed. Add me to the group' }).click();
+    }
+    await page.getByLabel('Your name').fill(FIXTURE.group.others[0] ?? '');
+    await page.getByText(/^There is already /).waitFor();
+  },
+  'landing-returning-noname': async (page) => {
+    await page.goto('/');
+    await page.getByRole('heading', { level: 1 }).waitFor();
+  },
+};
 
-/** Screens of a device that has no group at all: the first visit. */
-const NO_GROUP = new Set(['landing']);
+/** Screens of a device that has no group at all: the first visit, then a restore. */
+const NO_GROUP: Record<string, Reach> = {
+  landing: async (page) => {
+    await page.goto('/');
+    await page.getByRole('heading', { level: 1 }).waitFor();
+  },
+  'landing-closed': async (page) => {
+    await operatorOnly(page);
+    await page.goto('/');
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    return () => page.unroute('**/v1/instance');
+  },
+  'group-deleted': async (page) => {
+    await page.goto('/deleted');
+    await page.getByRole('heading', { level: 1 }).waitFor();
+  },
+  restore: async (page) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Restore from a file' }).click();
+    await page.getByRole('heading', { level: 1 }).waitFor();
+  },
+  'restore-preview': async (page) => {
+    await page.getByLabel('File', { exact: true }).setInputFiles({
+      name: fullCopy.name,
+      mimeType: 'application/json',
+      buffer: Buffer.from(fullCopy.text, 'utf8'),
+    });
+    await page.getByRole('heading', { name: 'In the file' }).waitFor();
+  },
+};
+
+/** A phone whose group has only its own member (the fixture's `aloneGroup`). */
+const ALONE: Record<string, Reach> = {
+  'balances-empty': async (page) => {
+    await tab(page, 'Balances');
+  },
+  'expenses-empty': async (page) => {
+    await tab(page, 'Expenses');
+  },
+  'summary-empty': async (page) => {
+    await tab(page, 'Summary');
+  },
+  'members-alone': async (page) => {
+    await moreLink(page, 'Members');
+  },
+};
+
+/** A new phone opening the link while the group has a PIN (set and removed by the run). */
+const PIN_PHONE: Record<string, Reach> = {
+  unlock: async (page) => {
+    await page.goto(groupLink);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+  },
+};
+
+/** Sets the PIN on the group's first phone; returns the step that removes it again. */
+async function setPin(page: Page): Promise<() => Promise<void>> {
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Group PIN/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Group PIN' });
+  await sheet.getByLabel('New PIN').fill(PIN);
+  await sheet.getByLabel('Type it again').fill(PIN);
+  await sheet.getByRole('button', { name: 'Set PIN' }).click();
+  await sheet.getByRole('heading', { name: 'Change PIN' }).waitFor();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  return async () => {
+    await page.getByRole('button', { name: /^Group PIN/ }).click();
+    await sheet.getByRole('button', { name: 'Remove PIN' }).click();
+    await sheet.getByLabel('Current PIN').fill(PIN);
+    await sheet.getByRole('button', { name: 'Remove PIN' }).first().click();
+    await sheet.getByRole('heading', { name: 'Set a PIN' }).waitFor();
+    await sheet.getByRole('button', { name: 'Close' }).click();
+  };
+}
+
+/** The group link of the run, and its full copy (JSON), for the phones made later. */
+let groupLink = '';
+let fullCopy = { name: '', text: '' };
+
+/** The server answers that only its operator makes groups. */
+async function operatorOnly(page: Page): Promise<void> {
+  await page.route('**/v1/instance', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), group_creation: 'operator' },
+    });
+  });
+}
 
 /** The account an answered `/v1/accounts/...` route returns: two passkeys. */
 const ACCOUNT = {
@@ -1033,24 +1287,45 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
   }
 }
 
-const checked = loadDesignMap().screens.filter((s) => (s.elements ?? []).length > 0);
+/** Whether the spec has a way to reach the screen, on any of its phones. */
+function reachable(id: string): boolean {
+  return [REACH, FRESH_PHONE, NO_GROUP, ALONE, PIN_PHONE, ACCOUNT_FLOW].some(
+    (flow) => flow[id] !== undefined,
+  );
+}
+
+/** Screens with elements to look for, or a way to reach them for their picture. */
+const checked = loadDesignMap().screens.filter(
+  (s) => (s.elements ?? []).length > 0 || reachable(s.id),
+);
+
+/** DESIGN_ONLY=id,id runs only those screens (the group is still made), for quick iteration. */
+const ONLY = new Set((process.env.DESIGN_ONLY ?? '').split(',').filter((id) => id !== ''));
+const wanted = (id: string) => ONLY.size === 0 || ONLY.has(id);
 
 test('every board with elements has a way to reach its screen', () => {
-  const unreachable = checked
-    .map((s) => s.id)
-    .filter(
-      (id) =>
-        REACH[id] === undefined &&
-        !FRESH_PHONE.has(id) &&
-        !NO_GROUP.has(id) &&
-        ACCOUNT_FLOW[id] === undefined,
-    );
+  const unreachable = checked.map((s) => s.id).filter((id) => !reachable(id));
   expect(unreachable, 'add a REACH entry in specs/49-design-match.spec.ts').toEqual([]);
 });
 
+test('every screen is taken, or says why not', () => {
+  const screens = loadDesignMap().screens;
+  const neither = screens.filter((s) => !reachable(s.id) && s.uncaptured === undefined);
+  expect(
+    neither.map((s) => s.id),
+    'reach it in this spec, or give `uncaptured` a reason in docs/design/screens.json',
+  ).toEqual([]);
+  const both = screens.filter((s) => reachable(s.id) && s.uncaptured !== undefined);
+  expect(
+    both.map((s) => s.id),
+    'taken now: remove `uncaptured` from docs/design/screens.json',
+  ).toEqual([]);
+});
+
 test('the app shows what each design board shows', async ({ browser, newDevice, watch }) => {
-  test.setTimeout(180_000);
-  const { a, link } = await startFlat(newDevice, watch, FIXTURE.group);
+  test.setTimeout(600_000);
+  const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
+  secondPhone = b.page;
   // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
   const page = a.page;
@@ -1061,7 +1336,7 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
   let grown = false;
   for (const screen of [...checked.filter((s) => !LATE.includes(s.id)), ...late]) {
     const reach = REACH[screen.id];
-    if (reach === undefined) continue;
+    if (reach === undefined || !wanted(screen.id)) continue;
     if (LATE.includes(screen.id) && !grown) {
       await growGroup(page);
       grown = true;
@@ -1078,25 +1353,48 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
     });
   }
 
-  // A device with no group (the first visit), then one that opened the link but picked no name.
-  for (const [name, url, ids] of [
-    ['D', '/', NO_GROUP],
-    ['C', link.url, FRESH_PHONE],
+  // The full copy that the restore boards read.
+  await moreLink(page, 'Export and import');
+  fullCopy = await downloadFile(page, 'Download full copy');
+  groupLink = link.url;
+
+  // A device with no group (the first visit), one that opened the link but picked no name, and
+  // one whose group has only its own member.
+  const alone = async (device: Device) => {
+    const { name, you } = FIXTURE.aloneGroup;
+    await createGroup(device, { group: name, you, others: [] }, watch);
+  };
+  let removePin: (() => Promise<void>) | undefined;
+  const pinned = async () => {
+    removePin = await setPin(page);
+  };
+  for (const [name, flow, start] of [
+    ['D', NO_GROUP, undefined],
+    ['C', FRESH_PHONE, undefined],
+    ['F', ALONE, alone],
+    ['G', PIN_PHONE, pinned],
   ] as const) {
+    if (!Object.keys(flow).some(wanted)) continue;
     const device: Device = await newDevice(name);
-    await device.page.goto(url);
-    for (const screen of checked.filter((s) => ids.has(s.id))) {
-      await test.step(screen.id, async () => {
+    if (start !== undefined) await start(device);
+    for (const [id, reach] of Object.entries(flow)) {
+      const screen = checked.find((s) => s.id === id);
+      if (screen === undefined || !wanted(id)) continue;
+      await test.step(id, async () => {
+        const undo = await reach(device.page);
         await checkScreen(device.page, screen);
         await sideBySide(browser, device.page, screen);
+        if (undo !== undefined) await undo();
       });
     }
   }
 
+  if (removePin !== undefined) await removePin();
+
   const accountDevice: Device = await newDevice('E');
   for (const [id, reach] of Object.entries(ACCOUNT_FLOW)) {
     const screen = checked.find((s) => s.id === id);
-    if (screen === undefined) continue;
+    if (screen === undefined || !wanted(id)) continue;
     await test.step(id, async () => {
       await reach(accountDevice.page);
       await checkScreen(accountDevice.page, screen);

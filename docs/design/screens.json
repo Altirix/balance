@@ -286,7 +286,8 @@
       "boards": {
         "light": "BalancesOwed",
         "dark": "BalancesOwedDark"
-      }
+      },
+      "uncaptured": "Needs a group where everyone owes you; the board is a template (Lisbon trip data) to redraw from the fixture first."
     },
     {
       "id": "balances-square",
@@ -295,7 +296,8 @@
       "boards": {
         "light": "BalancesSquare",
         "dark": "BalancesSquareDark"
-      }
+      },
+      "uncaptured": "Needs a group where you are square and others are not; the board is a template (Lisbon trip data) to redraw from the fixture first."
     },
     {
       "id": "balances-empty",
@@ -313,7 +315,8 @@
       "boards": {
         "light": "Settled",
         "dark": "SettledDark"
-      }
+      },
+      "uncaptured": "Needs a group where everyone is square; the board is a template (Lisbon trip data) to redraw from the fixture first."
     },
     {
       "id": "balances-long-names",
@@ -322,7 +325,8 @@
       "boards": {
         "light": "Stress",
         "dark": "StressDark"
-      }
+      },
+      "uncaptured": "Needs a group with long names and large amounts; the board is a template to redraw from the fixture first."
     },
     {
       "id": "add-expense",
@@ -1102,7 +1106,8 @@
       "boards": {
         "light": "Scan",
         "dark": "ScanDark"
-      }
+      },
+      "uncaptured": "The old Assign items board; the scan flow boards (scan-assign and on) replaced it."
     },
     {
       "id": "assign-items-shares",
@@ -1111,7 +1116,8 @@
       "boards": {
         "light": "ScanShares",
         "dark": "ScanSharesDark"
-      }
+      },
+      "uncaptured": "The old Assign items board; the scan flow boards (scan-assign and on) replaced it."
     },
     {
       "id": "expenses",
@@ -1818,7 +1824,8 @@
       "boards": {
         "light": "JoinNoMatch",
         "dark": "JoinNoMatchDark"
-      }
+      },
+      "uncaptured": "Needs more than 12 members, so the search shows."
     },
     {
       "id": "who-are-you-from-settings",
@@ -1854,7 +1861,8 @@
       "boards": {
         "light": "OpenLink",
         "dark": "OpenLinkDark"
-      }
+      },
+      "uncaptured": "The board draws the loading and the failed state together; the app shows one at a time."
     },
     {
       "id": "unlock",
@@ -2305,7 +2313,8 @@
       "boards": {
         "light": "MemberAccount",
         "dark": "MemberAccountDark"
-      }
+      },
+      "uncaptured": "The e2e server runs with accounts off; unit tests cover the screen."
     },
     {
       "id": "members-alone",
@@ -2554,7 +2563,8 @@
       "boards": {
         "light": "CategoriesLimit",
         "dark": "CategoriesLimitDark"
-      }
+      },
+      "uncaptured": "Needs 50 categories of your own; unit tests cover the limit."
     },
     {
       "id": "recurring",
