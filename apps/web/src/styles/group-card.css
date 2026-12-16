@@ -47,6 +47,7 @@
   font-weight: 600;
 }
 
+/* The same inner inset as every other card, so the group card lines up with the cards under it. */
 .split-card.group-card {
-  padding: var(--space-2) var(--space-7);
+  padding-block: var(--space-2);
 }

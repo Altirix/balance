@@ -51,7 +51,16 @@
   color: var(--color-text-muted);
 }
 
-.details-card__input:focus-visible,
+/* A field typed in place (Description, Rate %, Code): no box round the field; the row's own line
+   under it turns the focus colour, so the row keeps its shape. */
+.details-card__input:focus-visible {
+  outline: none;
+}
+
+.split-line:has(> .details-card__input:focus-visible) {
+  box-shadow: inset 0 -2px 0 var(--color-focus);
+}
+
 .details-card__date:focus-visible,
 .details-card__category:focus-visible {
   outline: 2px solid var(--color-focus);

@@ -156,8 +156,8 @@
 /* More than owed: an amber pill under the amount (board SettleUpOver). */
 .settle__over {
   justify-self: center;
-  margin: 0 auto;
-  padding: var(--space-1) var(--space-3);
+  margin: var(--space-2) auto 0;
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-pill);
   background: var(--color-warning-bg);

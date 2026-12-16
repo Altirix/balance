@@ -49,9 +49,11 @@
   margin: var(--space-2) 0 0;
 }
 
-/* The first row of a card has no line above it. */
+/* The first row of a card has no line above it, whatever kind of row it is (a list of rows, an
+   add row, the "Add: + Ana + Ben" chips). */
 .split-card__rows:first-child > .split-line:first-child,
-.split-card__rows:first-child > li:first-child > .split-line {
+.split-card__rows:first-child > li:first-child > .split-line,
+.split-card > :is(.split-line, .split-card__adding, .add-row):first-child {
   border-top: 0;
 }
 
