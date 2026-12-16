@@ -87,8 +87,6 @@ async function compare(
   await sheet.close();
 }
 
-/** Applied while each picture is taken: no transitions, so every colour is the final one. */
-const SHOT_STYLE = '*, *::before, *::after { transition: none !important; }';
 /** What hides a screen's `mask` parts: the same on every run, so it scores the same. */
 const MASK_COLOR = '#808080';
 
@@ -130,12 +128,13 @@ export async function captureDesign(
       if (size.width !== viewport.width || size.height !== viewport.height)
         await page.setViewportSize(size);
     }
-    await page.emulateMedia({ colorScheme: theme });
+    // Reduced motion: the app's own base.css cuts transitions to nothing, so no colour is still
+    // easing to the new theme (a score that changes from run to run). Playwright's `style`
+    // option would do the same with an inline <style>, which the app's CSP refuses and reports.
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await settle(page);
     const shot = await page.screenshot({
       animations: 'disabled',
-      // A colour still easing to the new theme would make the score change from run to run.
-      style: SHOT_STYLE,
       mask: (screen.mask ?? []).map((selector) => page.locator(selector)),
       maskColor: MASK_COLOR,
     });
@@ -156,7 +155,7 @@ export async function captureDesign(
     }
     if (COMPARE_DIR !== '') await compare(browser, shot, screen, theme);
   }
-  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
   const now = page.viewportSize();
   if (viewport !== null && (now?.width !== viewport.width || now.height !== viewport.height))
     await page.setViewportSize(viewport);
