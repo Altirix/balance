@@ -7,6 +7,7 @@ import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
+import { pickFormDate } from './date-sheet-support';
 import { resetAll, expectHeading } from './helpers';
 
 afterEach(resetAll);
@@ -147,8 +148,7 @@ describe('members screen', () => {
     await seedFlat();
     renderMembers();
     await manage('Chloe');
-    setDate(m.detail.leaveLabel, '2025-11-15');
-    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
+    await pickFormDate('2025-11-15', m.detail.leaveLabel);
 
     // Confirm step: nothing is saved yet.
     await expectHeading({ name: m.impact.title });
@@ -184,8 +184,7 @@ describe('members screen', () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderMembers();
     await manage('Ben');
-    setDate(m.detail.leaveLabel, '2025-12-31');
-    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
+    await pickFormDate('2025-12-31', m.detail.leaveLabel);
     expect(await screen.findByText(m.impact.none)).toBeVisible();
     expect(screen.queryByText(/still owes|still owed/)).toBeNull();
   });
@@ -194,8 +193,7 @@ describe('members screen', () => {
     await seedFlat();
     renderMembers();
     await manage('Chloe');
-    setDate(m.detail.leaveLabel, '2025-08-01');
-    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
+    await pickFormDate('2025-08-01', m.detail.leaveLabel);
     const field = screen.getByLabelText(m.detail.leaveLabel);
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText(m.errors.LEAVE_BEFORE_JOIN)).toBeVisible();
@@ -206,19 +204,16 @@ describe('members screen', () => {
     await seedFlat();
     renderMembers();
     await manage('Chloe');
-    setDate(m.detail.leaveLabel, '2025-11-15');
-    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
+    await pickFormDate('2025-11-15', m.detail.leaveLabel);
     await userEvent.click(await screen.findByRole('button', { name: m.impact.confirm }));
     await screen.findByText(m.impact.saved('Chloe'));
 
     await manage('Chloe');
-    expect(screen.getByLabelText(en.common.moveInDate)).toBeVisible();
-    setDate(en.common.moveInDate, '2025-11-10');
-    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
+    expect(screen.getByLabelText(m.detail.rejoinLabel)).toHaveTextContent(m.detail.notSet);
+    await pickFormDate('2025-11-10', m.detail.rejoinLabel);
     expect(screen.getByText(m.errors.PERIODS_OVERLAP)).toBeVisible();
 
-    setDate(en.common.moveInDate, '2026-01-05');
-    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
+    await pickFormDate('2026-01-05', m.detail.rejoinLabel);
     expect(await screen.findByText(/^Chloe will be active again from 5 Jan/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
@@ -238,20 +233,16 @@ describe('members screen', () => {
     await seedFlat();
     renderMembers();
     await manage('Chloe');
-    setDate(m.detail.leaveLabel, '2025-11-15');
-    await userEvent.click(screen.getByRole('button', { name: en.common.reviewChange }));
+    await pickFormDate('2025-11-15', m.detail.leaveLabel);
     await userEvent.click(await screen.findByRole('button', { name: m.impact.confirm }));
     await screen.findByText(m.impact.saved('Chloe'));
 
     await manage('Chloe');
-    const field = screen.getByLabelText(m.detail.editLeaveLabel);
-    expect(field).toHaveValue('2025-11-15');
-    setDate(m.detail.editLeaveLabel, '2025-08-01');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.editLeaveSubmit }));
+    expect(screen.getByLabelText(m.detail.leaveLabel)).toHaveTextContent('15 Nov');
+    await pickFormDate('2025-08-01', m.detail.leaveLabel);
     expect(screen.getByText(m.errors.LEAVE_BEFORE_JOIN)).toBeVisible();
 
-    setDate(m.detail.editLeaveLabel, '2025-12-20');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.editLeaveSubmit }));
+    await pickFormDate('2025-12-20', m.detail.leaveLabel);
     expect(
       await screen.findByText(/^Chloe will be active up to and including 20 Dec/),
     ).toBeVisible();
@@ -259,7 +250,9 @@ describe('members screen', () => {
     await screen.findByText(m.impact.saved('Chloe'));
 
     await manage('Chloe');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.removeLeave }));
+    await userEvent.click(screen.getByLabelText(m.detail.leaveLabel));
+    const sheet = await screen.findByRole('dialog', { name: m.detail.leaveLabel });
+    await userEvent.click(within(sheet).getByRole('button', { name: m.detail.removeLeave }));
     expect(await screen.findByText(m.impact.leaveRemoved('Chloe'))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(3));
@@ -272,7 +265,7 @@ describe('members screen', () => {
       payload: { periods: [{ join_date: '2025-09-01', leave_date: null }] },
     });
     await manage('Chloe');
-    expect(screen.queryByLabelText(m.detail.editLeaveLabel)).toBeNull();
+    expect(screen.getByLabelText(m.detail.leaveLabel)).toHaveTextContent(m.detail.notSet);
   });
 });
 

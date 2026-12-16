@@ -1788,6 +1788,105 @@
       }
     },
     {
+      "id": "member-detail",
+      "route": "/more/members",
+      "state": "a member opened (Ben)",
+      "boards": {
+        "light": "MemberDetail",
+        "dark": "MemberDetailDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Details"
+        },
+        {
+          "role": "textbox",
+          "name": "Name"
+        },
+        {
+          "text": "Active periods"
+        },
+        {
+          "role": "button",
+          "name": "Last day"
+        },
+        {
+          "role": "heading",
+          "name": "Payment details"
+        },
+        {
+          "role": "button",
+          "name": "Add a payment detail"
+        },
+        {
+          "role": "button",
+          "name": "Archive member"
+        }
+      ]
+    },
+    {
+      "id": "member-payment-pick",
+      "route": "/more/members",
+      "state": "Ana opened, Add a payment detail: pick the kind",
+      "boards": {
+        "light": "MemberPaymentPick",
+        "dark": "MemberPaymentPickDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Add a payment detail"
+        },
+        {
+          "text": "Other members use it to pay this member."
+        },
+        {
+          "role": "button",
+          "name": "Monzo.me name"
+        },
+        {
+          "role": "button",
+          "name": "Other bank details"
+        }
+      ]
+    },
+    {
+      "id": "member-payment-value",
+      "route": "/more/members",
+      "state": "Ana opened, Monzo picked",
+      "boards": {
+        "light": "MemberPaymentValue",
+        "dark": "MemberPaymentValueDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Monzo.me name"
+        },
+        {
+          "role": "textbox",
+          "name": "Monzo.me name"
+        },
+        {
+          "text": "Example: anna-lee"
+        },
+        {
+          "role": "button",
+          "name": "Save payment detail"
+        }
+      ]
+    },
+    {
+      "id": "member-account",
+      "route": "/more/members",
+      "state": "a member opened, server with accounts (the e2e server has accounts off, so not checked here; unit tests cover it)",
+      "boards": {
+        "light": "MemberAccount",
+        "dark": "MemberAccountDark"
+      }
+    },
+    {
       "id": "members-alone",
       "route": "/more/members",
       "state": "the only member of the group",

@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { MemberRecord } from '@balance/core';
-import { IsoDate, normalizeLabel, type MemberLinksResponse } from '@balance/schema';
+import { normalizeLabel, type MemberLinksResponse } from '@balance/schema';
+import { ActionRow, Card, Row, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
+import { ArchiveIcon, RestoreIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import type { GroupRow } from '../../db/schema';
 import { lockedForMe } from '../../features/account/links';
@@ -19,8 +21,10 @@ import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { saveMember } from '../../group/queue';
 import { t } from '../../i18n';
+import { DateRow, TextRow } from '../expenses/DetailsCard';
+import '../../styles/details-card.css';
 import { AccountSection } from './AccountSection';
-import { checkMemberName, DateField, NameField, rosterMessage, statusText } from './parts';
+import { checkMemberName, rosterMessage, statusText } from './parts';
 import { PaymentHandles } from './PaymentHandles';
 
 interface MemberDetailProps {
@@ -36,24 +40,26 @@ interface MemberDetailProps {
   onDone: (message: string) => void;
 }
 
-/** One member: name, account, payment details, active periods, then leave, rejoin or archive. */
+/**
+ * One member (board MemberDetail): a Details card (name typed in place, status, active periods,
+ * last day), the account, payment details, then archive or restore.
+ */
 export function MemberDetail(props: MemberDetailProps) {
-  const { ctx, member, links, onReview, onDone } = props;
-  const d = t.members.detail;
-  const today = dateInZone(ctx.timeZone);
+  const { ctx, member, links, onDone } = props;
   const self = member.id === ctx.memberId;
   const accounts = useAccountsAvailable();
   // Linked to another person's account: only that person can change the name and details (D52).
   const locked = lockedForMe(links, member.id);
   const open = !member.archived;
-  const { periods } = member.data;
-  const leaving = periods.some((p) => p.leave_date === null);
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      <PageHeader title={member.data.name} onBack={props.onBack} backLabel={d.back} />
-      <p className="member-row__status">{statusText(memberStatus(member, today), today)}</p>
-      <RenameForm ctx={ctx} member={member} locked={locked} />
+      <PageHeader
+        title={member.data.name}
+        onBack={props.onBack}
+        backLabel={t.members.detail.back}
+      />
+      <DetailsCard {...props} locked={locked} />
       {accounts && open ? (
         <AccountSection group={props.group} member={member} links={links} self={self} />
       ) : null}
@@ -65,51 +71,101 @@ export function MemberDetail(props: MemberDetailProps) {
           locked={locked}
         />
       ) : null}
-      <section aria-labelledby="periods-title" className="member-card">
-        <h2 id="periods-title">{d.periodsHeading}</h2>
-        <ul className="card__rows member-periods" aria-label={d.periodLabel}>
-          {periods.map((p) => (
-            <li key={p.join_date} className="card__row">
-              {d.period(
-                formatShortDate(p.join_date, today),
-                p.leave_date === null ? null : formatShortDate(p.leave_date, today),
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {open ? null : <RestoreSection ctx={ctx} member={member} onDone={onDone} />}
-      {open && lastDayOf(periods) !== null ? (
-        <PeriodForm
-          id="edit-leave"
-          heading={d.editLeaveHeading}
-          label={d.editLeaveLabel}
-          hint={d.editLeaveHint}
-          submit={d.editLeaveSubmit}
-          start={lastDayOf(periods) ?? today}
-          plan={(date) => planPeriods(member, 'editLeave', date)}
-          remove={d.removeLeave}
-          onReview={onReview}
-        />
-      ) : null}
       {open ? (
-        <PeriodForm
-          id="period"
-          heading={leaving ? d.leaveHeading : d.rejoinHeading}
-          label={leaving ? d.leaveLabel : t.common.moveInDate}
-          hint={leaving ? d.leaveHint : d.rejoinHint}
-          submit={t.common.reviewChange}
-          start={today}
-          plan={(date) => planPeriods(member, leaving ? 'leave' : 'rejoin', date)}
-          onReview={onReview}
-        />
-      ) : null}
-      {open ? <ArchiveSection ctx={ctx} member={member} self={self} onDone={onDone} /> : null}
+        <ArchiveRow ctx={ctx} member={member} self={self} onDone={onDone} />
+      ) : (
+        <RestoreCard ctx={ctx} member={member} onDone={onDone} />
+      )}
     </section>
   );
 }
 
-function RenameForm({
+/** The periods change a date row plans: move out, change or remove the last day, move back in. */
+type PeriodKind = PeriodChange['kind'];
+
+function DetailsCard({ ctx, member, locked, onReview }: MemberDetailProps & { locked: boolean }) {
+  const d = t.members.detail;
+  const today = dateInZone(ctx.timeZone);
+  const { periods } = member.data;
+  const lastDay = lastDayOf(periods);
+  const leaving = periods.some((p) => p.leave_date === null);
+  const [errors, setErrors] = useState<Partial<Record<PeriodKind | 'last', string>>>({});
+
+  function review(kind: PeriodKind, date: string | null) {
+    // Last day errors show on its row, whether it moves out or changes the day.
+    const row = kind === 'rejoin' ? 'rejoin' : 'last';
+    try {
+      onReview(planPeriods(member, kind, date));
+      setErrors({});
+    } catch (caught) {
+      setErrors({ [row]: rosterMessage(caught) });
+    }
+  }
+
+  const dateRow = {
+    today,
+    state: ctx.state,
+    emptyText: d.notSet,
+    later: true,
+  };
+  return (
+    <Card id="details-title" title={d.heading}>
+      <Rows>
+        <NameRow ctx={ctx} member={member} locked={locked} />
+        <Row label={t.common.status}>
+          <span className="details-card__value member-detail__value">
+            {statusText(memberStatus(member, today), today)}
+          </span>
+        </Row>
+        <Row label={d.periodsHeading}>
+          <span className="details-card__value member-detail__value member-periods">
+            {periods.map((p) => (
+              <span key={p.join_date}>
+                {d.period(
+                  formatShortDate(p.join_date, today),
+                  p.leave_date === null ? null : formatShortDate(p.leave_date, today),
+                )}
+              </span>
+            ))}
+          </span>
+        </Row>
+        {member.archived || (lastDay === null && !leaving) ? null : (
+          <DateRow
+            {...dateRow}
+            id="leave-date"
+            label={d.leaveLabel}
+            sub={d.leaveSub}
+            date={lastDay ?? ''}
+            error={errors.last ?? null}
+            none={
+              lastDay === null
+                ? undefined
+                : { label: d.removeLeave, onUse: () => review('editLeave', null) }
+            }
+            onDate={(day) => review(lastDay === null ? 'leave' : 'editLeave', day)}
+          />
+        )}
+        {member.archived || leaving ? null : (
+          <DateRow
+            {...dateRow}
+            id="rejoin-date"
+            label={d.rejoinLabel}
+            sub={d.rejoinSub}
+            date=""
+            error={errors.rejoin ?? null}
+            onDate={(day) => review('rejoin', day)}
+          />
+        )}
+      </Rows>
+    </Card>
+  );
+}
+
+/**
+ * The name, typed in place. Save shows once it changed; someone else's linked member shows the
+ * name only (D52).
+ */
+function NameRow({
   ctx,
   member,
   locked,
@@ -120,24 +176,21 @@ function RenameForm({
 }) {
   const d = t.members.detail;
   const [name, setName] = useState(member.data.name);
-  const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const others = Object.values(ctx.state.members)
     .filter((x) => x.id !== member.id)
     .map((x) => x.data.name);
   const check = checkMemberName(name, others);
+  const changed = normalizeLabel(name) !== member.data.name;
 
-  async function rename(event: FormEvent) {
-    event.preventDefault();
-    setAttempted(true);
+  async function rename() {
     setResult(null);
     if (check.error !== null) {
       document.getElementById('rename-field')?.focus();
       return;
     }
     const clean = normalizeLabel(name);
-    if (clean === member.data.name) return;
     setBusy(true);
     try {
       const payload = { name: clean, payment_handles: member.data.payment_handles };
@@ -151,116 +204,47 @@ function RenameForm({
     }
   }
 
+  if (locked) {
+    return (
+      <Row label={t.common.name} sub={t.account.member.other}>
+        <span className="details-card__value member-detail__value">{member.data.name}</span>
+      </Row>
+    );
+  }
   return (
-    <form
-      className="member-card"
-      onSubmit={(e) => void rename(e)}
-      noValidate
-      aria-labelledby="rename-title"
-    >
-      <h2 id="rename-title">{d.renameHeading}</h2>
-      {locked ? <p className="field__hint">{t.account.member.other}</p> : null}
-      <NameField
+    <>
+      <TextRow
         id="rename-field"
-        name={name}
-        error={!attempted && name === member.data.name ? null : check.error}
-        lookAlike={check.lookAlike}
-        readOnly={locked}
-        onChange={setName}
+        label={t.common.name}
+        value={name}
+        placeholder=""
+        error={changed ? check.error : null}
+        onChange={(next) => {
+          setName(next);
+          setResult(null);
+        }}
       />
+      {check.lookAlike === null ? null : (
+        <li role="status" className="details-card__error notice notice--warning">
+          {t.members.add.lookAlike(check.lookAlike)}
+        </li>
+      )}
       {result === null ? null : (
-        <p
+        <li
           role={result.ok ? 'status' : 'alert'}
-          className={`notice ${result.ok ? 'notice--success' : 'notice--error'}`}
+          className={`details-card__error notice ${result.ok ? 'notice--success' : 'notice--error'}`}
         >
           {result.text}
-        </p>
+        </li>
       )}
-      {locked ? null : (
-        <button type="submit" className="button" disabled={busy}>
-          {d.saveName}
-        </button>
-      )}
-    </form>
-  );
-}
-
-interface PeriodFormProps {
-  id: string;
-  heading: string;
-  label: string;
-  hint: string;
-  submit: string;
-  start: string;
-  /** Plans the change with core; throws a `RosterError` the field shows. */
-  plan: (date: string | null) => PeriodChange;
-  /** A second button that plans with no date: remove the last day. */
-  remove?: string;
-  onReview: (change: PeriodChange) => void;
-}
-
-/** A date to move out, move back in, or change the last day; the change is reviewed next. */
-function PeriodForm({
-  id,
-  heading,
-  label,
-  hint,
-  submit,
-  start,
-  plan,
-  remove,
-  onReview,
-}: PeriodFormProps) {
-  const [date, setDate] = useState(start);
-  const [error, setError] = useState<string | null>(null);
-  const field = `${id}-date`;
-
-  function review(next: string | null) {
-    setError(null);
-    let problem: string | null = null;
-    if (next !== null && !IsoDate.safeParse(next).success) {
-      problem = t.members.errors.DATE_INVALID;
-    } else {
-      try {
-        onReview(plan(next));
-      } catch (caught) {
-        problem = rosterMessage(caught);
-      }
-    }
-    setError(problem);
-    if (problem !== null) document.getElementById(field)?.focus();
-  }
-
-  return (
-    <form
-      className="member-card"
-      onSubmit={(e) => {
-        e.preventDefault();
-        review(date);
-      }}
-      noValidate
-      aria-labelledby={`${id}-title`}
-    >
-      <h2 id={`${id}-title`}>{heading}</h2>
-      <DateField
-        id={field}
-        label={label}
-        hint={hint}
-        error={error}
-        value={date}
-        onChange={setDate}
-      />
-      <div className="button-row">
-        <button type="submit" className="button">
-          {submit}
-        </button>
-        {remove === undefined ? null : (
-          <button type="button" className="button button--secondary" onClick={() => review(null)}>
-            {remove}
+      {changed ? (
+        <li className="details-card__foot">
+          <button type="button" className="button" disabled={busy} onClick={() => void rename()}>
+            {d.saveName}
           </button>
-        )}
-      </div>
-    </form>
+        </li>
+      ) : null}
+    </>
   );
 }
 
@@ -270,7 +254,7 @@ interface StepProps {
   onDone: (message: string) => void;
 }
 
-function RestoreSection({ ctx, member, onDone }: StepProps) {
+function RestoreCard({ ctx, member, onDone }: StepProps) {
   const a = t.members.archive;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -288,19 +272,29 @@ function RestoreSection({ ctx, member, onDone }: StepProps) {
   }
 
   return (
-    <section aria-labelledby="restore-title" className="member-card">
-      <h2 id="restore-title">{a.restoreHeading}</h2>
+    <>
       <p className="notice notice--info">{t.members.detail.archivedNote}</p>
-      <p className="field__hint">{a.restoreIntro}</p>
+      <div className="split-card">
+        <Rows>
+          <li className="split-line">
+            <ActionRow
+              Icon={RestoreIcon}
+              label={busy ? t.common.saving : a.restore}
+              sub={a.restoreIntro}
+              name={a.restore}
+              disabled={busy}
+              End={null}
+              onClick={() => void restore()}
+            />
+          </li>
+        </Rows>
+      </div>
       {failed ? (
         <p role="alert" className="notice notice--error">
           {a.restoreFailed}
         </p>
       ) : null}
-      <button type="button" className="button" disabled={busy} onClick={() => void restore()}>
-        {busy ? t.common.saving : a.restore}
-      </button>
-    </section>
+    </>
   );
 }
 
@@ -308,24 +302,27 @@ function RestoreSection({ ctx, member, onDone }: StepProps) {
  * Archive (D30): a member gone for good keeps their balance and history and is hidden from new
  * expenses. The confirm sheet says so, and warns when the balance is not 0.
  */
-function ArchiveSection({ ctx, member, self, onDone }: StepProps & { self: boolean }) {
+function ArchiveRow({ ctx, member, self, onDone }: StepProps & { self: boolean }) {
   const a = t.members.archive;
   const [asking, setAsking] = useState(false);
   const name = member.data.name;
   const balance = memberBalance(ctx.state, member.id);
   const amount = formatAmount(Math.abs(balance), ctx.currency);
   return (
-    <section aria-labelledby="archive-title" className="member-card">
-      <h2 id="archive-title">{a.heading}</h2>
-      <p className="field__hint">{self ? a.self : a.intro}</p>
-      <button
-        type="button"
-        className="button button--danger"
-        disabled={self}
-        onClick={() => setAsking(true)}
-      >
-        {t.common.archiveMember}
-      </button>
+    <div className="split-card">
+      <Rows>
+        <li className="split-line">
+          <ActionRow
+            Icon={ArchiveIcon}
+            label={a.heading}
+            sub={self ? a.self : a.intro}
+            name={t.common.archiveMember}
+            danger
+            disabled={self}
+            onClick={() => setAsking(true)}
+          />
+        </li>
+      </Rows>
       {asking ? (
         <ConfirmSheet
           title={a.title}
@@ -354,6 +351,6 @@ function ArchiveSection({ ctx, member, self, onDone }: StepProps & { self: boole
           )}
         </ConfirmSheet>
       ) : null}
-    </section>
+    </div>
   );
 }

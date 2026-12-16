@@ -129,6 +129,8 @@ interface DateRowProps {
   today: string;
   state: ProjectionState;
   onDate: (date: string) => void;
+  /** A short muted line under the label ("Moving out: still active on this day"). */
+  sub?: string;
   /** What a row with no date shows ("Never" for a bill's end). */
   emptyText?: string;
   /** Later days open, a first chip that clears the date: see `FormDateSheet`. */
@@ -143,9 +145,12 @@ export function DateRow(props: DateRowProps) {
   return (
     <>
       <li className="split-line details-card__row">
-        <label className="split-line__name" htmlFor={id}>
-          {props.label}
-        </label>
+        <span className="split-line__who">
+          <label className="split-line__name" htmlFor={id}>
+            {props.label}
+          </label>
+          {props.sub === undefined ? null : <span className="split-line__sub">{props.sub}</span>}
+        </span>
         <button
           id={id}
           type="button"

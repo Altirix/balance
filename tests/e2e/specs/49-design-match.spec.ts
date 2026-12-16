@@ -411,6 +411,21 @@ const REACH: Record<string, Reach> = {
     await page.goto('/group');
     await tab(page, 'More');
   },
+  'member-payment-pick': async (page) => {
+    await tab(page, 'More');
+    await page.getByRole('link', { name: 'Members' }).click();
+    await page.getByRole('button', { name: 'Manage Ana' }).click();
+    await page.getByRole('button', { name: 'Add a payment detail' }).click();
+  },
+  'member-payment-value': async (page) => {
+    await REACH['member-payment-pick']!(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Monzo.me name' }).click();
+  },
+  'member-detail': async (page) => {
+    await tab(page, 'More');
+    await page.getByRole('link', { name: 'Members' }).click();
+    await page.getByRole('button', { name: 'Manage Ben' }).click();
+  },
   categories: async (page) => {
     await openCategories(page);
   },
@@ -525,8 +540,7 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'More');
     await page.getByRole('link', { name: 'Members' }).click();
     await page.getByRole('button', { name: 'Manage Dan' }).click();
-    await page.getByLabel('Last day', { exact: true }).fill(daysAgo(10));
-    await page.getByRole('button', { name: 'Review change' }).click();
+    await pickFormDate(page, daysAgo(10), 'Last day');
     await page.getByRole('button', { name: 'Save change' }).click();
     await page.getByText('The active days of Dan were saved.').waitFor();
     await openEdit(page, 'Taxi');
