@@ -129,24 +129,24 @@
   font-size: var(--text-sm);
 }
 
-/* An error inside the row (Shared parts, 16 Dec): the label in red, the ask in red as the empty
-   value, and a typed value's error on its own line under it, wrapping when long. */
-.details-card__row--error {
-  flex-wrap: wrap;
-  row-gap: 2px;
-}
-
+/* An error (Shared parts, 16 Dec): only the input turns red, never the label; an empty field
+   shows its ask as the placeholder. */
 .details-card__row--error .details-card__input,
 .details-card__row--error .details-card__input::placeholder {
   color: var(--color-error);
 }
 
-.details-card__error {
-  flex-basis: 100%;
+/* What is wrong with typed values (FieldProblems): one red centred line under the card, a message
+   per line, like the footer's problem line. */
+.details-card__problems {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-2) 0 0;
   color: var(--color-error);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  line-height: 1.35;
-  text-align: right;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .details-card__input:disabled {

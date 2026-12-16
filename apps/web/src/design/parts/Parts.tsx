@@ -20,7 +20,7 @@ import { Segments } from '../../components/Segments';
 import { CategoryTile, type TileSize } from '../../components/CategoryTile';
 import { DayGap } from '../../components/DayGap';
 import { EmptyState } from '../../components/EmptyState';
-import { FieldRow } from '../../components/FieldRow';
+import { FieldProblems, FieldRow } from '../../components/FieldRow';
 import {
   AlertCircleIcon,
   CalendarIcon,
@@ -477,7 +477,7 @@ function FieldsPart() {
           </Rows>
         </Card>
       </State>
-      <State name="Errors inside the row: empty (the ask), typed (a line under the value)">
+      <State name="Errors: empty (the ask in red), typed (red value, what is wrong under the card)">
         <Card id="parts-fields-error" title="Details">
           <Rows>
             <FieldRow
@@ -496,6 +496,15 @@ function FieldsPart() {
             />
           </Rows>
         </Card>
+        <FieldProblems
+          problems={[
+            {
+              id: 'parts-long',
+              label: 'Description',
+              error: '40 characters or fewer (57).',
+            },
+          ]}
+        />
       </State>
     </Part>
   );
@@ -507,7 +516,7 @@ function AmountsPart() {
       <State name="MoneyField hero (Add expense, Refund)">
         <MoneyField label="Amount" hero large prefix="£" unit="" value="42.00" onChange={noop} />
       </State>
-      <State name="Amount rows: filled, empty (the ask), typed wrong">
+      <State name="Amount rows: filled, empty (the ask), typed wrong (listed under the card)">
         <Card id="parts-amounts" title="Payment">
           <Rows>
             <FieldRow
@@ -538,6 +547,9 @@ function AmountsPart() {
             />
           </Rows>
         </Card>
+        <FieldProblems
+          problems={[{ id: 'parts-tip-bad', label: 'Tip', error: 'enter an amount like 12.50.' }]}
+        />
       </State>
       <State name="AmountHero: owes, owed, settled">
         <div className="parts__stack">
