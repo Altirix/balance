@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { summarize } from '@balance/core';
 import { useGroupState } from '../../features/expenses/state';
-import { todayOf } from '../../features/settlements/actions';
+import { todayOf } from '../../group/events';
 import {
   budgetScopeOf,
   defaultCustom,

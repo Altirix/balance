@@ -94,16 +94,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/balances/PaymentDetail.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/balances/SettleUp.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/create-group/CreateGroup.tsx": {
     "max-lines-per-function": {
       "count": 1

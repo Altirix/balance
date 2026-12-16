@@ -1,6 +1,7 @@
 import {
   budgetProgress,
   budgetReport,
+  currencyExponent,
   type BudgetLine,
   type CategorySpend,
   type MonthSpend,
@@ -10,7 +11,6 @@ import {
 } from '@balance/core';
 import { categoryVisual, type CategoryVisual } from '../categories/visual';
 import { formatAmount } from '../currency/format';
-import { decimalsOf } from '../settlements/money';
 import { formatMonthShort } from './range';
 import { daysIn, type BudgetScope, type ViewShape } from './drill';
 import { t } from '../../i18n';
@@ -23,7 +23,7 @@ const BUDGET_NEAR_PERCENT = 90;
 
 /** "€72", "€1,180": an amount rounded to whole units, for averages and bar labels. */
 export function formatWhole(amount: number, currency: string): string {
-  const unit = 10 ** decimalsOf(currency);
+  const unit = 10 ** currencyExponent(currency);
   return formatAmount(Math.round(amount / unit) * unit, currency).replace(/\.\d+$/, '');
 }
 

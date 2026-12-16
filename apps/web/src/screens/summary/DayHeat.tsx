@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { DaySpend, SummaryRange } from '@balance/core';
-import { formatAmount } from '../../features/settlements/money';
+import { formatAmount } from '../../features/currency/format';
 import {
   dayOfMonth,
   formatDayBrief,

@@ -302,7 +302,7 @@ A handle is stored in `payment_handles` of `member.added` and `member.updated`. 
 | `iban` | IBAN, compact, upper case | IBAN shape and check digits | Any | Copy text. EPC QR text for EUR |
 | `bank` | Free bank details, one line | Letters, digits, spaces, `. , : / # ( ) + -` | Any | Copy text |
 
-The tables are in `packages/core/src/payment/config.ts`. A member types a name only. A pasted link is refused.
+The tables are in `packages/core/src/payment.ts`. A member types a name only. A pasted link is refused.
 
 ### 4b. Receipt assignment (F14, D21)
 

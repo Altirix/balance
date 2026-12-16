@@ -1,16 +1,33 @@
 import { useState } from 'react';
-import { PROVIDER_ORDER, type MemberRecord } from '@balance/core';
-import type { PaymentProvider } from '@balance/schema';
-import { MAX_PAYMENT_HANDLE_LENGTH } from '@balance/schema';
+import { PROVIDER_ORDER, normalizeHandle, type MemberRecord } from '@balance/core';
 import {
-  checkHandles,
-  handleValues,
-  saveHandles,
-  type HandleProblem,
-} from '../../features/pay/handles';
+  MAX_PAYMENT_HANDLE_LENGTH,
+  type PaymentHandle,
+  type PaymentProvider,
+} from '@balance/schema';
 import { WarningIcon } from '../../components/icons';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
+import { saveHandles } from '../../features/settlements/actions';
 import { t } from '../../i18n';
+
+type Values = Record<PaymentProvider, string>;
+
+/** Saved handles as one value per provider; a missing one is empty. */
+function valuesOf(handles: readonly PaymentHandle[]): Values {
+  const out = Object.fromEntries(PROVIDER_ORDER.map((p) => [p, ''])) as Values;
+  for (const h of handles) out[h.provider] = h.value;
+  return out;
+}
+
+/** The message under a field, or null when the typed value is fine or empty (removes it). */
+function problemOf(provider: PaymentProvider, raw: string): string | null {
+  const e = t.pay.handles.errors;
+  const result = raw.trim() === '' ? null : normalizeHandle(provider, raw);
+  if (result === null || result.ok) return null;
+  if (result.reason === 'too_long') return e.too_long(MAX_PAYMENT_HANDLE_LENGTH);
+  if (result.reason === 'empty') return e.empty;
+  return provider === 'iban' ? e.iban : e.invalid;
+}
 
 interface PaymentHandlesProps {
   groupId: string;
@@ -21,48 +38,29 @@ interface PaymentHandlesProps {
   locked?: boolean;
 }
 
-function problemText(problem: HandleProblem): string {
-  const e = t.pay.handles.errors;
-  switch (problem) {
-    case 'too_long':
-      return e.too_long(MAX_PAYMENT_HANDLE_LENGTH);
-    case 'iban':
-      return e.iban;
-    case 'empty':
-      return e.empty;
-    default:
-      return e.invalid;
-  }
-}
-
 /** Payment details of one member (F11-A1, D22): one field for each provider. */
 export function PaymentHandles({ groupId, authorId, member, locked = false }: PaymentHandlesProps) {
   const h = t.pay.handles;
-  const [values, setValues] = useState(() => handleValues(member.data.payment_handles));
-  const [problems, setProblems] = useState<Partial<Record<PaymentProvider, HandleProblem>>>({});
+  const [values, setValues] = useState(() => valuesOf(member.data.payment_handles));
+  const [problems, setProblems] = useState<(string | null)[]>([]);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [note, setNote] = useState<'saved' | 'failed' | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const other = authorId !== member.id;
-  // The warning about someone else's details shows when a field has been changed, not before.
-  const saved = handleValues(member.data.payment_handles);
-  const changed = PROVIDER_ORDER.some((p) => values[p] !== saved[p]);
   // The public demo group takes no payment details (D36): a stranger's details are a scam risk.
   const demo = useIsDemoGroup();
+  const other = authorId !== member.id;
+  const saved = valuesOf(member.data.payment_handles);
+  const changed = PROVIDER_ORDER.some((p) => values[p] !== saved[p]);
 
-  async function submit(event: { preventDefault(): void }, confirmed = false) {
-    event.preventDefault();
-    setDone(false);
-    setFailed(false);
-    const checked = checkHandles(values);
-    if (!checked.ok) {
-      setProblems(checked.problems);
-      const first = PROVIDER_ORDER.find((p) => checked.problems[p] !== undefined);
-      if (first) document.getElementById(`handle-${first}`)?.focus();
+  async function submit(confirmed: boolean) {
+    setNote(null);
+    const found = PROVIDER_ORDER.map((p) => problemOf(p, values[p]));
+    setProblems(found);
+    const first = PROVIDER_ORDER.find((_, i) => found[i] !== null);
+    if (first) {
+      document.getElementById(`handle-${first}`)?.focus();
       return;
     }
-    setProblems({});
     // Another member's details move money outside the app: ask once more (security review T2).
     if (other && !confirmed) {
       setConfirming(true);
@@ -70,24 +68,45 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
     }
     setConfirming(false);
     setBusy(true);
+    const handles = PROVIDER_ORDER.flatMap((provider) => {
+      const result =
+        values[provider].trim() === '' ? null : normalizeHandle(provider, values[provider]);
+      return result?.ok ? [{ provider, value: result.value }] : [];
+    });
     try {
-      await saveHandles({ groupId, memberId: authorId }, member, checked.handles);
-      setValues(handleValues(checked.handles));
-      setDone(true);
+      await saveHandles({ groupId, memberId: authorId }, member, handles);
+      setValues(valuesOf(handles));
+      setNote('saved');
     } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
+      setNote('failed');
     }
+    setBusy(false);
   }
 
-  if (locked) return <LockedHandles member={member} />;
-
-  if (demo) {
+  if (locked || demo) {
+    const set = PROVIDER_ORDER.filter((p) => saved[p] !== '');
     return (
       <section className="member-card" aria-labelledby="handles-title">
         <h2 id="handles-title">{h.heading}</h2>
-        <DemoRefusal reason={t.demo.refused.paymentDetails} />
+        {demo && !locked ? (
+          <DemoRefusal reason={t.demo.refused.paymentDetails} />
+        ) : (
+          <>
+            <p className="field__hint">{t.account.member.other}</p>
+            {set.length === 0 ? (
+              <p className="field__hint">{h.noneLocked}</p>
+            ) : (
+              <dl className="card__rows">
+                {set.map((p) => (
+                  <div key={p} className="card__row">
+                    <dt>{h.fields[p]}</dt>
+                    <dd translate="no">{saved[p]}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </>
+        )}
       </section>
     );
   }
@@ -97,7 +116,10 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
       className="member-card"
       noValidate
       aria-labelledby="handles-title"
-      onSubmit={(e) => void submit(e)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit(false);
+      }}
     >
       <h2 id="handles-title">{h.heading}</h2>
       <p className="field__hint">{h.hint}</p>
@@ -109,9 +131,9 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
           </p>
         </div>
       ) : null}
-      {PROVIDER_ORDER.map((provider) => {
-        const problem = problems[provider];
+      {PROVIDER_ORDER.map((provider, i) => {
         const id = `handle-${provider}`;
+        const problem = problems[i];
         return (
           <div className="field" key={provider}>
             <label className="field__label" htmlFor={id}>
@@ -127,7 +149,7 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
               maxLength={MAX_PAYMENT_HANDLE_LENGTH}
               onChange={(e) => {
                 setValues({ ...values, [provider]: e.target.value });
-                setDone(false);
+                setNote(null);
                 setConfirming(false);
               }}
               aria-invalid={problem ? true : undefined}
@@ -138,18 +160,18 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
             </p>
             {problem ? (
               <p id={`${id}-error`} className="field__error">
-                {problemText(problem)}
+                {problem}
               </p>
             ) : null}
           </div>
         );
       })}
-      {failed ? (
+      {note === 'failed' ? (
         <p role="alert" className="notice notice--error">
           {h.saveFailed}
         </p>
       ) : null}
-      {done ? (
+      {note === 'saved' ? (
         <p role="status" className="notice">
           {h.saved}
         </p>
@@ -169,7 +191,7 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
               type="button"
               className="button"
               disabled={busy}
-              onClick={(e) => void submit(e, true)}
+              onClick={() => void submit(true)}
             >
               {h.otherConfirm}
             </button>
@@ -181,30 +203,5 @@ export function PaymentHandles({ groupId, authorId, member, locked = false }: Pa
         </button>
       )}
     </form>
-  );
-}
-
-/** Payment details of a member linked to another account (D52): read only. */
-function LockedHandles({ member }: { member: MemberRecord }) {
-  const h = t.pay.handles;
-  const values = handleValues(member.data.payment_handles);
-  const set = PROVIDER_ORDER.filter((p) => values[p] !== '');
-  return (
-    <section className="member-card" aria-labelledby="handles-title">
-      <h2 id="handles-title">{h.heading}</h2>
-      <p className="field__hint">{t.account.member.other}</p>
-      {set.length === 0 ? (
-        <p className="field__hint">{h.noneLocked}</p>
-      ) : (
-        <dl className="card__rows">
-          {set.map((p) => (
-            <div key={p} className="card__row">
-              <dt>{h.fields[p]}</dt>
-              <dd translate="no">{values[p]}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </section>
   );
 }

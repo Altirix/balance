@@ -29,7 +29,7 @@ import {
 } from '../src/features/currency/rate-text';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
 import { chooseDraftRate, type ReadyRate } from '../src/features/expenses/rate-draft';
-import { buildSettlementCreated, buildSettlementUpdated } from '../src/features/settlements/events';
+import { settlementEvent } from '../src/features/settlements/actions';
 import { en } from '../src/i18n/en';
 
 const MEMBERS = ['0190aaaa-0000-7000-8000-00000000000a', '0190aaaa-0000-7000-8000-00000000000b'];
@@ -333,14 +333,14 @@ describe('settlements in another currency', () => {
     groupId: newId(),
     deviceId: 'device-of-ana',
     authorMemberId: MEMBERS[0]!,
-    baseCurrency: 'GBP',
     now: new Date('2026-12-04T10:00:00Z'),
   };
 
   beforeEach(() => undefined);
 
   it('records the rate, its source and date, and the converted base amount', () => {
-    const event = buildSettlementCreated(ctx, {
+    const event = settlementEvent(ctx, 'GBP', {
+      kind: 'created',
       from: MEMBERS[0]!,
       to: MEMBERS[1]!,
       amount: 4000,
@@ -365,7 +365,8 @@ describe('settlements in another currency', () => {
   });
 
   it('a payment in the group currency keeps rate 1 and no rate source', () => {
-    const event = buildSettlementCreated(ctx, {
+    const event = settlementEvent(ctx, 'GBP', {
+      kind: 'created',
       from: MEMBERS[0]!,
       to: MEMBERS[1]!,
       amount: 2500,
@@ -377,7 +378,8 @@ describe('settlements in another currency', () => {
   });
 
   it('editing the amount of a foreign payment converts again with the stored rate', () => {
-    const created = buildSettlementCreated(ctx, {
+    const created = settlementEvent(ctx, 'GBP', {
+      kind: 'created',
       from: MEMBERS[0]!,
       to: MEMBERS[1]!,
       amount: 4000,
@@ -390,7 +392,7 @@ describe('settlements in another currency', () => {
       version: 1,
       data: created.payload,
     } as unknown as SettlementRecord;
-    const updated = buildSettlementUpdated(ctx, record, 5000);
+    const updated = settlementEvent(ctx, 'GBP', { kind: 'updated', record, amount: 5000 });
     const parsed = ClientEvent.parse(updated);
     if (parsed.type !== 'settlement.updated') throw new Error('type');
     expect(parsed.payload).toMatchObject({ amount: 5000, base_amount: 4306, rate: '0.8612' });

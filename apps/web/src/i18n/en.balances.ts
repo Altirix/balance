@@ -65,11 +65,6 @@ const settle = {
   settledBody: 'There is nothing left to pay.',
   viewPayments: 'View payments',
   noOthers: 'You are the only member. Add another member to settle up.',
-  chooseTitle: 'Who pays whom',
-  payer: 'Payer',
-  receiver: 'Receiver',
-  pays: (from: string, to: string) => `${from} pays ${to}`,
-  suggested: (amount: string) => `Suggested transfer: ${amount}`,
   amountLabel: 'Amount to pay',
   amountEdit: 'edit',
   amountErrorPrecision: (decimals: number) =>
@@ -96,12 +91,9 @@ const settle = {
   // Boards SettleUpSettled .. SettleUpNoAmount (B1-B7)
   lastPayment: 'Last payment',
   lastPaymentLine: (from: string, to: string, date: string) => `${from} \u2192 ${to} · ${date}`,
-  overToPill: (name: string, owed: string, more: string) =>
-    `${name} is owed ${owed}. This is ${more} more.`,
-  overToZeroPill: (name: string, more: string) => `${name} is owed nothing. This is ${more} more.`,
-  overFromPill: (name: string, owes: string, more: string) =>
-    `${name} owes ${owes}. This is ${more} more.`,
-  overFromZeroPill: (name: string, more: string) => `${name} owes nothing. This is ${more} more.`,
+  /** "Ines is owed €188.01. This is €11.99 more." (board SettleUpOver). */
+  overPill: (name: string, isOwed: boolean, owed: string | null, more: string) =>
+    `${name} ${isOwed ? 'is owed' : 'owes'} ${owed ?? 'nothing'}. This is ${more} more.`,
   overSheetTitle: 'Pay more than owed?',
   overSheetClose: 'Close, change the amount',
   overSheetTo: (name: string, owed: string, after: string) =>
@@ -117,8 +109,6 @@ const settle = {
   youPay: 'you pay',
   paysYou: 'pays you',
   pickOther: 'Or record another payment',
-  from: 'From',
-  to: 'To',
   pickOtherHint:
     'Any member can pay any member. You set the amount on the next screen, so it can be part of what they owe.',
   pickWith: 'With the payment',

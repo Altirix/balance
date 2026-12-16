@@ -37,7 +37,7 @@ export function cleanAmountText(raw: string): string {
 }
 
 /** Make "5." and ".5" readable by core, which accepts only "5" and "0.5". */
-export function canonicalAmountText(text: string): string {
+function canonicalAmountText(text: string): string {
   let out = text;
   if (out.startsWith('.')) out = `0${out}`;
   if (out.endsWith('.')) out = out.slice(0, -1);

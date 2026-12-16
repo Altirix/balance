@@ -16,7 +16,7 @@ import {
 import { categoryVisual } from '../../features/categories/visual';
 import { formatAmount } from '../../features/currency/format';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { todayOf } from '../../features/settlements/actions';
+import { todayOf } from '../../group/events';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
 import { BudgetSheet, storedBudget } from './BudgetSheet';

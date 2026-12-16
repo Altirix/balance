@@ -62,6 +62,12 @@ export function formatAmount(
   return `${negative ? '-' : ''}${prefix}${body}`;
 }
 
+/** "+£45.00" or "−£30.00" for a balance, with a real minus sign (U+2212); zero has no sign. */
+export function formatSigned(minor: number, currency: string): string {
+  const body = formatAmount(Math.abs(minor), currency);
+  return minor > 0 ? `+${body}` : minor < 0 ? `\u2212${body}` : body;
+}
+
 /** True when two different currencies would show the same symbol, such as AUD and USD ("$"). */
 export function sharesSymbol(a: string, b: string): boolean {
   return a !== b && currencySymbol(a) === currencySymbol(b);

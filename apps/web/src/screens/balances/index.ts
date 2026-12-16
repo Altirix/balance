@@ -1,2 +1,2 @@
-export { GroupHome } from './GroupHome';
-export { MemberBalance } from './MemberBalance';
+export { GroupHome } from './Home';
+export { MemberBalance } from './Member';

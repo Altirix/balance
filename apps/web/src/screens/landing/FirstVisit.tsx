@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from '../../app/router';
 import { openDemo } from '../../features/demo';
-import { formatSigned } from '../../features/settlements/money';
+import { formatSigned } from '../../features/currency/format';
 import { ChildLink } from '../../components/ChildLink';
 import { InfoIcon, PlusIcon } from '../../components/icons';
 import { t } from '../../i18n';

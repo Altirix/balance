@@ -5,9 +5,8 @@ import {
   type EntityType,
   type RollbackEntityType,
 } from '@balance/schema';
-import { toBalances } from '../balance/validate';
+import { toBalances, type Balances } from '../balance';
 import { refundLinkViolations } from '../refund/rules';
-import type { Balances } from '../balance/types';
 import { applyResolved } from './apply/index';
 import { findRollbackTarget } from './apply/rollback';
 import { ROLLBACK_PREVIEW_EVENT_ID } from './constants';

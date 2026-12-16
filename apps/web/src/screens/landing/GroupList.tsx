@@ -1,6 +1,6 @@
 import { useNavigate } from '../../app/router';
 import { setActiveGroupId } from '../../db/identity';
-import { formatAmount, formatSigned } from '../../features/settlements/money';
+import { formatAmount, formatSigned } from '../../features/currency/format';
 import { ChildLink } from '../../components/ChildLink';
 import { ChevronRightIcon, PlusIcon } from '../../components/icons';
 import { t } from '../../i18n';
