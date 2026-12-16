@@ -68,6 +68,7 @@ export const recurring = {
     amountEstimate: 'Amount · Estimate',
     amount: {
       title: 'Amount',
+      titleMore: ' changes',
       modesLabel: 'How the amount changes',
       stepsLabel: 'Amount steps',
       modes: { same: 'Same', steps: 'Steps', varies: 'Varies' },

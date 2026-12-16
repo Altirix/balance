@@ -48,7 +48,16 @@ export function AmountCard({
   const mode = draft.amountMode;
   return (
     <>
-      <Card id="recurring-amount-title" title={a.title}>
+      {/* "Amount" on screen; "Amount changes" to screen readers, apart from the amount field. */}
+      <Card
+        id="recurring-amount-title"
+        title={
+          <>
+            {a.title}
+            <span className="sr-only">{a.titleMore}</span>
+          </>
+        }
+      >
         <Tabs
           label={a.modesLabel}
           options={MODES}
