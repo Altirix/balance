@@ -2,7 +2,7 @@
 
 This file lets a new orchestrator continue the work with no other context. Read it first. Then read `00-decisions.md` (source of truth) and `06-roadmap.md` (all units).
 
-Last update: 2026-12-05, M3 closed. M4 wave 1 running.
+Last update: 2026-12-05, M4 closed. M5 is not started and needs the owner's go-ahead.
 
 ## 1. Where the work is
 
@@ -11,7 +11,7 @@ flowchart LR
     M0["M0 Foundations<br/>done"] --> M1["M1 Core<br/>done"]
     M1 --> M2["M2 Household<br/>done"]
     M2 --> M3["M3 Travel<br/>done"]
-    M3 --> M4["M4 Switch and settle<br/>in progress"]
+    M3 --> M4["M4 Switch and settle<br/>done"]
     M4 --> M5["M5 Receipt scan"]
 ```
 
@@ -21,11 +21,11 @@ flowchart LR
 | Branch | `claude/gracious-maxwell-j75nzc` (push here only) |
 | Pull request | None. Open one only when the owner asks. |
 | GitHub CI | Never run. All checks ran in the cloud container only. |
-| Standing orders from the owner | Finish M2. Then M3. Then M4. Use many agents. Continue without input. |
+| Standing orders from the owner | Finish M2, M3, M4 with many agents and no input: all done. The orders end here. Ask the owner before M5. |
 
 ## 2. Unit status
 
-M2 and M3 are closed. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding. The M3 review (`docs/reviews/m3-14-security-review.md`) has no open High or Medium finding; its fix round table lists the open Low items.
+M2, M3, and M4 are closed. The PIN review (`docs/reviews/m2-14-pin-review.md`) has no open finding. The M3 review (`docs/reviews/m3-14-security-review.md`) has no open High or Medium finding; its fix round table lists the open Low items. The M4 review (`docs/reviews/m4-13-security-review.md`) has its High and Medium findings fixed; T17 is open, T4 and T16 are accepted.
 
 ### M3 Travel
 
@@ -35,13 +35,17 @@ All units are done and verified, except M3-02 (second rate provider), which wait
 
 | Unit | Work | Model | State | What to do |
 |---|---|---|---|---|
-| M4-01, M4-03, M4-02 | Payment handles, link builders, fixtures, pay screen | Sonnet | In flight, wave 1 | Verify or redo |
-| M4-07, M4-14, M4-08, M4-11 | Splitwise parser, fixtures, mapping to events, balance tests | Opus | In flight, wave 1 | Verify or redo |
-| M4-04, M4-05, M4-06 | CSV, PDF, and JSON export, JSON re-import | Sonnet | In flight, wave 1 | Verify or redo |
-| M4-10 | Group delete and retention job with warning banner | Opus | In flight, wave 1 | Verify or redo |
-| M4-09 | Import wizard with preview | Sonnet | Not started, wave 2 | After M4-08 |
-| M4-12 | Playwright: export, import, delete | Sonnet | Not started, wave 2 | After M4-09 and M4-10 |
-| M4-13 | Security review of import parsing and deletion | Opus | Not started | Last. Fix every High finding. |
+| M4-01, M4-03, M4-02 | Payment handles, link builders, fixtures, pay screen | Sonnet | Done, verified. Link formats and currency lists were not checked against the live providers. | Check before release |
+| M4-07, M4-14, M4-08, M4-11 | Splitwise parser, fixtures, mapping to events, balance tests | Opus | Done, verified | Nothing |
+| M4-04, M4-05, M4-06 | CSV export, print view for PDF (D32), JSON export and restore | Sonnet | Done, verified | Nothing |
+| M4-10 | Group delete, tombstone, retention job, warning banner | Opus | Done, verified | Nothing |
+| M4-09 | Import wizard with preview, resume, and undo, for Splitwise and Settle Up files | Sonnet | Done, verified | Nothing |
+| M4-09b | Server rules: import batch over several pushes; server check of provider rates (closes S3 of the M3 review) | Opus | Done, verified | Nothing |
+| M4-15 | Settle Up CSV import in core. The owner asked for it. | Opus | Done, verified by tests. The file format is NOT confirmed against a real export. | Get a sample export from the owner and test it |
+| DOC-09 | `docs/09-application-architecture.md`: the application as built. `02-architecture.md` settled against the code. The owner asked for it. | Sonnet | Done | Keep it current with each unit |
+| M4-12 | Playwright: export, import, delete (spec 25), Settle Up import (spec 26) | Sonnet | Done, verified | Nothing |
+| DEPLOY | `deploy/Dockerfile` (api, worker, web), compose services, migrate service; layering lint and test | Sonnet | Written. NEVER built or run: the work container has no Docker daemon. | Build and start once on a machine with Docker. Fix what breaks. See `deploy/README.md`. |
+| M4-13 | Security review of M4 and its fix round | Opus | Done, verified. T14 and T15 (Caddy, compose) are fixed but never run. | Check on first deploy |
 
 ### In flight means this
 
@@ -56,13 +60,13 @@ flowchart TD
     E --> B
 ```
 
-Database migrations: 0001 to 0006 exist, in a clean order.
+Database migrations: 0000 to 0007 exist, in a clean order.
 
 ### Known gaps from M2
 
 | Gap | Detail |
 |---|---|
-| Worker image | The compose worker service has no image yet. |
+| Worker image | The images exist (`deploy/Dockerfile`, targets `api`, `worker`, `web`), but they were never built or run. No Docker daemon was available. |
 
 ## 3. Rules for the orchestrator
 
@@ -111,7 +115,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers pnpm --filter @balance/e2e test --trac
 
 | Fact | Detail |
 |---|---|
-| Last full green run | 2026-12-05, M3 close: 2023 unit tests in 154 files, 28 of 28 end-to-end. |
+| Last full green run | 2026-12-05, M4 close: 2581 unit tests in 193 files, 34 of 34 end-to-end. |
 | One package | `pnpm vitest run --project @balance/core` (also `schema`, `api`, `web`). |
 | Timing tests | `packages/core/test/projection/fold-performance.test.ts` can fail when many agents run. Run it alone before you call it a defect. |
 | Machine load | More than four agents at once make PGlite tests time out. Run suites when agents are idle, or add `--hookTimeout=60000`. |
@@ -130,10 +134,26 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 | Photo limits | The per-expense photo limit (5) is a web constant only. The server has no such limit. The client cannot read the group photo quota, so settings show no counter. | Small schema and API change |
 | Restore other version | It brings back the whole other version, so it also undoes fields that the winner changed. The dialog lists every field. | Product owner |
 | Old date while online | The expense form uses the nearest cached rate as provisional. The rate hook confirms it after the save. | Accepted |
-| S3: forged rate confirmation | A member can confirm any rate whose base values agree. Inside the trust model. Fix: the server checks the rate against its own `fx_rates` table. | Opus, M4 wave 2 |
 | S2, S7, S9, S12, S13 | Open Low and Info findings of the M3 review: shared instance quota, stream caps, revocation delay with no LISTEN, rate plausibility band, MinIO root user in examples. | Any milestone |
-| Upload limits in the operator guide | `deploy/README.md` has no table for the new `upload` limits. | Small docs fix, M4 wave 2 |
-| Worker env change | The worker now needs `OBJECT_STORAGE_*` keys, or `ATTACHMENT_GC_ENABLED=false`. | Operator note in `deploy/README.md` |
+| Import batches | Done in M4 wave 2: several pushes, `import.committed` last, core rules and caps (03 Data model 5b). Abandoned batches stay stored and count in the quota: the log is immutable, so they are capped, not removed. The activity log and the JSON export still read raw batch events: see the web items of the wave 2 report. | Web, M4-09 |
+| First real deploy | The images, the compose stack, and the Caddy config were never built, run, or loaded. The MinIO image tag is not confirmed. Check: https redirect, certificate issue, `/healthz`, migrations, worker start. | Operator, first |
+| Import batch size | One import batch holds at most 32 MiB of counted event data and 10,200 events. A larger file must be split. | Product owner |
+| Batch checks at arrival | Batch events are checked at commit, not at arrival. Budgets and a memo bound the cost (T1). A staged view per open batch would remove the root cause. | Later, Opus |
+| Refused commit memo | It lives in each API process and is lost on restart. The budgets still hold. | Accepted |
+| Copied constants | `apps/web/src/features/import/constants.ts` copies the byte ratio and row overhead from `apps/api/src/security/quota.ts`. Move them to `packages/schema`. | Small fix |
+| Migrate config | `apps/api/src/db/migrate.ts` loads the full API config. Compose gives it filler values. It should read `DATABASE_URL` only. | Small fix |
+| Look-alike names (T17) | No warning for names that look the same in other scripts. | Later |
+| Settle Up format | Built from a recalled column list. Decimal commas are refused. | Owner: sample export |
+| Restore on another server | A JSON restore with provider rates fails where the server has no rate history for those dates. Fix: a larger worker `backfillDays`. | Operator note |
+| Abandoned imports | Events of a cancelled import stay in the log and count toward the quota. | Accepted |
+| Dead code | See the table at the end of `09-application-architecture.md` (unused Dexie projection stores and others). | Clean up, any milestone |
+| Check set and memory | Running `pnpm test` and Playwright together got the container killed. Run suites one at a time. | Orchestrator |
+| Import limits | English Splitwise exports only. A row where a member paid only for self is skipped. With several payers the paid lines can differ from Splitwise; balances are exact. | Product owner |
+| JSON export and photos | Photos are not exported or restored. After a restore, worker posts show the creator as author. | Product owner |
+| Payment providers | No UPI (needs a schema change). Revolut link format and currency lists need a live check. | Before release |
+| Tombstone | A deleted group leaves two hashes with no expiry. | Product owner |
+| Unsent changes on delete | A device that was offline loses its unsent changes without a count when the group is deleted. | Accepted |
+| Worker env change | The worker now needs `OBJECT_STORAGE_*` keys, or both `ATTACHMENT_GC_ENABLED=false` and `GROUP_RETENTION_ENABLED=false`. | Operator note in `deploy/README.md` |
 | F9 | Pin CI actions and container images by digest. | Any milestone |
 | F12 | Privacy guards: email schema test, ad and analytics dependency lint. | Any milestone |
 | Loader-owned draft | A push copies maps for about 110 ms at 100,000 entities. | Later, performance |
@@ -150,9 +170,10 @@ M5 is receipt scan on a local GPU (decision O10 is open). Read section 3.6 of `0
 |---|---|
 | Decisions D01 to D31, O1 to O10 | `docs/00-decisions.md` |
 | Events and invariants | `docs/03-data-model.md`, `packages/schema/src/events` |
-| Pure logic | `packages/core/src`: `money`, `split`, `projection`, `balance`, `simplify`, `roster`, `recurrence`, `preset`, `summary` |
-| API | `apps/api/src`: `routes`, `auth`, `security`, `db`, `sync` |
+| Pure logic | `packages/core/src`: `money`, `split`, `projection`, `balance`, `simplify`, `roster`, `recurrence`, `preset`, `summary`, `fx`, `payment`, `import` |
+| API | `apps/api/src`: `routes`, `auth`, `security`, `db`, `sync`, `attachments`, `storage` |
 | Web | `apps/web/src`: `screens`, `features`, `sync`, `group`, `i18n`, `styles` |
 | End-to-end harness | `tests/e2e` (real API on PGlite, real security headers) |
 | Security review and fix round | `docs/reviews/m1-security-review.md` |
 | Operator guide | `deploy/README.md` |
+| Application architecture as built | `docs/09-application-architecture.md` |

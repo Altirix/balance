@@ -8,6 +8,7 @@ import { isInputDataError } from './db/storable';
 import { errorBody } from './http/errors';
 import { attachmentRoutes, ATTACHMENT_PATH } from './routes/attachments';
 import { eventRoutes } from './routes/events';
+import { groupDeleteRoutes } from './routes/group-delete';
 import { groupSecurityRoutes } from './routes/group-security';
 import { groupRoutes } from './routes/groups';
 import { streamRoutes } from './routes/stream';
@@ -17,6 +18,8 @@ import { createInstanceGuard } from './security/instance';
 import { createRateLimits } from './security/rate-limit';
 import { BATCH_TOO_LARGE_CODE } from './security/quota';
 import type { ObjectStorage } from './storage/types';
+import { RateQuoteDirectory } from './sync/rate-check';
+import { RefusedCommits } from './sync/refused-commits';
 import { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
 import { createStreamHub, streamSettings, type StreamHub } from './sync/stream-hub';
 
@@ -100,13 +103,23 @@ export function createApp(deps: AppDeps): Hono {
   v1.get('/healthz', (c) => c.json({ status: 'ok', version: config.version }));
   // The failed-auth budget lives in `groupAuth`: it charges only requests that fail auth, so a
   // valid token is never refused by it (F3). The health check has no auth and no budget.
-  v1.route('/', groupRoutes(db, loader, limits.quota, rate, { maxClockAheadMs, instance }));
+  v1.route(
+    '/',
+    groupRoutes(db, loader, limits.quota, rate, {
+      maxClockAheadMs,
+      instance,
+      retention: limits.retention,
+    }),
+  );
   v1.route(
     '/',
     eventRoutes(db, loader, limits.quota, rate, {
       maxClockAheadMs,
       instance,
       onAppended: (groupId, seq) => streams.appended(groupId, seq),
+      refusedCommits: new RefusedCommits(),
+      rateQuotes: new RateQuoteDirectory(deps.now),
+      maxRateLookups: limits.sync.maxRateLookupsPerPush,
     }),
   );
   // Live update stream (D08): head seq notices only. Its caps never refuse a pull (F3).
@@ -122,6 +135,15 @@ export function createApp(deps: AppDeps): Hono {
   );
   // Group PIN (D03) and link rotation (D26).
   v1.route('/', groupSecurityRoutes(db, limits.quota, rate));
+  // Group delete (D27) and "Keep group" of the inactive group rule (O3).
+  v1.route(
+    '/',
+    groupDeleteRoutes(db, loader, rate, {
+      storage: deps.storage ?? null,
+      retention: limits.retention,
+      onPurgeError: deps.onUnhandledError,
+    }),
+  );
   // Public rate table filled by the worker (D12). Clients never call the provider.
   v1.route('/', rateRoutes(db, rate));
   if (deps.storage !== undefined) {

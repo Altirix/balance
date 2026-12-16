@@ -1,0 +1,14 @@
+Who paid,Amount,Currency,For whom,Split amounts,Purpose,Category,Date & time,Type
+Ana,10.00,GBP,Ana;Ben,,Good row,,2026-09-01,expense
+Ana,10.00,GBP,Ana;Ben,,Bad date,,2026-13-01,expense
+Ana,10.00,GBP,Ana;Ben,,Bad type,,2026-09-02,loan
+Ana,10.00,XYZ,Ana;Ben,,Bad currency,,2026-09-03,expense
+Ana;Ben,10.00,GBP,Ana;Ben,,Two payers one amount,,2026-09-04,expense
+Ana,10.00,GBP,Ana;Ben,6.00;-4.00,Mixed signs,,2026-09-05,expense
+Ana,10.00,GBP,Ana;;Ben,,Empty name,,2026-09-06,expense
+Ana,10.00,GBP,Ben;Ben,,Name twice,,2026-09-07,expense
+Ana,10.001,GBP,Ana;Ben,,Too precise,,2026-09-08,expense
+Ana,10.00,GBP,Ana;Ben,,Too many cells,,2026-09-09,expense,extra
+Ana,=1+1,GBP,Ana;Ben,,Formula amount,,2026-09-10,expense
+Ana,10.00,GBP,Ana;Ben,0;0,Split all zero,,2026-09-11,expense
+Ana,10.00,GBP,Ana;Ben;Cleo,5.00;5.00,Split count,,2026-09-12,expense

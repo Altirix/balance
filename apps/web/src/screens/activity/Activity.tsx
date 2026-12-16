@@ -11,7 +11,13 @@ import {
   type ActivityEntry,
   type FilterKey,
 } from '../../features/activity';
-import { prepareRollback, type PreparedRollback } from '../../features/activity/rollback';
+import {
+  prepareBatchRollback,
+  prepareRollback,
+  type PreparedBatchRollback,
+  type PreparedRollback,
+} from '../../features/activity/rollback';
+import { BatchRollbackDialog } from './BatchRollbackDialog';
 import { ActivityEntryCard } from './ActivityEntryCard';
 import { RollbackDialog } from './RollbackDialog';
 
@@ -25,6 +31,7 @@ export function Activity() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [ownDeviceId, setOwnDeviceId] = useState<string | null>(null);
   const [preparing, setPreparing] = useState<PreparedRollback | null>(null);
+  const [preparingBatch, setPreparingBatch] = useState<PreparedBatchRollback | null>(null);
   const [newest, setNewest] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const memberId = session.status === 'ready' ? session.memberId : undefined;
@@ -47,6 +54,12 @@ export function Activity() {
 
   /** Plans the undo on the state with pending changes, then shows the confirm step. */
   function startUndo(entry: ActivityEntry) {
+    if (model !== undefined && entry.undo?.kind === 'batch') {
+      const batch = prepareBatchRollback(model.state, entry.undo.batchId, model.timeZone);
+      setUnavailable(batch === null);
+      setPreparingBatch(batch);
+      return;
+    }
     if (model === undefined || entry.undo?.kind !== 'available') return;
     const prepared = prepareRollback(
       model.state,
@@ -124,6 +137,16 @@ export function Activity() {
           {...(newest ? {} : { warning: a.undo.dropsLater })}
           onDone={() => setPreparing(null)}
           onCancel={() => setPreparing(null)}
+        />
+      ) : null}
+
+      {preparingBatch !== null && groupId !== undefined && memberId !== undefined ? (
+        <BatchRollbackDialog
+          prepared={preparingBatch}
+          groupId={groupId}
+          memberId={memberId}
+          onDone={() => setPreparingBatch(null)}
+          onCancel={() => setPreparingBatch(null)}
         />
       ) : null}
     </section>

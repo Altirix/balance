@@ -223,6 +223,22 @@ sequenceDiagram
 
 Ben can change the amount at any time before he taps Yes. A partial settlement keeps the rest as a smaller transfer.
 
+The app has two screens for this flow. The table shows which does what.
+
+| Screen | Route | When | What it does |
+|---|---|---|---|
+| Settle up | `/group/settle` | "Settle up" button, or tap a transfer card | Amount, currency, rate, and "Mark as paid". No payment app. |
+| Pay | `/group/pay` | "Pay" button on a transfer card | Payment app links with the amount, copy buttons, then "Mark as paid?". |
+
+The "Pay" button shows when this member is the payer and the payee has saved payment details. Members save them under More, Members, the member, Payment details. On the Pay screen the amount to send is editable, and the links follow it. The prompt "Mark as paid?" opens when the member returns after tapping a link. It also opens when the member taps "Mark as paid". Its amount is editable. A partial payment keeps the rest as a smaller transfer. Foreign currency and the over-payment check use the same rules as Settle up.
+
+Payment details move real money, and any member can edit them. Two rules protect the payer (security review T2).
+
+| Where | Rule |
+|---|---|
+| Pay screen | A notice sits above the payment options when the last change of the payee's details was made by another member, or is less than 30 days old: "Payment details changed by NAME on DATE. Check them with PAYEE before you pay." It has a text label and a screen reader announces it (alert role). It is not shown when the payee made the change more than 30 days ago. |
+| Payment details form | A member who edits another member's details sees "You are changing the payment details of NAME". Save asks "Save these changes to the payment details of NAME?" with "Yes, change them" and "Cancel". Nothing is saved before the confirm. |
+
 ![Settle up wireframe](img/wf-settle-up.svg)
 
 | # | Element | Purpose |
@@ -328,16 +344,45 @@ Rollback adds a new event. No event is deleted (D05).
 ```mermaid
 flowchart TD
   A["More: Export and import"] --> B{"Choose"}
-  B -->|"Import"| C["Pick Splitwise file"]
-  C --> D["Map members: Splitwise name to member or new"]
-  D --> E["Preview: counts, totals, warnings"]
+  B -->|"Import"| C["Pick a file from another app: Splitwise or Settle Up"]
+  C --> D["Map members: name in the file to member or new"]
+  D --> R["Rates: Splitwise needs one for each currency other than the group currency. Settle Up uses the file rates unless the member enters own rates."]
+  R --> E["Preview: counts, totals, warnings"]
   E -->|"Confirm"| F["Events created. Group home."]
   E -->|"Back"| D
   B -->|"Export"| G["Choose CSV, PDF, or JSON"]
   G --> H["File downloads"]
+  B -->|"Restore"| J["Pick a Balance JSON file"]
+  J --> K["Preview. Nothing saved yet."]
+  K -->|"Make a new group"| L["New group with a new link. History is sent in batches."]
 ```
 
-The preview shows expense count, date range, and resulting balances. Nothing is saved until the member taps Confirm.
+| Output | Where | What it holds |
+|---|---|---|
+| CSV | Settings, Export and import | One file for expenses and payments, one for balances. One column for each member. |
+| PDF | Settings, Export and import, Open the summary | A print page. The browser prints it. Choose "Save as PDF". |
+| JSON | Settings, Export and import | Full history, no link, no PIN, no device data. Photos are not in it, only their details. |
+
+Restore always makes a new group. The old group does not change. Photos are not restored. Every file is made on the device and nothing is sent.
+
+The preview shows expense count, date range, and resulting balances. Nothing is saved until the member taps Import. The rate step appears only when the file has rows in other currencies (04 Algorithms section 10.5).
+
+| Step | Screen | Notes |
+|---|---|---|
+| 1 | Choose file | Entry: Settings, Import from another app, or a link on the export screen. Size limit 5 MB. The file is read on the device in a worker. The app is detected from the header and shown on the next step. When the header fits no app, the member chooses Splitwise or Settle Up. A note says that the Settle Up format has not been checked against a real export yet. |
+| 2 | Match members | Each column: new member, existing member, or leave out (only when it has no amount). |
+| 3 | Exchange rates | Splitwise: one rate for each other currency. Settle Up: the rates in the file are used, and only a currency with no usable file rate is asked for. "Enter my own rates" asks for every other currency. Same field as "Enter my own rate" on an expense. |
+| 4 | Check | Counts, dates, one balance table for each currency (total row against the import, with the words "Matches" or "Differs"; a Settle Up file has no total row, so the balance from the file's rows is shown), warnings, left out rows, and problems with line numbers. Import stays off while a problem is open, and while the file is too large for one import (the counted size is over the batch cap of the server). Then the message says to split the file. |
+| 5 | Importing | Before the first push the app checks that the group has room: its event count plus the import must stay under the group limit. If not, or if the batch is over the byte cap of the server, it stops with a clear message and sends nothing. Entries go in order, in several pushes. The last entry is sent only when all the others are on the server. |
+| 6 | Done | Shown only after the server accepted the last entry. Links to the activity log. |
+
+| Case | What happens |
+|---|---|
+| Connection lost or page closed | The import stops. Settings shows "An import is not finished". Opening the wizard continues it with the same entries. |
+| Server refuses an entry | The last entry is never sent, so nothing shows in the group. The member can cancel the import. Cancel closes the batch on the server and a new import gets a new batch ID. The activity log shows a cancelled import as "cancelled an import". |
+| Rates not ready on the server | A restore that the server refuses with `RATE_UNAVAILABLE` says that the server has no rate history for those dates. |
+| Import left open by another device | The import screen shows who started it and when. Any member can tap "Close unfinished import" and confirm. This sends `batch.rolled_back` for the batch and frees its place. |
+| Undo | Activity shows the import as one row with "Undo import". It removes every entry of the import and archives the members it added. |
 
 ### l. Conflict notice after sync (D07)
 
@@ -392,6 +437,16 @@ Charts compute on the device (D23).
 | 3 | Legend | Category, colour, amount. Also readable as text. |
 | 4 | Monthly bars | Last four months. Current month is dark. |
 | 5 | Filters | Limit by member or category. |
+
+### n. The group was deleted while this device has unsent changes (D27, security review T7)
+
+| Case | What the device does |
+|---|---|
+| The server answers 410 `group_deleted` and nothing is unsent | The group and its data leave this device at once. The deleted screen shows "This group was deleted" once, with "OK". |
+| The server answers 410 and this device has unsent changes | The data stays. Sync is stopped for the group. The app shows the deleted screen with the count of unsent changes, "Export my copy", and "Remove from this device". Every group screen leads to this screen until the member removes the group. |
+| "Export my copy" | Saves the JSON copy built from the local data, with the unsent changes included. It can run again. |
+| "Remove from this device" | Wipes the group, the outbox, and the photos from this device. Then the usual deleted screen shows with "OK". |
+| This device deletes the group itself | The member already saw the warning about unsent changes. The data leaves the device at once. |
 
 ## 4. Wireframe index
 

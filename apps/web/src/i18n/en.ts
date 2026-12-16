@@ -2,8 +2,12 @@ import { activity } from './en.activity';
 import { attachments } from './en.attachments';
 import { balances } from './en.balances';
 import { currency } from './en.currency';
+import { groupDelete } from './en.delete';
+import { exportData } from './en.export';
 import { expenses } from './en.expenses';
+import { splitwise } from './en.import';
 import { members } from './en.members';
+import { pay } from './en.pay';
 import { presets } from './en.presets';
 import { rates } from './en.rates';
 import { recurring } from './en.recurring';
@@ -20,12 +24,16 @@ export const en = {
   attachments,
   balances,
   currency,
+  exportData,
   expenses,
+  groupDelete,
   members,
+  pay,
   presets,
   rates,
   recurring,
   security,
+  splitwise,
   summary,
   syncNotices,
   app: { name: 'Balance', skipToContent: 'Skip to content' },

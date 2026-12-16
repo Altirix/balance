@@ -35,6 +35,7 @@ export interface EnvelopeOptions {
   readonly baseVersion?: number;
   readonly batchId?: string | null;
   readonly author?: string;
+  readonly device?: string;
 }
 
 let eventCounter = 0;
@@ -67,7 +68,7 @@ export function clientEvent(
     base_version: options.baseVersion ?? currentEntityVersion(state, key),
     author_kind: 'member',
     author_member_id: options.author ?? uid(KIND.member, 1),
-    device_id: 'deviceAAAA',
+    device_id: options.device ?? 'deviceAAAA',
     batch_id: batchId,
     client_ts: '2026-01-01T00:00:00.000Z',
     schema_version: 1,

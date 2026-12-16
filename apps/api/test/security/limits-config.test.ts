@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { MAX_IMPORT_BATCH_EVENTS } from '@balance/schema';
 import { ConfigError, DEFAULT_LIMITS, loadConfig, loadLimits, parseLimits } from '../../src/config';
+import { commitWorkUnits } from '../../src/db/event-store';
 
 const limitsPath = new URL('../../../../config/limits.json', import.meta.url).pathname;
 
@@ -20,6 +22,10 @@ describe('limits file', () => {
     delete base.rate.ratesPerIp;
     delete base.quota.maxInstanceGroups;
     delete base.quota.maxInstanceStorageBytes;
+    delete base.rate.batchCommitEventsPerGroup;
+    delete base.rate.batchCommitEventsPerIp;
+    delete base.quota.maxBatchBytes;
+    delete base.quota.openBatchMaxAgeDays;
     delete base.sync;
     delete base.stream;
     delete base.upload;
@@ -37,6 +43,26 @@ describe('limits file', () => {
     expect(() => parseLimits('{')).toThrow(ConfigError);
     const zero = { ...base, quota: { ...(base.quota as object), maxEventsPerGroup: 0 } };
     expect(() => parseLimits(JSON.stringify(zero))).toThrow(ConfigError);
+  });
+
+  it('refuses a batch commit budget below the largest batch (M4-13, T1)', () => {
+    const base = JSON.parse(readFileSync(limitsPath, 'utf8')) as { rate: object };
+    const low = {
+      ...base,
+      rate: { ...base.rate, batchCommitEventsPerGroup: { max: 10_199, windowSeconds: 3600 } },
+    };
+    expect(() => parseLimits(JSON.stringify(low))).toThrow(ConfigError);
+  });
+
+  it('lets the largest legal import commit within the default budgets (M4-13, T1)', () => {
+    const units = commitWorkUnits(MAX_IMPORT_BATCH_EVENTS, DEFAULT_LIMITS.quota.maxBatchBytes);
+    expect(units).toBeLessThanOrEqual(MAX_IMPORT_BATCH_EVENTS);
+    expect(units).toBeLessThanOrEqual(DEFAULT_LIMITS.rate.batchCommitEventsPerGroup.max);
+    expect(units).toBeLessThanOrEqual(DEFAULT_LIMITS.rate.batchCommitEventsPerIp.max);
+    // The byte cap alone, in units, stays below the largest count: bytes never cost more.
+    expect(commitWorkUnits(1, DEFAULT_LIMITS.quota.maxBatchBytes)).toBeLessThan(
+      MAX_IMPORT_BATCH_EVENTS,
+    );
   });
 
   it('reports a missing file', () => {

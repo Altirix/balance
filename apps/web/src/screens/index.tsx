@@ -13,6 +13,7 @@ export { CreateGroup } from './create-group';
 export { WhoAreYou } from './who-are-you';
 
 export { GroupHome, SettleUp } from './balances';
+export { Pay } from './pay';
 
 export { AddExpense, EditExpense, ExpenseDetail, Expenses } from './expenses';
 export { Activity, DeletedView } from './activity';
@@ -40,7 +41,7 @@ export const More = () => (
 export { Members } from './members';
 export { PresetEditor, Presets } from './presets';
 export { Recurring, RecurringEditor } from './recurring';
-export { Settings } from './settings';
+export { GroupDeleted, Settings } from './settings';
 
 export { JoinLink } from './join';
 export { Unlock } from './security';

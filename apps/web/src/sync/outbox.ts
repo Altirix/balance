@@ -1,6 +1,12 @@
 import type { ClientEvent, PushResult, StoredEvent } from '@balance/schema';
 import type { BalanceDb, EventRow, OutboxRow, OutboxState } from '../db/schema';
-import { PUSH_EVENT_OVERHEAD_BYTES } from './constants';
+import { rateCacheSignature } from '../fx/cache';
+import {
+  PUSH_EVENT_OVERHEAD_BYTES,
+  RATE_MISMATCH_CODE,
+  RATE_REFUSED_KEY_PREFIX,
+  RATE_UNAVAILABLE_CODE,
+} from './constants';
 
 const MAX_ORDER = Number.MAX_SAFE_INTEGER;
 
@@ -13,6 +19,34 @@ const WAITING: ReadonlySet<OutboxState> = new Set<OutboxState>(['pending', 'send
  */
 export function isRateConfirmation(event: Pick<ClientEvent, 'type'>): boolean {
   return event.type === 'expense.rate_confirmed' || event.type === 'settlement.rate_confirmed';
+}
+
+/** The rate hook reads this note: when the server last refused a confirmation, and on which cache. */
+export interface RateRefusedNote {
+  at: number;
+  signature: string;
+}
+
+/** `meta` key of the refused rate note of a group. */
+export function rateRefusedKey(groupId: string): string {
+  return `${RATE_REFUSED_KEY_PREFIX}${groupId}`;
+}
+
+/** Reads the refused rate note of a group, or null. */
+export async function loadRateRefused(
+  db: BalanceDb,
+  groupId: string,
+): Promise<RateRefusedNote | null> {
+  const value = (await db.meta.get(rateRefusedKey(groupId)))?.value as
+    Partial<RateRefusedNote> | undefined;
+  return typeof value?.at === 'number' && typeof value.signature === 'string'
+    ? { at: value.at, signature: value.signature }
+    : null;
+}
+
+/** True when the server refused a rate for a reason that waiting or new rates can fix. */
+function isRateRefusal(code: string | null): boolean {
+  return code === RATE_MISMATCH_CODE || code === RATE_UNAVAILABLE_CODE;
 }
 
 /** True when the row still needs a push. */
@@ -131,7 +165,7 @@ export async function applyPushResults(
     gone: 0,
     clockAhead: 0,
   };
-  await db.transaction('rw', db.outbox, db.events, async () => {
+  await db.transaction('rw', db.outbox, db.events, db.meta, db.fx_rates, async () => {
     for (const id of sentIds) {
       const row = await db.outbox.get(id);
       if (row === undefined || row.group_id !== groupId || !isWaiting(row)) {
@@ -163,6 +197,13 @@ export async function applyPushResults(
           // A later change made this confirmation stale. The rate hook plans a new one on the
           // state after the pull; the member never sees a notice for it (D13).
           await db.outbox.delete(id);
+          if (isRateRefusal(r.code)) {
+            // The server table and this cache disagree. Plan again only on newer rates or later.
+            await db.meta.put({
+              key: rateRefusedKey(groupId),
+              value: { at: Date.now(), signature: await rateCacheSignature(db) },
+            });
+          }
           continue;
         }
         await db.outbox.update(id, {

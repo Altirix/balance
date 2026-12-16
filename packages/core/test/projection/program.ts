@@ -77,6 +77,8 @@ export function runProgram(
     return stored;
   };
   onState(log.state);
+  /** Import batches with staged events and no commit yet. */
+  const open: { batchId: string; member: string; count: number }[] = [];
 
   for (const s of program) {
     const st = log.state;
@@ -192,6 +194,12 @@ export function runProgram(
         const batchId = fresh(KIND.batch);
         const m = fresh(KIND.member);
         const opts = { batchId };
+        if (s.flag && open.length < 2) {
+          // An import over several pushes: the first part now, the rest and the commit later.
+          add(m, body('member.added', memberPayload(`Imp${counter}`)), opts);
+          open.push({ batchId, member: m, count: 1 });
+          break;
+        }
         add(m, body('member.added', memberPayload(`Imp${counter}`)), opts);
         const count = 1 + (s.a % 3);
         for (let i = 1; i < count; i++) {
@@ -213,6 +221,37 @@ export function runProgram(
         break;
       }
       case 12: {
+        const part = s.flag ? pick(open, s.b) : undefined;
+        if (part !== undefined) {
+          const opts = { batchId: part.batchId };
+          if (s.a % 3 === 0) {
+            // Abandoned import: the rollback closes the open batch.
+            open.splice(open.indexOf(part), 1);
+            add(part.batchId, body('batch.rolled_back', { target_batch_id: part.batchId }));
+          } else if (s.a % 3 === 1) {
+            add(
+              fresh(KIND.entity),
+              body(
+                'expense.created',
+                expensePayload(amount, part.member, evenShares(amount, [part.member])),
+              ),
+              opts,
+            );
+            part.count += 1;
+          } else {
+            open.splice(open.indexOf(part), 1);
+            add(
+              part.batchId,
+              body('import.committed', {
+                source: 'splitwise',
+                file_sha256: 'f'.repeat(64),
+                event_count: part.count,
+              }),
+              opts,
+            );
+          }
+          break;
+        }
         const batch = pick(Object.keys(st.batches), s.b);
         if (batch) add(batch, body('batch.rolled_back', { target_batch_id: batch }));
         break;

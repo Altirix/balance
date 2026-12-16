@@ -70,6 +70,9 @@ export const MAX_CATEGORY_ICON_LENGTH = 32;
 /** Largest length of a stored payment handle value. */
 export const MAX_PAYMENT_HANDLE_LENGTH = 200;
 
+/** Largest length, in characters, of the note that a payment link carries (F11). A chosen guard. */
+export const MAX_PAYMENT_LINK_NOTE_LENGTH = 60;
+
 /** Largest length of a free text note. */
 export const MAX_NOTE_LENGTH = 2000;
 
@@ -134,6 +137,97 @@ export const MIN_PIN_LENGTH = 6;
 export const MAX_PIN_LENGTH = 12;
 
 /**
+ * Largest Splitwise CSV file that the importer reads, in UTF-8 bytes (F13, M4-07). A chosen
+ * guard: a group with 10,000 rows and 20 members is about 2 MiB.
+ */
+export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Largest number of CSV records in one import file: header, blank lines, and the total rows
+ * included (F13). A chosen guard that keeps the import plan and its events small enough to
+ * check on a phone.
+ */
+export const MAX_IMPORT_ROWS = 10_000;
+
+/** Largest number of columns in one import record: 5 fixed columns plus one for each member. */
+export const MAX_IMPORT_COLUMNS = 5 + MAX_MEMBERS_PER_GROUP;
+
+/** Largest length of one import cell, in UTF-16 code units. A chosen guard. */
+export const MAX_IMPORT_CELL_LENGTH = 1_000;
+
+/** Most row errors that the importer collects. After that it stops and reports the file. */
+export const MAX_IMPORT_ROW_ERRORS = 100;
+
+/**
+ * Most events of one import batch, `import.committed` not counted (data model section 4, F13).
+ * A Splitwise file gives at most one event for each record and one `member.added` for each new
+ * member, so a legal import always fits. Core refuses a batch event past it with
+ * `BATCH_SIZE_LIMIT`, on the device and on the server. It bounds the hidden events of one open
+ * batch, which every device and the server keep in memory until the commit.
+ */
+export const MAX_IMPORT_BATCH_EVENTS = MAX_IMPORT_ROWS + MAX_MEMBERS_PER_GROUP;
+
+/**
+ * Default of `quota.maxOpenBatchesPerGroup` in config/limits.json: import batches of one group
+ * that may wait for `import.committed` at the same time. A batch event that would open one more
+ * gets `BATCH_OPEN_LIMIT`. A `batch.rolled_back` closes an open batch and frees its place.
+ */
+export const DEFAULT_MAX_OPEN_BATCHES_PER_GROUP = 2;
+
+/** Largest allowed `quota.maxOpenBatchesPerGroup`. A guard against a typing mistake. */
+export const MAX_OPEN_BATCHES_PER_GROUP = 20;
+
+/**
+ * Default of `quota.openBatchMaxAgeDays` (security review M4-13, T3): an open import batch whose
+ * newest event is older than this many days no longer counts toward
+ * `quota.maxOpenBatchesPerGroup`. Abandoned imports then never block new ones for good.
+ */
+export const DEFAULT_OPEN_BATCH_MAX_AGE_DAYS = 7;
+
+/** Largest allowed `quota.openBatchMaxAgeDays`. */
+export const MAX_OPEN_BATCH_MAX_AGE_DAYS = 365;
+
+/**
+ * Default of `quota.maxBatchBytes` (T1): most counted bytes (payload at 4/3 plus 400 for each
+ * event) of the events of one import batch. A batch event that would pass it gets
+ * `BATCH_SIZE_LIMIT`. It bounds the work of one `import.committed`. 32 MiB holds 10,000 rows with
+ * about 10 members in each row.
+ */
+export const DEFAULT_MAX_BATCH_BYTES = 32 * 1024 * 1024;
+
+/**
+ * Counted bytes of staged batch events that cost one unit of the batch commit budgets (T1). A
+ * commit costs `max(event_count, staged bytes / this)` units, at most `MAX_IMPORT_BATCH_EVENTS`.
+ * So a batch of a few very wide events costs as much as its work, not as its count.
+ */
+export const BATCH_COMMIT_UNIT_BYTES = 4096;
+
+/**
+ * Most refused `import.committed` results that one API process remembers (T1). A commit of the
+ * same batch at the same group head gets the stored result at once, without the work.
+ */
+export const REFUSED_COMMIT_MEMO_SIZE = 1_000;
+
+/**
+ * Default of `sync.maxRateLookupsPerPush` (T5): distinct date and currency pairs of provider rate
+ * claims that the server reads for one push. A push with more gets 413 `batch_too_large`, and the
+ * client sends fewer events at a time.
+ */
+export const DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH = 50;
+
+/**
+ * Most days after a claimed rate date that the server looks for the day that makes the rate final
+ * (T5). Without such a day in this range the claim gets `RATE_UNAVAILABLE`.
+ */
+export const RATE_FINAL_SEARCH_DAYS = 14;
+
+/**
+ * Seconds that the API keeps its list of currencies that the rate table has ever held (T5). A
+ * claim in a currency outside the list gets `RATE_UNAVAILABLE` with no further read.
+ */
+export const RATE_QUOTES_REFRESH_SECONDS = 600;
+
+/**
  * Default of `upload.maxInFlight` in config/limits.json (security review M3-14, S1): attachment
  * bodies that one API process reads and holds at once. Each holds up to `MAX_ATTACHMENT_BYTES`,
  * so the default caps upload memory at about 16 MiB. Over it the upload gets 429 before any body
@@ -162,3 +256,72 @@ export const DEFAULT_UPLOAD_BUSY_RETRY_SECONDS = 3;
 
 /** Largest allowed `upload.busyRetrySeconds`. */
 export const MAX_UPLOAD_BUSY_RETRY_SECONDS = 3_600;
+
+/**
+ * Months with no accepted member event after which the worker deletes a group (decision O3: 24
+ * months). Default of `retention.inactiveMonths` in config/limits.json. Worker posts of recurring
+ * bills and reads do not count as activity.
+ */
+export const DEFAULT_RETENTION_INACTIVE_MONTHS = 24;
+
+/** Smallest `retention.inactiveMonths` the config accepts. A guard against a typing mistake. */
+export const MIN_RETENTION_INACTIVE_MONTHS = 3;
+
+/**
+ * Days before the planned deletion of an inactive group in which the API reports the date and the
+ * app shows the warning banner (O3). Default of `retention.warningDays`. The worker deletes a
+ * group only after it has been in this warning period for this many days, by its own record.
+ */
+export const DEFAULT_RETENTION_WARNING_DAYS = 30;
+
+/** Smallest and largest `retention.warningDays`. */
+export const MIN_RETENTION_WARNING_DAYS = 7;
+export const MAX_RETENTION_WARNING_DAYS = 365;
+
+/** Default of `retention.maxDeletesPerTick`: groups the worker deletes in one tick at most. */
+export const DEFAULT_RETENTION_MAX_DELETES_PER_TICK = 20;
+
+/** Largest `retention.maxDeletesPerTick`. */
+export const MAX_RETENTION_MAX_DELETES_PER_TICK = 1000;
+
+/**
+ * Default of `retention.maxClockSkewSeconds`: when the database clock and the worker clock differ
+ * by more than this, the retention job does nothing in that tick (a clock error).
+ */
+export const DEFAULT_RETENTION_MAX_CLOCK_SKEW_SECONDS = 300;
+
+/** Largest `retention.maxClockSkewSeconds`. */
+export const MAX_RETENTION_MAX_CLOCK_SKEW_SECONDS = 86_400;
+
+/**
+ * Default of `retention.maxDueSharePercent` (security review M4-13, T8): when more than this
+ * percent of the live groups are due for deletion at once, the worker deletes none in that tick
+ * and logs `due_share`. A clock that jumped ahead makes many groups due together. 100 turns the
+ * check off.
+ */
+export const DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT = 10;
+
+/**
+ * The due share check of `retention.maxDueSharePercent` applies only when at least this many
+ * groups are due. A small instance can still delete its few inactive groups.
+ */
+export const RETENTION_DUE_SHARE_MIN_GROUPS = 5;
+
+/**
+ * Largest JSON export file that the client reads for a re-import (F13, M4-06): 64 MiB. A group at
+ * its event quota (`maxEventsPerGroup`) has a log of about this size. The client checks the file
+ * size before it reads the text, so a huge file never fills the memory.
+ */
+export const MAX_EXPORT_FILE_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Largest number of events in a JSON export file (M4-06). Same value as `quota.maxEventsPerGroup`
+ * in config/limits.json, so a file never holds more events than a group may store.
+ */
+export const MAX_EXPORT_EVENTS = 100_000;
+
+/**
+ * Most replay events that the client writes to the outbox in one step when it imports a JSON file
+ * (M4-06). The sync engine then sends them in pushes of at most `MAX_PUSH_EVENTS`.
+ */
+export const IMPORT_QUEUE_CHUNK = 2_000;

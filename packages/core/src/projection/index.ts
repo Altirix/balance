@@ -33,6 +33,8 @@ export type {
   SettlementRecord,
 } from './state';
 export { getRecord } from './records';
+export { checkBatchCommit, closesOpenBatch, isBatchMemberEvent } from './apply/batch';
+export { checkCommitBeforeWork } from './apply/index';
 export {
   expenseMemberIds,
   splitMemberIds,
@@ -75,3 +77,9 @@ export {
   type RateConfirmationOptions,
   type SettlementRateConfirmationBody,
 } from './confirm-rates';
+export {
+  checkProviderRate,
+  providerRateClaim,
+  type ProviderRateClaim,
+  type ProviderRateVerdict,
+} from './rate-claims';

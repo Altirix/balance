@@ -2,32 +2,164 @@
 
 | File | Purpose |
 |---|---|
-| `deploy/compose.yaml` | Services, volumes, ports. No secrets. Has a check for placeholder passwords. |
+| `deploy/compose.yaml` | Services, networks, volumes, ports. No secrets. Has a check for placeholder passwords. |
+| `deploy/Dockerfile` | One file, three image targets: `api`, `worker`, `web`. |
+| `.dockerignore` | Keeps tests, docs, and `config/*.env` out of the build context. |
 | `config/postgres.env.example` | Template for database settings. |
 | `config/Caddyfile` | Serves the web app. Sends `/v1` to the API. Sets cache rules. |
 | `config/security-headers.caddy` | Strict CSP and other security headers. Imported by the Caddyfile. |
 | `config/limits.json` | Rate limits, group quota, and instance caps. Read by the API at start. |
 | `config/api.env.example` | Template for API settings, including the proxy hop count. |
+| `config/migrate.env.example` | Template for the migration job: only `DATABASE_URL`. |
 | `config/minio.env.example` | Template for object storage settings. |
 | `config/worker.env.example` | Template for the worker: tick interval, batch size, health file, exchange rate fetch, attachment clean up. |
+| `config/web.env.example` | Template for Caddy: the site address (your domain) and the API upstream. |
 | `config/postgres.env` | Real database settings. Not committed. |
 | `config/minio.env` | Real object storage settings. Not committed. |
 | `config/worker.env` | Real worker settings. Not committed. |
+| `config/api.env` | Real API settings. Not committed. |
+| `config/migrate.env` | Real migration job settings. Not committed. |
+| `config/web.env` | Real Caddy settings. Not committed. |
+
+## Not tested
+
+| Fact | Detail |
+|---|---|
+| Images | Never built. The machine that wrote `deploy/Dockerfile` has no Docker daemon. |
+| Stack | Never started. No health check, no Caddy config, and no MinIO check ever ran. The stack was never built or run, also after the port change below. |
+| Caddyfile | Never loaded by a Caddy binary. `caddy validate` was not run (no Caddy binary on the machine). The new global block (`admin off`, ports 8080 and 8443, `auto_https disable_redirects`), the `http://` site, and `request_body` are untested. |
+| What was checked | `docker compose config` parses `compose.yaml`. Every `COPY` path in the Dockerfile was read against the real file layout. The ESLint rules and the dependency graph test pass. |
+| What may break | A pnpm install error, a missing file in an image, a health check that fails, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
+
+Please run the build and the start below once, and report what failed.
+
+## Images
+
+| Service | Image | What it holds | Runs as |
+|---|---|---|---|
+| `api` and `migrate` | `balance-api` (target `api`) | Node 22 and the TypeScript source. Started with `node --import tsx`. | user `node`, read-only root, `/tmp` in memory |
+| `worker` | `balance-worker` (target `worker`) | Same, plus the API source (it imports `@balance/api/store`). | user `node`, read-only root, `/tmp` in memory |
+| `web` | `balance-web` (target `web`) | Caddy, the built app in `/srv/web`, `config/Caddyfile`. | user `balance` (10001), read-only root, volumes for `/data` and `/config` |
+
+| Topic | Detail |
+|---|---|
+| No JavaScript build | The API and worker have no build step. The images run TypeScript through `tsx`, which is a dev dependency, so the install keeps dev dependencies. The images are larger than a compiled build would be. |
+| pnpm | The build runs `corepack enable`. Corepack takes the pnpm version from `packageManager` in the root `package.json` (10.28.0). The install uses `--frozen-lockfile`. |
+| Node | `node:22-alpine`, pinned by digest. Same major version as `.nvmrc`. |
+| Source is part of the image | A code change needs `docker compose build`. The old setup mounted the checkout. |
+| Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
+| Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. |
+| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`), not `api.env`. It gets no object storage secret. The script reads the whole API configuration, so compose sets harmless values for `API_PORT` and the storage driver. |
+| Caddy admin | The admin API is off (`admin off`). The health check asks `http://127.0.0.1:8080/healthz`. |
+| Request size | Caddy refuses a `/v1` body over 3 MB (the largest API body is a 2 MiB photo). |
 
 ## Start
 
-Copy each template to its real name, then edit the passwords. Run these commands from the repository root:
+You need Docker with Compose v2. Run these commands from the repository root. Copy each template to its real name, then edit the passwords:
 
-```sh
+```bash
 cp config/postgres.env.example config/postgres.env
 cp config/minio.env.example config/minio.env
+cp config/api.env.example config/api.env
+cp config/migrate.env.example config/migrate.env
 cp config/worker.env.example config/worker.env
-pnpm install
+cp config/web.env.example config/web.env
+```
+
+Set `SITE_ADDRESS` in `config/web.env` to your domain. Set the same database password in `DATABASE_URL` of `api.env`, `migrate.env`, and `worker.env`, and the same MinIO password in both `OBJECT_STORAGE_SECRET_KEY` lines. Then build the images:
+
+```bash
+docker compose -f deploy/compose.yaml build
+```
+
+Start the stack:
+
+```bash
 docker compose -f deploy/compose.yaml up -d
+```
+
+Check it:
+
+```bash
+docker compose -f deploy/compose.yaml ps
+```
+
+```bash
+docker compose -f deploy/compose.yaml logs --no-log-pipe migrate api
+```
+
+Stop it (data stays in the volumes):
+
+```bash
 docker compose -f deploy/compose.yaml down
 ```
 
-Ports bind to 127.0.0.1 only.
+| Order | Service | Waits for |
+|---|---|---|
+| 1 | `preflight` | nothing. Fails when an env file has a placeholder password. |
+| 2 | `postgres`, `minio` | `preflight` finished |
+| 3 | `migrate` | `postgres` healthy. Runs once, then exits. |
+| 4 | `api` | `migrate` finished, `postgres` and `minio` healthy |
+| 4 | `worker` | `migrate` finished, `postgres` healthy, `minio` started |
+| 5 | `web` | `api` healthy |
+
+| Port | Service | Published |
+|---|---|---|
+| 80, 443, 443/udp (host) | `web` (Caddy) | Yes, on all addresses. Inside the container Caddy listens on 8080, 8443, and 8443/udp. |
+| 8787 | `api` | No. Only Caddy reaches it. |
+| 5432 | `postgres` | No |
+| 9000, 9001 | `minio` | No |
+
+Postgres and MinIO have no published port. To open a database shell:
+
+```bash
+docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+For a local run without a domain, leave `SITE_ADDRESS=localhost` (Caddy makes a test certificate) and set `API_ENV=development`, `WORKER_ENV=development`, and `BALANCE_ENV=development` for compose. Never do that on a server.
+
+### Migrations
+
+| Question | Answer |
+|---|---|
+| Who runs them? | The one-shot `migrate` service: `node --import tsx src/db/migrate.ts` in the API image. |
+| When? | Before `api` and `worker` start. Both wait for `migrate` to finish without error. |
+| Two API replicas? | They start after `migrate`. Each still runs the same migration at start, and finds nothing to apply. A race is only possible on a start that has a pending migration, and `migrate` has applied it by then. |
+| After an upgrade | `docker compose build`, then `up -d`. Compose runs `migrate` again before the new `api`. |
+
+### The attachment bucket
+
+The API makes the bucket named by `OBJECT_STORAGE_BUCKET` when it is missing, at its start. MinIO buckets are private until a policy is set, and nothing here sets one. So the stack needs no extra bucket step.
+
+## Update the pinned images
+
+F9 asks for images pinned by digest. This is the state:
+
+| Image | Where | Pin | Digest |
+|---|---|---|---|
+| `node:22-alpine` | `deploy/Dockerfile` (`NODE_IMAGE`) | tag and digest | `sha256:4e5e4d77...` read on 2026-12-05 |
+| `caddy:2-alpine` | `deploy/Dockerfile` (`CADDY_IMAGE`) | tag and digest | `sha256:003a9780...` read on 2026-12-05 |
+| `postgres:17-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:f9cf3e1f...` read on 2026-12-05 |
+| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`) | exact release tag only | Open. Could not be read. |
+
+Notes:
+
+- The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
+- The tags `22-alpine`, `2-alpine`, `17-alpine` move to new minor versions. The digest does not. Docker uses the digest.
+- The MinIO tag and the registry `quay.io` come from memory of the last public release. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.
+- Dependabot or Renovate can update the digests. Neither is set up yet.
+
+To read a digest and pin it:
+
+```bash
+docker buildx imagetools inspect node:22-alpine
+```
+
+```bash
+docker buildx imagetools inspect minio/minio:RELEASE.2025-09-07T16-13-09Z
+```
+
+Copy the line `Digest:` into the `image:` or `ARG` line after `@`.
 
 ## Passwords
 
@@ -46,7 +178,7 @@ For local work only, set `API_ENV=development` for the API and `BALANCE_ENV=deve
 
 ## Recurring bill worker
 
-The `worker` service posts recurring bills (D18). It runs the TypeScript source of this checkout, so run `pnpm install` before the first start. It applies the database migrations at start, like the API.
+The `worker` service posts recurring bills (D18). It runs from the `balance-worker` image (build it first). It applies the database migrations at start, like the API, after the `migrate` service did.
 
 | Setting in `config/worker.env` | Default | Meaning |
 |---|---|---|
@@ -108,6 +240,45 @@ An object store that is down is logged as a code (`attachment clean up failed: S
 
 Back up the object store together with the database. A database row without its file shows as "not found" in the app. A file without its row is never served.
 
+## Group delete and retention
+
+A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash (`docs/02-architecture.md`, section 5j).
+
+```mermaid
+flowchart LR
+  m["Member types the group name"] --> mark["Mark deleted and write tombstone"]
+  w["Worker: idle 24 months and warned 30 days"] --> mark
+  mark --> files["Delete objects"]
+  files --> rows["Delete rows"]
+  rows --> again["Delete objects again"]
+  again --> row["Delete group row"]
+  mark -.->|"from now on"| gone["Every request gets 410 group_deleted"]
+```
+
+| Setting in the `retention` section of `config/limits.json` | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | `false`: no inactive group is deleted and the API reports no date. Members can still delete a group. |
+| `inactiveMonths` | `24` | Months with no member activity before deletion. At least 3. |
+| `warningDays` | `30` | Days of warning. The worker deletes only when the warning was recorded at least this long ago. 7 to 365, shorter than `inactiveMonths`. |
+| `maxDeletesPerTick` | `20` | Most groups deleted in one tick (unfinished purges first). Most 1000. |
+| `maxClockSkewSeconds` | `300` | When the database clock and the worker clock differ by more, the job skips the tick and logs `clock_skew`. Most 86400. |
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `GROUP_RETENTION_ENABLED` | `true` | `false`: the worker runs no retention job. The job needs the `OBJECT_STORAGE_*` settings, also when `ATTACHMENT_GC_ENABLED=false`. |
+
+What to know:
+
+| Topic | Detail |
+|---|---|
+| Activity | An accepted event by a member, or "Keep group" in the app. Recurring posts by the worker and reads do not count. |
+| Warning | In the last `warningDays` the app shows "This group will be deleted on DATE unless someone adds an entry" with a "Keep group" button. |
+| Clock | All times are read from the database clock. A warning time in the future (the clock moved back) is reset to now. |
+| Crash or store failure | The group stays marked and answers `410`. The retention job finishes the purge on a later tick. With retention off, the rows and files stay until it runs. |
+| Tombstone | The table `deleted_groups` keeps the SHA-256 of the group ID and of the last token, for good. No name, no date. |
+| Logs | Codes and counts only, never group IDs or names. |
+| Backups | A deleted group stays in old backups until they expire. |
+
 ## The client IP and the proxy
 
 The API limits requests for each client IP. Behind Caddy, every request reaches the API from Caddy's address. So the API must read the real client address from the `X-Forwarded-For` header that Caddy sets. If it does not, all users share one limit, and one stranger can use it up for everyone.
@@ -124,7 +295,7 @@ How it works. Each proxy adds the address of the peer it saw. With N hops, the A
 
 Rules that keep this safe:
 
-- The API must be reachable only through the proxy. Do not publish the API port. If a client can reach the API directly, it can write any address in the header and dodge the per-IP limits.
+- The API must be reachable only through the proxy. Do not publish the API port (compose does not). If a client can reach the API directly, it can write any address in the header and dodge the per-IP limits.
 - A wrong number gives wrong limits. Too low: users get the address of a proxy and share limits. Too high: the API reads an entry that the client wrote.
 - If the header has fewer entries than the hop count, the API falls back to the socket address.
 
@@ -153,6 +324,17 @@ The API refuses to start when `API_HOST` is not a loopback address (for example 
 | `maxPinGrantsPerGroup` | Rows of PIN grants in one group. | At the cap, a new unlock drops the oldest grant. That device enters the PIN again. |
 | `stream` section | Open live update streams and stream opens (see "Live updates" below). | Over a cap a device gets `429` and pulls every 60 s instead. Pulls never feel it. |
 | `maxTrackedKeys` | Memory of every budget. | Most budgets forget the least recently used key. The four PIN budgets never forget a key in use: when full, a new key gets `429` until one refills. |
+
+| `groupDeletePerGroup`, `groupDeletePerIp` | Group delete requests (5 an hour for each group, 10 an hour for each IP). Buckets of their own. A wrong group name uses a token too. | Only a holder of a valid link who tries to delete many times. |
+| `upload` section | Attachment bodies held in memory at once (see the table below). | Over a slot cap an upload gets `429` before any byte is read. The app tries again later. |
+| `retention` section | Inactive groups (O3, see "Group delete and retention" below). | Groups with no member activity for 24 months. |
+
+| Setting in the `upload` section of `config/limits.json` | Default | Meaning |
+|---|---|---|
+| `maxInFlight` | `8` | Attachment bodies in flight in one API process. With 2 MiB each, about 16 MiB of memory. |
+| `maxInFlightPerIp` | `2` | Bodies in flight for each client IP (an IPv4 address or an IPv6 /64). The web app uploads one file at a time. |
+| `bodyDeadlineSeconds` | `20` | Most seconds to receive one body after it got a slot. A slower body gets `408 attachment_timeout`. Most 300. |
+| `busyRetrySeconds` | `3` | `Retry-After` of a `429` for a full slot. Most 3600. |
 
 Set `maxInstanceStorageBytes` below the size of your disk. Counted bytes are an estimate of disk use, not an exact count.
 
@@ -218,3 +400,4 @@ The web app and the API must share one origin. The Caddyfile does this: it serve
 | `413 instance_full` | The whole server is full. Try later or tell the operator. |
 | `429 rate_limited` | Too many requests. Wait for `Retry-After` seconds. |
 | `503 storage_unavailable` | The object store did not answer. The upload can be sent again. |
+| `410 group_deleted` | The group was deleted. The app removes it from the device. |

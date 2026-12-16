@@ -1,4 +1,4 @@
-import type { ClientEvent, StoredEvent } from '@balance/schema';
+import { MAX_IMPORT_BATCH_EVENTS, type ClientEvent, type StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   applyEvents,
@@ -25,6 +25,9 @@ const MAX_FOLD_MS = 5_000;
 const MAX_RATIO = 6;
 const SMALL = 5_000;
 const LARGE = 20_000;
+/** Import batch sizes: the largest batch core takes (`BATCH_SIZE_LIMIT`), and a quarter of it. */
+const BATCH_LARGE = MAX_IMPORT_BATCH_EVENTS;
+const BATCH_SMALL = BATCH_LARGE / 4;
 /** Runs per size; the fastest counts, which filters out GC pauses and other load. */
 const RUNS = 7;
 
@@ -158,12 +161,12 @@ describe('fold cost is linear in the log (security review F2)', { timeout: 60_00
 
   it('stamps and folds one large import batch linearly', () => {
     const [t5, t20] = bestMs(
-      () => buildLog(SMALL, true),
-      () => buildLog(LARGE, true),
+      () => buildLog(BATCH_SMALL, true),
+      () => buildLog(BATCH_LARGE, true),
     );
     expectLinear(t5, t20);
-    const log = buildLog(LARGE, true);
-    expect(Object.keys(project(log).settlements).length).toBeGreaterThan(LARGE / 2);
+    const log = buildLog(BATCH_LARGE, true);
+    expect(Object.keys(project(log).settlements).length).toBeGreaterThan(BATCH_LARGE / 2);
   });
 
   it('layers many pending events linearly', () => {

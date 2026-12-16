@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useState } from 'react';
 import { t } from '../../i18n';
 import { submitRollback, type PreparedRollback } from '../../features/activity/rollback';
 import '../../styles/activity.css';
+import { useModal } from './useModal';
 
 const u = t.activity.undo;
 
@@ -19,9 +20,6 @@ interface Props {
   onCancel: () => void;
 }
 
-const FOCUSABLE =
-  'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
 /**
  * Confirm step of an undo (05 User flows j): what changes, as a before and after table, and what
  * happens to balances. Confirm queues an `entity.rolled_back` event, so it works offline.
@@ -38,18 +36,9 @@ export function RollbackDialog({
 }: Props) {
   const titleId = useId();
   const bodyId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const keepRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    keepRef.current?.focus();
-    return () => {
-      if (opener !== null && opener.isConnected) opener.focus();
-    };
-  }, []);
+  const { rootRef, keepRef, onKeyDown } = useModal(onCancel, busy);
 
   async function confirm() {
     setBusy(true);
@@ -60,26 +49,6 @@ export function RollbackDialog({
     } catch {
       setFailed(true);
       setBusy(false);
-    }
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape' && !busy) {
-      event.stopPropagation();
-      onCancel();
-      return;
-    }
-    if (event.key !== 'Tab') return;
-    const items = [...(rootRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (first === undefined || last === undefined) return;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
     }
   }
 
