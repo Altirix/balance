@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ItemPosition, StripPlacement } from '@balance/core';
 import { useCategoryHistory } from '../../features/categories/suggest';
@@ -45,6 +45,13 @@ import { DeviceCheck, KeepChoices, TaxTable } from './ReviewSections';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { dateInZone } from '../../group/events';
 import { ReviewLineRow } from './ReviewLineRow';
+import { addPhotos, removePhoto, retakePhoto } from '../../features/scan/stitch/photos';
+import { appliedOf, photosInMemory } from '../../features/scan/results';
+import type { useScanSession } from '../../features/scan/session';
+import { CompareEntry } from './CompareEntry';
+import { PhotosPanel } from './PhotosPanel';
+import { compareOffered, marksOf, maxPhotosOn, photosOffered } from './scan-flow';
+import type { usePhotoThumbs } from './usePhotoThumbs';
 import { issueText, reviewProblem, TotalSection, Warnings, type TotalFix } from './ReviewTotal';
 import { ExpenseSection } from './ReviewExpense';
 import { SaveArea } from './ReviewSave';
@@ -68,27 +75,17 @@ const IDS = {
   addLine: 'scan-add-line',
 } as const;
 
+/** The scan session as the screen holds it (features/scan/session.ts). */
+export type ScanFlowState = ReturnType<typeof useScanSession>;
+
 interface ReviewViewProps {
   ctx: ExpenseScreenContext;
+  flow: ScanFlowState;
+  /** The review being edited: the snapshot's, known not to be null. */
   state: ReviewState;
-  onChange: (update: (previous: ReviewState) => ReviewState) => void;
-  /** The picked photo, for "Keep the photo". Null for a receipt typed by hand or a kept draft. */
-  photo: File | null;
-  restored: boolean;
-  onStartOver: () => void;
-  /** Set when the server scan is on and the photo is still in memory. */
-  onTryServer?: (() => void) | undefined;
-  /** The photos of the receipt with their buttons (on-device scan). Null when none is in memory. */
-  photos?: ReactNode;
-  /** True when the server sends photos on to the hosted provider. Changes the words only. */
-  hosted?: boolean;
-  /** "Compare with ..." and what it needs. Null when no compare is offered. */
-  compareEntry?: ReactNode;
-  /** Where the two readers disagree, while a second reading is in memory. */
-  marks?: ReviewMarks | null;
-  compare?: ReviewCompareActions | undefined;
   /** The pictures of the receipt in memory: the peek, the viewer, and the keep choices. */
-  pictures?: ReviewPictures | null;
+  pictures: ReviewPictures | null;
+  thumbs: ReturnType<typeof usePhotoThumbs>;
 }
 
 /** The pictures of the receipt in memory while the review is open (02 Architecture 13.5). */
@@ -128,21 +125,12 @@ function TotalsBar({ check, currency }: { check: ReviewEvaluation['check']; curr
 }
 
 /** The review of a receipt: edit the lines, check the total, then save and assign. */
-export function ReviewView({
-  ctx,
-  state,
-  onChange,
-  photo,
-  restored,
-  onStartOver,
-  onTryServer,
-  photos = null,
-  hosted = false,
-  compareEntry = null,
-  marks = null,
-  compare,
-  pictures = null,
-}: ReviewViewProps) {
+export function ReviewView({ ctx, flow, state, pictures, thumbs }: ReviewViewProps) {
+  const { session, snapshot } = flow;
+  const onChange = session.edit;
+  const { photo } = snapshot;
+  const marks = marksOf(appliedOf(snapshot.compare), state);
+  const compare = session.compareActions();
   const r = t.scan.review;
   const navigate = useNavigate();
   const [attempted, setAttempted] = useState(false);
@@ -249,15 +237,12 @@ export function ReviewView({
       <form className="stack" onSubmit={(e) => void save(e)} noValidate>
         <ReviewIntro
           state={state}
-          hosted={hosted}
+          flow={flow}
           marks={marks}
           compare={compare}
           onNextMark={controls.nextMark}
-          photos={photos}
           pictures={pictures}
-          compareEntry={compareEntry}
-          onTryServer={onTryServer}
-          restored={restored}
+          thumbs={thumbs}
         />
 
         <div className="field">
@@ -357,7 +342,7 @@ export function ReviewView({
             setAskSave(false);
             controls.nextMark();
           }}
-          onStartOver={onStartOver}
+          onStartOver={session.startOver}
         />
       </form>
     </section>
@@ -395,34 +380,32 @@ function focusFirstProblem(evaluation: ReviewEvaluation) {
 
 interface ReviewIntroProps {
   state: ReviewState;
-  hosted: boolean;
+  flow: ScanFlowState;
   marks: ReviewMarks | null;
   compare: ReviewCompareActions | undefined;
   onNextMark: () => void;
-  photos: ReactNode;
   pictures: ReviewPictures | null;
-  compareEntry: ReactNode;
-  onTryServer: (() => void) | undefined;
-  restored: boolean;
+  thumbs: ReturnType<typeof usePhotoThumbs>;
 }
 
 /** The top of the review: how the receipt was read, the photos, and what to check first. */
 function ReviewIntro({
   state,
-  hosted,
+  flow,
   marks,
   compare,
   onNextMark,
-  photos,
   pictures,
-  compareEntry,
-  onTryServer,
-  restored,
+  thumbs,
 }: ReviewIntroProps) {
   const r = t.scan.review;
+  const { session, snapshot, reader } = flow;
+  const { hosted, serverMax } = reader;
+  const { list } = snapshot;
+  const showPhotos = photosOffered(state, serverMax, list, snapshot.pieces);
   const photosGone =
     (state.merge !== null || state.serverPhotos > 1) &&
-    photos === null &&
+    !showPhotos &&
     state.merge?.pieces === undefined;
   return (
     <>
@@ -448,22 +431,30 @@ function ReviewIntro({
       ) : (
         <ReaderNotes notes={state.readerNotes} />
       )}
-      {photos}
+      {showPhotos ? <ReviewPhotos state={state} flow={flow} thumbs={thumbs} /> : null}
       {pictures?.viewer == null ? null : <ViewerEntry state={state} viewer={pictures.viewer} />}
-      {compareEntry}
+      {compareOffered(state, reader.limits !== null) ? (
+        <CompareEntry
+          toward={state.source === 'device' ? 'server' : 'device'}
+          hasPhotos={photosInMemory(list.photos, snapshot.photo).length > 0}
+          ready={false}
+          onStart={session.startCompare}
+          onPick={session.compareWithPhotos}
+        />
+      ) : null}
       {photosGone ? (
         <p className="field__hint" data-testid="scan-photos-gone">
           {t.scan.stitch.gone}
         </p>
       ) : null}
       <DeviceCheck state={state} />
-      {state.source === 'device' && state.suggestServer && onTryServer !== undefined ? (
+      {state.source === 'device' && state.suggestServer && flow.canTryServer ? (
         <div className="stack" data-testid="scan-server-offer">
           <Notice>{r.serverOffer}</Notice>
           <button
             type="button"
             className="button button--secondary button--block"
-            onClick={onTryServer}
+            onClick={session.tryServer}
           >
             {r.tryServer}
           </button>
@@ -472,9 +463,46 @@ function ReviewIntro({
           </p>
         </div>
       ) : null}
-      {restored ? <Notice role="status">{r.restored}</Notice> : null}
+      {snapshot.restored ? <Notice role="status">{r.restored}</Notice> : null}
       <Warnings items={state.warnings} place="general" currency={state.currency} />
     </>
+  );
+}
+
+/** The photos of the review: add, retake, remove. A change reads the receipt again, on its path. */
+function ReviewPhotos({
+  state,
+  flow,
+  thumbs,
+}: {
+  state: ReviewState;
+  flow: ScanFlowState;
+  thumbs: ReturnType<typeof usePhotoThumbs>;
+}) {
+  const { session, snapshot, reader } = flow;
+  const { list } = snapshot;
+  const toServer = state.source === 'server';
+  const max = maxPhotosOn(state.source, reader.serverMax);
+  const change = toServer ? session.send : session.stitch;
+  return (
+    <PhotosPanel
+      photos={list.photos}
+      thumbs={thumbs}
+      max={max}
+      edited={snapshot.edited}
+      notice={snapshot.notice}
+      {...(toServer ? { server: { hosted: reader.hosted } } : {})}
+      onAdd={(files) => {
+        const { list: next, dropped } = addPhotos(list, files, max);
+        if (next.photos.length > list.photos.length) change(next, dropped);
+      }}
+      onRetake={(id, file) => change(retakePhoto(list, id, file))}
+      onRemove={(id) => {
+        const next = removePhoto(list, id);
+        if (next.photos.length === 0) session.startOver();
+        else change(next);
+      }}
+    />
   );
 }
 
@@ -671,21 +699,25 @@ function ExtrasSection({ ctx, state, evaluation, members, onChange, set }: Extra
   const [taxOpen, setTaxOpen] = useState<boolean | null>(null);
   const taxRowWarnings = evaluation.taxWarnings.filter((w) => w.code.startsWith('tax_'));
   const taxHasIssue = taxRowWarnings.length > 0 || Object.keys(evaluation.groupIssues).length > 0;
-  const { fieldIssues } = evaluation;
+  const money = (key: 'tax' | 'service' | 'tip', label: string) => (
+    <>
+      <MoneyField
+        id={IDS[key]}
+        label={label}
+        unit={currency}
+        value={state[key]}
+        onChange={(value) => set({ [key]: value })}
+        error={issueText(evaluation.fieldIssues[key], 'field', currency)}
+      />
+      <Warnings items={state.warnings} place={key} currency={currency} />
+    </>
+  );
   return (
     <section className="card scan-card" aria-labelledby="scan-extras-title">
       <h2 id="scan-extras-title" className="card__title">
         {r.sectionExtras}
       </h2>
-      <MoneyField
-        id={IDS.tax}
-        label={t.common.tax}
-        unit={currency}
-        value={state.tax}
-        onChange={(tax) => set({ tax })}
-        error={issueText(fieldIssues.tax, 'field', currency)}
-      />
-      <Warnings items={state.warnings} place="tax" currency={currency} />
+      {money('tax', t.common.tax)}
       <Switch
         label={r.taxIncluded}
         hint={r.taxIncludedHint}
@@ -703,15 +735,7 @@ function ExtrasSection({ ctx, state, evaluation, members, onChange, set }: Extra
         onOpen={setTaxOpen}
         onChange={onChange}
       />
-      <MoneyField
-        id={IDS.service}
-        label={t.common.serviceCharge}
-        unit={currency}
-        value={state.service}
-        onChange={(service) => set({ service })}
-        error={issueText(fieldIssues.service, 'field', currency)}
-      />
-      <Warnings items={state.warnings} place="service" currency={currency} />
+      {money('service', t.common.serviceCharge)}
       {hasServiceCharge(state.service, currency) ? (
         <ServiceSplitField
           idPrefix="scan"
@@ -724,15 +748,7 @@ function ExtrasSection({ ctx, state, evaluation, members, onChange, set }: Extra
           error={evaluation.serviceSplitError ? t.expenses.serviceSplit.memberMissing : null}
         />
       ) : null}
-      <MoneyField
-        id={IDS.tip}
-        label={t.common.tip}
-        unit={currency}
-        value={state.tip}
-        onChange={(tip) => set({ tip })}
-        error={issueText(fieldIssues.tip, 'field', currency)}
-      />
-      <Warnings items={state.warnings} place="tip" currency={currency} />
+      {money('tip', t.common.tip)}
     </section>
   );
 }
