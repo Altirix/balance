@@ -72,20 +72,22 @@ const GLUE_HEADS = ['total', 'subtotal'];
  */
 function unglue(folded: readonly string[], layout: PreparedLayout): string[] {
   const out: string[] = [];
-  for (const w of folded) out.push(...(unglueWord(w, layout) ?? [w]));
-  return out;
-}
-
-/** The head word and the "before tax" word of one glued word, or null. */
-function unglueWord(w: string, layout: PreparedLayout): [string, string] | null {
-  for (const head of GLUE_HEADS) {
-    if (!w.startsWith(head) || w.length <= head.length + 2) continue;
-    for (let skip = 0; skip <= 1; skip += 1) {
-      const rest = w.slice(head.length + skip);
-      if (layout.exclWords.has(rest) || rest === 'incl' || rest === 'inc') return [head, rest];
+  for (const w of folded) {
+    let split = false;
+    for (const head of GLUE_HEADS) {
+      if (!w.startsWith(head) || w.length <= head.length + 2) continue;
+      for (let skip = 0; skip <= 1 && !split; skip += 1) {
+        const rest = w.slice(head.length + skip);
+        if (layout.exclWords.has(rest) || rest === 'incl' || rest === 'inc') {
+          out.push(head, rest);
+          split = true;
+        }
+      }
+      if (split) break;
     }
+    if (!split) out.push(w);
   }
-  return null;
+  return out;
 }
 
 /** A folded phrase list, matched anywhere in the row or (with `^`) at the first word. */
@@ -187,22 +189,19 @@ export function readPriceWord(
   }
   const plain = readSigned(s, exponent, marks);
   if (plain !== null) return { ...plain, code };
-  return code === null ? readGluedCode(s, exponent, marks) : null;
-}
-
-/**
- * A code read as a digit and glued on: `4.50-7`, `5.99.7`, `6.897`, `6.941`. The amount has
- * exactly `exponent` decimals, so one more digit after them is no part of it.
- */
-function readGluedCode(s: string, exponent: number, marks: readonly string[]): PriceWord | null {
-  if (s.length < 4) return null;
-  const tail = s[s.length - 1] ?? '';
-  const letter = CODE_CONFUSABLE[tail] ?? (isDigit(tail) && exponent > 0 ? tail : undefined);
-  if (letter === undefined) return null;
-  let t = s.slice(0, -1);
-  if (t.endsWith('.') || t.endsWith(',')) t = t.slice(0, -1);
-  const read = readSigned(t, exponent, marks);
-  return read === null ? null : { ...read, code: letter };
+  // A code read as a digit and glued on: `4.50-7`, `5.99.7`, `6.897`, `6.941`. The amount has
+  // exactly `exponent` decimals, so one more digit after them is no part of it.
+  if (code === null && s.length >= 4) {
+    const tail = s[s.length - 1] ?? '';
+    const letter = CODE_CONFUSABLE[tail] ?? (isDigit(tail) && exponent > 0 ? tail : undefined);
+    if (letter !== undefined) {
+      let t = s.slice(0, -1);
+      if (t.endsWith('.') || t.endsWith(',')) t = t.slice(0, -1);
+      const read = readSigned(t, exponent, marks);
+      if (read !== null) return { ...read, code: letter };
+    }
+  }
+  return null;
 }
 
 function readSigned(

@@ -114,6 +114,7 @@ export function usePanZoom(
   useEffect(() => {
     setView(content === null ? null : fitView(content));
     // A new picture or view starts fitted.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new picture starts fitted, see above
   }, [key]);
 
   const zoom = (factor: number) =>

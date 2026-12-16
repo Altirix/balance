@@ -1,12 +1,5 @@
 import type { RecurrenceErrorCode } from '@balance/core';
-import {
-  IsoDate,
-  MAX_TITLE_LENGTH,
-  RecurringCreatedPayload,
-  categoryById,
-  type Frequency,
-} from '@balance/schema';
-import { nameProblem } from '../../group/name-check';
+import { IsoDate, RecurringCreatedPayload, categoryById, type Frequency } from '@balance/schema';
 import { amountToInputText } from '../expenses/format';
 import { parseAmountText, type AmountError } from '../expenses/money-input';
 import {
@@ -16,7 +9,7 @@ import {
   type SplitDraft,
   type SplitEvaluation,
 } from '../expenses/split-draft';
-import type { TitleError } from '../expenses/expense-draft';
+import { titleErrorOf, type TitleError } from '../expenses/expense-draft';
 import { billRuleProblem } from './check';
 
 /** Category that a new bill starts with. */
@@ -123,13 +116,6 @@ function parseDay(text: string): number | null | 'invalid' {
   if (!/^\d{1,2}$/.test(trimmed)) return 'invalid';
   const day = Number(trimmed);
   return day >= 1 && day <= 31 ? day : 'invalid';
-}
-
-function titleErrorOf(text: string): TitleError | null {
-  const title = text.trim();
-  if (title === '') return 'title';
-  if ([...title].length > MAX_TITLE_LENGTH) return 'titleLong';
-  return nameProblem(title, MAX_TITLE_LENGTH) === 'chars' ? 'titleChars' : null;
 }
 
 /** The end date: not a date, or before the first run. */

@@ -11,12 +11,6 @@ const s = t.security.pin;
 
 type Mode = 'view' | 'set' | 'change' | 'remove';
 
-/** Whether the group has a PIN: on, off, or not known yet. */
-function pinStateText(pinSet: boolean | null | undefined): string {
-  if (pinSet === true) return s.stateOn;
-  return pinSet === false ? s.stateOff : s.stateUnknown;
-}
-
 /** Settings section "Group PIN" (D03): set, change, or remove the PIN of the group. */
 export function GroupPinSection({ groupId }: { groupId: string }) {
   const pinSet = useLiveQuery(async () => (await getDb().groups.get(groupId))?.pin_set, [groupId]);
@@ -78,7 +72,7 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
   }
 
   const errorId = error === null ? undefined : 'pin-error';
-  const state = pinStateText(pinSet);
+  const state = pinSet === true ? s.stateOn : pinSet === false ? s.stateOff : s.stateUnknown;
 
   return (
     <section aria-labelledby="group-pin-title" className="stack">

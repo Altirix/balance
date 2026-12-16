@@ -62,6 +62,7 @@ export function PaidByField(props: PaidByFieldProps) {
   // After a pick or a remove: the member whose field takes focus.
   const [focus, setFocus] = useState<string | null>(null);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs after each render until the field exists; it stops by clearing `focus`
   useEffect(() => {
     if (focus === null) return;
     // The parent may apply the change a render later: wait until the field is there.

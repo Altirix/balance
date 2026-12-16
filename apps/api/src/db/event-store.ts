@@ -604,21 +604,16 @@ function cheapFailure(plan: PushPlan, e: ClientEvent): AppendResult | null {
   // nothing is rejected (D52).
   if (lock === 'account') throw new AccountRequiredError();
   if (lock === 'member') return failure(e.id, 'invalid', 'MEMBER_LOCKED', MEMBER_LOCKED_REASON);
-  // In order: each check runs only when the ones before it passed.
-  const refusals: readonly (readonly [() => boolean, PushErrorCode, string])[] = [
-    [() => plan.missingFiles.has(e.id), 'ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON],
-    [() => attachmentInBatch(e), 'BATCH_INVALID', ATTACHMENT_IN_BATCH_REASON],
-    [() => ownerPhotoLimitReached(state, e), 'ATTACHMENT_LIMIT', ATTACHMENT_LIMIT_REASON],
-    [() => customCategoryLimitReached(state, e), 'CATEGORY_LIMIT', CATEGORY_LIMIT_REASON],
-    [
-      () => opensBatchOverLimit(state, e, plan.maxOpenBatches, plan.staleBefore),
-      'BATCH_OPEN_LIMIT',
-      BATCH_OPEN_LIMIT_REASON,
-    ],
-    [() => overBatchBytes(plan, e), 'BATCH_SIZE_LIMIT', BATCH_BYTES_LIMIT_REASON],
-  ];
-  const hit = refusals.find(([refused]) => refused());
-  return hit === undefined ? null : failure(e.id, 'invalid', hit[1], hit[2]);
+  const refuse = (code: PushErrorCode, reason: string) => failure(e.id, 'invalid', code, reason);
+  if (plan.missingFiles.has(e.id)) return refuse('ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON);
+  if (attachmentInBatch(e)) return refuse('BATCH_INVALID', ATTACHMENT_IN_BATCH_REASON);
+  if (ownerPhotoLimitReached(state, e)) return refuse('ATTACHMENT_LIMIT', ATTACHMENT_LIMIT_REASON);
+  if (customCategoryLimitReached(state, e)) return refuse('CATEGORY_LIMIT', CATEGORY_LIMIT_REASON);
+  if (opensBatchOverLimit(state, e, plan.maxOpenBatches, plan.staleBefore)) {
+    return refuse('BATCH_OPEN_LIMIT', BATCH_OPEN_LIMIT_REASON);
+  }
+  if (overBatchBytes(plan, e)) return refuse('BATCH_SIZE_LIMIT', BATCH_BYTES_LIMIT_REASON);
+  return null;
 }
 
 /** A provider rate claim the server rate table does not back, or null. */

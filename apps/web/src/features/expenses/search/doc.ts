@@ -13,48 +13,6 @@ function exponentOf(code: string): number {
   }
 }
 
-/** The marks the row shows, as words. */
-function markWords(row: ExpenseRow): string[] {
-  const marks: [boolean, string][] = [
-    [row.refund, t.expenses.common.refundBadge],
-    [row.recurringBillId !== null, t.recurring.mark],
-    [row.openReceipt, t.receipt.openBadge],
-    [row.refunded === 'full', t.refunds.tagFull],
-    [row.refunded === 'partial', t.refunds.tagPartial],
-  ];
-  return marks.filter(([on]) => on).map(([, word]) => word);
-}
-
-/** The row's total, and its base currency total when that differs. */
-function totalsOf(row: ExpenseRow, exponent: number): DocAmount[] {
-  const totals: DocAmount[] = [{ minor: Math.abs(row.amount), exponent }];
-  if (row.currency !== row.baseCurrency) {
-    totals.push({ minor: Math.abs(row.baseAmount), exponent: exponentOf(row.baseCurrency) });
-  }
-  return totals;
-}
-
-type ExpenseData = NonNullable<ProjectionState['expenses'][string]>['data'];
-
-/** Adds the note, receipt lines, and split members of the record to the search data. */
-function addRecord(
-  state: ProjectionState,
-  data: ExpenseData,
-  exponent: number,
-  out: { words: string[]; names: Set<string>; amounts: DocAmount[] },
-): void {
-  if (data.note !== null) out.words.push(data.note);
-  for (const item of data.items) {
-    out.words.push(item.label);
-    if (item.amount !== 0) out.amounts.push({ minor: Math.abs(item.amount), exponent });
-  }
-  for (const line of [...data.payers, ...data.shares]) {
-    if (line.amount === 0) continue;
-    out.names.add(memberName(state, line.member_id));
-    out.amounts.push({ minor: Math.abs(line.amount), exponent });
-  }
-}
-
 /**
  * The words and amounts the search looks at for one row of the expense list: what the row shows
  * (name, category with its parent, payers, currency, marks), and the note, the receipt lines, and
@@ -63,11 +21,31 @@ function addRecord(
 export function searchDocOf(state: ProjectionState, row: ExpenseRow): SearchDoc {
   const data = state.expenses[row.id]?.data;
   const names = new Set(row.payerNames);
-  const words: string[] = [row.title, row.category.label, row.currency, ...markWords(row)];
+  const words: string[] = [row.title, row.category.label, row.currency];
+  if (row.refund) words.push(t.expenses.common.refundBadge);
+  if (row.recurringBillId !== null) words.push(t.recurring.mark);
+  if (row.openReceipt) words.push(t.receipt.openBadge);
+  if (row.refunded === 'full') words.push(t.refunds.tagFull);
+  if (row.refunded === 'partial') words.push(t.refunds.tagPartial);
+
   const exponent = exponentOf(row.currency);
-  const totals = totalsOf(row, exponent);
+  const totals: DocAmount[] = [{ minor: Math.abs(row.amount), exponent }];
+  if (row.currency !== row.baseCurrency) {
+    totals.push({ minor: Math.abs(row.baseAmount), exponent: exponentOf(row.baseCurrency) });
+  }
   const amounts: DocAmount[] = [...totals];
-  if (data !== undefined) addRecord(state, data, exponent, { words, names, amounts });
+  if (data !== undefined) {
+    if (data.note !== null) words.push(data.note);
+    for (const item of data.items) {
+      words.push(item.label);
+      if (item.amount !== 0) amounts.push({ minor: Math.abs(item.amount), exponent });
+    }
+    for (const line of [...data.payers, ...data.shares]) {
+      if (line.amount === 0) continue;
+      names.add(memberName(state, line.member_id));
+      amounts.push({ minor: Math.abs(line.amount), exponent });
+    }
+  }
   words.push(...names);
   return { text: foldText(words.join('\n')), date: row.date, totals, amounts };
 }

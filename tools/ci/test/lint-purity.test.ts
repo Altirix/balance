@@ -1,15 +1,24 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 // Proof for the purity rules of packages/core in eslint.config.js (security review T12). Each
 // snippet is linted as a file of packages/core/src with the real config.
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const FILE = resolve(ROOT, 'packages/core/src/probe.ts');
 
+// The probe files do not exist, so the type-aware rules of `src` read them in a default project.
+const PROBES = ['packages/core/src/probe.ts', 'apps/web/src/probe.ts'];
+const eslint = new ESLint({
+  cwd: ROOT,
+  overrideConfig: {
+    files: PROBES,
+    languageOptions: { parserOptions: { projectService: { allowDefaultProject: PROBES } } },
+  },
+});
+
 async function rulesHit(code: string, filePath = FILE): Promise<string[]> {
-  const eslint = new ESLint({ cwd: ROOT });
   const [result] = await eslint.lintText(code, { filePath });
   return (result?.messages ?? [])
     .map((m) => m.ruleId)
@@ -17,6 +26,11 @@ async function rulesHit(code: string, filePath = FILE): Promise<string[]> {
 }
 
 describe('core purity lint rules', () => {
+  // The first lint builds the TypeScript program of the type-aware rules: slow once.
+  beforeAll(async () => {
+    await eslint.lintText('', { filePath: FILE });
+  }, 60_000);
+
   const refused: [string, string][] = [
     ['dynamic import', "export const load = () => import('node:fs');"],
     ['globalThis.fetch', 'export const f = () => globalThis.fetch;'],

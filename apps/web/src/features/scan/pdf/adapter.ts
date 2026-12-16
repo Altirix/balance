@@ -86,27 +86,6 @@ function multiply(m: readonly number[], n: readonly number[]): number[] {
   ];
 }
 
-/** The picture a paint operator draws under the matrix `ctm`, or null for none. */
-function paintedPicture(
-  inline: boolean,
-  args: readonly unknown[],
-  ctm: readonly number[],
-): Painted | null {
-  const ref = args[0];
-  const image = ref as PdfjsImage | null;
-  const size = inline ? [null, image?.width, image?.height] : args;
-  const pixelWidth = Number(size[1] ?? 0);
-  const pixelHeight = Number(size[2] ?? 0);
-  if (!(pixelWidth > 0 && pixelHeight > 0)) return null;
-  if (typeof ref !== 'string' && (ref === null || typeof ref !== 'object')) return null;
-  // The unit square under the current matrix (no skew in receipts).
-  const [a = 0, , , d = 0, e = 0, f = 0] = ctm;
-  return {
-    ref: ref as string | PdfjsImage,
-    picture: { pixelWidth, pixelHeight, x: e, y: f, width: a, height: d },
-  };
-}
-
 /**
  * The pictures an operator list paints, with their drawn rectangle in page points: the current
  * matrix is followed through save, restore and transform. Pure.
@@ -126,8 +105,21 @@ export function paintedPictures(
     else if (fn === ops.restore) ctm = stack.pop() ?? ctm;
     else if (fn === ops.transform) ctm = multiply(ctm, args as number[]);
     else if (fn === ops.paintImageXObject || fn === ops.paintInlineImageXObject) {
-      const painted = paintedPicture(fn !== ops.paintImageXObject, args, ctm);
-      if (painted !== null) out.push(painted);
+      const ref = args[0];
+      const size =
+        fn === ops.paintImageXObject
+          ? args
+          : [null, (ref as PdfjsImage | null)?.width, (ref as PdfjsImage | null)?.height];
+      const pixelWidth = Number(size[1] ?? 0);
+      const pixelHeight = Number(size[2] ?? 0);
+      if (!(pixelWidth > 0 && pixelHeight > 0)) continue;
+      if (typeof ref !== 'string' && (ref === null || typeof ref !== 'object')) continue;
+      // The unit square under the current matrix (no skew in receipts).
+      const [a = 0, , , d = 0, e = 0, f = 0] = ctm;
+      out.push({
+        ref: ref as string | PdfjsImage,
+        picture: { pixelWidth, pixelHeight, x: e, y: f, width: a, height: d },
+      });
     }
   }
   return out;

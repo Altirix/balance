@@ -89,6 +89,7 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
   const inputs = useMemo(
     () => (options.inputs === null ? null : applyRowsToInputs(options.inputs, queue.rows())),
     // `version` changes each time the rows of the queue change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the change signal of the queue rows
     [options.inputs, queue, version],
   );
 

@@ -26,7 +26,7 @@ export function Recurring() {
   // The "saved" notice is shown once: drop it from the history entry, so that leaving and
   // coming back (or going back to this entry) does not show it again.
   useEffect(() => {
-    if (arrivedWithNotice) navigate(location.pathname + location.search, { replace: true });
+    if (arrivedWithNotice) void navigate(location.pathname + location.search, { replace: true });
   }, [arrivedWithNotice, location.pathname, location.search, navigate]);
   const r = t.recurring;
 

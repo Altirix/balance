@@ -163,14 +163,18 @@ function signedTotal(draft: ExpenseDraft, currency: string) {
   return { total, amountError: null };
 }
 
+/** The problem with a title (expense, recurring bill or scanned receipt), or null. */
+export function titleErrorOf(text: string): TitleError | null {
+  const title = text.trim();
+  if (title === '') return 'title';
+  if ([...title].length > MAX_TITLE_LENGTH) return 'titleLong';
+  return nameProblem(title, MAX_TITLE_LENGTH) === 'chars' ? 'titleChars' : null;
+}
+
 /** Check every field of the form. The split is evaluated by core. */
 export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): ExpenseEvaluation {
   const { total, amountError } = signedTotal(draft, ctx.currency);
-  const title = draft.title.trim();
-  let titleError: TitleError | null = null;
-  if (title === '') titleError = 'title';
-  else if ([...title].length > MAX_TITLE_LENGTH) titleError = 'titleLong';
-  else if (nameProblem(title, MAX_TITLE_LENGTH) === 'chars') titleError = 'titleChars';
+  const titleError = titleErrorOf(draft.title);
   const dateError = !IsoDate.safeParse(draft.date).success;
   const several = draft.payers.several;
   const payerError = !several && !ctx.groupMemberIds.includes(draft.payerId);

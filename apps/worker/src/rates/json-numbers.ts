@@ -7,41 +7,33 @@
  */
 const NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
 
-/** The index after the string that opens at `start`, honouring backslash escapes. */
-function afterString(text: string, start: number): number {
-  let i = start + 1;
-  while (i < text.length && text.charCodeAt(i) !== 0x22) {
-    i += text.charCodeAt(i) === 0x5c ? 2 : 1;
-  }
-  return i + 1;
-}
-
-/** The number token at `i`, or null when the text there is not one. */
-function numberAt(text: string, i: number): string | null {
-  const ch = text.charCodeAt(i);
-  if (ch !== 0x2d && !(ch >= 0x30 && ch <= 0x39)) return null;
-  NUMBER.lastIndex = i;
-  return NUMBER.exec(text)?.[0] ?? null;
-}
-
 /** Returns `text` with every number token in quotes. */
 export function quoteNumbers(text: string): string {
   const parts: string[] = [];
   let copyFrom = 0;
   let i = 0;
   while (i < text.length) {
-    if (text.charCodeAt(i) === 0x22) {
-      i = afterString(text, i);
-      continue;
-    }
-    const token = numberAt(text, i);
-    if (token === null) {
+    const ch = text.charCodeAt(i);
+    if (ch === 0x22) {
+      // A string: skip to its closing quote, honouring backslash escapes.
       i += 1;
-      continue;
+      while (i < text.length && text.charCodeAt(i) !== 0x22) {
+        i += text.charCodeAt(i) === 0x5c ? 2 : 1;
+      }
+      i += 1;
+    } else if (ch === 0x2d || (ch >= 0x30 && ch <= 0x39)) {
+      NUMBER.lastIndex = i;
+      const m = NUMBER.exec(text);
+      if (m === null) {
+        i += 1;
+        continue;
+      }
+      parts.push(text.slice(copyFrom, i), `"${m[0]}"`);
+      i += m[0].length;
+      copyFrom = i;
+    } else {
+      i += 1;
     }
-    parts.push(text.slice(copyFrom, i), `"${token}"`);
-    i += token.length;
-    copyFrom = i;
   }
   parts.push(text.slice(copyFrom));
   return parts.join('');

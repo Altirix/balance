@@ -82,12 +82,6 @@ function weightViolations(inputs: SplitInputs<'weight'>): InvariantViolation[] {
   return out;
 }
 
-function exactViolations(inputs: SplitInputs<'exact'>, amount?: number): InvariantViolation[] {
-  const sum = total(inputs.participants.map((p) => p.amount));
-  if (amount === undefined || sum === BigInt(amount)) return [];
-  return [{ invariant: 'I04', message: `exact inputs sum to ${sum}, not ${amount}` }];
-}
-
 function itemViolations(inputs: SplitInputs<'item'>, amount?: number): InvariantViolation[] {
   const out = receiptPositionViolations(inputs);
   if (amount === undefined) return out;
@@ -112,8 +106,11 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
       return percentViolations(split.inputs);
     case 'weight':
       return weightViolations(split.inputs);
-    case 'exact':
-      return exactViolations(split.inputs, amount);
+    case 'exact': {
+      const sum = total(split.inputs.participants.map((p) => p.amount));
+      if (amount === undefined || sum === BigInt(amount)) return [];
+      return [{ invariant: 'I04', message: `exact inputs sum to ${sum}, not ${amount}` }];
+    }
     case 'item':
       return itemViolations(split.inputs, amount);
     case 'equal':

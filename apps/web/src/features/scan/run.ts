@@ -128,39 +128,29 @@ export async function prepareScanImages(
   const target = Math.min(SCAN_TARGET_SIDE, limits.max_image_side);
   let side = target;
   for (;;) {
-    const uploads = await imagesAtSide(files, side, limits, prepare);
-    const total = uploads?.reduce((n, u) => n + u.bytes, 0) ?? Infinity;
-    if (uploads !== null && total <= maxTotal) {
-      return { uploads: uploads.map((u) => u.image), shrunk: side < target };
+    const uploads: SentImage[] = [];
+    let total = 0;
+    let fits = true;
+    for (const file of files) {
+      try {
+        const out = await prepare(file, { maxSide: side });
+        if (out.bytes > limits.max_image_bytes) {
+          fits = false;
+          break;
+        }
+        total += out.bytes;
+        uploads.push({ blob: out.blob, mime: out.mime, width: out.width, height: out.height });
+      } catch (error) {
+        if (!(error instanceof ImageError) || error.code !== 'output-too-large') throw error;
+        fits = false;
+        break;
+      }
     }
+    if (fits && total <= maxTotal) return { uploads, shrunk: side < target };
     const next = Math.floor(side * SCAN_SIDE_STEP);
     if (next < SCAN_MIN_SIDE) throw new ImageError('too-large');
     side = next;
   }
-}
-
-/** Every photo at one side, or null when one of them does not fit `max_image_bytes`. */
-async function imagesAtSide(
-  files: readonly Blob[],
-  side: number,
-  limits: ScanLimits,
-  prepare: NonNullable<ScanRunDeps['prepare']>,
-): Promise<{ image: SentImage; bytes: number }[] | null> {
-  const out: { image: SentImage; bytes: number }[] = [];
-  for (const file of files) {
-    try {
-      const made = await prepare(file, { maxSide: side });
-      if (made.bytes > limits.max_image_bytes) return null;
-      out.push({
-        image: { blob: made.blob, mime: made.mime, width: made.width, height: made.height },
-        bytes: made.bytes,
-      });
-    } catch (error) {
-      if (!(error instanceof ImageError) || error.code !== 'output-too-large') throw error;
-      return null;
-    }
-  }
-  return out;
 }
 
 /**

@@ -14,7 +14,7 @@ import { ScanCode } from './ScanCode';
 import { ShowDeviceCode } from './ShowDeviceCode';
 import { ShowPairCode } from './ShowPairCode';
 import { SignedIn } from './SignedIn';
-import { RecoverForm, SignedOut, usePairCode, useStep } from './SignedOut';
+import { RecoverForm, SignedOut, redeemPairCode, useStep } from './SignedOut';
 import { problemText } from './problem';
 import type { AccountView } from './views';
 
@@ -60,7 +60,7 @@ export function Account() {
     const pair = parsePairLink(text);
     if (pair === null) return false;
     go(HOME);
-    void run(() => usePairCode(pair));
+    void run(() => redeemPairCode(pair));
     return true;
   }
 

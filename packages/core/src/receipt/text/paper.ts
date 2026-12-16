@@ -257,18 +257,6 @@ export interface BalancedGreyOptions {
 /** Default of `BalancedGreyOptions.inkBlue`. */
 const INK_BLUE = 0.05;
 
-/** The value of a histogram of `n` samples with `1 - BALANCE_PERCENTILE` of them above it. */
-function histogramTop(hist: Uint32Array, n: number): number {
-  const above = Math.floor(n * (1 - BALANCE_PERCENTILE));
-  let seen = 0;
-  let v = 255;
-  for (; v > 0; v -= 1) {
-    seen += hist[v] ?? 0;
-    if (seen > above) break;
-  }
-  return v;
-}
-
 /** The paper colour of each channel on a coarse grid (90th percentile of each cell). */
 function paperColour(
   rgba: ArrayLike<number>,
@@ -295,7 +283,15 @@ function paperColour(
           n += 1;
         }
       }
-      level[cy * cols + cx] = Math.max(1, n === 0 ? 255 : histogramTop(hist, n));
+      // The value with `1 - BALANCE_PERCENTILE` of the samples above it.
+      const above = Math.floor(n * (1 - BALANCE_PERCENTILE));
+      let seen = 0;
+      let v = 255;
+      for (; v > 0; v -= 1) {
+        seen += hist[v] ?? 0;
+        if (seen > above) break;
+      }
+      level[cy * cols + cx] = Math.max(1, n === 0 ? 255 : v);
     }
   }
   return { cols, rows, level };
@@ -561,33 +557,8 @@ export function rectifyPaper(
  * (sharp rows of print and clean gaps) wins. Searches `-max..max` in `steps` steps.
  */
 export function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): number {
-  const { xs, ys } = darkPixels(image, dark);
-  if (xs.length === 0) return 0;
-  let best = 0;
-  let bestScore = -1;
-  const sums = new Float64Array(image.height + 2 * Math.ceil(max * image.width) + 2);
-  const offset = Math.ceil(max * image.width) + 1;
-  for (let k = 0; k < steps; k += 1) {
-    const slope = steps === 1 ? 0 : -max + (2 * max * k) / (steps - 1);
-    sums.fill(0);
-    for (let i = 0; i < xs.length; i += 1) {
-      const row = Math.round((ys[i] ?? 0) - slope * (xs[i] ?? 0)) + offset;
-      sums[row] = (sums[row] ?? 0) + 1;
-    }
-    let score = 0;
-    for (const v of sums) score += v * v;
-    const tie = Math.abs(score - bestScore) <= 1e-9;
-    if (score > bestScore + 1e-9 || (tie && Math.abs(slope) < Math.abs(best))) {
-      bestScore = score;
-      best = slope;
-    }
-  }
-  return best;
-}
-
-/** The dark pixels of every second column, x from the middle. */
-function darkPixels(image: GreyImage, dark: number): { xs: number[]; ys: number[] } {
   const { width, height, data } = image;
+  // Dark pixels, every second column, for speed.
   const xs: number[] = [];
   const ys: number[] = [];
   for (let y = 0; y < height; y += 1) {
@@ -598,7 +569,29 @@ function darkPixels(image: GreyImage, dark: number): { xs: number[]; ys: number[
       }
     }
   }
-  return { xs, ys };
+  if (xs.length === 0) return 0;
+  let best = 0;
+  let bestScore = -1;
+  const sums = new Float64Array(height + 2 * Math.ceil(max * width) + 2);
+  const offset = Math.ceil(max * width) + 1;
+  for (let k = 0; k < steps; k += 1) {
+    const slope = steps === 1 ? 0 : -max + (2 * max * k) / (steps - 1);
+    sums.fill(0);
+    for (let i = 0; i < xs.length; i += 1) {
+      const row = Math.round((ys[i] ?? 0) - slope * (xs[i] ?? 0)) + offset;
+      sums[row] = (sums[row] ?? 0) + 1;
+    }
+    let score = 0;
+    for (const v of sums) score += v * v;
+    if (
+      score > bestScore + 1e-9 ||
+      (Math.abs(score - bestScore) <= 1e-9 && Math.abs(slope) < Math.abs(best))
+    ) {
+      bestScore = score;
+      best = slope;
+    }
+  }
+  return best;
 }
 
 /** Moves each column up by `slope * (x - width / 2)` pixels (undoes a row slope). White fill. */

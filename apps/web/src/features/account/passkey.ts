@@ -25,7 +25,7 @@ export async function makePasskey(options: Record<string, unknown>): Promise<unk
 }
 
 /** Uses a passkey with sign-in options. Throws when the person cancels. */
-export async function usePasskey(options: Record<string, unknown>): Promise<unknown> {
+export async function getPasskey(options: Record<string, unknown>): Promise<unknown> {
   return startAuthentication({
     optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
   });

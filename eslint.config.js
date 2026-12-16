@@ -6,6 +6,7 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 import sonarjs from 'eslint-plugin-sonarjs';
 import vitest from '@vitest/eslint-plugin';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 // Layering rules (docs/02-architecture.md section 2).
 // The allowed workspace dependency graph is also checked by tools/ci/test/layering.test.ts.
@@ -271,9 +272,38 @@ export default tseslint.config(
     files: ['{apps,packages,tools}/*/src/**/*.{ts,tsx}'],
     plugins: { sonarjs },
     rules: {
-      'sonarjs/cognitive-complexity': ['error', 15],
+      // 20, not Sonar's 15: below 20, splits mostly fragmented readable code (developer guide 10.2).
+      'sonarjs/cognitive-complexity': ['error', 20],
       'max-lines-per-function': ['error', { max: 120, skipBlankLines: true, skipComments: true }],
       'max-depth': ['error', 4],
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+    },
+  },
+
+  // Promise and union mistakes the type checker alone does not catch. Type-aware, so `src` only.
+  {
+    files: ['{apps,packages,tools}/*/src/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+    },
+  },
+
+  // React hooks: called only from components and hooks, with complete effect dependencies.
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
 
