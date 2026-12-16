@@ -25,7 +25,12 @@ export interface ScanHandOff {
    * review line has no entry.
    */
   lineKeys: Record<string, string>;
+  /** What the save keeps of the photos: the switches of the receipt card. */
+  keep: KeepChoices;
 }
+
+/** "Keep the photos with the expense", "Keep the whole receipt", "Keep the original photos". */
+export type KeepChoices = Pick<ReviewState, 'keepPicture' | 'keepWhole' | 'keepOriginals'>;
 
 /**
  * The expense form's draft of a reading (Scan into Items): the title, date, category and payer of
@@ -60,6 +65,11 @@ export function scanDraftOf(state: ReviewState, ctx: ReviewContext): ScanHandOff
     currency: state.currency,
     printedTotal: fromCore ? receipt.statedTotal : null,
     lineKeys: lineKeysOf(state.lines, split.items.lines),
+    keep: {
+      keepPicture: state.keepPicture,
+      keepWhole: state.keepWhole,
+      keepOriginals: state.keepOriginals,
+    },
   };
 }
 
@@ -130,7 +140,7 @@ export function addDifferenceLine(
 }
 
 /** Takes the sum of the items as the amount and sets the printed total aside. */
-export function useItemsSum(form: ScanHandOff, receiptTotal: number | null): ScanHandOff {
+export function itemsSumAsAmount(form: ScanHandOff, receiptTotal: number | null): ScanHandOff {
   if (receiptTotal === null) return form;
   return {
     ...form,

@@ -3,6 +3,7 @@ import {
   buildReceiptExpense,
   type ReceiptScanInput,
   type PagePoint,
+  type ItemPosition,
   type StripPlacement,
 } from '@balance/core';
 import {
@@ -20,7 +21,9 @@ import { kickUploads } from '../attachments/queue';
 import { saveLastCurrency } from '../currency/last';
 import { addExpense } from '../expenses/actions';
 import type { ReadyRate } from '../expenses/rate-draft';
+import { partsOf } from './combine';
 import { clearReviewDraft } from './draft-slot';
+import type { KeepChoices, ScanHandOff } from './hand-off';
 import { cutStrip, joinStrips } from './keep-pictures-canvas';
 import { keptCount, planKeptPictures, storedPosition, type KeepPlan } from './keep-pictures';
 import { evaluateReview, reviewDraft, type ReviewEvaluation, type ReviewState } from './review';
@@ -102,9 +105,17 @@ export interface SavePictureDeps {
   prepare?: (file: Blob) => Promise<PreparedImage>;
 }
 
+/** Where the review read each of its item lines, in order. */
+const reviewPositions = (state: ReviewState) =>
+  state.lines.filter((l) => l.kind === 'item').map((l) => l.position ?? null);
+
 /** The plan of the kept processed pictures, or null when none is kept. */
-function keepPlanOf(state: ReviewState, pictures: SavePictures | null): KeepPlan | null {
-  if (!state.keepPicture || pictures === null) return null;
+function keepPlanOf(
+  choices: KeepChoices,
+  positions: readonly (ItemPosition | null)[],
+  pictures: SavePictures | null,
+): KeepPlan | null {
+  if (!choices.keepPicture || pictures === null) return null;
   const aspects = new Map<number, number>();
   const widths = new Map<number, number>();
   pictures.strips.forEach((strip, page) => {
@@ -118,9 +129,9 @@ function keepPlanOf(state: ReviewState, pictures: SavePictures | null): KeepPlan
     placements,
     aspects,
     widths,
-    positions: state.lines.filter((l) => l.kind === 'item').map((l) => l.position ?? null),
+    positions,
     totalsEnd: pictures.totalsEnd,
-    whole: state.keepWhole,
+    whole: choices.keepWhole,
   });
 }
 
@@ -130,9 +141,12 @@ export function keepSummary(
   pictures: SavePictures | null,
   originals: number,
 ): KeepSummary {
-  const plan = keepPlanOf(state, pictures);
+  return summaryOf(keepPlanOf(state, reviewPositions(state), pictures), state, originals);
+}
+
+function summaryOf(plan: KeepPlan | null, choices: KeepChoices, originals: number): KeepSummary {
   const strips = plan?.pictures.length ?? 0;
-  const kept = state.keepOriginals ? originals : 0;
+  const kept = choices.keepOriginals ? originals : 0;
   return {
     strips,
     needed: plan?.needed ?? 0,
@@ -145,21 +159,19 @@ export function keepSummary(
 }
 
 /**
- * The payload with the positions of its lines and its receipt pictures. Lines map to the item
- * lines of the review in order. Positions never change money: the payload is checked again.
+ * The payload with the positions of its lines and its receipt pictures. `positionOf` says where
+ * each item line was read. Positions never change money: the payload is checked again.
  */
 function withPictures(
   payload: ExpenseCreatedPayload,
-  state: ReviewState,
+  positionOf: (itemId: string, index: number) => ItemPosition | null,
   plan: KeepPlan,
   strips: readonly KeptStrip[],
 ): ExpenseCreatedPayload {
   const split = payload.split;
   if (split.method !== 'item') return payload;
-  const lines = state.lines.filter((l) => l.kind === 'item');
-  if (lines.length !== split.inputs.items.length) return payload;
   const items = split.inputs.items.map((item, i) => {
-    const position: ReceiptLinePosition | null = storedPosition(lines[i]?.position, plan);
+    const position: ReceiptLinePosition | null = storedPosition(positionOf(item.item_id, i), plan);
     return position === null ? item : { ...item, position };
   });
   const candidate = {
@@ -313,43 +325,132 @@ export async function saveReceipt(
   if (foreign && input.rate === null) throw new ScanSaveError('rate', 'No rate for this receipt');
 
   const expenseId = newId();
-  let payload = expensePayloadOf(
+  const payload = expensePayloadOf(
     input,
     evaluation.input,
     evaluation.payers,
     foreign ? input.rate : null,
   );
 
-  // The pictures to keep: the processed strips (cut to the items and totals unless the member
-  // keeps the whole receipt), and the originals when asked. Past the limit of one expense none is
-  // kept and the expense is saved alone (the review says so before the save).
-  const originals = state.keepOriginals
-    ? (input.originals ?? (input.photo === null ? [] : [input.photo]))
-    : [];
-  const pictures = input.pictures ?? null;
-  const plan = keepPlanOf(state, pictures);
-  const fits = keptCount(plan?.pictures.length ?? 0, originals.length).fits;
-  let strips: KeptStrip[] = [];
-  if (fits && plan !== null && pictures !== null) {
-    const prepared = await preparedStrips(plan, pictures, deps);
-    if (prepared !== null) {
-      strips = prepared.map((image) => ({ id: newId(), image }));
-      payload = withPictures(payload, state, plan, strips);
-    }
-  }
+  const positions = reviewPositions(state);
+  const kept = await keepPictures(payload, {
+    choices: state,
+    positions,
+    positionOf: (_id, i) => positions[i] ?? null,
+    pictures: input.pictures ?? null,
+    originals: input.originals ?? (input.photo === null ? [] : [input.photo]),
+    deps,
+  });
 
   const who = { groupId: input.groupId, memberId: input.memberId };
   try {
-    await addExpense(who, payload, db, expenseId);
+    await addExpense(who, kept.payload, db, expenseId);
   } catch {
     throw new ScanSaveError('queue', 'The expense could not be queued');
   }
   saveLastCurrency(input.groupId, state.currency);
   clearReviewDraft(input.groupId);
-
-  if (!fits) return expenseId;
-  const owner = { ...who, ownerType: 'expense' as const, ownerId: expenseId };
-  const added = await addKeptPhotos(owner, strips, originals, db, deps);
-  if (added > 0) kickUploads(input.groupId);
+  await kept.store({ ...who, expenseId }, db);
   return expenseId;
+}
+
+/** The photos of a scan in memory, for the save to keep. */
+export interface ScanPictures {
+  /** The processed strips of a device reading and where they sit. Null: none. */
+  save: SavePictures | null;
+  /** The original photos, in list order. */
+  originals: readonly Blob[];
+}
+
+/** What a save keeps: the payload naming the kept pictures, and the step that stores them. */
+export interface KeptPictures {
+  payload: ExpenseCreatedPayload;
+  /** Stores the kept photos on the saved expense, after it is queued. */
+  store: (
+    owner: { groupId: string; memberId: string; expenseId: string },
+    db?: BalanceDb,
+  ) => Promise<void>;
+}
+
+/**
+ * The pictures to keep: the processed strips (cut to the items and totals unless the member
+ * keeps the whole receipt), and the originals when asked. Past the limit of one expense none is
+ * kept and the expense is saved alone (the receipt card says so before the save).
+ */
+async function keepPictures(
+  payload: ExpenseCreatedPayload,
+  input: {
+    choices: KeepChoices;
+    positions: readonly (ItemPosition | null)[];
+    positionOf: (itemId: string, index: number) => ItemPosition | null;
+    pictures: SavePictures | null;
+    originals: readonly Blob[];
+    deps: SavePictureDeps;
+  },
+): Promise<KeptPictures> {
+  const { choices, pictures, deps } = input;
+  const originals = choices.keepOriginals ? input.originals : [];
+  const plan = keepPlanOf(choices, input.positions, pictures);
+  const fits = keptCount(plan?.pictures.length ?? 0, originals.length).fits;
+  let strips: KeptStrip[] = [];
+  let out = payload;
+  if (fits && plan !== null && pictures !== null) {
+    const prepared = await preparedStrips(plan, pictures, deps);
+    if (prepared !== null) {
+      strips = prepared.map((image) => ({ id: newId(), image }));
+      out = withPictures(payload, input.positionOf, plan, strips);
+    }
+  }
+  return {
+    payload: out,
+    store: async ({ expenseId, ...who }, db = getDb()) => {
+      if (!fits) return;
+      const owner = { ...who, ownerType: 'expense' as const, ownerId: expenseId };
+      const added = await addKeptPhotos(owner, strips, originals, db, deps);
+      if (added > 0) kickUploads(who.groupId);
+    },
+  };
+}
+
+/** Where the review read the line of a form draft line, by the line (or its first place) ID. */
+function formPositions(form: ScanHandOff, review: ReviewState) {
+  const byKey = new Map(review.lines.map((l) => [l.key, l.position ?? null]));
+  const byId = new Map(
+    form.draft.split.items.lines.map((line) => {
+      const first = partsOf(line)[0] ?? line;
+      return [line.id, byKey.get(form.lineKeys[first.id] ?? '') ?? null];
+    }),
+  );
+  return { positions: [...byId.values()], positionOf: (id: string) => byId.get(id) ?? null };
+}
+
+/** What the form's save keeps with the receipt card's switches (Scan into Items). */
+export function scanKeepSummary(
+  form: ScanHandOff,
+  review: ReviewState,
+  pictures: ScanPictures,
+): KeepSummary {
+  const plan = keepPlanOf(form.keep, formPositions(form, review).positions, pictures.save);
+  return summaryOf(plan, form.keep, pictures.originals.length);
+}
+
+/**
+ * The photos the expense form keeps when it saves a scanned receipt (Scan into Items): call it
+ * with the payload the form built, queue the returned payload, then `store` the photos on the
+ * saved expense. Each line keeps where it was read, through `lineKeys`, on an item split.
+ */
+export function keepScanPictures(
+  payload: ExpenseCreatedPayload,
+  form: ScanHandOff,
+  review: ReviewState,
+  pictures: ScanPictures,
+  deps: SavePictureDeps = {},
+): Promise<KeptPictures> {
+  return keepPictures(payload, {
+    choices: form.keep,
+    ...formPositions(form, review),
+    pictures: pictures.save,
+    originals: pictures.originals,
+    deps,
+  });
 }

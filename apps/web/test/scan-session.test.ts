@@ -111,13 +111,40 @@ describe('scan session', () => {
     expect(session.get().form).toBeNull();
     session.byHand();
     expect(session.get().form?.draft.split.method).toBe('item');
+    expect(session.get().edited).toBe(false);
     session.editDraft((d) => ({ ...d, title: 'Market' }));
+    // An edit of the form counts as the member's, so a new reading asks first.
+    expect(session.get().edited).toBe(true);
     expect(loadScanForm(GROUP)?.draft.title).toBe('Market');
     expect(new ScanSession(envOf()).get().form?.draft.title).toBe('Market');
+    const keep = { keepPicture: false, keepWhole: true, keepOriginals: false };
+    session.editForm((form) => ({ ...form, keep }));
     session.edit((r) => ({ ...r, title: 'Lunch' }));
     expect(session.get().form?.draft.title).toBe('Lunch');
+    expect(session.get().edited).toBe(false);
+    // The keep switches live on the form: a new reading leaves them as set, and so does a reload.
+    expect(session.get().form?.keep).toEqual(keep);
+    expect(loadScanForm(GROUP)?.keep).toEqual(keep);
     session.startOver();
     expect(session.get().form).toBeNull();
     expect(loadScanForm(GROUP)).toBeNull();
+  });
+
+  it('opens the expense form on the reading, keeps that step on a reload, and ends on finish', () => {
+    const session = new ScanSession(envOf());
+    session.toForm();
+    expect(session.get().phase.kind).toBe('capture');
+    session.byHand();
+    session.toForm();
+    session.editDraft((d) => ({ ...d, title: 'Market' }));
+    const again = new ScanSession(envOf());
+    expect(again.get().phase.kind).toBe('form');
+    expect(again.get().form?.draft.title).toBe('Market');
+    again.backToReview();
+    expect(new ScanSession(envOf()).get().phase.kind).toBe('review');
+    again.toForm();
+    again.finish();
+    expect(again.get()).toMatchObject({ phase: { kind: 'capture' }, review: null, form: null });
+    expect(new ScanSession(envOf()).get().phase.kind).toBe('capture');
   });
 });

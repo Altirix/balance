@@ -25,7 +25,7 @@ import {
 } from './compare';
 import { SCAN_MAX_PHOTOS } from './constants';
 import { clearReviewDraft, saveReviewDraft } from './draft-slot';
-import { loadReviewDraft, loadScanForm } from './draft-store';
+import { loadReviewDraft, loadScanForm, loadScanStep } from './draft-store';
 import { scanDraftOf, type ScanHandOff } from './hand-off';
 import type { ScanFailure } from './failure';
 import { deviceReader } from './ocr/device';
@@ -76,6 +76,8 @@ export type ScanPhase =
       photos?: number;
     }
   | { kind: 'failed'; failure: ScanFailure; path: ScanMode }
+  /** The expense form on the reading (Scan into Items): "Use these items" opens it. */
+  | { kind: 'form' }
   /** Before the photos go to the server for a compare: the words, then a tap. */
   | { kind: 'consent'; have: number; sent: number }
   /** The side by side of the two readings. */
@@ -210,6 +212,8 @@ export class ScanSession {
 
   // The lines as the scan made them, to tell whether the member edited them.
   private fresh: string | null = null;
+  // True once the member changed the form's draft since it was last made from the review.
+  private formEdited = false;
   private abort: AbortController | null = null;
 
   // Both readers on at the capture screen: after the device read, ask to send for a compare.
@@ -226,8 +230,14 @@ export class ScanSession {
   constructor(env: ScanEnv) {
     this.env = env;
     this.restoredDraft = loadReviewDraft(env.ctx.groupId);
+    const onForm = this.restoredDraft !== null && loadScanStep(env.ctx.groupId) === 'form';
     this.state = {
-      phase: this.restoredDraft === null ? { kind: 'capture' } : { kind: 'review' },
+      phase:
+        this.restoredDraft === null
+          ? { kind: 'capture' }
+          : onForm
+            ? { kind: 'form' }
+            : { kind: 'review' },
       review: this.restoredDraft,
       form:
         this.restoredDraft === null
@@ -246,13 +256,14 @@ export class ScanSession {
     this.snapshot = this.snapshotOf();
     // The kept draft is written again as it reads now.
     if (this.restoredDraft !== null) {
-      saveReviewDraft(env.ctx.groupId, this.restoredDraft, this.state.form);
+      saveReviewDraft(env.ctx.groupId, this.restoredDraft, this.state.form, onForm);
     }
   }
 
   private snapshotOf = (): ScanSnapshot => ({
     ...this.state,
-    edited: this.state.review !== null && isEdited(this.state.review, this.fresh),
+    edited:
+      this.state.review !== null && (this.formEdited || isEdited(this.state.review, this.fresh)),
     restored:
       this.restoredDraft !== null &&
       this.state.photo === null &&
@@ -266,15 +277,20 @@ export class ScanSession {
   private set = (patch: Partial<SessionState>) => {
     const was = this.state;
     this.state = { ...this.state, ...patch };
-    // A new review makes the form's draft again, unless the patch brings its own.
+    // A new review makes the form's draft again, unless the patch brings its own. The keep
+    // switches live on the form, so they stay as the member set them.
     if (this.state.review !== was.review && patch.form === undefined) {
-      this.state.form = this.state.review === null ? null : this.formOf(this.state.review);
+      const form = this.state.review === null ? null : this.formOf(this.state.review);
+      this.formEdited = false;
+      this.state.form =
+        form === null || was.form === null ? form : { ...form, keep: was.form.keep };
     }
-    // A draft that waits in the tab session is kept up to date while the member edits it.
+    // A draft that waits in the tab session is kept up to date while the member edits it, with
+    // the step it is on, so a reload opens the same one.
     const { review, form, phase } = this.state;
-    if (phase.kind === 'review' && review !== null) {
-      if (review !== was.review || form !== was.form || was.phase.kind !== 'review') {
-        saveReviewDraft(this.env.ctx.groupId, review, form);
+    if ((phase.kind === 'review' || phase.kind === 'form') && review !== null) {
+      if (review !== was.review || form !== was.form || was.phase.kind !== phase.kind) {
+        saveReviewDraft(this.env.ctx.groupId, review, form, phase.kind === 'form');
       }
     }
     this.snapshot = this.snapshotOf();
@@ -679,6 +695,11 @@ export class ScanSession {
 
   backToReview = this.toReview;
 
+  /** "Use these items": the expense form opens on the reading. */
+  toForm = () => {
+    if (this.state.form !== null) this.set({ phase: { kind: 'form' } });
+  };
+
   cancel = () => {
     this.stopRun();
     this.both = false;
@@ -718,6 +739,12 @@ export class ScanSession {
       phase: { kind: 'capture' },
     });
   };
+
+  /**
+   * The form saved the expense and stored its photos: the scan ends. The kept draft and the
+   * pictures go, and the next scan starts at the capture.
+   */
+  finish = () => this.startOver();
 
   /** The compare button of the review. */
   startCompare = () => {
@@ -782,7 +809,9 @@ export class ScanSession {
   /** The one way the form changes between readings (a total fix sets the printed total aside). */
   editForm = (update: (form: ScanHandOff) => ScanHandOff) => {
     const { form } = this.state;
-    if (form !== null) this.set({ form: update(form) });
+    if (form === null) return;
+    this.formEdited = true;
+    this.set({ form: update(form) });
   };
 
   editDraft = (update: (draft: ExpenseDraft) => ExpenseDraft) =>

@@ -27,9 +27,11 @@ export function saveReviewDraft(
   groupId: string,
   state: ReviewState,
   form: ScanHandOff | null = null,
+  onForm = false,
 ): void {
+  const draft = { v: SCAN_DRAFT_VERSION, state, form, step: onForm ? 'form' : 'review' };
   try {
-    storage()?.setItem(keyOf(groupId), JSON.stringify({ v: SCAN_DRAFT_VERSION, state, form }));
+    storage()?.setItem(keyOf(groupId), JSON.stringify(draft));
   } catch {
     // The review still works in memory.
   }
