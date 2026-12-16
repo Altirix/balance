@@ -358,13 +358,15 @@ export async function chooseItemsFor(page: Page, name: string): Promise<void> {
  */
 export async function addReceiptExtra(
   page: Page,
-  label: 'Tax' | 'Tip' | 'Service charge' | 'Discount',
+  label: 'Tax' | 'Tip' | 'Fee or charge' | 'Discount',
   amount: string,
   keepOpen = false,
 ): Promise<void> {
   await page.getByRole('button', { name: 'Add tax, tip or charge' }).click();
   await page.getByRole('button', { name: label, exact: true }).click();
-  await page.getByLabel(`${label} amount`).fill(amount);
+  // A new fee has no name yet: its amount is labelled as a service charge.
+  const amountOf = label === 'Fee or charge' ? 'Service charge' : label;
+  await page.getByLabel(`${amountOf} amount`).fill(amount);
   if (!keepOpen) await closeCharge(page);
 }
 

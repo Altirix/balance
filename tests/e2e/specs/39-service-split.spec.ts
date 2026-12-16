@@ -39,7 +39,7 @@ async function addTakeaway(
     await chooseItemsFor(page, line.member);
     await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(line.name)}, `) }).click();
   }
-  await addReceiptExtra(page, 'Service charge', '4.00', true);
+  await addReceiptExtra(page, 'Fee or charge', '4.00', true);
   const choice = page.getByRole('group', { name: 'Split it' });
   await expect(choice.getByRole('button', { name: 'By item value' })).toHaveAttribute(
     'aria-pressed',

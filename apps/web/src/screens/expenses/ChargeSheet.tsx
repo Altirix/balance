@@ -66,7 +66,7 @@ function minor(text: string, currency: string): number | null {
 }
 
 /** The value of the items: what a percent of the service charge is taken of. */
-function itemsValue(items: ItemsDraft, currency: string): number {
+export function itemsValue(items: ItemsDraft, currency: string): number {
   return items.lines.reduce((sum, l) => sum + Math.max(0, minor(l.price, currency) ?? 0), 0);
 }
 
@@ -80,7 +80,7 @@ export function ChargeSheet(props: ChargeSheetProps) {
       ? c().extras.tax
       : 'field' in charge
         ? c().extras[charge.field]
-        : fee?.name.trim() || c().extras.service;
+        : fee?.name.trim() || c().unnamedFee;
   return (
     <BottomSheet
       look="cat"
@@ -109,10 +109,23 @@ function ChargeHero(props: {
   amount: string;
   currency: string;
   onAmount: (text: string) => void;
+  /** A fee's own name, typed in place of the label (boards ScanItemsChargeFee, ChargeNew). */
+  name?: { text: string; onChange: (text: string) => void };
 }) {
   return (
     <div className="item-sheet__hero">
-      <p className="charge-sheet__name">{props.label}</p>
+      {props.name === undefined ? (
+        <p className="charge-sheet__name">{props.label}</p>
+      ) : (
+        <input
+          className="item-sheet__name"
+          aria-label={c().feeName}
+          placeholder={c().feeNameHint}
+          autoComplete="off"
+          value={props.name.text}
+          onChange={(e) => props.name?.onChange(e.target.value)}
+        />
+      )}
       <label className="amount-hero__amount charge-sheet__amount">
         <span className="amount-hero__sign" aria-hidden="true">
           {currencySymbol(props.currency)}
@@ -310,7 +323,16 @@ function FeeCharge(props: ChargeSheetProps & { fee: FeeDraft; label: string }) {
   };
   return (
     <>
-      <ChargeHero label={props.label} amount={fee.amount} currency={currency} onAmount={onAmount} />
+      <ChargeHero
+        label={props.label}
+        amount={fee.amount}
+        currency={currency}
+        onAmount={onAmount}
+        name={{
+          text: fee.name,
+          onChange: (name) => props.onChange(setFee(items, fee.id, { name })),
+        }}
+      />
       <Card id={`${uid}-details`} title={t.sheets.item.details}>
         <Rows>
           <TextRow

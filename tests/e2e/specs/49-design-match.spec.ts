@@ -307,7 +307,8 @@ const REACH: Record<string, Reach> = {
     await threeItems(page, false);
     await addReceiptExtra(page, 'Discount', '2.00');
     await addReceiptExtra(page, 'Tip', '6.00');
-    await addReceiptExtra(page, 'Service charge', '3.78', true);
+    await addReceiptExtra(page, 'Fee or charge', '3.78', true);
+    await page.getByRole('textbox', { name: 'Charge name' }).fill('Service charge');
     await page
       .getByRole('group', { name: 'Split it' })
       .getByRole('button', { name: 'Equally' })

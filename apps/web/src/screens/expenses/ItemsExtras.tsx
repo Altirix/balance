@@ -15,7 +15,7 @@ import {
 import type { MemberOption } from '../../features/expenses/members';
 import type { FeeDraft, ItemsDraft } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
-import { ChargeSheet, type ChargeOf } from './ChargeSheet';
+import { ChargeSheet, itemsValue, type ChargeOf } from './ChargeSheet';
 import '../../styles/items-extras.css';
 
 /*
@@ -88,8 +88,8 @@ export function ExtraRows(props: ExtrasProps) {
       {fees.map((fee) => (
         <ClosedRow
           key={fee.id}
-          label={fee.name.trim() || c().extras.service}
-          sub={feeSub(props, fee)}
+          label={fee.name.trim() || c().unnamedFee}
+          sub={feeSub(props, fee, feeAmount.get(fee.id) ?? 0)}
           amount={amountToInputText(feeAmount.get(fee.id) ?? 0, currency)}
           onOpen={() => props.onOpen(feeKey(fee.id))}
         />
@@ -138,14 +138,15 @@ function fieldSub(field: ExtraField): string {
   return field === 'discount' ? c().discountByValue : c().byValue;
 }
 
-function feeSub(props: ExtrasProps, fee: FeeDraft): string {
+function feeSub(props: ExtrasProps, fee: FeeDraft, amount: number): string {
   const { split } = fee;
   if (split.mode === 'equal') return c().serviceEqual;
   if (split.mode === 'member') {
     const name = props.members.find((m) => m.id === split.member_id)?.name ?? '?';
     return c().serviceTo(split.member_id === props.meId ? c().you : name);
   }
-  return c().byValue;
+  const rate = rateOf(itemsValue(props.items, props.currency), amount);
+  return rate === null ? c().byValue : c().withRate(rate, c().byValue);
 }
 
 /** A closed row: its name, how it is shared, and its amount. A tap opens it. */

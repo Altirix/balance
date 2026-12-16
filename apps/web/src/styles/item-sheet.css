@@ -194,6 +194,11 @@
   font-size: var(--text-lg);
 }
 
+/* A fee's name sits as tight over its amount as a fixed charge's name (board ScanItemsChargeService). */
+.charge-sheet .item-sheet__name {
+  padding: 0;
+}
+
 .charge-sheet__amount {
   display: inline-flex;
   align-items: baseline;

@@ -109,16 +109,20 @@ export const sheets = {
     extras: {
       tax: 'Tax',
       tip: 'Tip',
-      service: 'Service charge',
+      service: 'Fee or charge',
       discount: 'Discount',
     },
     extrasNotes: {
       tax: 'another rate, or tax already in the prices',
       tip: '',
-      service: 'fixed amount or %',
+      service: 'add another, with its own name',
       discount: 'taken off the whole receipt',
     },
     alreadyAdded: 'already added',
+    // A fee with no name yet, such as a service charge from before fees had names.
+    unnamedFee: 'Service charge',
+    feeName: 'Charge name',
+    feeNameHint: 'Name it, e.g. Bag fee',
     byValue: 'shared like the items, by item value',
     discountByValue: 'taken off like the items, by item value',
     included: 'included in the prices',
@@ -126,7 +130,7 @@ export const sheets = {
     onItems: (rate: string | null, names: string) =>
       rate === null ? `on ${names}` : `${rate}% on ${names}`,
     onNoItems: 'tick the items it applies to',
-    serviceEqual: 'split equally',
+    serviceEqual: 'whole expense · split equally',
     serviceTo: (name: string) => `all to ${name}`,
     amount: (label: string) => `${label} amount`,
     appliesTo: 'Applies to',
