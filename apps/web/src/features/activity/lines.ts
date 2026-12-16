@@ -250,6 +250,15 @@ export function fieldLabel(key: string): string {
   return FIELD_LABELS[key] ?? a.diff.labels.field(key);
 }
 
+/** A number field: money in the currency of the record (a base amount in the group's), or plain. */
+function numberValue(key: string, value: number, data: Data, ctx: LineContext): string {
+  const currency = typeof data.currency === 'string' ? data.currency : null;
+  if (currency === null) return `${value}`;
+  // A base amount is always in the group currency, never in the currency of the record.
+  if (key === 'base_amount') return formatAmount(value, baseCurrencyOf(ctx, currency));
+  return key.endsWith('amount') ? formatAmount(value, currency) : `${value}`;
+}
+
 /** Text of one plain field value, or null when it is a structure that a line cannot show. */
 export function showValue(
   key: string,
@@ -259,14 +268,7 @@ export function showValue(
 ): string | null {
   if (value === null || value === undefined || value === '') return a.facts.none;
   if (typeof value === 'boolean') return value ? t.activity.facts.open : a.facts.none;
-  if (typeof value === 'number') {
-    const currency = typeof data.currency === 'string' ? data.currency : null;
-    // A base amount is always in the group currency, never in the currency of the record.
-    if (key === 'base_amount' && currency !== null) {
-      return formatAmount(value, baseCurrencyOf(ctx, currency));
-    }
-    return key.endsWith('amount') && currency !== null ? formatAmount(value, currency) : `${value}`;
-  }
+  if (typeof value === 'number') return numberValue(key, value, data, ctx);
   if (typeof value !== 'string') return null;
   if (key.endsWith('member_id')) return who(ctx, value);
   if (key === 'category_id' || key === 'parent_id') return categoryName(ctx, value);
@@ -290,19 +292,18 @@ function flatDiff(before: Data, after: Data, ctx: LineContext): string[] {
   return lines;
 }
 
+type ExpenseData = ExpenseRecord['data'];
+
 function rateSourceName(source: string): string {
   const d = t.currency.diff;
-  return source === 'manual'
-    ? d.sourceManual
-    : source === 'provisional'
-      ? d.sourceProvisional
-      : d.sourceProvider;
+  if (source === 'manual') return d.sourceManual;
+  return source === 'provisional' ? d.sourceProvisional : d.sourceProvider;
 }
 
-function expenseDiff(b: ExpenseRecord['data'], e: ExpenseRecord['data'], ctx: LineContext) {
+/** Amount, base amount, rate and rate source. */
+function moneyLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] {
   const out: string[] = [];
   const l = a.diff.labels;
-  if (b.title !== e.title) out.push(change(l.title, b.title, e.title));
   const amountChanged = b.amount !== e.amount || b.currency !== e.currency;
   if (amountChanged) {
     out.push(
@@ -331,6 +332,57 @@ function expenseDiff(b: ExpenseRecord['data'], e: ExpenseRecord['data'], ctx: Li
       ),
     );
   }
+  return out;
+}
+
+/** The split method, or what changed in its inputs (tax data on its own lines). */
+function splitLines(b: ExpenseData, e: ExpenseData): string[] {
+  const l = a.diff.labels;
+  if (b.split.method !== e.split.method) {
+    return [
+      change(l.split, t.expenses.methods[b.split.method], t.expenses.methods[e.split.method]),
+    ];
+  }
+  const taxLines = taxDiffLines(b, e);
+  const inputsDiffer = !same(b.split.inputs, e.split.inputs);
+  const otherDiffers = !same(withoutTaxData(b), withoutTaxData(e));
+  const quiet =
+    same(b.shares, e.shares) && (otherDiffers || (inputsDiffer && taxLines.length === 0));
+  return quiet ? [a.diff.splitInputs, ...taxLines] : taxLines;
+}
+
+/** Each share that changed, was added, or was removed. */
+function shareLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] {
+  const ids = [...new Set([...b.shares, ...e.shares].map((s) => s.member_id))];
+  return ids.flatMap((id) => {
+    const was = b.shares.find((s) => s.member_id === id);
+    const now = e.shares.find((s) => s.member_id === id);
+    if (was?.amount === now?.amount) return [];
+    if (was !== undefined && now !== undefined) {
+      return [
+        change(
+          a.diff.shareLabel(who(ctx, id)),
+          formatAmount(was.amount, b.currency),
+          formatAmount(now.amount, e.currency),
+        ),
+      ];
+    }
+    if (now !== undefined) {
+      return [a.diff.shareAdded(who(ctx, id), formatAmount(now.amount, e.currency))];
+    }
+    return [a.diff.shareRemoved(who(ctx, id))];
+  });
+}
+
+function presetText(id: string | null): string {
+  return id === null ? a.facts.none : a.diff.presetSet;
+}
+
+function expenseDiff(b: ExpenseData, e: ExpenseData, ctx: LineContext) {
+  const out: string[] = [];
+  const l = a.diff.labels;
+  if (b.title !== e.title) out.push(change(l.title, b.title, e.title));
+  out.push(...moneyLines(b, e, ctx));
   if (b.expense_date !== e.expense_date) {
     out.push(change(l.date, date(ctx, b.expense_date), date(ctx, e.expense_date)));
   }
@@ -342,47 +394,10 @@ function expenseDiff(b: ExpenseRecord['data'], e: ExpenseRecord['data'], ctx: Li
   const wasPayers = payersText(ctx, b);
   const nowPayers = payersText(ctx, e);
   if (wasPayers !== nowPayers) out.push(change(l.paidBy, wasPayers, nowPayers));
-  if (b.split.method !== e.split.method) {
-    out.push(
-      change(l.split, t.expenses.methods[b.split.method], t.expenses.methods[e.split.method]),
-    );
-  } else {
-    const taxLines = taxDiffLines(b, e);
-    const inputsDiffer = !same(b.split.inputs, e.split.inputs);
-    const otherDiffers = !same(withoutTaxData(b), withoutTaxData(e));
-    if (same(b.shares, e.shares) && (otherDiffers || (inputsDiffer && taxLines.length === 0))) {
-      out.push(a.diff.splitInputs);
-    }
-    out.push(...taxLines);
-  }
-  const ids = [...new Set([...b.shares, ...e.shares].map((s) => s.member_id))];
-  for (const id of ids) {
-    const was = b.shares.find((s) => s.member_id === id);
-    const now = e.shares.find((s) => s.member_id === id);
-    if (was?.amount === now?.amount) continue;
-    if (was !== undefined && now !== undefined) {
-      out.push(
-        change(
-          a.diff.shareLabel(who(ctx, id)),
-          formatAmount(was.amount, b.currency),
-          formatAmount(now.amount, e.currency),
-        ),
-      );
-    } else if (now !== undefined) {
-      out.push(a.diff.shareAdded(who(ctx, id), formatAmount(now.amount, e.currency)));
-    } else {
-      out.push(a.diff.shareRemoved(who(ctx, id)));
-    }
-  }
+  out.push(...splitLines(b, e), ...shareLines(b, e, ctx));
   if (!same(b.items, e.items)) out.push(a.diff.items);
   if (b.preset_id !== e.preset_id) {
-    out.push(
-      change(
-        l.preset,
-        b.preset_id === null ? a.facts.none : a.diff.presetSet,
-        e.preset_id === null ? a.facts.none : a.diff.presetSet,
-      ),
-    );
+    out.push(change(l.preset, presetText(b.preset_id), presetText(e.preset_id)));
   }
   if (b.note !== e.note) out.push(change(l.note, b.note ?? a.facts.none, e.note ?? a.facts.none));
   return out;

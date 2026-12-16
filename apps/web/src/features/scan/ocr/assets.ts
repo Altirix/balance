@@ -121,6 +121,51 @@ export interface DownloadOptions {
   onProgress?: (share: number) => void;
 }
 
+/** The cache of a set, or undefined when this browser has none or refuses to open it. */
+async function openCache(name: string, deps: ReaderDeps): Promise<Cache | undefined> {
+  const storage = cachesOf(deps);
+  try {
+    return storage === undefined ? undefined : await storage.open(name);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Fetches one file and reads its body, counting bytes as they come. Throws `ReaderDownloadError`. */
+async function fetchFile(
+  url: string,
+  options: DownloadOptions,
+  doFetch: NonNullable<ReaderDeps['fetch']>,
+  onBytes: (n: number) => void,
+): Promise<{ blob: Blob; type: string }> {
+  let response: Response;
+  try {
+    response = await doFetch(url, options.signal ? { signal: options.signal } : {});
+  } catch (error) {
+    if (options.signal?.aborted) throw new ReaderDownloadError('aborted', { cause: error });
+    throw new ReaderDownloadError('network', { cause: error });
+  }
+  if (!response.ok) throw new ReaderDownloadError('status');
+  try {
+    const blob = await readBody(response, options.signal, onBytes);
+    return { blob, type: response.headers.get('Content-Type') ?? '' };
+  } catch (error) {
+    if (error instanceof ReaderDownloadError) throw error;
+    throw new ReaderDownloadError(options.signal?.aborted ? 'aborted' : 'network', {
+      cause: error,
+    });
+  }
+}
+
+/** Keeps a checked file. No room or no permission: the browser's HTTP cache still has it. */
+async function keepInCache(cache: Cache, url: string, blob: Blob, type: string): Promise<void> {
+  try {
+    await cache.put(url, new Response(blob, { status: 200, headers: { 'Content-Type': type } }));
+  } catch {
+    // The files still work from the HTTP cache of the browser.
+  }
+}
+
 /**
  * Gets the files of a set that are not in its cache yet, and calls `onProgress` with a share
  * from 0 to 1. A file that is cached counts as done. Throws `ReaderDownloadError`. The files are
@@ -133,60 +178,25 @@ export async function downloadFileSet(
 ): Promise<void> {
   const doFetch = deps.fetch ?? fetch;
   const total = fileSetBytes(set);
-  const storage = cachesOf(deps);
-  let cache: Cache | undefined;
-  try {
-    cache = storage === undefined ? undefined : await storage.open(set.cacheName);
-  } catch {
-    cache = undefined;
-  }
+  const cache = await openCache(set.cacheName, deps);
   let done = 0;
   const report = () => options.onProgress?.(Math.min(1, done / total));
   report();
   for (const { url, pin: expected } of set.files) {
-    const size = expected.bytes;
     if (cache !== undefined && (await cache.match(url)) !== undefined) {
-      done += size;
+      done += expected.bytes;
       report();
       continue;
     }
-    let response: Response;
-    try {
-      response = await doFetch(url, options.signal ? { signal: options.signal } : {});
-    } catch (error) {
-      if (options.signal?.aborted) throw new ReaderDownloadError('aborted', { cause: error });
-      throw new ReaderDownloadError('network', { cause: error });
-    }
-    if (!response.ok) throw new ReaderDownloadError('status');
-    let blob: Blob;
-    try {
-      blob = await readBody(response, options.signal, (n) => {
-        done += n;
-        report();
-      });
-    } catch (error) {
-      if (error instanceof ReaderDownloadError) throw error;
-      throw new ReaderDownloadError(options.signal?.aborted ? 'aborted' : 'network', {
-        cause: error,
-      });
-    }
+    const { blob, type } = await fetchFile(url, options, doFetch, (n) => {
+      done += n;
+      report();
+    });
     // A file with another hash is never kept: it would stay in the cache for the life of the version.
     if ((await sha256Hex(blob)) !== expected.sha256) {
       throw new ReaderDownloadError('integrity');
     }
-    if (cache !== undefined) {
-      try {
-        await cache.put(
-          url,
-          new Response(blob, {
-            status: 200,
-            headers: { 'Content-Type': response.headers.get('Content-Type') ?? '' },
-          }),
-        );
-      } catch {
-        // No room or no permission: the files still work from the HTTP cache of the browser.
-      }
-    }
+    if (cache !== undefined) await keepInCache(cache, url, blob, type);
   }
   await pruneReaderCaches(set.cacheName, deps);
 }

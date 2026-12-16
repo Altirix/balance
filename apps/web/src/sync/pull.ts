@@ -51,6 +51,77 @@ interface StoreResult {
   cursor: number;
 }
 
+/** The events of a page that follow `after` without a gap. Throws on another group's event. */
+function gaplessPrefix(
+  groupId: string,
+  after: number,
+  events: readonly StoredEvent[],
+): { prefix: StoredEvent[]; gap: boolean } {
+  const prefix: StoredEvent[] = [];
+  for (const e of events) {
+    if (e.group_id !== groupId) throw new LogMismatchError();
+    if (e.seq !== after + 1 + prefix.length) return { prefix, gap: true };
+    prefix.push(e);
+  }
+  return { prefix, gap: false };
+}
+
+/** Anything already stored in the prefix's seq range, or under its ids, must be these very events. */
+async function checkLocalLog(
+  db: BalanceDb,
+  groupId: string,
+  after: number,
+  prefix: readonly StoredEvent[],
+  ids: ReadonlySet<StoredEvent['id']>,
+): Promise<void> {
+  const local = await db.events
+    .where('[group_id+seq]')
+    .between([groupId, after + 1], [groupId, after + prefix.length], true, true)
+    .toArray();
+  if (local.some((e) => !ids.has(e.id))) throw new LogMismatchError();
+  for (const known of await db.events.bulkGet([...ids])) {
+    if (known !== undefined && prefix.find((e) => e.id === known.id)?.seq !== known.seq) {
+      throw new LogMismatchError();
+    }
+  }
+}
+
+/** Removes pulled events from the outbox; an outbox row with the same id but other content is rejected. */
+async function settleOutbox(
+  db: BalanceDb,
+  prefix: readonly StoredEvent[],
+  ids: ReadonlySet<StoredEvent['id']>,
+): Promise<void> {
+  for (const row of await db.outbox.bulkGet([...ids])) {
+    if (row === undefined) continue;
+    const pulled = prefix.find((e) => e.id === row.id);
+    if (pulled !== undefined && sameClientEvent(pulled, row.event)) {
+      await db.outbox.delete(row.id);
+    } else {
+      // Same ID, other content (I03): keep the local event visible as rejected.
+      await db.outbox.update(row.id, { state: 'rejected', error: null, error_code: 'ID_REUSE' });
+    }
+  }
+}
+
+/** Adds a conflict notice row for each new conflict event (D07). */
+async function addConflicts(
+  db: BalanceDb,
+  groupId: string,
+  prefix: readonly StoredEvent[],
+): Promise<void> {
+  for (const e of prefix) {
+    if (!e.conflict || MERGING_EVENT_TYPES.has(e.type)) continue;
+    if ((await db.conflicts.get(e.id)) !== undefined) continue;
+    await db.conflicts.add({
+      event_id: e.id,
+      group_id: groupId,
+      seen: 0,
+      data: { entity_type: e.entity_type, entity_id: e.entity_id, seq: e.seq },
+    });
+  }
+}
+
 /**
  * Stores one pulled page and the new cursor in ONE transaction. Only the gapless prefix that
  * starts at `after + 1` is stored. Events that the push already confirmed leave the outbox here,
@@ -69,57 +140,14 @@ export async function storePulledPage(
     if (group.cursor_seq !== after) {
       return { stale: true, stored: 0, gap: false, cursor: group.cursor_seq };
     }
-    const prefix: StoredEvent[] = [];
-    let expected = after + 1;
-    let gap = false;
-    for (const e of events) {
-      if (e.group_id !== groupId) throw new LogMismatchError();
-      if (e.seq !== expected) {
-        gap = true;
-        break;
-      }
-      prefix.push(e);
-      expected += 1;
-    }
+    const { prefix, gap } = gaplessPrefix(groupId, after, events);
     if (prefix.length === 0) return { stale: false, stored: 0, gap, cursor: after };
-    const last = expected - 1;
-
-    // Anything already stored in this seq range must be these very events.
+    const last = after + prefix.length;
     const ids = new Set(prefix.map((e) => e.id));
-    const local = await db.events
-      .where('[group_id+seq]')
-      .between([groupId, after + 1], [groupId, last], true, true)
-      .toArray();
-    if (local.some((e) => !ids.has(e.id))) throw new LogMismatchError();
-    for (const known of await db.events.bulkGet([...ids])) {
-      if (known !== undefined && prefix.find((e) => e.id === known.id)?.seq !== known.seq) {
-        throw new LogMismatchError();
-      }
-    }
+    await checkLocalLog(db, groupId, after, prefix, ids);
     await db.events.bulkPut(prefix);
-
-    const outboxRows = await db.outbox.bulkGet([...ids]);
-    for (const row of outboxRows) {
-      if (row === undefined) continue;
-      const pulled = prefix.find((e) => e.id === row.id);
-      if (pulled !== undefined && sameClientEvent(pulled, row.event)) {
-        await db.outbox.delete(row.id);
-      } else {
-        // Same ID, other content (I03): keep the local event visible as rejected.
-        await db.outbox.update(row.id, { state: 'rejected', error: null, error_code: 'ID_REUSE' });
-      }
-    }
-
-    for (const e of prefix) {
-      if (!e.conflict || MERGING_EVENT_TYPES.has(e.type)) continue;
-      if ((await db.conflicts.get(e.id)) !== undefined) continue;
-      await db.conflicts.add({
-        event_id: e.id,
-        group_id: groupId,
-        seen: 0,
-        data: { entity_type: e.entity_type, entity_id: e.entity_id, seq: e.seq },
-      });
-    }
+    await settleOutbox(db, prefix, ids);
+    await addConflicts(db, groupId, prefix);
     await db.groups.update(groupId, { cursor_seq: last });
     return { stale: false, stored: prefix.length, gap, cursor: last };
   });

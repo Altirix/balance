@@ -143,6 +143,35 @@ interface Described {
   entityType: EntityType | null;
 }
 
+/**
+ * A member's own change or someone else's. When only the payment details changed, the sentence
+ * says so and whose they are (security relevant).
+ */
+function memberUpdatedSentence(
+  e: Extract<Known, { type: 'member.updated' }>,
+  lines: readonly string[],
+  who: string,
+  labelOf: () => string,
+): string {
+  const s = a.sentences;
+  const own = e.author_member_id !== null && String(e.author_member_id) === String(e.entity_id);
+  if (lines.length === 1 && lines[0] === a.diff.handles) {
+    return own ? s.paymentDetailsOwn(who) : s.paymentDetailsOther(who, labelOf());
+  }
+  return own ? s.memberUpdatedOwn(who) : s.memberUpdated(who, labelOf());
+}
+
+/** A posted bill, a refund, or an added expense. */
+function expenseCreatedSentence(
+  e: Extract<Known, { type: 'expense.created' }>,
+  who: string,
+): string {
+  const title = e.payload.title;
+  if (e.author_kind === 'system') return a.sentences.expensePosted(who, title);
+  if (e.payload.refund_of !== undefined) return t.refunds.activity(who, title);
+  return a.sentences.expenseAdded(who, title);
+}
+
 function describe(
   e: Known,
   located: Located | undefined,
@@ -174,12 +203,7 @@ function describe(
       return out(s.memberAdded(e.payload.name), created());
     case 'member.updated': {
       const lines = diff();
-      const own = e.author_member_id !== null && String(e.author_member_id) === String(e.entity_id);
-      // Only the payment details changed: say so, and say whose they are (security relevant).
-      if (lines.length === 1 && lines[0] === a.diff.handles) {
-        return out(own ? s.paymentDetailsOwn(who) : s.paymentDetailsOther(who, labelOf()), lines);
-      }
-      return out(own ? s.memberUpdatedOwn(who) : s.memberUpdated(who, labelOf()), lines);
+      return out(memberUpdatedSentence(e, lines, who, labelOf), lines);
     }
     case 'member.period_changed':
       return out(s.memberPeriod(who, labelOf()), diff());
@@ -187,16 +211,8 @@ function describe(
       return out(s.memberArchived(who, labelOf()), diff());
     case 'member.restored':
       return out(s.memberRestored(who, labelOf()), diff());
-    case 'expense.created': {
-      const title = e.payload.title;
-      const sentence =
-        e.author_kind === 'system'
-          ? s.expensePosted(who, title)
-          : e.payload.refund_of !== undefined
-            ? t.refunds.activity(who, title)
-            : s.expenseAdded(who, title);
-      return out(sentence, created());
-    }
+    case 'expense.created':
+      return out(expenseCreatedSentence(e, who), created());
     case 'expense.updated':
       return out(s.expenseEdited(who, labelOf()), diff());
     case 'expense.rate_confirmed':
@@ -497,6 +513,42 @@ function weightOn(record: ExpenseRecord | undefined, itemId: string, memberId: s
   return line?.assignees.find((x) => x.member_id === memberId)?.weight ?? 0;
 }
 
+type Touch = { member: string; item: string; from: number; to: number };
+
+/**
+ * For each pair of line and member that the session touched: the weight before the first touch
+ * and after the last. Each event is compared with its own earlier version.
+ */
+function touchedWeights(group: readonly Item[], index: Map<string, Located>): Map<string, Touch> {
+  const touched = new Map<string, Touch>();
+  for (const { event } of group) {
+    const located = index.get(event.id);
+    const before = located?.before?.record as ExpenseRecord | undefined;
+    const after = located?.after.record as ExpenseRecord | undefined;
+    if (after === undefined) continue;
+    for (const change of diffItemAssignments(before?.data, after.data)) {
+      for (const item of [...change.added, ...change.removed, ...change.reweighted]) {
+        const key = `${change.member_id}/${item}`;
+        const to = weightOn(after, item, change.member_id);
+        const known = touched.get(key);
+        if (known !== undefined) known.to = to;
+        else {
+          const from = weightOn(before, item, change.member_id);
+          touched.set(key, { member: change.member_id, item, from, to });
+        }
+      }
+    }
+  }
+  return touched;
+}
+
+/** A line the member got, lost, or kept with another weight; null for no change. */
+function weightChange(from: number, to: number): 'added' | 'removed' | 'reweighted' | null {
+  if (from === 0 && to > 0) return 'added';
+  if (from > 0 && to === 0) return 'removed';
+  return from > 0 && to > 0 && from !== to ? 'reweighted' : null;
+}
+
 /**
  * What one session changed, for each member: the lines got, lost, and given another weight, in
  * receipt order. Each event of the session is compared with its own earlier version, so taps of
@@ -509,34 +561,10 @@ function sessionChanges(
   index: Map<string, Located>,
   order: ReadonlyMap<string, number>,
 ): MemberAssignmentChange[] {
-  const touched = new Map<string, { member: string; item: string; from: number; to: number }>();
-  for (const { event } of group) {
-    const located = index.get(event.id);
-    const before = located?.before?.record as ExpenseRecord | undefined;
-    const after = located?.after.record as ExpenseRecord | undefined;
-    if (after === undefined) continue;
-    for (const change of diffItemAssignments(before?.data, after.data)) {
-      for (const item of [...change.added, ...change.removed, ...change.reweighted]) {
-        const key = `${change.member_id}/${item}`;
-        const to = weightOn(after, item, change.member_id);
-        const known = touched.get(key);
-        if (known === undefined) {
-          touched.set(key, {
-            member: change.member_id,
-            item,
-            from: weightOn(before, item, change.member_id),
-            to,
-          });
-        } else {
-          known.to = to;
-        }
-      }
-    }
-  }
+  const touched = touchedWeights(group, index);
   const byMember = new Map<string, { added: string[]; removed: string[]; reweighted: string[] }>();
   for (const { member, item, from, to } of touched.values()) {
-    const kind = from === 0 && to > 0 ? 'added' : from > 0 && to === 0 ? 'removed' : null;
-    const key = kind ?? (from > 0 && to > 0 && from !== to ? 'reweighted' : null);
+    const key = weightChange(from, to);
     if (key === null) continue;
     const entry = byMember.get(member) ?? { added: [], removed: [], reweighted: [] };
     entry[key].push(item);
@@ -633,6 +661,88 @@ function continuesGroupCreate(first: LooseEvent, next: LooseEvent): boolean {
   );
 }
 
+type Batch = { items: Item[]; last: number };
+
+/** The events of each import batch, and the position of its last event. */
+function batchesOf(items: readonly Item[]): Map<string, Batch> {
+  const batches = new Map<string, Batch>();
+  items.forEach((item, position) => {
+    const batch = batchOf(item.event);
+    if (batch === null) return;
+    const entry = batches.get(batch) ?? { items: [], last: position };
+    entry.items.push(item);
+    entry.last = position;
+    batches.set(batch, entry);
+  });
+  return batches;
+}
+
+/** Taps of one author on one expense form one session, by the ID of each of its events. */
+function sessionsOf(items: readonly Item[]): Map<string, Item[]> {
+  const sessionOf = new Map<string, Item[]>();
+  const byEvent = new Map(items.map((item) => [item.event.id, item]));
+  for (const group of assignmentSessions(items.map((item) => item.event))) {
+    const tapped = group.every((e) => e.type === 'expense.items_assigned' && isKnown(e));
+    if (!tapped) continue;
+    const session = group.map((e) => byEvent.get(e.id) as Item);
+    for (const e of group) sessionOf.set(e.id, session);
+  }
+  return sessionOf;
+}
+
+/** What one entry needs besides its events. */
+interface GroupEnv {
+  index: Map<string, Located>;
+  ctx: LineContext;
+  times: TimeIndex;
+  zone: string;
+}
+
+const singleOf = (item: Item, env: GroupEnv) =>
+  single(item, env.index, env.ctx, env.times, env.zone);
+
+/**
+ * The entry of an import batch, at its last event. A batch shows as imported only once its
+ * `import.committed` is in the state. Until then (or after a cancel) its events stay out of the
+ * feed.
+ */
+function batchEntry(
+  batch: string,
+  group: Batch,
+  at: number,
+  ctx: LineContext,
+): ActivityEntry | null {
+  const committed = ctx.state.batches[batch]?.data != null;
+  if (!committed || group.last !== at) return null;
+  const first = group.items[0] as Item;
+  const author = authorOf(first.event, ctx.state);
+  return merged(
+    group.items,
+    author,
+    a.sentences.importCommitted(author, ctx.state.batches[batch]?.data?.source),
+    importLines(group.items),
+    batchUndo(ctx.state, batch),
+  );
+}
+
+/** A group created with its first members: one entry that names them. */
+function groupCreateEntry(run: readonly Item[], env: GroupEnv): ActivityEntry {
+  const item = run[0] as Item;
+  if (run.length === 1) return singleOf(item, env);
+  const names = run
+    .slice(1)
+    .map((r) => (r.event.payload as { name?: string }).name ?? '')
+    .filter((n) => n !== '');
+  const name = (item.event.payload as { name?: string }).name ?? '';
+  const author = authorOf(item.event, env.ctx.state);
+  return merged(
+    [...run],
+    author,
+    a.sentences.groupCreated(author, name),
+    names.length > 0 ? [a.facts.members(names.join(', '))] : [],
+  );
+}
+
 /**
  * Groups the events of one import batch and of one create-group action (oldest first). A batch
  * can span several pushes, so another device's event can sit between its events: the batch is one
@@ -645,25 +755,10 @@ function groupItems(
   times: TimeIndex,
   zone: string,
 ) {
+  const env: GroupEnv = { index, ctx, times, zone };
   const entries: ActivityEntry[] = [];
-  const batches = new Map<string, { items: Item[]; last: number }>();
-  items.forEach((item, position) => {
-    const batch = batchOf(item.event);
-    if (batch === null) return;
-    const entry = batches.get(batch) ?? { items: [], last: position };
-    entry.items.push(item);
-    entry.last = position;
-    batches.set(batch, entry);
-  });
-  // Taps of one author on one expense form one session, shown where its last tap is.
-  const sessionOf = new Map<string, Item[]>();
-  const byEvent = new Map(items.map((item) => [item.event.id, item]));
-  for (const group of assignmentSessions(items.map((item) => item.event))) {
-    const tapped = group.every((e) => e.type === 'expense.items_assigned' && isKnown(e));
-    if (!tapped) continue;
-    const session = group.map((e) => byEvent.get(e.id) as Item);
-    for (const e of group) sessionOf.set(e.id, session);
-  }
+  const batches = batchesOf(items);
+  const sessionOf = sessionsOf(items);
   let i = 0;
   while (i < items.length) {
     const item = items[i] as Item;
@@ -671,53 +766,20 @@ function groupItems(
     let end = i + 1;
     const batch = batchOf(e);
     const session = sessionOf.get(e.id);
+    let entry: ActivityEntry | null;
     if (session !== undefined) {
-      if (session[session.length - 1]?.event.id === e.id) {
-        const entry = sessionEntry(session, index, ctx);
-        entries.push(entry ?? single(item, index, ctx, times, zone));
-      }
+      // A session shows where its last tap is.
+      const last = session[session.length - 1]?.event.id === e.id;
+      entry = last ? (sessionEntry(session, index, ctx) ?? singleOf(item, env)) : null;
     } else if (batch !== null) {
-      const group = batches.get(batch) as { items: Item[]; last: number };
-      // A batch shows as imported only once its `import.committed` is in the state. Until then
-      // (or after a cancel) its events stay out of the feed.
-      const committed = ctx.state.batches[batch]?.data != null;
-      if (committed && group.last === i) {
-        const first = group.items[0] as Item;
-        const author = authorOf(first.event, ctx.state);
-        entries.push(
-          merged(
-            group.items,
-            author,
-            a.sentences.importCommitted(author, ctx.state.batches[batch]?.data?.source),
-            importLines(group.items),
-            batchUndo(ctx.state, batch),
-          ),
-        );
-      }
+      entry = batchEntry(batch, batches.get(batch) as Batch, i, ctx);
     } else if (e.type === 'group.created') {
       while (end < items.length && continuesGroupCreate(e, (items[end] as Item).event)) end += 1;
-      const run = items.slice(i, end);
-      if (run.length === 1) {
-        entries.push(single(item, index, ctx, times, zone));
-      } else {
-        const names = run
-          .slice(1)
-          .map((r) => (r.event.payload as { name?: string }).name ?? '')
-          .filter((n) => n !== '');
-        const name = (e.payload as { name?: string }).name ?? '';
-        const author = authorOf(e, ctx.state);
-        entries.push(
-          merged(
-            run,
-            author,
-            a.sentences.groupCreated(author, name),
-            names.length > 0 ? [a.facts.members(names.join(', '))] : [],
-          ),
-        );
-      }
+      entry = groupCreateEntry(items.slice(i, end), env);
     } else {
-      entries.push(single(item, index, ctx, times, zone));
+      entry = singleOf(item, env);
     }
+    if (entry !== null) entries.push(entry);
     i = end;
   }
   return entries;

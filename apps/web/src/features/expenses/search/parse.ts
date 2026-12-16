@@ -372,6 +372,98 @@ function joinDateRanges(input: RangeInput): SearchTerm[] {
   return out;
 }
 
+/** The words at one place in the query: this one, the two after it, and a join of `n` words. */
+interface At {
+  word: string;
+  next: string | undefined;
+  third: string | undefined;
+  joined: (n: number) => string;
+}
+
+/** A term read from one or more words, and how many words it used. */
+interface Read {
+  term: SearchTerm;
+  used: number;
+}
+
+/** "today", "last week", ... */
+function relativeTerm(at: At, today: string, words: SearchWords): Read | null {
+  const relative = relativeDate(at.word, at.next, today, words);
+  if (relative === null) return null;
+  return { term: { text: at.joined(relative.used), date: relative.date }, used: relative.used };
+}
+
+/** "over 50", "under 20", and "> 50" with a space read like ">50" and "<20". */
+function limitTerm(at: At, words: SearchWords): Read | null {
+  let op: string | null = null;
+  if (words.above.includes(at.word)) op = '>';
+  else if (words.below.includes(at.word)) op = '<';
+  else if (/^[<>]=?$/.test(at.word)) op = at.word;
+  if (op === null || at.next === undefined) return null;
+  const limit = oneWordRange(op + at.next);
+  return limit === null ? null : { term: { text: at.joined(2), range: limit }, used: 2 };
+}
+
+/** The date of a month and the words after it: "march 12 2026", "mar 2026", "march 12". */
+function monthDate(month: number, at: At): { date: DateTest | null; used: number } {
+  const day = at.next === undefined ? null : dayOf(at.next);
+  if (day !== null && at.third !== undefined) {
+    const year = yearOf(at.third);
+    if (year !== null) return { date: dayDate(day, month, year), used: 3 };
+  }
+  const yearNext = at.next === undefined ? null : yearOf(at.next);
+  if (yearNext !== null) return { date: monthRange(yearNext, month), used: 2 };
+  if (day !== null) return { date: dayDate(day, month, null), used: 2 };
+  return { date: null, used: 1 };
+}
+
+/** A month first: with a day and year after it, or just the month ("march"). */
+function monthFirstTerm(at: At, words: SearchWords): Read | null {
+  const month = monthOf(at.word, words);
+  if (month === null) return null;
+  const read = monthDate(month, at);
+  // A date that does not exist reads as the month alone.
+  if (read.date === null)
+    return { term: { text: at.joined(1), date: { month, day: null } }, used: 1 };
+  const { date, used } = read;
+  return { term: { text: at.joined(used), date }, used };
+}
+
+/** A day first: "12 march", "12 march 2026". */
+function dayFirstTerm(at: At, words: SearchWords): Read | null {
+  const day = dayOf(at.word);
+  const month = day !== null && at.next !== undefined ? monthOf(at.next, words) : null;
+  if (day === null || month === null) return null;
+  const year = at.third === undefined ? null : yearOf(at.third);
+  const withYear = year === null ? null : dayDate(day, month, year);
+  const date = withYear ?? dayDate(day, month, null);
+  if (date === null) return null;
+  const used = withYear === null ? 2 : 3;
+  return { term: { text: at.joined(used), date }, used };
+}
+
+/** The words at `i` as one term: a date, a limit, or one word. */
+function readTerm(tokens: readonly Token[], i: number, today: string, words: SearchWords): Read {
+  const word = (tokens[i] as Token).text;
+  const plain = (k: number) => (tokens[k]?.quoted === false ? tokens[k]?.text : undefined);
+  const at: At = {
+    word,
+    next: plain(i + 1),
+    third: plain(i + 2),
+    joined: (n) =>
+      tokens
+        .slice(i, i + n)
+        .map((t) => t.text)
+        .join(' '),
+  };
+  return (
+    relativeTerm(at, today, words) ??
+    limitTerm(at, words) ??
+    monthFirstTerm(at, words) ??
+    dayFirstTerm(at, words) ?? { term: singleTerm(word), used: 1 }
+  );
+}
+
 /**
  * Read what was typed into search terms. Every term must find the expense (AND). Words next to
  * each other are read together when they make one date or limit: "12 march 2026", "mar 2026",
@@ -397,78 +489,9 @@ export function parseQuery(
       i += 1;
       continue;
     }
-    const next = tokens[i + 1]?.quoted === false ? tokens[i + 1]?.text : undefined;
-    const third = tokens[i + 2]?.quoted === false ? tokens[i + 2]?.text : undefined;
-    const joined = (n: number) =>
-      tokens
-        .slice(i, i + n)
-        .map((t) => t.text)
-        .join(' ');
-
-    const relative = relativeDate(tok.text, next, today, words);
-    if (relative !== null) {
-      terms.push({ text: joined(relative.used), date: relative.date });
-      i += relative.used;
-      continue;
-    }
-
-    // "over 50", "under 20", and "> 50" with a space read like ">50" and "<20".
-    const op = words.above.includes(tok.text)
-      ? '>'
-      : words.below.includes(tok.text)
-        ? '<'
-        : /^[<>]=?$/.test(tok.text)
-          ? tok.text
-          : null;
-    const limit = op !== null && next !== undefined ? oneWordRange(op + next) : null;
-    if (limit !== null) {
-      terms.push({ text: joined(2), range: limit });
-      i += 2;
-      continue;
-    }
-
-    const month = monthOf(tok.text, words);
-    if (month !== null) {
-      const day = next === undefined ? null : dayOf(next);
-      const yearAfterDay = day !== null && third !== undefined ? yearOf(third) : null;
-      const yearNext = next === undefined ? null : yearOf(next);
-      let date: DateTest | null = null;
-      let used = 1;
-      if (day !== null && yearAfterDay !== null) {
-        date = dayDate(day, month, yearAfterDay);
-        used = 3;
-      } else if (yearNext !== null) {
-        date = monthRange(yearNext, month);
-        used = 2;
-      } else if (day !== null) {
-        date = dayDate(day, month, null);
-        used = 2;
-      }
-      if (date === null) {
-        date = { month, day: null };
-        used = 1;
-      }
-      terms.push({ text: joined(used), date });
-      i += used;
-      continue;
-    }
-
-    const day = dayOf(tok.text);
-    const monthNext = day !== null && next !== undefined ? monthOf(next, words) : null;
-    if (day !== null && monthNext !== null) {
-      const year = third === undefined ? null : yearOf(third);
-      const withYear = year === null ? null : dayDate(day, monthNext, year);
-      const date = withYear ?? dayDate(day, monthNext, null);
-      if (date !== null) {
-        const used = withYear === null ? 2 : 3;
-        terms.push({ text: joined(used), date });
-        i += used;
-        continue;
-      }
-    }
-
-    terms.push(singleTerm(tok.text));
-    i += 1;
+    const read = readTerm(tokens, i, today, words);
+    terms.push(read.term);
+    i += read.used;
   }
   return joinDateRanges({ terms, quoted, today, words });
 }

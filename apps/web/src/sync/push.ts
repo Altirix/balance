@@ -77,6 +77,69 @@ function httpCode(err: unknown): string | undefined {
   return err instanceof ApiError && err.kind === 'http' ? err.code : undefined;
 }
 
+/** The waiting rows that may go to the server. A row that is not a valid event is rejected here. */
+async function sendableRows(db: BalanceDb, groupId: string, summary: PushSummary) {
+  const rows = (await loadGroupOutbox(db, groupId)).filter(isWaiting);
+  const sendable = [];
+  for (const row of rows) {
+    const ok = ClientEvent.safeParse(row.event).success && row.event.group_id === groupId;
+    if (ok) sendable.push(row);
+    else {
+      await rejectLocally(db, row.id, CLIENT_INVALID_CODE);
+      summary.rejected += 1;
+    }
+  }
+  return sendable;
+}
+
+/**
+ * A request that failed. Quota and instance full throw. A request the server cannot take as sent
+ * is split until one event is the culprit, which is rejected here. Anything else throws.
+ * Returns the smaller batch size, or null to keep it.
+ */
+async function afterFailedPush(
+  db: BalanceDb,
+  err: unknown,
+  sentIds: readonly string[],
+  summary: PushSummary,
+): Promise<number | null> {
+  const status = httpStatus(err);
+  const code = httpCode(err);
+  if (status === 413 && code === INSTANCE_FULL_CODE) throw new PushInstanceFullError();
+  if (status === 413 && code === QUOTA_EXCEEDED_CODE) throw new PushQuotaError();
+  const split =
+    (status === 413 && code === BATCH_TOO_LARGE_CODE) ||
+    (status === 422 && code === DATA_REJECTED_CODE) ||
+    status === 400;
+  if (!split) throw err;
+  if (sentIds.length > 1) return Math.ceil(sentIds.length / 2);
+  const only = sentIds[0] as string;
+  if (status === 400) await rejectLocally(db, only, REQUEST_INVALID_CODE);
+  else if (status === 413) {
+    await rejectLocally(db, only, EVENT_TOO_LARGE_CODE, EVENT_TOO_LARGE_REASON);
+  } else await rejectLocally(db, only, DATA_REJECTED_REJECT_CODE, DATA_REJECTED_REASON);
+  summary.rejected += 1;
+  return null;
+}
+
+/** Applies a reply and counts it. A reply that moves nothing forward would loop: it throws. */
+async function applyReply(
+  db: BalanceDb,
+  groupId: string,
+  sentIds: string[],
+  outcome: PushOutcome,
+  summary: PushSummary,
+): Promise<void> {
+  const tally = await applyPushResults(db, groupId, sentIds, outcome.results);
+  summary.confirmed += tally.confirmed;
+  summary.rejected += tally.rejected;
+  if (tally.clockAhead > 0) summary.clockAhead = true;
+  if (tally.quota > 0) throw new PushQuotaError();
+  if (tally.unknown > 0 || tally.confirmed + tally.rejected + tally.gone === 0) {
+    throw new ApiError('response', outcome.kind === 'accepted' ? 200 : 422, 'invalid_response');
+  }
+}
+
 /**
  * Pushes the waiting outbox rows of a group in local order until none is left. Batches respect
  * the server limits; `batch_too_large`, `data_rejected`, or a 400 halves the batch until the
@@ -102,16 +165,7 @@ export async function pushOutbox(
 ): Promise<PushSummary> {
   let maxEvents = PUSH_BATCH_MAX_EVENTS;
   for (let round = 0; round < PUSH_MAX_ROUNDS; round++) {
-    const rows = (await loadGroupOutbox(db, groupId)).filter(isWaiting);
-    const sendable = [];
-    for (const row of rows) {
-      const ok = ClientEvent.safeParse(row.event).success && row.event.group_id === groupId;
-      if (ok) sendable.push(row);
-      else {
-        await rejectLocally(db, row.id, CLIENT_INVALID_CODE);
-        summary.rejected += 1;
-      }
-    }
+    const sendable = await sendableRows(db, groupId, summary);
     const batch = selectBatch(sendable, maxEvents, PUSH_BATCH_MAX_BYTES);
     if (batch.length === 0) return summary;
 
@@ -129,38 +183,10 @@ export async function pushOutbox(
       outcome = await push(groupId, token, events);
     } catch (err) {
       await revertSending(db, sentIds);
-      const status = httpStatus(err);
-      const code = httpCode(err);
-      if (status === 413 && code === INSTANCE_FULL_CODE) throw new PushInstanceFullError();
-      if (status === 413 && code === QUOTA_EXCEEDED_CODE) throw new PushQuotaError();
-      // A request the server cannot take as sent: split it until one event is the culprit.
-      const split =
-        (status === 413 && code === BATCH_TOO_LARGE_CODE) ||
-        (status === 422 && code === DATA_REJECTED_CODE) ||
-        status === 400;
-      if (!split) throw err;
-      if (sentIds.length > 1) {
-        maxEvents = Math.ceil(sentIds.length / 2);
-        continue;
-      }
-      const only = sentIds[0] as string;
-      if (status === 400) await rejectLocally(db, only, REQUEST_INVALID_CODE);
-      else if (status === 413) {
-        await rejectLocally(db, only, EVENT_TOO_LARGE_CODE, EVENT_TOO_LARGE_REASON);
-      } else await rejectLocally(db, only, DATA_REJECTED_REJECT_CODE, DATA_REJECTED_REASON);
-      summary.rejected += 1;
+      maxEvents = (await afterFailedPush(db, err, sentIds, summary)) ?? maxEvents;
       continue;
     }
-
-    const tally = await applyPushResults(db, groupId, sentIds, outcome.results);
-    summary.confirmed += tally.confirmed;
-    summary.rejected += tally.rejected;
-    if (tally.clockAhead > 0) summary.clockAhead = true;
-    if (tally.quota > 0) throw new PushQuotaError();
-    // A reply that moves nothing forward would loop: treat it as a bad reply and back off.
-    if (tally.unknown > 0 || tally.confirmed + tally.rejected + tally.gone === 0) {
-      throw new ApiError('response', outcome.kind === 'accepted' ? 200 : 422, 'invalid_response');
-    }
+    await applyReply(db, groupId, sentIds, outcome, summary);
   }
   throw new ApiError('response', 200, 'invalid_response');
 }

@@ -135,6 +135,72 @@ export interface PushTally {
   clockAhead: number;
 }
 
+/** The server stored the event: confirm the row, or drop it when a pull already stored it. */
+async function confirmRow(db: BalanceDb, id: string, r: PushResult & { seq: number }) {
+  if ((await db.events.get(id as EventRow['id'])) !== undefined) {
+    await db.outbox.delete(id);
+    return;
+  }
+  await db.outbox.update(id, {
+    state: 'confirmed',
+    seq: r.seq,
+    conflict: r.conflict,
+    entity_version: r.entity_version,
+    server_ts: r.server_ts,
+    error: null,
+    error_code: null,
+  });
+}
+
+/** The server refused the event. A refused rate confirmation is dropped (D13). */
+async function rejectRow(db: BalanceDb, groupId: string, row: OutboxRow, r: PushResult) {
+  const id = row.id;
+  if (!isRateConfirmation(row.event)) {
+    await db.outbox.update(id, {
+      state: 'rejected',
+      error: r.reason,
+      error_code: r.code ?? r.status,
+    });
+    return;
+  }
+  // A later change made this confirmation stale. The rate hook plans a new one on the
+  // state after the pull; the member never sees a notice for it (D13).
+  await db.outbox.delete(id);
+  if (isRateRefusal(r.code)) {
+    // The server table and this cache disagree. Plan again only on newer rates or later.
+    await db.meta.put({
+      key: rateRefusedKey(groupId),
+      value: { at: Date.now(), signature: await rateCacheSignature(db) },
+    });
+  }
+}
+
+/** Applies the server's verdict on one waiting row and counts it. */
+async function applyResult(
+  db: BalanceDb,
+  groupId: string,
+  row: OutboxRow,
+  r: PushResult | undefined,
+  tally: PushTally,
+): Promise<void> {
+  const status = r?.status;
+  if (r !== undefined && (status === 'inserted' || status === 'duplicate') && r.seq !== null) {
+    tally.confirmed += 1;
+    if (r.clock_ahead) tally.clockAhead += 1;
+    await confirmRow(db, row.id, r as PushResult & { seq: number });
+    return;
+  }
+  if (r !== undefined && (status === 'invalid' || status === 'id_reuse')) {
+    tally.rejected += 1;
+    await rejectRow(db, groupId, row, r);
+    return;
+  }
+  if (status === 'aborted') tally.aborted += 1;
+  else if (status === 'quota') tally.quota += 1;
+  else tally.unknown += 1;
+  await db.outbox.update(row.id, { state: 'pending' });
+}
+
 /**
  * Applies a push reply to the outbox in ONE transaction. Confirmed events become `confirmed`
  * with their seq and conflict flag (or leave the outbox if a pull already stored them); the
@@ -165,50 +231,7 @@ export async function applyPushResults(
         tally.gone += 1;
         continue;
       }
-      const r = byId.get(id);
-      const status = r?.status;
-      if (r !== undefined && (status === 'inserted' || status === 'duplicate') && r.seq !== null) {
-        tally.confirmed += 1;
-        if (r.clock_ahead) tally.clockAhead += 1;
-        if ((await db.events.get(id as EventRow['id'])) !== undefined) {
-          await db.outbox.delete(id);
-        } else {
-          await db.outbox.update(id, {
-            state: 'confirmed',
-            seq: r.seq,
-            conflict: r.conflict,
-            entity_version: r.entity_version,
-            server_ts: r.server_ts,
-            error: null,
-            error_code: null,
-          });
-        }
-      } else if (r !== undefined && (status === 'invalid' || status === 'id_reuse')) {
-        tally.rejected += 1;
-        if (isRateConfirmation(row.event)) {
-          // A later change made this confirmation stale. The rate hook plans a new one on the
-          // state after the pull; the member never sees a notice for it (D13).
-          await db.outbox.delete(id);
-          if (isRateRefusal(r.code)) {
-            // The server table and this cache disagree. Plan again only on newer rates or later.
-            await db.meta.put({
-              key: rateRefusedKey(groupId),
-              value: { at: Date.now(), signature: await rateCacheSignature(db) },
-            });
-          }
-          continue;
-        }
-        await db.outbox.update(id, {
-          state: 'rejected',
-          error: r.reason,
-          error_code: r.code ?? r.status,
-        });
-      } else {
-        if (status === 'aborted') tally.aborted += 1;
-        else if (status === 'quota') tally.quota += 1;
-        else tally.unknown += 1;
-        await db.outbox.update(id, { state: 'pending' });
-      }
+      await applyResult(db, groupId, row, byId.get(id), tally);
     }
   });
   return tally;

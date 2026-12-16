@@ -207,6 +207,93 @@ async function preparedStrips(
   return out;
 }
 
+type ReadyEvaluation = ReturnType<typeof evaluateReview> & {
+  input: NonNullable<ReturnType<typeof evaluateReview>['input']>;
+};
+
+/** The payer, or each payer with their amount. */
+function payersOf(evaluation: ReadyEvaluation, payerId: string) {
+  if (evaluation.payers === null) return MemberId.parse(payerId);
+  return (evaluation.payers.lines ?? []).map((p) => ({
+    member_id: MemberId.parse(p.member_id),
+    amount: p.amount,
+  }));
+}
+
+/** Core's `expense.created` payload of the receipt. Throws `ScanSaveError` on a receipt error. */
+function expensePayloadOf(
+  input: SaveReceiptInput,
+  evaluation: ReadyEvaluation,
+  foreign: boolean,
+): ExpenseCreatedPayload {
+  const { state } = input;
+  const rate = foreign ? input.rate : null;
+  try {
+    const draft = reviewDraft(evaluation.input, state);
+    return buildReceiptExpense(draft, {
+      title: state.title.trim(),
+      expenseDate: state.date,
+      categoryId: CategoryId.parse(state.categoryId),
+      payers: payersOf(evaluation, state.payerId),
+      baseCurrency: input.baseCurrency,
+      ...(rate === null
+        ? {}
+        : { rate: { rate: rate.rate, source: rate.source, rateDate: rate.rateDate } }),
+      labels: {
+        unnamedItem: t.scan.rowLabels.unnamedItem,
+        discount: t.scan.rowLabels.discount,
+        tax: t.scan.rowLabels.tax,
+        service: t.scan.rowLabels.service,
+        tip: t.scan.rowLabels.tip,
+      },
+      newItemId: newId,
+    });
+  } catch (error) {
+    if (error instanceof ReceiptError) throw new ScanSaveError('receipt', error.code);
+    throw error;
+  }
+}
+
+/**
+ * Stores the kept photos on the saved expense: the processed pictures first, with the IDs the
+ * expense names, in receipt order, then the originals. The expense is saved already, so a photo
+ * that cannot be stored is left out. Returns how many were added.
+ */
+async function addKeptPhotos(
+  owner: Parameters<typeof addPhoto>[0],
+  strips: readonly PreparedImage[],
+  stripIds: readonly string[],
+  originals: readonly Blob[],
+  db: BalanceDb,
+  deps: SavePictureDeps,
+): Promise<number> {
+  let added = 0;
+  const tryAdd = async (blob: Blob, options: Parameters<typeof addPhoto>[2]) => {
+    try {
+      await addPhoto(owner, blob, options);
+      added += 1;
+    } catch {
+      // A picture left out shows no peek on its lines; the member can add a photo later.
+    }
+  };
+  for (const [k, prepared] of strips.entries()) {
+    await tryAdd(prepared.blob, {
+      draft: false,
+      db,
+      id: stripIds[k] as string,
+      prepare: () => Promise.resolve(prepared),
+    });
+  }
+  for (const original of originals) {
+    await tryAdd(original, {
+      draft: false,
+      db,
+      ...(deps.prepare === undefined ? {} : { prepare: deps.prepare }),
+    });
+  }
+  return added;
+}
+
 /**
  * Saves the reviewed receipt (05 User flows g). Core builds the draft (`receiptDraftFromScan`)
  * and the `expense.created` payload (`buildReceiptExpense`). The event goes to the outbox through
@@ -233,47 +320,9 @@ export async function saveReceipt(
   const foreign = state.currency !== input.baseCurrency;
   if (foreign && input.rate === null) throw new ScanSaveError('rate', 'No rate for this receipt');
 
-  const payersLines = evaluation.payers?.lines;
-  const payers =
-    evaluation.payers === null
-      ? MemberId.parse(state.payerId)
-      : (payersLines ?? []).map((p) => ({
-          member_id: MemberId.parse(p.member_id),
-          amount: p.amount,
-        }));
   const expenseId = newId();
-  let payload: ExpenseCreatedPayload;
+  let payload = expensePayloadOf(input, evaluation as ReadyEvaluation, foreign);
   let stripIds: string[] = [];
-  try {
-    const draft = reviewDraft(evaluation.input, state);
-    payload = buildReceiptExpense(draft, {
-      title: state.title.trim(),
-      expenseDate: state.date,
-      categoryId: CategoryId.parse(state.categoryId),
-      payers,
-      baseCurrency: input.baseCurrency,
-      ...(foreign && input.rate !== null
-        ? {
-            rate: {
-              rate: input.rate.rate,
-              source: input.rate.source,
-              rateDate: input.rate.rateDate,
-            },
-          }
-        : {}),
-      labels: {
-        unnamedItem: t.scan.rowLabels.unnamedItem,
-        discount: t.scan.rowLabels.discount,
-        tax: t.scan.rowLabels.tax,
-        service: t.scan.rowLabels.service,
-        tip: t.scan.rowLabels.tip,
-      },
-      newItemId: newId,
-    });
-  } catch (error) {
-    if (error instanceof ReceiptError) throw new ScanSaveError('receipt', error.code);
-    throw error;
-  }
 
   // The pictures to keep: the processed strips (cut to the items and totals unless the member
   // keeps the whole receipt), and the originals when asked. Past the limit of one expense none is
@@ -305,34 +354,7 @@ export async function saveReceipt(
 
   if (!fits) return expenseId;
   const owner = { ...who, ownerType: 'expense' as const, ownerId: expenseId };
-  let added = 0;
-  // The processed pictures first, with the IDs the expense names, in receipt order.
-  for (const [k, prepared] of strips.entries()) {
-    try {
-      await addPhoto(owner, prepared.blob, {
-        draft: false,
-        db,
-        id: stripIds[k] as string,
-        prepare: () => Promise.resolve(prepared),
-      });
-      added += 1;
-    } catch {
-      // The expense is saved. A picture that cannot be stored is left out: its lines show no peek.
-    }
-  }
-  for (const original of originals) {
-    try {
-      await addPhoto(owner, original, {
-        draft: false,
-        db,
-        ...(deps.prepare === undefined ? {} : { prepare: deps.prepare }),
-      });
-      added += 1;
-    } catch {
-      // The expense is saved. A photo that cannot be prepared is left out; the member can add one
-      // on the expense later.
-    }
-  }
+  const added = await addKeptPhotos(owner, strips, stripIds, originals, db, deps);
   if (added > 0) kickUploads(input.groupId);
   return expenseId;
 }

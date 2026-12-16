@@ -31,6 +31,19 @@ const VP8X_FLAGS: ReadonlyArray<readonly [number, string]> = [
   [0x02, 'animation flag'],
 ];
 
+/** Chunks with the picture itself: a WebP holds exactly one. */
+function isPictureData(name: string): boolean {
+  return name === 'VP8 ' || name === 'VP8L';
+}
+
+/** What a WebP chunk at `at` adds to the report. */
+function webpChunkNotes(bytes: Uint8Array, at: number, name: string): string[] {
+  if (!WEBP_PICTURE_CHUNKS.has(name)) return [`chunk ${name.trim() || 'unnamed'}`];
+  if (name !== 'VP8X') return [];
+  const flags = bytes[at + 8] ?? 0;
+  return VP8X_FLAGS.filter(([bit]) => (flags & bit) !== 0).map(([, label]) => label);
+}
+
 function scanWebp(bytes: Uint8Array): MetadataReport {
   const found: string[] = [];
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -39,25 +52,20 @@ function scanWebp(bytes: Uint8Array): MetadataReport {
   const end = Math.min(riffEnd, bytes.length);
   let at = 12;
   let pictureChunks = 0;
+  let pastEnd = false;
   while (at + 8 <= end) {
     const name = ascii(bytes, at, 4);
     const size = view.getUint32(at + 4, true);
-    if (WEBP_PICTURE_CHUNKS.has(name)) {
-      if (name !== 'ALPH' && name !== 'VP8X') pictureChunks += 1;
-      if (name === 'VP8X') {
-        const flags = bytes[at + 8] ?? 0;
-        for (const [bit, label] of VP8X_FLAGS) if ((flags & bit) !== 0) found.push(label);
-      }
-    } else {
-      found.push(`chunk ${name.trim() || 'unnamed'}`);
-    }
+    found.push(...webpChunkNotes(bytes, at, name));
+    if (isPictureData(name)) pictureChunks += 1;
     if (at + 8 + size > end) {
       found.push('chunk past the end');
+      pastEnd = true;
       break;
     }
     at += 8 + size + (size % 2);
   }
-  if (at < end && !found.includes('chunk past the end')) found.push('cut off chunk');
+  if (at < end && !pastEnd) found.push('cut off chunk');
   if (riffEnd < bytes.length) found.push('data after the RIFF end');
   if (pictureChunks !== 1) found.push('not one picture chunk');
   return report('webp', found);
@@ -116,20 +124,62 @@ function afterScanData(bytes: Uint8Array, at: number): number {
   return i;
 }
 
+function appMarkerName(marker: number, bytes: Uint8Array, payload: number): string {
+  if (marker === 0xe1) {
+    const head = ascii(bytes, payload, 29);
+    if (head.startsWith('Exif')) return 'APP1 Exif';
+    if (head.startsWith('http://ns.adobe.com/xap')) return 'APP1 XMP';
+    return 'APP1';
+  }
+  if (marker === 0xe2 && ascii(bytes, payload, 11) === 'ICC_PROFILE') return 'APP2 ICC';
+  return `APP${marker - 0xe0}`;
+}
+
 function jpegMarkerName(marker: number, bytes: Uint8Array, payload: number): string {
   if (marker === 0xfe) return 'COM comment';
-  if (marker >= 0xe0 && marker <= 0xef) {
-    const n = marker - 0xe0;
-    if (marker === 0xe1) {
-      const head = ascii(bytes, payload, 29);
-      if (head.startsWith('Exif')) return 'APP1 Exif';
-      if (head.startsWith('http://ns.adobe.com/xap')) return 'APP1 XMP';
-      return 'APP1';
-    }
-    if (marker === 0xe2 && ascii(bytes, payload, 11) === 'ICC_PROFILE') return 'APP2 ICC';
-    return `APP${n}`;
-  }
+  if (marker >= 0xe0 && marker <= 0xef) return appMarkerName(marker, bytes, payload);
   return `marker ${marker.toString(16)}`;
+}
+
+/** One step of a walk over JPEG markers, from a 0xFF byte. */
+type JpegStep =
+  | { kind: 'fill' }
+  | { kind: 'end' }
+  | { kind: 'standalone' }
+  | { kind: 'segment'; marker: number; length: number; payload: number }
+  | { kind: 'bad'; reason: 'bad marker' | 'cut off segment' };
+
+function jpegStep(bytes: Uint8Array, at: number): JpegStep {
+  if (bytes[at] !== 0xff) return { kind: 'bad', reason: 'bad marker' };
+  const marker = bytes[at + 1] ?? 0;
+  if (marker === 0xff) return { kind: 'fill' };
+  if (marker === 0xd9) return { kind: 'end' };
+  if (isStandalone(marker)) return { kind: 'standalone' };
+  if (at + 4 > bytes.length) return { kind: 'bad', reason: 'cut off segment' };
+  const length = ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0);
+  if (length < 2 || at + 2 + length > bytes.length) {
+    return { kind: 'bad', reason: 'cut off segment' };
+  }
+  return { kind: 'segment', marker, length, payload: at + 4 };
+}
+
+/** Where the step at `at` ends. A scan segment takes its entropy-coded data with it. */
+function stepEnd(bytes: Uint8Array, at: number, step: JpegStep): number {
+  if (step.kind === 'fill') return at + 1;
+  if (step.kind !== 'segment') return at + 2;
+  const after = at + 2 + step.length;
+  // Skip the entropy-coded data of a scan up to the next real marker.
+  return step.marker === 0xda ? afterScanData(bytes, after) : after;
+}
+
+/** What a JPEG segment adds to the report: nothing for picture data and a plain JFIF header. */
+function jpegSegmentNote(bytes: Uint8Array, marker: number, payload: number): string | null {
+  if (marker === 0xe0) {
+    // JFIF header is allowed when it has no thumbnail. JFXX holds a thumbnail.
+    if (!isJfif(bytes, payload)) return 'APP0 not JFIF';
+    return isPlainJfif(bytes, payload) ? null : 'JFIF thumbnail';
+  }
+  return JPEG_PICTURE_MARKERS.has(marker) ? null : jpegMarkerName(marker, bytes, payload);
 }
 
 function scanJpeg(bytes: Uint8Array): MetadataReport {
@@ -137,44 +187,21 @@ function scanJpeg(bytes: Uint8Array): MetadataReport {
   let at = 2;
   let ended = false;
   while (at + 2 <= bytes.length) {
-    if (bytes[at] !== 0xff) {
-      found.push('bad marker');
+    const step = jpegStep(bytes, at);
+    if (step.kind === 'bad') {
+      found.push(step.reason);
       break;
     }
-    const marker = bytes[at + 1] ?? 0;
-    if (marker === 0xff) {
-      at += 1;
-      continue;
-    }
-    if (marker === 0xd9) {
+    if (step.kind === 'end') {
       ended = true;
       at += 2;
       break;
     }
-    if (isStandalone(marker)) {
-      at += 2;
-      continue;
+    if (step.kind === 'segment') {
+      const note = jpegSegmentNote(bytes, step.marker, step.payload);
+      if (note !== null) found.push(note);
     }
-    if (at + 4 > bytes.length) {
-      found.push('cut off segment');
-      break;
-    }
-    const length = ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0);
-    if (length < 2 || at + 2 + length > bytes.length) {
-      found.push('cut off segment');
-      break;
-    }
-    const payload = at + 4;
-    if (marker === 0xe0) {
-      // JFIF header is allowed when it has no thumbnail. JFXX holds a thumbnail.
-      if (!isJfif(bytes, payload)) found.push('APP0 not JFIF');
-      else if (!isPlainJfif(bytes, payload)) found.push('JFIF thumbnail');
-    } else if (!JPEG_PICTURE_MARKERS.has(marker)) {
-      found.push(jpegMarkerName(marker, bytes, payload));
-    }
-    at += 2 + length;
-    // Skip the entropy-coded data of a scan up to the next real marker.
-    if (marker === 0xda) at = afterScanData(bytes, at);
+    at = stepEnd(bytes, at, step);
   }
   if (!ended) found.push('no end marker');
   else if (at < bytes.length) found.push('data after the end marker');
@@ -234,36 +261,27 @@ function scrubWebp(bytes: Uint8Array): Uint8Array {
   return concat([head, body]);
 }
 
+/** Whether a scrubbed JPEG keeps the bytes of this step. */
+function keepsStep(bytes: Uint8Array, step: JpegStep): boolean {
+  if (step.kind === 'standalone') return true;
+  if (step.kind !== 'segment') return false;
+  const plainJfif = step.marker === 0xe0 && isPlainJfif(bytes, step.payload);
+  return plainJfif || JPEG_PICTURE_MARKERS.has(step.marker);
+}
+
 function scrubJpeg(bytes: Uint8Array): Uint8Array {
   const kept: Uint8Array[] = [bytes.slice(0, 2)];
   let at = 2;
   while (at + 2 <= bytes.length) {
-    if (bytes[at] !== 0xff) return bytes;
-    const marker = bytes[at + 1] ?? 0;
-    if (marker === 0xff) {
-      at += 1;
-      continue;
-    }
-    if (marker === 0xd9) {
+    const step = jpegStep(bytes, at);
+    if (step.kind === 'bad') return bytes;
+    if (step.kind === 'end') {
       kept.push(bytes.slice(at, at + 2));
       return concat(kept);
     }
-    if (isStandalone(marker)) {
-      kept.push(bytes.slice(at, at + 2));
-      at += 2;
-      continue;
-    }
-    const length = ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0);
-    if (length < 2 || at + 2 + length > bytes.length) return bytes;
-    const payload = at + 4;
-    const plainJfif = marker === 0xe0 && isPlainJfif(bytes, payload);
-    if (plainJfif || JPEG_PICTURE_MARKERS.has(marker)) kept.push(bytes.slice(at, at + 2 + length));
-    at += 2 + length;
-    if (marker === 0xda) {
-      const start = at;
-      at = afterScanData(bytes, at);
-      kept.push(bytes.slice(start, at));
-    }
+    const next = stepEnd(bytes, at, step);
+    if (keepsStep(bytes, step)) kept.push(bytes.slice(at, next));
+    at = next;
   }
   return bytes;
 }

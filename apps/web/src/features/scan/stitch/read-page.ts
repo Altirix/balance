@@ -157,6 +157,119 @@ function failureOfOcr(error: unknown): ScanFailure | 'aborted' {
   return { kind: 'unknown' };
 }
 
+type Engine = NonNullable<PageDeps['engine']>;
+
+const CANCELLED: PageOutcome = { kind: 'cancelled' };
+const bad = (failure: ScanFailure): PageOutcome => ({ kind: 'bad', failure });
+
+/** The grey picture to read, and how it was made. */
+interface Picture {
+  picture: GreyImage | null;
+  digital: boolean;
+  straightened: boolean;
+  outline: readonly OutlinePoint[] | null;
+  photoSize: { width: number; height: number };
+}
+
+/** The pixels of the photo: lossless from the file itself, else through the image pipeline. */
+async function decodePhoto(
+  input: ReadPhotoInput,
+  deps: PageDeps,
+  keep: (pixels: DecodedPixels) => void,
+): Promise<DecodedPixels | 'cancelled'> {
+  // A lossless picture (a screenshot, a strip of one, a PDF picture) is judged on its own
+  // pixels: the lossy copy of the image pipeline would blur the exact white the test needs.
+  const lossless = await losslessPixels(input.file, deps);
+  if (lossless !== null) keep(lossless);
+  if (input.signal.aborted) return 'cancelled';
+  if (lossless !== null) return lossless;
+  const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
+    maxSide: OCR_MAX_SIDE,
+  });
+  if (input.signal.aborted) return 'cancelled';
+  const decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
+  keep(decoded);
+  return decoded;
+}
+
+/** The grey picture of decoded pixels: digital, flat, or found and straightened paper. */
+function greyOf(
+  decoded: DecodedPixels,
+  input: ReadPhotoInput,
+  engine: Engine,
+  deps: PageDeps,
+): Omit<Picture, 'photoSize'> {
+  const { rgba, width, height } = decoded;
+  if (looksDigital(rgba, width, height)) {
+    // A screenshot or a PDF picture (13.6): no paper to find or straighten, one reading of
+    // the plain grey, small print made larger.
+    const picture = digitalGrey(rgba, width, height, deps.digitalWidth ?? DIGITAL_READ_WIDTH);
+    return { picture, digital: true, straightened: false, outline: null };
+  }
+  if (input.flat === true) {
+    // The light evened out and the contrast stretched, at the size it was rendered.
+    const flat = prepareReceiptImage(rgba, width, height, { straighten: false, paperWidth: null });
+    return { picture: flat.image, digital: false, straightened: false, outline: null };
+  }
+  const made = prepareReceiptReadings(rgba, width, height, [engine.reading]);
+  const outline =
+    input.onPrepared !== undefined && made.edges !== null ? paperOutline(made.edges) : null;
+  return {
+    picture: made.images[0] ?? null,
+    digital: false,
+    straightened: made.edges !== null,
+    outline,
+  };
+}
+
+/** Decode the photo and make the grey picture. Every way out lets the pixels go. */
+async function pictureOf(
+  input: ReadPhotoInput,
+  deps: PageDeps,
+  engine: Engine,
+  yieldToUi: () => Promise<void>,
+): Promise<Picture | PageOutcome> {
+  let decoded: DecodedPixels | null = null;
+  try {
+    const got = await decodePhoto(input, deps, (pixels) => {
+      decoded = pixels;
+    });
+    if (got === 'cancelled' || input.signal.aborted) return CANCELLED;
+    const photoSize = { width: got.width, height: got.height };
+    await yieldToUi();
+    const grey = greyOf(got, input, engine, deps);
+    // The big pixel buffer is not needed once the grey picture exists.
+    got.release();
+    decoded = null;
+    await yieldToUi();
+    return { ...grey, photoSize };
+  } catch (error) {
+    if (input.signal.aborted) return CANCELLED;
+    return bad(error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' });
+  } finally {
+    (decoded as DecodedPixels | null)?.release();
+  }
+}
+
+/** Read the encoded picture. */
+async function recognize(
+  input: ReadPhotoInput,
+  engine: Engine,
+  image: Blob,
+): Promise<OcrPage | PageOutcome> {
+  try {
+    return await engine.recognize(image, {
+      signal: input.signal,
+      onLoading: () => input.onStage('loading', null),
+      onReading: (share) => input.onStage('reading', share),
+    });
+  } catch (error) {
+    if (input.signal.aborted) return CANCELLED;
+    const failure = failureOfOcr(error);
+    return failure === 'aborted' ? CANCELLED : bad(failure);
+  }
+}
+
 /**
  * Reads one photo to a page of lines. Never throws: a photo that cannot be read gives a `bad`
  * read that says why, so the next photo still gets its turn.
@@ -164,108 +277,37 @@ function failureOfOcr(error: unknown): ScanFailure | 'aborted' {
 export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Promise<PageOutcome> {
   const yieldToUi = deps.yieldToUi ?? yieldDefault;
   const { signal } = input;
-  const bad = (failure: ScanFailure): PageOutcome => ({ kind: 'bad', failure });
   try {
     const engine = deps.engine ?? (await (deps.reader ?? deviceReader).engine());
     if (engine === null) return bad({ kind: 'reader_unavailable' });
     input.onStage('preparing', null);
     await yieldToUi();
-    let picture: GreyImage | null;
-    let decoded: DecodedPixels | null = null;
-    let outline: readonly OutlinePoint[] | null = null;
-    let straightened = false;
-    let digital = false;
-    let photoSize = { width: 0, height: 0 };
-    try {
-      // A lossless picture (a screenshot, a strip of one, a PDF picture) is judged on its own
-      // pixels: the lossy copy of the image pipeline would blur the exact white the test needs.
-      decoded = await losslessPixels(input.file, deps);
-      if (signal.aborted) return { kind: 'cancelled' };
-      if (decoded === null) {
-        const prepared = await (deps.prepare ?? ((f, o) => prepareImage(f, o)))(input.file, {
-          maxSide: OCR_MAX_SIDE,
-        });
-        if (signal.aborted) return { kind: 'cancelled' };
-        decoded = await (deps.decode ?? decodeWithCanvas)(prepared.blob);
-      }
-      if (signal.aborted) return { kind: 'cancelled' };
-      photoSize = { width: decoded.width, height: decoded.height };
-      await yieldToUi();
-      if (looksDigital(decoded.rgba, decoded.width, decoded.height)) {
-        // A screenshot or a PDF picture (13.6): no paper to find or straighten, one reading of
-        // the plain grey, small print made larger.
-        picture = digitalGrey(
-          decoded.rgba,
-          decoded.width,
-          decoded.height,
-          deps.digitalWidth ?? DIGITAL_READ_WIDTH,
-        );
-        digital = true;
-      } else if (input.flat === true) {
-        // The light evened out and the contrast stretched, at the size it was rendered.
-        const flat = prepareReceiptImage(decoded.rgba, decoded.width, decoded.height, {
-          straighten: false,
-          paperWidth: null,
-        });
-        picture = flat.image;
-      } else {
-        const made = prepareReceiptReadings(decoded.rgba, decoded.width, decoded.height, [
-          engine.reading,
-        ]);
-        picture = made.images[0] ?? null;
-        straightened = made.edges !== null;
-        if (input.onPrepared !== undefined && made.edges !== null) {
-          outline = paperOutline(made.edges);
-        }
-      }
-      // The big pixel buffer is not needed once the grey picture exists.
-      decoded.release();
-      decoded = null;
-      await yieldToUi();
-    } catch (error) {
-      if (signal.aborted) return { kind: 'cancelled' };
-      return bad(
-        error instanceof ImageError ? failureFromImageError(error) : { kind: 'not_image' },
-      );
-    } finally {
-      // Every way out lets the pixels go: a result, a failure, or a cancel.
-      decoded?.release();
-    }
-    if (signal.aborted) return { kind: 'cancelled' };
-
-    if (picture === null) return bad({ kind: 'not_image' });
-    const size = { width: picture.width, height: picture.height };
+    const made = await pictureOf(input, deps, engine, yieldToUi);
+    if ('kind' in made) return made;
+    if (signal.aborted) return CANCELLED;
+    if (made.picture === null) return bad({ kind: 'not_image' });
+    const size = { width: made.picture.width, height: made.picture.height };
     let image: Blob;
     try {
-      image = await (deps.encode ?? encodeWithCanvas)(picture);
+      image = await (deps.encode ?? encodeWithCanvas)(made.picture);
     } catch {
-      return signal.aborted ? { kind: 'cancelled' } : bad({ kind: 'not_image' });
+      return signal.aborted ? CANCELLED : bad({ kind: 'not_image' });
     }
     // The grey picture is let go as soon as it is encoded.
-    picture = null;
-    if (signal.aborted) return { kind: 'cancelled' };
+    made.picture = null;
+    if (signal.aborted) return CANCELLED;
     input.onPrepared?.({
       index: input.index,
       image,
       ...size,
-      steps: digital ? DIGITAL_STEPS : preparationSteps(engine.reading, straightened),
-      outline,
-      photoWidth: photoSize.width,
-      photoHeight: photoSize.height,
+      steps: made.digital ? DIGITAL_STEPS : preparationSteps(engine.reading, made.straightened),
+      outline: made.outline,
+      photoWidth: made.photoSize.width,
+      photoHeight: made.photoSize.height,
       engine: engine.id,
     });
-    let page: OcrPage;
-    try {
-      page = await engine.recognize(image, {
-        signal,
-        onLoading: () => input.onStage('loading', null),
-        onReading: (share) => input.onStage('reading', share),
-      });
-    } catch (error) {
-      if (signal.aborted) return { kind: 'cancelled' };
-      const failure = failureOfOcr(error);
-      return failure === 'aborted' ? { kind: 'cancelled' } : bad(failure);
-    }
+    const page = await recognize(input, engine, image);
+    if ('kind' in page) return page;
     if (page.lines.length === 0) return bad({ kind: 'reader_no_text' });
     await yieldToUi();
     // The size of the picture read makes each line's box a normalised position (13.5).
@@ -276,7 +318,7 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
       layout: readReceiptLayout(sized, { currency: input.currency, locale: 'en' }, input.index),
     };
   } catch {
-    return signal.aborted ? { kind: 'cancelled' } : bad({ kind: 'unknown' });
+    return signal.aborted ? CANCELLED : bad({ kind: 'unknown' });
   }
 }
 

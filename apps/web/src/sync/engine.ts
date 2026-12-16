@@ -152,22 +152,30 @@ export interface SyncEngine {
   dismissClockNotice(): Promise<void>;
 }
 
-function classify(err: unknown): SyncProblem | 'link' | 'pin' | 'busy' | 'gone' | 'deleted' | null {
-  if (err instanceof ApiError) {
-    if (err.kind === 'network') return 'network';
-    if (err.kind === 'response') return 'response';
-    if (err.isGroupDeleted) return 'deleted';
-    if (err.isPinRequired) return 'pin';
-    if (err.status === 401 || err.status === 403) return 'link';
-    return 'server';
-  }
-  if (err instanceof SeqGapError) return 'gap';
-  if (err instanceof LogMismatchError) return 'mismatch';
-  if (err instanceof PushQuotaError) return 'quota';
-  if (err instanceof PushInstanceFullError) return 'instance_full';
-  if (err instanceof LockLostError) return 'busy';
-  if (err instanceof GroupGoneError) return 'gone';
-  return null;
+type ErrorKind = SyncProblem | 'link' | 'pin' | 'busy' | 'gone' | 'deleted';
+
+function apiProblem(err: ApiError): ErrorKind {
+  if (err.kind === 'network') return 'network';
+  if (err.kind === 'response') return 'response';
+  if (err.isGroupDeleted) return 'deleted';
+  if (err.isPinRequired) return 'pin';
+  if (err.status === 401 || err.status === 403) return 'link';
+  return 'server';
+}
+
+/** Error classes the engine knows, in the order they are checked. */
+const ERROR_KINDS: readonly (readonly [new (...args: never[]) => Error, ErrorKind])[] = [
+  [SeqGapError, 'gap'],
+  [LogMismatchError, 'mismatch'],
+  [PushQuotaError, 'quota'],
+  [PushInstanceFullError, 'instance_full'],
+  [LockLostError, 'busy'],
+  [GroupGoneError, 'gone'],
+];
+
+function classify(err: unknown): ErrorKind | null {
+  if (err instanceof ApiError) return apiProblem(err);
+  return ERROR_KINDS.find(([type]) => err instanceof type)?.[1] ?? null;
 }
 
 /** Key in `meta` that marks the clock notice as seen on this device. */
@@ -294,7 +302,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     return 'failed';
   }
 
-  async function runOnce(): Promise<RunResult> {
+  /** Why a run cannot start now, or null when it can. */
+  function blockedResult(): RunResult | null {
     if (stopped) return 'stopped';
     if (status.get().deleted) return 'deleted';
     if (status.get().linkInvalid || status.get().pinRequired) {
@@ -302,6 +311,89 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       return 'link-invalid';
     }
     if (!isOnline()) return 'offline';
+    return null;
+  }
+
+  type Refusal = { kind: 'quota' | 'instance_full' | null };
+
+  /** Push then pull, under the group lock. A refused push is noted in `refusal`. */
+  async function syncLocked(token: string, renew: () => Promise<void>, refusal: Refusal) {
+    const summary: PushSummary = { requests: 0, confirmed: 0, rejected: 0, clockAhead: false };
+    if (!pushStopped) {
+      try {
+        await pushOutbox(db, groupId, token, push, renew, summary);
+      } catch (err) {
+        // A full group or server refuses pushes only. Reads still work, so pull anyway.
+        if (err instanceof PushQuotaError) refusal.kind = 'quota';
+        else if (err instanceof PushInstanceFullError) refusal.kind = 'instance_full';
+        else throw err;
+      }
+    }
+    await pullToHead(db, groupId, token, pull, pullLimit, renew);
+    await options.afterPull?.({ db, groupId, auth: { token, grant } });
+    if (summary.clockAhead) await noteClockAhead();
+  }
+
+  /** The result of a run that held the lock. */
+  function lockedOutcome(refusal: Refusal, waiting: number): RunResult {
+    if (refusal.kind === 'quota' || (pushStopped && waiting > 0)) {
+      // Stop pushing. The data stays on this device. No automatic retry: the group stays full
+      // until a member frees space, so only a deliberate trigger tries again.
+      pushStopped = true;
+      patch({ problem: 'quota', error: true });
+      return 'failed';
+    }
+    if (refusal.kind === 'instance_full') return fail('instance_full');
+    pushStopped = false;
+    patch({ failures: 0, problem: null, error: false });
+    return 'done';
+  }
+
+  /** The link or PIN no longer works, unless a saved new pair recovers it. */
+  async function onRefusedLink(kind: 'link' | 'pin'): Promise<RunResult> {
+    // A rotation or PIN change of this device may have gone through with its answer lost.
+    // Then the saved new pair works: use it and run again. Nothing in the outbox changes.
+    if (await recover(groupId).catch(() => false)) {
+      requestSync('manual');
+      return 'done';
+    }
+    patch({
+      linkInvalid: kind === 'link',
+      pinRequired: kind === 'pin',
+      error: true,
+      problem: null,
+    });
+    detach();
+    return 'link-invalid';
+  }
+
+  /** Handles a known error of a run. */
+  async function onRunError(kind: ErrorKind): Promise<RunResult> {
+    switch (kind) {
+      case 'deleted':
+        // The group is gone for good (D27, O3). Stop, then remove it from this device. Unsent
+        // changes go too: the server can never take them.
+        patch({ deleted: true, error: false, problem: null });
+        stop();
+        await onDeleted(groupId).catch(() => undefined);
+        return 'deleted';
+      case 'link':
+      case 'pin':
+        return onRefusedLink(kind);
+      case 'busy':
+        schedule(LOCK_BUSY_RETRY_MS);
+        return 'busy';
+      case 'gone':
+        stop();
+        return 'stopped';
+      default:
+        return fail(kind);
+    }
+  }
+
+  async function runOnce(): Promise<RunResult> {
+    const blocked = blockedResult();
+    if (blocked !== null) return blocked;
     clearRetry();
     const group = await db.groups.get(groupId);
     if (group === undefined) return 'stopped';
@@ -311,79 +403,17 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     patch({ running: true, waiting, nextRetryAt: null });
     if (report && waiting > 0) setSyncing(true);
     try {
-      const refusal: { kind: 'quota' | 'instance_full' | null } = { kind: null };
-      const out = await lock.run(async (renew) => {
-        const summary: PushSummary = {
-          requests: 0,
-          confirmed: 0,
-          rejected: 0,
-          clockAhead: false,
-        };
-        if (!pushStopped) {
-          try {
-            await pushOutbox(db, groupId, token, push, renew, summary);
-          } catch (err) {
-            // A full group or server refuses pushes only. Reads still work, so pull anyway.
-            if (err instanceof PushQuotaError) refusal.kind = 'quota';
-            else if (err instanceof PushInstanceFullError) refusal.kind = 'instance_full';
-            else throw err;
-          }
-        }
-        await pullToHead(db, groupId, token, pull, pullLimit, renew);
-        await options.afterPull?.({ db, groupId, auth: { token, grant } });
-        if (summary.clockAhead) await noteClockAhead();
-      });
+      const refusal: Refusal = { kind: null };
+      const out = await lock.run((renew) => syncLocked(token, renew, refusal));
       if (!out.acquired) {
         schedule(LOCK_BUSY_RETRY_MS);
         return 'busy';
       }
-      if (refusal.kind === 'quota' || (pushStopped && waiting > 0)) {
-        // Stop pushing. The data stays on this device. No automatic retry: the group stays full
-        // until a member frees space, so only a deliberate trigger tries again.
-        pushStopped = true;
-        patch({ problem: 'quota', error: true });
-        return 'failed';
-      }
-      if (refusal.kind === 'instance_full') return fail('instance_full');
-      pushStopped = false;
-      patch({ failures: 0, problem: null, error: false });
-      return 'done';
+      return lockedOutcome(refusal, waiting);
     } catch (err) {
       const kind = classify(err);
       if (kind === null) throw err;
-      if (kind === 'deleted') {
-        // The group is gone for good (D27, O3). Stop, then remove it from this device. Unsent
-        // changes go too: the server can never take them.
-        patch({ deleted: true, error: false, problem: null });
-        stop();
-        await onDeleted(groupId).catch(() => undefined);
-        return 'deleted';
-      }
-      if (kind === 'link' || kind === 'pin') {
-        // A rotation or PIN change of this device may have gone through with its answer lost.
-        // Then the saved new pair works: use it and run again. Nothing in the outbox changes.
-        if (await recover(groupId).catch(() => false)) {
-          requestSync('manual');
-          return 'done';
-        }
-        patch({
-          linkInvalid: kind === 'link',
-          pinRequired: kind === 'pin',
-          error: true,
-          problem: null,
-        });
-        detach();
-        return 'link-invalid';
-      }
-      if (kind === 'busy') {
-        schedule(LOCK_BUSY_RETRY_MS);
-        return 'busy';
-      }
-      if (kind === 'gone') {
-        stop();
-        return 'stopped';
-      }
-      return fail(kind);
+      return await onRunError(kind);
     } finally {
       patch({ running: false });
       if (report) setSyncing(false);
@@ -521,67 +551,90 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
    * `Retry-After` for a 429. A stream that ends, or a 401 or 403, also starts a pull: the pull
    * catches up and finds out why (the link is no longer valid, or the PIN is needed).
    */
+  /** What one stream connection learned, for planning the next one. */
+  interface StreamRun {
+    readonly me: { abort: AbortController; closed: boolean };
+    openedAt: number | null;
+    retryMs: number;
+    idleMs: number;
+    refusal: ApiError | null;
+  }
+
+  /** Reads the stream's messages until it ends or this engine closes it. */
+  async function readStream(run: StreamRun, arm: (ms: number) => void): Promise<void> {
+    const group = await db.groups.get(groupId);
+    if (group === undefined || run.me.closed) return;
+    const auth = { token: group.token, grant: group.grant ?? null };
+    const messages = await openStream!(groupId, auth, run.me.abort.signal);
+    for await (const m of messages) {
+      if (run.me.closed) break;
+      if (m.type === 'ready') {
+        run.openedAt = now();
+        if (m.retryMs !== null) run.retryMs = m.retryMs;
+        if (m.heartbeatMs !== null) run.idleMs = m.heartbeatMs * 2 + STREAM_IDLE_GRACE_MS;
+        noticeHead = 0;
+        patch({ live: true });
+        setPeriodic();
+      } else if (m.type === 'head') {
+        onHead(m.seq);
+      }
+      arm(run.idleMs);
+    }
+  }
+
+  /** After a stream ended: maybe pull, then plan the next connection. */
+  function afterStream(run: StreamRun): void {
+    run.me.abort.abort();
+    patch({ live: false });
+    setPeriodic();
+    const lived = run.openedAt === null ? 0 : now() - run.openedAt;
+    streamFailures = lived >= STREAM_STABLE_MS ? 0 : streamFailures + 1;
+    const code = run.refusal?.status;
+    // Not after a plain network failure before the stream opened: the pull would fail as well.
+    if (run.openedAt !== null || code === 401 || code === 403 || code === 410) {
+      requestSync('notice');
+    }
+    const wait = Math.max(
+      run.retryMs,
+      (run.refusal?.retryAfterSeconds ?? 0) * 1000,
+      streamFailures > 0 ? backoffDelay(streamFailures, random) : 0,
+    );
+    reconnectLater(wait);
+  }
+
+  /**
+   * One stream connection. It pulls on each new head. When it ends or fails it plans the next
+   * connection: after the server retry hint, with backoff when streams keep failing, and after
+   * `Retry-After` for a 429. A stream that ends, or a 401 or 403, also starts a pull: the pull
+   * catches up and finds out why (the link is no longer valid, or the PIN is needed).
+   */
   async function connectStream(): Promise<void> {
     if (openStream === null) return;
-    const me = { abort: new AbortController(), closed: false };
-    conn = me;
+    const run: StreamRun = {
+      me: { abort: new AbortController(), closed: false },
+      openedAt: null,
+      retryMs: STREAM_RETRY_DEFAULT_MS,
+      idleMs: STREAM_CONNECT_TIMEOUT_MS,
+      refusal: null,
+    };
+    conn = run.me;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     const arm = (ms: number) => {
       if (watchdog !== undefined) clearTimeout(watchdog);
       // No block in time: the connection is dead even if the socket looks open.
-      watchdog = setTimeout(() => me.abort.abort(), ms);
+      watchdog = setTimeout(() => run.me.abort.abort(), ms);
     };
-    let openedAt: number | null = null;
-    let retryMs = STREAM_RETRY_DEFAULT_MS;
-    let idleMs = STREAM_CONNECT_TIMEOUT_MS;
-    let refusal: ApiError | null = null;
-    arm(idleMs);
+    arm(run.idleMs);
     try {
-      const group = await db.groups.get(groupId);
-      if (group === undefined || me.closed) return;
-      const auth = { token: group.token, grant: group.grant ?? null };
-      const messages = await openStream(groupId, auth, me.abort.signal);
-      for await (const m of messages) {
-        if (me.closed) break;
-        if (m.type === 'ready') {
-          openedAt = now();
-          if (m.retryMs !== null) retryMs = m.retryMs;
-          if (m.heartbeatMs !== null) idleMs = m.heartbeatMs * 2 + STREAM_IDLE_GRACE_MS;
-          noticeHead = 0;
-          patch({ live: true });
-          setPeriodic();
-        } else if (m.type === 'head') {
-          onHead(m.seq);
-        }
-        arm(idleMs);
-      }
+      await readStream(run, arm);
     } catch (err) {
-      if (err instanceof ApiError && err.kind === 'http') refusal = err;
+      if (err instanceof ApiError && err.kind === 'http') run.refusal = err;
     } finally {
       if (watchdog !== undefined) clearTimeout(watchdog);
-      if (conn === me) conn = null;
+      if (conn === run.me) conn = null;
     }
-    if (me.closed || stopped) return;
-    me.abort.abort();
-    patch({ live: false });
-    setPeriodic();
-    const lived = openedAt === null ? 0 : now() - openedAt;
-    streamFailures = lived >= STREAM_STABLE_MS ? 0 : streamFailures + 1;
-    // Not after a plain network failure before the stream opened: the pull would fail as well.
-    if (
-      openedAt !== null ||
-      refusal?.status === 401 ||
-      refusal?.status === 403 ||
-      refusal?.status === 410
-    ) {
-      requestSync('notice');
-    }
-    const wait = Math.max(
-      retryMs,
-      (refusal?.retryAfterSeconds ?? 0) * 1000,
-      streamFailures > 0 ? backoffDelay(streamFailures, random) : 0,
-    );
-    reconnectLater(wait);
+    if (run.me.closed || stopped) return;
+    afterStream(run);
   }
 
   function detach(): void {

@@ -631,189 +631,254 @@ function totalsOf(draft: ReceiptDraft, toPay: number): ReviewTotals {
   };
 }
 
-/** Checks every field of the review. Money maths is core's (`receiptDraftFromScan`). */
-export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEvaluation {
-  const { currency } = state;
-  const lineIssues: ReviewEvaluation['lineIssues'] = {};
-  const items: {
-    name: string;
-    quantity: number | null;
-    line_minor: number;
-    coupon_minor?: number;
-    tax_code?: string;
-  }[] = [];
-  let amountsOk = true;
+type LineIssue = ReviewEvaluation['lineIssues'][string];
+type GroupIssue = ReviewEvaluation['groupIssues'][string];
+type ScanItem = ReceiptScanInput['items'][number];
+type ScanGroup = { code: string; rate?: string; net_minor?: number; tax_minor?: number };
+type Parsed = ReturnType<typeof parseOptional>;
 
+const issueOf = (parsed: Parsed & { ok: false }): FieldIssue => ({
+  error: parsed.error,
+  digits: parsed.digits,
+});
+
+/** The coupon of an item line: its amount, or why it is not valid (no more than the price). */
+function couponOf(
+  line: ReviewLine,
+  price: ReturnType<typeof parseAmountText>,
+  currency: string,
+): { amount: number; issue?: FieldIssue | true } {
+  if (line.kind !== 'item' || line.coupon.trim() === '') return { amount: 0 };
+  const parsed = parseOptional(line.coupon, currency);
+  if (!parsed.ok) return { amount: 0, issue: issueOf(parsed) };
+  if (price.ok && parsed.amount > price.amount) return { amount: 0, issue: true };
+  return { amount: parsed.amount };
+}
+
+/** One line: its problems, and the item for core when its price is valid. */
+function checkLine(
+  line: ReviewLine,
+  codes: ReadonlySet<string>,
+  currency: string,
+): { issue: LineIssue; item: ScanItem | null } {
+  const issue: LineIssue = {};
+  const price = parseAmountText(line.price, currency);
+  if (!price.ok) issue.price = issueOf(price);
+  const name = line.name.trim();
+  if (name !== '' && nameProblem(name, MAX_ITEM_LABEL_LENGTH) !== null) issue.name = true;
+  const q = line.quantity.trim();
+  if (q !== '' && !/^[1-9]\d{0,3}$/.test(q)) issue.quantity = true;
+  const coupon = couponOf(line, price, currency);
+  if (coupon.issue !== undefined) issue.coupon = coupon.issue;
+  if (!price.ok) return { issue, item: null };
+  const code = line.kind === 'item' && codes.has(line.taxCode) ? line.taxCode : null;
+  return {
+    issue,
+    item: {
+      name: line.name,
+      quantity: q === '' || issue.quantity ? null : Number(q),
+      line_minor: line.kind === 'discount' ? -price.amount : price.amount,
+      ...(coupon.amount > 0 ? { coupon_minor: coupon.amount } : {}),
+      ...(code === null ? {} : { tax_code: code }),
+    },
+  };
+}
+
+/** Every line: the problems by line key, and the items for core. */
+function checkLines(state: ReviewState) {
   const codes = new Set(taxCodesOf(state));
+  const lineIssues: ReviewEvaluation['lineIssues'] = {};
+  const items: ScanItem[] = [];
   for (const line of state.lines) {
-    const issue: ReviewEvaluation['lineIssues'][string] = {};
-    const price = parseAmountText(line.price, currency);
-    if (!price.ok) {
-      issue.price = { error: price.error, digits: price.digits };
-      amountsOk = false;
-    }
-    const name = line.name.trim();
-    if (name !== '' && nameProblem(name, MAX_ITEM_LABEL_LENGTH) !== null) {
-      issue.name = true;
-      amountsOk = false;
-    }
-    const q = line.quantity.trim();
-    if (q !== '' && !/^[1-9]\d{0,3}$/.test(q)) {
-      issue.quantity = true;
-      amountsOk = false;
-    }
-    let coupon = 0;
-    if (line.kind === 'item' && line.coupon.trim() !== '') {
-      const parsed = parseOptional(line.coupon, currency);
-      if (!parsed.ok) {
-        issue.coupon = { error: parsed.error, digits: parsed.digits };
-        amountsOk = false;
-      } else if (price.ok && parsed.amount > price.amount) {
-        issue.coupon = true;
-        amountsOk = false;
-      } else coupon = parsed.amount;
-    }
-    if (issue.name || issue.price || issue.quantity || issue.coupon) lineIssues[line.key] = issue;
-    if (price.ok) {
-      const code = line.kind === 'item' && codes.has(line.taxCode) ? line.taxCode : null;
-      items.push({
-        name: line.name,
-        quantity: q === '' || issue.quantity ? null : Number(q),
-        line_minor: line.kind === 'discount' ? -price.amount : price.amount,
-        ...(coupon > 0 ? { coupon_minor: coupon } : {}),
-        ...(code === null ? {} : { tax_code: code }),
-      });
-    }
+    const { issue, item } = checkLine(line, codes, state.currency);
+    if (Object.keys(issue).length > 0) lineIssues[line.key] = issue;
+    if (item !== null) items.push(item);
   }
+  return { lineIssues, items };
+}
 
+/** The tax of a group row: its amount, none, or why it is not valid. */
+function groupTaxOf(
+  g: ReviewTaxGroup,
+  rate: string | null,
+  rateIssue: boolean,
+  currency: string,
+): { tax: number | null; issue?: FieldIssue } {
+  if (g.tax.trim() === '') {
+    // Without a rate the tax is needed.
+    return rate === null && !rateIssue
+      ? { tax: null, issue: { error: 'empty', digits: 0 } }
+      : { tax: null };
+  }
+  const parsed = parseOptional(g.tax, currency);
+  return parsed.ok ? { tax: parsed.amount } : { tax: null, issue: issueOf(parsed) };
+}
+
+/** One tax row: its problems, and the group for core when it has none. Marks its code as seen. */
+function checkGroup(
+  g: ReviewTaxGroup,
+  seen: Set<string>,
+  currency: string,
+): { issue: GroupIssue; group: ScanGroup | null } {
+  const issue: GroupIssue = {};
+  const code = normalizeTaxCode(g.code);
+  if (code === null || seen.has(code)) issue.code = true;
+  else seen.add(code);
+  const rateText = g.rate.trim();
+  const rate = rateText === '' ? null : normalizeTaxRate(g.rate);
+  if (rateText !== '' && rate === null) issue.rate = true;
+  const tax = groupTaxOf(g, rate, issue.rate === true, currency);
+  if (tax.issue !== undefined) issue.tax = tax.issue;
+  if (Object.keys(issue).length > 0 || code === null) return { issue, group: null };
+  return {
+    issue,
+    group: {
+      code,
+      ...(rate === null ? {} : { rate }),
+      ...(g.printedNet === null ? {} : { net_minor: g.printedNet }),
+      ...(tax.tax === null ? {} : { tax_minor: tax.tax }),
+    },
+  };
+}
+
+/** Every tax row: the problems by row key, and the groups for core. A code may be used once. */
+function checkGroups(state: ReviewState) {
   const groupIssues: ReviewEvaluation['groupIssues'] = {};
-  const groups: { code: string; rate?: string; net_minor?: number; tax_minor?: number }[] = [];
+  const groups: ScanGroup[] = [];
   const seen = new Set<string>();
   for (const g of state.taxGroups) {
-    const issue: ReviewEvaluation['groupIssues'][string] = {};
-    const code = normalizeTaxCode(g.code);
-    if (code === null || seen.has(code)) issue.code = true;
-    else seen.add(code);
-    const rate = g.rate.trim() === '' ? null : normalizeTaxRate(g.rate);
-    if (g.rate.trim() !== '' && rate === null) issue.rate = true;
-    let tax: number | null = null;
-    if (g.tax.trim() !== '') {
-      const parsed = parseOptional(g.tax, currency);
-      if (parsed.ok) tax = parsed.amount;
-      else issue.tax = { error: parsed.error, digits: parsed.digits };
-    } else if (rate === null && !issue.rate) {
-      issue.tax = { error: 'empty', digits: 0 };
-    }
-    if (issue.code || issue.rate || issue.tax) {
-      groupIssues[g.key] = issue;
-      amountsOk = false;
-    } else if (code !== null) {
-      groups.push({
-        code,
-        ...(rate === null ? {} : { rate }),
-        ...(g.printedNet === null ? {} : { net_minor: g.printedNet }),
-        ...(tax === null ? {} : { tax_minor: tax }),
-      });
-    }
+    const { issue, group } = checkGroup(g, seen, state.currency);
+    if (Object.keys(issue).length > 0) groupIssues[g.key] = issue;
+    if (group !== null) groups.push(group);
   }
+  return { groupIssues, groups };
+}
 
+/** Tax, service, tip (0 when empty or not valid) and the printed total (null when empty). */
+function checkFields(state: ReviewState) {
   const fieldIssues: ReviewEvaluation['fieldIssues'] = {};
   const side = (field: 'tax' | 'service' | 'tip'): number => {
-    const parsed = parseOptional(state[field], currency);
-    if (!parsed.ok) {
-      fieldIssues[field] = { error: parsed.error, digits: parsed.digits };
-      amountsOk = false;
-      return 0;
-    }
-    return parsed.amount;
+    const parsed = parseOptional(state[field], state.currency);
+    if (parsed.ok) return parsed.amount;
+    fieldIssues[field] = issueOf(parsed);
+    return 0;
   };
   const tax = side('tax');
   const service = side('service');
   const tip = side('tip');
   let total: number | null = null;
   if (state.total.trim() !== '') {
-    const parsed = parseOptional(state.total, currency);
+    const parsed = parseOptional(state.total, state.currency);
     if (parsed.ok) total = parsed.amount;
-    else {
-      fieldIssues.total = { error: parsed.error, digits: parsed.digits };
-      amountsOk = false;
-    }
+    else fieldIssues.total = issueOf(parsed);
   }
+  return { fieldIssues, tax, service, tip, total };
+}
 
-  const input: ReceiptScanInput | null = amountsOk
-    ? {
-        currency,
-        items,
-        tax_minor: tax,
-        tax_included: state.taxIncluded,
-        service_minor: service,
-        tip_minor: tip,
-        discount_minor: 0,
-        total_minor: total,
-        ...(groups.length === 0
-          ? {}
-          : {
-              // The printed net is only for the check below: with it core would tell codes
-              // again for lines that the person set to none.
-              tax_groups: groups.map((g) => ({
-                code: g.code,
-                ...(g.rate === undefined ? {} : { rate: g.rate }),
-                ...(g.tax_minor === undefined ? {} : { tax_minor: g.tax_minor }),
-              })),
-            }),
-        ...(state.printedItemCount === null ? {} : { item_count: state.printedItemCount }),
-        ...(state.printedSavings === null ? {} : { savings_minor: state.printedSavings }),
-      }
-    : null;
+/** The scan input for core from valid fields. */
+function scanInputOf(
+  state: ReviewState,
+  items: ScanItem[],
+  groups: readonly ScanGroup[],
+  fields: ReturnType<typeof checkFields>,
+): ReceiptScanInput {
+  return {
+    currency: state.currency,
+    items,
+    tax_minor: fields.tax,
+    tax_included: state.taxIncluded,
+    service_minor: fields.service,
+    tip_minor: fields.tip,
+    discount_minor: 0,
+    total_minor: fields.total,
+    ...(groups.length === 0
+      ? {}
+      : {
+          // The printed net is only for the check below: with it core would tell codes
+          // again for lines that the person set to none.
+          tax_groups: groups.map((g) => ({
+            code: g.code,
+            ...(g.rate === undefined ? {} : { rate: g.rate }),
+            ...(g.tax_minor === undefined ? {} : { tax_minor: g.tax_minor }),
+          })),
+        }),
+    ...(state.printedItemCount === null ? {} : { item_count: state.printedItemCount }),
+    ...(state.printedSavings === null ? {} : { savings_minor: state.printedSavings }),
+  };
+}
 
-  let draft: ReceiptDraft | null = null;
-  let structure: ReceiptErrorCode | null = null;
-  let check: ReceiptTotalCheck | null = null;
-  if (input !== null) {
-    try {
-      draft = reviewDraft(input, state);
-      check = checkReceiptTotal(draft);
-    } catch (error) {
-      if (!(error instanceof ReceiptError)) throw error;
-      structure = error.code;
-    }
+/** Core's draft and total check, or why core refuses the lines. */
+function coreDraftOf(input: ReceiptScanInput | null, state: ReviewState) {
+  if (input === null) return { draft: null, check: null, structure: null };
+  try {
+    const draft = reviewDraft(input, state);
+    return { draft, check: checkReceiptTotal(draft), structure: null };
+  } catch (error) {
+    if (!(error instanceof ReceiptError)) throw error;
+    return { draft: null, check: null, structure: error.code };
   }
+}
+
+function titleErrorOf(text: string): ReviewEvaluation['titleError'] {
+  const title = text.trim();
+  if (title === '') return 'title';
+  if ([...title].length > MAX_TITLE_LENGTH) return 'titleLong';
+  return nameProblem(title, MAX_TITLE_LENGTH) === 'chars' ? 'titleChars' : null;
+}
+
+/** The expense fields: title, date, payer or payers, and who takes a service charge. */
+function expenseChecks(
+  state: ReviewState,
+  ctx: ReviewContext,
+  service: number,
+  computed: number | null,
+) {
+  const several = state.payers.several;
+  return {
+    titleError: titleErrorOf(state.title),
+    dateError: !IsoDate.safeParse(state.date).success,
+    payerError: !several && !ctx.groupMemberIds.includes(state.payerId),
+    serviceSplitError: serviceSplitProblem(state.serviceSplit, service, ctx.groupMemberIds),
+    payers: several
+      ? evaluatePayers(state.payers, {
+          total: computed,
+          currency: state.currency,
+          groupMemberIds: ctx.groupMemberIds,
+        })
+      : null,
+  };
+}
+
+/** Checks every field of the review. Money maths is core's (`receiptDraftFromScan`). */
+export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEvaluation {
+  const { lineIssues, items } = checkLines(state);
+  const { groupIssues, groups } = checkGroups(state);
+  const fields = checkFields(state);
+  const amountsOk =
+    Object.keys(lineIssues).length === 0 &&
+    Object.keys(groupIssues).length === 0 &&
+    Object.keys(fields.fieldIssues).length === 0;
+  const input = amountsOk ? scanInputOf(state, items, groups, fields) : null;
+  const { draft, check, structure } = coreDraftOf(input, state);
   const computed = check === null ? null : check.computed;
   const taxWarnings =
-    input === null || draft === null ? [] : liveTaxWarnings(input, draft, groups, tax);
+    input === null || draft === null ? [] : liveTaxWarnings(input, draft, groups, fields.tax);
   const totals = draft === null || check === null ? null : totalsOf(draft, check.computed);
-
-  const title = state.title.trim();
-  let titleError: ReviewEvaluation['titleError'] = null;
-  if (title === '') titleError = 'title';
-  else if ([...title].length > MAX_TITLE_LENGTH) titleError = 'titleLong';
-  else if (nameProblem(title, MAX_TITLE_LENGTH) === 'chars') titleError = 'titleChars';
-  const dateError = !IsoDate.safeParse(state.date).success;
-  const several = state.payers.several;
-  const payerError = !several && !ctx.groupMemberIds.includes(state.payerId);
-  const serviceSplitError = serviceSplitProblem(state.serviceSplit, service, ctx.groupMemberIds);
-  const payers = several
-    ? evaluatePayers(state.payers, {
-        total: computed,
-        currency,
-        groupMemberIds: ctx.groupMemberIds,
-      })
-    : null;
-
+  const expense = expenseChecks(state, ctx, fields.service, computed);
   const ready =
     draft !== null &&
     check !== null &&
     check.kind !== 'mismatch' &&
     check.computed > 0 &&
-    titleError === null &&
-    !dateError &&
-    !payerError &&
-    !serviceSplitError &&
-    (payers?.valid ?? true);
+    expense.titleError === null &&
+    !expense.dateError &&
+    !expense.payerError &&
+    !expense.serviceSplitError &&
+    (expense.payers?.valid ?? true);
   return {
     lineIssues,
     groupIssues,
-    fieldIssues,
+    fieldIssues: fields.fieldIssues,
     taxWarnings,
     totals,
     input,
@@ -821,11 +886,7 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext): ReviewEv
     structure,
     check,
     computed,
-    titleError,
-    dateError,
-    payerError,
-    serviceSplitError,
-    payers,
+    ...expense,
     ready,
   };
 }

@@ -35,29 +35,39 @@ function readJson(data: string): Record<string, unknown> | null {
   }
 }
 
+/** The fields of one block that this client reads. */
+interface BlockFields {
+  event: string;
+  data: string | null;
+  retry: number | null;
+}
+
+/** Adds one `field: value` line to the fields. Comments and unknown fields change nothing. */
+function addLine(fields: BlockFields, line: string): void {
+  if (line === '' || line.startsWith(':')) return;
+  const at = line.indexOf(':');
+  const field = at < 0 ? line : line.slice(0, at);
+  const value = at < 0 ? '' : line.slice(at + 1).replace(/^ /, '');
+  if (field === 'event') fields.event = value;
+  else if (field === 'data')
+    fields.data = fields.data === null ? value : `${fields.data}\n${value}`;
+  else if (field === 'retry' && /^\d{1,9}$/.test(value)) fields.retry = Number(value);
+}
+
 /** Turns one block (the lines between blank lines) into a message. */
 export function parseBlock(block: string): StreamMessage {
-  let event = 'message';
-  let data: string | null = null;
-  let retry: number | null = null;
-  for (const line of block.split('\n')) {
-    if (line === '' || line.startsWith(':')) continue;
-    const at = line.indexOf(':');
-    const field = at < 0 ? line : line.slice(0, at);
-    const value = at < 0 ? '' : line.slice(at + 1).replace(/^ /, '');
-    if (field === 'event') event = value;
-    else if (field === 'data') data = data === null ? value : `${data}\n${value}`;
-    else if (field === 'retry' && /^\d{1,9}$/.test(value)) retry = Number(value);
-  }
-  const json = data === null ? null : readJson(data);
-  if (event === 'head') {
+  const fields: BlockFields = { event: 'message', data: null, retry: null };
+  for (const line of block.split('\n')) addLine(fields, line);
+  const json = fields.data === null ? null : readJson(fields.data);
+  if (fields.event === 'head') {
     const seq = count(json?.seq, Number.MAX_SAFE_INTEGER);
     if (seq === null) throw new SseFormatError();
     return { type: 'head', seq };
   }
-  if (event === 'ready') {
+  if (fields.event === 'ready') {
     const seconds = count(json?.heartbeat_seconds, 3_600);
-    return { type: 'ready', heartbeatMs: seconds === null ? null : seconds * 1000, retryMs: retry };
+    const heartbeatMs = seconds === null ? null : seconds * 1000;
+    return { type: 'ready', heartbeatMs, retryMs: fields.retry };
   }
   return { type: 'ping' };
 }
