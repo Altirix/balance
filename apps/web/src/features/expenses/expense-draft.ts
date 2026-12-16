@@ -33,9 +33,11 @@ import {
   draftFromSplit,
   evaluateSplit,
   newSplitDraft,
+  type ItemsDraft,
   type SplitDraft,
   type SplitEvaluation,
 } from './split-draft';
+import { extraAmount } from './item-extras';
 
 /** Category that a new expense starts with. */
 const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
@@ -130,7 +132,13 @@ export function draftFromExpense(data: ExpenseCreatedPayload, currency: string):
     date: data.expense_date,
     categoryId: data.category_id,
     categoryTouched: true,
-    split: draftFromSplit(data.split, currency, labels),
+    split:
+      data.split.method === 'item'
+        ? draftFromSplit(data.split, currency, labels)
+        : {
+            ...draftFromSplit(data.split, currency, labels),
+            items: itemsFromRows(data.items, currency),
+          },
     splitTouched: true,
     presetId: data.preset_id,
     // A saved split is never replaced by the preset on its own.
@@ -209,25 +217,86 @@ export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): Expen
   };
 }
 
-/** Item rows of an item split: lines, then tax, service, and tip rows when they are above 0. */
-function itemRows(draft: SplitDraft, evaluation: SplitEvaluation): Item[] {
-  if (draft.method !== 'item' || evaluation.split?.method !== 'item') return [];
-  const { inputs } = evaluation.split;
-  const rows = draft.items.lines.map((line, i) => ({
-    id: inputs.items[i]?.item_id ?? ItemId.parse(newId()),
-    kind: 'item' as const,
-    label: line.name.trim(),
-    amount: inputs.items[i]?.price ?? 0,
-    assignee_ids: inputs.items[i]?.assignees.map((a) => a.member_id) ?? [],
-  }));
-  const extra = (kind: 'tax' | 'service' | 'tip', label: string, amount: number): Item[] =>
+/** Tax, service, and tip rows (and the discount of a non-item split), each when above 0. */
+function extraRows(amounts: { discount?: number; tax: number; service: number; tip: number }) {
+  const row = (kind: Item['kind'], label: string, amount = 0): Item[] =>
     amount > 0 ? [{ id: ItemId.parse(newId()), kind, label, amount, assignee_ids: [] }] : [];
   return [
-    ...rows,
-    ...extra('tax', t.common.tax, inputs.tax),
-    ...extra('service', t.receipt.detail.service, inputs.service ?? 0),
-    ...extra('tip', t.common.tipOrService, inputs.tip),
+    ...row('discount', t.common.discount, amounts.discount),
+    ...row('tax', t.common.tax, amounts.tax),
+    ...row('service', t.receipt.detail.service, amounts.service),
+    ...row('tip', t.common.tipOrService, amounts.tip),
   ];
+}
+
+/**
+ * Item rows of the expense. An item split saves its lines with who had each. Any other split
+ * still saves the list the Items tab holds (a scanned receipt split equally), with no one on the
+ * lines: each line with a name and a valid price, then the receipt's discount, tax, service, tip.
+ */
+function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: string): Item[] {
+  if (draft.method === 'item') {
+    if (evaluation.split?.method !== 'item') return [];
+    const { inputs } = evaluation.split;
+    const rows = draft.items.lines.map((line, i) => ({
+      id: inputs.items[i]?.item_id ?? ItemId.parse(newId()),
+      kind: 'item' as const,
+      label: line.name.trim(),
+      amount: inputs.items[i]?.price ?? 0,
+      assignee_ids: inputs.items[i]?.assignees.map((a) => a.member_id) ?? [],
+    }));
+    return [
+      ...rows,
+      ...extraRows({ tax: inputs.tax, service: inputs.service ?? 0, tip: inputs.tip }),
+    ];
+  }
+  const { items } = draft;
+  const amountOf = (text: string) => {
+    const parsed = parseAmountText(text, currency, { allowNegative: true });
+    return parsed.ok ? parsed.amount : null;
+  };
+  const rows = items.lines.flatMap((line): Item[] => {
+    const label = line.name.trim();
+    const amount = amountOf(line.price);
+    if (label === '' || amount === null) return [];
+    return [{ id: ItemId.parse(line.id), kind: 'item', label, amount, assignee_ids: [] }];
+  });
+  if (rows.length === 0) return [];
+  return [
+    ...rows,
+    ...extraRows({
+      discount: extraAmount(items, 'discount', currency),
+      tax: amountOf(items.tax) ?? 0,
+      service: extraAmount(items, 'service', currency),
+      tip: extraAmount(items, 'tip', currency),
+    }),
+  ];
+}
+
+/**
+ * The Items tab of a saved expense whose split is not an item split: the saved list, with no one
+ * on the lines yet. Empty when the expense saved no item rows.
+ */
+function itemsFromRows(rows: readonly Item[], currency: string): ItemsDraft {
+  const text = (kind: Item['kind']) => {
+    const amount = rows.find((r) => r.kind === kind)?.amount ?? 0;
+    return amount === 0 ? '' : amountToInputText(amount, currency);
+  };
+  return {
+    lines: rows
+      .filter((r) => r.kind === 'item')
+      .map((r) => ({
+        id: r.id,
+        name: r.label,
+        price: amountToInputText(r.amount, currency),
+        assignees: [],
+      })),
+    discount: text('discount'),
+    tax: text('tax'),
+    taxIncluded: false,
+    tip: text('tip'),
+    service: text('service'),
+  };
 }
 
 export class ExpenseDraftError extends Error {}
@@ -311,7 +380,7 @@ export function buildExpensePayload(
     payers,
     split: split.split,
     shares,
-    items: itemRows(draft.split, split),
+    items: itemRows(draft.split, split, ctx.currency),
     ...rateFields,
   };
   if (rateFields.rate_date === undefined) delete candidate.rate_date;
