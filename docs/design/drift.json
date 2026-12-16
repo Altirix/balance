@@ -745,12 +745,12 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-receipt.dark": {
-      "max": 13,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 34,
+      "why": "The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet."
     },
     "scan-receipt.light": {
-      "max": 14,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 35,
+      "why": "The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet."
     },
     "scan-scanned-clear.dark": {
       "max": 17,
@@ -762,11 +762,11 @@
     },
     "scan-scanned.dark": {
       "max": 32,
-      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture."
+      "why": "The app reads two drawn photos (Photos row, delivery fee, \u00a325.76); the board was drawn typed by hand (\u00a322.77). Redraw the board from the fixture."
     },
     "scan-scanned.light": {
       "max": 30,
-      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture."
+      "why": "The app reads two drawn photos (Photos row, delivery fee, \u00a325.76); the board was drawn typed by hand (\u00a322.77). Redraw the board from the fixture."
     },
     "scan-who-add.dark": {
       "max": 29,

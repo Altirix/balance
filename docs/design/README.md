@@ -1081,8 +1081,8 @@ Route `/group/scan`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="180" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="180" alt="App, scan-receipt, light"></td><td>13.3%<br>accepted 14%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="180" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="180" alt="App, scan-receipt, dark"></td><td>12.1%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="180" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="180" alt="App, scan-receipt, light"></td><td>13.3%<br>accepted 35%:<br><em>The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="180" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="180" alt="App, scan-receipt, dark"></td><td>12.1%<br>accepted 34%:<br><em>The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet.</em></td></tr>
 </table>
 
 ### scan-scanned
