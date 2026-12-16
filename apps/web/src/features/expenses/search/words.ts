@@ -21,6 +21,19 @@ export interface SearchWords {
   above: readonly string[];
   /** Words before an amount that mean "less than": "under 20". */
   below: readonly string[];
+  /** Words between two dates that make a range: "1 dec to 7 dec". Both ends are included. */
+  through: readonly string[];
+  /** Words before a date that start an open range on that day: "since 3 dec". */
+  since: readonly string[];
+  /** Words before a date that start an open range the day after it: "after 3 dec". */
+  after: readonly string[];
+  /** Words before a date that end an open range on that day: "until 3 dec". */
+  until: readonly string[];
+  /** Words before a date that end an open range the day before it: "before 3 dec". */
+  before: readonly string[];
+  /** "between 1 dec and 7 dec": the word before the first date, and the one between the two. */
+  between: string;
+  and: string;
 }
 
 export const ENGLISH_SEARCH_WORDS: SearchWords = {
@@ -48,6 +61,13 @@ export const ENGLISH_SEARCH_WORDS: SearchWords = {
   year: 'year',
   above: ['over', 'above'],
   below: ['under', 'below'],
+  through: ['to', 'until', 'till', '-'],
+  since: ['since', 'from'],
+  after: ['after'],
+  until: ['until', 'till'],
+  before: ['before'],
+  between: 'between',
+  and: 'and',
 };
 
 /**
@@ -66,4 +86,7 @@ export const SEARCH_RULES = {
   weekStartsOn: 1,
   /** Currency signs that may stand before or after an amount. They do not limit the currency. */
   currencySigns: '£$€¥₹₩₪₺₽₫₴₦₱฿',
+  /** The open ends of a date range such as "since 3 dec": before and after every expense. */
+  firstDay: '0001-01-01',
+  lastDay: '9999-12-31',
 } as const;

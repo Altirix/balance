@@ -241,10 +241,142 @@ function singleTerm(text: string): SearchTerm {
     : { text, amount, date: { from: isoDate(year, 1, 1), to: isoDate(year, 12, 31) } };
 }
 
+type DaySpan = { from: string; to: string };
+
+/** The days a date term covers in `year`. Null when the day does not exist in that year. */
+function spanIn(test: DateTest, year: number): DaySpan | null {
+  if ('from' in test) return test;
+  if (test.day === null) return monthRange(year, test.month) as DaySpan;
+  return dayDate(test.day, test.month, year) as DaySpan | null;
+}
+
+/** A date with no year, on its most recent year that does not start after `today`. */
+function latestSpan(test: DateTest, today: string): DaySpan | null {
+  if ('from' in test) return test;
+  const year = parseIso(today).y;
+  const span = spanIn(test, year);
+  return span !== null && span.from <= today ? span : spanIn(test, year - 1);
+}
+
+/** The days of `a` up to the end of `b`, or null when `a` would start after `b` ends. */
+function spanTo(a: DaySpan | null, b: DaySpan | null): DaySpan | null {
+  return a === null || b === null || a.from > b.to ? null : { from: a.from, to: b.to };
+}
+
+/** `test` in `year`, or in the year before when that would start after `limit`. */
+function spanNotAfter(test: DateTest, year: number, limit: string): DaySpan | null {
+  const span = spanIn(test, year);
+  return span !== null && span.from <= limit ? span : spanIn(test, year - 1);
+}
+
+/** `test` in `year`, or in the year after when that would end before `limit`. */
+function spanNotBefore(test: DateTest, year: number, limit: string): DaySpan | null {
+  const span = spanIn(test, year);
+  return span !== null && span.to >= limit ? span : spanIn(test, year + 1);
+}
+
+/**
+ * The days from `a` to `b`, both included. A side with no year takes the year of the other, or
+ * the current year when neither has one. When the start then falls after the end, the range
+ * runs over a new year ("20 dec to 5 jan"). Null when a day does not exist or the end comes first.
+ */
+function joinSpans(a: DateTest, b: DateTest, today: string): DaySpan | null {
+  if ('from' in b) return spanTo(spanNotAfter(a, parseIso(b.to).y, b.to), b);
+  if ('from' in a) return spanTo(a, spanNotBefore(b, parseIso(a.from).y, a.from));
+  const end = spanIn(b, parseIso(today).y);
+  return end === null ? null : spanTo(spanNotAfter(a, parseIso(today).y, end.to), end);
+}
+
+/** An open range from a word before one date: "since 3 dec", "before 3 dec". */
+function openSpan(word: string, date: DateTest, today: string, words: SearchWords): DaySpan | null {
+  const span = latestSpan(date, today);
+  if (span === null) return null;
+  const { firstDay, lastDay } = SEARCH_RULES;
+  if (words.since.includes(word)) return { from: span.from, to: lastDay };
+  if (words.after.includes(word)) return { from: addDays(span.to, 1), to: lastDay };
+  if (words.until.includes(word)) return { from: firstDay, to: span.to };
+  if (words.before.includes(word)) return { from: firstDay, to: addDays(span.from, -1) };
+  return null;
+}
+
+/** Terms already read, and the words typed in quotes, which never join a range. */
+interface RangeInput {
+  terms: readonly SearchTerm[];
+  quoted: ReadonlySet<SearchTerm>;
+  today: string;
+  words: SearchWords;
+}
+
+/** A plain word typed alone, from `list`: not a date, amount or limit, and not in quotes. */
+function isWord(input: RangeInput, at: number, list: readonly string[]): boolean {
+  const t = input.terms[at];
+  return (
+    t !== undefined &&
+    !input.quoted.has(t) &&
+    t.date === undefined &&
+    t.amount === undefined &&
+    t.range === undefined &&
+    list.includes(t.text)
+  );
+}
+
+function dateAt(input: RangeInput, at: number): DateTest | null {
+  return input.terms[at]?.date ?? null;
+}
+
+/** The range that starts at term `at`, and how many terms it takes. Null when none starts there. */
+function rangeAt(input: RangeInput, at: number): { date: DaySpan; used: number } | null {
+  const { words, today } = input;
+  // "between 1 dec and 7 dec"
+  const first = dateAt(input, at + 1);
+  const last = dateAt(input, at + 3);
+  if (isWord(input, at, [words.between]) && isWord(input, at + 2, [words.and])) {
+    const span = first !== null && last !== null ? joinSpans(first, last, today) : null;
+    if (span !== null) return { date: span, used: 4 };
+  }
+  // "1 dec to 7 dec", and "from 1 dec to 7 dec"
+  const lead = isWord(input, at, words.since) && first !== null ? 1 : 0;
+  const start = dateAt(input, at + lead);
+  const end = isWord(input, at + lead + 1, words.through) ? dateAt(input, at + lead + 2) : null;
+  const span = start !== null && end !== null ? joinSpans(start, end, today) : null;
+  if (span !== null) return { date: span, used: lead + 3 };
+  // "since 3 dec", "after 3 dec", "until 3 dec", "before 3 dec"
+  const word = input.terms[at];
+  if (word === undefined || first === null || input.quoted.has(word)) return null;
+  const open = openSpan(word.text, first, today, words);
+  return open === null ? null : { date: open, used: 2 };
+}
+
+/**
+ * Joins date terms into ranges: "1 dec to 7 dec", "between 1 dec and 7 dec", "since 3 dec",
+ * "after 3 dec", "until 3 dec", "before 3 dec", "from 1 dec to 7 dec". A word in quotes never
+ * joins. A word that does not join stays a word, so "to" still finds "Trip to Porto".
+ */
+function joinDateRanges(input: RangeInput): SearchTerm[] {
+  const out: SearchTerm[] = [];
+  let i = 0;
+  while (i < input.terms.length) {
+    const range = rangeAt(input, i);
+    if (range === null) {
+      out.push(input.terms[i] as SearchTerm);
+      i += 1;
+      continue;
+    }
+    const text = input.terms
+      .slice(i, i + range.used)
+      .map((t) => t.text)
+      .join(' ');
+    out.push({ text, date: range.date });
+    i += range.used;
+  }
+  return out;
+}
+
 /**
  * Read what was typed into search terms. Every term must find the expense (AND). Words next to
  * each other are read together when they make one date or limit: "12 march 2026", "mar 2026",
- * "last week", "over 50". `today` is the group's calendar day (`YYYY-MM-DD`).
+ * "last week", "over 50". Dates then join into ranges: "1 dec to 7 dec", "since 3 dec". `today`
+ * is the group's calendar day (`YYYY-MM-DD`).
  */
 export function parseQuery(
   raw: string,
@@ -253,11 +385,15 @@ export function parseQuery(
 ): SearchTerm[] {
   const tokens = tokenize(foldText(raw));
   const terms: SearchTerm[] = [];
+  // Words typed in quotes are text only: they never join a date range.
+  const quoted = new Set<SearchTerm>();
   let i = 0;
   while (i < tokens.length) {
     const tok = tokens[i] as Token;
     if (tok.quoted) {
-      terms.push({ text: tok.text });
+      const term = { text: tok.text };
+      quoted.add(term);
+      terms.push(term);
       i += 1;
       continue;
     }
@@ -334,5 +470,5 @@ export function parseQuery(
     terms.push(singleTerm(tok.text));
     i += 1;
   }
-  return terms;
+  return joinDateRanges({ terms, quoted, today, words });
 }
