@@ -49,9 +49,9 @@ test('the demo group: off by default; on, a phone opens it, adds an expense, and
   await openTab(phone.page, 'More');
   await phone.page.getByRole('link', { name: 'Settings and privacy' }).click();
   await expect(
-    phone.page.getByText('The demo group has no PIN, and its link cannot be changed.'),
+    phone.page.getByText('The demo group has no PIN, and its link cannot be changed.').first(),
   ).toBeVisible();
-  await expect(phone.page.getByRole('button', { name: 'Delete group' })).toHaveCount(0);
+  await expect(phone.page.getByRole('button', { name: /^Delete group/ })).toHaveCount(0);
 
   // The server resets the demo: a new group with a new link, the old one deleted.
   const first = (await (await fetch(`${apiUrl}/v1/demo`)).json()) as { group_id: string };

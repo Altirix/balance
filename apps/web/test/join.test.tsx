@@ -297,13 +297,13 @@ describe('settings: this device', () => {
     const user = userEvent.setup();
     renderAt('/more/settings');
     const t = en.screens.settings;
-    expect(await screen.findByText(t.youAre('Ana', 'Flat 12'))).toBeVisible();
+    expect(await screen.findByText(t.youAre('Ana'))).toBeVisible();
 
-    await user.click(screen.getByRole('link', { name: en.common.change }));
+    await user.click(screen.getByRole('button', { name: /^You are Ana/ }));
     await expectHeading({ level: 1, name: en.common.whoAreYou });
     await user.click(await screen.findByRole('button', { name: /^Chloe/ }));
 
-    expect(await screen.findByText(t.youAre('Chloe', 'Flat 12'))).toBeVisible();
+    expect(await screen.findByText(t.youAre('Chloe'))).toBeVisible();
     await waitFor(async () =>
       expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(
         log.events[3]!.entity_id,

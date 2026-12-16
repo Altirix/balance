@@ -511,6 +511,9 @@ describe('group currency', () => {
   it('shows the group currency in settings, read only', async () => {
     await seedWithDan();
     renderAt('/more/settings');
-    expect(await screen.findByText(c.group.body('British pound', 'GBP'))).toBeVisible();
+    // A plain row with the code and no › (card-reuse sheet 02).
+    const row = await screen.findByText(en.common.groupCurrency);
+    expect(row.closest('.more__row')).toHaveTextContent('GBP');
+    expect(row.closest('button, a')).toBeNull();
   });
 });

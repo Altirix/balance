@@ -329,21 +329,25 @@ describe('Settings', () => {
     const db = await deviceB();
     renderAt('/more/settings');
     const user = userEvent.setup();
+    // The Group PIN row says None, and opens the PIN sheet (card-reuse sheet 02).
+    const pinRow = await screen.findByRole('button', { name: /^Group PIN/ });
+    await waitFor(() => expect(pinRow).toHaveTextContent(en.screens.settings.pinOff));
+    await user.click(pinRow);
     await expectHeading({ name: en.common.groupPin });
     expect(screen.getByText(sec.pin.about)).toBeVisible();
     expect(sec.pin.about).toContain('does not encrypt');
-    expect(await screen.findByText(sec.pin.stateOff)).toBeVisible();
-
-    await user.click(screen.getByRole('button', { name: sec.pin.set }));
-    await user.type(screen.getByLabelText(sec.pin.new), PIN);
+    // No PIN yet: the sheet opens on the Set a PIN card (board SettingsPin).
+    await user.type(await screen.findByLabelText(sec.pin.new), PIN);
     await user.type(screen.getByLabelText(sec.pin.again), '482917');
-    await user.click(screen.getAllByRole('button', { name: sec.pin.set }).at(-1) as HTMLElement);
+    await user.click(screen.getByRole('button', { name: sec.pin.set }));
     expect(await screen.findByText(sec.pin.errorMatch)).toBeVisible();
     await user.clear(screen.getByLabelText(sec.pin.again));
     await user.type(screen.getByLabelText(sec.pin.again), PIN);
-    await user.click(screen.getAllByRole('button', { name: sec.pin.set }).at(-1) as HTMLElement);
+    await user.click(screen.getByRole('button', { name: sec.pin.set }));
     expect(await screen.findByText(sec.pin.doneSet)).toBeVisible();
-    expect(await screen.findByText(sec.pin.stateOn)).toBeVisible();
+    // With a PIN the card offers Change, and Remove one tap away.
+    expect(await screen.findByLabelText(sec.pin.current)).toBeVisible();
+    expect(screen.getByRole('button', { name: sec.pin.remove })).toBeVisible();
     expect(server.pin).toBe(PIN);
     const row = await db.groups.get(w.groupId);
     expect(row?.grant).toBe(server.grants.get('device-b'));
@@ -352,12 +356,13 @@ describe('Settings', () => {
     expect(server.pin).toBe(PIN);
   });
 
-  it('gets a new link after a confirmation and shows it', async () => {
+  it('gets a new link from its sheet and shows it', async () => {
     const db = await deviceB();
     renderAt('/more/settings');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: sec.link.rotate }));
-    expect(screen.getByText(sec.link.confirmBody)).toBeVisible();
+    await user.click(await screen.findByRole('button', { name: /^Group link/ }));
+    // The sheet asks once (board SettingsLink); the × keeps the old link.
+    expect(await screen.findByText(sec.link.rotateAbout)).toBeVisible();
     await user.click(screen.getByRole('button', { name: sec.link.confirm }));
     expect(await screen.findByText(sec.link.done)).toBeVisible();
     const row = await db.groups.get(w.groupId);
@@ -374,7 +379,7 @@ describe('Settings', () => {
     const deviceId = (await db.meta.get('device_id'))?.value;
     const router = renderAt('/more/settings');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: sec.leave.action }));
+    await user.click(await screen.findByRole('button', { name: /^Leave group on this device/ }));
     expect(await screen.findByText(sec.leave.confirmUnsynced(1))).toBeVisible();
     await user.click(screen.getByRole('button', { name: sec.leave.confirm }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));

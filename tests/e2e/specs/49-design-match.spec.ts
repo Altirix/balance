@@ -32,7 +32,11 @@ import { installImageFixtures } from '../support/image-fixtures.ts';
  * DESIGN_SHOTS_DIR and DESIGN_THEMES: see support/design-shots.ts.
  */
 
-type Reach = (page: Page) => Promise<void>;
+/** Gets the page to a state; may return a step that undoes what it changed on the server. */
+type Reach = (page: Page) => Promise<void | (() => Promise<void>)>;
+
+/** The PIN the settings-pin states set and remove again. */
+const PIN = '246810';
 
 /** More, then Categories, from wherever the last state left the page. */
 async function openCategories(page: Page): Promise<void> {
@@ -54,6 +58,13 @@ async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<voi
   if ((await page.getByRole('navigation', { name: 'Group' }).count()) === 0)
     await page.goto('/group');
   await openTab(page, name);
+}
+
+/** More › Settings and privacy. */
+async function openSettings(page: Page): Promise<void> {
+  await tab(page, 'More');
+  await page.getByRole('link', { name: 'Settings and privacy' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Settings and privacy' }).waitFor();
 }
 
 /** The Summary tab with its period control: an opened view closes first (gap 98). */
@@ -463,6 +474,50 @@ const REACH: Record<string, Reach> = {
     await summaryPeriods(page);
     await page.getByRole('button', { name: 'Custom' }).click();
   },
+  settings: async (page) => {
+    await openSettings(page);
+  },
+  'settings-pin': async (page) => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Group PIN/ }).click();
+  },
+  'settings-pin-set': async (page) => {
+    // Set a PIN through the sheet, then open it again without the "PIN set" notice.
+    await REACH['settings-pin']!(page);
+    const sheet = page.getByRole('dialog', { name: 'Group PIN' });
+    await sheet.getByLabel('New PIN').fill(PIN);
+    await sheet.getByLabel('Type it again').fill(PIN);
+    await sheet.getByRole('button', { name: 'Set PIN' }).click();
+    await sheet.getByRole('heading', { name: 'Change PIN' }).waitFor();
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: /^Group PIN/ }).click();
+  },
+  'settings-pin-remove': async (page) => {
+    await REACH['settings-pin']!(page);
+    const sheet = page.getByRole('dialog', { name: 'Group PIN' });
+    await sheet.getByRole('button', { name: 'Remove PIN' }).click();
+    // Remove the PIN again, so the states after this one see a group without one.
+    return async () => {
+      await page.getByRole('button', { name: /^Group PIN/ }).click();
+      await sheet.getByRole('button', { name: 'Remove PIN' }).click();
+      await sheet.getByLabel('Current PIN').fill(PIN);
+      await sheet.getByRole('button', { name: 'Remove PIN' }).first().click();
+      await sheet.getByRole('heading', { name: 'Set a PIN' }).waitFor();
+      await sheet.getByRole('button', { name: 'Close' }).click();
+    };
+  },
+  'settings-link': async (page) => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Group link/ }).click();
+  },
+  'settings-leave': async (page) => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Leave group on this device/ }).click();
+  },
+  'settings-delete': async (page) => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Delete group/ }).click();
+  },
   more: async (page) => {
     // Board More is drawn for a server with accounts on (D52): the instance answer says so, and
     // the app is reloaded to read it.
@@ -780,6 +835,8 @@ test('every board with elements has a way to reach its screen', () => {
 test('the app shows what each design board shows', async ({ browser, newDevice, watch }) => {
   test.setTimeout(180_000);
   const { a, link } = await startFlat(newDevice, watch);
+  // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
+  watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
   const page = a.page;
   await openTab(page, 'Expenses');
   await addExpense(page, { title: 'Groceries', amount: '48.00', paidBy: 'Ben' });
@@ -794,10 +851,11 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
       grown = true;
     }
     await test.step(screen.id, async () => {
-      await reach(page);
+      const undo = await reach(page);
       await checkScreen(page, screen);
       await sideBySide(browser, page, screen);
       if ((await openSheets(page)) > 0) await page.keyboard.press('Escape');
+      if (undo !== undefined) await undo();
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
     });
   }

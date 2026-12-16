@@ -7,14 +7,16 @@ import '../styles/delete-sheet.css';
 interface ConfirmSheetProps {
   title: string;
   closeLabel: string;
-  /** What the step is about: a name, a line under it, and an amount on the right. */
-  name: string;
+  /** What the step is about, in a card: a name, a line under it, and an amount on the right. */
+  name?: string;
   meta?: string;
   amount?: string;
   /** What happens, and what stays. */
   children: ReactNode;
   yes: string;
   yesIcon?: ReactNode;
+  /** False keeps the red button off, for example until the group name is typed. */
+  ready?: boolean;
   /** Shown when `onYes` throws; the sheet stays open. */
   failed: string;
   onYes: () => Promise<void>;
@@ -58,17 +60,19 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
       portal={false}
       onClose={props.onClose}
     >
-      <div className="delete-sheet__card">
-        <span className="delete-sheet__text">
-          <span className="delete-sheet__name">{props.name}</span>
-          {props.meta === undefined ? null : (
-            <span className="delete-sheet__meta">{props.meta}</span>
+      {props.name === undefined ? null : (
+        <div className="delete-sheet__card">
+          <span className="delete-sheet__text">
+            <span className="delete-sheet__name">{props.name}</span>
+            {props.meta === undefined ? null : (
+              <span className="delete-sheet__meta">{props.meta}</span>
+            )}
+          </span>
+          {props.amount === undefined ? null : (
+            <span className="delete-sheet__amount">{props.amount}</span>
           )}
-        </span>
-        {props.amount === undefined ? null : (
-          <span className="delete-sheet__amount">{props.amount}</span>
-        )}
-      </div>
+        </div>
+      )}
       <div id={`${uid}-body`} className="delete-sheet__body">
         {props.children}
       </div>
@@ -80,7 +84,7 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
       <button
         type="button"
         className="button button--block button--danger delete-sheet__yes"
-        disabled={busy}
+        disabled={busy || props.ready === false}
         onClick={() => void yes()}
       >
         {props.yesIcon}

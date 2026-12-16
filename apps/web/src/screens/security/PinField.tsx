@@ -33,6 +33,16 @@ interface PinFieldProps {
  * One PIN input. Hidden like a password, number pad on phones, no autofill or spell check, so
  * the PIN is not saved by the browser or shown on screen.
  */
+/** The attributes every PIN input shares. */
+export const PIN_INPUT = {
+  type: 'password',
+  inputMode: 'numeric',
+  pattern: '[0-9]*',
+  autoComplete: 'off',
+  spellCheck: false,
+  maxLength: MAX_PIN_LENGTH,
+} as const;
+
 export function PinField({ id, label, value, onChange, errorId, hint, autoFocus }: PinFieldProps) {
   const hintId = hint === undefined ? undefined : `${id}-hint`;
   const describedBy = [hintId, errorId].filter((v) => v !== undefined).join(' ') || undefined;
@@ -44,12 +54,7 @@ export function PinField({ id, label, value, onChange, errorId, hint, autoFocus 
       <input
         id={id}
         className="input"
-        type="password"
-        inputMode="numeric"
-        pattern="[0-9]*"
-        autoComplete="off"
-        spellCheck={false}
-        maxLength={MAX_PIN_LENGTH}
+        {...PIN_INPUT}
         value={value}
         // Keep digits only, so a pasted PIN with spaces still works.
         onChange={(e) => onChange(e.currentTarget.value.replace(/\D/g, ''))}

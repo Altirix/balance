@@ -9,13 +9,17 @@ export const security = {
     about:
       'A PIN is an extra check. A new device must enter it before it can open the group. ' +
       'The PIN does not encrypt your data. Anyone with the link and the PIN can open the group.',
-    stateOn: 'This group has a PIN.',
-    stateOff: 'This group has no PIN.',
+    aboutSet:
+      'This group has a PIN. A new device must enter it before it can open the group. ' +
+      'The PIN does not encrypt your data.',
+    aboutRemove: 'Removing the PIN means the link alone opens the group again.',
     stateUnknown: 'Connect to the internet to see the PIN setting.',
     format: `Use ${MIN_PIN_LENGTH} to ${MAX_PIN_LENGTH} digits.`,
     current: 'Current PIN',
     new: 'New PIN',
-    again: 'Type the new PIN again',
+    again: 'Type it again',
+    digits: `${MIN_PIN_LENGTH} to ${MAX_PIN_LENGTH} digits`,
+    setHeading: 'Set a PIN',
     set: 'Set PIN',
     change: 'Change PIN',
     remove: 'Remove PIN',
@@ -46,10 +50,7 @@ export const security = {
       'Get a new link if the link reached someone who should not have it. The old link stops ' +
       'working at once on every device. Members must open the new link.',
     rotateWithPin: 'Because the group has a PIN, members must also enter the PIN again.',
-    rotate: 'Get a new link',
     confirmTitle: 'Get a new link?',
-    confirmBody:
-      'The old link stops working at once, also for members. You must send them the new link.',
     confirm: 'Yes, get a new link',
     working: 'Making a new link',
     done: 'New link ready. The old link no longer works. Share this link with members only.',

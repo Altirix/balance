@@ -160,7 +160,9 @@ test('the real reader reads a drawn receipt on the device and fills the review s
   const reader = watch.requests.filter((u) => u.includes('/ocr/'));
   expect(reader.some((u) => u.includes(PADDLE_FOLDER))).toBe(true);
   expect(reader.every((u) => u.startsWith(appUrl))).toBe(true);
-  expect(watch.requests.filter((u) => /cdn|jsdelivr|unpkg/.test(u))).toEqual([]);
+  // The host only: a chunk's content hash can spell "cdn" (ItemsCard-HC3aEcdn.js did).
+  const cdn = (u: string) => /cdn|jsdelivr|unpkg/.test(new URL(u).hostname);
+  expect(watch.requests.filter(cdn)).toEqual([]);
 });
 
 test('a device with no WebAssembly SIMD gets no reading on the device, and says so', async ({

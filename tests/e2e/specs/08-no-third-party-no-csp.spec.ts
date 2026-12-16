@@ -39,7 +39,7 @@ test('a full session makes no third-party request, no CSP violation, and no toke
   await leaveSheet(a.page);
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await expect(a.page.getByText('You are Ana in Flat 12.')).toBeVisible();
+  await expect(a.page.getByRole('button', { name: /^You are Ana/ })).toBeVisible();
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
   await expect(b.page.getByRole('link', { name: /^Walk, / })).toBeVisible();

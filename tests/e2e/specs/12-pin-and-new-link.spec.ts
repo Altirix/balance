@@ -37,16 +37,19 @@ test('A sets a PIN and gets a new link; held B pastes it, enters the PIN, and it
   // A sets a PIN in Settings.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await expect(a.page.getByText('This group has no PIN.')).toBeVisible();
-  await a.page.getByRole('button', { name: 'Set PIN' }).click();
+  await a.page.getByRole('button', { name: /^Group PIN/ }).click();
   await a.page.getByLabel('New PIN', { exact: true }).fill(PIN);
-  await a.page.getByLabel('Type the new PIN again').fill(PIN);
+  await a.page.getByLabel('Type it again').fill(PIN);
   await a.page.getByRole('button', { name: 'Set PIN' }).click();
   await expect(a.page.getByText(/^PIN set\./)).toBeVisible();
-  await expect(a.page.getByText('This group has a PIN.')).toBeVisible();
+  await expect(a.page.getByLabel('Current PIN')).toBeVisible();
+  await a.page
+    .getByRole('dialog', { name: 'Group PIN' })
+    .getByRole('button', { name: 'Close' })
+    .click();
 
   // A gets a new link. The old link stops working at once.
-  await a.page.getByRole('button', { name: 'Get a new link' }).click();
+  await a.page.getByRole('button', { name: /^Group link/ }).click();
   await a.page.getByRole('button', { name: 'Yes, get a new link' }).click();
   await expect(a.page.getByText(/^New link ready\./)).toBeVisible();
   const fresh = parseLink(await shownLink(a.page, 'Copy new group link'));

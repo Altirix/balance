@@ -176,15 +176,20 @@ export function RowGroup(props: { id: string; heading: string; children: ReactNo
   );
 }
 
-interface NavRowProps {
-  to: string;
+interface RowTextProps {
   label: ReactNode;
   sub?: ReactNode;
+  /** A short value before the end mark, such as "GBP" or "None". */
+  value?: ReactNode;
   Icon: ComponentType<{ className?: string }>;
 }
 
-/** The icon, label and second line of a More-style row. */
-function RowText({ label, sub, subId, Icon }: Omit<NavRowProps, 'to'> & { subId?: string }) {
+interface NavRowProps extends RowTextProps {
+  to: string;
+}
+
+/** The icon, label, second line and value of a More-style row. */
+function RowText({ label, sub, value, subId, Icon }: RowTextProps & { subId?: string }) {
   return (
     <>
       <Icon className="icon more__row-icon" />
@@ -196,7 +201,17 @@ function RowText({ label, sub, subId, Icon }: Omit<NavRowProps, 'to'> & { subId?
           </span>
         )}
       </span>
+      {value === undefined ? null : <span className="more__row-value">{value}</span>}
     </>
+  );
+}
+
+/** A More-style row that only shows something, such as the group currency. */
+export function InfoRow(text: RowTextProps) {
+  return (
+    <div className="more__row">
+      <RowText {...text} />
+    </div>
   );
 }
 
@@ -211,7 +226,7 @@ export function NavRow({ to, ...text }: NavRowProps) {
   );
 }
 
-interface ActionRowProps extends Omit<NavRowProps, 'to'> {
+interface ActionRowProps extends RowTextProps {
   /** The mark on the right: › by default, a download arrow for a file, none for a step done here. */
   End?: ComponentType<{ className?: string }> | null;
   /** Red: a step that removes something, such as Delete account. */

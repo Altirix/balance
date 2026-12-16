@@ -120,12 +120,14 @@ describe('inside the demo group (D36)', () => {
     stub({});
     await seedGroup({ demo: DEMO });
     renderAt('/more/settings');
-    expect(await screen.findByText(d.refused.security)).toBeVisible();
+    // The PIN and link rows both say why, and none of the four rows opens anything.
+    expect(await screen.findAllByText(d.refused.security)).toHaveLength(2);
     expect(screen.getByText(d.refused.import)).toBeVisible();
     expect(screen.getByText(d.refused.delete)).toBeVisible();
-    expect(screen.queryByRole('heading', { name: en.common.groupPin })).toBeNull();
-    expect(screen.queryByRole('button', { name: en.security.link.rotate })).toBeNull();
-    expect(screen.queryByRole('heading', { name: en.common.deleteGroup })).toBeNull();
+    for (const name of [en.common.groupPin, en.common.groupLink, en.common.deleteGroup]) {
+      expect(screen.queryByRole('button', { name: new RegExp(`^${name}`) })).toBeNull();
+    }
+    expect(screen.queryByRole('link', { name: /^Import from another app/ })).toBeNull();
   });
 
   it('the photo row has no add tile, and says why in its place', async () => {
