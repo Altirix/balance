@@ -327,7 +327,6 @@ export function scanRoutes(
   // before any budget, body byte, or job.
   routes.post(SCAN_PATH, refuseInDemo(), async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
 
     // The IP budget is first and is used even when the request fails a later check, so a client
     // cannot probe the checks for free.
@@ -382,7 +381,6 @@ export function scanRoutes(
 
   routes.get(SCAN_JOB_PATH, rate.pull, (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const jobId = c.req.param('jobId');
     if (jobId.length !== SCAN_JOB_ID_LENGTH) return notFound(c);
     const view = scan.read(group.id, jobId);

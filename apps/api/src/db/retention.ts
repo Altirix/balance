@@ -3,6 +3,7 @@ import type { LimitsConfig } from '../config';
 import type { Database } from './client';
 import { assertCredentials, GroupDeletedError, type RequestCredentials } from './group-security';
 import { groups } from './schema/index';
+import { lockGroupRow } from './group-security';
 
 /**
  * Inactive group retention (decision O3). All times come from the database clock (`now()`), never
@@ -89,11 +90,7 @@ export async function keepGroup(
   r: RetentionSettings,
 ): Promise<string | null> {
   await db.transaction(async (tx) => {
-    const [row] = await tx
-      .select({ tokenHash: groups.tokenHash, pinHash: groups.pinHash, deletedAt: groups.deletedAt })
-      .from(groups)
-      .where(eq(groups.id, groupId))
-      .for('update');
+    const row = await lockGroupRow(tx, groupId);
     // Only a purge removes a group row.
     if (row === undefined) throw new GroupDeletedError();
     await assertCredentials(tx, groupId, row, credentials);

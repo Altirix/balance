@@ -64,3 +64,4 @@ export {
 } from './storage/config';
 export { StorageError, type ObjectStorage } from './storage/types';
 export { attachmentObjects } from './db/schema/index';
+export { lockGroupRow } from './db/group-security';

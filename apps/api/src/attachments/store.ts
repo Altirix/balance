@@ -8,6 +8,7 @@ import type { InstanceGuard } from '../security/instance';
 import { checkAttachmentQuota, type GroupQuota } from '../security/quota';
 import { objectKey } from '../storage/keys';
 import type { ObjectStorage } from '../storage/types';
+import { lockGroupRow } from '../db/group-security';
 
 /**
  * Store functions of attachment files (D19). The order of an upload, in one place:
@@ -58,11 +59,7 @@ export async function reserveAttachment(
   deps: ReserveDeps,
 ): Promise<ReserveOutcome> {
   const outcome = await db.transaction(async (tx): Promise<ReserveOutcome> => {
-    const [group] = await tx
-      .select({ tokenHash: groups.tokenHash, pinHash: groups.pinHash, deletedAt: groups.deletedAt })
-      .from(groups)
-      .where(eq(groups.id, file.groupId))
-      .for('update');
+    const group = await lockGroupRow(tx, file.groupId);
     if (group === undefined) throw new GroupNotFoundError();
     await assertCredentials(tx, file.groupId, group, credentials);
 

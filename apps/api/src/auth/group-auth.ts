@@ -150,6 +150,9 @@ export function groupAuth(
       return (await isDeletedGroupToken(db, hash)) ? groupDeleted(c) : reject(c);
     }
     if (row.deletedAt !== null) return groupDeleted(c);
+    // The token must open the group the path names. Same 401, not charged: the token is real.
+    const pathId = c.req.param('id');
+    if (pathId !== undefined && pathId !== row.id) return unauthorized(c);
     let grantHash: Uint8Array | null = null;
     if (row.pinHash !== null && requireGrant) {
       grantHash = await findGrant(db, row.id, c.req.header(PIN_GRANT_HEADER));

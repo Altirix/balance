@@ -1,36 +1,18 @@
 import { Hono, type Context } from 'hono';
 import type { z } from 'zod/mini';
 import {
-  PIN_CHANGED_CODE,
   PIN_INCORRECT_CODE,
   RemovePinRequest,
   RotateLinkRequest,
   SetPinRequest,
-  TOKEN_IN_USE_CODE,
   UnlockRequest,
   type GroupSecurityResponse,
 } from '@balance/schema';
-import {
-  groupAuth,
-  groupDeleted,
-  pinRequired,
-  unauthorized,
-  type GroupAuthEnv,
-} from '../auth/group-auth';
+import { groupAuth, type GroupAuthEnv } from '../auth/group-auth';
 import { hashPin, verifyPin } from '../auth/pin';
 import { hashGroupToken, tokenHashesEqual } from '../auth/token';
 import type { Database } from '../db/client';
-import {
-  CredentialsChangedError,
-  GrantRevokedError,
-  GroupDeletedError,
-  PinChangedError,
-  removePin,
-  rotateToken,
-  SecretInUseError,
-  storePin,
-  storeUnlock,
-} from '../db/group-security';
+import { removePin, rotateToken, storePin, storeUnlock } from '../db/group-security';
 import { utcDate } from '../local-date';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
@@ -73,24 +55,8 @@ function pinIncorrect(c: Context): Response {
   return c.json(errorBody(PIN_INCORRECT_CODE, 'The PIN is not right.'), 403);
 }
 
-function pinChanged(c: Context): Response {
-  return c.json(errorBody(PIN_CHANGED_CODE, 'The PIN changed. Try again.'), 409);
-}
-
 function securityBody(pinSet: boolean): GroupSecurityResponse {
   return { pin_set: pinSet };
-}
-
-/** Maps a store error to its response, or rethrows. */
-function storeErrorResponse(c: Context, err: unknown): Response {
-  if (err instanceof CredentialsChangedError) return unauthorized(c);
-  if (err instanceof GroupDeletedError) return groupDeleted(c);
-  if (err instanceof GrantRevokedError) return pinRequired(c);
-  if (err instanceof PinChangedError) return pinChanged(c);
-  if (err instanceof SecretInUseError) {
-    return c.json(errorBody(TOKEN_IN_USE_CODE, 'Make a new secret and try again.'), 409);
-  }
-  throw err;
 }
 
 export interface GroupSecurityRoutesOptions {
@@ -154,7 +120,6 @@ export function groupSecurityRoutes(
 
   routes.post(UNLOCK_PATH, tokenOnly, limits.unlock, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await readSecretBody(c, UnlockRequest);
     if (!body.ok) return body.response;
     const { pinHash, tokenHash } = c.get('credentials');
@@ -164,21 +129,17 @@ export function groupSecurityRoutes(
       (await verify(body.data.pin, pinHash)) ? null : pinIncorrect(c),
     );
     if (refused !== null) return refused;
-    try {
-      await storeUnlock(db, {
-        groupId: group.id,
-        tokenHash,
-        verifiedPinHash: pinHash,
-        grant: {
-          deviceId: body.data.device_id,
-          grantHash: hashGroupToken(body.data.grant),
-          date: today(),
-        },
-        maxGrants: quota.maxPinGrantsPerGroup,
-      });
-    } catch (err) {
-      return storeErrorResponse(c, err);
-    }
+    await storeUnlock(db, {
+      groupId: group.id,
+      tokenHash,
+      verifiedPinHash: pinHash,
+      grant: {
+        deviceId: body.data.device_id,
+        grantHash: hashGroupToken(body.data.grant),
+        date: today(),
+      },
+      maxGrants: quota.maxPinGrantsPerGroup,
+    });
     return c.json(securityBody(true));
   });
 
@@ -186,7 +147,6 @@ export function groupSecurityRoutes(
   // the others, and the start page must not hand out a dead link.
   routes.post(PIN_PATH, withGrant, refuseInDemo(), limits.push, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await readSecretBody(c, SetPinRequest);
     if (!body.ok) return body.response;
     const { pinHash, tokenHash } = c.get('credentials');
@@ -208,27 +168,22 @@ export function groupSecurityRoutes(
       },
     );
     if (refused !== null) return refused;
-    try {
-      await storePin(db, {
-        groupId: group.id,
-        tokenHash,
-        expectedPinHash: pinHash,
-        newPinHash,
-        grant: {
-          deviceId: body.data.device_id,
-          grantHash: hashGroupToken(body.data.grant),
-          date: today(),
-        },
-      });
-    } catch (err) {
-      return storeErrorResponse(c, err);
-    }
+    await storePin(db, {
+      groupId: group.id,
+      tokenHash,
+      expectedPinHash: pinHash,
+      newPinHash,
+      grant: {
+        deviceId: body.data.device_id,
+        grantHash: hashGroupToken(body.data.grant),
+        date: today(),
+      },
+    });
     return c.json(securityBody(true));
   });
 
   routes.post(PIN_REMOVE_PATH, withGrant, refuseInDemo(), limits.push, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await readSecretBody(c, RemovePinRequest);
     if (!body.ok) return body.response;
     const { pinHash, tokenHash } = c.get('credentials');
@@ -237,17 +192,12 @@ export function groupSecurityRoutes(
       (await verify(body.data.current_pin, pinHash)) ? null : pinIncorrect(c),
     );
     if (refused !== null) return refused;
-    try {
-      await removePin(db, { groupId: group.id, tokenHash, verifiedPinHash: pinHash });
-    } catch (err) {
-      return storeErrorResponse(c, err);
-    }
+    await removePin(db, { groupId: group.id, tokenHash, verifiedPinHash: pinHash });
     return c.json(securityBody(false));
   });
 
   routes.post(LINK_PATH, withGrant, refuseInDemo(), limits.push, async (c) => {
     const group = c.get('group');
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const body = await readSecretBody(c, RotateLinkRequest);
     if (!body.ok) return body.response;
     const { tokenHash, grantHash } = c.get('credentials');
@@ -255,22 +205,17 @@ export function groupSecurityRoutes(
     // A retry after a lost response: the device already uses the new token (D06 style
     // idempotency). Nothing changes; the grants of the first call stay.
     if (tokenHashesEqual(newTokenHash, tokenHash)) return c.json(securityBody(group.pinSet));
-    let result;
-    try {
-      result = await rotateToken(db, {
-        groupId: group.id,
-        oldTokenHash: tokenHash,
-        newTokenHash,
-        presentedGrantHash: grantHash,
-        grant: {
-          deviceId: body.data.device_id,
-          grantHash: hashGroupToken(body.data.grant),
-          date: today(),
-        },
-      });
-    } catch (err) {
-      return storeErrorResponse(c, err);
-    }
+    const result = await rotateToken(db, {
+      groupId: group.id,
+      oldTokenHash: tokenHash,
+      newTokenHash,
+      presentedGrantHash: grantHash,
+      grant: {
+        deviceId: body.data.device_id,
+        grantHash: hashGroupToken(body.data.grant),
+        date: today(),
+      },
+    });
     // The old link is cut off, so whoever spent the PIN budget with it is gone too.
     limits.resetPinAttempts(group.id);
     // Scan jobs started with the old link are dropped too (M5 review, U12).

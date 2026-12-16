@@ -1,11 +1,12 @@
-import { asc, eq, lte } from 'drizzle-orm';
+import { asc, lte } from 'drizzle-orm';
 import { ClientEvent, newId, SYSTEM_DEVICE_ID } from '@balance/schema';
 import type { Database } from '../db/client';
 import { appendInTransaction, SERVER_CALLER } from '../db/event-store';
 import { notifyGroupChanged } from '../db/head-notify';
 import { afterUnlink, deleteLink, readReset } from '../db/member-access';
-import { groups, memberResets } from '../db/schema/index';
+import { memberResets } from '../db/schema/index';
 import type { GroupStateLoader } from '../sync/state-loader';
+import { lockGroupRow } from '../db/group-security';
 
 /** The `member.updated` from author "system" that clears the payment details of a member. */
 function clearHandles(
@@ -51,11 +52,7 @@ export async function finishDueResets(
   let finished = 0;
   for (const { groupId, memberId } of due) {
     const done = await db.transaction(async (tx) => {
-      const [group] = await tx
-        .select({ headSeq: groups.headSeq, deletedAt: groups.deletedAt })
-        .from(groups)
-        .where(eq(groups.id, groupId))
-        .for('update');
+      const group = await lockGroupRow(tx, groupId);
       if (group === undefined || group.deletedAt !== null) return null;
       const reset = await readReset(tx, groupId, memberId);
       if (reset?.dueAt == null || reset.dueAt > now) return null;

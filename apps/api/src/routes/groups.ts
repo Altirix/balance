@@ -10,7 +10,7 @@ import {
   type InstanceResponse,
   type GroupResponse,
 } from '@balance/schema';
-import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import { groupAuth, type GroupAuthEnv } from '../auth/group-auth';
 import { hashGroupToken, readBearerToken } from '../auth/token';
 import { AUTH_HEADER } from '../constants';
 import type { Database } from '../db/client';
@@ -211,7 +211,6 @@ export function groupRoutes(
   routes.get('/groups/:id', groupAuth(db, limits), async (c) => {
     const group = c.get('group');
     // A token for another group gets the same 401 as a bad token: no group existence leak.
-    if (c.req.param('id') !== group.id) return unauthorized(c);
     const retention = options.retention;
     const body: GroupResponseJson = {
       id: group.id,
