@@ -496,7 +496,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 | `id` | `string` |  |
 | `label` | `ReactNode` |  |
 | `unit?` | `string` | A unit after the value, such as a currency code or "%". |
-| `error?` | `string \| null` | What is wrong, inside the row (Shared parts, 16 Dec): the label turns red and the error sits on its own line under the value, wrapping when long. An empty field shows its ask as the placeholder instead, in red. |
+| `error?` | `string \| null` | What is wrong, inside the row (Shared parts, 16 Dec): only the input turns red; an empty field shows it as its placeholder, in red; a typed value gets it on a line under the value. |
 
 ### `Field`
 
@@ -582,7 +582,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `id` | `string` |  |
 | `label` | `ReactNode` |  |
 | `unit?` | `string` | A unit after the value, such as a currency code or "%". |
-| `error?` | `string \| null` | What is wrong, inside the row (Shared parts, 16 Dec): the label turns red and the error sits on its own line under the value, wrapping when long. An empty field shows its ask as the placeholder instead, in red. |
+| `error?` | `string \| null` | What is wrong, inside the row (Shared parts, 16 Dec): only the input turns red; an empty field shows it as its placeholder, in red; a typed value gets it on a line under the value. |
 
 **Variants** (part of the design):
 

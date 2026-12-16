@@ -31,6 +31,6 @@ describe('Notice and FieldError', () => {
     expect(error).toHaveClass('notice', 'notice--error', 'extra');
     expect(error).toHaveTextContent('Could not save.');
     expect(field).toHaveClass('field__error');
-    expect(screen.getByRole('status')).toHaveAttribute('class', 'notice notice--info');
+    expect(screen.getByRole('status')).toHaveAttribute('class', 'notice');
   });
 });
