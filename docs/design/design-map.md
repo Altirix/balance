@@ -66,6 +66,12 @@ Export the board from the canvas at its own size (phone 390 by 900, desktop 1280
 
 [docs/design/README.md](../docs/design/README.md) shows every screen's board next to the app, light and dark. `pnpm design:docs` takes new app pictures with spec 49 and writes the page. After a change to `screens.json` alone, `pnpm design:docs --page-only` rewrites the page from the pictures already there. The app pictures are WebP, and one is only replaced when its pixels changed, so the folder stays small. Its settings and size budget are under `docs` in `review.config.json`.
 
+## Shared parts
+
+[docs/design/components.md](../docs/design/components.md) is the reference for the common modules (cards, rows, tabs, chips, avatars, buttons, fields, notices, footer, sheet): what each is, its component and props, where screens use it, its measured spacing, and pictures light and dark. The parts are listed in `parts.json`; the gallery `apps/web/parts.html` (`pnpm --filter @balance/web dev`, then `/parts.html`) draws them with the real components. `pnpm design:parts` takes the pictures and writes the page (`--page-only` after a `parts.json` or component change). On the canvas they are the page "Shared parts", one `Part…` board each.
+
+`pnpm style:check` fails when a screen stylesheet restyles a part's size or spacing, or adds its own chip, pill, tabs, avatar, notice or footer. Use the part instead. A restyle that belongs to the design goes under the part's `variants`; a copy that still has to move goes under `oneOffs`, with the part and a follow-up. Both lists fail when an entry is gone.
+
 ## Fast checks while you work
 
 CI stays the final gate. While you iterate, these are quicker:

@@ -13,14 +13,15 @@ import {
   Row,
   Rows,
   SectionLabel,
+  Segments,
   SelectRow,
   Tabs,
 } from '../../components/Card';
-import { Segments } from '../../components/Segments';
 import { CategoryTile, type TileSize } from '../../components/CategoryTile';
 import { DayGap } from '../../components/DayGap';
 import { EmptyState } from '../../components/EmptyState';
-import { FieldProblems, FieldRow } from '../../components/FieldRow';
+import { Field } from '../../components/Field';
+import { FieldRow } from '../../components/FieldRow';
 import {
   AlertCircleIcon,
   CalendarIcon,
@@ -38,7 +39,8 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import type { CategoryVisual } from '../../features/categories/visual';
-import { Avatar, MoneyField, SwitchRow } from '../../screens/expenses/fields';
+import { AmountField } from '../../screens/balances/shared';
+import { MoneyField, SwitchRow } from '../../screens/expenses/fields';
 import '../../styles/split-card.css';
 import '../../styles/sheet.css';
 import '../../styles/category-tile.css';
@@ -53,11 +55,10 @@ import '../../styles/summary.css';
 
 /*
  * The shared parts gallery (`pnpm --filter @balance/web dev`, then /parts.html). Each section is
- * one part of docs/design/parts.json with its states, drawn by the app's own components and CSS.
+ * one part of design/parts.json with its states, drawn by the app's own components and CSS.
  * `pnpm design:parts` takes a picture of each section, light and dark, for
  * docs/design/components.md and the canvas page "Shared parts". A state that needs keyboard focus
- * marks its element with `data-focus`, or a wrapper with `data-focus-within` (its first control);
- * the picture script focuses it. One per part.
+ * marks its element with `data-focus`; the picture script focuses it.
  */
 
 const noop = () => undefined;
@@ -182,13 +183,11 @@ function RowsPart() {
         </Card>
       </State>
       <State name="Focus (keyboard)">
-        <div data-focus-within>
-          <Card id="parts-rows-focus" title="Focus">
-            <Rows>
-              <OpenRow label="Focused row" sub="Ring inside the card" onClick={noop} />
-            </Rows>
-          </Card>
-        </div>
+        <Card id="parts-rows-focus" title="Focus">
+          <Rows>
+            <OpenRow label="Focused row" sub="Ring inside the card" onClick={noop} />
+          </Rows>
+        </Card>
       </State>
     </Part>
   );
@@ -415,11 +414,11 @@ function ChipsPart() {
       <State name="Member chip (Assign items)">
         <div className="parts__line">
           <button type="button" className="chip assign-chip" aria-pressed="true">
-            <Avatar letter="A" />
+            <MemberAvatar name="Ana" index={0} />
             <span className="assign-chip__name">Ana</span>
           </button>
           <button type="button" className="chip assign-chip" aria-pressed="false">
-            <Avatar letter="B" />
+            <MemberAvatar name="Ben" index={1} />
             <span className="assign-chip__name">Ben</span>
           </button>
         </div>
@@ -468,43 +467,35 @@ function AvatarsPart() {
 function FieldsPart() {
   return (
     <Part id="fields" title="Text field">
-      <State name="Rows of a card: filled, focus, disabled">
-        <Card id="parts-fields" title="Group">
-          <Rows>
-            <FieldRow id="parts-name" label="Group name" defaultValue="Flat 4B" />
-            <FieldRow id="parts-you" label="Your name" defaultValue="Ana" data-focus />
-            <FieldRow id="parts-currency" label="Currency" defaultValue="GBP" disabled />
-          </Rows>
-        </Card>
+      <State name="Empty, with a hint">
+        <Field id="parts-name" label="Group name" hint="Everyone in the group sees it.">
+          {(aria) => <input id="parts-name" className="input" placeholder="Flat 4B" {...aria} />}
+        </Field>
       </State>
-      <State name="Errors: empty (the ask in red), typed (red value, what is wrong under the card)">
-        <Card id="parts-fields-error" title="Details">
-          <Rows>
-            <FieldRow
-              id="parts-ask"
-              label="Your name"
-              value=""
-              error="Enter a name"
-              onChange={noop}
+      <State name="Focus">
+        <Field id="parts-name-focus" label="Your name">
+          {(aria) => (
+            <input
+              id="parts-name-focus"
+              className="input"
+              defaultValue="Ana"
+              data-focus
+              {...aria}
             />
-            <FieldRow
-              id="parts-long"
-              label="Description"
-              value="Dinner at Café Rouge with everyone from the office party"
-              error="Use 40 characters or fewer. This one has 57."
-              onChange={noop}
-            />
-          </Rows>
-        </Card>
-        <FieldProblems
-          problems={[
-            {
-              id: 'parts-long',
-              label: 'Description',
-              error: '40 characters or fewer (57).',
-            },
-          ]}
-        />
+          )}
+        </Field>
+      </State>
+      <State name="Error">
+        <Field id="parts-name-error" label="Your name" error="Enter a name.">
+          {(aria) => <input id="parts-name-error" className="input" {...aria} />}
+        </Field>
+      </State>
+      <State name="Disabled">
+        <Field id="parts-name-off" label="Currency">
+          {(aria) => (
+            <input id="parts-name-off" className="input" defaultValue="GBP" disabled {...aria} />
+          )}
+        </Field>
       </State>
     </Part>
   );
@@ -516,39 +507,22 @@ function AmountsPart() {
       <State name="MoneyField hero (Add expense, Refund)">
         <MoneyField label="Amount" hero large prefix="£" unit="" value="42.00" onChange={noop} />
       </State>
-      <State name="Amount rows: filled, empty (the ask), typed wrong (listed under the card)">
-        <Card id="parts-amounts" title="Payment">
-          <Rows>
-            <FieldRow
-              id="parts-amount"
-              label="Amount"
-              inputMode="decimal"
-              value="16.00"
-              unit="GBP"
-              onChange={noop}
-            />
-            <FieldRow
-              id="parts-tip"
-              label="Tip"
-              inputMode="decimal"
-              value=""
-              unit="GBP"
-              error="Enter an amount"
-              onChange={noop}
-            />
-            <FieldRow
-              id="parts-tip-bad"
-              label="Tip"
-              inputMode="decimal"
-              value="12.5.0"
-              unit="GBP"
-              error="Enter an amount, for example 12.50"
-              onChange={noop}
-            />
-          </Rows>
-        </Card>
-        <FieldProblems
-          problems={[{ id: 'parts-tip-bad', label: 'Tip', error: 'enter an amount like 12.50.' }]}
+      <State name="MoneyField in a form, with error">
+        <MoneyField
+          label="Tip"
+          unit="GBP"
+          value=""
+          error="Enter an amount, for example 12.50."
+          onChange={noop}
+        />
+      </State>
+      <State name="AmountField (Pay, payment)">
+        <AmountField
+          id="parts-amount"
+          label="Amount"
+          value="16.00"
+          currency="GBP"
+          onChange={noop}
         />
       </State>
       <State name="AmountHero: owes, owed, settled">
@@ -712,34 +686,26 @@ function SheetPart() {
   );
 }
 
-/** Every part by its id in docs/design/parts.json, in that order. */
-const PARTS: Record<string, () => ReactNode> = {
-  card: CardPart,
-  rows: RowsPart,
-  'nav-rows': NavRowsPart,
-  tabs: TabsPart,
-  buttons: ButtonsPart,
-  chips: ChipsPart,
-  avatars: AvatarsPart,
-  fields: FieldsPart,
-  amounts: AmountsPart,
-  pills: PillsPart,
-  notices: NoticesPart,
-  empty: EmptyPart,
-  header: HeaderPart,
-  'day-list': ListPart,
-  footer: FooterPart,
-  sheet: SheetPart,
-};
-
-/** The gallery: every part, or only `only` (`?part=<id>`, for one canvas board at a time). */
-export function Parts({ only, asset = false }: { only?: string | null; asset?: boolean }) {
-  const shown = Object.entries(PARTS).filter(([id]) => only == null || id === only);
+/** Every part, in the order of design/parts.json. */
+export function Parts() {
   return (
-    <main className={asset ? 'parts parts--assets' : 'parts'}>
-      {shown.map(([id, Draw]) => (
-        <Draw key={id} />
-      ))}
+    <main className="parts">
+      <CardPart />
+      <RowsPart />
+      <NavRowsPart />
+      <TabsPart />
+      <ButtonsPart />
+      <ChipsPart />
+      <AvatarsPart />
+      <FieldsPart />
+      <AmountsPart />
+      <PillsPart />
+      <NoticesPart />
+      <EmptyPart />
+      <HeaderPart />
+      <ListPart />
+      <FooterPart />
+      <SheetPart />
     </main>
   );
 }

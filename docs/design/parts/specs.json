@@ -89,7 +89,7 @@
     },
     "Member chip": {
       "min-height": "44px",
-      "padding": "0px 16px 0px 7px",
+      "padding": "0px 16px",
       "font-size": "14px"
     },
     "Search chip": {
@@ -110,19 +110,34 @@
     }
   },
   "fields": {
-    "Row": {
-      "min-height": "46px",
-      "padding": "0px"
+    "Input": {
+      "min-height": "48px",
+      "padding": "8px 16px",
+      "border-radius": "24px",
+      "border-width": "1px"
     },
-    "Problems line": {
-      "font-size": "12px",
-      "color": "rgb(179, 64, 44)"
+    "Label": {
+      "font-size": "14px",
+      "margin-bottom": "0px"
+    },
+    "Focus": {
+      "outline-width": "3px",
+      "outline-offset": "0px",
+      "border-color": "rgb(227, 225, 219)"
     }
   },
   "amounts": {
     "Hero amount": {
       "font-size": "40px",
       "line-height": "48px"
+    },
+    "Money field": {
+      "min-height": "48px",
+      "border-radius": "24px"
+    },
+    "Amount field": {
+      "min-height": "auto",
+      "border-radius": "0px"
     }
   },
   "pills": {

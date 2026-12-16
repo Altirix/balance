@@ -5,8 +5,17 @@
   "boardDirs": ["/mnt/project-files/balance-design/build/boards"],
   "outDir": "test-results/design-review",
   "cacheDir": "test-results/design-review-cache",
-  "sheet": { "panelWidth": 390, "scale": 1, "highlight": "#ff2d7a" },
-  "diff": { "cell": 6, "threshold": 40, "merge": 18, "minCells": 2 },
+  "sheet": {
+    "panelWidth": 390,
+    "scale": 1,
+    "highlight": "#ff2d7a"
+  },
+  "diff": {
+    "cell": 6,
+    "threshold": 40,
+    "merge": 18,
+    "minCells": 2
+  },
   "docs": {
     "page": "docs/design/README.md",
     "appDir": "docs/design/app",
@@ -14,5 +23,16 @@
     "width": 180,
     "keepBelow": 0.003,
     "maxAppBytes": 6000000
+  },
+  "parts": {
+    "manifest": "design/parts.json",
+    "page": "docs/design/components.md",
+    "picturesDir": "docs/design/parts",
+    "gallery": "parts.html",
+    "webDir": "apps/web",
+    "srcRoot": "apps/web/src",
+    "usesSkip": "^design/",
+    "width": 300,
+    "maxBytes": 2500000
   }
 }

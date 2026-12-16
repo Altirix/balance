@@ -5,6 +5,7 @@
 Each screen of the app next to its board on the design canvas, in light and dark.
 The canvas is the source of truth: where the two differ, the app is the one to change.
 The boards come from `design/boards`. The app pictures are taken by e2e spec 49.
+The common modules the screens are built from: [Shared parts](components.md).
 
 ## Refresh this page
 

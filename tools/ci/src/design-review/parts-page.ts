@@ -5,7 +5,7 @@ import { REPO_ROOT } from '../config.js';
 import { fromRoot, type PartsConfig } from './config.js';
 
 /**
- * The shared parts page (docs/design/components.md): every part of docs/design/parts.json with what
+ * The shared parts page (docs/design/components.md): every part of design/parts.json with what
  * it is, where it lives, its props read from the source, where screens use it, its spacing as
  * measured in the gallery, its pictures light and dark, and the screens that still copy it.
  * Written by `pnpm design:parts`; the test checks the committed page against this.
@@ -58,7 +58,7 @@ export function loadPartsManifest(config: PartsConfig): PartsManifest {
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
-const cellText = (text: string) => oneLine(text).replace(/[\\|]/g, (c) => `\\${c}`);
+const cellText = (text: string) => oneLine(text).replace(/\|/g, '\\|');
 
 function docOf(node: ts.Node): string {
   return ts
@@ -249,7 +249,7 @@ function partsPage(input: PartsPageInput): string {
   const lines = [
     '# Shared parts',
     '',
-    '<!-- Written by `pnpm design:parts` from docs/design/parts.json and the component sources. Do not edit by hand. -->',
+    '<!-- Written by `pnpm design:parts` from design/parts.json and the component sources. Do not edit by hand. -->',
     '',
     'The modules every screen is built from, as they are in the app: what each is, where it lives, its props,',
     'where screens use it, its spacing, and the screens that still copy it. The design canvas has the same parts',

@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { composeSheets, type Sheet } from './compose.js';
 import { fromRoot, loadReviewConfig } from './config.js';
 import { designDocs } from './docs.js';
+import { designParts } from './parts.js';
 import { designReview, type Notes } from './run.js';
 
 const USAGE = `usage:
@@ -15,6 +16,9 @@ const USAGE = `usage:
   pnpm design:docs [--shots <dir>] [--page-only]
       The Board vs app page (docs/design/README.md), with new app pictures, those in <dir>,
       or (--page-only) the committed ones.
+  pnpm design:parts [--page-only]
+      The shared parts page (docs/design/components.md): pictures and spacing of every part from
+      the parts gallery (apps/web/parts.html), or (--page-only) the committed ones.
 Settings: design/review.config.json. More: design/README.md.`;
 
 const OPTIONS = {
@@ -92,6 +96,10 @@ async function main(): Promise<void> {
       },
       config,
     );
+    return;
+  }
+  if (positionals[0] === 'parts' && positionals.length === 1) {
+    console.log(await designParts({ pageOnly: values['page-only'] }, config));
     return;
   }
   if (positionals.length > 0) throw new Error(USAGE);

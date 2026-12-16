@@ -63,34 +63,3 @@ body {
 .parts__part {
   min-width: 0;
 }
-
-/* `?asset=1` (pnpm design:parts): each part as a standalone asset, its own framed container with
-   its name on a header line, on a sunken backdrop. The content keeps the phone column's width. */
-body:has(.parts--assets) {
-  background: var(--color-sunken);
-}
-
-.parts--assets {
-  gap: 24px;
-  width: 424px;
-  padding: 16px;
-}
-
-.parts--assets .parts__part {
-  padding: 0 16px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
-  background: var(--color-bg);
-  box-shadow: var(--shadow-thumb);
-}
-
-.parts--assets .parts__title {
-  margin: 0 -16px 16px;
-  padding: 14px 16px 12px;
-  border-bottom: 1px solid var(--color-border);
-  font-size: 16px;
-}
-
-.parts--assets .parts__state:last-child {
-  margin-bottom: 0;
-}
