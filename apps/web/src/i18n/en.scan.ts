@@ -174,7 +174,6 @@ export const scan = {
         : 'Adding, retaking, or removing a photo sends all the photos to the server again. It counts as another scan.',
     shrunk:
       'The photos were too big for this server together, so we made them smaller before sending.',
-    heading: 'Photos of this receipt',
     summary: (photos: number, items: number) =>
       `${photos} ${photos === 1 ? 'photo' : 'photos'}, ${items} ${items === 1 ? 'item' : 'items'}`,
     unreadable: (photo: number, why: string) => `Photo ${photo} could not be read: ${why}`,
@@ -184,11 +183,6 @@ export const scan = {
     joinedNote:
       'This receipt has no item codes, so the photos were joined in the order they are listed. A line that two photos share can show twice. Check the items.',
     photoLabel: (n: number) => `Photo ${n}`,
-    thumbAlt: (n: number) => `Photo ${n} of the receipt`,
-    addCamera: 'Add another photo',
-    addGallery: 'Add photos from the gallery',
-    retake: (n: number) => `Retake photo ${n}`,
-    remove: (n: number) => `Remove photo ${n}`,
     couldNotRead: 'Could not be read',
     limit: (max: number) => `A receipt can have up to ${max} photos.`,
     limitDropped: (kept: number, max: number) =>
@@ -389,7 +383,7 @@ export const scan = {
     photo: 'See the photo',
     photoSub: 'Tap a line to find it',
     photos: 'Photos',
-    photosSub: (n: number) => `${n} photos`,
+    photosSub: (n: number) => (n === 1 ? '1 photo' : `${n} photos`),
     compareDevice: 'Compare with on-device OCR',
     compareServer: 'Compare with the LLM',
     compareSub: 'Read it again, side by side',

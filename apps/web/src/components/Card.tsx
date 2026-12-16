@@ -266,16 +266,19 @@ interface OpenRowProps {
   onClick?: () => void;
   /** Shown muted and not usable. */
   disabled?: boolean;
+  /** Shown before the ›, such as small pictures. */
+  aside?: ReactNode;
 }
 
 /** A card row that opens something: the label, its second line and a ›. */
-export function OpenRow({ label, sub, to, onClick, disabled }: OpenRowProps) {
+export function OpenRow({ label, sub, to, onClick, disabled, aside }: OpenRowProps) {
   const body = (
     <>
       <span className="split-line__who">
         <span className="split-line__name">{label}</span>
         {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
       </span>
+      {aside}
       <ChevronRightIcon className="icon more__row-chevron" />
     </>
   );

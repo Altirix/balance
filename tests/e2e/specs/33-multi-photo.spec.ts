@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { startFlat, openScan } from '../support/app.ts';
-import { expectScanned, scannedFooter, scannedLines } from '../support/scanned.ts';
+import { expectScanned, openPhotos, scannedFooter, scannedLines } from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
@@ -124,9 +124,10 @@ test('three overlapping photos of one receipt join into one list with the right 
 
   // Photo 3 of the list is the top of the receipt. Take it out: the list joins again from the text
   // already read. Add it back: only that photo is read.
-  await a.page.getByRole('button', { name: 'Remove photo 3' }).click();
+  const sheet = await openPhotos(a.page, 3);
+  await sheet.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(summary).toContainText('2 photos', { timeout: 60_000 });
-  await a.page.getByTestId('scan-add-gallery-input').setInputFiles([file(1, p1)]);
+  await sheet.getByTestId('photo-sheet-add-input').setInputFiles([file(1, p1)]);
   await expect(summary).toHaveText(`3 photos, ${ITEMS.length} items`, { timeout: 200_000 });
   await expect(scannedFooter(a.page)).toContainText(`receipt total £\u202f${TOTAL}`);
 

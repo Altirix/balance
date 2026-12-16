@@ -1,7 +1,14 @@
 import { fileURLToPath } from 'node:url';
 import type { Request } from '@playwright/test';
 import { startFlat, openScan } from '../support/app.ts';
-import { expectScanned, receiptCard, renameFirstItem, scannedRows } from '../support/scanned.ts';
+import {
+  expectScanned,
+  openPhotos,
+  photosRow,
+  receiptCard,
+  renameFirstItem,
+  scannedRows,
+} from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /*
@@ -82,7 +89,7 @@ test('several photos go to the server in one multipart request, with the hosted 
   await expectScanned(a.page);
   await expect(a.page.getByTestId('scan-server-photos')).toHaveText('3 photos');
   await expect(receiptCard(a.page)).toHaveAccessibleName(/Anthropic’s Claude API/);
-  await expect(a.page.getByTestId('scan-photos').getByRole('listitem')).toHaveCount(3);
+  await expect(photosRow(a.page)).toContainText('3 photos');
   await expect(scannedRows(a.page)).toHaveCount(3);
 
   expect(posts).toHaveLength(1);
@@ -99,22 +106,24 @@ test('several photos go to the server in one multipart request, with the hosted 
   // Add a fourth photo after an edit: the app asks first, then sends all four again.
   await renameFirstItem(a.page, 'My own name');
   const first = scannedRows(a.page).first();
-  await a.page.getByTestId('scan-add-gallery-input').setInputFiles(SHOP);
-  await expect(a.page.getByTestId('scan-photos-confirm')).toContainText(
+  const sheet = await openPhotos(a.page);
+  await sheet.getByTestId('photo-sheet-add-input').setInputFiles(SHOP);
+  await expect(sheet.getByTestId('scan-photos-confirm')).toContainText(
     'your edits to the lines are lost',
   );
   expect(await scanCalls()).toHaveLength(1);
-  await a.page.getByRole('button', { name: 'Keep my edits' }).click();
+  await sheet.getByRole('button', { name: 'Keep my edits' }).click();
   await expect(first).toContainText(/^My own name/);
-  await a.page.getByTestId('scan-add-gallery-input').setInputFiles(SHOP);
-  await a.page.getByRole('button', { name: 'Read again' }).click();
+  await sheet.getByTestId('photo-sheet-add-input').setInputFiles(SHOP);
+  await sheet.getByRole('button', { name: 'Read again' }).click();
   await expect(a.page.getByTestId('scan-server-photos')).toHaveText('4 photos');
   await expect(first).toContainText(/^Margherita/);
   const again = await scanCalls();
   expect(again).toHaveLength(2);
   expect(again[1]?.sizes).toHaveLength(4);
   expect(posts).toHaveLength(2);
-  await expect(a.page.getByText('A receipt can have up to 4 photos.')).toBeVisible();
+  await expect(sheet.getByText('A receipt can have up to 4 photos.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Add a photo' })).toBeDisabled();
 });
 
 test('photos over the limit of the server are named, never dropped in silence', async ({
@@ -165,7 +174,7 @@ test('a server that reads one photo keeps the one photo path and its message', a
   await a.page.getByTestId('scan-file-input').setInputFiles(CAFE);
   await expectScanned(a.page);
   await expect(a.page.getByTestId('scan-server-photos')).toHaveCount(0);
-  await expect(a.page.getByTestId('scan-photos')).toHaveCount(0);
+  await expect(photosRow(a.page)).toHaveCount(0);
   expect(types).toHaveLength(1);
   expect(types[0]).toMatch(/^image\/(webp|jpeg|png)$/);
   expect((await scanCalls())[0]?.sizes).toHaveLength(1);

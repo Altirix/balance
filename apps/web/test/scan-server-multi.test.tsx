@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +19,15 @@ import { fakePrepared } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import { gbpDraft } from './scan-support';
-import { itemRowNames, renameFirst, saveScanned, sc } from './scanned-support';
+import {
+  itemRowNames,
+  openPhotos,
+  photosRow,
+  removePhotoN,
+  renameFirst,
+  saveScanned,
+  sc,
+} from './scanned-support';
 
 /*
  * The server scan with several photos (F14): the pick, the limits, the words for each provider,
@@ -206,7 +214,7 @@ describe('capture with a server that reads one photo', () => {
     expect(scan).toHaveBeenCalledTimes(1);
     expect(names(0)).toEqual(['a.jpg']);
     // No photo panel and no "n photos" for a one photo server.
-    expect(screen.queryByTestId('scan-photos')).toBeNull();
+    expect(photosRow()).toBeNull();
     expect(screen.queryByTestId('scan-server-photos')).toBeNull();
   });
 
@@ -247,8 +255,9 @@ describe('several photos on the server', () => {
     expect(
       screen.getByRole('region', { name: `${sc.receipt} · ${sc.readServerHosted}` }),
     ).toBeVisible();
-    expect(within(screen.getByTestId('scan-photos')).getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getByTestId('scan-photos-resend')).toHaveTextContent(st.serverResend(true));
+    expect(photosRow()).toHaveTextContent(sc.photosSub(3));
+    const sheet = await openPhotos();
+    expect(sheet.getByText(st.serverResend(true))).toBeVisible();
   });
 
   it('says plainly when photos beyond the limit were left out', async () => {
@@ -262,8 +271,9 @@ describe('several photos on the server', () => {
     await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
     expect(names(0)).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']);
     expect(screen.getByRole('alert')).toHaveTextContent(st.limitDropped(4, 4));
-    expect(screen.queryByRole('button', { name: st.addCamera })).toBeNull();
-    expect(screen.getByText(st.limit(4))).toBeVisible();
+    const sheet = await openPhotos();
+    expect(sheet.getByText(st.limit(4))).toBeVisible();
+    expect(sheet.getByRole('button', { name: en.attachments.section.add })).toBeDisabled();
   });
 
   it('says plainly when the photos were made smaller to fit', async () => {
@@ -367,7 +377,8 @@ describe('changing the photos of a server draft', () => {
   it('adds a photo with no warning when the lines were not edited, and sends all again', async () => {
     await openServerReview();
     scan.mockResolvedValueOnce(done());
-    await userEvent.upload(screen.getByTestId('scan-add-camera-input'), photo('d.jpg'));
+    await openPhotos();
+    await userEvent.upload(screen.getByTestId('photo-sheet-add-input'), photo('d.jpg'));
     await waitFor(() => expect(scan).toHaveBeenCalledTimes(2));
     expect(names(1)).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']);
     expect(await screen.findByTestId('scan-server-photos')).toHaveTextContent('4 photos');
@@ -376,9 +387,9 @@ describe('changing the photos of a server draft', () => {
   it('asks before it replaces edited lines, and keeps them on "Keep my edits"', async () => {
     await openServerReview();
     await renameFirst('My own name');
-    await userEvent.click(screen.getByRole('button', { name: st.retake(2) }));
-    // The retake input opens the picker, which the test fills.
-    await userEvent.upload(screen.getByTestId('scan-retake-input'), photo('b2.jpg'));
+    // Retake photo 2 opens the picker, which the test fills.
+    await openPhotos(2);
+    await userEvent.upload(screen.getByTestId('photo-retake-input'), photo('b2.jpg'));
     expect(screen.getByTestId('scan-photos-confirm')).toHaveTextContent(st.editsWarning);
     expect(scan).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: en.common.keepMyEdits }));
@@ -390,7 +401,7 @@ describe('changing the photos of a server draft', () => {
     await openServerReview();
     await renameFirst('My own name');
     scan.mockResolvedValueOnce(done());
-    await userEvent.click(screen.getByRole('button', { name: st.remove(3) }));
+    await removePhotoN(3);
     expect(scan).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: st.editsConfirm }));
     await waitFor(() => expect(scan).toHaveBeenCalledTimes(2));
@@ -402,16 +413,16 @@ describe('changing the photos of a server draft', () => {
   it('keeps the review and says why when the second send fails', async () => {
     await openServerReview();
     scan.mockResolvedValueOnce({ kind: 'failed', failure: { kind: 'offline' } });
-    await userEvent.click(screen.getByRole('button', { name: st.remove(1) }));
+    await removePhotoN(1);
     expect(await screen.findByRole('alert')).toHaveTextContent(s.failure.offline.title);
     expect(screen.getByTestId('scan-server-photos')).toHaveTextContent('3 photos');
-    expect(within(screen.getByTestId('scan-photos')).getAllByRole('listitem')).toHaveLength(3);
+    expect(photosRow()).toHaveTextContent(sc.photosSub(3));
   });
 
   it('goes back to the review as it was when the second send is cancelled', async () => {
     await openServerReview();
     scan.mockImplementationOnce(() => new Promise(() => undefined));
-    await userEvent.click(screen.getByRole('button', { name: st.remove(1) }));
+    await removePhotoN(1);
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
     await expectHeading({ level: 1, name: en.scan.scanned.title });
     expect(screen.getByTestId('scan-server-photos')).toHaveTextContent('3 photos');

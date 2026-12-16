@@ -7,9 +7,11 @@ interface ReceiptCardProps {
   source: 'device' | 'server' | 'hand';
   /** The server reads with the hosted Claude API: the card names it. */
   hosted?: boolean;
-  /** How many photos the scan holds; 0 hides the photos row. */
+  /** How many photos the scan holds; 0 hides "See the photo". */
   photos: number;
   onPhotos: () => void;
+  /** The photos still in memory, to retake, remove or add one; undefined hides the row. */
+  photoList?: { thumbs: readonly (string | null)[]; onOpen: () => void };
   /** Read it again with the other reader, or undefined when there is none to offer. */
   compare?: { toward: 'device' | 'server'; onStart: () => void };
   /** The keep switch, or undefined when no photo can be kept (the demo group). */
@@ -39,10 +41,14 @@ export function ReceiptCard(props: ReceiptCardProps) {
     <Card id="scanned-receipt" title={s.receipt} count={read}>
       <Rows>
         {props.photos === 0 ? null : (
+          <OpenRow label={s.photo} sub={s.photoSub} onClick={props.onPhotos} />
+        )}
+        {props.photoList === undefined ? null : (
           <OpenRow
-            label={props.photos === 1 ? s.photo : s.photos}
-            sub={props.photos === 1 ? s.photoSub : s.photosSub(props.photos)}
-            onClick={props.onPhotos}
+            label={s.photos}
+            sub={s.photosSub(props.photoList.thumbs.length)}
+            onClick={props.photoList.onOpen}
+            aside={<PhotoThumbs thumbs={props.photoList.thumbs} />}
           />
         )}
         {props.compare === undefined ? null : (
@@ -64,6 +70,23 @@ export function ReceiptCard(props: ReceiptCardProps) {
         {props.more === undefined ? null : <KeepMore {...props.more} />}
       </Rows>
     </Card>
+  );
+}
+
+/** Up to three small pictures of the photos, in the Photos row (board ScanItemsList). */
+function PhotoThumbs({ thumbs }: { thumbs: readonly (string | null)[] }) {
+  return (
+    <span className="receipt-thumbs" aria-hidden="true">
+      {thumbs
+        .slice(0, 3)
+        .map((url, i) =>
+          url === null ? (
+            <span key={i} className="receipt-thumbs__thumb" />
+          ) : (
+            <img key={i} className="receipt-thumbs__thumb" src={url} alt="" />
+          ),
+        )}
+    </span>
   );
 }
 
