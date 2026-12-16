@@ -1368,6 +1368,30 @@ function offCentreRows(): string[] {
   return out;
 }
 
+/**
+ * Cards whose side inset is not the shared one: every visible `.split-card` pads its left and right
+ * by the same amount as the first card on the screen (the person found the desktop group card
+ * inset twice as far as the cards under it). Runs in the page.
+ */
+function unevenCardInsets(): string[] {
+  const cards = [...document.querySelectorAll('.split-card')].filter(
+    (card) => card.getBoundingClientRect().height > 0,
+  );
+  const inset = (card: Element) => {
+    const c = getComputedStyle(card);
+    return `${c.paddingLeft}/${c.paddingRight}`;
+  };
+  const first = cards[0];
+  if (first === undefined) return [];
+  const shared = inset(first);
+  return cards
+    .filter((card) => inset(card) !== shared)
+    .map((card) => {
+      const text = (card.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      return `"${text}": ${inset(card)} (others ${shared})`;
+    });
+}
+
 async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
   // Nothing may push the page wider than the phone: a card's min-content once did (PR 81).
   const width = await page.evaluate(() => ({
@@ -1381,6 +1405,9 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
   // at the top while the field beside it was centred).
   const offCentre = await page.evaluate(offCentreRows);
   expect.soft(offCentre, `${screen.id}: row content not centred`).toEqual([]);
+  // Every card on a screen keeps one side inset, so rows in stacked cards line up.
+  const insets = await page.evaluate(unevenCardInsets);
+  expect.soft(insets, `${screen.id}: card inset differs`).toEqual([]);
   const required = (screen.elements ?? []).filter((e) => e.drift === undefined);
   for (const element of required) {
     await expect
