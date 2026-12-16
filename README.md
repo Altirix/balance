@@ -49,7 +49,7 @@ Make a group, share its link, and add what each person paid. Balance works out w
   <img src="docs/design/app/light/mobile/add-expense-shares.webp" width="190" alt="Split by shares">
   <img src="docs/design/app/light/mobile/add-expense-payers.webp" width="190" alt="Several payers">
   <img src="docs/design/app/light/mobile/settle-up-partial.webp" width="190" alt="A part payment">
-  <img src="docs/design/app/light/mobile/member-payment-value.webp" width="190" alt="Payment details for pay links">
+  <img src="docs/design/app/light/mobile/pay.webp" width="190" alt="Pay with Revolut, PayPal or IBAN">
 </p>
 
 ### Expenses, summary and activity
@@ -71,6 +71,12 @@ Make a group, share its link, and add what each person paid. Balance works out w
 - No account, email, ads or trackers. An optional passkey locks your payment details.
 - Export to CSV, PDF or JSON. Import from Splitwise or Settle Up.
 - Phone and desktop layouts, light and dark.
+
+<p align="center">
+  <img src="docs/design/app/light/mobile/expenses-waiting.webp" width="190" alt="An expense saved offline, waiting to sync">
+  <img src="docs/design/app/light/mobile/recurring.webp" width="190" alt="Recurring bills">
+  <img src="docs/design/app/light/mobile/export.webp" width="190" alt="Export and import">
+</p>
 
 <p align="center">
   <img src="docs/design/app/light/desktop/balances-desktop.webp" width="760" alt="Balances on a wide screen">

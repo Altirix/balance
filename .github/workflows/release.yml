@@ -212,8 +212,9 @@ jobs:
           gh release create "$TAG" "$@" assets/*
           gh release view "$TAG" --json url --jq '"Release: " + .url' >> "$GITHUB_STEP_SUMMARY"
 
-  # After a release, the README and user guide screenshots are taken again from main with
-  # `pnpm screenshots`. When a picture changed, a pull request brings the new ones to main.
+  # After a release, the app pictures in docs/design/app (also used by the README and the user
+  # guide) are taken again from main with `pnpm design:docs` (e2e spec 49). When a picture
+  # changed, a pull request brings the new ones to main.
   # The release itself is not changed: its tag stays on the commit that was checked. A pull
   # request opened with this workflow's token starts no CI run; it changes pictures only.
   screenshots:
@@ -233,27 +234,27 @@ jobs:
       - name: Install Chromium for Playwright
         run: pnpm --filter @balance/e2e exec playwright install --with-deps chromium
 
-      - name: Take the screenshots
-        run: pnpm screenshots
+      - name: Take the app pictures
+        run: pnpm design:docs
 
       - name: Open a pull request when a picture changed
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          if [ -z "$(git status --porcelain -- docs/img/screens)" ]; then
-            echo "The screenshots are current." >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$(git status --porcelain -- docs/design)" ]; then
+            echo "The app pictures are current." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          branch="screenshots/$TAG"
+          branch="app-pictures/$TAG"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$branch"
-          git add docs/img/screens
-          git commit -m "Screenshots after the $TAG release"
+          git add docs/design
+          git commit -m "App pictures after the $TAG release"
           git push origin "$branch"
           gh api "repos/$GITHUB_REPOSITORY/pulls" \
-            -f title="Screenshots after the $TAG release" \
+            -f title="App pictures after the $TAG release" \
             -f head="$branch" -f base=main \
-            -f body="The README and user guide screenshots, taken again from main after the $TAG release (\`pnpm screenshots\`). Pictures only." \
+            -f body="The app pictures in docs/design (README, user guide, board vs app), taken again from main after the $TAG release (\`pnpm design:docs\`). Pictures only." \
             --jq '"Screenshots pull request: " + .html_url' >> "$GITHUB_STEP_SUMMARY"

@@ -14,12 +14,7 @@
       "ignoreDependencies": ["onnxruntime-web"]
     },
     "tests/e2e": {
-      "entry": [
-        "harness/server.ts",
-        "harness/static-server.ts",
-        "harness/node-adapter.ts",
-        "screenshots/*.ts"
-      ]
+      "entry": ["harness/server.ts", "harness/static-server.ts", "harness/node-adapter.ts"]
     },
     "tests/eval": {
       "entry": ["src/*.ts", "src/*.mjs"],

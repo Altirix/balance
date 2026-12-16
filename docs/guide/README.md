@@ -311,7 +311,7 @@ Until every item has someone, the expense shows **"Open receipt"** and does not 
 <p align="center">
   <img src="../design/app/light/mobile/balances.webp" width="240" alt="Your balance, your transfers, and the balance of each member">
   <img src="../design/app/light/mobile/settle-up.webp" width="240" alt="Settle up with the balances after this payment">
-  <img src="../img/screens/08-pay.png" width="240" alt="The Pay screen with a PayPal link and an IBAN">
+  <img src="../design/app/light/mobile/pay.webp" width="240" alt="The Pay screen with a PayPal link and an IBAN">
 </p>
 
 The **Balances** tab greets you and shows where you stand, for example "you owe the group −€238.75". Under it is the balance of each member. The card **"You pay"** or **"You get"** lists your own transfers, with a few transfers between others under them. Together they are the fewest payments that settle the whole group. Tap a member to see their transfers and payment details.
@@ -360,7 +360,7 @@ Old bills do not change. Someone who moves out in May still shares the bills of 
 ## 9. Recurring bills
 
 <p align="center">
-  <img src="../img/screens/12-recurring.png" width="240" alt="Recurring bills for a flat">
+  <img src="../design/app/light/mobile/recurring.webp" width="240" alt="Recurring bills for a flat">
 </p>
 
 A recurring bill adds an expense by itself, for example rent every month.
@@ -429,7 +429,7 @@ If two people changed the same expense offline, the expense shows a notice, for 
 ## 13. Offline and syncing
 
 <p align="center">
-  <img src="../img/screens/10-offline.png" width="240" alt="An expense saved offline, waiting to sync">
+  <img src="../design/app/light/mobile/expenses-waiting.webp" width="240" alt="An expense saved offline, waiting to sync">
 </p>
 
 Balance keeps a full copy of the group on your phone. You can add and change expenses with no signal.
@@ -477,7 +477,7 @@ Did someone lose their account? Open that member and tap **"Start a reset"**. Ot
 ## 15. Move your data
 
 <p align="center">
-  <img src="../img/screens/11-export.png" width="240" alt="Export and import">
+  <img src="../design/app/light/mobile/export.webp" width="240" alt="Export and import">
 </p>
 
 Open **More**, then **"Export and import"**. Every file is made on your phone.

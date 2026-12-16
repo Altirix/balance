@@ -106,7 +106,7 @@ pnpm --filter @balance/web dev
 
 `API_ENV=development` accepts the example passwords and the in-memory file store. Never use it on a server. `config/api.env.example` lists every setting.
 
-To retake the screenshots of the README and the user guide, run `pnpm screenshots`. It builds a demo group through the real screens (`tests/e2e/screenshots/readme.shot.ts`), so update that script when a screen it uses changes.
+The README and the user guide show the app pictures in `docs/design/app`. To retake them, run `pnpm design:docs` (e2e spec 49 on the shared fixture `docs/design/fixture.json`).
 
 ## 4. Run the tests
 
@@ -466,7 +466,7 @@ The release notes are `docs/releases/<version>.md`, then the list of pull reques
 
 After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
 
-After the release, the `screenshots` job takes the README and user guide screenshots again from `main`. When a picture changed, it opens a pull request named "Screenshots after the vX release". This needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
+After the release, the `screenshots` job takes the app pictures in `docs/design/app` again from `main` with `pnpm design:docs`. When a picture changed, it opens a pull request named "App pictures after the vX release". This needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
 
 When a check fails, no release is made. Fix it on `main`, then push a new tag with the next patch version. Do not move a pushed tag.
 
