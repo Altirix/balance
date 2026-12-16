@@ -29,7 +29,7 @@ These documents describe how Balance is built. Read the [developer guide](guide/
 
 | Document | Question it answers |
 |---|---|
-| [Developer guide](developer-guide.md) | What is where, how do I run it and test it, and where do I start reading? |
+| [Developer guide](guide/developer-guide.md) | What is where, how do I run it and test it, and where do I start reading? |
 | [Board vs app](design/README.md) | How does each screen of the app compare with its board on the design canvas? |
 | [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
 

@@ -1,6 +1,6 @@
 # 03 Data model
 
-> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](../docs/developer-guide.md). To use the app, read the [user guide](../docs/guide/README.md).
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](../docs/guide/developer-guide.md). To use the app, read the [user guide](../docs/guide/README.md).
 
 This document defines the server tables, the events, and the invariants. Terms are in the glossary of [00 Decisions](00-decisions.md).
 Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md), [06 Privacy](06-privacy.md).
@@ -18,7 +18,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
-There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), and eleven account tables (migration `0011`, D52). The rules for a schema change are in the [developer guide](../docs/developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), and eleven account tables (migration `0011`, D52). The rules for a schema change are in the [developer guide](../docs/guide/developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
 
 ```mermaid
 erDiagram

@@ -1,6 +1,6 @@
 # 01 Features
 
-> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](../docs/developer-guide.md). To use the app, read the [user guide](../docs/guide/README.md).
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](../docs/guide/developer-guide.md). To use the app, read the [user guide](../docs/guide/README.md).
 
 This file lists the 16 features of Balance. All 16 are built.
 Each feature card gives the goal, the scope, the decisions it rests on ([00 Decisions](00-decisions.md)), and acceptance criteria.
