@@ -343,7 +343,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 ### `Segments`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 3 files: components, screens/expenses, screens/scan.
+[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 3 files: components, screens/expenses, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -419,7 +419,7 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 | Spacing | Measured in the app |
 | --- | --- |
 | Chip | min-height auto · padding 0px 16px 0px 12px · font-size 13px |
-| Member chip | min-height 44px · padding 0px 16px · font-size 14px |
+| Member chip | min-height 44px · padding 0px 16px 0px 7px · font-size 14px |
 | Search chip | min-height auto · padding 0px 4px 0px 0px · font-size 13px |
 
 No component yet: screens write the classes above by hand.

@@ -13,14 +13,13 @@ import {
   Row,
   Rows,
   SectionLabel,
-  Segments,
   SelectRow,
   Tabs,
 } from '../../components/Card';
+import { Segments } from '../../components/Segments';
 import { CategoryTile, type TileSize } from '../../components/CategoryTile';
 import { DayGap } from '../../components/DayGap';
 import { EmptyState } from '../../components/EmptyState';
-import { Field } from '../../components/Field';
 import { FieldRow } from '../../components/FieldRow';
 import {
   AlertCircleIcon,
@@ -39,8 +38,7 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import type { CategoryVisual } from '../../features/categories/visual';
-import { AmountField } from '../../screens/balances/shared';
-import { MoneyField, SwitchRow } from '../../screens/expenses/fields';
+import { Avatar, MoneyField, SwitchRow } from '../../screens/expenses/fields';
 import '../../styles/split-card.css';
 import '../../styles/sheet.css';
 import '../../styles/category-tile.css';
@@ -417,11 +415,11 @@ function ChipsPart() {
       <State name="Member chip (Assign items)">
         <div className="parts__line">
           <button type="button" className="chip assign-chip" aria-pressed="true">
-            <MemberAvatar name="Ana" index={0} />
+            <Avatar letter="A" />
             <span className="assign-chip__name">Ana</span>
           </button>
           <button type="button" className="chip assign-chip" aria-pressed="false">
-            <MemberAvatar name="Ben" index={1} />
+            <Avatar letter="B" />
             <span className="assign-chip__name">Ben</span>
           </button>
         </div>
@@ -470,35 +468,34 @@ function AvatarsPart() {
 function FieldsPart() {
   return (
     <Part id="fields" title="Text field">
-      <State name="Empty, with a hint">
-        <Field id="parts-name" label="Group name" hint="Everyone in the group sees it.">
-          {(aria) => <input id="parts-name" className="input" placeholder="Flat 4B" {...aria} />}
-        </Field>
+      <State name="Rows of a card: filled, focus, disabled">
+        <Card id="parts-fields" title="Group">
+          <Rows>
+            <FieldRow id="parts-name" label="Group name" defaultValue="Flat 4B" />
+            <FieldRow id="parts-you" label="Your name" defaultValue="Ana" data-focus />
+            <FieldRow id="parts-currency" label="Currency" defaultValue="GBP" disabled />
+          </Rows>
+        </Card>
       </State>
-      <State name="Focus">
-        <Field id="parts-name-focus" label="Your name">
-          {(aria) => (
-            <input
-              id="parts-name-focus"
-              className="input"
-              defaultValue="Ana"
-              data-focus
-              {...aria}
+      <State name="Errors inside the row: empty (the ask), typed (a line under the value)">
+        <Card id="parts-fields-error" title="Details">
+          <Rows>
+            <FieldRow
+              id="parts-ask"
+              label="Your name"
+              value=""
+              error="Enter a name"
+              onChange={noop}
             />
-          )}
-        </Field>
-      </State>
-      <State name="Error">
-        <Field id="parts-name-error" label="Your name" error="Enter a name.">
-          {(aria) => <input id="parts-name-error" className="input" {...aria} />}
-        </Field>
-      </State>
-      <State name="Disabled">
-        <Field id="parts-name-off" label="Currency">
-          {(aria) => (
-            <input id="parts-name-off" className="input" defaultValue="GBP" disabled {...aria} />
-          )}
-        </Field>
+            <FieldRow
+              id="parts-long"
+              label="Description"
+              value="Dinner at Café Rouge with everyone from the office party"
+              error="Use 40 characters or fewer. This one has 57."
+              onChange={noop}
+            />
+          </Rows>
+        </Card>
       </State>
     </Part>
   );
@@ -510,23 +507,37 @@ function AmountsPart() {
       <State name="MoneyField hero (Add expense, Refund)">
         <MoneyField label="Amount" hero large prefix="£" unit="" value="42.00" onChange={noop} />
       </State>
-      <State name="MoneyField in a form, with error">
-        <MoneyField
-          label="Tip"
-          unit="GBP"
-          value=""
-          error="Enter an amount, for example 12.50."
-          onChange={noop}
-        />
-      </State>
-      <State name="AmountField (Pay, payment)">
-        <AmountField
-          id="parts-amount"
-          label="Amount"
-          value="16.00"
-          currency="GBP"
-          onChange={noop}
-        />
+      <State name="Amount rows: filled, empty (the ask), typed wrong">
+        <Card id="parts-amounts" title="Payment">
+          <Rows>
+            <FieldRow
+              id="parts-amount"
+              label="Amount"
+              inputMode="decimal"
+              value="16.00"
+              unit="GBP"
+              onChange={noop}
+            />
+            <FieldRow
+              id="parts-tip"
+              label="Tip"
+              inputMode="decimal"
+              value=""
+              unit="GBP"
+              error="Enter an amount"
+              onChange={noop}
+            />
+            <FieldRow
+              id="parts-tip-bad"
+              label="Tip"
+              inputMode="decimal"
+              value="12.5.0"
+              unit="GBP"
+              error="Enter an amount, for example 12.50"
+              onChange={noop}
+            />
+          </Rows>
+        </Card>
       </State>
       <State name="AmountHero: owes, owed, settled">
         <div className="parts__stack">

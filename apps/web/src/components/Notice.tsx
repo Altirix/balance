@@ -5,7 +5,7 @@ const empty = (children: ReactNode) =>
   children === null || children === undefined || children === false || children === '';
 
 /**
- * A notice line: info (grey), warning or error. `role="alert"` reads an error out as it appears,
+ * A notice line: info (tinted), warning or error, each a tinted card with no frame. `role="alert"` reads an error out as it appears,
  * `status` a quiet change. Draws nothing when `children` is empty, so a place can pass
  * `{failed && text}` instead of wrapping the notice in a condition.
  */
@@ -23,7 +23,7 @@ export function Notice({
   className?: string;
 }) {
   if (empty(children)) return null;
-  const toneClass = tone === 'info' ? '' : ` notice--${tone}`;
+  const toneClass = ` notice--${tone}`;
   return (
     <p id={id} role={role} className={`notice${toneClass}${className ? ` ${className}` : ''}`}>
       {children}

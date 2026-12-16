@@ -878,17 +878,14 @@ html:has(.app-shell--sheet .form-actions) {
   text-align: center;
 }
 
-/* A failed save or fields to fix, in place of the summary line: a red box above the action
-   (boards EditExpenseFixErrors, EditExpenseFailed, SettleUpFailed). */
+/* A failed save or fields to fix, in place of the summary line: the same centred line, in red
+   (boards EditExpenseFixErrors, EditExpenseFailed, SettleUpFailed; Shared parts, 16 Dec). */
 .form-actions__problem {
   margin: 0 0 var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-error-border);
-  border-radius: var(--radius-row);
-  background: var(--color-error-bg);
   color: var(--color-error);
-  font-size: var(--text-label);
-  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
 }
 
 /* A note at the top of a form, such as what refunds gave back (board EditExpenseRefunded). */
