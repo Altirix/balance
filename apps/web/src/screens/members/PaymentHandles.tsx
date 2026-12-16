@@ -88,9 +88,7 @@ export function PaymentHandles(props: PaymentHandlesProps) {
   const saved = member.data.payment_handles;
   const fixed = locked || demo;
   const full = saved.length >= MAX_PAYMENT_HANDLES;
-  const choices = PROVIDER_ORDER.filter(
-    () => !full,
-  );
+  const choices = PROVIDER_ORDER.filter(() => !full);
 
   async function save(index: number, next: PaymentHandle | null, extra?: PaymentHandle) {
     setNote(null);

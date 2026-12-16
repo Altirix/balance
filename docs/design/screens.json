@@ -2109,9 +2109,19 @@
     {
       "id": "pay",
       "route": "/group/pay",
+      "state": "Ana has Monzo, Revolut, PayPal, two UK accounts (Energy for Utilities) and an IBAN",
       "boards": {
         "light": "Pay",
         "dark": "PayDark"
+      }
+    },
+    {
+      "id": "pay-copy-sheet",
+      "route": "/group/pay",
+      "state": "Energy account opened, Copy all details tapped",
+      "boards": {
+        "light": "PayCopySheet",
+        "dark": "PayCopySheetDark"
       }
     },
     {
@@ -2284,7 +2294,7 @@
     {
       "id": "member-payment-value",
       "route": "/more/members",
-      "state": "Ana opened, Monzo picked",
+      "state": "Ana opened, Monzo picked, nickname and Use for filled",
       "boards": {
         "light": "MemberPaymentValue",
         "dark": "MemberPaymentValueDark"
@@ -2304,8 +2314,34 @@
         {
           "role": "button",
           "name": "Save payment detail"
+        },
+        {
+          "role": "textbox",
+          "name": "Called"
+        },
+        {
+          "role": "button",
+          "name": "/^Use for/"
         }
       ]
+    },
+    {
+      "id": "member-payment-uk-bank",
+      "route": "/more/members",
+      "state": "Ana opened, UK bank account called Energy, Use for Utilities",
+      "boards": {
+        "light": "MemberPaymentUkBank",
+        "dark": "MemberPaymentUkBankDark"
+      }
+    },
+    {
+      "id": "member-payments-many",
+      "route": "/more/members",
+      "state": "Ana with Monzo (Food shop), Revolut, PayPal, two UK accounts and an IBAN",
+      "boards": {
+        "light": "MemberPaymentsMany",
+        "dark": "MemberPaymentsManyDark"
+      }
     },
     {
       "id": "member-account",
