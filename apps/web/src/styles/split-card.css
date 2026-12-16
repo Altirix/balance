@@ -4,9 +4,7 @@
  */
 .split-card {
   position: relative;
-  /* In a grid stack, a card's inputs must not widen the column. */
-  min-width: 0;
-  padding: 14px 16px 6px;
+  padding: 4px 16px 6px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);

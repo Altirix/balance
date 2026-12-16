@@ -1,32 +1,30 @@
 import { useId, useState, type ReactNode, type RefObject } from 'react';
 import { t } from '../i18n';
 import { BottomSheet } from './BottomSheet';
-import { TrashIcon } from './icons';
 import { useModal } from './useModal';
-import '../styles/category-sheet.css';
 import '../styles/delete-sheet.css';
 
 interface ConfirmSheetProps {
-  /** The sheet title: "Delete this preset?". */
   title: string;
-  /** What goes: its name, and a short muted line under it. */
-  name: string;
-  meta?: ReactNode;
-  /** What the delete does and what stays. */
-  body: ReactNode;
-  /** The red button: "Delete preset". */
-  yes: string;
-  /** The × of the sheet: keeps the thing. */
   closeLabel: string;
-  /** Runs the delete. A throw shows "not saved" and keeps the sheet open. */
+  /** What the step is about: a name, a line under it, and an amount on the right. */
+  name: string;
+  meta?: string;
+  amount?: string;
+  /** What happens, and what stays. */
+  children: ReactNode;
+  yes: string;
+  yesIcon?: ReactNode;
+  /** Shown when `onYes` throws; the sheet stays open. */
+  failed: string;
   onYes: () => Promise<void>;
-  returnRef: RefObject<HTMLElement | null>;
   onClose: () => void;
+  returnRef?: RefObject<HTMLElement | null>;
 }
 
 /**
- * A delete confirm in the look of the Delete expense sheet (board EditExpenseDelete): the thing as
- * a card, what the delete does, and one red button. The × keeps it.
+ * The confirm sheet of a step that removes or hides something (board EditExpenseDelete): the
+ * thing in a card, what happens, and one red button. The × keeps everything as it was.
  */
 export function ConfirmSheet(props: ConfirmSheetProps) {
   const uid = useId();
@@ -57,6 +55,7 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
       closeRef={keepRef}
       className="delete-sheet"
       busy={busy}
+      portal={false}
       onClose={props.onClose}
     >
       <div className="delete-sheet__card">
@@ -66,13 +65,16 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
             <span className="delete-sheet__meta">{props.meta}</span>
           )}
         </span>
+        {props.amount === undefined ? null : (
+          <span className="delete-sheet__amount">{props.amount}</span>
+        )}
       </div>
-      <p id={`${uid}-body`} className="delete-sheet__body">
-        {props.body}
-      </p>
+      <div id={`${uid}-body`} className="delete-sheet__body">
+        {props.children}
+      </div>
       {failed ? (
         <p role="alert" className="notice notice--error">
-          {t.common.changeNotSaved}
+          {props.failed}
         </p>
       ) : null}
       <button
@@ -81,8 +83,8 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
         disabled={busy}
         onClick={() => void yes()}
       >
-        <TrashIcon className="icon" />
-        {props.yes}
+        {props.yesIcon}
+        {busy ? t.common.saving : props.yes}
       </button>
     </BottomSheet>
   );

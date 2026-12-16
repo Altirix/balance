@@ -17,7 +17,7 @@ import { NotFound } from './NotFound';
 import { PayersCard } from './PayersCard';
 import { memberTones } from '../../group/local';
 import { currencySymbol } from '../../features/currency/format';
-import { DateRow, RowError } from './DetailsCard';
+import { DateRow, TextRow } from './DetailsCard';
 import '../../styles/details-card.css';
 
 const NO_ABSENT: ReadonlyMap<string, string | null> = new Map();
@@ -170,29 +170,21 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
           <Rows>
             <DateRow
               id={FIELD_IDS.date}
+              label={t.common.date}
               date={date}
               error={attempted ? dateError : null}
               today={today}
               state={state}
               onDate={setDate}
             />
-            <RowError id={FIELD_IDS.date} error={attempted ? dateError : null} />
-            <li className="split-line details-card__row">
-              <label className="split-line__name" htmlFor={FIELD_IDS.note}>
-                {t.common.note}
-              </label>
-              <input
-                id={FIELD_IDS.note}
-                className="details-card__input"
-                value={note}
-                autoComplete="off"
-                placeholder={s.noteHint}
-                aria-invalid={noteError ? true : undefined}
-                aria-describedby={noteError ? `${FIELD_IDS.note}-error` : undefined}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </li>
-            <RowError id={FIELD_IDS.note} error={noteError} />
+            <TextRow
+              id={FIELD_IDS.note}
+              label={t.common.note}
+              value={note}
+              placeholder={s.noteHint}
+              error={noteError}
+              onChange={setNote}
+            />
           </Rows>
         </Card>
 

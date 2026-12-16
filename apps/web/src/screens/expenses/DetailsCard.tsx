@@ -79,7 +79,7 @@ interface TextRowProps {
   id: string;
   label: string;
   value: string;
-  maxLength: number;
+  maxLength?: number;
   placeholder: string;
   error: string | null;
   onChange: (value: string) => void;
