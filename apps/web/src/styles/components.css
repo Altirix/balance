@@ -718,6 +718,143 @@ button.more__row:hover {
   padding: 0;
 }
 
+/* Phone: the screen's bar gives its parts to the header row, so the sync pill stays in that one
+   row: after the title or group name, before the screen's buttons (board HeaderNotices). The
+   title gives up room first (ellipsis), so the pill never wraps onto the pill's rounded edge. */
+.app-shell:not(.app-shell--wide) .app-header .screen-bar {
+  display: contents;
+}
+
+.app-shell:not(.app-shell--wide) .app-header .screen-bar[hidden] {
+  display: none;
+}
+
+.app-shell:not(.app-shell--wide) .app-header .screen-bar > * {
+  order: 2;
+}
+
+.app-shell:not(.app-shell--wide)
+  .app-header
+  .screen-bar
+  > :is(.screen-bar__back, .screen-bar__text-back, .page-header__title, .app-brand) {
+  order: 0;
+}
+
+.app-shell:not(.app-shell--wide) .app-header :is(.page-header__title, .app-brand) {
+  flex: 1 1 0;
+}
+
+.app-shell:not(.app-shell--wide) .app-header .sync-pill-wrap {
+  order: 1;
+}
+
+/* With buttons or the period after it, the pill sits 8px before them (board HeaderNotices). */
+.app-shell:not(.app-shell--wide)
+  .app-header__inner:has(
+    .screen-bar > :not(.screen-bar__back, .screen-bar__text-back, .page-header__title, .app-brand)
+  )
+  .sync-pill-wrap {
+  margin-inline-end: calc(var(--space-2) - var(--space-3));
+  padding-inline-end: 0;
+}
+
+/* A long group name ends in an ellipsis there, as titles do, instead of breaking the row. */
+.app-shell:not(.app-shell--wide) .app-header .app-brand__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Segmented control: a short choice as one pill track, the chosen segment an inner pill. Each
+   segment is a 44px target. Single: native radios under the segments, so keys and readers work.
+   Multiple: toggle buttons with aria-pressed. Concentric: the track is a pill with a 1px border
+   and 3px padding, so the inner pills share its centre. The radii are fixed, not 999px: when the
+   labels do not fit (320px, long words) the segments wrap to a second line and the track turns
+   into a rounded card with the same corners. */
+.segmented {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.segmented__legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.segmented__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--size-touch) / 2 + 4px);
+  background: var(--color-sunken);
+}
+
+.segmented__option {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-touch);
+  padding: 0 var(--space-3);
+  border-radius: calc(var(--size-touch) / 2);
+  color: var(--color-text);
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+
+.segmented__option:hover {
+  background: var(--color-accent-tint);
+}
+
+.segmented__option:has(.segmented__input:checked) {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+.segmented__option:has(.segmented__input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Toggle segments: buttons with no frame of their own; pressed is filled. */
+.segmented__toggle {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+}
+
+.segmented__toggle[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+.segmented:disabled .segmented__option {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+.segmented__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

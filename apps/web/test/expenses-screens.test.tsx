@@ -479,9 +479,8 @@ describe('expenses list', () => {
     const row = await screen.findByRole('link', { name: /^Groceries, £\u202f48.00/ });
     expect(row).toHaveAttribute('href', expect.stringMatching(/^\/expenses\//));
     expect(row).toHaveTextContent(`${e.list.severalPaid(['Ben'])} · ${e.list.rowShare('£ 16.00')}`);
-    // A waiting row has a mark and a name; one banner says it in words.
+    // A waiting row has a mark and a name; the count is the sync pill's alone.
     expect(row).toHaveAccessibleName(new RegExp(e.common.pendingBadge));
-    expect(screen.getByText(e.list.waiting(1))).toBeVisible();
     expect(screen.getByRole('link', { name: new RegExp(en.common.addExpense) })).toBeVisible();
   });
 });
