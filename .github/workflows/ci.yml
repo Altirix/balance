@@ -20,7 +20,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
@@ -75,6 +77,95 @@ jobs:
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
 
+  # Workflows, secrets, dependencies, licences and the Dockerfile (docs/guide/developer-guide.md,
+  # 10.8). The tools are pinned in tools/ci/audit. About a minute, beside the other jobs.
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/ci/audit/go.mod
+          cache-dependency-path: tools/ci/audit/go.sum
+
+      - name: Install the audit tools
+        run: |
+          go -C tools/ci/audit build -o "$RUNNER_TEMP/audit/" \
+            github.com/rhysd/actionlint/cmd/actionlint github.com/zricethezav/gitleaks/v8
+          python3 -m venv "$RUNNER_TEMP/audit/venv"
+          "$RUNNER_TEMP/audit/venv/bin/pip" install --quiet --require-hashes --no-deps \
+            -r tools/ci/audit/requirements.txt
+          { echo "$RUNNER_TEMP/audit"; echo "$RUNNER_TEMP/audit/venv/bin"; } >> "$GITHUB_PATH"
+
+      # Syntax and expression types of the workflows; shellcheck on each `run:` script.
+      - name: Workflows (actionlint)
+        if: ${{ !cancelled() }}
+        run: actionlint
+
+      # Security of the workflows: pinned actions, tokens, triggers (.github/zizmor.yml).
+      - name: Workflow security (zizmor)
+        if: ${{ !cancelled() }}
+        run: zizmor --format github .github/
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Shell scripts (shellcheck)
+        if: ${{ !cancelled() }}
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
+
+      # Before the install, so only the repository's own files are read (.gitleaks.toml).
+      - name: Secrets in the files (gitleaks)
+        if: ${{ !cancelled() }}
+        run: gitleaks dir . --no-banner --redact
+
+      - name: Dockerfile (hadolint)
+        if: ${{ !cancelled() }}
+        run: docker compose -f tools/ci/audit/compose.yaml run --rm hadolint
+
+      - uses: ./.github/actions/setup
+
+      # Advisories in what a server or browser runs fail; those of dev tools only warn.
+      - name: Known vulnerabilities (pnpm audit)
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm audit --prod --audit-level moderate
+          if ! pnpm audit --audit-level moderate > "$RUNNER_TEMP/audit-dev.txt"; then
+            echo "::warning title=pnpm audit::Dev dependencies have advisories. Run: pnpm audit"
+            tail -n 3 "$RUNNER_TEMP/audit-dev.txt"
+          fi
+
+      - name: Workspace package manifests (sherif)
+        if: ${{ !cancelled() }}
+        run: pnpm exec sherif
+
+      # The report is attached to each release.
+      - name: Licences of the production dependencies
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @balance/tools-ci licences --report "$GITHUB_WORKSPACE/licences.md"
+
+      - name: Upload the licence report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licences
+          path: licences.md
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # A pull request that adds a dependency with a known vulnerability (licences: the audit job).
+  dependency-review:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          fail-on-scopes: runtime
+          comment-summary-in-pr: never
+
   # The unit tests in two halves on two runners, each with coverage, kept as Vitest blob reports.
   unit:
     runs-on: ubuntu-latest
@@ -83,7 +174,9 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
@@ -100,7 +193,7 @@ jobs:
 
       - name: Upload the blob report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unit-blob-${{ matrix.shard }}
           path: .vitest/blob
@@ -114,15 +207,16 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
           fetch-depth: 2
 
       - uses: ./.github/actions/setup
 
       - name: Download the blob reports
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: unit-blob-*
           path: .vitest/blob
@@ -145,7 +239,7 @@ jobs:
 
       - name: Upload coverage and flaky test report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
           path: |
@@ -163,8 +257,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 2
 
       - uses: ./.github/actions/setup
@@ -186,7 +281,7 @@ jobs:
 
       - name: Upload the mutation report
         if: ${{ !cancelled() && steps.changed.outputs.ranges != '' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-changed
           path: reports/mutation
@@ -210,7 +305,9 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
@@ -247,11 +344,31 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
 
-      - uses: ./.github/actions/setup
+      # On a pull request, only when it changes what the upgrade runs. Always on main and at release.
+      - name: Changes that reach the upgrade
+        id: changed
+        run: |
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 -- apps/api/drizzle apps/api/src/db \
+            packages/schema deploy config/postgres.env.example tools/ci/pg-major-upgrade.sh \
+            .github/workflows/ci.yml pnpm-lock.yaml; then
+            echo 'Nothing the upgrade runs changed: skipped.' >> "$GITHUB_STEP_SUMMARY"
+            echo run=false >> "$GITHUB_OUTPUT"
+          else
+            echo run=true >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+
+      - if: ${{ steps.changed.outputs.run == 'true' }}
+        uses: ./.github/actions/setup
 
       - name: Dump on 17, restore on 19, migrate
+        if: ${{ steps.changed.outputs.run == 'true' }}
         run: tools/ci/pg-major-upgrade.sh
         env:
           OLD_CONTAINER: ${{ job.services.pgold.id }}
@@ -266,17 +383,26 @@ jobs:
     env:
       PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
       - name: Lint docs
         run: pnpm --filter @balance/tools-docs lint:docs
 
+  # Two halves on two runners, so e2e is no longer the longest job of a pull request.
   e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
@@ -286,8 +412,8 @@ jobs:
       - name: Build web app
         run: pnpm --filter @balance/web build
 
-      - name: End-to-end tests
-        run: pnpm --filter @balance/e2e exec playwright test --trace off
+      - name: End-to-end tests, half ${{ matrix.shard }} of 2
+        run: pnpm --filter @balance/e2e exec playwright test --trace off --shard=${{ matrix.shard }}/2
         env:
           CI: 'true'
           E2E_SKIP_BUILD: '1'
@@ -306,17 +432,30 @@ jobs:
 
       - name: Upload app and design side by side
         if: ${{ github.event_name == 'pull_request' && !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: design-compare
+          name: design-compare-${{ matrix.shard }}
           path: test-results/design-compare
           retention-days: 14
           if-no-files-found: ignore
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: tests/e2e/playwright-report
           retention-days: 7
+
+  # Joins the pictures of both e2e halves into the one `design-compare` artifact of the pull request.
+  design-compare:
+    needs: e2e
+    if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: design-compare
+          pattern: design-compare-*
+          retention-days: 14
+          delete-merged: true

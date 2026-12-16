@@ -103,6 +103,14 @@ BALANCE_VERSION=$VERSION docker compose -f deploy/compose.yaml up -d
 
 Set `BALANCE_VERSION` for every later `docker compose` command too, or put it in a `.env` file beside `deploy/compose.yaml`.
 
+The checksums show a download is complete. To check that a file was built by this repository's Release workflow, with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify "balance-api-$VERSION.docker.tar.gz" --repo Altirix/balance
+```
+
+Each release also holds a CycloneDX SBOM of each image (`balance-<image>-<version>.sbom.cdx.json`) and the licences of the production dependencies (`licences-<version>.md`).
+
 ### Quick start on NixOS
 
 Import `nixosModules.balance` from [Altirix/nix-packages](https://github.com/Altirix/nix-packages). Its `balance/README.md` has the flake input, a minimal host configuration, and every `services.balance.*` option. The options you set first:
