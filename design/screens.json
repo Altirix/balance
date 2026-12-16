@@ -2034,6 +2034,33 @@
       }
     },
     {
+      "id": "import-members",
+      "route": "/more/import",
+      "state": "step 2: match the members",
+      "boards": {
+        "light": "ImportMembers",
+        "dark": "ImportMembersDark"
+      }
+    },
+    {
+      "id": "import-rates",
+      "route": "/more/import",
+      "state": "step 3: rates for the other currencies",
+      "boards": {
+        "light": "ImportRates",
+        "dark": "ImportRatesDark"
+      }
+    },
+    {
+      "id": "import-check",
+      "route": "/more/import",
+      "state": "step 4: the check before the import",
+      "boards": {
+        "light": "ImportCheck",
+        "dark": "ImportCheckDark"
+      }
+    },
+    {
       "id": "not-found",
       "route": "*",
       "boards": {

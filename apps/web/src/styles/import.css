@@ -1,4 +1,4 @@
-/* Splitwise import wizard (F13). Tokens only. No inline styles (CSP). */
+/* Import wizard. Tokens only. No inline styles (CSP). */
 .import__progress-text {
   margin: 0;
   color: var(--color-text-muted);
@@ -15,75 +15,51 @@
   outline-offset: 2px;
 }
 
-.import__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.import__table th,
-.import__table td {
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-  vertical-align: top;
-  overflow-wrap: break-word;
-}
-
-.import__table thead th {
-  color: var(--color-text-muted);
-  font-weight: 600;
-}
-
-.import__table .import__num {
-  text-align: right;
+/* An imported balance, with its match mark after it. */
+.import__amount {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.import__name {
-  font-weight: 600;
-}
-
-.import__issues {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding-left: var(--space-4);
-}
-
-.import__issues li {
-  overflow-wrap: break-word;
-}
-
-.import__verdict {
-  margin: 0;
-  padding: var(--space-3);
-  border: 2px solid var(--color-primary);
-  border-radius: var(--radius-md);
-  font-weight: 700;
-}
-
-.import__verdict--no {
-  border-style: dashed;
-  border-color: var(--color-error);
+/* A count or choice on the right of a row. Long ones (the rows read) wrap at spaces. */
+.import__value {
+  max-width: 60%;
+  text-align: right;
 }
 
 /* The mark and its words always go together, so colour is never the only signal. */
 .import-match {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: baseline;
-  white-space: nowrap;
+  margin-left: var(--space-1);
 }
 
-.import-match__mark {
-  font-weight: 700;
+.import-match--yes {
+  color: var(--color-success);
 }
 
 .import-match--no {
   color: var(--color-error);
   font-weight: 700;
+}
+
+/* A rate row: "1 EUR" on the left, the rate box and the group currency on the right. */
+.import-rate {
+  flex-wrap: wrap;
+}
+
+.import-rate__input {
+  width: 6em;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: right;
+}
+
+.import-rate__error {
+  flex-basis: 100%;
+  margin: 0 0 var(--space-2);
 }
 
 .import__progress {

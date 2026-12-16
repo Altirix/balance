@@ -1,8 +1,8 @@
 import type { ExistingMember, MemberMapping } from '@balance/core';
 import { columnIsEmpty, duplicateColumns, type ImportFile } from '../../features/import';
-import { TableScroll } from '../../components/TableScroll';
+import { Card, Rows, SelectRow } from '../../components/Card';
 import { t } from '../../i18n';
-import { StepHeading } from './StepHeading';
+import { StepTitle } from './StepHeading';
 
 const s = t.splitwise.members;
 
@@ -41,63 +41,44 @@ export function MembersStep({ file, mapping, existing, onChange }: Props) {
     else onChange(index, { kind: 'existing', memberId: value.slice(MEMBER_PREFIX.length) });
   }
 
+  const options = [NEW, ...existing.map((m) => `${MEMBER_PREFIX}${m.id}`), SKIP];
+  const names = new Map(existing.map((m) => [`${MEMBER_PREFIX}${m.id}`, m]));
   return (
-    <section aria-labelledby="import-step-title" className="stack">
-      <StepHeading id="import-step-title">{s.title}</StepHeading>
-      <p>{s.about}</p>
-      <TableScroll label={s.tableLabel}>
-        <table className="import__table">
-          <caption className="sr-only">{s.tableLabel}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t.common.inTheFile}</th>
-              <th scope="col">{t.common.inThisGroup}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {file.members.map((member, index) => {
-              const empty = columnIsEmpty(file, index);
-              return (
-                <tr key={member.index}>
-                  <th scope="row" className="import__name">
-                    {member.name}
-                  </th>
-                  <td>
-                    <select
-                      className="input"
-                      aria-label={s.choiceLabel(member.name)}
-                      aria-invalid={twice.has(index) ? true : undefined}
-                      value={valueOf(mapping[index])}
-                      onChange={(e) => choose(index, e.target.value)}
-                    >
-                      <option value={NEW}>{s.optionNew(member.name)}</option>
-                      {existing.map((m) => {
-                        const owner = taken.get(m.id);
-                        const used = owner !== undefined && owner !== index;
-                        return (
-                          <option key={m.id} value={`${MEMBER_PREFIX}${m.id}`}>
-                            {used ? s.optionTaken(m.name) : m.name}
-                          </option>
-                        );
-                      })}
-                      <option value={SKIP} disabled={!empty}>
-                        {s.optionSkip}
-                      </option>
-                    </select>
-                    {empty ? null : <p className="field__hint">{s.skipDisabled}</p>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </TableScroll>
+    <>
+      <Card id="import-step-title" title={<StepTitle>{s.title}</StepTitle>}>
+        <Rows label={s.tableLabel}>
+          {file.members.map((member, index) => {
+            const empty = columnIsEmpty(file, index);
+            const nameOf = (value: string) => {
+              const m = names.get(value);
+              if (m === undefined) return value === SKIP ? s.optionSkip : s.optionNew(member.name);
+              const owner = taken.get(m.id);
+              return owner !== undefined && owner !== index ? s.optionTaken(m.name) : m.name;
+            };
+            return (
+              <SelectRow
+                key={member.index}
+                id={`import-member-${index}`}
+                label={member.name}
+                sub={empty ? undefined : s.skipDisabled}
+                selectLabel={s.choiceLabel(member.name)}
+                value={valueOf(mapping[index])}
+                options={options}
+                name={nameOf}
+                optionDisabled={(o) => o === SKIP && !empty}
+                invalid={twice.has(index)}
+                onChange={(value) => choose(index, value)}
+              />
+            );
+          })}
+        </Rows>
+      </Card>
       {twice.size > 0 ? (
         <p role="alert" className="field__error">
           {s.twice}
         </p>
       ) : null}
-      <p className="field__hint">{s.newNote}</p>
-    </section>
+      <p className="field__hint">{s.about}</p>
+    </>
   );
 }

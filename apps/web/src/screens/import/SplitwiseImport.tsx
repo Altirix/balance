@@ -325,17 +325,12 @@ function WizardSteps(props: WizardStepsProps) {
   return (
     <>
       <p className="import__progress-text">
-        {wizard.step === 'file'
+        {wizard.step === 'file' || loaded === null
           ? `${s.steps.progress(nav.n, nav.total)} · ${s.steps.nothingSent}`
-          : s.steps.progress(nav.n, nav.total)}
+          : `${s.steps.progress(nav.n, nav.total)} · ${s.steps.fileOf(
+              loaded.source === 'settleup' ? s.file.sourceSettleUp : s.file.sourceSplitwise,
+            )}`}
       </p>
-      {wizard.step !== 'file' && loaded !== null ? (
-        <p role="status" className="field__hint">
-          {s.file.detected(
-            loaded.source === 'settleup' ? s.file.sourceSettleUp : s.file.sourceSplitwise,
-          )}
-        </p>
-      ) : null}
       {wizard.step === 'file' ? <FileStep runner={props.runner} onLoaded={props.onLoaded} /> : null}
       {loaded !== null ? <LoadedStep {...props} loaded={loaded} /> : null}
       <WizardButtons {...props} />

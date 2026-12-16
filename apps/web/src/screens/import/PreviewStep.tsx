@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type {
   CurrencyCheck,
   ImportIssue,
@@ -8,9 +8,9 @@ import type {
 } from '@balance/core';
 import { type ImportFile, type ImportRunner, type PlanInput } from '../../features/import';
 import { formatSigned } from '../../features/currency/format';
-import { TableScroll } from '../../components/TableScroll';
+import { Card, Row, Rows } from '../../components/Card';
+import { StepTitle } from './StepHeading';
 import { t } from '../../i18n';
-import { StepHeading } from './StepHeading';
 
 /** Most warnings, blockers, and left out rows that the preview lists. The rest is counted. */
 const PREVIEW_LIST_LIMIT = 100;
@@ -32,9 +32,9 @@ interface Props {
 
 /**
  * Step 4: the preview. `planSplitwiseImport` runs in the worker. The screen shows counts, the date
- * range, one balance table for each currency (total row of the file against the balance that the
- * import creates, with a text mark that is not colour only), warnings, left out rows, and
- * blockers with their line numbers. Every text from the file is a plain text child.
+ * range, one balance card for each currency (the balance that the import creates, the file's value
+ * under it, and a text mark that is not colour only), warnings, left out rows, and blockers with
+ * their line numbers. Every text from the file is a plain text child.
  */
 export function PreviewStep({
   runner,
@@ -68,8 +68,7 @@ export function PreviewStep({
   }, [runner, file, input]);
 
   return (
-    <section aria-labelledby="import-step-title" className="stack">
-      <StepHeading id="import-step-title">{s.title}</StepHeading>
+    <>
       <p className="field__hint">{s.nothingSaved}</p>
       {failed ? (
         <p role="alert" className="field__error">
@@ -89,7 +88,7 @@ export function PreviewStep({
           <PlanView plan={plan} baseCurrency={baseCurrency} source={input?.source ?? 'splitwise'} />
         </>
       )}
-    </section>
+    </>
   );
 }
 
@@ -104,109 +103,101 @@ function issueText(issue: ImportIssue<BlockerCode | WarningCode>): string {
   return s.warningText[issue.code] ?? issue.message;
 }
 
-function IssueList({
-  title,
-  about,
-  issues,
-  id,
-  alert,
-}: {
+/** A list of issues as a card under its label, with the line of each as the second line. */
+function IssueList(props: {
   title: string;
   about: string;
   issues: readonly ImportIssue<BlockerCode | WarningCode>[];
   id: string;
   alert: boolean;
 }) {
+  const { issues } = props;
   if (issues.length === 0) return null;
   return (
-    <section aria-labelledby={id} className="stack">
-      <h3 id={id}>{title}</h3>
-      <p className="field__hint">{about}</p>
-      <ul className="import__issues" {...(alert ? { role: 'alert' } : {})}>
-        {issues.slice(0, PREVIEW_LIST_LIMIT).map((issue, i) => (
-          <li key={i}>
-            {issue.line === null ? null : (
-              <strong className="import__line">{s.line(issue.line, issue.column)}: </strong>
-            )}
-            <span>{issueText(issue)}</span>
-          </li>
-        ))}
-      </ul>
-      {issues.length > PREVIEW_LIST_LIMIT ? (
-        <p className="field__hint">{s.more(issues.length - PREVIEW_LIST_LIMIT)}</p>
-      ) : null}
-    </section>
+    <div {...(props.alert ? { role: 'alert' } : {})}>
+      <Card id={props.id} title={props.title}>
+        <Rows>
+          {issues.slice(0, PREVIEW_LIST_LIMIT).map((issue, i) => (
+            <Row
+              key={i}
+              label={issueText(issue)}
+              sub={issue.line === null ? undefined : s.line(issue.line, issue.column)}
+            />
+          ))}
+        </Rows>
+      </Card>
+      <p className="field__hint">
+        {props.about}
+        {issues.length > PREVIEW_LIST_LIMIT ? ` ${s.more(issues.length - PREVIEW_LIST_LIMIT)}` : ''}
+      </p>
+    </div>
   );
 }
 
+/** ✓ or ✗ after an amount; the word stays for screen readers, and shows when it differs. */
 function MatchMark({ ok, noTotal }: { ok: boolean; noTotal: boolean }) {
   const text = noTotal ? s.matchNoTotal : ok ? s.matchYes : s.matchNo;
   return (
     <span className={`import-match ${ok ? 'import-match--yes' : 'import-match--no'}`}>
-      <span aria-hidden="true" className="import-match__mark">
-        {ok ? s.matchMarkYes : s.matchMarkNo}
-      </span>{' '}
-      {text}
+      <span aria-hidden="true">{ok ? s.matchMarkYes : s.matchMarkNo}</span>{' '}
+      <span className={ok ? 'sr-only' : undefined}>{text}</span>
     </span>
   );
 }
 
-function CurrencyTable({
-  check,
-  baseCurrency,
-  fromRows,
-}: {
-  check: CurrencyCheck;
-  baseCurrency: string;
-  fromRows: boolean;
-}) {
-  const headingId = `import-currency-${check.currency}`;
+/** One currency: the balance after the import of each member, the file's value as the sub line. */
+function CurrencyCard(props: { check: CurrencyCheck; baseCurrency: string; fromRows: boolean }) {
+  const { check, fromRows } = props;
+  const money = (v: number) => formatSigned(v, check.currency);
   return (
-    <section aria-labelledby={headingId} className="stack">
-      <h4 id={headingId}>
-        {s.currencyHeading(check.currency, check.rate, baseCurrency, check.isBase)}
-      </h4>
-      <TableScroll label={s.balanceLabel(check.currency)}>
-        <table className="import__table">
-          <caption className="sr-only">{s.balanceLabel(check.currency)}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t.common.member}</th>
-              <th scope="col" className="import__num">
-                {fromRows ? s.colRowsBalance : s.colTotalRow}
-              </th>
-              <th scope="col" className="import__num">
-                {s.colImported}
-              </th>
-              <th scope="col">{s.colMatch}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {check.members.map((m) => (
-              <tr key={m.index}>
-                <th scope="row" className="import__name">
-                  {m.name}
-                </th>
-                <td className="import__num">
-                  {fromRows
-                    ? formatSigned(m.columnSum, check.currency)
-                    : m.totalRow === null
-                      ? '-'
-                      : formatSigned(m.totalRow, check.currency)}
-                </td>
-                <td className="import__num">{formatSigned(m.imported, check.currency)}</td>
-                <td>
-                  <MatchMark ok={m.matches} noTotal={!fromRows && m.totalRow === null} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroll>
-      <p className={`notice ${check.matches ? 'notice--success' : 'notice--warning'}`}>
-        {check.matches ? s.currencyOk : s.currencyBad}
-      </p>
-    </section>
+    <>
+      <Card
+        id={`import-currency-${check.currency}`}
+        title={s.currencyHeading(check.currency, check.rate, props.baseCurrency, check.isBase)}
+      >
+        <Rows label={s.balanceLabel(check.currency)}>
+          {check.members.map((m) => {
+            const file = fromRows ? m.columnSum : m.totalRow;
+            return (
+              <Row
+                key={m.index}
+                label={m.name}
+                sub={
+                  file === null
+                    ? s.matchNoTotal
+                    : (fromRows ? s.rowsSumValue : s.fileValue)(money(file))
+                }
+              >
+                <span className="import__amount">
+                  {money(m.imported)} <MatchMark ok={m.matches} noTotal={file === null} />
+                </span>
+              </Row>
+            );
+          })}
+        </Rows>
+      </Card>
+      {check.matches ? null : <p className="notice notice--warning">{s.currencyBad}</p>}
+    </>
+  );
+}
+
+/** A card of label and value rows. */
+function ValueCard(props: {
+  id: string;
+  title: ReactNode;
+  label?: string;
+  rows: [string, string][];
+}) {
+  return (
+    <Card id={props.id} title={props.title}>
+      <Rows label={props.label}>
+        {props.rows.map(([label, value], i) => (
+          <Row key={i} label={label}>
+            <span className="pick-row__value import__value">{value}</span>
+          </Row>
+        ))}
+      </Rows>
+    </Card>
   );
 }
 
@@ -220,30 +211,31 @@ function PlanView({
   source: string;
 }) {
   const c = plan.counts;
-  const counts: [string, number][] = [
-    [s.rows, c.rows],
-    [t.common.expenses, c.expenses],
-    [t.common.payments, c.settlements],
-    [s.skipped, c.skipped],
-    [s.rowErrors, c.rowErrors],
-    [s.membersCreated, c.membersCreated],
-    [s.membersMapped, c.membersMapped],
-    [s.membersSkipped, c.membersSkipped],
-    [s.events, c.events],
+  const counts: [string, string][] = [
+    [t.common.expenses, String(c.expenses)],
+    [t.common.payments, String(c.settlements)],
+    [s.membersCreated, String(c.membersCreated)],
+    [s.membersMapped, String(c.membersMapped)],
+    [s.membersSkipped, String(c.membersSkipped)],
+    [s.rows, s.rowsValue(c.rows, c.skipped, c.rowErrors)],
+    [s.events, String(c.events)],
   ];
+  if (plan.dateRange !== null) {
+    counts.push([s.dateRange, s.dateRangeValue(plan.dateRange.from, plan.dateRange.to)]);
+  }
   const nameOf = new Map(plan.members.map((m) => [m.memberId, m.name]));
+  const actionOf = (m: ImportPlan['members'][number]) =>
+    m.action === 'create'
+      ? s.actionCreate
+      : m.action === 'skip'
+        ? s.actionSkip
+        : s.actionMap(m.name ?? nameOf.get(m.memberId) ?? '');
   return (
     <>
-      <p
-        role="status"
-        className={plan.ready ? 'import__verdict' : 'import__verdict import__verdict--no'}
-      >
-        <span aria-hidden="true" className="import-match__mark">
-          {plan.ready ? s.matchMarkYes : s.matchMarkNo}
-        </span>{' '}
+      <p role="status" className={plan.ready ? 'notice notice--success' : 'notice notice--error'}>
+        <span aria-hidden="true">{plan.ready ? s.matchMarkYes : s.matchMarkNo}</span>{' '}
         {plan.ready ? s.ready : s.notReady}
       </p>
-
       <IssueList
         id="import-blockers"
         title={s.blockersTitle}
@@ -251,106 +243,41 @@ function PlanView({
         issues={plan.blockers}
         alert
       />
-
-      <section aria-labelledby="import-counts" className="stack">
-        <h3 id="import-counts">{s.countsTitle}</h3>
-        <TableScroll label={s.countsLabel}>
-          <table className="import__table">
-            <caption className="sr-only">{s.countsLabel}</caption>
-            <tbody>
-              {counts.map(([label, value]) => (
-                <tr key={label}>
-                  <th scope="row">{label}</th>
-                  <td className="import__num">{value}</td>
-                </tr>
-              ))}
-              {plan.dateRange === null ? null : (
-                <tr>
-                  <th scope="row">{s.dateRange}</th>
-                  <td className="import__num">
-                    {s.dateRangeValue(plan.dateRange.from, plan.dateRange.to)}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </TableScroll>
-      </section>
-
-      <section aria-labelledby="import-members" className="stack">
-        <h3 id="import-members">{t.common.members}</h3>
-        <TableScroll label={s.membersLabel}>
-          <table className="import__table">
-            <caption className="sr-only">{s.membersLabel}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t.common.inTheFile}</th>
-                <th scope="col">{t.common.inThisGroup}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {plan.members.map((m) => (
-                <tr key={m.index}>
-                  <th scope="row" className="import__name">
-                    {m.sourceName}
-                  </th>
-                  <td className="import__name">
-                    {m.action === 'create'
-                      ? s.actionCreate
-                      : m.action === 'skip'
-                        ? s.actionSkip
-                        : s.actionMap(m.name ?? nameOf.get(m.memberId) ?? '')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
-      </section>
-
-      <section aria-labelledby="import-balances" className="stack">
-        <h3 id="import-balances">{t.common.balances}</h3>
-        <p className="field__hint">{s.balanceAbout}</p>
-        {plan.currencies.map((check) => (
-          <CurrencyTable
-            key={check.currency}
-            check={check}
-            baseCurrency={baseCurrency}
-            fromRows={source === 'settleup'}
-          />
-        ))}
-      </section>
-
+      <ValueCard
+        id="import-step-title"
+        title={<StepTitle>{s.countsTitle}</StepTitle>}
+        label={s.countsLabel}
+        rows={counts}
+      />
+      <ValueCard
+        id="import-members"
+        title={t.common.members}
+        label={s.membersLabel}
+        rows={plan.members.map((m) => [m.sourceName, actionOf(m)])}
+      />
+      <p className="field__hint">{s.balanceAbout}</p>
+      {plan.currencies.map((check) => (
+        <CurrencyCard
+          key={check.currency}
+          check={check}
+          baseCurrency={baseCurrency}
+          fromRows={source === 'settleup'}
+        />
+      ))}
       {plan.baseBalances === null || plan.baseBalances.length === 0 ? null : (
-        <section aria-labelledby="import-base" className="stack">
-          <h3 id="import-base">{s.baseTitle(baseCurrency)}</h3>
-          <TableScroll label={s.baseLabel(baseCurrency)}>
-            <table className="import__table">
-              <caption className="sr-only">{s.baseLabel(baseCurrency)}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t.common.member}</th>
-                  <th scope="col" className="import__num">
-                    {s.colImported}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {plan.baseBalances.map((b) => (
-                  <tr key={b.memberId}>
-                    <th scope="row" className="import__name">
-                      {nameOf.get(b.memberId) ?? ''}
-                    </th>
-                    <td className="import__num">{formatSigned(b.amount, baseCurrency)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
+        <>
+          <ValueCard
+            id="import-base"
+            title={s.baseTitle(baseCurrency)}
+            label={s.baseLabel(baseCurrency)}
+            rows={plan.baseBalances.map((b) => [
+              nameOf.get(b.memberId) ?? '',
+              formatSigned(b.amount, baseCurrency),
+            ])}
+          />
           <p className="field__hint">{s.baseNote}</p>
-        </section>
+        </>
       )}
-
       <IssueList
         id="import-warnings"
         title={s.warningsTitle}
@@ -358,34 +285,18 @@ function PlanView({
         issues={plan.warnings}
         alert={false}
       />
-
       {plan.skipped.length === 0 ? null : (
-        <section aria-labelledby="import-skipped" className="stack">
-          <h3 id="import-skipped">{t.common.rowsLeftOut}</h3>
-          <TableScroll label={t.common.rowsLeftOut}>
-            <table className="import__table">
-              <caption className="sr-only">{t.common.rowsLeftOut}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{s.lineLabel}</th>
-                  <th scope="col">{t.common.rowsLeftOut}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {plan.skipped.slice(0, PREVIEW_LIST_LIMIT).map((row) => (
-                  <tr key={row.line}>
-                    <th scope="row">{row.line}</th>
-                    <td>{s.skippedReason[row.reason]}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
-          {plan.skipped.length > PREVIEW_LIST_LIMIT ? (
-            <p className="field__hint">{s.more(plan.skipped.length - PREVIEW_LIST_LIMIT)}</p>
-          ) : null}
-        </section>
+        <ValueCard
+          id="import-skipped"
+          title={t.common.rowsLeftOut}
+          rows={plan.skipped
+            .slice(0, PREVIEW_LIST_LIMIT)
+            .map((row) => [s.line(row.line, null), s.skippedReason[row.reason]])}
+        />
       )}
+      {plan.skipped.length > PREVIEW_LIST_LIMIT ? (
+        <p className="field__hint">{s.more(plan.skipped.length - PREVIEW_LIST_LIMIT)}</p>
+      ) : null}
     </>
   );
 }

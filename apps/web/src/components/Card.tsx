@@ -229,6 +229,11 @@ interface SelectRowProps<T extends string> {
   options: readonly T[];
   /** The words of each option; the chosen one shows on the right with a ▾. */
   name: (option: T) => string;
+  /** The select's own name when the visible label is not enough ("Match for Ana"). */
+  selectLabel?: string;
+  /** Options shown but not choosable. */
+  optionDisabled?: (option: T) => boolean;
+  invalid?: boolean;
   disabled?: boolean;
   onChange: (option: T) => void;
 }
@@ -247,12 +252,14 @@ export function SelectRow<T extends string>(props: SelectRowProps<T>) {
       <select
         id={props.id}
         className="pick-row__input"
+        aria-label={props.selectLabel}
+        aria-invalid={props.invalid === true ? true : undefined}
         value={props.value}
         disabled={props.disabled}
         onChange={(e) => props.onChange(e.target.value as T)}
       >
         {props.options.map((o) => (
-          <option key={o} value={o}>
+          <option key={o} value={o} disabled={props.optionDisabled?.(o)}>
             {props.name(o)}
           </option>
         ))}

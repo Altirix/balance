@@ -209,7 +209,9 @@ describe('Settle Up in the wizard', () => {
     expect(await screen.findByText(s.file.settleUpNote)).toBeVisible();
     await pick(settleUpFile('transfers'));
     await screen.findByRole('heading', { name: s.members.title });
-    expect(screen.getByText(s.file.detected(s.file.sourceSettleUp))).toBeVisible();
+    expect(
+      screen.getByText(new RegExp(` · ${s.steps.fileOf(s.file.sourceSettleUp)}$`)),
+    ).toBeVisible();
   });
 
   it('lets the member choose the app when the header is not known', async () => {
@@ -236,10 +238,9 @@ describe('Settle Up in the wizard', () => {
     );
     await next();
     await screen.findByText(s.preview.ready);
-    const table = screen.getByRole('table', { name: s.preview.balanceLabel('GBP') });
-    expect(within(table).getByText(s.preview.colRowsBalance)).toBeVisible();
-    expect(within(table).queryByText(s.preview.colTotalRow)).toBeNull();
-    expect(within(table).getAllByText(s.preview.matchYes)).toHaveLength(3);
+    const balances = screen.getByRole('list', { name: s.preview.balanceLabel('GBP') });
+    expect(within(balances).getByText(s.preview.rowsSumValue('+£2.00'))).toBeVisible();
+    expect(within(balances).getAllByText(s.preview.matchYes)).toHaveLength(3);
     // A warning that has its own text in the strings file.
     expect(screen.getByText(/is imported as an expense/)).toBeVisible();
 
@@ -271,7 +272,7 @@ describe('Settle Up in the wizard', () => {
     await pick(settleUpFile('multi-currency'));
     await screen.findByRole('heading', { name: s.members.title });
     await next();
-    await expectHeading({ name: s.rates.title });
+    await expectHeading({ name: s.rates.title('GBP') });
     // By default only the currency without a file rate is asked for.
     expect(screen.getByLabelText(s.rates.label('KWD', 'GBP'))).toBeVisible();
     expect(screen.queryByLabelText(s.rates.label('EUR', 'GBP'))).toBeNull();
