@@ -8,18 +8,27 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const FILE = resolve(ROOT, 'packages/core/src/probe.ts');
 
+const WEB_FILE = resolve(ROOT, 'apps/web/src/probe.ts');
+
 // The probe files do not exist, so the type-aware rules of `src` read them in a default project.
-const PROBES = ['packages/core/src/probe.ts', 'apps/web/src/probe.ts'];
-const eslint = new ESLint({
-  cwd: ROOT,
-  overrideConfig: {
-    files: PROBES,
-    languageOptions: { parserOptions: { projectService: { allowDefaultProject: PROBES } } },
-  },
-});
+// One ESLint per probe: with one shared instance, each switch between the two probes rebuilt the
+// default project (seconds a switch, which timed out the web test under CI load).
+function linterFor(probe: string): ESLint {
+  return new ESLint({
+    cwd: ROOT,
+    overrideConfig: {
+      files: [probe],
+      languageOptions: { parserOptions: { projectService: { allowDefaultProject: [probe] } } },
+    },
+  });
+}
+const linters = new Map([
+  [FILE, linterFor('packages/core/src/probe.ts')],
+  [WEB_FILE, linterFor('apps/web/src/probe.ts')],
+]);
 
 async function rulesHit(code: string, filePath = FILE): Promise<string[]> {
-  const [result] = await eslint.lintText(code, { filePath });
+  const [result] = await linters.get(filePath)!.lintText(code, { filePath });
   return (result?.messages ?? [])
     .map((m) => m.ruleId)
     .filter((id): id is string => id !== null && id.startsWith('no-restricted'));
@@ -30,8 +39,8 @@ describe('core purity lint rules', () => {
   // once. Both are built here, so no test pays for one inside its own timeout (apps/web took 18 s
   // in CI and timed out the last test before its retry).
   beforeAll(async () => {
-    await eslint.lintText('', { filePath: FILE });
-    await eslint.lintText('', { filePath: resolve(ROOT, 'apps/web/src/probe.ts') });
+    await rulesHit('', FILE);
+    await rulesHit('', WEB_FILE);
   }, 120_000);
 
   const refused: [string, string][] = [
@@ -61,9 +70,8 @@ describe('core purity lint rules', () => {
   });
 
   it('does not apply the core rules to other packages', async () => {
-    const web = resolve(ROOT, 'apps/web/src/probe.ts');
-    expect(await rulesHit('export const t = () => setTimeout(() => undefined, 1);', web)).toEqual(
-      [],
-    );
+    expect(
+      await rulesHit('export const t = () => setTimeout(() => undefined, 1);', WEB_FILE),
+    ).toEqual([]);
   });
 });
