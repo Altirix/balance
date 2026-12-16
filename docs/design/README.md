@@ -439,8 +439,8 @@ Route `/group/settle` · a photo picked for the payment
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettleUpPhoto.png" width="180" alt="Board SettleUpPhoto"></td><td><img src="app/light/mobile/settle-up-photo.webp" width="180" alt="App, settle-up-photo, light"></td><td>8.1%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpPhotoDark.png" width="180" alt="Board SettleUpPhotoDark"></td><td><img src="app/dark/mobile/settle-up-photo.webp" width="180" alt="App, settle-up-photo, dark"></td><td>8.2%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettleUpPhoto.png" width="180" alt="Board SettleUpPhoto"></td><td><img src="app/light/mobile/settle-up-photo.webp" width="180" alt="App, settle-up-photo, light"></td><td>8.1%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettleUpPhotoDark.png" width="180" alt="Board SettleUpPhotoDark"></td><td><img src="app/dark/mobile/settle-up-photo.webp" width="180" alt="App, settle-up-photo, dark"></td><td>8.2%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### settle-up-no-amount
@@ -881,8 +881,8 @@ Route `/more/members` · Ana opened, Add a payment detail: pick the kind
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentPick.png" width="180" alt="Board MemberPaymentPick"></td><td><img src="app/light/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, light"></td><td>17.5%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentPickDark.png" width="180" alt="Board MemberPaymentPickDark"></td><td><img src="app/dark/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, dark"></td><td>16.3%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentPick.png" width="180" alt="Board MemberPaymentPick"></td><td><img src="app/light/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, light"></td><td>17.5%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentPickDark.png" width="180" alt="Board MemberPaymentPickDark"></td><td><img src="app/dark/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, dark"></td><td>16.3%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### member-payment-value
@@ -891,8 +891,8 @@ Route `/more/members` · Ana opened, Monzo picked
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentValue.png" width="180" alt="Board MemberPaymentValue"></td><td><img src="app/light/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, light"></td><td>16.6%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentValueDark.png" width="180" alt="Board MemberPaymentValueDark"></td><td><img src="app/dark/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, dark"></td><td>17%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentValue.png" width="180" alt="Board MemberPaymentValue"></td><td><img src="app/light/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, light"></td><td>16.6%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentValueDark.png" width="180" alt="Board MemberPaymentValueDark"></td><td><img src="app/dark/mobile/member-payment-value.webp" width="180" alt="App, member-payment-value, dark"></td><td>17%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### member-account
@@ -1223,8 +1223,8 @@ Route `/group/pay`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Pay.png" width="180" alt="Board Pay"></td><td><img src="app/light/mobile/pay.webp" width="180" alt="App, pay, light"></td><td>34.6%<br>accepted 35%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/PayDark.png" width="180" alt="Board PayDark"></td><td><img src="app/dark/mobile/pay.webp" width="180" alt="App, pay, dark"></td><td>33.9%<br>accepted 34%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Pay.png" width="180" alt="Board Pay"></td><td><img src="app/light/mobile/pay.webp" width="180" alt="App, pay, light"></td><td>34.6%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PayDark.png" width="180" alt="Board PayDark"></td><td><img src="app/dark/mobile/pay.webp" width="180" alt="App, pay, dark"></td><td>33.9%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Refund
