@@ -37,11 +37,12 @@ export {
   splitMemberIds,
   validateExpenseInvariants,
   validateMemberPeriods,
+  validateSharesMatchSplit,
   validateSplitInvariants,
   type ExpenseInvariantOptions,
 } from './invariants';
 export { validateStateInvariants } from './state-invariants';
-export { applyEvent, applyEvents, project } from './project';
+export { applyEvent, applyEvents, project, ProjectionBuilder } from './project';
 export { conflictFlag, currentEntityVersion, stampEvent, type ServerStamp } from './stamp';
 export { applyPending, type OptimisticView, type PendingFailure } from './pending';
 export {

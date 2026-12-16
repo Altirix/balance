@@ -1,0 +1,18 @@
+{
+  "_doc": "Permissive limits for the end-to-end suite only. The shipped config/limits.json is not changed. Same shape and schema.",
+  "rate": {
+    "maxTrackedKeys": 10000,
+    "groupCreate": { "max": 10000, "windowSeconds": 60 },
+    "authFailure": { "max": 10000, "windowSeconds": 60 },
+    "pushPerGroup": { "max": 100000, "windowSeconds": 60 },
+    "pushPerIp": { "max": 100000, "windowSeconds": 60 },
+    "pullPerGroup": { "max": 100000, "windowSeconds": 60 },
+    "pullPerIp": { "max": 100000, "windowSeconds": 60 }
+  },
+  "quota": {
+    "maxEventsPerGroup": 100000,
+    "maxMembersPerGroup": 200,
+    "maxPushBatchBytes": 1048576,
+    "maxGroupStorageBytes": 104857600
+  }
+}

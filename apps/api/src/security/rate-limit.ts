@@ -1,0 +1,277 @@
+import { isIP } from 'node:net';
+import type { Context, MiddlewareHandler } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import type { GroupAuthEnv } from '../auth/group-auth';
+import type { LimitsConfig, RateBudget } from '../config';
+import { errorBody } from '../http/errors';
+
+/** Error code of every 429 response. */
+export const RATE_LIMITED_CODE = 'rate_limited';
+
+/** Result of a take: allowed, or the seconds until the next request fits. */
+export interface TakeResult {
+  allowed: boolean;
+  retryAfterSeconds: number;
+}
+
+/** One token bucket for each key, kept in memory only. */
+export interface RateLimiter {
+  /** Uses one token. Not allowed when the bucket is empty. */
+  take(key: string): TakeResult;
+  /** Reads the bucket without using a token. */
+  check(key: string): TakeResult;
+  /** Gives one token back, up to the capacity. For work that turned out not to count. */
+  refund(key: string): void;
+  /** Number of keys tracked now. Never above the cap. */
+  size(): number;
+}
+
+/** Settings of one limiter. `now` is for tests; it returns milliseconds. */
+export interface RateLimiterOptions {
+  budget: RateBudget;
+  maxKeys: number;
+  now?: () => number;
+}
+
+interface Bucket {
+  tokens: number;
+  at: number;
+}
+
+/**
+ * Token bucket with capacity `budget.max` that refills evenly over `budget.windowSeconds`.
+ * Keys live only in this Map. A bucket that has refilled to full is the same as no bucket, so it
+ * is dropped. At the key cap the least recently used key goes first. Nothing is logged or written.
+ */
+export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
+  const { budget, maxKeys } = options;
+  const now = options.now ?? (() => Date.now());
+  const capacity = budget.max;
+  const perMs = budget.max / (budget.windowSeconds * 1000);
+  const buckets = new Map<string, Bucket>();
+
+  function refilled(b: Bucket, t: number): number {
+    return Math.min(capacity, b.tokens + Math.max(0, t - b.at) * perMs);
+  }
+
+  function sweep(t: number): void {
+    for (const [k, b] of buckets) {
+      if (refilled(b, t) >= capacity) buckets.delete(k);
+    }
+  }
+
+  function read(key: string, t: number): number {
+    const b = buckets.get(key);
+    return b === undefined ? capacity : refilled(b, t);
+  }
+
+  function verdict(tokens: number): TakeResult {
+    if (tokens >= 1) return { allowed: true, retryAfterSeconds: 0 };
+    const seconds = Math.ceil((1 - tokens) / perMs / 1000);
+    return { allowed: false, retryAfterSeconds: Math.max(1, seconds) };
+  }
+
+  return {
+    check: (key) => verdict(read(key, now())),
+    take(key) {
+      const t = now();
+      const tokens = read(key, t);
+      const result = verdict(tokens);
+      if (!result.allowed) return result;
+      buckets.delete(key); // re-insert so the Map order is least recently used first
+      if (buckets.size >= maxKeys) {
+        sweep(t);
+        while (buckets.size >= maxKeys) {
+          const oldest = buckets.keys().next();
+          if (oldest.done === true) break;
+          buckets.delete(oldest.value);
+        }
+      }
+      buckets.set(key, { tokens: tokens - 1, at: t });
+      return result;
+    },
+    refund(key) {
+      const b = buckets.get(key);
+      if (b === undefined) return;
+      const t = now();
+      const tokens = Math.min(capacity, refilled(b, t) + 1);
+      if (tokens >= capacity) buckets.delete(key);
+      else buckets.set(key, { tokens, at: t });
+    },
+    size: () => buckets.size,
+  };
+}
+
+/** One bucket to use: a limiter and the key in it. */
+export type BucketRef = readonly [limiter: RateLimiter, key: string];
+
+/**
+ * Takes one token from each bucket, or from none. The checks and the takes run in one
+ * synchronous step, so no other request can run between them (F16). The first empty bucket, in
+ * the given order, decides the refusal. Put the cheapest to abuse first (the IP), so a refused
+ * request never uses a token of a bucket that others share (the group).
+ */
+export function takeAll(buckets: readonly BucketRef[]): TakeResult {
+  for (const [limiter, key] of buckets) {
+    const r = limiter.check(key);
+    if (!r.allowed) return r;
+  }
+  for (const [limiter, key] of buckets) limiter.take(key);
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+/** Expands an IPv6 address to its first 64 bits, so one home network is one key. */
+function ipv6Prefix(ip: string): string {
+  const [head = '', tail = ''] = ip.split('::');
+  const a = head === '' ? [] : head.split(':');
+  const b = tail === '' ? [] : tail.split(':');
+  const missing = ip.includes('::') ? 8 - a.length - b.length : 0;
+  const groups = [...a, ...Array<string>(Math.max(0, missing)).fill('0'), ...b];
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.toLowerCase().replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
+}
+
+/** Turns an address into a rate-limit key: IPv4 as is, IPv6 as its /64, mapped IPv4 as IPv4. */
+export function normalizeIp(raw: string): string | null {
+  const ip = raw.trim().replace(/^\[|\]$/g, '');
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped?.[1] !== undefined && isIP(mapped[1]) === 4) return mapped[1];
+  const kind = isIP(ip);
+  if (kind === 4) return ip;
+  if (kind === 6) return ipv6Prefix(ip.split('%')[0] ?? ip);
+  return null;
+}
+
+/** Key used when no address is known (in-process tests). All such requests share one budget. */
+export const UNKNOWN_IP_KEY = 'unknown';
+
+type NodeEnv = { incoming?: { socket?: { remoteAddress?: string } } };
+
+/**
+ * Client IP key of a request. Every trusted proxy appends the address of its peer to
+ * `X-Forwarded-For`, so with `trustedProxyHops` = N the client is the Nth entry from the right.
+ * Entries further left were written by the client and are never used. With 0 hops, or when the
+ * header has fewer entries than hops or the entry is not an IP address, the socket address is
+ * used. The value is used as a map key only, never logged or stored elsewhere.
+ */
+export function clientIpKey(c: Context, trustedProxyHops: number): string {
+  if (trustedProxyHops > 0) {
+    const entries = c.req.header('x-forwarded-for')?.split(',');
+    const entry = entries === undefined ? undefined : entries[entries.length - trustedProxyHops];
+    const ip = entry === undefined ? null : normalizeIp(entry);
+    if (ip !== null) return ip;
+  }
+  const socket = (c.env as NodeEnv | undefined)?.incoming?.socket?.remoteAddress;
+  const ip = socket === undefined ? null : normalizeIp(socket);
+  return ip ?? UNKNOWN_IP_KEY;
+}
+
+/** The 429 response with the uniform error body and a `Retry-After` header in whole seconds. */
+export function tooManyRequests(c: Context, retryAfterSeconds: number): Response {
+  c.header('Retry-After', String(Math.max(1, Math.ceil(retryAfterSeconds))));
+  return c.json(errorBody(RATE_LIMITED_CODE, 'Too many requests. Try again later.'), 429);
+}
+
+/** Options of `createRateLimits`. */
+export interface RateLimitsOptions {
+  limits: LimitsConfig['rate'];
+  /** Reverse proxy hops in front of the API. 0 reads the socket address. */
+  trustedProxyHops: number;
+  now?: () => number;
+}
+
+/** Key of the one instance-wide bucket in the global group creation limiter. */
+const GLOBAL_KEY = 'instance';
+
+/** How a group create ended. The limiter gives back what that outcome does not use. */
+export type CreateOutcome =
+  /** A new group was stored. Both budgets stay used. */
+  | 'created'
+  /** A retry of an earlier create. The first create used the budgets. Both are given back. */
+  | 'replay'
+  /** The request was refused for what it holds (bad body, ID in use). The IP stays charged. */
+  | 'rejected'
+  /** The server refused for its own limits or failed. Nobody did wrong. Both are given back. */
+  | 'refused';
+
+/** A hold on the group creation budgets, made before the work and settled after it. */
+export interface CreateReservation {
+  /** Settles the hold. Call once. */
+  settle(outcome: CreateOutcome): void;
+}
+
+/** Middleware set for the API. Build once for each app, so the counters are per process. */
+export interface RateLimits {
+  /**
+   * Holds one group creation from the IP budget and from the instance-wide budget, in one step.
+   * Returns the 429 response when either is empty.
+   */
+  reserveGroupCreate(c: Context): CreateReservation | Response;
+  /**
+   * Counts one failed auth attempt of the request IP. Call it only for a request that did NOT
+   * present a valid token. Returns whether the IP is still within its budget. A request with a
+   * valid token never reaches it, so this budget cannot lock out a member (F3).
+   */
+  chargeAuthFailure(c: Context): TakeResult;
+  /** Push budgets for the IP, then the authenticated group. Mount after `groupAuth`. */
+  push: MiddlewareHandler<GroupAuthEnv>;
+  /** Pull budgets for the IP, then the authenticated group. Mount after `groupAuth`. */
+  pull: MiddlewareHandler<GroupAuthEnv>;
+}
+
+/** Builds the rate limit middleware from the limits file. */
+export function createRateLimits(options: RateLimitsOptions): RateLimits {
+  const { limits, trustedProxyHops } = options;
+  const make = (budget: RateBudget) =>
+    createRateLimiter({ budget, maxKeys: limits.maxTrackedKeys, now: options.now });
+  const create = make(limits.groupCreate);
+  const createGlobal = make(limits.groupCreateGlobal);
+  const authFail = make(limits.authFailure);
+  const pushGroup = make(limits.pushPerGroup);
+  const pushIp = make(limits.pushPerIp);
+  const pullGroup = make(limits.pullPerGroup);
+  const pullIp = make(limits.pullPerIp);
+
+  const both = (byGroup: RateLimiter, byIp: RateLimiter) =>
+    createMiddleware<GroupAuthEnv>(async (c, next) => {
+      // The IP is first. A request that its IP budget refuses must not use the group budget,
+      // which the whole group shares. One atomic step, so a burst cannot pass a stale check.
+      const r = takeAll([
+        [byIp, clientIpKey(c, trustedProxyHops)],
+        [byGroup, c.get('group').id],
+      ]);
+      if (!r.allowed) return tooManyRequests(c, r.retryAfterSeconds);
+      await next();
+    });
+
+  return {
+    reserveGroupCreate(c) {
+      const ip = clientIpKey(c, trustedProxyHops);
+      const r = takeAll([
+        [create, ip],
+        [createGlobal, GLOBAL_KEY],
+      ]);
+      if (!r.allowed) return tooManyRequests(c, r.retryAfterSeconds);
+      let settled = false;
+      return {
+        settle(outcome) {
+          if (settled) return;
+          settled = true;
+          if (outcome === 'created') return;
+          // Only a stored group counts against the instance-wide budget, so garbage requests
+          // from many addresses cannot use it up for everyone.
+          createGlobal.refund(GLOBAL_KEY);
+          if (outcome !== 'rejected') create.refund(ip);
+        },
+      };
+    },
+    chargeAuthFailure(c) {
+      // take is atomic. An empty bucket refuses and stays empty.
+      return authFail.take(clientIpKey(c, trustedProxyHops));
+    },
+    push: both(pushGroup, pushIp),
+    pull: both(pullGroup, pullIp),
+  };
+}

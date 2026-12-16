@@ -1,7 +1,8 @@
+import type { Draft } from '../draft';
 import { throwIfViolations } from '../errors';
 import { validateMemberPeriods } from '../invariants';
 import { createdMeta, putRecord, touchedMeta } from '../records';
-import type { AppliedEventOf, MemberRecord, ProjectionState } from '../state';
+import type { AppliedEventOf, MemberRecord } from '../state';
 import { current } from './common';
 
 /** Member event types. */
@@ -10,7 +11,7 @@ export type MemberEvent = AppliedEventOf<
 >;
 
 /** Applies member events. Archived members still accept changes; a member is never deleted. */
-export function applyMemberEvent(state: ProjectionState, event: MemberEvent): ProjectionState {
+export function applyMemberEvent(state: Draft, event: MemberEvent): void {
   if (event.type === 'member.added') {
     throwIfViolations(validateMemberPeriods(event.payload.periods), event.id);
     const record: MemberRecord = {

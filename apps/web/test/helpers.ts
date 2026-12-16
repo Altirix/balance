@@ -1,0 +1,57 @@
+import type { StoredEvent } from '@balance/schema';
+import { setActiveGroupId } from '../src/db/identity';
+import { getDb } from '../src/db/schema';
+import { buildCreateGroupEvents } from '../src/group/events';
+import { saveGroup, toStoredEvent } from '../src/group/local';
+import { resetSyncStatus } from '../src/state/sync-status';
+
+export const TOKEN = 'k3Jx9Qw2_Lm-Zt8Rb4VnYp7A';
+
+/** Empty every store and reset shared state between tests. */
+export async function resetAll(): Promise<void> {
+  const db = getDb();
+  await Promise.all(db.tables.map((table) => table.clear()));
+  resetSyncStatus();
+  window.history.replaceState(null, '', '/');
+}
+
+/** A group log as the server would return it: Ana (creator), Ben, Chloe. */
+export function sampleLog(timeZone = 'Europe/London') {
+  const built = buildCreateGroupEvents({
+    name: 'Flat 12',
+    baseCurrency: 'GBP',
+    timeZone,
+    creatorName: 'Ana',
+    otherNames: ['Ben', 'Chloe'],
+    deviceId: 'device-of-ana',
+    now: new Date('2025-09-01T10:00:00Z'),
+  });
+  const events: StoredEvent[] = built.events.map((e, i) => toStoredEvent(e, i + 1));
+  return { ...built, stored: events };
+}
+
+/** Put a group with a chosen member on this device. */
+export async function seedGroup(
+  options: { selected?: boolean; log?: ReturnType<typeof sampleLog> } = {},
+) {
+  const log = options.log ?? sampleLog();
+  await saveGroup({
+    groupId: log.groupId,
+    token: TOKEN,
+    name: 'Flat 12',
+    baseCurrency: 'GBP',
+    events: log.stored,
+    cursorSeq: log.stored.length,
+    selectedMemberId: options.selected === false ? null : log.creatorId,
+  });
+  await setActiveGroupId(log.groupId);
+  return log;
+}
+
+/** Build a JSON response for a mocked fetch. */
+export function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}

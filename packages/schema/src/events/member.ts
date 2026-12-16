@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_MEMBER_NAME_LENGTH, MAX_MEMBER_PERIODS, MAX_PAYMENT_HANDLE_LENGTH } from '../limits';
 import { IsoDate, label } from '../primitives';
 import { eventBody } from './common';
 
@@ -10,7 +11,7 @@ export type PaymentProvider = z.infer<typeof PaymentProvider>;
 /** One stored payment handle. Provider-specific patterns are checked where links are built. */
 export const PaymentHandle = z.strictObject({
   provider: PaymentProvider,
-  value: label(200),
+  value: label(MAX_PAYMENT_HANDLE_LENGTH),
 });
 /** Payment handle type. */
 export type PaymentHandle = z.infer<typeof PaymentHandle>;
@@ -18,6 +19,7 @@ export type PaymentHandle = z.infer<typeof PaymentHandle>;
 /** List of payment handles with at most one for each provider (F11-A1). */
 export const PaymentHandles = z
   .array(PaymentHandle)
+  .max(PaymentProvider.options.length, { abort: true })
   .refine(
     (rows) => new Set(rows.map((r) => r.provider)).size === rows.length,
     'Duplicate provider',
@@ -36,10 +38,13 @@ export const MemberPeriod = z
 /** Member period type. */
 export type MemberPeriod = z.infer<typeof MemberPeriod>;
 
+/** List of 1 to `MAX_MEMBER_PERIODS` active periods. The size check aborts. */
+export const MemberPeriods = z.array(MemberPeriod).max(MAX_MEMBER_PERIODS, { abort: true }).min(1);
+
 /** Payload of `member.added`. */
 export const MemberAddedPayload = z.strictObject({
-  name: label(100),
-  periods: z.array(MemberPeriod).min(1),
+  name: label(MAX_MEMBER_NAME_LENGTH),
+  periods: MemberPeriods,
   payment_handles: PaymentHandles,
 });
 /** `member.added` payload type. */
@@ -47,7 +52,7 @@ export type MemberAddedPayload = z.infer<typeof MemberAddedPayload>;
 
 /** Payload of `member.updated`. */
 export const MemberUpdatedPayload = z.strictObject({
-  name: label(100),
+  name: label(MAX_MEMBER_NAME_LENGTH),
   payment_handles: PaymentHandles,
 });
 /** `member.updated` payload type. */
@@ -55,7 +60,7 @@ export type MemberUpdatedPayload = z.infer<typeof MemberUpdatedPayload>;
 
 /** Payload of `member.period_changed`: the full new list of periods. */
 export const MemberPeriodChangedPayload = z.strictObject({
-  periods: z.array(MemberPeriod).min(1),
+  periods: MemberPeriods,
 });
 /** `member.period_changed` payload type. */
 export type MemberPeriodChangedPayload = z.infer<typeof MemberPeriodChangedPayload>;

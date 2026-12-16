@@ -1,3 +1,4 @@
+import type { Draft } from '../draft';
 import type { SettlementCreatedPayload } from '@balance/schema';
 import { isCurrencyCode } from '../../money/currency';
 import { ProjectionError, throwIfViolations, type InvariantViolation } from '../errors';
@@ -30,10 +31,7 @@ function checkSettlement(
 }
 
 /** Applies settlement events. An update to a deleted settlement is rejected. */
-export function applySettlementEvent(
-  state: ProjectionState,
-  event: SettlementEvent,
-): ProjectionState {
+export function applySettlementEvent(state: Draft, event: SettlementEvent): void {
   if (event.type === 'settlement.created') {
     checkSettlement(state, event.payload, event);
     const record: SettlementRecord = { ...createdMeta(event), data: event.payload, deleted: false };

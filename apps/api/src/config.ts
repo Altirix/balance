@@ -1,5 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
+
+/** Run modes. Only `development` may use the placeholder passwords of the example env files. */
+export const APP_ENVS = ['development', 'production'] as const;
+/** Run mode type. */
+export type AppEnv = (typeof APP_ENVS)[number];
+
+/** Most proxy hops the API accepts. A larger value is almost surely a typing mistake. */
+export const MAX_TRUSTED_PROXY_HOPS = 5;
+
+/** Prefix of every placeholder password in config/*.env.example (F10). */
+export const PLACEHOLDER_PASSWORD_PREFIX = 'change-me';
 
 export interface ApiConfig {
   port: number;
@@ -8,6 +22,22 @@ export interface ApiConfig {
   logLevel: LogLevel;
   maxBodyBytes: number;
   version: string;
+  /** Address the API listens on. Loopback by default; the compose topology sets 0.0.0.0. */
+  host: string;
+  /**
+   * Number of reverse proxies in front of the API that each add the address of their peer to
+   * `X-Forwarded-For`. 0 means the API is reached directly and the socket address is the client.
+   * The shipped Caddyfile is one hop.
+   */
+  trustedProxyHops: number;
+  /** True when `trustedProxyHops` is above 0. Kept for callers that only need the yes or no. */
+  trustProxy: boolean;
+  /** Operator confirmed that clients reach a non-loopback API directly, with no proxy. */
+  ackNoProxy: boolean;
+  /** `development` allows the placeholder passwords of the example env files. */
+  appEnv: AppEnv;
+  /** Path of the limits JSON file (config/limits.json). */
+  limitsFile: string;
 }
 
 export class ConfigError extends Error {
@@ -26,6 +56,25 @@ function parseUrl(raw: string, protocols: string[]): boolean {
     return protocols.includes(new URL(raw).protocol);
   } catch {
     return false;
+  }
+}
+
+/** True for `localhost`, `::1`, and any `127.x.x.x` address. */
+export function isLoopbackHost(host: string): boolean {
+  const h = host
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
+  return h === 'localhost' || h === '::1' || /^127\.\d+\.\d+\.\d+$/.test(h);
+}
+
+/** Password of a postgres URL, decoded, or null when the URL has none or cannot be parsed. */
+function urlPassword(raw: string): string | null {
+  try {
+    const p = new URL(raw).password;
+    return p === '' ? null : decodeURIComponent(p);
+  } catch {
+    return null;
   }
 }
 
@@ -76,7 +125,74 @@ export function loadConfig(env: Env = process.env): ApiConfig {
 
   const version = get('APP_VERSION') ?? '0.0.0';
 
-  if (issues.length > 0 || logLevel === undefined || maxBodyBytes === undefined) {
+  const host = get('API_HOST') ?? '127.0.0.1';
+  if (/[\s/]/.test(host)) issues.push('API_HOST must be an IP address or a host name');
+
+  // Proxy trust is a count of hops, not a switch: the client address is the entry at that
+  // position from the right of X-Forwarded-For. TRUST_PROXY=true is the old name for one hop.
+  const trustRaw = get('TRUST_PROXY')?.toLowerCase();
+  if (trustRaw !== undefined && trustRaw !== 'true' && trustRaw !== 'false') {
+    issues.push('TRUST_PROXY must be true or false');
+  }
+  const hopsRaw = get('TRUSTED_PROXY_HOPS');
+  let trustedProxyHops = trustRaw === 'true' ? 1 : 0;
+  if (hopsRaw !== undefined) {
+    const n = parseInteger(hopsRaw, 0, MAX_TRUSTED_PROXY_HOPS);
+    if (n === undefined) {
+      issues.push(`TRUSTED_PROXY_HOPS must be an integer from 0 to ${MAX_TRUSTED_PROXY_HOPS}`);
+    } else {
+      if ((trustRaw === 'true' && n === 0) || (trustRaw === 'false' && n > 0)) {
+        issues.push('TRUST_PROXY and TRUSTED_PROXY_HOPS disagree. Set only TRUSTED_PROXY_HOPS');
+      }
+      trustedProxyHops = n;
+    }
+  }
+
+  const ackRaw = (get('API_ACK_NO_PROXY') ?? 'false').toLowerCase();
+  if (ackRaw !== 'true' && ackRaw !== 'false')
+    issues.push('API_ACK_NO_PROXY must be true or false');
+  const ackNoProxy = ackRaw === 'true';
+  if (!isLoopbackHost(host) && trustedProxyHops === 0 && !ackNoProxy) {
+    issues.push(
+      'API_HOST is not a loopback address and TRUSTED_PROXY_HOPS is 0. Behind a proxy every ' +
+        'user would share one rate limit key. Set TRUSTED_PROXY_HOPS=1 when Caddy is the only way ' +
+        'in, or set API_ACK_NO_PROXY=true if clients connect to the API directly',
+    );
+  }
+
+  // Same-origin only (F19): there is no split-origin option. Refuse a leftover setting, so a
+  // security setting is never silently ignored.
+  if (get('CORS_ALLOWED_ORIGINS') !== undefined) {
+    issues.push('CORS_ALLOWED_ORIGINS is not supported. The web app and the API share one origin');
+  }
+
+  const appEnvRaw = (get('API_ENV') ?? 'production').toLowerCase();
+  const appEnv = APP_ENVS.find((e) => e === appEnvRaw);
+  if (appEnv === undefined) issues.push(`API_ENV must be one of: ${APP_ENVS.join(', ')}`);
+  if (appEnv !== 'development') {
+    const secrets = [
+      ['DATABASE_URL', databaseUrl === undefined ? null : urlPassword(databaseUrl)],
+      ['POSTGRES_PASSWORD', get('POSTGRES_PASSWORD') ?? null],
+      ['MINIO_ROOT_PASSWORD', get('MINIO_ROOT_PASSWORD') ?? null],
+    ] as const;
+    for (const [name, value] of secrets) {
+      if (value !== null && value.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
+        issues.push(
+          `${name} still holds a placeholder password from the example file. Set a real one ` +
+            '(for example: openssl rand -base64 24), or set API_ENV=development for local work',
+        );
+      }
+    }
+  }
+
+  const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
+
+  if (
+    issues.length > 0 ||
+    logLevel === undefined ||
+    maxBodyBytes === undefined ||
+    appEnv === undefined
+  ) {
     throw new ConfigError(issues);
   }
   return {
@@ -86,5 +202,121 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     logLevel,
     maxBodyBytes,
     version,
+    host,
+    trustedProxyHops,
+    trustProxy: trustedProxyHops > 0,
+    ackNoProxy,
+    appEnv,
+    limitsFile,
   };
+}
+
+const positiveInt = z.number().int().positive();
+const Budget = z.strictObject({ max: positiveInt, windowSeconds: positiveInt });
+
+/**
+ * Defaults of the keys added after the first limits file (F5, F6). They are optional in the file,
+ * so an older file keeps working. They match config/limits.json, which a test keeps in step.
+ */
+export const DEFAULT_GROUP_CREATE_GLOBAL = { max: 600, windowSeconds: 3600 } as const;
+/** Default of `quota.maxInstanceGroups`. */
+export const DEFAULT_MAX_INSTANCE_GROUPS = 100_000;
+/** Default of `quota.maxInstanceStorageBytes`: 10 GiB of counted bytes. */
+export const DEFAULT_MAX_INSTANCE_STORAGE_BYTES = 10_737_418_240;
+/** Default of `sync.maxClientClockAheadSeconds`: one day. */
+export const DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS = 86_400;
+
+/** Schema of config/limits.json. Keys that start with an underscore are comments. */
+const LimitsSchema = z.strictObject({
+  rate: z.strictObject({
+    maxTrackedKeys: positiveInt,
+    groupCreate: Budget,
+    authFailure: Budget,
+    pushPerGroup: Budget,
+    pushPerIp: Budget,
+    pullPerGroup: Budget,
+    pullPerIp: Budget,
+    groupCreateGlobal: Budget.default({ ...DEFAULT_GROUP_CREATE_GLOBAL }),
+  }),
+  quota: z.strictObject({
+    maxEventsPerGroup: positiveInt,
+    maxMembersPerGroup: positiveInt,
+    maxPushBatchBytes: positiveInt,
+    maxGroupStorageBytes: positiveInt,
+    maxInstanceGroups: positiveInt.default(DEFAULT_MAX_INSTANCE_GROUPS),
+    maxInstanceStorageBytes: positiveInt.default(DEFAULT_MAX_INSTANCE_STORAGE_BYTES),
+  }),
+  sync: z
+    .strictObject({
+      maxClientClockAheadSeconds: positiveInt.default(DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS),
+    })
+    .default({ maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS }),
+});
+
+/** Validated rate limits and group quota (D25). */
+export type LimitsConfig = z.infer<typeof LimitsSchema>;
+/** One rate budget: `max` requests for each `windowSeconds`. */
+export type RateBudget = LimitsConfig['rate']['groupCreate'];
+
+/** Defaults. They match config/limits.json, which a test keeps in step. */
+export const DEFAULT_LIMITS: LimitsConfig = {
+  rate: {
+    maxTrackedKeys: 10_000,
+    groupCreate: { max: 10, windowSeconds: 3600 },
+    authFailure: { max: 20, windowSeconds: 900 },
+    pushPerGroup: { max: 120, windowSeconds: 60 },
+    pushPerIp: { max: 240, windowSeconds: 60 },
+    pullPerGroup: { max: 600, windowSeconds: 60 },
+    pullPerIp: { max: 1200, windowSeconds: 60 },
+    groupCreateGlobal: { ...DEFAULT_GROUP_CREATE_GLOBAL },
+  },
+  quota: {
+    maxEventsPerGroup: 100_000,
+    maxMembersPerGroup: 200,
+    maxPushBatchBytes: 1_048_576,
+    maxGroupStorageBytes: 104_857_600,
+    maxInstanceGroups: DEFAULT_MAX_INSTANCE_GROUPS,
+    maxInstanceStorageBytes: DEFAULT_MAX_INSTANCE_STORAGE_BYTES,
+  },
+  sync: { maxClientClockAheadSeconds: DEFAULT_MAX_CLIENT_CLOCK_AHEAD_SECONDS },
+};
+
+function stripComments(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripComments);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => !k.startsWith('_'))
+        .map(([k, v]) => [k, stripComments(v)]),
+    );
+  }
+  return value;
+}
+
+/** Parses the text of a limits file. Throws ConfigError listing every problem. */
+export function parseLimits(text: string): LimitsConfig {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new ConfigError(['limits file is not valid JSON']);
+  }
+  const parsed = LimitsSchema.safeParse(stripComments(raw));
+  if (!parsed.success) {
+    throw new ConfigError(
+      parsed.error.issues.map((i) => `limits ${i.path.join('.')}: ${i.message}`),
+    );
+  }
+  return parsed.data;
+}
+
+/** Reads and validates the limits file at `path`. Throws ConfigError when it is missing or bad. */
+export function loadLimits(path: string): LimitsConfig {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch {
+    throw new ConfigError([`limits file cannot be read: ${path}`]);
+  }
+  return parseLimits(text);
 }

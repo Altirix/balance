@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MemberId } from '../ids';
-import { CurrencyCode, IsoDate, MinorAmount, Note, PositiveMinorAmount, Rate } from '../primitives';
+import { CurrencyCode, IsoDate, Note, PositiveMinorAmount, Rate } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
 import { PaymentProvider } from './member';
 
@@ -17,7 +17,7 @@ export const SettlementStatePayload = z
     amount: PositiveMinorAmount,
     currency: CurrencyCode,
     rate: Rate,
-    base_amount: MinorAmount,
+    base_amount: PositiveMinorAmount,
     settled_date: IsoDate,
     method: SettlementMethod,
     note: Note,

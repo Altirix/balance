@@ -116,7 +116,7 @@ flowchart TB
 
 ## 4. Group token placement
 
-Choice: the token is in the URL fragment. Format: `https://host/g#t=<token>`.
+Choice: the token is in the URL fragment. Format: `https://host/g#t=<token>&g=<groupId>`.
 
 | Option | Sent to server in request line | In Referer | In proxy and access logs | Result |
 |---|---|---|---|---|
@@ -151,7 +151,7 @@ sequenceDiagram
   App->>App: Read token, replaceState removes fragment
   App->>DB: Save group token, create device ID if missing
   loop Until has_more is false
-    App->>API: GET /v1/events after cursor, Bearer token
+    App->>API: GET /v1/groups/{id}/events after cursor, Bearer token
     API-->>App: Event page and next cursor
     App->>DB: Store events, store cursor
   end
@@ -181,7 +181,7 @@ sequenceDiagram
   App->>App: core computes shares, checks invariants
   App->>DB: One transaction writes outbox and projection
   App-->>U: Show expense as pending
-  App->>API: POST /v1/events with expense.created
+  App->>API: POST /v1/groups/{id}/events with expense.created
   API->>API: Zod check, core recomputes shares
   API->>PG: Insert event, update projection, assign seq
   PG-->>API: Commit and NOTIFY group
@@ -189,7 +189,7 @@ sequenceDiagram
   App->>DB: Move event from outbox to log
   App-->>U: Show expense as synced
   API-->>D2: SSE message with new head seq
-  D2->>API: GET /v1/events after cursor
+  D2->>API: GET /v1/groups/{id}/events after cursor
   API-->>D2: New events
 ```
 
@@ -207,15 +207,15 @@ sequenceDiagram
   App->>DB: Outbox event with UUIDv7 id, state pending
   App-->>U: Show expense with offline badge
   Note over App: Signal returns
-  App->>API: POST /v1/events with pending events in order
+  App->>API: POST /v1/groups/{id}/events with pending events in order
   API->>PG: Insert events, assign seq, commit
   API--xApp: Response lost
   App->>DB: Event stays in state sending, retry with backoff
-  App->>API: POST /v1/events with same event ids
+  App->>API: POST /v1/groups/{id}/events with same event ids
   API->>PG: Event id exists and payload hash matches
   API-->>App: Status duplicate with original seq
   App->>DB: Move events to log
-  App->>API: GET /v1/events after cursor
+  App->>API: GET /v1/groups/{id}/events after cursor
   API-->>App: Events from other devices
   App->>App: Rebuild projection
 ```
@@ -263,7 +263,7 @@ sequenceDiagram
   U->>App: Restore version from event X
   App->>App: core replays E up to event X
   App->>App: New event entity.rolled_back with target X and base version
-  App->>API: POST /v1/events
+  App->>API: POST /v1/groups/{id}/events
   API->>PG: Check X belongs to E and to this group
   API->>PG: Insert event, apply restored state as new version
   API-->>App: Accepted with seq
@@ -322,7 +322,7 @@ sequenceDiagram
   API-->>App: 201 Created, or 200 if same id and hash exist
   App->>DB: Blob state uploaded
   App->>DB: Release attachment.added
-  App->>API: POST /v1/events
+  App->>API: POST /v1/groups/{id}/events
   API-->>App: Accepted with seq
 ```
 
@@ -356,7 +356,7 @@ sequenceDiagram
   App-->>U: Review screen, then assign items
   U->>App: Fix items, assign items to members, save
   App->>App: core splits items, tax and tip in proportion (D21)
-  App->>API: POST /v1/events with expense.created, split method item
+  App->>API: POST /v1/groups/{id}/events with expense.created, split method item
 ```
 
 A job that runs past the timeout in `config/scan.env` ends as `failed`. The member then types items by hand.
@@ -394,6 +394,15 @@ stateDiagram-v2
 
 A conflict is not a rejection. The server accepts it and sets the conflict flag.
 
+| Server answer | Meaning | Client action |
+|---|---|---|
+| `413 batch_too_large` | The request holds too many events or bytes. | Send smaller batches. |
+| `413 quota_exceeded` | The group reached its own limit. | Stop the push. Tell the member. |
+| `413 instance_full` | The server reached its total limit. | Keep events in the outbox. Try again later. |
+| `429` | Too many requests. | Wait for the time in `Retry-After`. |
+
+The limits are in `config/limits.json`. The operator guide is `deploy/README.md`.
+
 ### 6b. Attachment lifecycle
 
 ```mermaid
@@ -424,8 +433,8 @@ All paths start with `/v1`. Auth is `Authorization: Bearer <group token>` unless
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
 | POST | `/groups` | Create a group. Body has `group.created`. Server stores token hash. | New token, IP rate limit |
-| POST | `/events` | Push up to 200 events. Idempotent by event ID. Returns seq or status for each. | Group token |
-| GET | `/events?after=<seq>&limit=<n>` | Pull events after cursor. Returns `next`, `has_more`. | Group token |
+| POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event ID. Returns seq or status for each. | Group token |
+| GET | `/groups/{id}/events?after=<seq>&limit=<n>` | Pull events after cursor. Returns `next`, `has_more`. | Group token |
 | GET | `/stream` | SSE. Sends `head` with the latest seq. Supports `Last-Event-ID`. | Group token, sent by fetch stream |
 | PUT | `/attachments/{id}` | Upload one WebP file. Idempotent by ID and SHA-256. | Group token |
 | GET | `/attachments/{id}` | Download one file. | Group token |
@@ -511,7 +520,7 @@ flowchart LR
 | `config/worker.env` | Tick interval, catch-up limit, orphan purge age. |
 | `config/postgres.env` | Database name, user, password. |
 | `config/minio.env` | Root user, password, bucket name. |
-| `config/limits.yaml` | Rate limits, storage quota, scan quota, body sizes. |
+| `config/limits.json` | Rate limits, storage quota, scan quota, body sizes. |
 | `config/rates.yaml` | Provider order, base URLs, fetch time. |
 | `config/scan.env` | Scan on or off, runtime URL (OpenAI-compatible API), model name, timeout, queue length. No API key. |
 | `compose.scan.yaml` | Optional. The `scan-runtime` service (Ollama) with GPU access. Not needed when scan is off. |

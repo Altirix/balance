@@ -1,0 +1,248 @@
+import {
+  validateExpenseInvariants,
+  negate,
+  money,
+  type InvariantViolation,
+  type ShareLine,
+} from '@balance/core';
+import {
+  ExpenseCreatedPayload,
+  IsoDate,
+  ItemId,
+  MAX_TITLE_LENGTH,
+  newId,
+  type Item,
+} from '@balance/schema';
+import { nameProblem } from '../../group/name-check';
+import { t } from '../../i18n';
+import { DEFAULT_CATEGORY_KEY, categoryIdOf } from './categories';
+import { amountToInputText } from './format';
+import {
+  evaluatePayers,
+  leadPayer,
+  newPayersDraft,
+  type PayersDraft,
+  type PayersEvaluation,
+} from './payers-draft';
+import { parseAmountText, type AmountError } from './money-input';
+import {
+  draftFromSplit,
+  evaluateSplit,
+  newSplitDraft,
+  type SplitDraft,
+  type SplitEvaluation,
+} from './split-draft';
+
+/** The add and edit form as the person sees it: text fields and choices. */
+export interface ExpenseDraft {
+  /** Amount text, always positive. The Refund switch makes it negative (D31). */
+  amount: string;
+  refund: boolean;
+  title: string;
+  /** The one payer, while `payers.several` is false. */
+  payerId: string;
+  /** The list of payers, while `payers.several` is true. */
+  payers: PayersDraft;
+  /** `YYYY-MM-DD` in the group time zone. */
+  date: string;
+  categoryId: string;
+  split: SplitDraft;
+  /** False while the split is the default. A date change then recomputes the participants. */
+  splitTouched: boolean;
+}
+
+export interface ExpenseContext {
+  /** Group base currency. Other currencies come in M3. */
+  currency: string;
+  groupMemberIds: readonly string[];
+}
+
+/** A new expense: equal split among the given members, paid by `payerId`. */
+export function newExpenseDraft(input: {
+  date: string;
+  payerId: string;
+  participantIds: readonly string[];
+}): ExpenseDraft {
+  return {
+    amount: '',
+    refund: false,
+    title: '',
+    payerId: input.payerId,
+    payers: newPayersDraft(),
+    date: input.date,
+    categoryId: categoryIdOf(DEFAULT_CATEGORY_KEY),
+    split: newSplitDraft(input.participantIds),
+    splitTouched: false,
+  };
+}
+
+/** Payer part of the form for a saved expense. Several payers open as the list, all lines intact. */
+function payersFromExpense(
+  data: ExpenseCreatedPayload,
+  currency: string,
+): Pick<ExpenseDraft, 'payerId' | 'payers'> {
+  const several = data.payers.length > 1;
+  const payers: PayersDraft = {
+    several,
+    entry: 'exact',
+    included: data.payers.map((p) => p.member_id),
+    amounts: Object.fromEntries(
+      data.payers.map((p) => [p.member_id, amountToInputText(p.amount, currency)]),
+    ),
+  };
+  const lead = leadPayer(payers, currency) ?? data.payers[0]?.member_id ?? '';
+  return { payerId: lead, payers: several ? payers : newPayersDraft() };
+}
+
+/** Form values of a saved expense, for the edit screen. */
+export function draftFromExpense(data: ExpenseCreatedPayload, currency: string): ExpenseDraft {
+  const labels = Object.fromEntries(data.items.map((i) => [i.id, i.label]));
+  return {
+    amount: amountToInputText(data.amount, currency),
+    refund: data.amount < 0,
+    title: data.title,
+    ...payersFromExpense(data, currency),
+    date: data.expense_date,
+    categoryId: data.category_id,
+    split: draftFromSplit(data.split, currency, labels),
+    splitTouched: true,
+  };
+}
+
+export type TitleError = 'title' | 'titleLong' | 'titleChars';
+
+export interface ExpenseEvaluation {
+  /** Signed total in minor units, or null while the amount field is not valid. */
+  total: number | null;
+  amountError: { error: AmountError; digits: number } | null;
+  titleError: TitleError | null;
+  dateError: boolean;
+  /** One payer: the chosen member is not in the group. */
+  payerError: boolean;
+  /** Several payers: the lines, checked by core. Null while one payer is chosen. */
+  payers: PayersEvaluation | null;
+  split: SplitEvaluation;
+  valid: boolean;
+}
+
+/** Signed total from the amount text and the refund switch (D31). */
+function signedTotal(draft: ExpenseDraft, currency: string) {
+  const parsed = parseAmountText(draft.amount, currency);
+  if (!parsed.ok)
+    return { total: null, amountError: { error: parsed.error, digits: parsed.digits } };
+  const total = draft.refund ? negate(money(parsed.amount, currency)).amount : parsed.amount;
+  return { total, amountError: null };
+}
+
+/** Check every field of the form. The split is evaluated by core. */
+export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): ExpenseEvaluation {
+  const { total, amountError } = signedTotal(draft, ctx.currency);
+  const title = draft.title.trim();
+  let titleError: TitleError | null = null;
+  if (title === '') titleError = 'title';
+  else if ([...title].length > MAX_TITLE_LENGTH) titleError = 'titleLong';
+  else if (nameProblem(title, MAX_TITLE_LENGTH) === 'chars') titleError = 'titleChars';
+  const dateError = !IsoDate.safeParse(draft.date).success;
+  const several = draft.payers.several;
+  const payerError = !several && !ctx.groupMemberIds.includes(draft.payerId);
+  const payers = several
+    ? evaluatePayers(draft.payers, {
+        total,
+        currency: ctx.currency,
+        groupMemberIds: ctx.groupMemberIds,
+      })
+    : null;
+  const split = evaluateSplit(draft.split, {
+    total,
+    refund: draft.refund,
+    currency: ctx.currency,
+    groupMemberIds: ctx.groupMemberIds,
+  });
+  return {
+    total,
+    amountError,
+    titleError,
+    dateError,
+    payerError,
+    payers,
+    split,
+    valid:
+      amountError === null &&
+      titleError === null &&
+      !dateError &&
+      !payerError &&
+      (payers?.valid ?? true) &&
+      split.valid,
+  };
+}
+
+/** Item rows of an item split: lines, then tax and tip rows when they are above 0. */
+function itemRows(draft: SplitDraft, evaluation: SplitEvaluation): Item[] {
+  if (draft.method !== 'item' || evaluation.split?.method !== 'item') return [];
+  const { inputs } = evaluation.split;
+  const rows = draft.items.lines.map((line, i) => ({
+    id: inputs.items[i]?.item_id ?? ItemId.parse(newId()),
+    kind: 'item' as const,
+    label: line.name.trim(),
+    amount: inputs.items[i]?.price ?? 0,
+    assignee_ids: inputs.items[i]?.assignees.map((a) => a.member_id) ?? [],
+  }));
+  const extra = (kind: 'tax' | 'tip', label: string, amount: number): Item[] =>
+    amount > 0 ? [{ id: ItemId.parse(newId()), kind, label, amount, assignee_ids: [] }] : [];
+  return [
+    ...rows,
+    ...extra('tax', t.expenses.detail.taxLine, inputs.tax),
+    ...extra('tip', t.expenses.detail.tipLine, inputs.tip),
+  ];
+}
+
+export class ExpenseDraftError extends Error {}
+
+/**
+ * Build the full expense state for `expense.created` or `expense.updated`.
+ * Same-currency expense: rate 1, base amounts equal amounts (I12). `base` is the saved expense
+ * when editing, so fields this form does not edit (preset, note, recurring link) stay.
+ * Throws `ExpenseDraftError` when the draft is not valid or breaks an invariant.
+ */
+export function buildExpensePayload(
+  draft: ExpenseDraft,
+  ctx: ExpenseContext,
+  base?: ExpenseCreatedPayload,
+): ExpenseCreatedPayload {
+  const evaluation = evaluateExpense(draft, ctx);
+  const { total, split } = evaluation;
+  if (!evaluation.valid || total === null || split.split === null || split.shares === null) {
+    throw new ExpenseDraftError('The expense is not valid');
+  }
+  const payerLines = evaluation.payers
+    ? evaluation.payers.lines
+    : [{ member_id: draft.payerId, amount: total }];
+  if (payerLines === null) throw new ExpenseDraftError('The payers are not valid');
+  const shares = split.shares.map((s: ShareLine) => ({ ...s, base_amount: s.amount }));
+  const candidate = {
+    preset_id: null,
+    recurring_bill_id: null,
+    occurrence_date: null,
+    note: null,
+    ...base,
+    title: draft.title.trim(),
+    expense_date: draft.date,
+    category_id: draft.categoryId,
+    amount: total,
+    currency: ctx.currency,
+    rate: '1',
+    rate_source: 'provider',
+    base_amount: total,
+    payers: payerLines.map((p) => ({ ...p, base_amount: p.amount })),
+    split: split.split,
+    shares,
+    items: itemRows(draft.split, split),
+  };
+  const parsed = ExpenseCreatedPayload.safeParse(candidate);
+  if (!parsed.success) throw new ExpenseDraftError(parsed.error.message);
+  const violations: InvariantViolation[] = validateExpenseInvariants(parsed.data, {
+    baseCurrency: ctx.currency,
+  });
+  if (violations.length > 0) throw new ExpenseDraftError(violations[0]?.message ?? 'Invalid');
+  return parsed.data;
+}

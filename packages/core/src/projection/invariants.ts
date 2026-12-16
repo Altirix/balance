@@ -1,5 +1,7 @@
 import type { ExpenseCreatedPayload, MemberPeriod, Payer, Share, Split } from '@balance/schema';
 import { isCurrencyCode } from '../money/currency';
+import { computeShares } from '../split/compute';
+import { SplitError } from '../split/errors';
 import { PERCENT_SPLIT_TOTAL } from './constants';
 import type { InvariantViolation } from './errors';
 
@@ -17,11 +19,21 @@ function sameSignOrZero(value: number, reference: number): boolean {
   return value === 0 || value > 0 === reference > 0;
 }
 
-/** Checks I15 (percent sums to 100%, weights sum above 0) and the exact-split sum (I04). */
+/**
+ * Checks I15 (each percent 0 to 100% with sum 100%, each weight 0 or more with sum above 0)
+ * and the exact-split sum (I04).
+ */
 export function validateSplitInvariants(split: Split, amount?: number): InvariantViolation[] {
   const out: InvariantViolation[] = [];
   switch (split.method) {
     case 'percent': {
+      for (const p of split.inputs.participants) {
+        const bp = p.basis_points;
+        if (!Number.isSafeInteger(bp) || bp < 0 || bp > PERCENT_SPLIT_TOTAL) {
+          out.push({ invariant: 'I15', message: `percent of ${p.member_id} is not 0 to 10000` });
+        }
+      }
+      if (out.length > 0) break;
       const sum = total(split.inputs.participants.map((p) => p.basis_points));
       if (sum !== BigInt(PERCENT_SPLIT_TOTAL)) {
         out.push({ invariant: 'I15', message: `percent inputs sum to ${sum}, not 10000` });
@@ -29,6 +41,15 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
       break;
     }
     case 'weight': {
+      for (const p of split.inputs.participants) {
+        if (!Number.isSafeInteger(p.thousandths) || p.thousandths < 0) {
+          out.push({
+            invariant: 'I15',
+            message: `weight of ${p.member_id} is not an integer 0 or more`,
+          });
+        }
+      }
+      if (out.length > 0) break;
       const sum = total(split.inputs.participants.map((p) => p.thousandths));
       if (sum <= 0n) out.push({ invariant: 'I15', message: 'weights sum to 0' });
       break;
@@ -88,7 +109,8 @@ function checkLines(
 }
 
 /**
- * Checks the cross-field money rules of one expense: I04, I05, I07, I11, I12, I14, I15.
+ * Checks the cross-field money rules of one expense: I04, I05, I07, I11, I12, I14, I15,
+ * and SHARES_MATCH_SPLIT.
  * Payer base amounts must also sum to the base amount, so balances sum to 0 (I17).
  * Returns the violations; an empty list means valid.
  */
@@ -115,8 +137,45 @@ export function validateExpenseInvariants(
       out.push({ invariant: 'I12', message: 'base amounts differ from amounts in base currency' });
     }
   }
-  out.push(...validateSplitInvariants(expense.split, expense.amount));
+  const splitViolations = validateSplitInvariants(expense.split, expense.amount);
+  out.push(...splitViolations);
+  if (expense.amount !== 0 && splitViolations.length === 0) {
+    out.push(...validateSharesMatchSplit(expense));
+  }
   return out;
+}
+
+/**
+ * Checks SHARES_MATCH_SPLIT: the stored shares equal `computeShares` of the amount and split,
+ * member by member, in any order. Only original amounts; base amounts come with M3.
+ * Group membership (I06) is checked by the caller, and active periods never are (D14).
+ */
+export function validateSharesMatchSplit(expense: ExpenseCreatedPayload): InvariantViolation[] {
+  let expected: { member_id: string; amount: number }[];
+  try {
+    expected = computeShares(expense.amount, expense.split, {
+      memberIds: splitMemberIds(expense.split),
+    });
+  } catch (error) {
+    if (!(error instanceof SplitError)) throw error;
+    return [{ invariant: 'SHARES_MATCH_SPLIT', message: `split is invalid: ${error.message}` }];
+  }
+  const stored = new Map<string, number>(expense.shares.map((s) => [s.member_id, s.amount]));
+  const wrong = expected.filter((e) => stored.get(e.member_id) !== e.amount);
+  const extra = expense.shares.filter((s) => !expected.some((e) => e.member_id === s.member_id));
+  if (wrong.length === 0 && extra.length === 0) return [];
+  const parts = [
+    ...wrong.map(
+      (e) => `${e.member_id} ${String(stored.get(e.member_id) ?? 'missing')}, not ${e.amount}`,
+    ),
+    ...extra.map((s) => `${s.member_id} is not in the split`),
+  ];
+  return [
+    {
+      invariant: 'SHARES_MATCH_SPLIT',
+      message: `shares do not match the ${expense.split.method} split: ${parts.join('; ')}`,
+    },
+  ];
 }
 
 /** Checks I10: each leave date is on or after its join date, and periods do not overlap. */

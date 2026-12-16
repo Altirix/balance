@@ -1,0 +1,83 @@
+import type { SplitErrorCode } from '@balance/core';
+import { MAX_TITLE_LENGTH } from '@balance/schema';
+import { t } from '../../i18n';
+import { formatAmount } from '../../features/expenses/format';
+import { formatScaled, type AmountError } from '../../features/expenses/money-input';
+import type { PayersEvaluation } from '../../features/expenses/payers-draft';
+import type { SplitBalance, SplitEvaluation } from '../../features/expenses/split-draft';
+import type { TitleError } from '../../features/expenses/expense-draft';
+
+const f = t.expenses.form.errors;
+
+/** Message for an amount field. Names the field and says what to do. */
+export function amountMessage(error: AmountError, digits: number, currency: string): string {
+  switch (error) {
+    case 'empty':
+    case 'zero':
+      return f.amountEmpty;
+    case 'negative':
+      return f.amountNegative;
+    case 'range':
+      return f.amountRange;
+    case 'precision':
+      return f.amountPrecision(digits, currency);
+    case 'invalid':
+      return f.amountInvalid;
+  }
+}
+
+export function titleMessage(error: TitleError): string {
+  if (error === 'title') return f.title;
+  return error === 'titleChars' ? f.titleChars : f.titleLong(MAX_TITLE_LENGTH);
+}
+
+export function splitErrorMessage(code: SplitErrorCode): string {
+  return t.expenses.split.errors[code];
+}
+
+/** Text of the totals bar for a balance that is not 0. Null when balanced or pending. */
+export function gapMessage(balance: SplitBalance, currency: string): string | null {
+  const s = t.expenses.split;
+  if (balance.kind === 'short' || balance.kind === 'over') {
+    const short = balance.kind === 'short';
+    if (balance.unit === 'percent') {
+      const text = formatScaled(balance.gap, 2);
+      return short ? s.shortPercent(text) : s.overPercent(text);
+    }
+    const text = formatAmount(balance.gap, currency);
+    return short ? s.shortMoney(text) : s.overMoney(text);
+  }
+  return null;
+}
+
+/** The one message that explains why a split is not valid, or null. */
+export function splitProblem(evaluation: SplitEvaluation, currency: string): string | null {
+  const gap = gapMessage(evaluation.balance, currency);
+  if (gap !== null) return gap;
+  if (evaluation.error !== null) return splitErrorMessage(evaluation.error);
+  return null;
+}
+
+export function payerErrorMessage(code: SplitErrorCode): string {
+  const known: Partial<Record<SplitErrorCode, string>> = t.expenses.form.payers.errors;
+  return known[code] ?? t.expenses.form.payers.errors.PAYERS_SUM_MISMATCH;
+}
+
+/**
+ * The one message that explains why the payer lines are not valid, or null. A difference to the
+ * total comes first, because it is the common case and says what to do.
+ */
+export function payersProblem(
+  evaluation: PayersEvaluation,
+  currency: string,
+  hasAmount: boolean,
+): string | null {
+  const p = t.expenses.form.payers;
+  if (!hasAmount) return p.needAmount;
+  if (Object.keys(evaluation.fieldErrors).length > 0) return p.fieldInvalid;
+  const { kind, gap } = evaluation.balance;
+  if (kind === 'short') return p.short(formatAmount(gap, currency));
+  if (kind === 'over') return p.over(formatAmount(gap, currency));
+  if (evaluation.error !== null) return payerErrorMessage(evaluation.error);
+  return null;
+}

@@ -1,3 +1,4 @@
+import type { Draft } from '../draft';
 import type { RecurringCreatedPayload } from '@balance/schema';
 import { isCurrencyCode } from '../../money/currency';
 import { throwIfViolations, type InvariantViolation } from '../errors';
@@ -32,10 +33,7 @@ function checkRecurring(
 }
 
 /** Applies recurring bill events. Changes other than delete are rejected on a deleted bill. */
-export function applyRecurringEvent(
-  state: ProjectionState,
-  event: RecurringEvent,
-): ProjectionState {
+export function applyRecurringEvent(state: Draft, event: RecurringEvent): void {
   if (event.type === 'recurring.created') {
     checkRecurring(state, event.payload, event);
     const record: RecurringRecord = {

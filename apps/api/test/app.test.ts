@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
+import type { Database } from '../src/db/client';
 
-const app = createApp({ config: { maxBodyBytes: 16, version: '1.2.3' } });
+// These tests reach no database route, so an empty stand-in is enough.
+const db = {} as Database;
+
+const app = createApp({ config: { maxBodyBytes: 16, version: '1.2.3' }, db });
 
 describe('app', () => {
   it('health returns status and version', async () => {
@@ -35,11 +39,11 @@ describe('app', () => {
       headers: { 'content-length': '100' },
     });
     expect(res.status).toBe(413);
-    expect((await res.json()) as unknown).toMatchObject({ error: { code: 'payload_too_large' } });
+    expect((await res.json()) as unknown).toMatchObject({ error: { code: 'batch_too_large' } });
   });
 
   it('error handler returns stable shape without details', async () => {
-    const failing = createApp({ config: { maxBodyBytes: 16, version: 'x' } });
+    const failing = createApp({ config: { maxBodyBytes: 16, version: 'x' }, db });
     failing.get('/boom', () => {
       throw new Error('secret detail');
     });
