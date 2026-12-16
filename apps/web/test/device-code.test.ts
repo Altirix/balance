@@ -5,8 +5,8 @@ import {
   deviceLabel,
   matchCode,
   offerDeviceCode,
-  signedIn,
 } from '../src/features/account/account';
+import { signedIn } from '../src/features/account/session';
 import { AccountServer } from './account-fake-server';
 import { resetAll } from './helpers';
 

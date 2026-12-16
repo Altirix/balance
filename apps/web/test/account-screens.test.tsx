@@ -7,12 +7,8 @@ import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/schema';
 import { keepClaim, pendingApprove, pendingPair } from '../src/features/account/pending';
-import {
-  codeLink,
-  keepSession,
-  loadAccountSession,
-  signedIn,
-} from '../src/features/account/account';
+import { codeLink } from '../src/features/account/account';
+import { keepSession, loadAccountSession, signedIn } from '../src/features/account/session';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
 import { seedBalancesGroup, type Seeded } from './balances-seed';

@@ -349,13 +349,22 @@ Where each budget should get to:
 
 | Budget | Limit | Target |
 |---|---|---|
-| Start page script | 199.1 kB | 150 kB |
+| Start page script | 198.5 kB | 150 kB |
 | Start page styles | 13.9 kB | 10 kB |
 | Receipt scan script | 83.6 kB | 60 kB |
 | All app scripts, without the PDF and OCR libraries | 493.3 kB | 350 kB |
 | Precache (raw) | 2,179 kB | 1,500 kB |
 
 Lower a limit when a change brings its size down, so the gain stays.
+
+When the size check fails, CI rebuilds with sourcemaps and prints the ten sources that fill most of the start chunk. To see the same list locally:
+
+```sh
+pnpm --filter @balance/web exec vite build --sourcemap --outDir /tmp/web-map --emptyOutDir
+pnpm --filter @balance/tools-ci chunk-sources --dir /tmp/web-map/assets --top 20
+```
+
+Start-up code must not import a module that pulls in a screen-only library. For example, `features/account/session.ts` holds the account session so that `main.tsx` does not load the passkey library.
 
 ESLint checks each import as it is written (section 2). dependency-cruiser checks what each file really loads, after package entry points and re-exports. Type-only imports do not count as a cycle, because they vanish at build. TypeScript 7.0 has no API that dependency-cruiser can use, so it parses with swc.
 
