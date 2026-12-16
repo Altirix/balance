@@ -17,6 +17,7 @@ import {
   type OcrPage,
   type PdfTextItem,
   type ReceiptLayoutPage,
+  EMPTY_TOTALS,
 } from '../../src/index';
 import { pdfItemText } from '../../src/receipt/text/pdf-text';
 import { joinSplitDecimals } from '../../src/receipt/text/amount';
@@ -194,17 +195,9 @@ function codedPage(rows: readonly [string, number, number][], aspect = 1.4): Rec
   return {
     lines,
     hasEnd: false,
-    codedRows: lines.length,
     aspect,
     totals: {
-      totalMinor: null,
-      totalExclMinor: null,
-      taxMinor: null,
-      paymentMinor: null,
-      itemsSold: null,
-      savingsMinor: null,
-      couponCount: null,
-      taxGroups: [],
+      ...EMPTY_TOTALS,
     },
   };
 }
@@ -528,9 +521,7 @@ const APP_RECEIPT = [
 
 describe('digital receipt layouts in the coded reader (D4, D6 to D11)', () => {
   it('reads a supermarket app receipt: multibuy, discounts on their items, weight row, VAT table', () => {
-    const { page, built } = coded(APP_RECEIPT);
-    // D8: the lines with a code of the page's own tax table count as coded rows.
-    expect(page.codedRows).toBeGreaterThanOrEqual(8);
+    const { built } = coded(APP_RECEIPT);
     const { draft } = built;
     expect(
       draft.items.map((i) => [i.name, i.line_minor - (i.coupon_minor ?? 0), i.tax_code]),

@@ -1,13 +1,14 @@
 import {
+  EMPTY_TOTALS,
   layoutScanDraft,
   mergeReceiptPages,
   outlierItemIndexes,
-  parseReceiptText,
-  positionFromOcrLines,
   readReceiptLayout,
   stackReceiptPages,
   stackStrips,
   type ItemPosition,
+  type LayoutScanDraft,
+  type MergedReceipt,
   type NormBox,
   type OcrLine,
   type OcrPage,
@@ -15,17 +16,14 @@ import {
   type ReceiptLayoutPage,
   type StripPlacement,
 } from '@balance/core';
-import { ScanWarningCode, type ScanDraft, type ScanWarning } from '@balance/schema';
-import { t } from '../../../i18n';
-import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
+import type { ScanDraft, ScanWarning } from '@balance/schema';
 import type { ScanFailure } from '../failure';
-import { REVIEW_NOTES, type ReviewMerge, type ReviewNote, type ReviewPieces } from '../review';
+import type { ReviewMerge, ReviewNote, ReviewPieces } from '../review';
 import type { PhotoRead } from './photos';
 
 /*
- * The read pages of one receipt to one draft. Text, not pictures, is joined. With enough coded
- * item rows the layout reader merges the photos where they overlap and checks them against the
- * printed totals; with fewer, the plain text parser reads the lines in list order. The parts of a
+ * The read pages of one receipt to one draft. Text, not pictures, is joined: the layout reader
+ * merges the photos where they overlap and checks them against the printed totals. The parts of a
  * PDF or a long screenshot follow one another with no overlap, so they are one page, read once.
  * Pure: no picture and no request.
  */
@@ -75,7 +73,7 @@ export interface StitchPieces {
 
 export type Assembled = ({ kind: 'done' } & DeviceDraft) | { kind: 'failed'; failure: ScanFailure };
 
-/** The plain reader offers the server under this mean confidence (0 to 100)... */
+/** The reader offers the server under this mean confidence (0 to 100)... */
 const LOW_MEAN_CONFIDENCE = 70;
 /** ...with fewer items than this... */
 const FEW_ITEMS = 2;
@@ -86,21 +84,7 @@ const CHECK_LINES_MAX = 8;
 const CHECK_LINE_CHARS = 60;
 
 /** The page that stands for a photo that gave no lines: it keeps the numbers of the others. */
-const EMPTY_PAGE: ReceiptLayoutPage = {
-  lines: [],
-  hasEnd: false,
-  codedRows: 0,
-  totals: {
-    totalMinor: null,
-    totalExclMinor: null,
-    taxMinor: null,
-    paymentMinor: null,
-    itemsSold: null,
-    savingsMinor: null,
-    couponCount: null,
-    taxGroups: [],
-  },
-};
+const EMPTY_PAGE: ReceiptLayoutPage = { lines: [], hasEnd: false, totals: EMPTY_TOTALS };
 
 const NOT_RECEIPT: Assembled = { kind: 'failed', failure: { kind: 'not_receipt' } };
 
@@ -128,20 +112,76 @@ function withOutliers(warnings: readonly ScanWarning[], draft: ScanDraft): ScanW
   return [...warnings, ...outliers];
 }
 
-/** The coded layout pages merged and checked against the printed totals. Null with no item. */
-function codedDraft(
-  pages: readonly ReceiptLayoutPage[],
+function cut(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > CHECK_LINE_CHARS ? `${flat.slice(0, CHECK_LINE_CHARS)}...` : flat;
+}
+
+/** The OCR pages read, by the page number of the reading's lines. */
+type PageText = (page: number) => OcrPage | undefined;
+
+/**
+ * What the review shows beside the draft: the items and lines to check, the reader's notes, and
+ * whether to offer the server.
+ */
+function reviewInfo(
+  merged: MergedReceipt,
+  built: LayoutScanDraft,
+  pages: readonly { page: number; layout: ReceiptLayoutPage }[],
+  textOf: PageText,
+): DeviceReviewInfo {
+  const items = built.draft.items.length;
+  const checkItems = [...built.check_items];
+  const lineText = (page: number, line: number) => textOf(page)?.lines[line]?.text ?? '';
+  const itemTexts = checkItems.flatMap((i) =>
+    (built.item_lines[i] ?? []).flatMap((k) => {
+      const line = merged.lines[k];
+      return line === undefined ? [] : line.sourceLines.map((n) => lineText(line.page, n));
+    }),
+  );
+  const unread = pages.flatMap(({ page, layout }) =>
+    (layout.unread ?? []).map((n) => lineText(page, n)),
+  );
+  const notes: ReviewNote[] = [];
+  if (checkItems.length > 0) notes.push('low_confidence');
+  if (built.item_lines.some((lines) => lines.some((k) => merged.lines[k]?.corrected === true))) {
+    notes.push('amount_corrected');
+  }
+  if (unread.length > 0) notes.push('line_unparsed');
+  if (built.subtotal_gap !== null) notes.push('subtotal_mismatch');
+  const mean = built.mean_confidence;
+  const lowShare = (checkItems.length * 100) / Math.max(1, items) >= CHECK_SHARE_PERCENT;
+  return {
+    checkItems,
+    checkLines: [...itemTexts, ...unread]
+      .map(cut)
+      .filter((text) => text !== '')
+      .slice(0, CHECK_LINES_MAX),
+    notes,
+    suggestServer: items < FEW_ITEMS || (mean !== null && mean < LOW_MEAN_CONFIDENCE) || lowShare,
+    readerNotes: [],
+  };
+}
+
+/** The pages joined (merged where photos overlap, or stacked) and read into one draft. */
+function readDraft(
+  pages: readonly { page: number; layout: ReceiptLayoutPage }[],
+  join: () => MergedReceipt,
   currency: string,
-  join: typeof mergeReceiptPages,
+  textOf: PageText,
   reported: (warning: { code: string; pages?: readonly number[] }) => boolean = () => true,
 ): Drafted | null {
-  const merged = join(pages, { currency });
+  const merged = join();
   const built = layoutScanDraft(merged, { currency });
   if (built.draft.items.length === 0) return null;
+  const printed = pages.flatMap(({ layout }) => layout.currencies ?? []);
+  const differs: ScanWarning[] = printed.some((code) => code !== currency)
+    ? [{ code: 'currency_differs' }]
+    : [];
   return {
     draft: built.draft,
-    warnings: withOutliers(built.warnings, built.draft),
-    info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, readerNotes: [] },
+    warnings: withOutliers([...built.warnings, ...differs], built.draft),
+    info: reviewInfo(merged, built, pages, textOf),
     messages: built.mergeWarnings.filter(reported).map((w) => w.message),
     places: {
       items: built.item_positions,
@@ -151,113 +191,24 @@ function codedDraft(
   };
 }
 
-function cut(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > CHECK_LINE_CHARS ? `${flat.slice(0, CHECK_LINE_CHARS)}...` : flat;
-}
-
-const isReviewNote = (code: string): code is ReviewNote =>
-  (REVIEW_NOTES as readonly string[]).includes(code);
-
-/** The page read by the plain text parser, with the lines to check. Null with no item. */
-function plainDraft(
-  page: OcrPage,
-  currency: string,
-  placesOf: (result: ReturnType<typeof parseReceiptText>) => ScanPlaces,
-): Drafted | null {
-  const result = parseReceiptText(page, { currency, locale: 'en' });
-  const items = result.draft.items.length;
-  if (items === 0) return null;
-  const warnings: ScanWarning[] = [];
-  for (const w of result.warnings) {
-    if (!ScanWarningCode.safeParse(w.code).success) continue;
-    warnings.push({
-      code: w.code as ScanWarning['code'],
-      ...(w.index === undefined ? {} : { index: w.index }),
-      ...(w.difference_minor === undefined ? {} : { difference_minor: w.difference_minor }),
-      ...(w.field === undefined ? {} : { field: w.field }),
-    });
-  }
-  const { mean, check_items: checkItems, check_lines: checkLines } = result.confidence;
-  const lowShare = (checkItems.length * 100) / items >= CHECK_SHARE_PERCENT;
-  return {
-    draft: result.draft,
-    warnings: withOutliers(warnings, result.draft),
-    info: {
-      checkItems: [...checkItems],
-      checkLines: checkLines
-        .slice(0, CHECK_LINES_MAX)
-        .map((i) => cut(page.lines[i]?.text ?? ''))
-        .filter((text) => text !== ''),
-      notes: [...new Set(result.warnings.map((w) => w.code).filter(isReviewNote))],
-      suggestServer: items < FEW_ITEMS || (mean !== null && mean < LOW_MEAN_CONFIDENCE) || lowShare,
-      readerNotes: [],
-    },
-    messages: [],
-    places: placesOf(result),
-  };
-}
-
-/**
- * Places of the plain reader on lines of photos joined in list order: each item takes the box of
- * its lines on the first photo among them. Strips are stacked in list order (no overlap was
- * measured on this path), and the totals end is the first one in that order.
- */
-export function joinedPlaces(
-  photos: readonly { photo: number; page: OcrPage }[],
-  itemLines: readonly (readonly number[])[],
-  totalsEnds: readonly (number | null)[],
-): ScanPlaces {
-  const lines = photos.flatMap(({ photo, page }) =>
-    page.lines.map((line) => ({ photo, line, width: page.width ?? 0, height: page.height ?? 0 })),
-  );
-  const items = itemLines.map((indexes) =>
-    positionFromOcrLines(indexes, (i) => {
-      const at = lines[i];
-      if (at === undefined) return null;
-      return { page: at.photo, box: at.line.bbox ?? null, width: at.width, height: at.height };
-    }),
-  );
-  const shapes = photos.flatMap(({ photo, page }) => {
-    const width = page.width ?? 0;
-    const height = page.height ?? 0;
-    return width > 0 && height > 0 ? [{ page: photo, aspect: height / width }] : [];
-  });
-  const end = photos.findIndex((_, k) => (totalsEnds[k] ?? null) !== null);
-  const totalsEnd = end < 0 ? null : { page: photos[end]?.photo ?? 0, y: totalsEnds[end] ?? 0 };
-  return { items, placements: stackStrips(shapes), totalsEnd };
-}
-
-/** The photos read by the layout reader when they hold item codes, else by the plain reader. */
+/** The photos merged where they overlap and checked against the printed totals. */
 function photosDraft(
   readable: readonly Readable[],
   photos: readonly { read: PhotoRead | null }[],
   currency: string,
 ): Drafted | null {
-  const coded = readable.reduce((n, r) => n + r.layout.codedRows, 0);
-  if (coded >= SCAN_STITCH_MIN_CODED_ROWS) {
-    const pages = photos.map((p) => (p.read?.kind === 'ok' ? p.read.layout : EMPTY_PAGE));
-    const bad = new Set(photos.flatMap((p, i) => (p.read?.kind === 'ok' ? [] : [i])));
-    // A photo that failed is reported by its own line, not twice.
-    const reported = (w: { code: string; pages?: readonly number[] }) =>
-      !(w.code === 'page_empty' && (w.pages ?? []).every((page) => bad.has(page)));
-    const made = codedDraft(pages, currency, mergeReceiptPages, reported);
-    if (made !== null) return made;
-  }
-  const [only] = readable;
-  const page =
-    readable.length === 1 && only !== undefined
-      ? only.ocr
-      : { lines: readable.flatMap((r) => r.ocr.lines) };
-  const placesOf = (result: { item_lines: readonly (readonly number[])[] }) =>
-    joinedPlaces(
-      readable.map((r) => ({ photo: r.photo, page: r.ocr })),
-      result.item_lines,
-      readable.map((r) => r.layout.totalsEnd ?? null),
-    );
-  const made = plainDraft(page, currency, placesOf);
-  if (made !== null && readable.length > 1) made.messages = [t.scan.stitch.joinedNote];
-  return made;
+  const pages = photos.map((p) => (p.read?.kind === 'ok' ? p.read.layout : EMPTY_PAGE));
+  const bad = new Set(photos.flatMap((p, i) => (p.read?.kind === 'ok' ? [] : [i])));
+  // A photo that failed is reported by its own line, not twice.
+  const reported = (w: { code: string; pages?: readonly number[] }) =>
+    !(w.code === 'page_empty' && (w.pages ?? []).every((page) => bad.has(page)));
+  return readDraft(
+    readable.map((r) => ({ page: r.photo, layout: r.layout })),
+    () => mergeReceiptPages(pages, { currency }),
+    currency,
+    (page) => readable.find((r) => r.photo === page)?.ocr,
+    reported,
+  );
 }
 
 /** Where one part sits in the joined page, in pixels of the joined page. */
@@ -354,24 +305,16 @@ function placesOnParts(places: ScanPlaces, joined: JoinedPieces): ScanPlaces {
   return { items, placements, totalsEnd };
 }
 
-/** Places of the plain reader on the joined page (page 0), for `placesOnParts`. */
-function onJoinedPage(result: ReturnType<typeof parseReceiptText>): ScanPlaces {
-  const end = result.layout.totalsEnd ?? null;
-  return {
-    items: result.item_positions,
-    placements: [],
-    totalsEnd: end === null ? null : { page: 0, y: end },
-  };
-}
-
 /** The parts of a PDF or a long screenshot read once as one page, with no join note. */
 function piecesDraft(readable: readonly Readable[], currency: string): Drafted | null {
   const joined = joinPieces(readable);
   const layout = readReceiptLayout(joined.page, { currency, locale: 'en' }, 0);
-  const made =
-    (layout.codedRows >= SCAN_STITCH_MIN_CODED_ROWS
-      ? codedDraft([layout], currency, stackReceiptPages)
-      : null) ?? plainDraft(joined.page, currency, onJoinedPage);
+  const made = readDraft(
+    [{ page: 0, layout }],
+    () => stackReceiptPages([layout], { currency }),
+    currency,
+    () => joined.page,
+  );
   if (made !== null) made.places = placesOnParts(made.places, joined);
   return made;
 }

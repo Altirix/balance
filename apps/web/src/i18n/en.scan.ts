@@ -180,8 +180,6 @@ export const scan = {
     mergeHeading: 'What we saw when joining the photos',
     readerHeading: 'What we saw when reading the receipt',
     mergeNone: 'The photos joined with no problem.',
-    joinedNote:
-      'This receipt has no item codes, so the photos were joined in the order they are listed. A line that two photos share can show twice. Check the items.',
     photoLabel: (n: number) => `Photo ${n}`,
     couldNotRead: 'Could not be read',
     limit: (max: number) => `A receipt can have up to ${max} photos.`,

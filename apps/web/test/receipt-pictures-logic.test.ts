@@ -9,7 +9,6 @@ import {
   positionBoxes,
   storedPosition,
 } from '../src/features/scan/keep-pictures';
-import { joinedPlaces } from '../src/features/scan/stitch/draft';
 import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
 import { buildExpensePayload } from '../src/features/expenses/expense-draft';
 import { combineWith } from '../src/features/scan/combine';
@@ -118,37 +117,6 @@ describe('positions of the review lines', () => {
   it('keep the picture choices: the processed picture on, the whole receipt and originals off', () => {
     const s = placedReview();
     expect([s.keepPicture, s.keepWhole, s.keepOriginals]).toEqual([true, false, false]);
-  });
-});
-
-describe('plain path positions of several photos', () => {
-  it('map each item to the photo of its first line and stack the strips', () => {
-    const line = (text: string, y: number) => ({
-      text,
-      confidence: 90,
-      bbox: { x0: 10, y0: y, x1: 890, y1: y + 40 },
-    });
-    const pageA = {
-      lines: [line('Tea 5.00', 100), line('Cake 2.00', 200)],
-      width: 900,
-      height: 900,
-    };
-    const pageB = { lines: [line('Scone 1.50', 300)], width: 900, height: 1800 };
-    const places = joinedPlaces(
-      [
-        { photo: 0, page: pageA },
-        { photo: 2, page: pageB },
-      ],
-      [[0], [1], [2]],
-      [null, 0.5],
-    );
-    expect(places.items.map((p) => p?.page)).toEqual([0, 0, 2]);
-    expect(places.items[2]?.box.y0).toBeCloseTo(300 / 1800);
-    expect(places.placements).toEqual([
-      { page: 0, top: 0 },
-      { page: 2, top: 1 },
-    ]);
-    expect(places.totalsEnd).toEqual({ page: 2, y: 0.5 });
   });
 });
 

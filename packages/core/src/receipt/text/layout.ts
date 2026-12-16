@@ -2,18 +2,21 @@ import { MAX_MINOR_AMOUNT, SCAN_MAX_ITEMS } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../../money/currency';
 import { ReceiptError } from '../errors';
 import {
+  analyzeRow,
   compilePhrases,
   matchKeyword,
   phraseIn,
   prepareLocale,
   type Phrase,
   type PreparedLocale,
+  type RowShape,
 } from './analyze';
-import { isRateWord, joinSplitDecimals, parseAmountWord } from './amount';
+import { isRateWord, joinSplitDecimals, parseAmountWord, type TextAmount } from './amount';
 import { cleanName } from './clean';
 import type { ReceiptLayoutWords } from './locale';
 import { localeTable } from './locale';
 import type { ReceiptLayoutPage, LayoutLine, LayoutTotals, LayoutTaxGroup } from './layout-types';
+import { EMPTY_TOTALS } from './layout-types';
 import { buildRows, readSource, type Row } from './rows';
 import { normaliseBox, unionBox, type LinePlace, type NormBox } from './position';
 import type { OcrBox, OcrPage, ReceiptTextOptions } from './types';
@@ -24,23 +27,26 @@ import {
   isPunctuation,
   isUpper,
   letterCount,
+  letterWords,
   lowerConfidence,
   splitWords,
 } from './words';
 
 /*
- * Coded item layout reader (D33, 04 Algorithms section 3.10). Many shop receipts print each line
- * as a name row, then a row with the item number, the quantity, the unit price, the line amount,
- * and a tax code letter:
+ * The receipt layout reader (D33, 04 Algorithms section 3.10), the one reader for every receipt.
+ * Many shop receipts print each line as a name row, then a row with the item number, the
+ * quantity, the unit price, the line amount, and a tax code letter:
  *
  *   PITD MEDJOOL DATE
  *   539496   1x   8.99      8.99 Z
  *   IRC ORGANIC PITTED
  *   699135   1x   4.50      4.50-Z      <- a coupon: trailing minus, linked to the item above
  *
- * The same reader takes the one-row form ("Milk 1.10 Z"). It also reads the totals block: the
- * total, the total before tax, the tax amount, the tax table, the printed item count, and the
- * savings and coupon count. Card slip rows close the item list and nothing of them is kept.
+ * The same reader takes the one-row form ("Milk 1.10 Z") and plain rows without codes, read by
+ * analyzeRow ("2 x Tea 3.00", a discount under an item, a name wrapped over two rows). It also
+ * reads the tip, service and discount rows and the totals block: the total, the total before
+ * tax, the tax amount, the tax table, the printed item count, and the savings and coupon count.
+ * Card slip rows close the item list and nothing of them is kept.
  *
  * Pure: no I/O. Never throws on any text (only on an unknown currency, a bug of the caller).
  */
@@ -61,6 +67,8 @@ const UNIT_REACH = 4;
 const TAIL_WORDS = 5;
 /** Fewest letters of a name on the same row as an item number. */
 const MIN_SAME_ROW_NAME_LETTERS = 6;
+/** Letters a name right of the item number needs (`0123456 MILK 1L 1.19`). */
+const MIN_NUMBERED_NAME_LETTERS = 4;
 /** Rows between a name row and its code row (a stray pen stroke row may sit between). */
 const NAME_REACH = 2;
 
@@ -146,12 +154,17 @@ function hasPhrase(folded: readonly string[], list: readonly Phrase[]): boolean 
   return list.some((phrase) => phraseIn(folded, phrase, folded.length - phrase.words.length));
 }
 
+/** Capital letters that OCR gives for a digit (B for 8, O for 0, S for 5, I for 1). */
+const DIGIT_LOOKALIKES = 'BOSI';
+
 /** An amount word with what may be glued to it: a sign and a code letter. */
 interface PriceWord {
   /** Positive minor units. */
   readonly minor: number;
   readonly negative: boolean;
   readonly code: string | null;
+  /** True when OCR letters in it were read as digits (`4.l9`). */
+  readonly corrected?: boolean;
 }
 
 /**
@@ -168,7 +181,9 @@ export function readPriceWord(
   let code: string | null = null;
   const last = s[s.length - 1];
   const before = s[s.length - 2];
-  if (s.length >= 3 && isUpper(last) && (isDigit(before) || before === '-')) {
+  // With no decimals a letter that looks like a digit is a digit read badly (`1281B`), no code.
+  const digitLike = exponent === 0 && DIGIT_LOOKALIKES.includes(last ?? '');
+  if (s.length >= 3 && isUpper(last) && !digitLike && (isDigit(before) || before === '-')) {
     code = last ?? null;
     s = s.slice(0, -1);
   }
@@ -193,7 +208,7 @@ function readSigned(
   s: string,
   exponent: number,
   marks: readonly string[],
-): { minor: number; negative: boolean } | null {
+): { minor: number; negative: boolean; corrected?: boolean } | null {
   let t = s;
   let negative = false;
   if (t.endsWith('-')) {
@@ -210,7 +225,11 @@ function readSigned(
   }
   // Prices need the decimal places: `329540` is an item number, not an amount.
   if (exponent > 0 && !t.includes('.') && !t.includes(',')) return null;
-  return { minor: Math.abs(read.minor), negative: negative || read.minor < 0 };
+  return {
+    minor: Math.abs(read.minor),
+    negative: negative || read.minor < 0,
+    ...(read.corrected ? { corrected: true } : {}),
+  };
 }
 
 /** A single character that stands for a tax code letter after an amount. */
@@ -326,12 +345,35 @@ function nameText(text: string): string {
   return cleanName(words.slice(from, to).join(' '));
 }
 
+type ExtraKind = 'tip' | 'service' | 'discount';
+
 type LayoutRow =
   | { readonly t: 'skip' }
   /** A card slip row: closes the item list. Nothing is kept. */
   | { readonly t: 'block' }
   | { readonly t: 'marker' }
-  | { readonly t: 'name'; readonly name: string }
+  /** The column header of the item list (`Qty Description Price`). */
+  | { readonly t: 'colhead' }
+  /** Starts a block of suggested tips, which are not part of the bill. */
+  | { readonly t: 'suggest' }
+  | {
+      readonly t: 'name';
+      readonly name: string;
+      /** Looks like header or footer text (an address, a date): never joined to another name. */
+      readonly noise: boolean;
+      /** Goes on with the item above: `+ mushy peas`, `no butter`, a lower case start. */
+      readonly more: boolean;
+    }
+  /** Only a quantity or weight form (`2 x 1.50`, `0.452 kg @ 0.95/kg 0.43`), with no name. */
+  | {
+      readonly t: 'qty';
+      readonly quantity: number;
+      readonly unit: number | null;
+      /** The line total printed on the row, or the product. */
+      readonly line: number;
+      readonly printed: boolean;
+      readonly corrected: boolean;
+    }
   | {
       readonly t: 'line';
       /** Name on the same row, or null when the name is on the row above. */
@@ -344,10 +386,26 @@ type LayoutRow =
       readonly code: string | null;
       /** True for the item number form (number, quantity, prices, code). */
       readonly coded: boolean;
+      /** True when the amount was read only after fixing OCR letters in it. */
+      readonly corrected?: boolean;
     }
   | { readonly t: 'taxhead' }
   /** A total or payment label whose amount is on the next row. */
-  | { readonly t: 'kwhead'; readonly kw: 'total' | 'excl' | 'tax' | 'payment' }
+  | { readonly t: 'kwhead'; readonly kw: 'total' | 'excl' | 'tax' | 'payment' | ExtraKind }
+  /**
+   * A tip, a service charge or fee, or a discount. `summary` for a sum of the discounts above,
+   * which counts only when no discount was read.
+   */
+  | {
+      readonly t: 'extra';
+      readonly kind: ExtraKind;
+      readonly minor: number;
+      readonly summary: boolean;
+      /** Printed with a minus: under an item, a discount of that item. */
+      readonly negative: boolean;
+      readonly code: string | null;
+      readonly label: string;
+    }
   | { readonly t: 'taxrow'; readonly group: LayoutTaxGroup }
   /**
    * `split`: the amount with a short number right before it joined in front (`45 4.75` as
@@ -356,7 +414,8 @@ type LayoutRow =
    */
   | { readonly t: 'total'; readonly minor: number; readonly split: number | null }
   | { readonly t: 'excl'; readonly minor: number }
-  | { readonly t: 'tax'; readonly minor: number }
+  /** `included`: the label says the tax is in the prices (`incl. VAT`). */
+  | { readonly t: 'tax'; readonly minor: number; readonly included?: boolean }
   | { readonly t: 'payment'; readonly minor: number; readonly split: number | null }
   | { readonly t: 'count'; readonly count: number | null }
   | { readonly t: 'savings'; readonly minor: number; readonly coupons: number | null };
@@ -658,13 +717,16 @@ function readNoAmount(
   if (unread !== null) return unread;
   if (letterCount(text) < 3) return { t: 'skip' };
   const kw = matchKeyword(folded, layout.base);
-  if (kw === 'payment') return { t: 'kwhead', kw };
+  if (kw === 'suggest') return { t: 'suggest' };
+  if (kw === 'payment' || kw === 'tip' || kw === 'service' || kw === 'discount') {
+    return { t: 'kwhead', kw };
+  }
   if (kw === 'total' || kw === 'subtotal' || kw === 'tax') {
     const excl = kw === 'subtotal' || folded.some((w) => layout.exclWords.has(w));
     return { t: 'kwhead', kw: excl ? 'excl' : kw === 'tax' ? 'tax' : 'total' };
   }
   const name = nameText(text);
-  return name === '' ? { t: 'skip' } : { t: 'name', name };
+  return name === '' ? { t: 'skip' } : { t: 'name', name, noise: false, more: false };
 }
 
 /** Keyword rows with an amount: total, total before tax, tax, payment. Null for other rows. */
@@ -689,7 +751,22 @@ function readKeywordRow(
       if (label.folded.some((w) => layout.exclWords.has(w))) return { t: 'excl', minor };
       return { t: 'total', minor, split: split() };
     case 'tax':
-      return { t: 'tax', minor };
+      return {
+        t: 'tax',
+        minor,
+        included: letterWords(label.text).some((w) => layout.base.included.has(w)),
+      };
+    case 'tip':
+    case 'service':
+    case 'discount':
+    case 'discount_summary': {
+      const kind = kw === 'discount_summary' ? 'discount' : kw;
+      const summary = kw === 'discount_summary';
+      const negative = tail.price.negative || tail.negative;
+      return { t: 'extra', kind, minor, summary, negative, code: tail.code, label: label.text };
+    }
+    case 'suggest':
+      return { t: 'suggest' };
     case 'info':
     case 'noise':
       return { t: 'skip' };
@@ -762,8 +839,200 @@ function readLineRow(
   };
 }
 
-/** Reads one row on its own. The caller tells a tax table row from the rows around it. */
+/** The readings that the plain row rules may add to. */
+const PLAIN_READS: ReadonlySet<LayoutRow['t']> = new Set([
+  'name',
+  'skip',
+  'line',
+  'kwhead',
+  'total',
+  'excl',
+  'tax',
+  'payment',
+]);
+
+/**
+ * Reads one row on its own. The caller tells a tax table row from the rows around it. Rows
+ * without an item number are read again by the plain row rules (analyze.ts): a quantity or
+ * weight form, a column header, a name that goes on with the item above, an amount with OCR
+ * letters in it.
+ */
 function readLayoutRow(text: string, exponent: number, layout: PreparedLayout): LayoutRow {
+  const read = readRowWords(text, exponent, layout);
+  const coded = read.t === 'line' && read.itemNumber !== null && read.name !== null;
+  const plain = !coded && PLAIN_READS.has(read.t);
+  return plain ? withPlainForms(read, analyzeRow(text, exponent, layout.base), text) : read;
+}
+
+/** The currency printed with the amount of a row (`EUR 10.00`, `£1.45`), or null. */
+function printedCurrency(text: string, exponent: number, layout: PreparedLayout): string | null {
+  const shape = analyzeRow(text, exponent, layout.base);
+  const amount =
+    shape.t === 'item' || shape.t === 'price' || shape.t === 'kw' ? shape.amount : null;
+  return amount?.code ?? null;
+}
+
+/** A keyword and its signed amount as one row, or null when the amount does not fit it. */
+function keywordAmount(kw: KeywordHead, signed: number): LayoutRow | null {
+  if (kw === 'tip' || kw === 'service' || kw === 'discount') {
+    const minor = Math.abs(signed);
+    return {
+      t: 'extra',
+      kind: kw,
+      minor,
+      summary: false,
+      negative: signed < 0,
+      code: null,
+      label: '',
+    };
+  }
+  if (signed <= 0) return null;
+  return kw === 'total' || kw === 'payment'
+    ? { t: kw, minor: signed, split: null }
+    : { t: kw, minor: signed };
+}
+
+/** A row read again by the plain row rules: what they add to the coded reading. */
+function withPlainForms(read: LayoutRow, shape: RowShape, text: string): LayoutRow {
+  switch (shape.t) {
+    case 'colhead':
+      return read.t === 'line' ? read : { t: 'colhead' };
+    case 'name':
+      return plainName(read, shape);
+    case 'qty':
+    case 'weight':
+      return plainQuantity(read, shape);
+    case 'item':
+      return plainItem(read, shape, text);
+    case 'kw':
+      return plainKeyword(read, shape.amount);
+    case 'price':
+      return read.t === 'name' || read.t === 'skip'
+        ? { ...plainLine(shape.amount), name: null }
+        : read;
+    default:
+      return read;
+  }
+}
+
+function plainName(read: LayoutRow, shape: Extract<RowShape, { t: 'name' }>): LayoutRow {
+  // A number in front of address words is no line amount (`12 Example Road`).
+  const words = read.t === 'line' && !read.coded && read.name === null && shape.noise;
+  if (read.t !== 'name' && !words) return read;
+  const more = shape.modifier || shape.lowerStart;
+  const name = read.t === 'name' ? read.name : shape.name;
+  return { t: 'name', name, noise: shape.noise, more };
+}
+
+function plainQuantity(
+  read: LayoutRow,
+  shape: Extract<RowShape, { t: 'qty' | 'weight' }>,
+): LayoutRow {
+  // A coded row that prints its line amount keeps the coded reading, with its tax code.
+  if (read.t === 'line' && read.coded && shape.printed) {
+    if (shape.t === 'weight' || shape.unit * shape.quantity !== read.line) return read;
+    return { ...read, quantity: shape.quantity, unit: shape.unit, alt: null };
+  }
+  return {
+    t: 'qty',
+    quantity: shape.t === 'qty' ? shape.quantity : 1,
+    unit: shape.t === 'qty' ? shape.unit : null,
+    line: shape.amount.minor,
+    printed: shape.printed,
+    corrected: shape.amount.corrected,
+  };
+}
+
+/**
+ * A keyword whose amount the coded reading could not read (`Total 1O.00`), or cut at an OCR
+ * letter (`TOTAL 2474B`).
+ */
+function plainKeyword(read: LayoutRow, amount: TextAmount | null): LayoutRow {
+  if (amount === null) return read;
+  if (read.t === 'kwhead') return keywordAmount(read.kw, amount.minor) ?? read;
+  const amounts =
+    read.t === 'total' || read.t === 'excl' || read.t === 'tax' || read.t === 'payment';
+  return amounts && amount.corrected && amount.minor > 0 ? { ...read, minor: amount.minor } : read;
+}
+
+/** A line of the plain row rules, with no item number. */
+function plainLine(amount: TextAmount): Extract<LayoutRow, { t: 'line' }> {
+  return {
+    t: 'line',
+    name: null,
+    itemNumber: null,
+    quantity: 1,
+    unit: null,
+    line: amount.minor,
+    alt: null,
+    code: null,
+    coded: false,
+    corrected: amount.corrected,
+  };
+}
+
+/**
+ * An item of the plain row rules. On a line the coded reading also read, only a quantity form
+ * changes it (`2 x Cappuccino`, `Gyoza x2`, `1 Pain au chocolat`): the plain name is then a part
+ * of the coded one. The coded reading keeps its tax code.
+ */
+function plainItem(
+  read: LayoutRow,
+  shape: Extract<RowShape, { t: 'item' }>,
+  text: string,
+): LayoutRow {
+  if (read.t !== 'line') {
+    if (shape.name === '') return read;
+    return {
+      ...plainLine(shape.amount),
+      name: shape.name,
+      quantity: shape.quantity,
+      unit: shape.unit,
+    };
+  }
+  // A name after an item number (`0123456 MILK 1L 1.19`), long enough not to be OCR noise.
+  const named = read.name === null && letterCount(shape.name) >= MIN_NUMBERED_NAME_LETTERS;
+  const inName = read.name !== null && read.name.includes(shape.name);
+  const counted =
+    inName && (read.name !== shape.name || shape.quantity !== 1 || shape.unit !== null);
+  // The amount read is the line, or the unit price of a row with no line (`Latte 2 @ 3.50`).
+  const amount = Math.abs(read.line);
+  const same = amount === Math.abs(shape.amount.minor) || amount === shape.unit;
+  // An OCR letter inside the amount, which the coded reading took for a code or cut it at
+  // (`1096B` for 10968, `1,05l .02`).
+  const fixed = !same && shape.amount.corrected && read.itemNumber === null && (named || inName);
+  if (fixed) {
+    const { name, quantity, unit } = shape;
+    return {
+      ...read,
+      name,
+      quantity,
+      unit,
+      line: shape.amount.minor,
+      alt: null,
+      code: null,
+      corrected: true,
+    };
+  }
+  // A tax code says shop receipt: a bare number in front of its name is a pack size (`10 Toast
+  // Waffles`), not a count.
+  const bareCount = shape.unit === null && !/\d\s*[x×@]|[x×@]\s*\d/i.test(text);
+  if (read.code !== null && bareCount) return read;
+  if (!(named || counted) || !same) return read;
+  return {
+    ...read,
+    name: shape.name,
+    quantity: shape.quantity,
+    unit: shape.unit,
+    line: Math.sign(read.line) * Math.abs(shape.amount.minor),
+    alt: null,
+    // The `x` of `3.50 x 2` is no tax code.
+    code: shape.quantity !== 1 && read.code === 'X' ? null : read.code,
+  };
+}
+
+/** Reads the words of one row: the coded reading. */
+function readRowWords(text: string, exponent: number, layout: PreparedLayout): LayoutRow {
   if (text.trim() === '') return { t: 'skip' };
   const marks = layout.base.table.decimalMarks;
   const words = joinSplitDecimals(splitWords(text), exponent);
@@ -775,14 +1044,20 @@ function readLayoutRow(text: string, exponent: number, layout: PreparedLayout): 
   }
   // Count and savings rows first: their numbers are not item amounts.
   // An unread count still marks the row, so the totals block reaches past it.
+  const tail = rowTail(words, exponent, marks);
+  const negative = tail !== null && (tail.price.negative || tail.negative);
   if (hasPhrase(folded, layout.itemCount)) return { t: 'count', count: countIn(words) };
-  if (hasPhrase(folded, layout.savings)) return readSavings(words, exponent, layout);
+  // A saving printed with a minus is the discount of the item above (`MULTIBUY SAVING -0.50`).
+  // A printed sum of the discounts (`Total discount 1.00`) is read as a discount row too.
+  const summary = matchKeyword(folded, layout.base) === 'discount_summary';
+  if (hasPhrase(folded, layout.savings) && !negative && !summary) {
+    return readSavings(words, exponent, layout);
+  }
   const group = taxRow(words, exponent, marks);
   if (group !== null) return { t: 'taxrow', group };
 
-  const tail = rowTail(words, exponent, marks);
   if (tail === null) return readNoAmount(text, words, folded, exponent, layout);
-  const lineMinor = tail.price.negative || tail.negative ? -tail.price.minor : tail.price.minor;
+  const lineMinor = negative ? -tail.price.minor : tail.price.minor;
   // D4: a VAT rate column right before the line amount is no count (`3 £1.20 20% £3.60`).
   const start = tail.start;
   const end = start > 0 && isRateWord(words[start - 1] ?? '') ? start - 1 : start;
@@ -796,7 +1071,9 @@ function readLayoutRow(text: string, exponent: number, layout: PreparedLayout): 
     exponent,
     layout,
   );
-  return keywordRow ?? readLineRow(label, lineMinor, tail.code, exponent, marks);
+  if (keywordRow !== null) return keywordRow;
+  const line = readLineRow(label, lineMinor, tail.code, exponent, marks);
+  return line.t === 'line' && tail.price.corrected === true ? { ...line, corrected: true } : line;
 }
 
 /**
@@ -954,27 +1231,54 @@ function starRun(text: string): boolean {
   return best >= 3;
 }
 
-const EMPTY_TOTALS: LayoutTotals = {
-  totalMinor: null,
-  totalExclMinor: null,
-  taxMinor: null,
-  paymentMinor: null,
-  itemsSold: null,
-  savingsMinor: null,
-  couponCount: null,
-  taxGroups: [],
-};
-
 type MutableTotals = { -readonly [K in keyof LayoutTotals]: LayoutTotals[K] };
 type KeywordHead = Extract<LayoutRow, { t: 'kwhead' }>['kw'];
 type LineRead = Extract<LayoutRow, { t: 'line' }>;
+type QtyRead = Extract<LayoutRow, { t: 'qty' }>;
+type ExtraRead = Extract<LayoutRow, { t: 'extra' }>;
 
-/** The last name row not yet used, and its row index. */
+/** Most rows of one wrapped item name. */
+const MAX_NAME_ROWS = 3;
+
+/** A name row not yet used. */
 interface PendingName {
   readonly name: string;
   readonly row: number;
-  readonly lines: readonly number[];
-  readonly confidence: number | null;
+  readonly noise: boolean;
+}
+
+/** `2 x 1.50` on the row above its item, waiting for it. */
+interface PendingQuantity {
+  readonly quantity: number;
+  readonly unit: number | null;
+  readonly product: number;
+  readonly row: number;
+}
+
+/** A tip, fee, or discount row, kept until the total it counts towards is known. */
+interface ExtraRow {
+  readonly kind: ExtraKind;
+  readonly minor: number;
+  readonly row: number;
+  readonly summary: boolean;
+}
+
+function aligned(a: Row, b: Row): boolean {
+  if (a.x0 === null || b.x0 === null || a.height === null || b.height === null) return false;
+  return Math.abs(a.x0 - b.x0) <= Math.max(a.height, b.height);
+}
+
+function indented(child: Row, parent: Row): boolean {
+  if (child.x0 === null || parent.x0 === null || parent.height === null) return false;
+  return child.x0 - parent.x0 > parent.height / 2;
+}
+
+/**
+ * A shop name or a heading is often all capitals, while the item under it is not ("CORNER CAFE",
+ * then "Latte 3.50"). A wrapped item name keeps one style.
+ */
+function headingAbove(above: string, item: string): boolean {
+  return above === above.toUpperCase() && item !== item.toUpperCase();
 }
 
 /** Reads the rows of one page in order: the lines, and the totals block. */
@@ -985,18 +1289,32 @@ class LayoutWalker {
   readonly lines: LayoutLine[] = [];
   readonly totals: MutableTotals = { ...EMPTY_TOTALS, taxGroups: [] };
   readonly groups: LayoutTaxGroup[] = [];
+  readonly extras: ExtraRow[] = [];
+  /** OCR lines of rows in or under the item list that were not read. */
+  readonly unread: number[] = [];
+  /** Currencies printed with the line amounts and the total. */
+  readonly currencies: string[] = [];
   hasEnd = false;
-  codedRows = 0;
-  /** Lines with a tax code and no other sign of the coded form. */
-  readonly plainCoded: number[] = [];
+  /** The row of the first line, or null. */
+  firstLineRow: number | null = null;
   /** The split readings (`45 4.75`) of the total and the payment that were kept. */
   totalSplit: number | null = null;
   paymentSplit: number | null = null;
 
   private closed = false;
   private inTable = false;
-  private pendingName: PendingName | null = null;
+  private inSuggest = false;
+  /** A column header was read: the item list has begun. */
+  private header = false;
+  private pendingNames: PendingName[] = [];
+  /** Names of a run of name rows that the next price rows take in order. */
+  private pairedNames: PendingName[] = [];
+  /** The reading of each row on its own. */
+  private reads: LayoutRow[] = [];
+  private pendingQuantity: PendingQuantity | null = null;
   private lastItem = -1;
+  /** The row of the last line, and whether it was coded. */
+  private lastLine = { row: -2, coded: false };
   private pendingKw: { kw: KeywordHead; row: number } | null = null;
 
   constructor(
@@ -1008,19 +1326,18 @@ class LayoutWalker {
   ) {}
 
   walk(): this {
+    this.reads = this.rows.map((row) => readLayoutRow(row.text, this.exponent, this.layout));
     for (let r = 0; r < this.rows.length; r += 1) this.readRow(r);
     return this;
   }
 
-  /** R5: a total or payment label, and its amount on the next row. */
+  /** R5: a keyword label, and its amount on the next row. */
   private withKeyword(r: number, read: LayoutRow): LayoutRow {
     const kw = this.pendingKw;
     this.pendingKw = null;
     if (kw === null || kw.row !== r - 1 || read.t !== 'line') return read;
-    if (read.name !== null || read.coded || read.line <= 0) return read;
-    return kw.kw === 'total' || kw.kw === 'payment'
-      ? { t: kw.kw, minor: read.line, split: null }
-      : { t: kw.kw, minor: read.line };
+    if (read.name !== null || read.coded) return read;
+    return keywordAmount(kw.kw, read.line) ?? read;
   }
 
   /** Marks the end of the item list once it has lines. */
@@ -1036,11 +1353,23 @@ class LayoutWalker {
 
   private readRow(r: number): void {
     const row = this.rows[r] as Row;
-    const read = this.withKeyword(r, readLayoutRow(row.text, this.exponent, this.layout));
+    const read = this.withKeyword(r, this.reads[r] as LayoutRow);
     this.kinds[r] = read.t;
+    // R6: the rows of a suggested tip block (`18% = 14.89`).
+    if (this.inSuggest && row.text.includes('%')) return;
+    this.inSuggest = false;
     if (read.t === 'total') this.totalRows.push({ row: r, minor: read.minor });
+    if (read.t === 'total' || (read.t === 'line' && !this.closed)) {
+      const code = printedCurrency(row.text, this.exponent, this.layout);
+      if (code !== null && !this.currencies.includes(code)) this.currencies.push(code);
+    }
     if (read.t === 'line') this.lineRow(r, row, read);
-    else if (!this.structureRow(r, row, read)) this.totalsRow(read);
+    else if (read.t === 'qty') this.quantityRow(r, row, read);
+    else if (read.t === 'extra') this.extraRow(r, row, read);
+    else if (!this.structureRow(r, row, read)) {
+      this.flushNames();
+      this.totalsRow(read);
+    }
   }
 
   /** Rows that shape the list: headings, names, markers, the tax table. False for other rows. */
@@ -1049,27 +1378,28 @@ class LayoutWalker {
       case 'kwhead':
         this.pendingKw = { kw: read.kw, row: r };
         if (read.kw === 'payment') this.closeAfterLines();
-        this.pendingName = null;
+        this.flushNames();
         return true;
       case 'skip':
         return true;
       case 'block':
         this.hasEnd = this.hasEnd || this.lines.length > 0;
         this.closeAfterLines();
-        this.pendingName = null;
+        this.flushNames();
         return true;
       case 'marker':
-        this.pendingName = null;
+        this.flushNames();
+        return true;
+      case 'colhead':
+        this.header = true;
+        this.flushNames();
+        return true;
+      case 'suggest':
+        this.inSuggest = true;
+        this.flushNames();
         return true;
       case 'name':
-        if (!this.closed) {
-          this.pendingName = {
-            name: read.name,
-            row: r,
-            lines: row.lines,
-            confidence: row.confidence,
-          };
-        }
+        this.nameRow(r, row, read);
         return true;
       case 'taxhead':
         this.inTable = true;
@@ -1093,7 +1423,9 @@ class LayoutWalker {
     const totals = this.totals;
     switch (read.t) {
       case 'total':
-        this.endRow();
+        // D1: a total above the first line (the summary of a digital receipt) leaves the list open.
+        this.hasEnd = true;
+        this.closeAfterLines();
         // The largest total, the last of equals: a card slip may repeat it.
         if (totals.totalMinor === null || read.minor >= totals.totalMinor) {
           totals.totalMinor = read.minor;
@@ -1109,6 +1441,7 @@ class LayoutWalker {
         if (this.lines.length > 0 || this.closed) {
           this.endRow();
           totals.taxMinor = read.minor;
+          if (read.included === true) totals.taxIncludedStated = true;
         }
         break;
       case 'payment':
@@ -1133,38 +1466,329 @@ class LayoutWalker {
     }
   }
 
-  private lineRow(r: number, row: Row, read: LineRead): void {
-    if (this.closed || this.lines.length >= SCAN_MAX_ITEMS * 2) return;
-    if (read.coded) this.codedRows += 1;
-    else if (read.code !== null && read.line > 0) this.plainCoded.push(this.lines.length);
-    let name = read.name ?? '';
-    const sourceLines = [...row.lines];
-    let confidence = row.confidence;
-    const pending = this.pendingName;
-    if (read.name === null && pending !== null && r - pending.row <= NAME_REACH) {
-      name = pending.name;
-      sourceLines.unshift(...pending.lines);
-      confidence = lowerConfidence(confidence, pending.confidence);
+  /**
+   * R2: a name row. Under a plain line, a modifier or the rest of its name (`+ mushy peas`, a
+   * lower case start, an indent) goes on with it; else it waits for its amount.
+   */
+  private nameRow(r: number, row: Row, read: Extract<LayoutRow, { t: 'name' }>): void {
+    if (this.closed) return;
+    const last = this.lines[this.lines.length - 1];
+    const lastRow = this.rows[this.lastLine.row];
+    const goesOn =
+      last !== undefined &&
+      lastRow !== undefined &&
+      this.lastLine.row === r - 1 &&
+      !this.lastLine.coded &&
+      (read.more || indented(row, lastRow));
+    if (goesOn) {
+      this.extendLast({ name: cleanName(`${last.name} ${read.name}`) }, r);
+      this.lastLine = { ...this.lastLine, row: r };
+      return;
     }
-    this.pendingName = null;
-    const negative = read.line < 0;
-    this.lines.push({
+    const names = [...this.pendingNames, { name: read.name, row: r, noise: read.noise }];
+    this.dropNames(names.slice(0, -MAX_NAME_ROWS));
+    this.pendingNames = names.slice(-MAX_NAME_ROWS);
+  }
+
+  /** Replaces fields of the last line and adds row `r` to its source lines. */
+  private extendLast(fields: Partial<LayoutLine>, r: number): void {
+    const at = this.lines.length - 1;
+    const last = this.lines[at] as LayoutLine;
+    const row = this.rows[r] as Row;
+    const sourceLines = [...last.sourceLines, ...row.lines];
+    this.lines[at] = {
+      ...last,
+      ...fields,
+      sourceLines,
+      confidence: lowerConfidence(last.confidence, row.confidence),
+      place: this.placeOf(sourceLines),
+    };
+  }
+
+  /**
+   * The name rows above row `r` that belong to its line. The pending names it does not take are
+   * rows that were not read.
+   */
+  private namesFor(r: number, read: LineRead | QtyRead): PendingName[] {
+    const names = this.pendingNames;
+    this.pendingNames = [];
+    const used = this.chooseNames(r, read, names);
+    this.dropNames(names.filter((n) => !used.includes(n)));
+    return used;
+  }
+
+  /**
+   * A line with no name takes the rows right above it (a coded line only the one row), and a run
+   * of name rows over a run of as many price rows pairs them in order (split columns read one
+   * after the other). A line with its
+   * own name takes them only when they wrap onto it: in the item list, or lined up with it and not
+   * a heading, or when the line goes on in lower case.
+   */
+  private chooseNames(
+    r: number,
+    read: LineRead | QtyRead,
+    names: readonly PendingName[],
+  ): PendingName[] {
+    const own = read.t === 'line' ? read.name : null;
+    const paired = this.pairedNames.shift();
+    if (paired !== undefined && own === null) return [paired];
+    this.pairedNames = [];
+    const last = names[names.length - 1];
+    if (last === undefined || r - last.row > NAME_REACH) return [];
+    // Rows of one name follow one another.
+    let from = names.length - 1;
+    while (
+      from > 0 &&
+      (names[from] as PendingName).row - (names[from - 1] as PendingName).row === 1
+    ) {
+      from -= 1;
+    }
+    const run = names.slice(from);
+    const inList = this.header || this.lines.length > 0;
+    if (own === null) return this.namesOfUnnamed(r, read, run, inList);
+    if (read.t !== 'line' || read.coded || last.row !== r - 1 || last.noise) return [];
+    const above = this.rows[last.row] as Row;
+    const lower = own[0] !== undefined && own[0] >= 'a' && own[0] <= 'z';
+    const joins =
+      inList || (aligned(above, this.rows[r] as Row) && !headingAbove(above.text, own)) || lower;
+    if (!joins) return [];
+    return inList ? run.slice(-(MAX_NAME_ROWS - 1)) : run.slice(-1);
+  }
+
+  /** The names of a line with no name of its own, from the run of name rows right above it. */
+  private namesOfUnnamed(
+    r: number,
+    read: LineRead | QtyRead,
+    run: PendingName[],
+    inList: boolean,
+  ): PendingName[] {
+    // A coded row's name is the one row above it; rows over that are a heading or not read.
+    if (read.t === 'line' && read.coded) return run.slice(-1);
+    if (run.length > 1 && this.priceRun(r) === run.length) {
+      this.pairedNames = run.slice(1);
+      return run.slice(0, 1);
+    }
+    const row = this.rows[r] as Row;
+    const joins =
+      !run.some((n) => n.noise) &&
+      (inList || run.every((n) => aligned(this.rows[n.row] as Row, row)));
+    return joins ? run : run.slice(-1);
+  }
+
+  /** How many rows from `r` on are only an amount. */
+  private priceRun(r: number): number {
+    let n = 0;
+    for (let k = r; k < this.rows.length; k += 1, n += 1) {
+      const read = this.reads[k];
+      if (read?.t !== 'line' || read.name !== null || read.coded) break;
+    }
+    return n;
+  }
+
+  /** Drops the pending names: they found no amount. */
+  private flushNames(): void {
+    this.dropNames(this.pendingNames);
+    this.pendingNames = [];
+  }
+
+  /** Name rows that found no amount: inside the item list, rows that were not read. */
+  private dropNames(names: readonly PendingName[]): void {
+    for (const n of names) this.markUnread(n.row);
+  }
+
+  /** Marks row `r` as not read, when it is inside the item list or under it. */
+  private markUnread(r: number): void {
+    if (this.lines.length > 0) this.unread.push(...(this.rows[r]?.lines ?? []));
+  }
+
+  private lineRow(r: number, row: Row, read: LineRead): void {
+    if (this.closed) this.markUnread(r);
+    if (this.closed || this.lines.length >= SCAN_MAX_ITEMS * 2) return;
+    const names = this.namesFor(r, read);
+    // An amount alone above the first item is a summary figure, not a line.
+    if (names.length === 0 && read.name === null && !read.coded && this.lines.length === 0) return;
+    const last = this.lines[this.lines.length - 1];
+    if (names.length === 0 && read.name === null && this.repeatsLast(r, last, read.line)) {
+      // R3: the number row of the named line above, with the same amount (`HOTDOG 1.50` and
+      // `82218 1x 1.50` under it).
+      this.extendLast(
+        { itemNumber: read.itemNumber, quantity: read.quantity, unitMinor: read.unit },
+        r,
+      );
+      this.lastLine = { row: r, coded: read.coded };
+      return;
+    }
+    let { quantity, unit } = read;
+    const extraRows: number[] = names.map((n) => n.row);
+    const above = this.pendingQuantity;
+    this.pendingQuantity = null;
+    if (above !== null && quantity === 1 && above.row === r - 1 && above.product === read.line) {
+      // R3: `2 x 1.50` on the row above its item.
+      quantity = above.quantity;
+      unit = above.unit;
+      extraRows.push(above.row);
+    }
+    const name = cleanName([...names.map((n) => n.name), read.name ?? ''].join(' '));
+    this.addLine(r, row, extraRows, {
       name,
       itemNumber: read.itemNumber,
-      quantity: read.quantity,
-      unitMinor: read.unit,
+      quantity,
+      unitMinor: unit,
       lineMinor: read.line,
       altLineMinor: read.alt,
       taxCode: read.code,
+      corrected: read.corrected === true,
+    });
+    this.lastLine = { row: r, coded: read.coded };
+  }
+
+  private addLine(
+    r: number,
+    row: Row,
+    extraRows: readonly number[],
+    line: Pick<
+      LayoutLine,
+      'name' | 'itemNumber' | 'quantity' | 'unitMinor' | 'lineMinor' | 'altLineMinor' | 'taxCode'
+    > & { corrected: boolean },
+  ): void {
+    const sourceLines: number[] = [];
+    let confidence = row.confidence;
+    for (const k of [...extraRows].sort((a, b) => a - b)) {
+      const extra = this.rows[k] as Row;
+      sourceLines.push(...extra.lines);
+      confidence = lowerConfidence(confidence, extra.confidence);
+    }
+    sourceLines.push(...row.lines);
+    const { corrected, ...fields } = line;
+    const negative = line.lineMinor < 0;
+    this.lines.push({
+      ...fields,
       discountOf: negative && this.lastItem >= 0 ? this.lastItem : null,
       confidence,
       sourceLines,
       page: this.page,
       doubtful: false,
       place: this.placeOf(sourceLines),
+      ...(corrected ? { corrected } : {}),
     });
     if (!negative) this.lastItem = this.lines.length - 1;
+    this.lastLine = { row: r, coded: false };
+    this.firstLineRow ??= r;
   }
+
+  /** True when row `r` repeats the amount of the line just above it, a line with no number. */
+  private repeatsLast(r: number, last: LayoutLine | undefined, line: number): boolean {
+    return (
+      last !== undefined &&
+      this.lastLine.row === r - 1 &&
+      last.itemNumber === null &&
+      last.name !== '' &&
+      last.lineMinor === line
+    );
+  }
+
+  /** R3, R4: a quantity or weight form with no name. */
+  private quantityRow(r: number, row: Row, read: QtyRead): void {
+    if (this.closed) return;
+    const unit = read.unit !== null && read.unit * read.quantity === read.line ? read.unit : null;
+    const fields = { itemNumber: null, altLineMinor: null, taxCode: null };
+    if (this.pendingNames.length > 0) {
+      // The name row, then `2 x 3.50  7.00` under it.
+      const names = this.namesFor(r, read);
+      if (names.length > 0) {
+        const name = cleanName(names.map((n) => n.name).join(' '));
+        const extraRows = names.map((n) => n.row);
+        const quantity = read.quantity;
+        const lineMinor = read.line;
+        this.addLine(r, row, extraRows, {
+          ...fields,
+          name,
+          quantity,
+          unitMinor: unit,
+          lineMinor,
+          corrected: read.corrected,
+        });
+        return;
+      }
+    }
+    const last = this.lines[this.lines.length - 1];
+    if (this.repeatsLast(r, last, read.line) && last !== undefined) {
+      // The quantity or weight of the line above.
+      const counted = read.unit !== null && last.quantity === 1;
+      this.extendLast(counted ? { quantity: read.quantity, unitMinor: unit } : {}, r);
+      this.lastLine = { ...this.lastLine, row: r };
+      return;
+    }
+    if (!read.printed && read.unit !== null) {
+      this.pendingQuantity = { quantity: read.quantity, unit, product: read.line, row: r };
+    } else if (read.printed) {
+      this.addLine(r, row, [], {
+        ...fields,
+        name: '',
+        quantity: read.quantity,
+        unitMinor: unit,
+        lineMinor: read.line,
+        corrected: read.corrected,
+      });
+    }
+  }
+
+  /**
+   * A tip, a fee, or a discount. A discount printed with a minus right under an item is that
+   * item's discount; the others count for the whole receipt.
+   */
+  private extraRow(r: number, row: Row, read: ExtraRead): void {
+    this.flushNames();
+    if (read.kind === 'discount' && read.negative && !this.closed && this.lines.length > 0) {
+      this.addLine(r, row, [], {
+        name: nameText(read.label),
+        itemNumber: null,
+        quantity: 1,
+        unitMinor: null,
+        lineMinor: -read.minor,
+        altLineMinor: null,
+        taxCode: read.code,
+        corrected: false,
+      });
+      return;
+    }
+    if (read.kind !== 'discount') {
+      this.hasEnd = true;
+      this.closeAfterLines();
+    }
+    this.extras.push({ kind: read.kind, minor: read.minor, row: r, summary: read.summary });
+    // The sum of the discounts is checked against the coupons like printed savings.
+    if (read.summary) this.totals.savingsMinor = read.minor;
+  }
+}
+
+/**
+ * The tips, fees, and discounts of the receipt, added up. Only the rows above the chosen total
+ * count: the rows under it are copies (a card slip), unless the total is above the first line (a
+ * summary at the top of a digital receipt, D1). A printed sum of the discounts counts only when no
+ * discount was read.
+ */
+function extraTotals(
+  walker: LayoutWalker,
+): Pick<LayoutTotals, 'tipMinor' | 'serviceMinor' | 'discountMinor'> {
+  const total = walker.totals.totalMinor;
+  const chosen = walker.totalRows.filter((t) => t.minor === total).pop()?.row ?? null;
+  const firstLine = walker.firstLineRow ?? Number.POSITIVE_INFINITY;
+  const cutoff = chosen === null || chosen < firstLine ? Number.POSITIVE_INFINITY : chosen;
+  const counted = walker.extras.filter((e) => e.row < cutoff);
+  const discounted =
+    walker.lines.some((l) => l.lineMinor < 0) ||
+    counted.some((e) => e.kind === 'discount' && !e.summary);
+  const sum = (kind: ExtraKind): number | null => {
+    const rows = counted.filter((e) => e.kind === kind && !(e.summary && discounted));
+    return rows.length === 0
+      ? null
+      : Math.min(
+          MAX_MINOR_AMOUNT,
+          rows.reduce((n, e) => n + e.minor, 0),
+        );
+  };
+  return { tipMinor: sum('tip'), serviceMinor: sum('service'), discountMinor: sum('discount') };
 }
 
 /** The joined box of OCR lines, normalised to the picture, or null. */
@@ -1229,18 +1853,14 @@ export function readReceiptLayout(
   ) {
     totals.totalExclMinor = null;
   }
-  totals = { ...totals, taxGroups: groups };
+  totals = { ...totals, ...extraTotals(walker), taxGroups: groups };
   keepConfirmedSplits(totals, walker);
-  // Lines with a tax code that the page's own tax table names fit this layout too, with no item
-  // number or quantity (`Milk 1.10 A` over a table `A 0% ...`): D8.
-  const tableCodes = new Set(groups.flatMap((g) => (g.code === null ? [] : [g.code])));
-  let codedRows = walker.codedRows;
-  for (const k of walker.plainCoded) if (tableCodes.has(lines[k]?.taxCode ?? '')) codedRows += 1;
   return {
     lines,
     totals,
     hasEnd: walker.hasEnd,
-    codedRows,
+    unread: walker.unread,
+    currencies: walker.currencies,
     aspect: size === null ? null : size.height / size.width,
     totalsEnd: totalsEndOf(rows, source, walker.kinds, walker.totalRows, totals.totalMinor, size),
   };

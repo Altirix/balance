@@ -66,7 +66,7 @@ import {
   type ReceiptTruth,
 } from './receipt-truth';
 import { rawQuality, moneyFixes, type RawQuality } from './bakeoff-score';
-import { EVAL_ROOT, localPhotos, option, runIfMain } from './cli';
+import { chromiumOptions, EVAL_ROOT, localPhotos, option, runIfMain } from './cli';
 
 const DEFAULT_RUNS = [
   'v4-en:soft',
@@ -142,7 +142,7 @@ async function main(): Promise<void> {
   const photos = localPhotos(args);
   if (photos === null) return;
   const { dir, truthFile, files } = photos;
-  const playwright = load<{ chromium: { launch(): Promise<Browser> } }>(
+  const playwright = load<{ chromium: { launch(options: object): Promise<Browser> } }>(
     'tests/e2e',
     '@playwright/test',
   );
@@ -165,7 +165,7 @@ async function main(): Promise<void> {
   const options = { currency: truth.currency, locale: 'en' as const };
 
   // The photos, decoded once, and their preparations, made once.
-  const browser = await playwright.chromium.launch();
+  const browser = await playwright.chromium.launch(chromiumOptions());
   const decoded: { width: number; height: number; rgba: Uint8Array }[] = [];
   try {
     for (const file of files) decoded.push(await decode(browser, readFileSync(join(dir, file))));

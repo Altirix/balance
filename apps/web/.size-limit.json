@@ -2,7 +2,7 @@
   {
     "name": "Start page script (loaded on every visit)",
     "path": "dist/assets/index-*.js",
-    "limit": "199.5 kB"
+    "limit": "199.6 kB"
   },
   {
     "name": "Start page styles",
@@ -12,11 +12,11 @@
   {
     "name": "Receipt scan script (loaded when a scan starts)",
     "path": "dist/assets/scan-*.js",
-    "limit": "81.5 kB"
+    "limit": "80.3 kB"
   },
   {
     "name": "All app scripts, without the PDF and OCR libraries",
     "path": ["dist/assets/*.js", "!dist/assets/pdf*.js"],
-    "limit": "493.3 kB"
+    "limit": "492.2 kB"
   }
 ]

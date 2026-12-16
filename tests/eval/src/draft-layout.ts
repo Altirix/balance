@@ -2,7 +2,12 @@
  * Turns a server scan draft into the line and totals shapes of the on-device reader, so that the
  * scoring of receipt-truth.ts can compare both readers with the same ground truth. Pure.
  */
-import type { LayoutLine, LayoutTaxGroup, LayoutTotals } from '@balance/core';
+import {
+  EMPTY_TOTALS,
+  type LayoutLine,
+  type LayoutTaxGroup,
+  type LayoutTotals,
+} from '@balance/core';
 import type { ScanDraft } from '@balance/schema';
 
 /** An item number printed before or after the name: 4 to 8 digits on their own. */
@@ -87,13 +92,16 @@ export function draftToLayout(draft: ScanDraft): DraftLayout {
   return {
     lines,
     totals: {
+      ...EMPTY_TOTALS,
       totalMinor: total,
       totalExclMinor: total === null ? null : total - draft.tax_minor,
       taxMinor: draft.tax_minor,
-      paymentMinor: null,
       itemsSold: draft.item_count ?? null,
       savingsMinor: draft.savings_minor ?? null,
       couponCount: coupons,
+      tipMinor: draft.tip_minor,
+      serviceMinor: draft.service_minor ?? null,
+      discountMinor: draft.discount_minor,
       taxGroups,
     },
     pricesIncludeTax: draft.tax_included ?? null,

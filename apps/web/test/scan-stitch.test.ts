@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import { EMPTY_TOTALS, readReceiptLayout } from '@balance/core';
 import { SCAN_MAX_PHOTOS } from '../src/features/scan/constants';
 import { OcrError } from '../src/features/scan/ocr/device';
 import {
@@ -274,21 +275,7 @@ describe('stitching photos of one receipt', () => {
 });
 
 function emptyLayout() {
-  return {
-    lines: [],
-    hasEnd: false,
-    codedRows: 0,
-    totals: {
-      totalMinor: null,
-      totalExclMinor: null,
-      taxMinor: null,
-      paymentMinor: null,
-      itemsSold: null,
-      savingsMinor: null,
-      couponCount: null,
-      taxGroups: [],
-    },
-  };
+  return { lines: [], hasEnd: false, totals: EMPTY_TOTALS };
 }
 
 describe('photos of a receipt with no item codes', () => {
@@ -301,7 +288,7 @@ describe('photos of a receipt with no item codes', () => {
     ],
   };
 
-  it('keeps the plain reader for one photo, with no merge notes', async () => {
+  it('reads one photo, with no merge notes', async () => {
     const reader = fakeReader([CAFE]);
     const { out } = await stitch(listOf([0]), reader);
     expect(out.kind).toBe('done');
@@ -310,15 +297,19 @@ describe('photos of a receipt with no item codes', () => {
     expect(out.merge).toEqual({ photos: 1, unreadable: [], messages: [] });
   });
 
-  it('joins several photos in the listed order and says lines may repeat', () => {
-    const read = (lines: typeof CAFE.lines) => ({
-      read: { kind: 'ok', ocr: { lines }, layout: emptyLayout() } as const,
-    });
-    const out = assembleStitch([read(CAFE.lines.slice(0, 2)), read(CAFE.lines.slice(2))], GBP);
+  it('merges several photos where they overlap, with each line once', () => {
+    const read = (lines: typeof CAFE.lines, photo: number) => {
+      const layout = readReceiptLayout({ lines }, { currency: GBP, locale: 'en' }, photo);
+      return { read: { kind: 'ok', ocr: { lines }, layout } as const };
+    };
+    const out = assembleStitch(
+      [read(CAFE.lines.slice(0, 3), 0), read(CAFE.lines.slice(1), 1)],
+      GBP,
+    );
     expect(out.kind).toBe('done');
     if (out.kind !== 'done') return;
-    expect(out.draft.items).toHaveLength(3);
+    expect(out.draft.items.map((i) => i.line_minor)).toEqual([350, 275, 895]);
+    expect(out.draft.total_minor).toBe(1520);
     expect(out.merge?.photos).toBe(2);
-    expect(out.merge?.messages).toHaveLength(1);
   });
 });

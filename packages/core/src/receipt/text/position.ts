@@ -87,36 +87,6 @@ export function betterPlace(a: LinePlace | null, b: LinePlace | null): LinePlace
   return edgeDistance(b.box) > edgeDistance(a.box) ? b : a;
 }
 
-export interface PlacedOcrLine {
-  readonly page: number;
-  readonly box: OcrBox | null;
-  readonly width: number;
-  readonly height: number;
-}
-
-/**
- * The position of a draft item from the OCR lines it came from (the plain parser's `item_lines`).
- * The lines of the first photo among them make the box; lines of other photos are left out.
- * Null when no line has a box.
- */
-export function positionFromOcrLines(
-  indexes: readonly number[],
-  lineAt: (index: number) => PlacedOcrLine | null,
-): ItemPosition | null {
-  let page: number | null = null;
-  let box: NormBox | null = null;
-  for (const i of indexes) {
-    const line = lineAt(i);
-    if (line === null || line.box === null) continue;
-    const norm = normaliseBox(line.box, line.width, line.height);
-    if (norm === null) continue;
-    if (page === null) page = line.page;
-    if (line.page !== page) continue;
-    box = box === null ? norm : unionBox(box, norm);
-  }
-  return page === null || box === null ? null : { page, box };
-}
-
 /** A normalised box in the stored form of the schema: whole ten-thousandths, with a size. */
 export function toStoredBox(box: NormBox): ReceiptBox | null {
   const at = (n: number) => Math.round(clamp01(n) * RECEIPT_BOX_SCALE);

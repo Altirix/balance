@@ -75,7 +75,7 @@ export interface ReceiptTextWarning {
 }
 
 /** What the UI needs to say "Check these lines". */
-export interface ReceiptTextConfidence {
+interface ReceiptTextConfidence {
   /** Mean OCR confidence (0 to 100, whole) of the lines that gave an amount. Null when unknown. */
   readonly mean: number | null;
   /** Input line indexes that gave an amount and are below `SCAN_TEXT_LOW_CONFIDENCE`. */

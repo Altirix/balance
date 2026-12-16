@@ -47,10 +47,6 @@ export interface ReceiptTextLocaleTable {
   readonly includedWords: readonly string[];
   /** Words of a column header row of the item list ("Qty Description Price"). */
   readonly columnHeaderWords: readonly string[];
-  /** Words of the header of a VAT summary table. Two of them, one of `vatTableKeyWords`. */
-  readonly vatTableWords: readonly string[];
-  /** At least one of these must be in a VAT table header. */
-  readonly vatTableKeyWords: readonly string[];
   /** Words at the start of a modifier row of the item above ("with", "no", "extra"). */
   readonly modifierWords: readonly string[];
   /** Header and footer words: a row with one of them never joins an item name. */

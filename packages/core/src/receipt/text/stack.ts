@@ -7,6 +7,7 @@ import type {
   ReceiptLayoutPage,
   ReceiptLayoutWarning,
 } from './layout-types';
+import { totalsOf } from './layout-types';
 import { edgeDistance, stackStrips, type PagePoint } from './position';
 import { LINE_MATCH_MIN, lineSimilarity } from './similarity';
 
@@ -39,16 +40,11 @@ function stackTotals(pages: readonly ReceiptLayoutPage[]): LayoutTotals {
   };
   let groups: readonly LayoutTaxGroup[] = [];
   for (const p of pages) if (p.totals.taxGroups.length > groups.length) groups = p.totals.taxGroups;
-  return {
-    totalMinor: last((t) => t.totalMinor),
-    totalExclMinor: last((t) => t.totalExclMinor),
-    taxMinor: last((t) => t.taxMinor),
-    paymentMinor: last((t) => t.paymentMinor),
-    itemsSold: last((t) => t.itemsSold),
-    savingsMinor: last((t) => t.savingsMinor),
-    couponCount: last((t) => t.couponCount),
-    taxGroups: groups,
-  };
+  return totalsOf(
+    (field) => last((t) => t[field]),
+    groups,
+    pages.map((p) => p.totals),
+  );
 }
 
 /** True when the line sits at the bottom (`end`) or top edge of its page. */

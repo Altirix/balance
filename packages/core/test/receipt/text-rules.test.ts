@@ -35,7 +35,7 @@ describe('R2 rows and names', () => {
   });
 
   it('joins at most 3 rows into one name', () => {
-    const r = parse(['Burger 9.00', 'A', 'Very Long', 'Item Name', 'Here 1.00']);
+    const r = parse(['Burger 9.00', 'Mystery', 'Very Long', 'Item Name', 'Here 1.00']);
     expect(r.draft.items[1]?.name).toBe('Very Long Item Name Here');
     expect(codes(r)).toContain('line_unparsed');
   });
@@ -326,11 +326,8 @@ describe('R5 keyword rows', () => {
     const r = parse(['Pasta 10.00', 'Total 10.00', 'Tip 2.00', 'Total 12.00', 'Visa 12.00']);
     expect(r.draft).toMatchObject({ tip_minor: 200, total_minor: 1200 });
     expect(codes(r)).toEqual([]);
-    // Of two equal totals the last is used: its amount, read with an O for a 0, is the one checked.
-    expect(parse(['Pasta 10.00', 'Total 10.00', 'Total 1O.00']).warnings).toContainEqual({
-      code: 'amount_corrected',
-      line: 2,
-    });
+    // A total read with an O for a 0 is still read.
+    expect(parse(['Pasta 10.00', 'Total 1O.00']).draft.total_minor).toBe(1000);
   });
 
   it('ignores extras below the chosen total, except a tax row when none is above', () => {
@@ -366,24 +363,32 @@ describe('R5 keyword rows', () => {
       'Promo (0.25)',
       'Total 8.00',
     ]);
-    expect(items(r)).toEqual([
-      ['Eggs', 1, null, 500],
-      ['Jam', 1, null, 300],
-      ['Bread', 1, null, 200],
+    // Each discount is a coupon of the item above it.
+    expect(r.draft.items.map((i) => [i.name, i.line_minor, i.coupon_minor])).toEqual([
+      ['Eggs', 500, 100],
+      ['Jam', 300, 50],
+      ['Bread', 200, 50],
     ]);
-    expect(r.draft.discount_minor).toBe(200);
-    expect(codes(r)).toEqual(['item_negative_as_discount']);
+    expect(r.draft.discount_minor).toBe(0);
+    expect(codes(r)).toEqual([]);
   });
 
-  it('turns a negative item line into discount like the server', () => {
+  it('takes a negative line under an item as its coupon', () => {
     const r = parse(['Eggs 5.00', 'Meal deal -1.00', 'Total 4.00']);
+    expect(r.draft.items[0]?.coupon_minor).toBe(100);
+    expect(codes(r)).toEqual([]);
+  });
+
+  it('reads a discount of the whole receipt under the subtotal', () => {
+    const r = parse(['Eggs 5.00', 'Subtotal 5.00', 'Store coupon 1.00-', 'Total 4.00']);
     expect(r.draft.discount_minor).toBe(100);
-    expect(codes(r)).toEqual(['item_negative_as_discount']);
+    expect(codes(r)).toEqual([]);
   });
 
   it('ignores a discount summary under discount rows', () => {
     const r = parse(['Eggs 5.00', 'Discount -1.00', 'Total discount 1.00', 'Total 4.00']);
-    expect(r.draft.discount_minor).toBe(100);
+    expect(r.draft.items[0]?.coupon_minor).toBe(100);
+    expect(r.draft.discount_minor).toBe(0);
     const alone = parse(['Eggs 5.00', 'Total discount 1.00', 'Total 4.00']);
     expect(alone.draft.discount_minor).toBe(100);
   });
@@ -478,7 +483,7 @@ describe('R9 sum check and tax', () => {
 
   it('warns when the tax cannot be placed', () => {
     const r = parse(['Pasta 10.00', 'Tax 0.80', 'Total 12.00']);
-    expect(codes(r)).toEqual(['total_mismatch', 'tax_included_unknown']);
+    expect(codes(r)).toEqual(['tax_included_unknown', 'total_mismatch']);
     // A tax row that says it is included places the tax when the sums do not.
     const hinted = parse(['Pasta 10.00', 'VAT incl 0.80', 'Total 12.00']);
     expect(hinted.draft.tax_included).toBe(true);
@@ -540,7 +545,8 @@ describe('confidence', () => {
       { code: 'low_confidence', index: 2, line: 2 },
     ]);
     expect(r.confidence).toEqual({
-      mean: 77,
+      // The mean of the item lines: 95, 80 and 41.6.
+      mean: 72,
       low_lines: [2],
       check_items: [1, 2],
       check_lines: [1, 2],
@@ -633,15 +639,16 @@ describe('worked example of 04 Algorithms section 3.10', () => {
       items: [
         { name: 'Latte', quantity: 2, unit_minor: null, line_minor: 700 },
         { name: 'Blueberry muffin', quantity: 1, unit_minor: null, line_minor: 325 },
-        { name: 'Orange juice', quantity: 2, unit_minor: 250, line_minor: 500 },
+        // The member discount under it is its coupon.
+        { name: 'Orange juice', quantity: 2, unit_minor: 250, line_minor: 500, coupon_minor: 100 },
       ],
       tax_minor: 114,
       tax_included: false,
       tip_minor: 0,
-      discount_minor: 100,
+      discount_minor: 0,
       total_minor: 1539,
     });
     expect(r.warnings).toEqual([]);
-    expect(r.item_lines).toEqual([[2], [3], [4, 5]]);
+    expect(r.item_lines).toEqual([[2], [3], [4, 5, 6]]);
   });
 });

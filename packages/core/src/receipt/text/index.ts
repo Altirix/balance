@@ -15,6 +15,7 @@ export {
 } from './prepare';
 export { fuseReadings } from './fuse';
 export { layoutScanDraft, type LayoutScanDraft } from './scan-draft';
+export { EMPTY_TOTALS } from './layout-types';
 export type {
   MergedReceipt,
   LayoutCheck,
@@ -25,7 +26,6 @@ export type {
 } from './layout-types';
 export {
   fromStoredBox,
-  positionFromOcrLines,
   rebaseBox,
   receiptCrop,
   stackStrips,
