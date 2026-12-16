@@ -1,6 +1,6 @@
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import type { ScanCall, ScanControl, TickResult } from '../harness/control-server.ts';
-import { ENV_API_URL, ENV_BASE_URL, ENV_CONTROL_URL } from '../harness/paths.ts';
+import { ENV_API_URL, ENV_BASE_URL, ENV_CONTROL_URL, required } from '../harness/paths.ts';
 
 /** Phone viewport of every device. */
 export const PHONE = { width: 390, height: 844 } as const;
@@ -63,12 +63,6 @@ interface Fixtures {
   setDemo: (on: boolean) => Promise<void>;
   /** Replaces the demo group now, as `balance-admin demo reset` does. Returns the new group ID. */
   resetDemo: () => Promise<{ groupId: string; replaced: string | null }>;
-}
-
-function required(name: string): string {
-  const value = process.env[name];
-  if (value === undefined || value === '') throw new Error(`${name} is not set by global setup`);
-  return value;
 }
 
 // Runs in every page before any script: report CSP violations as console errors.

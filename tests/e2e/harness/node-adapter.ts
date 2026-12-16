@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { listenLocal } from '@balance/tools-ci/static-server';
 
 /** Anything with a Fetch API handler, such as a Hono app. */
 export interface FetchApp {
@@ -57,9 +57,5 @@ export async function listenFetchApp(app: FetchApp): Promise<{ server: Server; p
       }
     })();
   });
-  await new Promise<void>((ok, fail) => {
-    server.once('error', fail);
-    server.listen(0, '127.0.0.1', ok);
-  });
-  return { server, port: (server.address() as AddressInfo).port };
+  return { server, port: await listenLocal(server) };
 }

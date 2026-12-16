@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { runIfMain, toolConfig } from './config';
 
 interface DiffCoverageConfig {
   minPercent: number;
@@ -158,10 +158,7 @@ function main(): void {
     console.error('usage: tsx src/diff-coverage.ts <lcov.info> <base commit>');
     process.exit(2);
   }
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const config = JSON.parse(
-    readFileSync(path.join(here, '..', 'diff-coverage.config.json'), 'utf8'),
-  ) as DiffCoverageConfig;
+  const config = toolConfig<DiffCoverageConfig>('diff-coverage.config.json');
   const { root, changed } = changedSince(base);
   const hits = parseLcov(readFileSync(lcovPath, 'utf8'), root);
   const { markdown, ok } = diffCoverageReport(diffCoverage(hits, changed), config);
@@ -169,9 +166,4 @@ function main(): void {
   process.exitCode = ok ? 0 : 1;
 }
 
-if (
-  process.argv[1] !== undefined &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
-  main();
-}
+runIfMain(import.meta.url, main);

@@ -8,11 +8,11 @@ test('device B joins by link, picks Ben, and the token leaves the address bar', 
   const a = await newDevice('A');
   const b = await newDevice('B');
 
-  const link = await createGroup(a, watch, {
-    group: 'Flat 12',
-    you: 'Ana',
-    others: ['Ben', 'Chloe'],
-  });
+  const link = await createGroup(
+    a,
+    { group: 'Flat 12', you: 'Ana', others: ['Ben', 'Chloe'] },
+    watch,
+  );
   // The token is in the fragment, so no server ever sees it (D01).
   expect(link.url).toMatch(/\/g#t=/);
   // Device A already has its member, so its address bar holds no token either.

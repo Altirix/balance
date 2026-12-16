@@ -18,3 +18,10 @@ export const LIMITS_FILE = resolve(here, 'limits.e2e.json');
 export const ENV_BASE_URL = 'E2E_BASE_URL';
 export const ENV_API_URL = 'E2E_API_URL';
 export const ENV_CONTROL_URL = 'E2E_CONTROL_URL';
+
+/** A value the global setup put in the environment. */
+export function required(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value === '') throw new Error(`${name} is not set by global setup`);
+  return value;
+}

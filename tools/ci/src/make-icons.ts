@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { chromiumLaunchOptions } from './chromium.js';
+import { runIfMain } from './config';
 
 const PUBLIC = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -49,4 +50,4 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await main();
+runIfMain(import.meta.url, main);

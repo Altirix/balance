@@ -1,7 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 import { chromium, type LaunchOptions } from 'playwright';
-import { PACKAGE_ROOT } from './config.js';
+import { toolConfig } from './config.js';
 
 /**
  * Launch options that find a Chromium to run. Playwright expects the build that matches its own
@@ -15,12 +14,10 @@ interface ChromiumConfig {
   fallbackExecutables: string[];
 }
 
-const CONFIG_PATH = resolve(PACKAGE_ROOT, 'chromium.config.json');
-
 export function chromiumExecutable(
   env: NodeJS.ProcessEnv = process.env,
   exists: (path: string) => boolean = existsSync,
-  config: ChromiumConfig = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) as ChromiumConfig,
+  config = toolConfig<ChromiumConfig>('chromium.config.json'),
 ): string | undefined {
   const pinned = env.BALANCE_CHROMIUM;
   if (pinned !== undefined && pinned !== '') {

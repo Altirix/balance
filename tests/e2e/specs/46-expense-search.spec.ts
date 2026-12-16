@@ -13,7 +13,7 @@ async function search(page: Page, text: string): Promise<void> {
  */
 test('searches the expense list by words, amounts and dates', async ({ newDevice, watch }) => {
   const a = await newDevice('A');
-  await createGroup(a, watch, { group: 'Flat 12', you: 'Ana', others: ['Ben', 'Chloe'] });
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben', 'Chloe'] }, watch);
   await addExpense(a.page, { title: 'Pizza night', amount: '36.00' });
   await addExpense(a.page, { title: 'Taxi home', amount: '12,50', paidBy: 'Ben' });
   await addExpense(a.page, { title: 'Groceries', amount: '42.10' });

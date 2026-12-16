@@ -4,8 +4,8 @@
  * Usage: tsx src/coverage-summary.ts <repo>/coverage/coverage-summary.json
  * Package names are relative to the folder above `coverage`.
  */
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { readJson, runIfMain } from './config';
 
 interface Counts {
   total: number;
@@ -55,8 +55,8 @@ export function coverageMarkdown(summary: Record<string, FileSummary>, root: str
   ].join('\n');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+runIfMain(import.meta.url, () => {
   const file = path.resolve(process.argv[2] ?? 'coverage/coverage-summary.json');
-  const summary = JSON.parse(readFileSync(file, 'utf8')) as Record<string, FileSummary>;
+  const summary = readJson<Record<string, FileSummary>>(file);
   process.stdout.write(coverageMarkdown(summary, path.dirname(path.dirname(file))));
-}
+});

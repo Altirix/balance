@@ -1,59 +1,24 @@
-import { readFile } from 'node:fs/promises';
+/** What the tools/ci scripts share: where things are, JSON files, and how a script starts. */
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Settings for the request audit, read from request-audit.config.json. */
-export interface AuditConfig {
-  /** Extra origins (for example "https://example.com") that pages may contact. */
-  allowedOrigins: string[];
-  /** Page paths opened by the runtime audit when none are given. */
-  defaultPaths: string[];
-  /** Extra wait in milliseconds after network idle. */
-  settleMs: number;
-}
+export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-const here = dirname(fileURLToPath(import.meta.url));
-
-/** Absolute path of the tools/ci package. */
-export const PACKAGE_ROOT = resolve(here, '..');
-
-/** Absolute path of the repository root. */
 export const REPO_ROOT = resolve(PACKAGE_ROOT, '..', '..');
 
-const CONFIG_PATH = resolve(PACKAGE_ROOT, 'request-audit.config.json');
-
-function stringList(value: unknown, name: string): string[] {
-  if (!Array.isArray(value) || !value.every((v) => typeof v === 'string')) {
-    throw new Error(`config: "${name}" must be an array of strings`);
-  }
-  return value as string[];
+export function readJson<T>(path: string): T {
+  return JSON.parse(readFileSync(path, 'utf8')) as T;
 }
 
-/** Validate an unknown value and return it as an AuditConfig. Throws on bad shape. */
-function parseConfig(raw: unknown): AuditConfig {
-  if (typeof raw !== 'object' || raw === null) {
-    throw new Error('config: expected a JSON object');
-  }
-  const r = raw as Record<string, unknown>;
-  const allowedOrigins = stringList(r.allowedOrigins, 'allowedOrigins').map((o) => {
-    try {
-      return new URL(o).origin;
-    } catch {
-      throw new Error(`config: invalid origin "${o}"`);
-    }
-  });
-  const settleMs = r.settleMs;
-  if (typeof settleMs !== 'number' || !Number.isFinite(settleMs) || settleMs < 0) {
-    throw new Error('config: "settleMs" must be a non-negative number');
-  }
-  return {
-    allowedOrigins,
-    defaultPaths: stringList(r.defaultPaths, 'defaultPaths'),
-    settleMs,
-  };
+/** A config file of tools/ci, such as `badges.config.json`. */
+export function toolConfig<T>(name: string): T {
+  return readJson<T>(resolve(PACKAGE_ROOT, name));
 }
 
-/** Read and validate request-audit.config.json. */
-export async function loadConfig(): Promise<AuditConfig> {
-  return parseConfig(JSON.parse(await readFile(CONFIG_PATH, 'utf8')));
+/** Runs `main` when the file at `url` is the script that was started, not when a test imports it. */
+export function runIfMain(url: string, main: () => void | Promise<void>): void {
+  if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(url)) {
+    void main();
+  }
 }
