@@ -9,11 +9,13 @@ import {
   type CompareSide,
   type CompareTotalsField,
   type MergeChoices,
+  type ItemPosition,
   type RowChoice,
 } from '@balance/core';
 import type { ScanDraft, ScanDraftItem, ScanWarning } from '@balance/schema';
 import { amountToInputText } from '../expenses/format';
 import type { DeviceReviewInfo } from './ocr/run';
+import type { ScanPlaces } from './places';
 import {
   reviewFromScan,
   type ReviewDefaults,
@@ -39,6 +41,8 @@ export interface Reading {
   info?: DeviceReviewInfo;
   merge?: ReviewMerge | null;
   serverPhotos?: number;
+  /** Where the device reading found each item (13.5). Absent for a server reading. */
+  places?: ScanPlaces;
   /** Which photos this reading is of, so a reading of other photos is never compared. */
   key: string;
 }
@@ -134,6 +138,51 @@ export function chooseAll(result: CompareResult, side: CompareSide): MergeChoice
   return { rows, totals: side, fallback: side };
 }
 
+/**
+ * Where the device reading saw the line of a row: lines read only by the server have no position
+ * of their own, so a row takes the position of its device item through the alignment. Null when
+ * the row has no device item or it has no position.
+ */
+export function rowPosition(session: CompareSession, row: CompareRow): ItemPosition | null {
+  if (row.aIndex === null || row.aIndex === undefined) return null;
+  return session.device.places?.items[row.aIndex] ?? null;
+}
+
+/**
+ * Gives the lines of the review their compare rows as soon as the second reading is in memory
+ * (not only when the member uses a result), so the marks show on the review after the compare
+ * view is closed either way. A line of the scan finds its row by its scan index on the side that
+ * made the review; the discount line of the scan belongs to the totals. A line read only by the
+ * server takes the position of its device item. Lines added by hand stay as they are.
+ */
+export function attachRows(state: ReviewState, session: CompareSession): ReviewState {
+  const side: CompareSide = state.source === 'server' ? 'b' : 'a';
+  const lines = state.lines.map((line): ReviewLine => {
+    if (line.rowId !== undefined || line.scanIndex === undefined) return line;
+    if (line.kind === 'discount')
+      return line.scanIndex === -1 ? { ...line, rowId: TOTALS_ID } : line;
+    const row = session.result.rows.find(
+      (r) => (side === 'a' ? r.aIndex : r.bIndex) === line.scanIndex,
+    );
+    if (row === undefined) return line;
+    const position = line.position ?? rowPosition(session, row);
+    return { ...line, rowId: row.id, ...(position === null ? {} : { position }) };
+  });
+  return { ...state, lines };
+}
+
+/**
+ * True when the line of a row was changed by hand: it differs from the reading the row shows now.
+ * Taking a reader's side would then overwrite the change, so the review asks first.
+ */
+export function lineEdited(session: CompareSession, state: ReviewState, rowId: string): boolean {
+  const line = state.lines.find((l) => l.rowId === rowId);
+  const row = session.result.rows.find((r) => r.id === rowId);
+  if (line === undefined || row === undefined) return false;
+  const item = chosenItem(row, choiceOf(session.choices, rowId));
+  return item !== null && !sameFields(fieldsOf(item, state.currency), line);
+}
+
 /** The text fields of a review line for a scan item. */
 function fieldsOf(item: ScanDraftItem, currency: string) {
   return {
@@ -193,7 +242,9 @@ export function reviewFromSession(
     if (line.kind === 'discount') return { ...line, rowId: TOTALS_ID };
     const origin = origins[n];
     n += 1;
-    return origin === undefined ? line : { ...line, rowId: origin.row.id };
+    if (origin === undefined) return line;
+    const position = rowPosition(session, origin.row);
+    return { ...line, rowId: origin.row.id, ...(position === null ? {} : { position }) };
   });
   return {
     ...base,
@@ -224,8 +275,19 @@ export function applyRow(state: ReviewState, session: CompareSession, rowId: str
     return at < 0 ? state : { ...state, lines: state.lines.filter((_, i) => i !== at) };
   }
   const fields = fieldsOf(item, state.currency);
+  const position = rowPosition(session, row);
   if (at >= 0) {
-    const lines = state.lines.map((l, i) => (i === at ? { ...l, ...fields, warnings: [] } : l));
+    // The line keeps its position; a line with none takes the row's.
+    const lines = state.lines.map((l, i) =>
+      i === at
+        ? {
+            ...l,
+            ...fields,
+            warnings: [],
+            ...(l.position === undefined && position !== null ? { position } : {}),
+          }
+        : l,
+    );
     return { ...state, lines };
   }
   // A line that came back goes after the nearest line above it that is on the screen.
@@ -241,6 +303,7 @@ export function applyRow(state: ReviewState, session: CompareSession, rowId: str
     ...fields,
     warnings: [],
     rowId,
+    ...(position === null ? {} : { position }),
   };
   const lines = [...state.lines];
   lines.splice(insertAt, 0, line);

@@ -1,5 +1,6 @@
 import type { ScanDraft, ScanWarningCode } from '@balance/schema';
 import type { ReceiptLayoutPage } from './layout-types';
+import type { ItemPosition } from './position';
 
 /*
  * Types of the receipt text parser (D33, 04 Algorithms section 3.10). The parser reads the text
@@ -27,6 +28,12 @@ export interface OcrLine {
 /** The OCR result of one photo. */
 export interface OcrPage {
   readonly lines: readonly OcrLine[];
+  /**
+   * Size in pixels of the picture the engine read. With both, the layout reader gives each line
+   * a position normalised to the picture (`LayoutLine.place`). Absent: no positions.
+   */
+  readonly width?: number;
+  readonly height?: number;
 }
 
 /** Languages of the keyword tables. Add a value and a table file to add a language. */
@@ -89,6 +96,11 @@ export interface ReceiptTextResult {
   readonly confidence: ReceiptTextConfidence;
   /** For each draft item, the input line indexes it came from. */
   readonly item_lines: readonly (readonly number[])[];
+  /**
+   * For each draft item, where it was read on the picture (page 0), from the boxes of its lines.
+   * Null for an item with no box, and for every item when the page has no size.
+   */
+  readonly item_positions: readonly (ItemPosition | null)[];
   /**
    * The same text read by the coded item layout reader: lines with their item number, tax code,
    * and coupon link, and the totals block with the tax table. For several photos of one receipt,

@@ -7,7 +7,7 @@ import {
   MIN_YEAR,
   type ScanWarning,
 } from '@balance/schema';
-import type { CompareSide, RowChoice } from '@balance/core';
+import type { CompareSide, ItemPosition, RowChoice, StripPlacement } from '@balance/core';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { baseTotalOf } from '../../features/currency/rate-text';
@@ -40,7 +40,20 @@ import {
   type ReviewState,
   type WarningPlace,
 } from '../../features/scan/review';
-import { saveReceipt, ScanSaveError } from '../../features/scan/save';
+import {
+  keepSummary,
+  saveReceipt,
+  ScanSaveError,
+  type SavePictures,
+} from '../../features/scan/save';
+import { MAX_PHOTOS_PER_OWNER } from '../../features/attachments/constants';
+import type { PeekPicture } from '../../features/receipt-pictures/peek';
+import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
+import {
+  ReceiptViewer,
+  type ViewerLine,
+  type ViewerPhoto,
+} from '../receipt-pictures/ReceiptViewer';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import {
@@ -97,11 +110,33 @@ interface ReviewViewProps {
   /** Where the two readers disagree, while a second reading is in memory. */
   marks?: ReviewMarks | null;
   compare?: ReviewCompareActions | undefined;
+  /** The pictures of the receipt in memory: the peek, the viewer, and the keep choices. */
+  pictures?: ReviewPictures | null;
+}
+
+/** The pictures of the receipt in memory while the review is open (02 Architecture 13.5). */
+export interface ReviewPictures {
+  /** By photo index of the list: the processed picture the reader read, for the peek. */
+  strips: readonly (PeekPicture | null)[];
+  /** What the viewer shows, or null when there is nothing to show. */
+  viewer: {
+    photos: readonly ViewerPhoto[];
+    placements: readonly StripPlacement[] | null;
+    kind: 'device' | 'server';
+  } | null;
+  /** The processed strips and their places, for "Keep the receipt picture". Null: none. */
+  save: SavePictures | null;
+  /** The original photos in memory, in list order. */
+  originals: readonly Blob[];
+  /** Where the device reading saw the line of a compare row (for a mark with no line). */
+  rowPosition?: (rowId: string) => ItemPosition | null;
 }
 
 /** What the member can do with a mark. The screen above keeps the compare state. */
 export interface ReviewCompareActions {
   onPick: (rowId: string, choice: RowChoice) => void;
+  /** True when the line of the row was changed by hand: taking a side asks first. */
+  isEdited?: (rowId: string) => boolean;
   onSettle: (id: string) => void;
   onTotals: (side: CompareSide) => void;
   onCompareAll: () => void;
@@ -166,6 +201,7 @@ export function ReviewView({
   compareEntry = null,
   marks = null,
   compare,
+  pictures = null,
 }: ReviewViewProps) {
   const r = t.scan.review;
   const navigate = useNavigate();
@@ -185,6 +221,10 @@ export function ReviewView({
   const [cursor, setCursor] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [askSave, setAskSave] = useState(false);
+  // A side the member chose for a line they changed by hand, waiting for a yes.
+  const [confirmPick, setConfirmPick] = useState<{ id: string; choice: RowChoice } | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [lineFocus, setLineFocus] = useState<string | null>(null);
 
   const baseCurrency = ctx.currency;
   const { currency } = state;
@@ -222,6 +262,43 @@ export function ReviewView({
     setFocusId(null);
   }, [focusId, state.lines]);
 
+  // A tap on a line in the viewer: the viewer closes and the line's name field takes focus.
+  useEffect(() => {
+    if (lineFocus === null || viewerOpen) return;
+    const el = document.getElementById(`scan-line-${lineFocus}-name`);
+    el?.focus();
+    el?.scrollIntoView?.({ block: 'center' });
+    setLineFocus(null);
+  }, [lineFocus, viewerOpen]);
+
+  const peekOf = (position: ItemPosition | null | undefined): PeekTarget | null => {
+    if (position === null || position === undefined) return null;
+    const picture = pictures?.strips[position.page] ?? null;
+    if (picture === null) return null;
+    return {
+      picture,
+      index: position.page,
+      box: position.box,
+      ...(position.coupon === undefined ? {} : { coupon: position.coupon }),
+    };
+  };
+  const viewerLines: ViewerLine[] = state.lines.flatMap((l) =>
+    l.position === undefined
+      ? []
+      : [
+          {
+            key: l.key,
+            name: l.name.trim(),
+            page: l.position.page,
+            box: l.position.box,
+            ...(l.position.coupon === undefined ? {} : { coupon: l.position.coupon }),
+          },
+        ],
+  );
+  const originals = pictures?.originals ?? (photo === null ? [] : [photo]);
+  const hasStrips = (pictures?.save?.strips ?? []).some((x) => x !== null);
+  const keep = keepSummary(state, pictures?.save ?? null, originals.length);
+
   const toggleMark = (id: string) => setOpenMarks((o) => ({ ...o, [id]: !o[id] }));
   const visit = (id: string, open = true) => {
     setCursor(id);
@@ -236,16 +313,28 @@ export function ReviewView({
       order.slice(from + 1).find((id) => marks.unresolved.includes(id)) ?? marks.unresolved[0];
     if (next !== undefined) visit(next);
   };
-  const pick = (id: string, choice: RowChoice) => {
+  const pick = (id: string, choice: RowChoice, confirmed = false) => {
+    const current = marks?.marks.get(id)?.choice;
+    if (!confirmed && choice !== current && compare?.isEdited?.(id) === true) {
+      setConfirmPick({ id, choice });
+      return;
+    }
+    setConfirmPick(null);
     compare?.onPick(id, choice);
     visit(id, true);
   };
   const markOf = (line: ReviewLine): MarkInfo | undefined =>
     line.rowId === undefined ? undefined : marks?.marks.get(line.rowId);
-  const renderMark = (info: MarkInfo) => (
+  const renderMark = (info: MarkInfo, position?: ItemPosition | null) => (
     <LineMark
       info={info}
       currency={currency}
+      peek={peekOf(position ?? pictures?.rowPosition?.(info.row.id) ?? null)}
+      confirm={confirmPick?.id === info.row.id ? confirmPick.choice : null}
+      onConfirm={() => {
+        if (confirmPick !== null) pick(confirmPick.id, confirmPick.choice, true);
+      }}
+      onCancelConfirm={() => setConfirmPick(null)}
       open={openMarks[info.row.id] === true}
       onToggle={() => {
         toggleMark(info.row.id);
@@ -335,6 +424,8 @@ export function ReviewView({
         groupMemberIds,
         rate: rateReady,
         photo,
+        originals,
+        pictures: pictures?.save ?? null,
       });
       void navigate(receiptAssignPath(expenseId), { replace: true });
     } catch (error) {
@@ -391,6 +482,31 @@ export function ReviewView({
         ) : null}
         {state.merge === null ? <ReaderNotes notes={state.readerNotes} /> : null}
         {photos}
+        {pictures?.viewer != null ? (
+          <button
+            type="button"
+            className="button button--secondary receipt-viewer-open"
+            data-testid="scan-viewer-open"
+            onClick={() => setViewerOpen(true)}
+          >
+            {pictures.viewer.kind === 'server'
+              ? t.pictures.viewer.openSent
+              : t.pictures.viewer.open}
+          </button>
+        ) : null}
+        {viewerOpen && pictures?.viewer != null ? (
+          <ReceiptViewer
+            photos={pictures.viewer.photos}
+            placements={pictures.viewer.placements}
+            lines={viewerLines}
+            kind={pictures.viewer.kind}
+            onLine={(key) => {
+              setViewerOpen(false);
+              setLineFocus(key);
+            }}
+            onClose={() => setViewerOpen(false)}
+          />
+        ) : null}
         {compareEntry}
         {(state.merge !== null || state.serverPhotos > 1) && photos === null ? (
           <p className="field__hint" data-testid="scan-photos-gone">
@@ -500,14 +616,16 @@ export function ReviewView({
               const detailsOpen = hasProblem ? true : (detailChoice[line.key] ?? hasDetail);
               const detailsId = `${base}-more`;
               const mark = markOf(line);
+              const peek = peekOf(line.position);
               return (
                 <Fragment key={line.key}>
                   <li
-                    className="scan-line"
+                    className={peek === null ? 'scan-line' : 'scan-line line-peek-row'}
                     data-kind={line.kind}
                     data-mark={mark === undefined ? undefined : mark.resolved ? 'resolved' : 'open'}
                   >
                     <div className="scan-line__main">
+                      {peek === null ? null : <LinePeek target={peek} />}
                       {isItem ? (
                         <span className="sr-only">{lineLabel(line, i + 1)}</span>
                       ) : (
@@ -591,7 +709,7 @@ export function ReviewView({
                         {'×'}
                       </button>
                     </div>
-                    {mark === undefined ? null : renderMark(mark)}
+                    {mark === undefined ? null : renderMark(mark, line.position ?? null)}
                     {issue?.name ? (
                       <p id={`${base}-name-error`} className="field__error">
                         {r.nameInvalid}
@@ -1104,13 +1222,54 @@ export function ReviewView({
             value={state.categoryId}
             onChange={(categoryId) => set({ categoryId })}
           />
-          {photo !== null ? (
+          {hasStrips ? (
+            <div className="stack" data-testid="scan-keep">
+              <Switch
+                label={t.pictures.keep.picture}
+                hint={t.pictures.keep.pictureHint}
+                checked={state.keepPicture}
+                onChange={(keepPicture) => set({ keepPicture })}
+              />
+              {state.keepPicture ? (
+                <Switch
+                  label={t.pictures.keep.whole}
+                  hint={
+                    keep.cropped || state.keepWhole
+                      ? t.pictures.keep.wholeHint
+                      : t.pictures.keep.wholeNoTotals
+                  }
+                  checked={state.keepWhole}
+                  onChange={(keepWhole) => set({ keepWhole })}
+                />
+              ) : null}
+              {originals.length > 0 ? (
+                <Switch
+                  label={t.pictures.keep.originals}
+                  hint={t.pictures.keep.originalsHint}
+                  checked={state.keepOriginals}
+                  onChange={(keepOriginals) => set({ keepOriginals })}
+                />
+              ) : null}
+            </div>
+          ) : originals.length === 1 ? (
             <Switch
               label={r.keepPhoto}
               hint={r.keepPhotoHint}
-              checked={state.keepPhoto}
-              onChange={(keepPhoto) => set({ keepPhoto })}
+              checked={state.keepOriginals}
+              onChange={(keepOriginals) => set({ keepOriginals })}
             />
+          ) : null}
+          {keep.strips + keep.originals > 0 ? (
+            <p className="field__hint" data-testid="scan-keep-visible">
+              {t.pictures.keep.visible}
+            </p>
+          ) : null}
+          {!keep.fits ? (
+            <div data-testid="scan-keep-too-many">
+              <Notice role="alert">
+                {t.pictures.keep.tooMany(keep.strips + keep.originals, MAX_PHOTOS_PER_OWNER)}
+              </Notice>
+            </div>
           ) : null}
         </section>
 

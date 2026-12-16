@@ -154,6 +154,25 @@ export async function prepareScanImages(
 }
 
 /**
+ * The photos exactly as a server scan sends them: one photo as `prepareScanImage` makes it, several
+ * as `prepareScanImages` does. Both use the attachment pipeline, which turns the photo upright,
+ * makes it smaller, and strips every metadata block (place, time, camera) before anything leaves
+ * the device. The viewer shows these same pictures (02 Architecture 13.5).
+ */
+export async function sentImages(
+  files: readonly Blob[],
+  limits: ScanLimits,
+  prepare?: ScanRunDeps['prepare'],
+): Promise<{ uploads: { blob: Blob; mime: ScanImageMime }[]; shrunk: boolean }> {
+  const [first] = files;
+  if (first !== undefined && files.length === 1) {
+    // One photo works as it always did: the raw image, with no notice.
+    return { uploads: [await prepareScanImage(first, limits, prepare)], shrunk: false };
+  }
+  return prepareScanImages(files, limits, prepare);
+}
+
+/**
  * One scan from picked files to a draft (05 User flows g):
  * resize, `POST` the photos (one raw image, or one multipart form), then read the job every `SCAN_POLL_INTERVAL_MS` until it is done or
  * failed. The caller aborts the signal to cancel: the run then ends as `cancelled`. A finished
@@ -178,15 +197,9 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
   try {
     input.onStage('preparing');
     let uploads: { blob: Blob; mime: ScanImageMime }[];
-    let shrunk = false;
+    let shrunk: boolean;
     try {
-      const [first] = input.files;
-      if (first !== undefined && !many) {
-        // One photo works as it always did: the raw image, with no notice.
-        uploads = [await prepareScanImage(first, limits, deps.prepare)];
-      } else {
-        ({ uploads, shrunk } = await prepareScanImages(input.files, limits, deps.prepare));
-      }
+      ({ uploads, shrunk } = await sentImages(input.files, limits, deps.prepare));
     } catch (error) {
       if (signal.aborted) return { kind: 'cancelled' };
       return failed(

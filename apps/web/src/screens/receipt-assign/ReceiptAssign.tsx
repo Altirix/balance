@@ -19,6 +19,8 @@ import {
 } from '../../features/receipt-assign/model';
 import { Avatar, Notice } from '../expenses/fields';
 import { LineRow } from './LineRow';
+import { storedPeekTarget } from '../receipt-pictures/StoredPictures';
+import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 import { Totals } from './Totals';
 
 /** Event types that change the lines or the receipt as a whole (not a tap, not a rate check). */
@@ -107,6 +109,9 @@ function AssignScreen(props: {
           ),
     [inputs, members],
   );
+
+  // The kept receipt pictures, for the peek of each line (02 Architecture 13.5).
+  const stored = useStoredPictures(ctx.groupId, ctx.state, inputs);
 
   // A tap on the chosen member that leaves them out of the list falls back to the first member.
   const chosen = members.find((m) => m.id === chosenId) ?? members[0];
@@ -234,6 +239,7 @@ function AssignScreen(props: {
           <LineRow
             key={line.id}
             line={line}
+            peek={storedPeekTarget(stored.pictures, line.position)}
             currency={currency}
             chosen={chosen}
             members={members}

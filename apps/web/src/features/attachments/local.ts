@@ -38,12 +38,14 @@ export async function addPhoto(
     db?: BalanceDb;
     prepare?: (f: Blob) => Promise<PreparedImage>;
     now?: () => number;
+    /** The ID of the new photo, when the caller names it first (a receipt picture). */
+    id?: string;
   },
 ): Promise<PhotoRow> {
   const db = options.db ?? getDb();
   const prepare = options.prepare ?? prepareImage;
   const prepared = await prepare(file);
-  const id = newId();
+  const id = options.id ?? newId();
   const now = (options.now ?? Date.now)();
   const data: PhotoMeta = {
     owner_type: owner.ownerType,

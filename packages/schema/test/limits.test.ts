@@ -314,3 +314,10 @@ describe('stored event byte count (shared by the API and the import wizard)', ()
     expect(l.EVENT_ROW_OVERHEAD_BYTES).toBe(400);
   });
 });
+
+describe('receipt pictures (02 Architecture 13.5)', () => {
+  it('records at most as many pictures as an expense holds attachments', async () => {
+    const { MAX_RECEIPT_PICTURES, MAX_ATTACHMENTS_PER_OWNER } = await import('../src/index');
+    expect(MAX_RECEIPT_PICTURES).toBe(MAX_ATTACHMENTS_PER_OWNER);
+  });
+});

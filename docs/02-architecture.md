@@ -933,6 +933,8 @@ stateDiagram-v2
   Purged --> [*]
 ```
 
+**Receipt pictures.** A scanned receipt can keep its processed strips as photos of the expense (13.5). They use this same pipeline. The resize to 1600 px, the metadata strip, the queue, the checks, and the limits all apply. The item split records which attachments are receipt strips, in order, in `receipt_pictures`. It holds attachment IDs, not files. A strip that is not uploaded yet, was refused, or was removed simply shows no peek. Nothing else changes for the attachment.
+
 Attachment limits are in section 12.4.
 
 ## 10. Group delete and retention (D27, O3)
@@ -1277,7 +1279,7 @@ The models come from the npm package `paddle-ocr-onnx-models` 0.2.0 (`ch_PP-OCRv
 
 #### The prepared picture
 
-A viewer can show the picture a reader read. `readPhoto`, `runStitch` and `runOnDevice` take an optional `onPrepared` callback. It gets the PNG the engine read, its size, the steps (`preparationSteps`) and the engine. It also gets the paper outline on the photo (`paperOutline`). Nothing is made when no callback is given, and nothing is stored. `prepareReceiptView` in core makes the same picture without reading it. It suits a photo before a scan, or one for the server reader. The server reader gets the upright, downscaled photo from `prepareImage`, not the prepared picture.
+A viewer can show the picture a reader read. `readPhoto`, `runStitch` and `runOnDevice` take an optional `onPrepared` callback. It gets the PNG the engine read, its size, the steps (`preparationSteps`) and the engine. It also gets the paper outline on the photo (`paperOutline`). Nothing is made when no callback is given. The picture stays in memory unless the member keeps it with the expense (13.5). `prepareReceiptView` in core makes the same picture without reading it. It suits a photo before a scan. The server reader gets the upright, downscaled photo from `prepareImage`, not the prepared picture.
 
 #### Several photos of one receipt
 
@@ -1483,8 +1485,37 @@ flowchart TD
 | Second reading | `features/scan/compare-run.ts` calls the normal readers: `runScan` (limits, stages, cancel, failures, the photo cap of the server) and `runOnDevice` or `runStitch`. A failure or cancel goes back to the review as it was. |
 | Consent | `CompareConsent.tsx` shows `PrivacyHint`, the same component and strings as the capture view, for the provider of the server. The photos are sent only after the tap. |
 | Views | `CompareView.tsx`: a header for each reading, one row for each line that differs (a radio group), runs of equal lines folded behind "n lines agree", a choice for the totals, "Use all from ...", and a footer that runs the core merge and checks on every choice. |
-| Marks | After "Use this result", each review line carries its row id. `CompareMarks.tsx` shows "Readers differ" (icon and words) under a line, with both readings side by side and one tap to take either. A line only one reader found has "Keep" and "Remove". A line that is not in the review shows as its own mark. The totals and tax table have a mark too. The top of the review counts the open marks and jumps to the next. A choice, a hand edit, or "Looks right" settles a mark. Saving with open marks asks once. |
+| Marks | When the second reading arrives, each review line gets its row id. So the marks show after "Use this result" and after "Back" too. `CompareMarks.tsx` shows "Readers differ" (icon and words) under a line, with both readings side by side and one tap to take either. A line only one reader found has "Keep" and "Remove". A line that is not in the review shows as its own mark. The totals and tax table have a mark too. The top of the review counts the open marks and jumps to the next. A choice, a hand edit, or "Looks right" settles a mark. Taking a reader's side on a line edited by hand asks first. Saving with open marks asks once. |
 | Capture setting | "Read both ways and compare" on the capture view, off by default. It reads on the device, shows the consent step, reads on the server, and opens the compare view. |
+
+### 13.5 Receipt pictures and positions
+
+The member can see what the reader saw and check where each line came from. The processed picture can stay with the expense.
+
+```mermaid
+flowchart LR
+  P["Photos"] --> R["Reader: processed strips<br/>and a box for each line"]
+  R --> F["fuse, merge, draft"]
+  F --> V["Review: peek and viewer"]
+  V -->|"Save"| K["Kept strips (attachments)<br/>and line positions (event)"]
+  K --> M["Every member: peek and viewer"]
+```
+
+| Part | Detail |
+|---|---|
+| Positions | Each scanned line knows where it was read: the photo index and a box in that photo's processed picture, normalised 0 to 1. The box covers the whole printed item, both rows of a two row item. A coupon printed under it has a box of its own. `readReceiptLayout` keeps the place of each line, `fuseReadings` keeps it, `mergeReceiptPages` keeps the placement of each photo in receipt order and the end of the totals block, and `layoutScanDraft` and `parseReceiptText` return `item_positions` beside the items. |
+| Overlap | A line seen on two overlapping photos keeps the better placed copy: the one farther from the photo edge ([04 Algorithms](04-algorithms.md) section 3.12). |
+| Server lines | A server reading has no positions. When a device reading of the same photos exists (compare, 13.4), each server line takes the position of the device line it is aligned with. Otherwise it has none. A line added by hand has none. Editing a line's text or price keeps its position. |
+| Review state | `ReviewLine.position` lives in memory with the processed pictures. The draft store in the session storage drops it, like the photos. |
+| Viewer | `ReceiptViewer.tsx`, "What the reader sees". It opens from the photos panel and the camera review before reading, and from the review. For each photo: the original with the paper outline, the processed picture, and all processed strips joined in receipt order by the merge placements, with no blending. Read lines are outlined; a tap on one closes the viewer and focuses that line's name. Buttons, pinch, wheel, and keys zoom and pan; arrows and Page keys move between photos. For the server path it shows what will be sent: `sentImages`, the same upright downscaled pictures, made with the attachment pipeline that strips all metadata. |
+| Peek | `LinePeek.tsx`: a 44 px handle at the start of each placed line, "Show where this line was read". Hold on touch or hover with a mouse shows a magnified crop of the processed picture around the line, with the box outlined, the rest dimmed, and some context above and below. The panel sits above or below the row, never under the finger. Release or leave closes it. A tap, Enter, or Space pins it; Escape or a second tap closes it and focus goes back to the handle. No animation with reduced motion. Lines without a position have no handle. The compare marks show the crop beside the two readings. On the assign screen and the saved expense, the rows are not edited, so holding the row itself peeks too. |
+| Drawing | Canvas for the crop and SVG for the viewer. Placement uses CSS classes only, so the strict CSP holds with no inline style. |
+| Keep choices | On the review: "Keep the receipt picture" is on by default, "Keep the whole receipt" is off, "Keep the original photos too" is off. The screen says that kept pictures are visible to everyone in the group. |
+| Default crop | Only the part from the first item to the end of the totals block is kept, plus a small margin. The payment slip below the totals is left out: card digits, merchant and membership numbers. When the reader found no totals, the whole receipt is kept and the screen says so. A strip with almost nothing of the kept part is left out. Each strip is its own picture, never one tall image. |
+| Limit | Kept strips and originals together must fit `MAX_ATTACHMENTS_PER_OWNER` (5). Past it the screen says so, and the expense is saved without pictures. A group quota the server refuses later shows as the usual upload state of the photo. |
+| Stored | `receipt_pictures` on the item split: the attachment of each kept strip, in receipt order, with its top in the joined view. `position` on each item line: the picture index and the box, rebased to the crop, as whole ten-thousandths (`RECEIPT_BOX_SCALE`). Optional fields, checked by I24 ([03 Data model](03-data-model.md)). They never change money. |
+| After save | The peek and the joined viewer read the stored strips: from the device file store, or fetched once from the server. They work after sync and offline once fetched. Editing the expense keeps the positions of the lines that stay. A removed or missing strip shows no peek; the positions stay in the event. |
+| Code | `features/scan/places.ts`, `features/scan/keep-pictures.ts`, `features/scan/keep-pictures-canvas.ts`, `features/scan/save.ts`, `features/receipt-pictures/`, `screens/receipt-pictures/`. |
 
 ## 14. Tests
 

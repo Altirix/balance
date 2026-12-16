@@ -47,6 +47,7 @@ export {
   validateOpenReceipt,
   validateSharesMatchSplit,
   validateSplitInvariants,
+  receiptPositionViolations,
   type ExpenseInvariantOptions,
   type KnownItemShareOutcome,
 } from './invariants';

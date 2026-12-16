@@ -630,6 +630,29 @@ Group T: rate 8.875, no printed amount, so `taxFromRate(2198, '8.875')` = 195.07
 | `item_count`, `savings_minor` | As printed, for the checks |
 | Warnings | The reader's own, then `scanTaxWarnings(draft)` |
 
+### 3.12 Receipt line positions and the kept crop
+
+Each scanned line keeps where it was read, for the peek and the viewer ([02 Architecture](02-architecture.md) section 13.5). A position is display data. It never takes part in money.
+
+| Step | Rule |
+|---|---|
+| Place of a line | The union of the OCR boxes of its rows, normalised to the processed picture (0 to 1). A two row item covers both rows. A coupon row has its own box. |
+| Fuse | Readings of one photo share one picture, so a fused line keeps its place. |
+| Overlap of two photos | A line read on both keeps the place farther from the edge of its photo, where the print is sharper and the line is whole. |
+| Placement of photos | The first photo starts at 0. Each next photo is shifted by the median height difference of the lines matched across the seam, in picture widths. With no matched line it goes right under the last one. |
+| End of the totals | Of the photos that read the totals, the highest end in the joined view. A card slip read below it never moves it down. |
+| Server lines | They take the place of the device line the compare aligns them with ([02 Architecture](02-architecture.md) section 13.4), or none. |
+
+The kept crop runs over the joined strips:
+
+| Step | Rule |
+|---|---|
+| Top | The top of the first item, less a margin of 0.012 picture widths (`RECEIPT_CROP_MARGIN`) |
+| Bottom | The lower of the end of the totals and the bottom of the last item, plus the same margin |
+| No totals | No crop: the whole receipt is kept |
+| Each strip | The part of the crop that falls on it. A strip with less than 1% of its height in the crop is left out. |
+| Stored positions | Each box is moved and scaled to the cut strip, then stored in whole ten-thousandths. The `top` of each strip is its new start in the joined view. |
+
 ---
 
 ## 4. Currency conversion

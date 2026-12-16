@@ -11,6 +11,7 @@ import {
 } from '../../features/scan/camera/useCameraScanner';
 import { t } from '../../i18n';
 import { CameraReview } from './CameraReview';
+import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
 
 interface CameraViewProps {
   /** Most photos (`SCAN_MAX_PHOTOS`). */
@@ -22,6 +23,8 @@ interface CameraViewProps {
   onUnavailable: (code: CameraErrorCode) => void;
   /** The camera. Default: the browser camera. Tests give a fake one. */
   source?: CameraSource;
+  /** "What the reader sees" before reading: the photos of the viewer for these stills. */
+  viewer?: { kind: 'device' | 'server'; photos: (files: File[]) => ViewerPhoto[] };
 }
 
 const objectUrl = (blob: Blob | null): string | null =>
@@ -48,6 +51,7 @@ export function CameraView({
   onCancel,
   onUnavailable,
   source = browserCamera,
+  viewer,
 }: CameraViewProps) {
   const c = t.scan.camera;
   const [pieces, setPieces] = useState<readonly CameraPiece[]>([]);
@@ -120,6 +124,7 @@ export function CameraView({
     return (
       <CameraReview
         pieces={pieces}
+        {...(viewer === undefined ? {} : { viewer })}
         max={max}
         notice={stopped ? c.review.cameraStopped : null}
         onRead={() => onDone(piecesToFiles(pieces))}
