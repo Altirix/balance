@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Field } from '../../components/Field';
+import { AddRow, Card, Rows, SelectRow } from '../../components/Card';
+import { CloseIcon } from '../../components/icons';
 import { Link, useNavigate } from '../../app/router';
 import {
   GroupCreatedPayload,
@@ -21,6 +22,9 @@ import { cleanMemberName, saveGroup, toStoredEvent } from '../../group/local';
 import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
+import { TextRow } from '../expenses/DetailsCard';
+import '../../styles/details-card.css';
+import '../../styles/create-group.css';
 import { currencyOptions, defaultCurrency, timeZoneOptions } from './currencies';
 import { ShareStep } from './ShareStep';
 
@@ -87,13 +91,15 @@ export function CreateGroup() {
   const [currency, setCurrency] = useState(() => defaultCurrency());
   const [timeZone, setTimeZone] = useState(deviceZone);
   const [yourName, setYourName] = useState('');
-  const [others, setOthers] = useState<string[]>(['']);
+  // The other members: an id for each row, as rows can be removed.
+  const [others, setOthers] = useState<{ id: number; name: string }[]>([]);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState<{ groupName: string; link: string } | null>(null);
   const draft = useRef<Draft | null>(null);
-  const otherRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const focusLast = useRef(false);
+  const nextId = useRef(1);
+  const otherRefs = useRef(new Map<number, HTMLInputElement>());
+  const focusId = useRef<number | null>(null);
 
   if (shared) {
     return (
@@ -105,21 +111,24 @@ export function CreateGroup() {
     );
   }
 
-  function setOther(index: number, value: string) {
-    setOthers((list) => list.map((v, i) => (i === index ? value : v)));
+  function setOther(id: number, name: string) {
+    setOthers((list) => list.map((o) => (o.id === id ? { id, name } : o)));
   }
 
   function addOther() {
     if (others.length >= MAX_OTHER_MEMBERS) return;
-    focusLast.current = true;
-    setOthers((list) => [...list, '']);
+    const id = nextId.current++;
+    focusId.current = id;
+    setOthers((list) => [...list, { id, name: '' }]);
   }
 
+  /** Enter on the last name adds a row; on another name it moves to the next one. */
   function onOtherKeyDown(event: KeyboardEvent<HTMLInputElement>, index: number) {
     if (event.key !== 'Enter') return;
     event.preventDefault();
-    if (index === others.length - 1 && (others[index] ?? '').trim() !== '') addOther();
-    else otherRefs.current[index + 1]?.focus();
+    const next = others[index + 1];
+    if (next !== undefined) otherRefs.current.get(next.id)?.focus();
+    else if ((others[index]?.name ?? '').trim() !== '') addOther();
   }
 
   async function onSubmit(event: FormEvent) {
@@ -127,7 +136,7 @@ export function CreateGroup() {
     const strings = t.screens.createGroup;
     const groupName = GroupCreatedPayload.shape.name.safeParse(name);
     const creatorName = cleanMemberName(yourName);
-    const otherNames = others.map((o) => o.trim()).filter((o) => o !== '');
+    const otherNames = others.map((o) => o.name.trim()).filter((o) => o !== '');
     const cleanOthers = otherNames.map(cleanMemberName);
 
     if (!groupName.success || creatorName === null || cleanOthers.some((n) => n === null)) {
@@ -194,118 +203,100 @@ export function CreateGroup() {
     <section aria-labelledby="screen-title">
       <PageHeader title={t.common.createGroup} />
       <form className="stack" onSubmit={(e) => void onSubmit(e)} noValidate>
-        <Field id="group-name" label={t.common.groupName} error={errors.name}>
-          {(aria) => (
-            <input
+        <Card id="details-title" title={s.details}>
+          <Rows>
+            <TextRow
               id="group-name"
-              className="input"
+              label={t.common.groupName}
               value={name}
-              onChange={(e) => setName(e.target.value)}
               maxLength={MAX_GROUP_NAME_LENGTH}
-              autoComplete="off"
-              autoCapitalize="words"
               placeholder={s.groupNameHint}
-              required
-              {...aria}
+              error={errors.name ?? null}
+              onChange={setName}
             />
-          )}
-        </Field>
-
-        <Field id="base-currency" label={s.baseCurrency} hint={s.baseCurrencyHint}>
-          {(aria) => (
-            <select
+            <SelectRow
               id="base-currency"
-              className="input"
+              label={s.baseCurrency}
+              sub={s.baseCurrencyHint}
               value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              {...aria}
-            >
-              <optgroup label={t.common.commonCurrencies}>
-                {currencies.common.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label={t.common.allCurrencies}>
-                {currencies.others.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          )}
-        </Field>
-
-        <Field id="time-zone" label={t.common.timeZone} hint={s.timeZoneHint}>
-          {(aria) => (
-            <select
+              options={[...currencies.common, ...currencies.others].map((c) => c.code)}
+              groups={[
+                { label: t.common.commonCurrencies, options: currencies.common.map((c) => c.code) },
+                { label: t.common.allCurrencies, options: currencies.others.map((c) => c.code) },
+              ]}
+              name={(code) => currencies.labels.get(code) ?? code}
+              onChange={setCurrency}
+            />
+            <SelectRow
               id="time-zone"
-              className="input"
+              label={t.common.timeZone}
+              sub={s.timeZoneHint}
               value={timeZone}
-              onChange={(e) => setTimeZone(e.target.value)}
-              {...aria}
-            >
-              {zones.map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-
-        <Field id="your-name" label={t.common.yourName} error={errors.yourName}>
-          {(aria) => (
-            <input
+              options={zones}
+              name={(zone) => zone}
+              onChange={setTimeZone}
+            />
+            <TextRow
               id="your-name"
-              className="input"
+              label={t.common.yourName}
               value={yourName}
-              onChange={(e) => setYourName(e.target.value)}
               maxLength={MAX_MEMBER_NAME_LENGTH}
-              autoComplete="given-name"
-              autoCapitalize="words"
-              required
-              {...aria}
+              placeholder={s.yourNameHint}
+              error={errors.yourName ?? null}
+              onChange={setYourName}
             />
-          )}
-        </Field>
+          </Rows>
+        </Card>
 
-        <fieldset className="fieldset" aria-describedby="other-members-hint">
-          <legend className="fieldset__legend">{s.otherMembers}</legend>
-          <p id="other-members-hint" className="field__hint">
-            {s.otherMembersHint}
-          </p>
-          {others.map((value, index) => (
-            <input
-              // The list only grows, so the index is a stable key.
-              key={index}
-              ref={(el) => {
-                otherRefs.current[index] = el;
-                if (el && focusLast.current && index === others.length - 1) {
-                  focusLast.current = false;
-                  el.focus();
-                }
-              }}
-              className="input"
-              aria-label={s.otherMemberLabel(index + 1)}
-              value={value}
-              onChange={(e) => setOther(index, e.target.value)}
-              onKeyDown={(e) => onOtherKeyDown(e, index)}
-              maxLength={MAX_MEMBER_NAME_LENGTH}
-              autoComplete="off"
-              autoCapitalize="words"
-              enterKeyHint="next"
-            />
-          ))}
-          {errors.otherMembers ? <p className="field__error">{errors.otherMembers}</p> : null}
-          {others.length < MAX_OTHER_MEMBERS ? (
-            <button type="button" className="button button--secondary" onClick={addOther}>
-              {s.addMember}
-            </button>
-          ) : null}
-        </fieldset>
+        <Card
+          id="members-title"
+          title={t.common.members}
+          count={s.people(1 + others.filter((o) => o.name.trim() !== '').length)}
+        >
+          <Rows>
+            {others.map((other, index) => (
+              <li key={other.id} className="split-line">
+                <input
+                  ref={(el) => {
+                    if (el === null) otherRefs.current.delete(other.id);
+                    else otherRefs.current.set(other.id, el);
+                    if (el !== null && focusId.current === other.id) {
+                      focusId.current = null;
+                      el.focus();
+                    }
+                  }}
+                  className="details-card__input create-group__member"
+                  aria-label={s.otherMemberLabel(index + 1)}
+                  placeholder={t.common.name}
+                  value={other.name}
+                  onChange={(e) => setOther(other.id, e.target.value)}
+                  onKeyDown={(e) => onOtherKeyDown(e, index)}
+                  maxLength={MAX_MEMBER_NAME_LENGTH}
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
+                />
+                <button
+                  type="button"
+                  className="split-line__remove"
+                  aria-label={s.removeMember(other.name.trim() || s.otherMemberLabel(index + 1))}
+                  onClick={() => setOthers((list) => list.filter((o) => o.id !== other.id))}
+                >
+                  <CloseIcon className="icon" />
+                </button>
+              </li>
+            ))}
+            {errors.otherMembers ? (
+              <li className="field__error details-card__error">{errors.otherMembers}</li>
+            ) : null}
+            {others.length < MAX_OTHER_MEMBERS ? (
+              <li className="split-line">
+                <AddRow label={t.common.addAMember} onClick={addOther} />
+              </li>
+            ) : null}
+          </Rows>
+        </Card>
+        <p className="field__hint">{s.otherMembersHint}</p>
 
         {errors.form ? (
           <p role="alert" className="notice notice--error">

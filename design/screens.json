@@ -1674,7 +1674,18 @@
       "boards": {
         "light": "CreateGroup",
         "dark": "CreateGroupDark"
-      }
+      },
+      "elements": [
+        { "role": "heading", "name": "Details" },
+        { "role": "textbox", "name": "Group name" },
+        { "role": "combobox", "name": "Currency" },
+        { "role": "combobox", "name": "Time zone" },
+        { "role": "textbox", "name": "Your name" },
+        { "role": "heading", "name": "Members · 1 person" },
+        { "role": "button", "name": "Add a member" },
+        { "text": "You can add members later too." },
+        { "role": "button", "name": "Create group" }
+      ]
     },
     {
       "id": "open-link",

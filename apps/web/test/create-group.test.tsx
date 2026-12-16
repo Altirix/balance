@@ -58,6 +58,7 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText(en.common.groupName), 'Flat 12');
   await user.selectOptions(screen.getByLabelText(s.baseCurrency), 'EUR');
   await user.type(screen.getByLabelText(en.common.yourName), 'Ana');
+  await user.click(screen.getByRole('button', { name: en.common.addAMember }));
   await user.type(screen.getByLabelText(s.otherMemberLabel(1)), 'Ben{Enter}');
   await user.type(screen.getByLabelText(s.otherMemberLabel(2)), 'Chloe');
 }
@@ -167,6 +168,20 @@ describe('create group', () => {
     await user.click(screen.getByRole('button', { name: en.common.createGroup }));
     await screen.findByRole('heading', { name: s.shareTitle });
     expect(screen.queryByRole('button', { name: en.common.shareLink })).not.toBeInTheDocument();
+  });
+
+  it('adds member rows, counts the named ones and removes a row with ×', async () => {
+    const user = userEvent.setup();
+    renderAt('/new');
+    const heading = await screen.findByRole('heading', { name: /^Members/ });
+    expect(heading).toHaveTextContent(s.people(1));
+    await user.click(screen.getByRole('button', { name: en.common.addAMember }));
+    expect(screen.getByLabelText(s.otherMemberLabel(1))).toHaveFocus();
+    await user.keyboard('Ben{Enter}Chloe');
+    expect(heading).toHaveTextContent(s.people(3));
+    await user.click(screen.getByRole('button', { name: s.removeMember('Ben') }));
+    expect(screen.getByLabelText(s.otherMemberLabel(1))).toHaveValue('Chloe');
+    expect(heading).toHaveTextContent(s.people(2));
   });
 
   it('lists common currencies first and defaults the time zone to the device zone', async () => {

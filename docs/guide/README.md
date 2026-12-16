@@ -62,9 +62,9 @@ The start page says "Split bills with friends". If the server lets anyone make g
 
 1. Tap **"Create group"**.
 2. Enter the **Group name**, for example "Flat 12".
-3. Choose the **Base currency**. Balances show in this currency. You cannot change it later.
+3. Choose the **Currency**. Balances show in this currency. You cannot change it later.
 4. Check the **Time zone**. The default is the zone of your phone.
-5. Enter **Your name**. Add **Other members** now, or later.
+5. Enter **Your name**. Tap **"Add a member"** to add the others now, or add them later.
 6. Tap **"Create group"**.
 7. Tap the link to copy it, or tap **"Share link"**. Send the link to the others. Then tap **"Continue to group"**.
 

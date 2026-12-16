@@ -69,8 +69,16 @@ function option(choice: { code: string; name: string }): CurrencyOption {
 }
 
 /** Common currencies first, then all others in code order. The same list as the expense form. */
-export function currencyOptions(): { common: CurrencyOption[]; others: CurrencyOption[] } {
-  return { common: COMMON_CHOICES.map(option), others: OTHER_CHOICES.map(option) };
+export function currencyOptions(): {
+  common: CurrencyOption[];
+  others: CurrencyOption[];
+  /** "EUR Euro" by code. */
+  labels: Map<string, string>;
+} {
+  const common = COMMON_CHOICES.map(option);
+  const others = OTHER_CHOICES.map(option);
+  const labels = new Map([...common, ...others].map((c) => [c.code, c.label]));
+  return { common, others, labels };
 }
 
 /** IANA time zones the browser knows, with the device zone always present. */
