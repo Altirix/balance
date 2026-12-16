@@ -500,7 +500,7 @@ Each file also has a signed build provenance attestation. `gh attestation verify
 
 After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
 
-After the release, the `screenshots` job takes the README and user guide screenshots again from `main`. When a picture changed, it opens a pull request named "Screenshots after the vX release". This needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
+After the release, the `screenshots` job takes the app pictures in `docs/design/app` again from `main` with `pnpm design:docs`. When a picture changed, it opens a pull request named "App pictures after the vX release". This needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
 
 When a check fails, no release is made. Fix it on `main`, then push a new tag with the next patch version. Do not move a pushed tag.
 

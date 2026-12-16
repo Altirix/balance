@@ -311,7 +311,7 @@ Until every item has someone, the expense shows **"Open receipt"** and does not 
 <p align="center">
   <img src="../design/app/light/mobile/balances.webp" width="240" alt="Your balance, your transfers, and the balance of each member">
   <img src="../design/app/light/mobile/settle-up.webp" width="240" alt="Settle up with the balances after this payment">
-  <img src="../img/screens/08-pay.png" width="240" alt="The Pay screen with a PayPal link and an IBAN">
+  <img src="../design/app/light/mobile/pay.webp" width="240" alt="The Pay screen with a PayPal link and an IBAN">
 </p>
 
 The **Balances** tab greets you and shows where you stand, for example "you owe the group −€238.75". Under it is the balance of each member. The card **"You pay"** or **"You get"** lists your own transfers, with a few transfers between others under them. Together they are the fewest payments that settle the whole group. Tap a member to see their transfers and payment details.
