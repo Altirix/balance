@@ -40,10 +40,14 @@ jobs:
       - name: Take the app pictures
         run: pnpm design:docs
 
+      # The parts and the upload run even when a step above failed (such as a picture size
+      # limit), so the pictures can still be looked at; the run stays failed and opens no PR.
       - name: Take the parts pictures
+        if: ${{ !cancelled() }}
         run: pnpm design:parts
 
       - name: Upload the pictures
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: design-pictures
