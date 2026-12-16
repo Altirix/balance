@@ -1,0 +1,155 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { REPO_ROOT } from './config.js';
+
+/**
+ * The design map (design/screens.json) pairs every route of the web app with its board on the
+ * design canvas, or lists it as a gap: a screen that has no board yet. CI fails when a route is
+ * in neither list, so a new screen cannot be built without a decision on its design.
+ */
+
+/** One thing a board shows, found in the app by role and name, or by visible text. */
+export interface DesignElement {
+  role?: string;
+  /** Exact accessible name, or a regular expression written as "/source/flags". */
+  name?: string;
+  level?: number;
+  /** Visible text, exact or "/source/flags". */
+  text?: string;
+  /**
+   * Set when the app does not match the board yet: how it differs. The e2e check reports the
+   * element instead of failing, and asks for this note to go once the app shows it.
+   */
+  drift?: string;
+}
+
+export interface DesignScreen {
+  id: string;
+  route: string;
+  /** The state of the route that the board shows, when it is not the usual one. */
+  state?: string;
+  /** Board names on the canvas. `light` also names the image in design/boards/. */
+  boards: { light: string; dark?: string; desktop?: string };
+  note?: string;
+  elements?: DesignElement[];
+}
+
+interface DesignGap {
+  route: string;
+  /** The board to add to the canvas before this screen changes. */
+  ask: string;
+}
+
+export interface DesignMap {
+  screens: DesignScreen[];
+  gaps: DesignGap[];
+}
+
+const DESIGN_DIR = resolve(REPO_ROOT, 'design');
+const DESIGN_MAP_PATH = join(DESIGN_DIR, 'screens.json');
+export const BOARDS_DIR = join(DESIGN_DIR, 'boards');
+
+export function loadDesignMap(path = DESIGN_MAP_PATH): DesignMap {
+  return JSON.parse(readFileSync(path, 'utf8')) as DesignMap;
+}
+
+/** "/source/flags" becomes a RegExp; anything else stays an exact string. */
+export function matcher(value: string): string | RegExp {
+  const match = /^\/(.+)\/([a-z]*)$/.exec(value);
+  return match ? new RegExp(match[1] ?? '', match[2]) : value;
+}
+
+const ROUTES_FILE = resolve(REPO_ROOT, 'apps/web/src/app/routes.tsx');
+const WEB_SRC = resolve(REPO_ROOT, 'apps/web/src');
+
+function constantsIn(dir: string, found = new Map<string, string>()): Map<string, string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) constantsIn(path, found);
+    else if (/\.tsx?$/.test(entry.name)) {
+      for (const m of readFileSync(path, 'utf8').matchAll(/export const (\w+) = '([^']*)'/g)) {
+        found.set(m[1] ?? '', m[2] ?? '');
+      }
+    }
+  }
+  return found;
+}
+
+/** Every `path` of the router, with route constants resolved to their values. */
+export function appRoutes(source = readFileSync(ROUTES_FILE, 'utf8')): string[] {
+  let constants: Map<string, string> | undefined;
+  const routes: string[] = [];
+  for (const m of source.matchAll(/\bpath:\s*(?:'([^']*)'|([A-Z_][A-Z0-9_]*))/g)) {
+    if (m[1] !== undefined) {
+      routes.push(m[1]);
+      continue;
+    }
+    constants ??= constantsIn(WEB_SRC);
+    const value = constants.get(m[2] ?? '');
+    if (value === undefined) throw new Error(`route constant ${m[2]} has no string value`);
+    routes.push(value);
+  }
+  return routes;
+}
+
+function elementProblems(screen: DesignScreen): string[] {
+  return (screen.elements ?? [])
+    .filter((e) => (e.role === undefined) === (e.text === undefined))
+    .map((e) => `${screen.id}: an element needs a role or a text, not both (${JSON.stringify(e)})`);
+}
+
+function gapProblems(map: DesignMap, mapped: Set<string>): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  for (const gap of map.gaps) {
+    if (seen.has(gap.route)) problems.push(`${gap.route} is listed as a gap twice`);
+    if (mapped.has(gap.route))
+      problems.push(`${gap.route} has a board and is still listed as a gap`);
+    if (gap.ask.trim() === '') problems.push(`${gap.route}: a gap must say which board it needs`);
+    seen.add(gap.route);
+  }
+  return problems;
+}
+
+function routeProblems(map: DesignMap, mapped: Set<string>, routes: string[]): string[] {
+  const listed = new Set([...mapped, ...map.gaps.map((g) => g.route)]);
+  const missing = routes
+    .filter((route) => !listed.has(route))
+    .map(
+      (route) =>
+        `${route} has no design board. Add the board to the design canvas first, then pair it in design/screens.json`,
+    );
+  const known = new Set(routes);
+  const stale = [...listed]
+    .filter((route) => !known.has(route))
+    .map((route) => `${route} is in design/screens.json but not in the app`);
+  return [...missing, ...stale];
+}
+
+function screenProblems(map: DesignMap, boardExists: (name: string) => boolean): string[] {
+  const problems: string[] = [];
+  const ids = new Set<string>();
+  for (const screen of map.screens) {
+    if (ids.has(screen.id)) problems.push(`screen id ${screen.id} is used twice`);
+    ids.add(screen.id);
+    if (!boardExists(screen.boards.light)) {
+      problems.push(`${screen.id}: no image design/boards/${screen.boards.light}.png`);
+    }
+    problems.push(...elementProblems(screen));
+  }
+  return problems;
+}
+
+/** Everything wrong with the map, as sentences. Empty when the map is complete. */
+export function designMapProblems(
+  map: DesignMap,
+  routes: string[],
+  boardExists = (name: string) => existsSync(join(BOARDS_DIR, `${name}.png`)),
+): string[] {
+  const mapped = new Set(map.screens.map((s) => s.route));
+  return [
+    ...gapProblems(map, mapped),
+    ...routeProblems(map, mapped, routes),
+    ...screenProblems(map, boardExists),
+  ];
+}
