@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
   AccountResponse,
@@ -38,10 +38,6 @@ beforeEach(async () => {
     passkey: { origin: ORIGIN, rpId: RP_ID },
     now: () => clock,
   });
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 const randomCode = (length: number) =>

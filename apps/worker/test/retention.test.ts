@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { newId } from '@balance/schema';
 import { createApp } from '@balance/api';
@@ -38,10 +38,6 @@ let t: TestDb;
 
 beforeEach(async () => {
   t = await openTestDb();
-});
-
-afterEach(async () => {
-  await t.client.close();
 });
 
 /** A small in-memory object store with the port of the API. */

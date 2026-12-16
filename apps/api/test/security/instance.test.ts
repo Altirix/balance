@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { newId } from '@balance/schema';
 import { groups } from '../../src/db/schema/index';
 import {
@@ -25,9 +25,6 @@ const FULL = {
 let t: TestDb;
 beforeAll(async () => {
   t = await openTestDb();
-});
-afterAll(async () => {
-  await t.client.close();
 });
 beforeEach(async () => {
   // Every test counts the instance from empty.

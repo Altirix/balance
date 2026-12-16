@@ -52,7 +52,6 @@ const services: ScanService[] = [];
 
 afterEach(async () => {
   for (const s of services.splice(0)) s.close();
-  if (!t.client.closed) await t.client.close();
   vi.restoreAllMocks();
 });
 

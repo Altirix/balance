@@ -39,7 +39,6 @@ beforeAll(async () => {
 /** Conflicts over all seeds: the runs must make some, or they prove little. */
 let conflicts = 0;
 afterAll(async () => {
-  await t.client.close();
   expect(conflicts).toBeGreaterThan(0);
 });
 

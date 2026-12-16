@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { project } from '@balance/core';
 import { ClientEvent, newId, PullResponse, PushRejectedResponse } from '@balance/schema';
 import type { Hono } from 'hono';
@@ -18,10 +18,6 @@ let app: Hono;
 beforeEach(async () => {
   t = await openTestDb();
   app = makeApp(t, PERMISSIVE_TEST_LIMITS);
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 const itemId = (n: number) => `00000000-0000-7000-8000-${String(n + 1).padStart(12, '0')}`;

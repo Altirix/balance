@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newGroupToken } from '../../src/auth/token';
 import { newId } from '@balance/schema';
 import { DEFAULT_LIMITS } from '../../src/config';
@@ -26,9 +26,6 @@ import {
 let t: TestDb;
 beforeAll(async () => {
   t = await openTestDb();
-});
-afterAll(async () => {
-  await t.client.close();
 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });

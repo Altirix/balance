@@ -9,6 +9,7 @@ import {
   cutStrip,
   dbBoxes,
   detectorSize,
+  detectorTensor,
   groupRows,
   minAreaRect,
   readOcrBoxes,
@@ -122,6 +123,42 @@ describe('box helpers', () => {
     expect(w).toBe(16);
     expect(out[0]).toBeCloseTo(1);
     expect(out[2 * 4 * 16 + 3 * 16 + 15]).toBeCloseTo(1);
+  });
+});
+
+describe('detectorTensor', () => {
+  /** The detector value of byte `v` in plane q (B, G, R): ImageNet mean and deviation. */
+  const norm = (v: number, q: number) =>
+    (v / 255 - [0.406, 0.456, 0.485][q]!) / [0.225, 0.224, 0.229][q]!;
+
+  it('writes B, G, R planes from an RGB picture', () => {
+    // One pixel: red 200, green 100, blue 50.
+    const pic = { width: 1, height: 1, channels: 3 as const, data: new Uint8Array([200, 100, 50]) };
+    const out = detectorTensor(pic, 1, 1);
+    expect([...out].map((v) => v.toFixed(5))).toEqual(
+      [norm(50, 0), norm(100, 1), norm(200, 2)].map((v) => v.toFixed(5)),
+    );
+  });
+
+  it('fills all three planes from a grey picture', () => {
+    const pic = { width: 1, height: 1, channels: 1 as const, data: new Uint8Array([120]) };
+    const out = detectorTensor(pic, 1, 1);
+    expect([...out].map((v) => v.toFixed(5))).toEqual(
+      [0, 1, 2].map((q) => norm(120, q).toFixed(5)),
+    );
+  });
+
+  it('averages the area of each tensor pixel when it shrinks the picture', () => {
+    // 4 by 2 grey: the left half 0 and 100, the right half 200 and 255.
+    const pic = {
+      width: 4,
+      height: 2,
+      channels: 1 as const,
+      data: new Uint8Array([0, 100, 200, 255, 0, 100, 200, 255]),
+    };
+    const out = detectorTensor(pic, 2, 1);
+    expect(out[0]).toBeCloseTo(norm(50, 0));
+    expect(out[1]).toBeCloseTo(norm(227.5, 0));
   });
 });
 

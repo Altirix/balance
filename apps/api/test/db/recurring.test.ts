@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { ClientEvent, newId } from '@balance/schema';
 import { appendEvents, SERVER_CALLER } from '../../src/db/event-store';
@@ -12,10 +12,6 @@ let loader: GroupStateLoader;
 beforeEach(async () => {
   t = await openTestDb();
   loader = createFoldingStateLoader();
-});
-
-afterEach(async () => {
-  await t.client.close();
 });
 
 function recurringEvent(

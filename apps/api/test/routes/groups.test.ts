@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
   CreateGroupResponse,
@@ -33,10 +33,6 @@ beforeEach(async () => {
     limits: PERMISSIVE_TEST_LIMITS,
     onUnhandledError: (err) => unhandled.push(err),
   });
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 interface Envelope {

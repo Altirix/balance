@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { HEAD_NOTIFY_CHANNEL, parseHeadNotice } from '@balance/api';
 import { createBill, openTestDb, seedGroup, tickAt, tickDeps, type TestDb } from './helpers';
 
@@ -7,10 +7,6 @@ let t: TestDb;
 beforeEach(async () => {
   t = await openTestDb();
 }, 60_000);
-
-afterEach(async () => {
-  await t.client.close();
-});
 
 /** Collects the head notices (D08) that Postgres delivers on the shared channel. */
 async function listen(): Promise<{ notices: string[]; stop: () => Promise<void> }> {

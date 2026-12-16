@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { MAX_RATES_RANGE_DAYS, RatesResponse } from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
@@ -50,9 +50,6 @@ async function seed(): Promise<void> {
 beforeEach(async () => {
   t = await openTestDb();
   clock = 0;
-});
-afterEach(async () => {
-  await t.client.close();
 });
 
 const url = (from: string, to: string) => `/v1/rates?from=${from}&to=${to}`;

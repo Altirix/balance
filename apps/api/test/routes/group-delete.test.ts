@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { ClientEvent, GroupResponse, newId } from '@balance/schema';
 import type { Hono } from 'hono';
@@ -56,10 +56,6 @@ beforeEach(async () => {
   t = await openTestDb();
   storage = createMemoryStorage();
   app = makeApp(t, PERMISSIVE_TEST_LIMITS, { storage });
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 interface Creds {

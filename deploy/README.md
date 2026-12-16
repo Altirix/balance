@@ -579,7 +579,7 @@ The app reads receipts on the phone (D33). The build puts the reader files in `/
 |---|---|
 | Caddy | `handle /ocr/*` serves them with `Cache-Control: public, max-age=31536000, immutable`. Caddy sends `.mjs` as JavaScript and `.wasm` as `application/wasm`. Nothing to set. |
 | Transfer | The `encode` rule packs the 14.8 MB WebAssembly to about 3.8 MB. The first PaddleOCR download is about 10 MB on the wire. |
-| Headers | No new header. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. The reader runs one thread: `Cross-Origin-Embedder-Policy` is not sent. |
+| Headers | `config/security-headers.caddy` sends `Cross-Origin-Embedder-Policy: require-corp` beside `Cross-Origin-Opener-Policy: same-origin`, so the page is cross-origin isolated and the reader runs on up to 4 threads. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. Another server must send both headers too, or the reader falls back to one thread (about 3 times slower). |
 | Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR. The app then says that it could not read the receipt on this device, and offers to enter the items by hand, or the server reader when it is on. There is no second reader. |
 | Old devices | A browser with no WebAssembly SIMD cannot run the reader. It downloads nothing, and the scan screen says so at once. |
 

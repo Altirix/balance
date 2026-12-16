@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { project, type ProjectionState } from '@balance/core';
 import {
   ClientEvent,
@@ -26,10 +26,6 @@ let t: TestDb;
 
 beforeEach(async () => {
   t = await openTestDb();
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 /** An app whose receipt work budget of each group is `max` units, with no refill. */

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import {
   ATTACHMENT_SHA256_HEADER,
@@ -45,10 +45,6 @@ beforeEach(async () => {
   t = await openTestDb();
   storage = createMemoryStorage();
   app = build();
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 interface PutOptions {

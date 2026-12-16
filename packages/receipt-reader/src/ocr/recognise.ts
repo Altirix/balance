@@ -4,7 +4,7 @@
  * spaces put back where the recogniser dropped them. Pure.
  */
 import type { RotatedBox } from './geometry';
-import { sampleBilinear, type OcrPicture } from './picture';
+import { addBilinear, type OcrPicture } from './picture';
 
 /** Text of one recogniser output and where each character sits along the strip. */
 export interface CtcText {
@@ -128,15 +128,18 @@ export function cutStrip(
   const ux = Math.cos(box.angle);
   const uy = Math.sin(box.angle);
   const plane = planeWidth * height;
+  const sample = new Float64Array(pic.channels);
+  // B, G, R planes from RGB (channel 2 - k of the picture); one grey channel fills all three.
+  const source = pic.channels === 1 ? [0, 0, 0] : [2, 1, 0];
   for (let v = 0; v < height; v += 1) {
     const sv = ((v + 0.5) / height - 0.5) * box.height;
     for (let u = 0; u < w; u += 1) {
       const su = ((u + 0.5) / w - 0.5) * box.width;
-      const x = box.cx + su * ux - sv * uy - 0.5;
-      const y = box.cy + su * uy + sv * ux - 0.5;
+      sample.fill(0);
+      addBilinear(pic, box.cx + su * ux - sv * uy - 0.5, box.cy + su * uy + sv * ux - 0.5, sample);
       for (let k = 0; k < 3; k += 1) {
-        const c = pic.channels === 1 ? 0 : 2 - k;
-        out[outOffset + k * plane + v * planeWidth + u] = sampleBilinear(pic, x, y, c) / 127.5 - 1;
+        out[outOffset + k * plane + v * planeWidth + u] =
+          (sample[source[k] as number] as number) / 127.5 - 1;
       }
     }
   }

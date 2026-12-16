@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ClientEvent, MAX_ATTACHMENTS_PER_OWNER, newId } from '@balance/schema';
 import type { Hono } from 'hono';
@@ -17,10 +17,6 @@ beforeEach(async () => {
   t = await openTestDb();
   app = makeApp(t, PERMISSIVE_TEST_LIMITS, { storage: createMemoryStorage() });
   counter = 0;
-});
-
-afterEach(async () => {
-  if (!t.client.closed) await t.client.close();
 });
 
 /** Uploads a new file and returns the `attachment.added` event for it. */

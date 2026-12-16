@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { EVENT_ROW_OVERHEAD_BYTES, newId, PAYLOAD_STORAGE_RATIO } from '@balance/schema';
 import { groups, events } from '../../src/db/schema/index';
 import {
@@ -17,9 +17,6 @@ const PROBE = newId();
 let t: TestDb;
 beforeAll(async () => {
   t = await openTestDb();
-});
-afterAll(async () => {
-  await t.client.close();
 });
 
 const QUOTA_BODY = (message: string) => ({ error: { code: 'quota_exceeded', message } });
