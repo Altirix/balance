@@ -1,5 +1,5 @@
 {
-  "_doc": "Coverage of the lines a pull request adds or changes (docs/developer-guide.md, 10.1). Read by tools/ci/src/diff-coverage.ts. Keys that start with an underscore are comments.",
+  "_doc": "Coverage of the lines a pull request adds or changes (docs/guide/developer-guide.md, 10.1). Read by tools/ci/src/diff-coverage.ts. Keys that start with an underscore are comments.",
   "minPercent": 80,
   "_minPercentDoc": "The check fails when fewer of the changed lines that the tests can run are covered. Lines that are not code (types, comments, blank) do not count.",
   "maxListedRanges": 30,

@@ -1,4 +1,4 @@
-// Mutation testing of the money logic in packages/core (docs/developer-guide.md, section 10.4).
+// Mutation testing of the money logic in packages/core (docs/guide/developer-guide.md, section 10.4).
 // Slow: the release workflow runs it in shards, one STRYKER_SHARD a job. Locally:
 //   STRYKER_SHARD=split-balance pnpm mutation
 // A pull request mutates only the lines it changes: STRYKER_MUTATE holds `file:from-to` ranges,

@@ -11,7 +11,7 @@ export default defineConfig({
     // `flaky-reporter` lists tests that passed only on a retry (CI runs with `--retry 2`).
     reporters: ['default', './tools/ci/src/flaky-reporter.ts'],
     // `pnpm test:coverage`. The thresholds are a floor just under the coverage of December 2026:
-    // a change may not lower it. Raise them when coverage goes up (docs/developer-guide.md, 10.1).
+    // a change may not lower it. Raise them when coverage goes up (docs/guide/developer-guide.md, 10.1).
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**/*.{ts,tsx}', 'apps/*/src/**/*.{ts,tsx}'],

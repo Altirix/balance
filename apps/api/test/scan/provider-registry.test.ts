@@ -21,7 +21,7 @@ import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { png } from './png';
 
 /*
- * A provider added the way docs/developer-guide.md says: one module that exports a
+ * A provider added the way docs/guide/developer-guide.md says: one module that exports a
  * `ScanProvider`, one line in the registry. The config, the limits check, the service and the
  * routes use it with no other change. No network.
  */

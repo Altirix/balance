@@ -615,7 +615,7 @@ The app reads receipt PDFs on the phone with pdf.js (Apache-2.0, see `apps/web/o
 
 ## Receipt scan with the Claude API (optional, hosted)
 
-The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional (decision D20). The one that ships uses the hosted Claude API of Anthropic. It is off by default. It reads up to 12 photos of one long receipt in one scan. Another provider is a code change: [Adding a receipt reader](../docs/developer-guide.md#8-adding-a-receipt-reader).
+The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional (decision D20). The one that ships uses the hosted Claude API of Anthropic. It is off by default. It reads up to 12 photos of one long receipt in one scan. Another provider is a code change: [Adding a receipt reader](../docs/guide/developer-guide.md#8-adding-a-receipt-reader).
 
 **The receipt photos leave your server.** They go to Anthropic over HTTPS for each scan that a person starts with "Read on the server". A receipt can show personal data, such as a shop address, a date and time, and the last digits of a card. Tell the people of your groups before you turn it on. The on-device reader stays the default of the app (D33).
 

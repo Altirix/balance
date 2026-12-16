@@ -2,10 +2,10 @@
 
 [![CI](https://github.com/Altirix/balance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Altirix/balance/actions/workflows/ci.yml?query=branch%3Amain)
 [![CodeQL](https://github.com/Altirix/balance/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Altirix/balance/actions/workflows/codeql.yml?query=branch%3Amain)
-[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/coverage.json)](docs/developer-guide.md#101-coverage)
-[![Mutation score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/mutation.json)](docs/developer-guide.md#104-mutation-testing)
-[![Lighthouse performance](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/lighthouse-performance.json)](docs/developer-guide.md#11-making-a-release)
-[![Lighthouse accessibility](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/lighthouse-accessibility.json)](docs/developer-guide.md#11-making-a-release)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/coverage.json)](docs/guide/developer-guide.md#101-coverage)
+[![Mutation score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/mutation.json)](docs/guide/developer-guide.md#104-mutation-testing)
+[![Lighthouse performance](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/lighthouse-performance.json)](docs/guide/developer-guide.md#11-making-a-release)
+[![Lighthouse accessibility](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Altirix/balance/badges/lighthouse-accessibility.json)](docs/guide/developer-guide.md#11-making-a-release)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
 
 Split bills with a link. No sign up. No ads. Works offline.
@@ -53,7 +53,7 @@ The [operator guide](deploy/README.md) has the full quick start, the group comma
 
 ## Build on it
 
-The [developer guide](docs/developer-guide.md) explains how Balance is built. It shows the repository layout, how to run it locally, and how to run the tests. Then it points to the reference documents. Read [Contributing](CONTRIBUTING.md) before you send a change.
+The [developer guide](docs/guide/developer-guide.md) explains how Balance is built. It shows the repository layout, how to run it locally, and how to run the tests. Then it points to the reference documents. Read [Contributing](CONTRIBUTING.md) before you send a change.
 
 ### Checks on every change
 
@@ -71,7 +71,7 @@ Each pull request must pass these checks before it merges. The badges at the top
 | Privacy and size | The built app contacts no third party, and stays inside its size budget. |
 | Security scan | CodeQL looks for security problems on each change and every week. |
 
-A release also runs mutation testing on all the money code, and Lighthouse on the main pages. [Code quality checks](docs/developer-guide.md#10-code-quality-checks) has the commands and the limits.
+A release also runs mutation testing on all the money code, and Lighthouse on the main pages. [Code quality checks](docs/guide/developer-guide.md#10-code-quality-checks) has the commands and the limits.
 
 The [documentation index](docs/README.md) lists every document in these three parts.
 
@@ -166,7 +166,7 @@ The [documentation index](docs/README.md) lists every document in these three pa
 
 ## How it works
 
-Every change is an event, and events are never edited or deleted. Balances come from replaying the log, on the phone and on the server. The same log gives the activity log with undo, offline sync, and correct history when people move in or out. The [developer guide](docs/developer-guide.md) explains it with a diagram, and lists the tech stack.
+Every change is an event, and events are never edited or deleted. Balances come from replaying the log, on the phone and on the server. The same log gives the activity log with undo, offline sync, and correct history when people move in or out. The [developer guide](docs/guide/developer-guide.md) explains it with a diagram, and lists the tech stack.
 
 ## Security and contributing
 

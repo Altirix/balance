@@ -1,7 +1,7 @@
 /*
  * The lines of the money logic that a pull request changes, as Stryker mutate ranges
  * (`packages/core/src/x.ts:10-14`), one a line. CI passes them to `pnpm mutation` in
- * STRYKER_MUTATE (docs/developer-guide.md, 10.4). Prints nothing when no such line changed.
+ * STRYKER_MUTATE (docs/guide/developer-guide.md, 10.4). Prints nothing when no such line changed.
  * Usage: tsx src/changed-mutants.ts <base commit>
  */
 import path from 'node:path';

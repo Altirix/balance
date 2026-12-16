@@ -290,7 +290,7 @@ export default tseslint.config(
     },
   },
 
-  // Code quality signals (docs/developer-guide.md, section 10). Hits that existed when a rule came
+  // Code quality signals (docs/guide/developer-guide.md, section 10). Hits that existed when a rule came
   // in are listed in eslint-suppressions.json: new code must pass. Fixing an old hit shrinks the
   // list (`pnpm lint:prune`). Never add to the list by hand.
   {

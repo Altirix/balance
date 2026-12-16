@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Commits the badge files in a folder to the badges branch and pushes it
-# (docs/developer-guide.md, 10.7). Run by .github/workflows/badges.yml.
+# (docs/guide/developer-guide.md, 10.7). Run by .github/workflows/badges.yml.
 # Creates the branch, with no history, the first time. Other badge files on the branch stay.
 # A CI run and a release run can publish at the same time, so a rejected push starts again.
 # Usage: tools/ci/publish-badges.sh <dir of badge files>

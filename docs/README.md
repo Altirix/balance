@@ -6,7 +6,7 @@ The documentation has three parts, in the order most people need them.
 |---|---|---|
 | 1. Use it | Anyone who got a group link, or wants to split bills | [User guide](guide/README.md) |
 | 2. Run it | The person who runs a Balance server | [Operator guide](../deploy/README.md) |
-| 3. Build on it | Developers: how Balance is built | [Developer guide](developer-guide.md) |
+| 3. Build on it | Developers: how Balance is built | [Developer guide](guide/developer-guide.md) |
 
 ## The documents
 
@@ -25,11 +25,11 @@ The documentation has three parts, in the order most people need them.
 
 ### Build on it
 
-These documents describe how Balance is built. Read the [developer guide](developer-guide.md) first.
+These documents describe how Balance is built. Read the [developer guide](guide/developer-guide.md) first.
 
 | Document | Question it answers |
 |---|---|
-| [Developer guide](developer-guide.md) | What is where, how do I run it and test it, and where do I start reading? |
+| [Developer guide](guide/developer-guide.md) | What is where, how do I run it and test it, and where do I start reading? |
 | [Board vs app](design/README.md) | How does each screen of the app compare with its board on the design canvas? |
 | [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
 

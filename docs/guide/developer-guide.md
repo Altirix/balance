@@ -2,7 +2,7 @@
 
 This part of the documentation says how Balance is built. Start here, then read the reference documents.
 
-To use the app, read the [user guide](guide/README.md). To run a server, read the [operator guide](../deploy/README.md).
+To use the app, read the [user guide](README.md). To run a server, read the [operator guide](../../deploy/README.md).
 
 | Section | Topic |
 |---|---|
@@ -73,7 +73,7 @@ The repository is a pnpm workspace.
 | `tools/ci` | Privacy guards, request audit, layering and deploy checks |
 | `tools/docs` | The docs linter |
 | `config` | Example settings, `limits.json`, Caddy files |
-| `design` | The design map: each route paired with its board (`screens.json`), the board pictures, and the review sheet settings. See [design/README.md](../design/README.md). |
+| `design` | The design map: each route paired with its board (`screens.json`), the board pictures, and the review sheet settings. See [design/README.md](../../design/README.md). |
 | `deploy` | Compose files, Dockerfile, operator guide |
 | `docs` | This documentation |
 
@@ -134,7 +134,7 @@ Check the styles and both themes without a browser (about 3 seconds): tokens set
 pnpm style:check
 ```
 
-Make design review sheets (Before on `main` | After on this checkout | Board, light and dark, changed areas outlined). See [design/README.md](../design/README.md):
+Make design review sheets (Before on `main` | After on this checkout | Board, light and dark, changed areas outlined). See [design/README.md](../../design/README.md):
 
 ```bash
 pnpm design:review --screens balances,expenses
@@ -146,23 +146,23 @@ Check the docs:
 pnpm --filter @balance/tools-docs lint:docs
 ```
 
-[CONTRIBUTING.md](../CONTRIBUTING.md) lists every check that CI runs.
+[CONTRIBUTING.md](../../CONTRIBUTING.md) lists every check that CI runs.
 
 ## 5. Where to start reading
 
 | To understand | Read | Then the code |
 |---|---|---|
-| What each feature does | [User guide](guide/README.md) | `apps/web/src/screens` |
+| What each feature does | [User guide](README.md) | `apps/web/src/screens` |
 | How the parts fit | Section 1 above | `apps/api/src/main.ts`, `apps/worker/src/main.ts`, `apps/web/src/sync` |
 | The events | The schemas, with their tests | `packages/schema/src/events` |
 | The money maths | The core package, with its unit and property tests | `packages/core/src/split`, `packages/core/src/balance` |
-| What the screens show | [Design map](../design/README.md) and [board vs app](design/README.md) | `apps/web/src/i18n` holds every text |
+| What the screens show | [Design map](../../design/README.md) and [board vs app](../design/README.md) | `apps/web/src/i18n` holds every text |
 | What is stored 
 ## 6. The reference documents
 
 | Document | Question it answers |
 |---|---|
-| [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
+| [Contributing](../../CONTRIBUTING.md) | What does a change need before review? |
 
 ## 7. Tech stack
 
@@ -459,7 +459,7 @@ The release notes are `docs/releases/<version>.md`, then the list of pull reques
 
 | File | What it is |
 |---|---|
-| `balance-api-<version>.docker.tar.gz`, `balance-worker-...`, `balance-web-...` | The three images. `docker load` reads them, see [deploy/README.md](../deploy/README.md#use-the-release-images). |
+| `balance-api-<version>.docker.tar.gz`, `balance-worker-...`, `balance-web-...` | The three images. `docker load` reads them, see [deploy/README.md](../../deploy/README.md#use-the-release-images). |
 | `balance-web-static-<version>.tar.gz` | The built web app, for any static server. |
 | `mutation-reports-<version>.zip`, `lighthouse-reports-<version>.zip` | The reports of the slow checks. |
 | `SHA256SUMS-<version>.txt` | The checksum of each file. |

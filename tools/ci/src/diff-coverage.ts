@@ -1,7 +1,7 @@
 /*
  * Coverage of the lines that a pull request adds or changes. Prints a Markdown report for the
  * step summary and exits 1 when the share of covered changed lines is under the floor in
- * diff-coverage.config.json (docs/developer-guide.md, 10.1).
+ * diff-coverage.config.json (docs/guide/developer-guide.md, 10.1).
  * Usage: tsx src/diff-coverage.ts <repo>/coverage/lcov.info <base commit>
  */
 import { execFileSync } from 'node:child_process';
