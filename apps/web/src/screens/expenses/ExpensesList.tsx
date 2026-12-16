@@ -110,7 +110,8 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     );
   }
   return (
-    <section aria-labelledby="screen-title">
+    // Busy while the list still shows the search before the last key press.
+    <section aria-labelledby="screen-title" aria-busy={typed !== query}>
       <PageHeader
         title={t.common.expenses}
         action={

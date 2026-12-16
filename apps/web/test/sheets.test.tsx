@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { createMemoryRouter } from '../src/app/router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { isSheetPath } from '../src/components/AppShell';
@@ -53,5 +53,19 @@ describe('sheet summary strings', () => {
     expect(en.sheets.expense.even('€38.00', 4, '€9.50')).toBe('€38.00 · split 4 ways · €9.50 each');
     expect(en.sheets.expense.uneven('€38.00', 3)).toBe('€38.00 · split 3 ways');
     expect(en.sheets.expense.uneven('€5.00', 1)).toBe('€5.00 · split 1 way');
+  });
+});
+
+describe('moving to another screen', () => {
+  it('focuses the content without scrolling, so a long screen opens at its top', async () => {
+    await seedGroup();
+    const router = renderAt('/group');
+    await screen.findByRole('navigation', { name: en.common.group });
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await act(() => router.navigate('/expenses'));
+    const main = document.getElementById('main');
+    expect(focus.mock.contexts).toContain(main);
+    expect(focus.mock.calls[focus.mock.contexts.indexOf(main)]).toEqual([{ preventScroll: true }]);
+    focus.mockRestore();
   });
 });

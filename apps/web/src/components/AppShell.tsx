@@ -82,12 +82,14 @@ export function AppShell({ withNav }: AppShellProps) {
       : null;
 
   // Move focus to the content on route change so screen readers start at the new screen.
+  // Without preventScroll the browser lines main's top up with the window's, so a long screen
+  // opened part-way down, its top under the header (by however tall the banners above are).
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    mainRef.current?.focus();
+    mainRef.current?.focus({ preventScroll: true });
   }, [pathname]);
 
   return (

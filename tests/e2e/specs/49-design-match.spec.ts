@@ -290,6 +290,8 @@ async function reopenScan(page: Page): Promise<void> {
 async function search(page: Page, text: string): Promise<void> {
   await tab(page, 'Expenses');
   await page.getByRole('searchbox', { name: 'Search expenses' }).fill(text);
+  // The list follows the field a moment after the last key; until then it is busy.
+  await page.locator('main section[aria-busy="false"]').first().waitFor();
 }
 
 /** The detail of one expense, from the Expenses tab. */
@@ -1143,6 +1145,7 @@ const DESK_SCAN: Record<string, Reach> = {
     await scanPhotos(page, FIXTURE.receipts.desk.photos);
     // The whole receipt beside the list loads with the first wide view.
     await page.locator('.receipt-pane').waitFor();
+    await picturesReady(page);
   },
   'scan-desk-item': async (page) => {
     await page
@@ -1151,12 +1154,15 @@ const DESK_SCAN: Record<string, Reach> = {
       .click();
     // On a wide window the item opens in the column beside the list, not in a sheet.
     await page.getByRole('region', { name: 'Item', exact: true }).waitFor();
+    await picturesReady(page);
   },
   'scan-desk-assign': async (page) => {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Use these items' }).click();
     await page.getByRole('button', { name: 'Open items' }).click();
     await page.getByRole('button', { name: 'Change Croissant' }).click();
+    await page.getByRole('region', { name: 'Item', exact: true }).waitFor();
+    await picturesReady(page);
   },
 };
 
@@ -1204,6 +1210,30 @@ async function scanPhotos(page: Page, photos: [string, string][][]): Promise<voi
   await expect(page.getByRole('heading', { level: 1, name: 'Scanned receipt' })).toBeVisible({
     timeout: 60_000,
   });
+  await picturesReady(page);
+}
+
+/**
+ * Every picture on the page drawn: <img> loaded, and each SVG <image> of the receipt pane decoded.
+ * On a slow box the shot was taken while some were still blank (scores moved by 3 points).
+ */
+async function picturesReady(page: Page): Promise<void> {
+  await page.waitForFunction(async () => {
+    const imgs = [...document.images];
+    if (imgs.some((i) => !i.complete || i.naturalWidth === 0)) return false;
+    const hrefs = [...document.querySelectorAll('image')].map((i) => i.getAttribute('href') ?? '');
+    if (hrefs.some((h) => h === '')) return false;
+    await Promise.all([
+      ...imgs.map((i) => i.decode()),
+      ...hrefs.map((h) => Object.assign(new Image(), { src: h }).decode()),
+    ]);
+    return true;
+  });
+  // Two frames: what was decoded is painted.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
 }
 
 /** A new phone opening the link while the group has a PIN (set and removed by the run). */
