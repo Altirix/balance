@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
-import { DEFAULT_CATEGORIES, MAX_ITEM_LABEL_LENGTH, categoryById } from '@balance/schema';
+import {
+  DEFAULT_CATEGORIES,
+  MAX_ITEM_LABEL_LENGTH,
+  SEED_CATEGORIES,
+  categoryById,
+} from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
@@ -417,35 +422,49 @@ const pk = en.categories.picker;
 describe('category picker', () => {
   const trigger = (name: string) =>
     screen.getByRole('button', { name: `Category: ${name}, change` });
+  const sheet = () => screen.queryByRole('dialog', { name: e.form.category });
+  const list = () => screen.getByRole('listbox', { name: pk.chooser(e.form.category) });
 
-  it('is one compact row, starts on Other, and lists every category only when opened', async () => {
+  it('is one field, starts on Other, and lists every category in a sheet when opened', async () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
-    const row = screen.getByRole('group', { name: e.form.category });
-    expect(trigger('Other')).toHaveTextContent('Other');
+    expect(screen.getByText(e.form.category, { selector: '.field__label' })).toBeVisible();
+    expect(trigger('Other')).toHaveTextContent('📦Other');
+    expect(trigger('Other')).toHaveAttribute('aria-haspopup', 'dialog');
     expect(trigger('Other')).toHaveAttribute('aria-expanded', 'false');
-    // Up to 4 quick picks (first defaults, no history), none of them the chosen one.
-    const quick = within(within(row).getByRole('group', { name: pk.quick })).getAllByRole('button');
-    expect(quick.length).toBeLessThanOrEqual(4);
-    expect(within(row).queryAllByRole('radio')).toHaveLength(0);
+    expect(sheet()).toBeNull();
+    expect(screen.queryByRole('listbox')).toBeNull();
 
     await userEvent.click(trigger('Other'));
-    const list = screen.getByRole('radiogroup', { name: pk.chooser(e.form.category) });
-    expect(within(list).getAllByRole('radio')).toHaveLength(DEFAULT_CATEGORIES.length);
-    expect(within(list).getByRole('radio', { name: /Other/ })).toBeChecked();
-    expect(list).toHaveTextContent('🍕');
-    // 16 defaults is above the search threshold.
+    expect(sheet()).toHaveAttribute('aria-modal', 'true');
+    expect(trigger('Other')).toHaveAttribute('aria-expanded', 'true');
+    // Every default category and default sub-category, in one list.
+    expect(within(list()).getAllByRole('option')).toHaveLength(SEED_CATEGORIES.length);
+    const other = within(list()).getByRole('option', { name: 'Other' });
+    expect(other).toHaveAttribute('aria-selected', 'true');
+    expect(other).toHaveTextContent('✓');
+    expect(within(list()).getByRole('option', { name: 'Food' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    expect(within(list()).getByRole('option', { name: 'Food' })).not.toHaveTextContent('✓');
+    expect(list()).toHaveTextContent('🍕');
+    // Focus moves into the sheet, onto the list; the page behind does not scroll.
+    expect(list()).toHaveFocus();
+    expect(list()).toHaveAttribute('aria-activedescendant', other.id);
+    expect(document.documentElement).toHaveClass('modal-open');
     expect(screen.getByRole('searchbox', { name: pk.search })).toBeVisible();
   });
 
-  it('stores the entity ID of the picked category and closes the chooser', async () => {
+  it('stores the entity ID of the picked category, closes at once, and returns focus', async () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
     await userEvent.click(trigger('Other'));
-    await userEvent.click(screen.getByRole('radio', { name: /Eating out/ }));
-    expect(screen.queryByRole('radiogroup', { name: pk.chooser(e.form.category) })).toBeNull();
+    await userEvent.click(within(list()).getByRole('option', { name: 'Eating out' }));
+    expect(sheet()).toBeNull();
+    expect(document.documentElement).not.toHaveClass('modal-open');
     expect(trigger('Eating out')).toHaveFocus();
     await userEvent.type(await amountField(), '20');
     await userEvent.type(screen.getByLabelText(e.form.description), 'Lunch');
@@ -456,41 +475,62 @@ describe('category picker', () => {
     expect(event.payload.category_id).toBe(categoryById('eating-out').entityId);
   });
 
-  it('filters by search, moves with arrow keys, and Escape closes without a change', async () => {
+  it('filters by search, moves with arrow keys, and Escape or Close dismiss without a change', async () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
     const user = userEvent.setup();
     await user.click(trigger('Other'));
     await user.type(screen.getByRole('searchbox', { name: pk.search }), 'eat');
-    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([
-      expect.stringContaining('Eating out'),
-    ]);
-    await user.clear(screen.getByRole('searchbox', { name: pk.search }));
+    expect(
+      within(list())
+        .getAllByRole('option')
+        .map((r) => r.textContent),
+    ).toEqual([expect.stringContaining('Eating out')]);
+    // Enter in the search picks the first match and never submits the form.
+    await user.keyboard('{Enter}');
+    expect(sheet()).toBeNull();
+    expect(trigger('Eating out')).toHaveFocus();
+    expect(await outboxEvents()).toHaveLength(0);
+
+    await user.click(trigger('Eating out'));
     await user.type(screen.getByRole('searchbox', { name: pk.search }), 'zzz');
     expect(screen.getByText(pk.noMatch)).toBeVisible();
+    expect(within(list()).queryAllByRole('option')).toHaveLength(0);
     await user.clear(screen.getByRole('searchbox', { name: pk.search }));
 
-    // Arrow keys move the focus, Enter picks.
-    const other = screen.getByRole('radio', { name: /Other/ });
-    other.focus();
+    // Arrow keys move the active option from the search into the list; Escape closes.
+    await user.keyboard('{ArrowDown}');
+    expect(list()).toHaveFocus();
+    const options = () => within(list()).getAllByRole('option');
     await user.keyboard('{Home}');
-    expect(screen.getAllByRole('radio')[0]).toHaveFocus();
-    await user.keyboard('{ArrowRight}');
-    expect(screen.getAllByRole('radio')[1]).toHaveFocus();
-
+    expect(list()).toHaveAttribute('aria-activedescendant', options()[0]?.id);
+    await user.keyboard('{ArrowDown}');
+    expect(list()).toHaveAttribute('aria-activedescendant', options()[1]?.id);
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(list()).toHaveAttribute('aria-activedescendant', options()[0]?.id);
+    await user.keyboard('{End}');
+    expect(list()).toHaveAttribute('aria-activedescendant', options().at(-1)?.id);
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('radiogroup')).toBeNull();
-    expect(trigger('Other')).toHaveFocus();
+    expect(sheet()).toBeNull();
+    expect(trigger('Eating out')).toHaveFocus();
 
-    await user.click(trigger('Other'));
+    // Tab stays in the sheet.
+    await user.click(trigger('Eating out'));
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(sheet()).toContainElement(document.activeElement as HTMLElement);
+
     await user.click(screen.getByRole('button', { name: pk.close }));
-    expect(trigger('Other')).toHaveFocus();
-    await user.click(trigger('Other'));
+    expect(sheet()).toBeNull();
+    expect(trigger('Eating out')).toHaveFocus();
+
+    // The list opens on the chosen one; Home then Enter picks the first.
+    await user.click(trigger('Eating out'));
     await user.keyboard('{Home}{Enter}');
-    expect(screen.getByRole('button', { name: /^Category: .*, change$/ })).not.toHaveAccessibleName(
-      'Category: Other, change',
-    );
+    expect(sheet()).toBeNull();
+    expect(trigger(DEFAULT_CATEGORIES[0]!.label)).toHaveFocus();
   });
 
   it('shows the icon and name in the list and on the detail screen', async () => {

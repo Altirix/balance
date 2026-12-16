@@ -21,20 +21,33 @@ export async function openTab(
   await expect(page.getByRole('heading', { level: 1, name: tab })).toBeVisible();
 }
 
-/** Chooses a category in the compact category picker: opens the chooser, taps the entry. */
-export async function pickCategory(page: Page, name: string): Promise<void> {
+/** Opens the sheet of the Category field and returns it. */
+export async function openCategorySheet(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: /^Category: .*, change$/ }).click();
-  await page.getByRole('radio', { name, exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Category' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Chooses a top-level category: opens the sheet, taps the entry, and the sheet closes. */
+export async function pickCategory(page: Page, name: string): Promise<void> {
+  const sheet = await openCategorySheet(page);
+  await sheet.getByRole('option', { name, exact: true }).click();
+  await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: `Category: ${name}, change` })).toBeVisible();
 }
 
-/** Picks a top-level category, then one of its sub-categories in the second row (D37). */
+/** Chooses a sub-category, listed under its parent in the sheet (D37). */
 export async function pickSubcategory(page: Page, parent: string, sub: string): Promise<void> {
-  await pickCategory(page, parent);
-  const row = page.getByRole('radiogroup', { name: `Sub-category of ${parent}` });
-  const radio = row.getByRole('radio', { name: sub, exact: true });
-  await radio.check();
-  await expect(radio).toBeChecked();
+  const sheet = await openCategorySheet(page);
+  await sheet
+    .getByRole('group', { name: parent, exact: true })
+    .getByRole('option', { name: sub, exact: true })
+    .click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: `Category: ${parent} › ${sub}, change` }),
+  ).toBeVisible();
 }
 
 /** The group link parts: the app URL, the token, and the group ID. */

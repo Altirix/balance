@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { t } from '../../i18n';
 import { submitBatchRollback, type PreparedBatchRollback } from '../../features/activity/rollback';
 import '../../styles/activity.css';
-import { useModal } from './useModal';
+import { useModal } from '../../components/useModal';
 
 const u = t.splitwise.undo;
 

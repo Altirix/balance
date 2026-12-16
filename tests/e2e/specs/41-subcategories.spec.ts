@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
 import {
   expenseRow,
+  openCategorySheet,
   openTab,
+  pickCategory,
   pickSubcategory,
   pill,
   startFlat,
@@ -16,14 +18,8 @@ async function openCategories(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
 }
 
-/** Adds an expense paid by the member of `page`, filed under `parent` › `sub`. */
-async function addExpense(
-  page: Page,
-  title: string,
-  amount: string,
-  parent: string,
-  sub: string | null,
-): Promise<void> {
+/** Opens the Add expense form and fills the amount and the description. */
+async function startExpense(page: Page, title: string, amount: string): Promise<void> {
   await openTab(page, 'Expenses');
   await page
     .getByRole('link', { name: /^Add (the first )?expense$/ })
@@ -31,7 +27,10 @@ async function addExpense(
     .click();
   await page.getByLabel('Amount', { exact: true }).fill(amount);
   await page.getByLabel('Description').fill(title);
-  await pickSubcategory(page, parent, sub ?? 'None');
+}
+
+/** Saves the open expense form and waits for the row. */
+async function saveExpense(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: 'Save expense' }).click();
   await expect(expenseRow(page, title)).toBeVisible();
 }
@@ -61,10 +60,47 @@ test('a custom sub-category rolls up into its parent and shows in the breakdown'
   ).toBeVisible();
 
   // Three expenses: one in the new sub-category, one in a default one, one under Utilities itself.
-  await addExpense(a.page, 'Bin collection', '20.00', 'Utilities', 'Council bins');
-  await addExpense(a.page, 'Water bill', '30.00', 'Utilities', 'Water');
-  await addExpense(a.page, 'Meter fee', '10.00', 'Utilities', null);
+  // The first is found by a search: the sub-category shows under its parent.
+  await startExpense(a.page, 'Bin collection', '20.00');
+  let sheet = await openCategorySheet(a.page);
+  await sheet.getByRole('searchbox', { name: 'Search categories' }).fill('bins');
+  await expect(sheet.getByRole('option')).toHaveText(['💡Utilities', '🗑️Council bins']);
+  await sheet.getByRole('option', { name: 'Council bins' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    a.page.getByRole('button', { name: 'Category: Utilities › Council bins, change' }),
+  ).toBeFocused();
+  await saveExpense(a.page, 'Bin collection');
+
+  await startExpense(a.page, 'Water bill', '30.00');
+  await pickSubcategory(a.page, 'Utilities', 'Water');
+  await saveExpense(a.page, 'Water bill');
+
+  // The parent itself is a choice in the same list.
+  await startExpense(a.page, 'Meter fee', '10.00');
+  await pickSubcategory(a.page, 'Utilities', 'Gas');
+  await pickCategory(a.page, 'Utilities');
+  await saveExpense(a.page, 'Meter fee');
   await expect(expenseRow(a.page, 'Bin collection')).toContainText('Utilities › Council bins');
+
+  // Editing the expense opens the list with its sub-category ticked, and Escape keeps it.
+  await expenseRow(a.page, 'Bin collection').click();
+  await a.page.getByRole('link', { name: 'Edit expense' }).click();
+  sheet = await openCategorySheet(a.page);
+  const bins = sheet
+    .getByRole('group', { name: 'Utilities' })
+    .getByRole('option', { name: 'Council bins' });
+  await expect(bins).toHaveAttribute('aria-selected', 'true');
+  await expect(bins).toContainText('✓');
+  await expect(sheet.getByRole('option', { name: 'Utilities', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'false',
+  );
+  await a.page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(
+    a.page.getByRole('button', { name: 'Category: Utilities › Council bins, change' }),
+  ).toBeFocused();
   await expect(pill(a.page)).toHaveText('Synced');
 
   // Ben sees the roll-up and opens the breakdown.

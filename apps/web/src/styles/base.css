@@ -18,6 +18,11 @@ body {
   line-height: 1.5;
 }
 
+/* A modal dialog is open: the page behind it stays still. */
+html.modal-open {
+  overflow: hidden;
+}
+
 h1,
 h2,
 h3 {

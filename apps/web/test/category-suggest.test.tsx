@@ -27,6 +27,15 @@ function renderAt(path: string) {
 const trigger = (name: string) => screen.getByRole('button', { name: `Category: ${name}, change` });
 const mark = () => screen.queryByText(pk.suggested);
 const description = () => screen.getByLabelText(e.form.description);
+const sheet = () => screen.queryByRole('dialog', { name: e.form.category });
+const list = () => screen.getByRole('listbox', { name: pk.chooser(e.form.category) });
+
+/** Opens the sheet from the field that shows `shown` and taps the option `name` in it. */
+async function pick(shown: string, name: string): Promise<void> {
+  await userEvent.click(trigger(shown));
+  await userEvent.click(within(list()).getByRole('option', { name }));
+  expect(sheet()).toBeNull();
+}
 
 beforeEach(resetAll);
 afterEach(resetAll);
@@ -47,16 +56,26 @@ describe('category suggestion in the expense form', () => {
     expect(mark()).toBeNull();
 
     await userEvent.type(description(), 'Thames Water');
-    expect(trigger('Utilities')).toBeInTheDocument();
-    const row = screen.getByRole('radiogroup', { name: pk.sub('Utilities') });
-    expect(within(row).getByRole('radio', { name: /Water/ })).toBeChecked();
+    expect(trigger('Utilities › Water')).toBeInTheDocument();
     expect(mark()).toBeVisible();
-    expect(mark()?.closest('.cat-picker')).not.toBeNull();
+    // The mark sits by the field's label and is the field's description for a screen reader.
+    expect(mark()?.closest('.field__label')).not.toBeNull();
+    expect(trigger('Utilities › Water')).toHaveAccessibleDescription(pk.suggested);
+    // The sheet ticks the suggested sub-category under its parent.
+    await userEvent.click(trigger('Utilities › Water'));
+    const utilities = within(list()).getByRole('group', { name: 'Utilities' });
+    expect(within(utilities).getByRole('option', { name: 'Water' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('button', { name: pk.close }));
+    expect(sheet()).toBeNull();
 
     await userEvent.clear(description());
     await userEvent.type(description(), 'Ana owes this');
     expect(trigger('Other')).toBeInTheDocument();
     expect(mark()).toBeNull();
+    expect(trigger('Other')).not.toHaveAccessibleDescription(pk.suggested);
 
     await userEvent.clear(description());
     await userEvent.type(description(), 'Petrol');
@@ -93,8 +112,7 @@ describe('category suggestion in the expense form', () => {
     await userEvent.type(description(), 'Tesco');
     expect(trigger('Food')).toBeInTheDocument();
 
-    await userEvent.click(trigger('Food'));
-    await userEvent.click(screen.getByRole('radio', { name: /Household/ }));
+    await pick('Food', 'Household');
     expect(trigger('Household')).toBeInTheDocument();
     expect(mark()).toBeNull();
 
@@ -116,12 +134,38 @@ describe('category suggestion in the expense form', () => {
     await userEvent.type(description(), 'Uber');
     expect(trigger('Transport')).toBeInTheDocument();
     expect(mark()).toBeVisible();
-    await userEvent.click(trigger('Transport'));
-    await userEvent.click(screen.getByRole('radio', { name: /Transport/ }));
+    await pick('Transport', 'Transport');
     expect(mark()).toBeNull();
     await userEvent.clear(description());
     await userEvent.type(description(), 'Netflix');
     expect(trigger('Transport')).toBeInTheDocument();
+  });
+
+  it('opening and closing the sheet without a pick keeps the suggestion', async () => {
+    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    renderAt('/group/add');
+    await screen.findByLabelText(e.form.amount);
+    await userEvent.type(description(), 'Tesco');
+    expect(trigger('Food')).toBeInTheDocument();
+
+    // The close button, then Escape, then a tap on the backdrop: none is a pick.
+    await userEvent.click(trigger('Food'));
+    await userEvent.click(screen.getByRole('button', { name: pk.close }));
+    expect(sheet()).toBeNull();
+    await userEvent.click(trigger('Food'));
+    await userEvent.keyboard('{Escape}');
+    expect(sheet()).toBeNull();
+    await userEvent.click(trigger('Food'));
+    const backdrop = sheet()?.parentElement;
+    if (backdrop == null) throw new Error('expected the sheet backdrop');
+    await userEvent.click(backdrop);
+    expect(sheet()).toBeNull();
+    expect(mark()).toBeVisible();
+
+    await userEvent.clear(description());
+    await userEvent.type(description(), 'Uber');
+    expect(trigger('Transport')).toBeInTheDocument();
+    expect(mark()).toBeVisible();
   });
 
   it('editing a saved expense never changes its category', async () => {
