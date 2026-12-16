@@ -171,7 +171,4 @@ export const sheets = {
     invalid: 'Enter an amount, for example 2.75.',
     discountTooBig: 'The discount is more than the price.',
   },
-  settle: {
-    summary: 'Records the payment for everyone in the group',
-  },
 };

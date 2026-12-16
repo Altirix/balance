@@ -14,17 +14,16 @@ import {
 } from '../../features/export';
 import { todayOf } from '../../group/events';
 import { RANGE_KEYS, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
+import { ActionRow, FieldRow, NavRow, PickRow, RowGroup } from '../../components/Card';
 import {
-  ActionRow,
-  Card,
-  NavRow,
-  OpenRow,
-  Row,
-  RowGroup,
-  Rows,
-  SelectRow,
-} from '../../components/Card';
-import { DownloadIcon, FileIcon, RestoreIcon, TableIcon, UploadIcon } from '../../components/icons';
+  CalendarIcon,
+  DownloadIcon,
+  FileIcon,
+  PrinterIcon,
+  RestoreIcon,
+  TableIcon,
+  UploadIcon,
+} from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
@@ -132,10 +131,11 @@ export function Export() {
         ))}
       </RowGroup>
 
-      <Card id="export-pdf-title" title={s.pdfTitle} count={s.pdfFormat}>
-        <Rows>
-          <SelectRow
+      <RowGroup id="export-pdf-title" heading={`${s.pdfTitle} · ${s.pdfFormat}`}>
+        <li>
+          <PickRow
             id="export-period"
+            Icon={CalendarIcon}
             label={s.period}
             sub={s.periodSub}
             value={key}
@@ -143,9 +143,11 @@ export function Export() {
             name={(k) => t.summary.ranges[k]}
             onChange={setKey}
           />
-          {key === 'custom'
-            ? (['from', 'to'] as const).map((end) => (
-                <Row key={end} label={<label htmlFor={`export-${end}`}>{t.common[end]}</label>}>
+        </li>
+        {key === 'custom'
+          ? (['from', 'to'] as const).map((end) => (
+              <li key={end}>
+                <FieldRow label={<label htmlFor={`export-${end}`}>{t.common[end]}</label>}>
                   <input
                     id={`export-${end}`}
                     className="export__date"
@@ -154,12 +156,20 @@ export function Export() {
                     aria-invalid={backwards}
                     onChange={(e) => setCustom({ ...custom, [end]: e.target.value })}
                   />
-                </Row>
-              ))
-            : null}
-          <OpenRow label={s.pdfOpen} sub={s.pdfOpenSub} to={printTo} disabled={backwards} />
-        </Rows>
-      </Card>
+                </FieldRow>
+              </li>
+            ))
+          : null}
+        <li>
+          <NavRow
+            to={printTo}
+            label={s.pdfOpen}
+            sub={s.pdfOpenSub}
+            Icon={PrinterIcon}
+            disabled={backwards}
+          />
+        </li>
+      </RowGroup>
       <FieldError>{backwards && t.summary.customBackwards}</FieldError>
 
       <RowGroup id="export-json-title" heading={s.jsonTitle}>

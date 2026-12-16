@@ -217,7 +217,7 @@ function Preview({ form, view, pair }: { form: PaymentForm; view: BalanceView; p
   );
 }
 
-/** What Mark as paid records, or why the save failed (board SettleUpFailed), and the button. */
+/** Why the save failed (board SettleUpFailed), when it did, and the button. */
 function SettleFoot({ form }: { form: PaymentForm }) {
   const s = t.balances.settle;
   return (
@@ -226,9 +226,7 @@ function SettleFoot({ form }: { form: PaymentForm }) {
         <p role="alert" className="form-actions__problem">
           {s.saveFailed}
         </p>
-      ) : (
-        <p className="form-actions__summary">{t.sheets.settle.summary}</p>
-      )}
+      ) : null}
       <button
         type="submit"
         className="button button--block"

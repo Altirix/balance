@@ -515,6 +515,7 @@ a.app-brand:hover {
   cursor: pointer;
 }
 
+.more__row--disabled,
 .more__row--button:disabled {
   color: var(--color-text-muted);
   cursor: default;
@@ -555,6 +556,7 @@ button.more__row:hover {
 }
 
 .more__row-icon {
+  flex: none;
   width: 19px;
   height: 19px;
   margin-inline: var(--space-0-5);
