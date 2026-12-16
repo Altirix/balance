@@ -512,7 +512,7 @@ Route `/expenses` · operators typed, shown as chips
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpensesSearchFiltered.png" width="180" alt="Board ExpensesSearchFiltered"></td><td><img src="app/light/mobile/expenses-search-filtered.webp" width="180" alt="App, expenses-search-filtered, light"></td><td>7.7%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesSearchFilteredDark.png" width="180" alt="Board ExpensesSearchFilteredDark"></td><td><img src="app/dark/mobile/expenses-search-filtered.webp" width="180" alt="App, expenses-search-filtered, dark"></td><td>4.4%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesSearchFilteredDark.png" width="180" alt="Board ExpensesSearchFilteredDark"></td><td><img src="app/dark/mobile/expenses-search-filtered.webp" width="180" alt="App, expenses-search-filtered, dark"></td><td>4.4%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### expenses-filter-category

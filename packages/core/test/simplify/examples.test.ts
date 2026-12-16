@@ -239,7 +239,10 @@ describe('limit boundary', () => {
     console.info(`exactTransfers n = 20: median ${times[1]?.toFixed(1)} ms`);
     expect(transfers).toHaveLength(19);
     settlesAll(b, transfers);
-    expect(times[1]).toBeLessThan(3000);
+    // Stryker's instrumented copy (globalThis.__stryker__) counts every statement and runs
+    // several times slower: the budget is for the real code, so it only holds outside it.
+    const budget = '__stryker__' in globalThis ? 15_000 : 3000;
+    expect(times[1]).toBeLessThan(budget);
   });
 });
 
