@@ -15,6 +15,10 @@ export interface DocsPageInput {
   boards: ReadonlyMap<string, string>;
   /** Paths under the app folder of every app picture there (`light/mobile/balances.webp`). */
   shots: ReadonlySet<string>;
+  /** Drift score of each pair, `<screen id>.<theme>` → percent (docs/design/app/scores.json). */
+  scores: Readonly<Record<string, number>>;
+  /** Accepted drift of the listed pairs (docs/design/drift.json). */
+  accepted: Readonly<Record<string, { max: number; why: string }>>;
   /** Paths from the page's folder. */
   boardsPath: string;
   appPath: string;
@@ -47,6 +51,27 @@ function cell(path: string | undefined, alt: string, missing: string, width: num
     : `<td><img src="${path}" width="${width}" alt="${alt}"></td>`;
 }
 
+/** The drift score of a pair and what is accepted for it. */
+function driftCell(key: string, input: DocsPageInput): string {
+  const score = input.scores[key];
+  if (score === undefined) return '';
+  const entry = input.accepted[key];
+  return entry === undefined
+    ? `${score}%`
+    : `${score}%<br>accepted ${entry.max}%:<br><em>${entry.why}</em>`;
+}
+
+/** The pairs that drift most, worst first. */
+function worst(input: DocsPageInput, count: number): string[] {
+  return Object.entries(input.scores)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .slice(0, count)
+    .map(([key, score]) => {
+      const id = key.slice(0, key.lastIndexOf('.'));
+      return `| [${id}](#${id}) | ${key.slice(id.length + 1)} | ${score}% |`;
+    });
+}
+
 function screenSection(screen: DesignScreen, input: DocsPageInput): string {
   const rows = (['light', 'dark'] as const).map((theme) => {
     const board = theme === 'dark' ? screen.boards.dark : screen.boards.light;
@@ -59,6 +84,7 @@ function screenSection(screen: DesignScreen, input: DocsPageInput): string {
       `<tr><th>${title(theme)}</th>` +
       cell(boardPath, `Board ${board ?? ''}`.trim(), boardMissing, input.width) +
       cell(shotPath, `App, ${screen.id}, ${theme}`, 'Not captured by spec 49', input.width) +
+      `<td>${driftCell(`${screen.id}.${theme}`, input)}</td>` +
       '</tr>'
     );
   });
@@ -71,7 +97,7 @@ function screenSection(screen: DesignScreen, input: DocsPageInput): string {
     facts.join(' · '),
     '',
     '<table>',
-    '<tr><th></th><th>Board</th><th>App</th></tr>',
+    '<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>',
     ...rows,
     '</table>',
   ].join('\n');
@@ -106,6 +132,15 @@ export function docsPage(input: DocsPageInput): string {
     'An app picture is only replaced when it changed by more than a few pixels.',
     'A screen with no app picture is one that spec 49 does not reach yet.',
     'Settings are under `docs` in `docs/design/review.config.json`.',
+    '',
+    '## Most drift',
+    '',
+    'Drift is the share of the board where the app differs by more than a pixel, both showing',
+    'the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `docs/design/drift.json`.',
+    '',
+    '| Screen | Theme | Drift |',
+    '| --- | --- | --- |',
+    ...worst(input, 20),
     '',
     '## Screens',
     '',

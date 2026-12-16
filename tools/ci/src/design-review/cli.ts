@@ -66,13 +66,9 @@ const list = (value: string | undefined) =>
     .filter((v) => v !== '');
 
 /** `pnpm design:drift`. */
-function drift(shots: string | undefined, log: string | undefined, accept: boolean): void {
-  if (shots === undefined && log === undefined) throw new Error(USAGE);
-  const lines =
-    log === undefined
-      ? designDrift(typed(shots ?? ''), accept)
-      : designDriftFromLog(typed(log), accept);
-  for (const line of lines) console.log(line);
+function drift(shots: string | undefined, accept: boolean): void {
+  if (shots === undefined) throw new Error(USAGE);
+  for (const line of designDrift(typed(shots), accept)) console.log(line);
 }
 
 async function main(): Promise<void> {
@@ -104,8 +100,7 @@ async function main(): Promise<void> {
     return;
   }
   if (positionals[0] === 'drift' && positionals.length === 1) {
-    if (values.shots === undefined) throw new Error(USAGE);
-    for (const line of designDrift(typed(values.shots), values.accept)) console.log(line);
+    drift(values.shots, values.accept);
     return;
   }
   if (positionals[0] === 'parts' && positionals.length === 1) {
