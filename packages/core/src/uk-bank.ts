@@ -76,8 +76,31 @@ const LABELS: readonly [RegExp, keyof PastedBankDetails][] = [
 
 /** "Here are my account details: A Name" puts the name after a greeting. */
 const GREETING = /\bdetails$/i;
-/** The same with the name on the next line: joined onto the greeting before reading. */
-const NAME_BELOW = /(\bdetails:)[ \t]*\r?\n[ \t]*([^:\r\n]+)$/im;
+
+/**
+ * The lines of a pasted block, with a name on the line after "…details:" joined onto it. Plain
+ * string steps, no regular expression over the whole text (CodeQL: polynomial regex).
+ */
+function bankLines(text: string): string[] {
+  const lines = text.split('\n').map((line) => line.trim());
+  const out: string[] = [];
+  for (const line of lines) {
+    const last = out.length - 1;
+    const prev = out[last];
+    if (
+      prev !== undefined &&
+      prev.endsWith(':') &&
+      GREETING.test(prev.slice(0, -1).trim()) &&
+      line !== '' &&
+      !line.includes(':')
+    ) {
+      out[last] = `${prev} ${line}`;
+    } else {
+      out.push(line);
+    }
+  }
+  return out;
+}
 
 /**
  * Read a block of "Label: value" lines, as banking apps share them ("Account name: …",
@@ -87,7 +110,7 @@ const NAME_BELOW = /(\bdetails:)[ \t]*\r?\n[ \t]*([^:\r\n]+)$/im;
  */
 export function parseBankDetails(text: string): PastedBankDetails | null {
   const found: PastedBankDetails = {};
-  for (const line of text.replace(NAME_BELOW, '$1 $2').split(/\r?\n/)) {
+  for (const line of bankLines(text)) {
     const at = line.indexOf(':');
     if (at < 0) continue;
     const label = line.slice(0, at).trim();

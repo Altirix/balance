@@ -2,9 +2,9 @@ import { categoryById, type PaymentHandle } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { suggestHandle } from '../../src/index';
 
-const UTILITIES = categoryById('utilities').entityId;
+const UTILITIES = categoryById('utilities').entityId as NonNullable<PaymentHandle['use_for']>;
 const ELECTRICITY = categoryById('electricity').entityId;
-const FOOD = categoryById('food').entityId;
+const FOOD = categoryById('food').entityId as NonNullable<PaymentHandle['use_for']>;
 
 type State = Parameters<typeof suggestHandle>[0];
 
