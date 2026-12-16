@@ -1,0 +1,821 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { CompareSide, MergeChoices, RowChoice } from '@balance/core';
+import type { ExpenseScreenContext } from '../expenses/state';
+import { useIsDemoGroup } from '../demo';
+import { t } from '../../i18n';
+import { syncInputs } from '../../state/sync-status';
+import {
+  applyRow,
+  applyTotals,
+  attachRows,
+  chooseRow,
+  chooseTotals,
+  filesKey,
+  lineEdited,
+  noReadings,
+  reviewFromSession,
+  settle,
+  startSession,
+  syncAfterEdit,
+  withReading,
+  type CompareSession,
+  type Reading,
+  type Readings,
+} from './compare';
+import { SCAN_MAX_PHOTOS } from './constants';
+import { clearReviewDraft, loadReviewDraft, saveReviewDraft } from './draft-store';
+import type { ScanFailure } from './failure';
+import { deviceReader } from './ocr/device';
+import { isPdfFile, planPicked } from './pdf/run';
+import {
+  appliedOf,
+  currentSide,
+  defaultsFor,
+  failureSentence,
+  isEdited,
+  linesPrint,
+  photosGone,
+  photosInMemory,
+  readingsOf,
+  serverResult,
+  singleResult,
+  stitchResult,
+} from './results';
+import { emptyReview, type ReviewState } from './review';
+import { runScan, scanMaxPhotos, type ScanLimits, type ScanOutcome, type ScanStage } from './run';
+import { useScanLimits } from './status';
+import type { StitchPieces } from './stitch/draft';
+import { addPhotos, emptyPhotoList, withRead, type PhotoList } from './stitch/photos';
+import type { DeviceStage, PreparedPhoto } from './stitch/read-page';
+import { runOnePhoto, runStitch, type StitchOutcome } from './stitch/run';
+
+/*
+ * One scan of a receipt, from the capture to the review: which view shows, the photos and their
+ * readings, the compare of two readings, and the review draft. The scan screen only draws the
+ * snapshot and calls the actions. Photos and readings stay in memory: only the review draft is
+ * kept, in the session storage of the tab (draft-store.ts).
+ */
+
+export type ScanMode = 'device' | 'server';
+
+export type ScanPhase =
+  | { kind: 'capture' }
+  /** The guided receipt camera (device path only). */
+  | { kind: 'camera' }
+  | {
+      kind: 'working';
+      path: ScanMode;
+      stage: ScanStage | DeviceStage;
+      share: number | null;
+      /** Which photo of several is being read, or null. */
+      photo: { index: number; count: number } | null;
+      /** Photos of this scan on the server path, when there are several. */
+      photos?: number;
+    }
+  | { kind: 'failed'; failure: ScanFailure; path: ScanMode }
+  /** Before the photos go to the server for a compare: the words, then a tap. */
+  | { kind: 'consent'; have: number; sent: number }
+  /** The side by side of the two readings. */
+  | { kind: 'compare' }
+  | { kind: 'review' };
+
+type Progress = Partial<Omit<Extract<ScanPhase, { kind: 'working' }>, 'kind' | 'path'>>;
+
+export interface ScanSnapshot {
+  phase: ScanPhase;
+  review: ReviewState | null;
+  /** The photos of the receipt. Each keeps the text its read left, so a photo is read once. */
+  list: PhotoList;
+  /** Set when the list holds the parts of one PDF or one long screenshot (13.6), not photos. */
+  pieces: StitchPieces | null;
+  /** The two readings of the photos in memory. */
+  readings: Readings;
+  compare: CompareSession | null;
+  compareNotes: string[];
+  /** A sentence above the photos of the review: a failed read again, or photos left out. */
+  notice: string | null;
+  /** The one picked photo, for "Keep the photo". */
+  photo: File | null;
+  /** The last picked photo, so "Try the server instead" needs no new pick. */
+  lastFile: File | null;
+  /** The pictures the reader read of each photo, by the photo's file. Never stored or sent. */
+  prepared: ReadonlyMap<Blob, PreparedPhoto>;
+  /** True when the member changed the lines since the last reading. */
+  edited: boolean;
+  /** A draft from before a reload whose photos are gone. */
+  restored: boolean;
+}
+
+export interface ScanEnv {
+  ctx: ExpenseScreenContext;
+  auth: { token: string; grant: string | null };
+  limits: ScanLimits | null;
+  /** Photos of one receipt that the server reads in one scan. 1 keeps the one photo path. */
+  serverMax: number;
+  online: boolean;
+}
+
+type Done<T> = Exclude<T, { kind: 'cancelled' }>;
+
+/** What a running read may do while it is the current one. */
+interface Live {
+  signal: AbortSignal;
+  working: (path: ScanMode, progress?: Progress) => void;
+  keep: (file: Blob, picture: PreparedPhoto) => void;
+}
+
+interface SideInput {
+  files: File[];
+  /** The photos of the review with their reads, when the list is the same photos. */
+  photos: PhotoList['photos'] | null;
+  env: ScanEnv;
+  live: Live;
+}
+
+/** One reading of a compare: on this device, or on the server with the photos it takes. */
+async function readSide(path: ScanMode, { files, photos, env, live }: SideInput) {
+  const key = filesKey(files);
+  const { currency } = env.ctx;
+  if (path === 'device') {
+    const [only] = files;
+    const list = photos ?? addPhotos(emptyPhotoList, files, SCAN_MAX_PHOTOS).list.photos;
+    const out =
+      files.length === 1 && only !== undefined
+        ? await runOnePhoto({
+            file: only,
+            currency,
+            signal: live.signal,
+            onStage: (stage, share) => live.working(path, { stage, share }),
+            onPrepared: (picture) => live.keep(only, picture),
+          })
+        : await runStitch({
+            photos: list,
+            currency,
+            signal: live.signal,
+            onStage: (stage, share, at) => live.working(path, { stage, share, photo: at }),
+            onPrepared: (id, picture) => {
+              const photo = list.find((p) => p.id === id);
+              if (photo !== undefined) live.keep(photo.file, picture);
+            },
+          });
+    return out.kind === 'done' ? { kind: out.kind, reading: { ...out, key }, shrunk: false } : out;
+  }
+  const sent = files.slice(0, env.serverMax);
+  const out = await runScan({
+    files: sent,
+    groupId: env.ctx.groupId,
+    auth: env.auth,
+    limits: env.limits as ScanLimits,
+    signal: live.signal,
+    onStage: (stage) => live.working(path, { stage, photos: sent.length }),
+  });
+  if (out.kind !== 'done') return out;
+  const reading: Reading = { ...out, key: filesKey(sent), serverPhotos: sent.length };
+  return { kind: out.kind, reading, shrunk: out.shrunk === true };
+}
+
+/** Never silent: say when photos were left out of the server reading or made smaller. */
+function sideNotes(path: ScanMode, all: number, shrunk: boolean, serverMax: number): string[] {
+  if (path === 'device') return [];
+  const sent = Math.min(all, serverMax);
+  return [
+    sent < all ? t.scan.stitch.limitDropped(sent, serverMax) : null,
+    shrunk ? t.scan.stitch.shrunk : null,
+  ].filter((n): n is string => n !== null);
+}
+
+/** What stops a compare from reading both sides: no server reader, or no consent yet. */
+type CompareStop =
+  | { kind: 'cancelled' }
+  | { kind: 'unavailable' }
+  | { kind: 'consent'; have: Readings }
+  | { kind: 'failed'; failure: ScanFailure; have: Readings }
+  | { kind: 'done'; have: Readings; notes: string[] };
+
+type SessionState = Omit<ScanSnapshot, 'edited' | 'restored'>;
+
+/** One scan of a receipt. The screen reads `get()` through `useScanSession`. */
+export class ScanSession {
+  private env: ScanEnv;
+  private readonly restoredDraft: ReviewState | null;
+  private state: SessionState;
+
+  // The lines as the scan made them, to tell whether the member edited them.
+  private fresh: string | null = null;
+  private abort: AbortController | null = null;
+
+  // Both readers on at the capture screen: after the device read, ask to send for a compare.
+  private both = false;
+
+  // What waits for the tap on the consent step.
+  private pending: { files: File[]; have: Readings } | null = null;
+
+  // Where to go back to when a read of the photos is cancelled or fails.
+  private before: { list: PhotoList; review: ReviewState | null } | null = null;
+  private readonly listeners = new Set<() => void>();
+  private snapshot: ScanSnapshot;
+
+  constructor(env: ScanEnv) {
+    this.env = env;
+    this.restoredDraft = loadReviewDraft(env.ctx.groupId);
+    this.state = {
+      phase: this.restoredDraft === null ? { kind: 'capture' } : { kind: 'review' },
+      review: this.restoredDraft,
+      list: emptyPhotoList,
+      pieces: null,
+      readings: noReadings,
+      compare: null,
+      compareNotes: [],
+      notice: null,
+      photo: null,
+      lastFile: null,
+      prepared: new Map(),
+    };
+    this.snapshot = this.snapshotOf();
+    // The kept draft is written again as it reads now.
+    if (this.restoredDraft !== null) saveReviewDraft(env.ctx.groupId, this.restoredDraft);
+  }
+
+  private snapshotOf = (): ScanSnapshot => ({
+    ...this.state,
+    edited: this.state.review !== null && isEdited(this.state.review, this.fresh),
+    restored:
+      this.restoredDraft !== null &&
+      this.state.photo === null &&
+      this.state.review !== null &&
+      photosGone(this.state.review, this.state.list),
+  });
+
+  private set = (patch: Partial<SessionState>) => {
+    const was = this.state;
+    this.state = { ...this.state, ...patch };
+    // A draft that waits in the tab session is kept up to date while the member edits it.
+    const { review, phase } = this.state;
+    if (phase.kind === 'review' && review !== null) {
+      if (review !== was.review || was.phase.kind !== 'review') {
+        saveReviewDraft(this.env.ctx.groupId, review);
+      }
+    }
+    this.snapshot = this.snapshotOf();
+    for (const listener of this.listeners) listener();
+  };
+
+  private toReview = () => this.set({ phase: { kind: 'review' } });
+
+  private unavailable = (): ScanFailure => ({ kind: this.env.online ? 'unavailable' : 'offline' });
+
+  private filesNow = () => photosInMemory(this.state.list.photos, this.state.photo);
+
+  private stopRun = () => {
+    this.abort?.abort();
+    this.abort = null;
+  };
+
+  /**
+   * Starts a read of the photos: a read still running is cancelled first. Its progress and its
+   * outcome count only while it is the current read.
+   */
+  private run = <T extends { kind: string }>(
+    task: (live: Live) => Promise<T>,
+    done: (outcome: Done<T>) => void,
+  ) => {
+    this.abort?.abort();
+    const controller = new AbortController();
+    this.abort = controller;
+    const { signal } = controller;
+    const live: Live = {
+      signal,
+      working: (path, progress) => {
+        if (signal.aborted) return;
+        const base = { stage: 'preparing' as const, share: null, photo: null };
+        this.set({ phase: { kind: 'working', path, ...base, ...progress } });
+      },
+      keep: (file, picture) => {
+        if (!signal.aborted)
+          this.set({ prepared: new Map(this.state.prepared).set(file, picture) });
+      },
+    };
+    void task(live).then((outcome) => {
+      if (this.abort !== controller) return;
+      this.abort = null;
+      if (outcome.kind !== 'cancelled') done(outcome as Done<T>);
+    });
+  };
+
+  /**
+   * A read of the photos failed. With no review yet the failure view shows; else the review stays
+   * as it was and the reason shows above the photos.
+   */
+  private failBack = (
+    previous: { list: PhotoList; review: ReviewState | null },
+    failure: ScanFailure,
+    path: ScanMode,
+  ) => {
+    if (previous.review === null) this.set({ phase: { kind: 'failed', failure, path } });
+    else
+      this.set({
+        list: previous.list,
+        notice: failureSentence(failure),
+        phase: { kind: 'review' },
+      });
+  };
+
+  private startReview = (review: ReviewState, photo: File | null) => {
+    this.fresh = linesPrint(review);
+    // A new reading ends the compare of the old one.
+    this.set({ compare: null, photo, review, phase: { kind: 'review' } });
+  };
+
+  private addReading = (path: ScanMode, reading: Reading) =>
+    this.set({ readings: withReading(this.state.readings, path, reading) });
+
+  /** After both readers were on and the device read: ask before the photos go to the server. */
+  private askToSend = (files: File[], reading: Reading) => {
+    if (!this.both) return;
+    this.both = false;
+    this.pending = { files, have: { device: reading, server: null } };
+    this.set({ phase: this.consentPhase(files) });
+  };
+
+  private consentPhase = (files: File[]): ScanPhase => ({
+    kind: 'consent',
+    have: files.length,
+    sent: Math.min(files.length, this.env.serverMax),
+  });
+
+  /** A change that the compare makes to the review. It keeps the "edited" mark of the member. */
+  private programmatic = (next: ReviewState) => {
+    const edited = this.state.review !== null && isEdited(this.state.review, this.fresh);
+    if (!edited) this.fresh = linesPrint(next);
+    this.set({ review: next });
+  };
+
+  private scanFile = (file: File, path: ScanMode) => {
+    this.set({ lastFile: file, notice: null });
+    this.before = null;
+    const { limits } = this.env;
+    if (path === 'server' && limits === null) {
+      this.stopRun();
+      this.set({ phase: { kind: 'failed', failure: this.unavailable(), path } });
+      return;
+    }
+    const defaults = defaultsFor(this.env.ctx, false);
+    this.run<ScanOutcome | StitchOutcome>(
+      (live) => {
+        live.working(path);
+        if (path === 'server' && limits !== null) {
+          return runScan({
+            groupId: this.env.ctx.groupId,
+            auth: this.env.auth,
+            files: [file],
+            limits,
+            signal: live.signal,
+            onStage: (stage) => live.working(path, { stage }),
+          });
+        }
+        return runOnePhoto({
+          file,
+          currency: this.env.ctx.currency,
+          signal: live.signal,
+          onStage: (stage, share) => live.working(path, { stage, share }),
+          onPrepared: (picture) => live.keep(file, picture),
+        });
+      },
+      (outcome) => {
+        if (outcome.kind === 'failed') {
+          this.both = false;
+          this.set({ phase: { kind: 'failed', failure: outcome.failure, path } });
+          return;
+        }
+        const { state: review, reading } = singleResult(outcome, file, defaults);
+        this.addReading(path, reading);
+        this.startReview(review, file);
+        if (path === 'device') this.askToSend([file], reading);
+      },
+    );
+  };
+
+  /**
+   * Reads the photos of the list that no read has seen, then joins them all into one draft. Each
+   * photo is read once and keeps its text, so adding one photo reads one photo. A cancel or a
+   * failure with a review on screen goes back to that review as it was.
+   */
+  /** A change of the photos of the review, read again on this device (or a first read). */
+  stitch = (next: PhotoList, dropped = 0, from: StitchPieces | null = null) => {
+    const previous = { list: this.state.list, review: this.state.review };
+    this.run(
+      (live) => {
+        this.before = previous;
+        // The server takes one photo: after photos were joined it has nothing to retry with.
+        this.set({ lastFile: null, notice: null, list: next, pieces: from });
+        live.working('device');
+        return runStitch({
+          ...(from === null ? {} : { pieces: from }),
+          photos: next.photos,
+          currency: this.env.ctx.currency,
+          signal: live.signal,
+          onStage: (stage, share, at) => live.working('device', { stage, share, photo: at }),
+          onRead: (id, read) => {
+            if (!live.signal.aborted) this.set({ list: withRead(this.state.list, id, read) });
+          },
+          onPrepared: (id, picture) => {
+            const photo = next.photos.find((p) => p.id === id);
+            if (photo !== undefined) live.keep(photo.file, picture);
+          },
+        });
+      },
+      (outcome) => {
+        if (outcome.kind === 'failed') {
+          this.failBack(previous, outcome.failure, 'device');
+          return;
+        }
+        const files = next.photos.map((p) => p.file);
+        const defaults = defaultsFor(this.env.ctx, false);
+        const made = stitchResult(outcome, files, previous.review, defaults);
+        this.addReading('device', made.reading);
+        this.startReview(made.state, null);
+        const over = dropped > 0;
+        this.set({
+          notice: over ? t.scan.stitch.limitDropped(next.photos.length, SCAN_MAX_PHOTOS) : null,
+        });
+        this.askToSend(files, made.reading);
+      },
+    );
+  };
+
+  /**
+   * Sends the photos of the list to the server in one scan, in the order of the list. The scan
+   * keeps no photo on the server, so every change of the list sends all of them again. A cancel or
+   * a failure with a review on screen goes back to that review as it was.
+   */
+  send = (next: PhotoList, dropped = 0) => {
+    const { limits } = this.env;
+    if (limits === null) {
+      if (this.state.review !== null && this.state.phase.kind === 'review') {
+        this.set({ notice: failureSentence(this.unavailable()) });
+      } else this.set({ phase: { kind: 'failed', failure: this.unavailable(), path: 'server' } });
+      return;
+    }
+    const previous = { list: this.state.list, review: this.state.review };
+    const files = next.photos.map((p) => p.file);
+    const photos = files.length;
+    this.run(
+      (live) => {
+        this.before = previous;
+        this.set({ lastFile: null, notice: null, list: next });
+        live.working('server', { photos });
+        return runScan({
+          groupId: this.env.ctx.groupId,
+          auth: this.env.auth,
+          files,
+          limits,
+          signal: live.signal,
+          onStage: (stage) => live.working('server', { stage, photos }),
+        });
+      },
+      (outcome) => {
+        if (outcome.kind === 'failed') {
+          this.failBack(previous, outcome.failure, 'server');
+          return;
+        }
+        const limit = { dropped, max: this.env.serverMax };
+        const made = serverResult(
+          outcome,
+          files,
+          previous.review,
+          defaultsFor(this.env.ctx, false),
+          limit,
+        );
+        const [only] = files;
+        this.addReading('server', made.reading);
+        this.startReview(made.state, photos === 1 && only !== undefined ? only : null);
+        this.set({ notice: made.notice });
+      },
+    );
+  };
+
+  /** Opens the side by side of two readings. */
+  private openCompare = (have: Readings, current: CompareSide) => {
+    const { compare, review } = this.state;
+    const next =
+      compare !== null && compare.device === have.device && compare.server === have.server
+        ? compare
+        : startSession(have, current);
+    if (next === null) {
+      this.set({ notice: t.scan.compare.currencyDiffers, phase: { kind: 'review' } });
+      return;
+    }
+    if (next !== compare && review !== null) {
+      // The lines get their rows now, so the marks show on the review after Back as well as
+      // after "Use this result". The review is the reading of the current side, so it holds the
+      // default choices already.
+      this.programmatic(attachRows(review, next));
+      this.set({ compare: { ...next, applied: true }, phase: { kind: 'compare' } });
+    } else this.set({ compare: next, phase: { kind: 'compare' } });
+  };
+
+  /**
+   * Reads the photos the other way and opens the compare. The device reading comes first (it needs
+   * no consent), then the server reading after the member has seen the words and tapped. The
+   * server reading is a normal scan: limits, progress, cancel, and failures are the same. A cancel
+   * or a failure goes back to the review as it was, with the reason above the photos.
+   */
+  private runCompare = (files: File[], start: Readings, consented: boolean) => {
+    const { review, list } = this.state;
+    if (review === null || files.length === 0) return;
+    const key = filesKey(files);
+    const current = currentSide(review);
+    const sameList =
+      list.photos.length === files.length && list.photos.every((p, i) => p.file === files[i]);
+    const photos = sameList ? list.photos : null;
+    const stop = (notice: string | null) => {
+      this.before = null;
+      this.set({ notice, phase: { kind: 'review' } });
+    };
+    this.run(
+      async (live): Promise<CompareStop> => {
+        this.before = { list, review };
+        this.set({ notice: null });
+        let have = start;
+        const notes: string[] = [];
+        for (const path of ['device', 'server'] as const) {
+          if (have[path] !== null) continue;
+          if (path === 'server' && this.env.limits === null) return { kind: 'unavailable' };
+          if (path === 'server' && !consented) return { kind: 'consent', have };
+          live.working(path);
+          const out = await readSide(path, { files, photos, env: this.env, live });
+          if (out.kind === 'cancelled') return out;
+          if (out.kind === 'failed') return { kind: 'failed', failure: out.failure, have };
+          notes.push(...sideNotes(path, files.length, out.shrunk, this.env.serverMax));
+          have = withReading(have, path, { ...out.reading, key });
+        }
+        return { kind: 'done', have, notes };
+      },
+      (outcome) => {
+        if (outcome.kind === 'unavailable') {
+          stop(failureSentence(this.unavailable()));
+        } else if (outcome.kind === 'consent') {
+          this.before = null;
+          this.pending = { files, have: outcome.have };
+          this.set({ phase: this.consentPhase(files) });
+        } else if (outcome.kind === 'failed') {
+          this.set({ readings: outcome.have });
+          stop(failureSentence(outcome.failure));
+        } else {
+          this.before = null;
+          this.set({ readings: outcome.have, compareNotes: outcome.notes });
+          this.openCompare(outcome.have, current);
+        }
+      },
+    );
+  };
+
+  /** Photos from the gallery or the guided camera, read on this device. */
+  private readOnDevice = (files: File[]) => {
+    const { list: first, dropped } = addPhotos(emptyPhotoList, files, SCAN_MAX_PHOTOS);
+    const [only] = first.photos;
+    this.before = null;
+    if (first.photos.length === 1 && only !== undefined) {
+      // One photo works as it always did.
+      this.set({ list: first });
+      this.scanFile(only.file, 'device');
+      return;
+    }
+    this.stitch(first, dropped);
+  };
+
+  private pickPhotos = (files: File[], path: ScanMode) => {
+    if (path === 'device') {
+      this.readOnDevice(files);
+      return;
+    }
+    if (this.env.serverMax > 1) {
+      const { list: first, dropped } = addPhotos(emptyPhotoList, files, this.env.serverMax);
+      this.before = null;
+      this.send(first, dropped);
+      return;
+    }
+    // This server reads one photo.
+    this.set({ list: emptyPhotoList });
+    const [file] = files;
+    if (file !== undefined) this.scanFile(file, 'server');
+  };
+
+  private canTryServer = () => tryServerOffered(this.snapshot, this.env.limits);
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  get = () => this.snapshot;
+
+  /** The reader settings and the group, as the screen knows them now. */
+  setEnv = (next: ScanEnv) => {
+    this.env = next;
+  };
+
+  /** Photos from the gallery or the guided camera. A PDF or a long screenshot is split first. */
+  pick = (files: File[], choice: { mode: ScanMode; both: boolean }) => {
+    const serverAvailable = this.env.limits !== null;
+    const path = serverAvailable && !choice.both ? choice.mode : 'device';
+    // A PDF is read on this device.
+    if (path === 'server' && !files.some(isPdfFile)) {
+      this.both = false;
+      this.pickPhotos(files, path);
+      return;
+    }
+    this.run(
+      (live) => {
+        live.working('device');
+        return planPicked(files, { currency: this.env.ctx.currency, signal: live.signal });
+      },
+      (plan) => {
+        if (plan.kind === 'failed') {
+          this.set({ phase: { kind: 'failed', failure: plan.failure, path: 'device' } });
+          return;
+        }
+        if (plan.kind === 'pieces') {
+          const prepared = new Map(this.state.prepared);
+          for (const [file, picture] of plan.prepared) prepared.set(file, picture);
+          this.set({ prepared });
+          this.before = null;
+          this.stitch(plan.list, 0, plan.pieces);
+          return;
+        }
+        this.both = serverAvailable && choice.both;
+        this.pickPhotos(files, path);
+      },
+    );
+  };
+
+  openCamera = () => this.set({ phase: { kind: 'camera' } });
+
+  toCapture = () => this.set({ phase: { kind: 'capture' } });
+
+  /** "Try again" of the failure view. */
+  retry = () => this.set({ list: emptyPhotoList, phase: { kind: 'capture' } });
+
+  backToReview = this.toReview;
+
+  cancel = () => {
+    this.stopRun();
+    this.both = false;
+    // The reader worker stops with the cancel. Its memory goes back at once.
+    void deviceReader.terminate();
+    const back = this.before;
+    this.before = null;
+    if (back !== null && back.review !== null) {
+      this.set({ list: back.list, review: back.review, phase: { kind: 'review' } });
+    } else this.set({ list: emptyPhotoList, phase: { kind: 'capture' } });
+  };
+
+  tryServer = () => {
+    if (!this.canTryServer()) return;
+    // A server that reads several photos keeps the photo in the list, so "Add another photo"
+    // works on the new draft.
+    if (this.env.serverMax > 1 && this.state.list.photos.length === 1) this.send(this.state.list);
+    else if (this.state.lastFile !== null) this.scanFile(this.state.lastFile, 'server');
+  };
+
+  byHand = () => this.startReview(emptyReview(defaultsFor(this.env.ctx, true)), null);
+
+  startOver = () => {
+    clearReviewDraft(this.env.ctx.groupId);
+    this.both = false;
+    this.pending = null;
+    this.fresh = null;
+    this.set({
+      review: null,
+      photo: null,
+      list: emptyPhotoList,
+      notice: null,
+      readings: noReadings,
+      compare: null,
+      prepared: new Map(),
+      pieces: null,
+      phase: { kind: 'capture' },
+    });
+  };
+
+  /** The compare button of the review. */
+  startCompare = () => {
+    const files = this.filesNow();
+    const have = readingsOf(this.state.readings, files);
+    if (have.device !== null && have.server !== null)
+      this.openCompare(have, currentSide(this.state.review));
+    else this.runCompare(files, have, false);
+  };
+
+  /** Photos chosen again after a reload: nothing in memory is of them, so both are read. */
+  compareWithPhotos = (files: File[]) => {
+    const { list: next } = addPhotos(emptyPhotoList, files, SCAN_MAX_PHOTOS);
+    this.set({ list: next, readings: noReadings, compare: null });
+    this.runCompare(
+      next.photos.map((p) => p.file),
+      noReadings,
+      false,
+    );
+  };
+
+  /** The answer of the consent step: send the photos for the compare, or not. */
+  consent = (sendPhotos: boolean) => {
+    const waiting = this.pending;
+    this.pending = null;
+    if (sendPhotos && waiting !== null) this.runCompare(waiting.files, waiting.have, true);
+    else this.toReview();
+  };
+
+  /** "Use this result": the choices go into the review. */
+  useResult = (choices: MergeChoices, totalsChosen: boolean) => {
+    const { compare, review } = this.state;
+    if (compare === null || review === null) return;
+    const next: CompareSession = {
+      ...compare,
+      choices,
+      settled: totalsChosen || compare.settled.includes('totals') ? ['totals'] : [],
+      applied: true,
+    };
+    try {
+      const made = reviewFromSession(next, review, choices);
+      this.fresh = linesPrint(made);
+      this.set({ compare: next, review: made, notice: null, phase: { kind: 'review' } });
+    } catch {
+      this.toReview();
+    }
+  };
+
+  /** The one way the review changes. A hand edit settles the mark of the line it changes. */
+  edit = (update: (review: ReviewState) => ReviewState) => {
+    const { review, compare } = this.state;
+    if (review === null) return;
+    const next = update(review);
+    const applied = appliedOf(compare);
+    this.set(
+      applied === null
+        ? { review: next }
+        : { review: next, compare: syncAfterEdit(applied, review, next) },
+    );
+  };
+
+  /** What the review can do with the marks of an applied compare, or undefined. */
+  compareActions = () => {
+    const { compare, review } = this.state;
+    const session = appliedOf(compare);
+    if (session === null || review === null) return undefined;
+    return {
+      onPick: (rowId: string, choice: RowChoice) => {
+        const next = chooseRow(session, rowId, choice);
+        this.set({ compare: next });
+        this.programmatic(applyRow(review, next, rowId));
+      },
+      isEdited: (rowId: string) => lineEdited(session, review, rowId),
+      onSettle: (id: string) => this.set({ compare: settle(session, id) }),
+      onTotals: (side: CompareSide) => {
+        const next = chooseTotals(session, side);
+        this.set({ compare: next });
+        this.programmatic(applyTotals(review, next));
+      },
+      onCompareAll: () => this.set({ phase: { kind: 'compare' } }),
+    };
+  };
+
+  /** Leaving the screen stops the read. A server job is not cancelled (it has no route). */
+  dispose = () => {
+    this.stopRun();
+    void deviceReader.terminate();
+  };
+}
+
+/** "Try the server instead": one photo picked on this visit, and a server reader. */
+function tryServerOffered(snapshot: ScanSnapshot, limits: ScanLimits | null): boolean {
+  return limits !== null && snapshot.lastFile !== null && snapshot.list.photos.length <= 1;
+}
+
+/**
+ * The server reader as this group may use it. The public demo group never sends a photo to the
+ * server reader (D36): reading on this device only, as on a server with the scan off. The server
+ * refuses it as well.
+ */
+function serverReaderOf(scanLimits: ScanLimits | null, demo: boolean) {
+  const limits = demo ? null : scanLimits;
+  return {
+    limits,
+    serverMax: limits === null ? 1 : scanMaxPhotos(limits),
+    hosted: limits?.provider === 'anthropic',
+    note: demo && scanLimits !== null ? t.demo.refused.serverReader : null,
+  };
+}
+
+/** The scan session of the screen, with the server reader of the group. */
+export function useScanSession(ctx: ExpenseScreenContext, auth: ScanEnv['auth']) {
+  const reader = serverReaderOf(useScanLimits(), useIsDemoGroup());
+  const { online } = syncInputs.use();
+  const env: ScanEnv = { ctx, auth, limits: reader.limits, serverMax: reader.serverMax, online };
+  const [session] = useState(() => new ScanSession(env));
+  useEffect(() => session.setEnv(env));
+  useEffect(() => () => session.dispose(), [session]);
+  const snapshot = useSyncExternalStore(session.subscribe, session.get);
+  const canTryServer = tryServerOffered(snapshot, reader.limits);
+  return { session, snapshot, reader, online, canTryServer };
+}
