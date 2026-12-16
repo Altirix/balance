@@ -17,12 +17,13 @@
     "diff-coverage": "tsx src/diff-coverage.ts",
     "changed-mutants": "tsx src/changed-mutants.ts",
     "badges": "tsx src/badges.ts",
+    "licences": "tsx src/licences.ts",
     "design-review": "tsx src/design-review/cli.ts"
   },
   "devDependencies": {
     "@jridgewell/sourcemap-codec": "1.6.0",
     "playwright": "1.65.2",
-    "tsx": "^4.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   }
 }

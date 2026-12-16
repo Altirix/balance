@@ -3,8 +3,23 @@ packages:
   - 'apps/*'
   - 'tools/*'
   - 'tests/*'
+  # Test data of several packages, not a package.
+  - '!tests/fixtures'
 
 # pdf.js asks for a native canvas package for Node only. The app renders in the browser and the
 # eval script reads text and image data, so it is not installed for pdf.js.
 overrides:
   'pdfjs-dist>@napi-rs/canvas': '-'
+
+# Supply chain guards (docs/guide/developer-guide.md, 10.8). A version published less than a day
+# ago is not installed: most hijacked versions are found and pulled within hours. no-downgrade
+# refuses a version whose publishing is less trusted than an earlier one of the same package,
+# such as one pushed with a stolen token after the package moved to trusted publishing.
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
+# Packages whose newer versions are published without the provenance of older ones. Checked
+# 16 Dec 2026: chromium-bidi (Lighthouse's Puppeteer) and a Rollup plugin fork that workbox-build
+# uses. Remove an entry once its versions carry provenance again.
+trustPolicyExclude:
+  - 'chromium-bidi'
+  - '@trickfilm400/rollup-plugin-off-main-thread'

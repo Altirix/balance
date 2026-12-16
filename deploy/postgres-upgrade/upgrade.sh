@@ -64,8 +64,8 @@ in_db() {
 # Waits for a server that takes TCP connections. The entrypoint's first-start server listens on the
 # socket only, so this does not pass before the init is done.
 wait_ready() {
-  local container=$1 i
-  for i in $(seq "$WAIT_SECONDS"); do
+  local container=$1
+  for _ in $(seq "$WAIT_SECONDS"); do
     if docker exec "$container" sh -c 'pg_isready -q -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; then
       return 0
     fi

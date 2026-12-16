@@ -1,0 +1,24 @@
+# Container-packaged audit tools of CI (README.md here). Pinned by digest; Dependabot keeps them
+# current. Run from the repository root, for example:
+#   docker compose -f tools/ci/audit/compose.yaml run --rm hadolint
+services:
+  # Lints deploy/Dockerfile. Settings: .hadolint.yaml.
+  hadolint:
+    image: ghcr.io/hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d
+    volumes:
+      - ../../..:/repo:ro
+    working_dir: /repo
+    command: ['hadolint', 'deploy/Dockerfile']
+
+  # Scans the release images for known vulnerabilities and writes their SBOMs. Its database is
+  # kept in .trivy-cache between runs of one job.
+  trivy:
+    image: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    volumes:
+      - ../../..:/repo
+    working_dir: /repo
+    environment:
+      TRIVY_CACHE_DIR: /repo/.trivy-cache
+      # No usage data or update notices sent from CI.
+      TRIVY_DISABLE_TELEMETRY: 'true'
+      TRIVY_SKIP_VERSION_CHECK: 'true'

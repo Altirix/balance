@@ -16,3 +16,5 @@ reports
 .stryker-tmp
 .lighthouseci
 .vitest
+.trivy-cache/
+/.audit/
