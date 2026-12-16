@@ -208,6 +208,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const db = options.db ?? getDb();
   /** PIN grant of the current run, read with the token from the group row. */
   let grant: string | null = null;
+  /** The token of the current run. */
+  let token = '';
   const push: PushFn = options.push ?? ((g, t, e) => pushEvents(g, { token: t, grant }, e));
   const pull: PullFn = options.pull ?? ((g, t, p) => pullEvents(g, { token: t, grant }, p));
   const recover =
@@ -339,6 +341,13 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   /** The link or PIN no longer works, unless a saved new pair recovers it. */
   async function onRefusedLink(kind: 'link' | 'pin'): Promise<RunResult> {
+    // This device got a new link or set a PIN while the run was out with the old pair: the new
+    // pair is already stored, so run again with it.
+    const row = await db.groups.get(groupId);
+    if (row !== undefined && (row.token !== token || (row.grant ?? null) !== grant)) {
+      requestSync('manual');
+      return 'done';
+    }
     // A rotation or PIN change of this device may have gone through with its answer lost. Then
     // the saved new pair works: use it and run again. Nothing in the outbox changes.
     if (await recover(groupId).catch(() => false)) {
@@ -373,6 +382,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     const group = await db.groups.get(groupId);
     if (group === undefined) return 'stopped';
     grant = group.grant ?? null;
+    token = group.token;
     const waiting = await countWaiting();
     patch({ running: true, waiting, nextRetryAt: null });
     if (report && waiting > 0) setSyncing(true);

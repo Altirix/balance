@@ -193,6 +193,27 @@ describe('push refusals', () => {
     expect(await outbox(a.db)).toMatchObject([{ id: e1.id, state: 'pending' }]);
   });
 
+  it('a PIN set on this device during a run: the old grant is refused, the run goes again', async () => {
+    const e1 = settle(1);
+    await queue(a.db, e1);
+    // The push goes out without a grant; the PIN and this device's grant land before the answer.
+    const grants: (string | null)[] = [];
+    const push: PushFn = async (groupId, token, events) => {
+      const row = await a.db.groups.get(groupId);
+      grants.push(row?.grant ?? null);
+      if (grants.length === 1) {
+        await a.db.groups.update(groupId, { grant: 'grant-of-this-device', pin_set: true });
+        throw new ApiError('http', 403, 'pin_required');
+      }
+      return pushEvents(groupId, token, events);
+    };
+    const engine = engineFor(w, a, { push, recover: async () => false });
+    expect(await engine.syncNow()).toBe('done');
+    await vi.waitFor(async () => expect(await outbox(a.db)).toEqual([]));
+    expect(grants).toEqual([null, 'grant-of-this-device']);
+    expect(engine.status.get()).toMatchObject({ pinRequired: false, error: false });
+  });
+
   it('a row of another group is rejected without a request', async () => {
     const e1 = settle(1);
     await queue(a.db, e1);
