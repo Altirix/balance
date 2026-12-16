@@ -6,9 +6,13 @@ import { t } from '../i18n';
 import { BottomNav } from './BottomNav';
 import { BrandMark } from './BrandMark';
 import { SyncPill } from './SyncPill';
+import { DemoNotice } from '../features/demo/DemoNotice';
 import { RetentionBanner } from '../features/retention/RetentionBanner';
 import { SyncNotices } from '../sync/SyncNotices';
 import { UpdateBanner } from './UpdateBanner';
+
+/** Path of "Who are you", the one entry screen that belongs to a group. */
+const WHO_PATH = '/who';
 
 interface AppShellProps {
   /** Show the five-tab bottom navigation (group screens). */
@@ -69,6 +73,8 @@ export function AppShell({ withNav }: AppShellProps) {
       <div className="app-notices app-column">
         <SyncNotices />
         <UpdateBanner />
+        {/* "Who are you" is the first screen of a group too. */}
+        {withNav || pathname === WHO_PATH ? <DemoNotice /> : null}
         {withNav ? <RetentionBanner /> : null}
       </div>
       <main

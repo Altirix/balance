@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import {
+  DEFAULT_DEMO_MAX_EVENTS_PER_GROUP,
+  DEFAULT_DEMO_MAX_GROUP_STORAGE_BYTES,
+  DEFAULT_DEMO_RESET_HOURS,
+  DEMO_GROUP_MODES,
   GROUP_CREATION_MODES,
+  MAX_DEMO_RESET_HOURS,
+  MIN_DEMO_RESET_HOURS,
   type GroupCreationMode,
   DEFAULT_MAX_BATCH_BYTES,
   DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES,
@@ -91,6 +97,8 @@ export interface ApiConfig {
   port: number;
   /** Who may create a group: `open` (default) or `operator` (terminal only). */
   groupCreation: GroupCreationMode;
+  /** The public demo group (D36, `DEMO_GROUP=on`). Off by default. */
+  demoGroup: boolean;
   databaseUrl: string;
   /** Object storage for attachment files (D19). Holds the secret key: never log it. */
   objectStorage: ObjectStorageConfig;
@@ -206,6 +214,22 @@ export function loadMigrateConfig(env: Env = process.env): MigrateConfig {
   return { databaseUrl };
 }
 
+/**
+ * Reads the demo group switch `DEMO_GROUP` (D36): `on` or `off`, default `off`. The API, the worker,
+ * and the operator tool read the same key, each from its own environment. Adds an issue for any
+ * other value.
+ */
+export function parseDemoGroup(
+  get: (key: string) => string | undefined,
+  issues: string[],
+): boolean {
+  const raw = (get('DEMO_GROUP') ?? 'off').toLowerCase();
+  if (!DEMO_GROUP_MODES.some((m) => m === raw)) {
+    issues.push(`DEMO_GROUP must be one of: ${DEMO_GROUP_MODES.join(', ')}`);
+  }
+  return raw === 'on';
+}
+
 /** Reads and validates configuration. Throws ConfigError listing every problem. */
 export function loadConfig(env: Env = process.env): ApiConfig {
   const issues: string[] = [];
@@ -308,6 +332,8 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     issues.push(`GROUP_CREATION must be one of: ${GROUP_CREATION_MODES.join(', ')}`);
   }
 
+  const demoGroup = parseDemoGroup(get, issues);
+
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
   const scan = parseScanConfig(get, issues);
 
@@ -347,6 +373,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   return {
     port,
     groupCreation,
+    demoGroup,
     databaseUrl: databaseUrl as string,
     objectStorage,
     logLevel,
@@ -573,6 +600,26 @@ const RateFetchLimitsSchema = z.strictObject({
 });
 
 /**
+ * Defaults of the optional `demo` section (D36): the settings of the public demo group. The
+ * switch is `DEMO_GROUP` in the env files. They match config/limits.json, which a test keeps in
+ * step.
+ */
+export const DEFAULT_DEMO_LIMITS = {
+  resetHours: DEFAULT_DEMO_RESET_HOURS,
+  maxEventsPerGroup: DEFAULT_DEMO_MAX_EVENTS_PER_GROUP,
+  maxGroupStorageBytes: DEFAULT_DEMO_MAX_GROUP_STORAGE_BYTES,
+} as const;
+/** The `demo` section. */
+const DemoLimitsSchema = z.strictObject({
+  resetHours: positiveInt
+    .min(MIN_DEMO_RESET_HOURS)
+    .max(MAX_DEMO_RESET_HOURS)
+    .default(DEFAULT_DEMO_LIMITS.resetHours),
+  maxEventsPerGroup: positiveInt.default(DEFAULT_DEMO_LIMITS.maxEventsPerGroup),
+  maxGroupStorageBytes: positiveInt.default(DEFAULT_DEMO_LIMITS.maxGroupStorageBytes),
+});
+
+/**
  * Defaults of the optional `scan` section: the budgets and limits of the receipt scan. They match
  * config/limits.json, which a test keeps in step. The provider settings (key, model, timeout,
  * queue, concurrency) are not here: they are in config/api.env.
@@ -692,6 +739,7 @@ const LimitsSchema = z.strictObject({
   retention: RetentionLimitsSchema.default({ ...DEFAULT_RETENTION_LIMITS }),
   scan: ScanLimitsSchema.default({ ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } }),
   rateFetch: RateFetchLimitsSchema.default({ ...DEFAULT_RATE_FETCH_LIMITS }),
+  demo: DemoLimitsSchema.default({ ...DEFAULT_DEMO_LIMITS }),
 });
 
 /** Validated rate limits and group quota (D25). */
@@ -751,6 +799,7 @@ export const DEFAULT_LIMITS: LimitsConfig = {
   retention: { ...DEFAULT_RETENTION_LIMITS },
   scan: { ...DEFAULT_SCAN_LIMITS, perIp: { ...SC.perIp } },
   rateFetch: { ...DEFAULT_RATE_FETCH_LIMITS },
+  demo: { ...DEFAULT_DEMO_LIMITS },
 };
 
 function stripComments(value: unknown): unknown {

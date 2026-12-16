@@ -332,6 +332,7 @@ describe('GET /v1/groups/:id and group auth', () => {
       head_seq: 2,
       pin_set: false,
       deletion_planned_on: null,
+      demo: null,
     });
   });
 

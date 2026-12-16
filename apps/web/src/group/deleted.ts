@@ -27,17 +27,32 @@ import { leaveGroupOnDevice } from './security';
  * a 410 does not wipe at once. The group row gets `deleted_held`, sync stays stopped for it, and
  * the deleted screen shows the count, "Export my copy", and "Remove from this device". Only that
  * button wipes. With no unsent change the wipe is at once, as before.
+ *
+ * The public demo group (D36) is wiped at once even with unsent changes: a reset replaced it with
+ * a fresh copy, and changes to sample data are not worth a copy. Its notice says "reset".
  */
 
 /** Key in `meta`: show "This group was deleted" once. The value is `true`, never a name. */
 export const DELETED_NOTICE_KEY = 'group_deleted_notice';
+/** Value of `DELETED_NOTICE_KEY` when the deleted group was the demo group (D36). */
+export const DEMO_RESET_NOTICE = 'demo';
+
+/** Which notice waits: a deleted group, or a demo group that was reset. */
+export type DeletedNotice = 'group' | 'demo';
 
 /**
  * Removes a deleted group from this device and sets the notice. The notice is set first, so the
  * screen that sees the group vanish shows the notice, not the start screen. Safe to call twice.
  */
 export async function wipeDeletedGroup(groupId: string, db: BalanceDb = getDb()): Promise<void> {
-  await db.meta.put({ key: DELETED_NOTICE_KEY, value: true });
+  const row = await db.groups.get(groupId);
+  // A second call (the stream and a pull can both hear the 410) finds no row: it keeps the
+  // notice the first call set, so a demo reset still says "reset".
+  const waiting = (await db.meta.get(DELETED_NOTICE_KEY))?.value;
+  if (row !== undefined || waiting === undefined) {
+    const demo = (row?.demo ?? null) !== null;
+    await db.meta.put({ key: DELETED_NOTICE_KEY, value: demo ? DEMO_RESET_NOTICE : true });
+  }
   await leaveGroupOnDevice(groupId, db);
   forgetLastCurrency(groupId);
 }
@@ -48,7 +63,8 @@ export async function wipeDeletedGroup(groupId: string, db: BalanceDb = getDb())
  * first (T7). Safe to call twice.
  */
 export async function forgetDeletedGroup(groupId: string, db: BalanceDb = getDb()): Promise<void> {
-  if ((await countWaiting(db, groupId)) > 0) {
+  const demo = ((await db.groups.get(groupId))?.demo ?? null) !== null;
+  if (!demo && (await countWaiting(db, groupId)) > 0) {
     await db.groups.update(groupId, { deleted_held: true });
     return;
   }
@@ -77,10 +93,14 @@ export async function dismissDeletedNotice(db: BalanceDb = getDb()): Promise<voi
   await db.meta.delete(DELETED_NOTICE_KEY);
 }
 
-/** True when the notice waits, false when not, undefined while it loads. */
-export function useDeletedNotice(): boolean | undefined {
+/** The notice that waits, false when none, undefined while it loads. */
+export function useDeletedNotice(): DeletedNotice | false | undefined {
   return useLiveQuery(
-    async () => (await getDb().meta.get(DELETED_NOTICE_KEY))?.value === true,
+    async () => {
+      const value = (await getDb().meta.get(DELETED_NOTICE_KEY))?.value;
+      if (value === DEMO_RESET_NOTICE) return 'demo';
+      return value === true ? 'group' : false;
+    },
     [],
     undefined,
   );

@@ -37,6 +37,22 @@ describe('loadConfig', () => {
     }
   });
 
+  it('reads DEMO_GROUP: off by default, on on request, nothing else (D36)', () => {
+    expect(loadConfig(good).demoGroup).toBe(false);
+    expect(loadConfig({ ...good, DEMO_GROUP: 'on' }).demoGroup).toBe(true);
+    expect(loadConfig({ ...good, DEMO_GROUP: ' ON ' }).demoGroup).toBe(true);
+    expect(loadConfig({ ...good, DEMO_GROUP: 'off' }).demoGroup).toBe(false);
+    for (const bad of ['true', 'yes', '1']) {
+      try {
+        loadConfig({ ...good, DEMO_GROUP: bad });
+        expect.unreachable();
+      } catch (err) {
+        expect(err).toBeInstanceOf(ConfigError);
+        expect((err as ConfigError).issues).toEqual(['DEMO_GROUP must be one of: off, on']);
+      }
+    }
+  });
+
   it('reads the request timeouts and refuses bad ones', () => {
     const c = loadConfig({
       ...good,

@@ -7,6 +7,7 @@ export * from './primitives';
 export * from './events/index';
 export * from './envelope';
 export * from './sync';
+export * from './demo';
 export * from './groups';
 export * from './group-delete';
 export * from './categories';

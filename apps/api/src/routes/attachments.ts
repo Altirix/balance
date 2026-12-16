@@ -47,6 +47,7 @@ import {
   GroupDeletedError,
 } from '../db/group-security';
 import { announcedLength, readCapped } from '../http/capped-body';
+import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import { InstanceFullError, instanceFullResponse, type InstanceGuard } from '../security/instance';
 import { clientIpKey, tooManyRequests, type RateLimits } from '../security/rate-limit';
@@ -117,7 +118,8 @@ export function attachmentRoutes(
     status: 400 | 404 | 408 | 409 | 413 | 415 | 422 | 503,
   ) => c.json(errorBody(code, text), status);
 
-  routes.put(ATTACHMENT_PATH, limits.upload, async (c) => {
+  // The public demo group takes no files (D36): refused before the budget and the body.
+  routes.put(ATTACHMENT_PATH, refuseInDemo(), limits.upload, async (c) => {
     const group = c.get('group');
     if (c.req.param('id') !== group.id) return unauthorized(c);
     const attachmentId = c.req.param('attachmentId');

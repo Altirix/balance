@@ -165,5 +165,14 @@
     "_doc": "Optional section. Settings of the worker rate job (M3 security review, S12).",
     "maxDailyMoveFactor": 1.5,
     "_maxDailyMoveFactor": "Plausibility band. A published rate whose ratio to the last stored day of the same currency is above this factor, or below its inverse, is not stored. The worker logs rate refused with the currency code and the date, and the previous day stays. The first day of a currency has no band. A real jump (a devaluation) is refused for two daily runs. On the third refused day in a row that agrees with the other two, the worker accepts it as the new reference and logs rate band re-anchored. Raise this value for one run to accept it sooner. Above 1, at most 1000000 (which turns the band off)."
+  },
+  "demo": {
+    "_doc": "Optional section. The public demo group (D36). It exists only when DEMO_GROUP=on is set in config/api.env and config/worker.env. Anyone who opens the start page can open it and change it. It is replaced by a fresh copy with the sample data on a schedule.",
+    "resetHours": 6,
+    "_resetHours": "Hours between two resets. The worker replaces the demo group at its first tick after the planned time, so a reset can come up to one WORKER_TICK_SECONDS late. The operator can reset at once with balance-admin demo reset. From 1 to 168.",
+    "maxEventsPerGroup": 5000,
+    "_maxEventsPerGroup": "Event quota of the demo group, in place of quota.maxEventsPerGroup when it is lower. A full demo refuses pushes with 413 quota_exceeded until the next reset. No other group is affected.",
+    "maxGroupStorageBytes": 5242880,
+    "_maxGroupStorageBytes": "Counted event bytes of the demo group, in place of quota.maxGroupStorageBytes when it is lower. 5 MiB."
   }
 }

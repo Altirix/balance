@@ -42,6 +42,7 @@ async function main(): Promise<void> {
   await runMigrations(dbClient.db);
   log('info', 'migrations applied');
   log('info', `group creation: ${config.groupCreation}`);
+  log('info', `demo group: ${config.demoGroup ? 'on' : 'off'}`);
   // The object store for attachment files. For S3 this also makes the bucket when it is missing.
   const storage = await createObjectStorage(config.objectStorage);
   log('info', `object storage ready (${config.objectStorage.driver})`);
@@ -84,6 +85,9 @@ async function main(): Promise<void> {
     streamHub,
     storage,
     scan,
+    // The public demo group (D36): the route exists only with the switch on. The first visitor
+    // makes the group; the worker resets it.
+    ...(config.demoGroup ? { demo: { enabled: () => true } } : {}),
     // Log the error name and SQLSTATE only: messages of database errors can hold query parameters.
     onUnhandledError: (err) => log('error', `unhandled error: ${safeErrorLabel(err)}`),
   });

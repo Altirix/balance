@@ -19,6 +19,8 @@ export interface AuthenticatedGroup {
   headSeq: number;
   /** True when the group has a PIN (D03). */
   pinSet: boolean;
+  /** True for the public demo group (D36), which refuses some routes (`demo/refuse.ts`). */
+  demo: boolean;
 }
 
 /**
@@ -126,6 +128,7 @@ export function groupAuth(
         headSeq: groups.headSeq,
         pinHash: groups.pinHash,
         deletedAt: groups.deletedAt,
+        demo: groups.demo,
       })
       .from(groups)
       .where(eq(groups.tokenHash, hash))
@@ -149,6 +152,7 @@ export function groupAuth(
       timeZone: row.timeZone,
       headSeq: row.headSeq,
       pinSet: row.pinHash !== null,
+      demo: row.demo,
     });
     c.set('credentials', { tokenHash: hash, pinHash: row.pinHash, grantHash });
     await next();

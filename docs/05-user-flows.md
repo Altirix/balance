@@ -2,7 +2,7 @@
 
 > Part of the developer docs: the design reference for the screens. To learn how to use the app, read the [user guide](guide/README.md).
 
-This document follows [00-decisions.md](00-decisions.md). Feature IDs (F01 to F16), decision IDs (D01 to D34), and terms come from that file.
+This document follows [00-decisions.md](00-decisions.md). Feature IDs (F01 to F16), decision IDs (D01 to D36), and terms come from that file.
 
 ## 1. Personas
 
@@ -68,6 +68,16 @@ When the operator has closed group creation (`GROUP_CREATION=operator`, D34), th
 | A device that does not know the mode yet | Shows the form. On 403 `group_creation_closed` it shows the same sentence. It does not store what the person typed. |
 | Joining | The operator makes the group in a terminal and sends the join link. The person opens it and picks their name as in any join. |
 | Restore from a file | Makes a new group, so it is closed too. The operator can open creation for the time of a restore. |
+
+When the operator offers the public demo group (`DEMO_GROUP=on`, D36), `GET /v1/instance` says `demo: true`.
+
+| Part | Behaviour |
+|---|---|
+| Landing screen | Shows "Try the demo" with the line "A public sample group. Anyone can see and change it." On a closed server too. |
+| Tap "Try the demo" | The app asks `GET /v1/demo` for the link, then opens it like any group link: "Who are you?", then the group. |
+| In the group | A notice on every screen: "This is a public demo. Anyone can see and change it. It resets every 6 hours. Next reset: DATE TIME." |
+| Not offered | Photos, kept receipt pictures, the server reader, PIN, new link, delete, the Splitwise import, and payment details. Each place says why in one line. |
+| After a reset | The next sync hears that the old group is gone. The device removes it, also unsent changes, and says "The demo was reset". "Try the demo" opens the fresh copy. |
 
 | Measure | Target |
 |---|---|
@@ -645,7 +655,7 @@ Every state has a text label. Colour is never the only signal.
 |---|---|
 | App bar | The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
 | Landing | The mark on its tile, then one heading: "Split bills with friends and see who owes whom". Then one line on what the app does and five checked points: No account, No email, No ads, No tracking, Works offline. |
-| Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. "Have a group link?" closes the page. |
+| Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. With the demo on, "Try the demo" follows (D36). "Have a group link?" closes the page. |
 | Ready offline | After the first load the app says "Ready to use offline." On entry screens this is a small toast at the foot of the content column. It does not move the page and closes with one tap. |
 | Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
 

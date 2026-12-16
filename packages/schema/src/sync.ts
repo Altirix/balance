@@ -39,8 +39,9 @@ export type PushStatus = z.infer<typeof PushStatus>;
  * does not hold), `ATTACHMENT_LIMIT` (an `attachment.added` for an expense or settlement that
  * already holds `MAX_ATTACHMENTS_PER_OWNER` photos), `CATEGORY_LIMIT` (a `category.created`
  * for a group that already has `MAX_CUSTOM_CATEGORIES` categories that are not archived), `BATCH_OPEN_LIMIT` (the group has `quota.maxOpenBatchesPerGroup` open import
- * batches), `RATE_MISMATCH` (a provider rate that is not the rate of the server table), and
- * `RATE_UNAVAILABLE` (a provider rate that the server table cannot give yet).
+ * batches), `RATE_MISMATCH` (a provider rate that is not the rate of the server table),
+ * `RATE_UNAVAILABLE` (a provider rate that the server table cannot give yet), and `DEMO_REFUSED`
+ * (an event that the public demo group does not take: a photo, an import, or payment details).
  */
 export const PUSH_ERROR_CODES = [
   'WRONG_GROUP',
@@ -66,6 +67,7 @@ export const PUSH_ERROR_CODES = [
   'BATCH_OPEN_LIMIT',
   'RATE_MISMATCH',
   'RATE_UNAVAILABLE',
+  'DEMO_REFUSED',
 ] as const;
 /** Push error code schema. */
 export const PushErrorCode = z.enum(PUSH_ERROR_CODES);

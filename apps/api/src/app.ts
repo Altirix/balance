@@ -13,6 +13,8 @@ import { groupSecurityRoutes } from './routes/group-security';
 import { groupRoutes } from './routes/groups';
 import { streamRoutes } from './routes/stream';
 import { rateRoutes } from './routes/rates';
+import { demoRoutes, type DemoSwitch } from './routes/demo';
+import { demoQuota } from './demo/reset';
 import { scanRoutes, SCAN_PATH } from './routes/scan';
 import { cors } from './security/cors';
 import { createInstanceGuard } from './security/instance';
@@ -62,6 +64,11 @@ export interface AppDeps {
    * set. The caller closes it on shutdown.
    */
   scan?: ScanService;
+  /**
+   * The public demo group (D36). Left out or off: no demo route, no start page entry. `main.ts`
+   * sets it from `DEMO_GROUP`. The refusals of a demo group follow the group row, not this switch.
+   */
+  demo?: DemoSwitch;
 }
 
 /** Path prefix of every API route. */
@@ -123,6 +130,9 @@ export function createApp(deps: AppDeps): Hono {
       instance,
       retention: limits.retention,
       groupCreation: config.groupCreation ?? 'open',
+      ...(deps.demo === undefined
+        ? {}
+        : { demo: { ...deps.demo, resetHours: limits.demo.resetHours } }),
     }),
   );
   v1.route(
@@ -134,6 +144,7 @@ export function createApp(deps: AppDeps): Hono {
       refusedCommits: new RefusedCommits(),
       rateQuotes: new RateQuoteDirectory(deps.now),
       maxRateLookups: limits.sync.maxRateLookupsPerPush,
+      demoQuota: demoQuota(limits),
     }),
   );
   // Live update stream (D08): head seq notices only. Its caps never refuse a pull (F3).
@@ -161,6 +172,8 @@ export function createApp(deps: AppDeps): Hono {
   );
   // Public rate table filled by the worker (D12). Clients never call the provider.
   v1.route('/', rateRoutes(db, rate));
+  // The link of the public demo group (D36). 404 while the switch is off.
+  if (deps.demo !== undefined) v1.route('/', demoRoutes(db, loader, limits, rate, deps.demo));
   // Receipt scan (D20): the status read always exists. The job routes need a scan service.
   v1.route(
     '/',

@@ -78,6 +78,7 @@ import { CompareConsent } from './CompareConsent';
 import { CompareEntry } from './CompareEntry';
 import { CompareView } from './CompareView';
 import { CaptureView, type ScanMode } from './CaptureView';
+import { useIsDemoGroup } from '../../features/demo';
 import { FailureView } from './FailureView';
 import { ProgressView } from './ProgressView';
 import { PhotosPanel } from './PhotosPanel';
@@ -214,7 +215,11 @@ function defaultsFor(ctx: ExpenseScreenContext, byHand: boolean): ReviewDefaults
 }
 
 function ScanFlow({ ctx, auth }: FlowProps) {
-  const limits = useScanLimits();
+  const scanLimits = useScanLimits();
+  // The public demo group never sends a photo to the server reader (D36): reading on this device
+  // only, as on a server with the scan off. The server refuses it as well.
+  const demo = useIsDemoGroup();
+  const limits = demo ? null : scanLimits;
   const online = syncInputs.use().online;
   const reader = useReaderState();
   const serverAvailable = limits !== null;
@@ -1059,6 +1064,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       onByHand={byHand}
       both={both}
       onBothChange={setBoth}
+      note={demo && scanLimits !== null ? t.demo.refused.serverReader : null}
     />
   );
 }

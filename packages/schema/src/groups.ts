@@ -11,6 +11,7 @@ import {
 } from './limits';
 import { CurrencyCode, TimeZone } from './primitives';
 import { DeletionPlannedOn } from './group-delete';
+import { DemoInfo } from './demo';
 import { PushResult } from './sync';
 
 /** Bytes of entropy in a group token (D01: 128 bits). */
@@ -128,6 +129,11 @@ export const GroupResponse = z.strictObject({
    * warning period. Null otherwise. Optional, so an older server still parses.
    */
   deletion_planned_on: DeletionPlannedOn.optional(),
+  /**
+   * Set when the group is the public demo group of the server (D36), else null. Optional, so an
+   * older server still parses.
+   */
+  demo: DemoInfo.nullable().optional(),
 });
 /** Group metadata response type. */
 export type GroupResponse = z.infer<typeof GroupResponse>;
@@ -239,10 +245,27 @@ export type GroupCreationMode = (typeof GROUP_CREATION_MODES)[number];
 
 /**
  * Body of `GET /v1/instance`: public settings of this server that the app reads at start. No
- * auth. Nothing sensitive: one setting.
+ * auth. Nothing sensitive: two settings.
  */
 export const InstanceResponse = z.strictObject({
   group_creation: z.enum(GROUP_CREATION_MODES),
+  /**
+   * True when the server offers the public demo group (D36, `DEMO_GROUP=on`). Optional, so an
+   * older server still parses; absent means no demo.
+   */
+  demo: z.boolean().optional(),
 });
 /** Instance response type. */
 export type InstanceResponse = z.infer<typeof InstanceResponse>;
+
+/**
+ * Body of `GET /v1/demo` (D36): the link of the current demo group. Public on purpose: the demo
+ * group is open to anyone. The token opens this one group only, and the next reset replaces it.
+ */
+export const DemoResponse = z.strictObject({
+  group_id: GroupId,
+  token: GroupToken,
+  ...DemoInfo.shape,
+});
+/** Demo response type. */
+export type DemoResponse = z.infer<typeof DemoResponse>;

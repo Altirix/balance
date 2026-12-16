@@ -4,6 +4,7 @@ export {
   type AttachmentGcOptions,
   type AttachmentGcReport,
 } from './attachments/gc';
+export { createDemoJob, type DemoJob, type DemoJobOptions, type DemoJobReport } from './demo/job';
 export { loadWorkerConfig, WorkerConfigError, type WorkerConfig, type WorkerEnv } from './config';
 export { makeLog, silentLog, type Log } from './log';
 export { occurrenceClientTs, occurrenceEvent } from './occurrence';

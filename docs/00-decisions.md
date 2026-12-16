@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D35, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D36, and questions O1 to O10.
 When a document disagrees with this file about intent, fix the document. The code is the truth about behaviour.
 
 ## 1. Document rules
@@ -88,6 +88,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D03 | A group can set a PIN. A read-only link is a later option. | Protection if a link leaks. | Every group route needs a PIN grant once a PIN is set. |
 | D26 | A member can rotate the group link. The old token stops at once. | Recovery after a link leak. | Other devices paste the new link. |
 | D34 | By default anyone can create a group in the app (`GROUP_CREATION=open`). An operator can set `GROUP_CREATION=operator`. | A private server should not let strangers fill it. | With `operator`, `POST /v1/groups` answers 403 `group_creation_closed`. The operator makes groups with `balance-admin groups create`. Restore from a file is closed too. D01 is unchanged. |
+| D36 | An operator can offer one public demo group (`DEMO_GROUP=on`, off by default). The start page then shows "Try the demo". The group is replaced by a fresh copy of fixed sample data every `demo.resetHours` hours (6 by default) by the worker, or at once with `balance-admin demo reset`. | A visitor can try the app before making a group, also on a server where only the operator makes groups. A public group must not cost money, host files, or let one visitor lock out the others. | The demo token is stored in clear (only the demo group, D01 is unchanged for every other group). The demo group is outside the group cap and retention, has a smaller quota, and refuses uploads, the server reader, PIN and link changes, delete, imports, and payment details. Each reset is a new group; the old one is deleted with a tombstone, so devices that hold it see that it was reset. |
 
 ### 4.2 Events and sync
 
