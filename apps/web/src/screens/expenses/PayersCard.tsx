@@ -42,6 +42,8 @@ interface PayersCardProps {
   absent: ReadonlyMap<string, string | null>;
   /** Avatar tones, for the "Add a payer" sheet. */
   tones: ReadonlyMap<string, number>;
+  /** The card title. Default: "Paid by"; a refund says who gets the money back. */
+  label?: string;
 }
 
 /**
@@ -69,7 +71,7 @@ export function PayersCard(props: PayersCardProps) {
     <section className="split-card payers-card">
       <div className="split-card__head">
         <h2 id="payers-card-title" className="split-card__title">
-          {t.common.paidBy}{' '}
+          {props.label ?? t.common.paidBy}{' '}
           <span className="split-card__count">· {t.sheets.split.people(ids.length)}</span>
         </h2>
         {several ? <PaidOf {...props} evaluation={evaluation} /> : null}

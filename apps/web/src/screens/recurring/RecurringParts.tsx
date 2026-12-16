@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { PresetRecord, ProjectionState } from '@balance/core';
 import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
-import { formatAmount } from '../../features/currency/format';
 import { initialOf, memberName } from '../../features/expenses/members';
 import { presetRows } from '../../features/presets';
 import type { PastRuns, RecurringDraft, RecurringEvaluation } from '../../features/recurring';
@@ -61,54 +60,24 @@ function splitErrorOf(
   return splitProblem(evaluation.split, draft.currency);
 }
 
-interface SplitCardProps {
-  state: ProjectionState;
-  draft: RecurringDraft;
-  evaluation: RecurringEvaluation;
-  preset: PresetRecord | undefined;
-  buttonId: string;
-  error: string | null;
-  onEdit: () => void;
-}
-
-/** How the bill is split: its own split with an Edit button, or the chosen preset. */
-export function SplitCard({
+/** The chosen preset's shares, in place of the split card while a preset is chosen. */
+export function PresetCard({
   state,
-  draft,
-  evaluation,
   preset,
-  buttonId,
   error,
-  onEdit,
-}: SplitCardProps) {
-  const own = draft.presetId === null;
-  const title = own
-    ? f.splitSummary(t.expenses.methods[draft.split.method])
-    : f.splitSummary(preset?.data.name ?? '');
+}: {
+  state: ProjectionState;
+  preset: PresetRecord | undefined;
+  error: string | null;
+}) {
   return (
     <section className="card" aria-labelledby="recurring-split-title">
       <div className="card__head">
         <h2 id="recurring-split-title" className="card__title">
-          {title}
+          {f.splitSummary(preset?.data.name ?? '')}
         </h2>
-        {own ? (
-          <button
-            id={buttonId}
-            type="button"
-            className="button button--secondary"
-            aria-label={f.splitEditLabel}
-            aria-describedby={error ? 'recurring-split-error' : undefined}
-            onClick={onEdit}
-          >
-            {t.common.edit}
-          </button>
-        ) : null}
       </div>
-      {!own && preset !== undefined ? (
-        <PresetShares state={state} preset={preset} />
-      ) : (
-        <OwnShares state={state} draft={draft} evaluation={evaluation} />
-      )}
+      {preset !== undefined ? <PresetShares state={state} preset={preset} /> : null}
       {error ? (
         <p id="recurring-split-error" className="field__error">
           {error}
@@ -153,40 +122,6 @@ function PresetShares({ state, preset }: { state: ProjectionState; preset: Prese
           />
         ))}
       </ul>
-    </>
-  );
-}
-
-function OwnShares({
-  state,
-  draft,
-  evaluation,
-}: {
-  state: ProjectionState;
-  draft: RecurringDraft;
-  evaluation: RecurringEvaluation;
-}) {
-  const shares = draft.presetId === null ? evaluation.split.shares : null;
-  const includedNames = draft.split.included.map((id) => memberName(state, id)).join(', ');
-  return (
-    <>
-      <p className="field__hint">
-        {f.splitMembers(includedNames)} {f.splitNote}
-      </p>
-      {shares !== null && evaluation.total !== null ? (
-        <ul className="card__rows" aria-label={f.sharesLabel}>
-          {shares
-            .filter((s) => s.amount !== 0)
-            .map((s) => (
-              <MemberRow
-                key={s.member_id}
-                state={state}
-                memberId={s.member_id}
-                value={formatAmount(s.amount, draft.currency)}
-              />
-            ))}
-        </ul>
-      ) : null}
     </>
   );
 }

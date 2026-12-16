@@ -8,18 +8,18 @@ import {
   type Frequency,
   type SplitMethod,
 } from '@balance/schema';
-import { CategoryPicker } from '../../components/CategoryPicker';
+import { CategoryChips, CHIP_COUNT } from '../../components/CategoryChips';
+import { recentCategories } from '../../features/categories/recent';
+import { useCategoryHistory } from '../../features/categories/suggest';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import {
   defaultParticipantIds,
-  memberName,
   selectableMembers,
   type MemberOption,
 } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import type { SplitDraft } from '../../features/expenses/split-draft';
 import { livePresets } from '../../features/presets';
 import {
   RecurringInvalidError,
@@ -38,12 +38,16 @@ import {
 import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { MoneyField, Notice, Switch } from '../expenses/fields';
-import { SplitEditor } from '../expenses/SplitEditor';
+import { SplitPanel } from '../expenses/SplitPanel';
+import { FIELD_IDS } from '../expenses/expense-form-model';
+import { memberTones } from '../../group/local';
 import { BillActions } from './BillActions';
 import { recurrenceIssueMessage } from './messages';
 import { Field } from '../../components/Field';
-import { recurringErrors, RunPreview, SplitCard } from './RecurringParts';
+import { PresetCard, recurringErrors, RunPreview } from './RecurringParts';
 
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
+const NO_ABSENT: ReadonlyMap<string, string | null> = new Map();
 const MIN_DATE = `${MIN_YEAR}-01-01`;
 const MAX_DATE = `${MAX_YEAR}-12-31`;
 const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
@@ -61,7 +65,6 @@ const IDS = {
   anchor: 'recurring-anchor',
   day: 'recurring-day',
   end: 'recurring-end',
-  split: 'recurring-split-edit',
   preset: 'recurring-preset',
 } as const;
 
@@ -114,8 +117,8 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   const f = t.recurring.form;
   const navigate = useNavigate();
   const { state } = ctx;
+  const categoryHistory = useCategoryHistory(state);
   const [draft, setDraft] = useState<RecurringDraft>(() => initialDraft(ctx, bill));
-  const [view, setView] = useState<'form' | 'split'>('form');
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -171,24 +174,6 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
   const methods = draft.proRata ? PRO_RATA_METHODS : ALL_METHODS;
 
-  if (view === 'split') {
-    return (
-      <SplitView
-        state={state}
-        draft={draft}
-        total={evaluation.total}
-        methods={methods}
-        payers={payers}
-        groupMemberIds={groupMemberIds}
-        onApply={(split) => {
-          patch({ split });
-          setView('form');
-        }}
-        onCancel={() => setView('form')}
-      />
-    );
-  }
-
   return (
     <section aria-labelledby="screen-title" className="stack recurring-form">
       <PageHeader
@@ -240,7 +225,8 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           onChange={(payerId) => patch({ payerId })}
         />
 
-        <CategoryPicker
+        <CategoryChips
+          recent={recentCategories(categoryHistory, CHIP_COUNT)}
           legend={t.common.category}
           name="recurring-category"
           state={state}
@@ -311,15 +297,24 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           onChange={(presetId) => patch({ presetId })}
         />
 
-        <SplitCard
-          state={state}
-          draft={draft}
-          evaluation={evaluation}
-          preset={preset}
-          buttonId={IDS.split}
-          error={errors.split}
-          onEdit={() => setView('split')}
-        />
+        {draft.presetId === null ? (
+          <SplitPanel
+            split={draft.split}
+            evaluation={evaluation.split}
+            total={evaluation.total}
+            currency={draft.currency}
+            members={payers}
+            addable={payers.filter((m) => !draft.split.included.includes(m.id))}
+            counts={NO_COUNTS}
+            tones={memberTones(state)}
+            absent={NO_ABSENT}
+            methods={methods}
+            error={errors.split}
+            onChange={(split) => patch({ split })}
+          />
+        ) : (
+          <PresetCard state={state} preset={preset} error={errors.split} />
+        )}
 
         <Switch
           label={f.proRata}
@@ -375,7 +370,7 @@ function firstProblemId(evaluation: RecurringEvaluation): string {
     [evaluation.endError !== null, IDS.end],
     [evaluation.payerError, IDS.payer],
   ];
-  return order.find(([problem]) => problem)?.[1] ?? IDS.split;
+  return order.find(([problem]) => problem)?.[1] ?? FIELD_IDS.split;
 }
 
 /** Past runs and the next dates come from core, from the draft as it is now. */
@@ -393,56 +388,6 @@ function runNotice(
     past: pastRuns(payload, status, lastPosted, today),
     dates: previewDates(payload, lastPosted, today),
   };
-}
-
-interface SplitViewProps {
-  state: ExpenseScreenContext['state'];
-  draft: RecurringDraft;
-  total: number | null;
-  methods: readonly SplitMethod[];
-  payers: MemberOption[];
-  groupMemberIds: string[];
-  onApply: (split: SplitDraft) => void;
-  onCancel: () => void;
-}
-
-/** The split editor of the bill, a second view like in Add expense. */
-function SplitView({
-  state,
-  draft,
-  total,
-  methods,
-  payers,
-  groupMemberIds,
-  onApply,
-  onCancel,
-}: SplitViewProps) {
-  // Pro-rata has no Exact tab, so a draft on Exact opens on Equal.
-  const initial: SplitDraft = methods.includes(draft.split.method)
-    ? draft.split
-    : { ...draft.split, method: 'equal' };
-  const wanted = new Set([...payers.map((m) => m.id)]);
-  const members = [
-    ...payers,
-    ...draft.split.included
-      .filter((id) => !wanted.has(id) && state.members[id] !== undefined)
-      .map((id) => ({ id, name: memberName(state, id) })),
-  ];
-  return (
-    <SplitEditor
-      initial={initial}
-      total={total}
-      refund={false}
-      currency={draft.currency}
-      groupMemberIds={groupMemberIds}
-      members={members}
-      payerName={memberName(state, draft.payerId)}
-      methods={methods}
-      membersHeading={t.recurring.form.splitMembersHeading}
-      onApply={onApply}
-      onCancel={onCancel}
-    />
-  );
 }
 
 type Who = Parameters<typeof createRecurring>[0];
