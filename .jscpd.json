@@ -1,0 +1,10 @@
+{
+  "path": ["packages", "apps", "tools"],
+  "pattern": "*/src/**/*.{ts,tsx}",
+  "ignore": ["**/node_modules/**", "**/dist/**"],
+  "minTokens": 70,
+  "threshold": 1,
+  "reporters": ["consoleFull"],
+  "gitignore": true,
+  "absolute": false
+}

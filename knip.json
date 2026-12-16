@@ -1,0 +1,40 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    "apps/web": {
+      "entry": ["ocr-assets.ts", "src/features/scan/pdf/eval-entry.ts"],
+      "ignoreDependencies": ["onnxruntime-web"]
+    },
+    "tests/e2e": {
+      "entry": [
+        "harness/server.ts",
+        "harness/static-server.ts",
+        "harness/node-adapter.ts",
+        "screenshots/*.ts"
+      ]
+    },
+    "tests/eval": {
+      "entry": ["src/*.ts", "src/*.mjs"],
+      "ignoreDependencies": [
+        "onnxruntime-node",
+        "onnxruntime-web",
+        "paddle-ocr-onnx-models",
+        "pdfmarkdown-ppocrv5-models"
+      ]
+    },
+    "tools/ci": {
+      "entry": ["src/coverage-summary.ts"],
+      "ignore": ["test/fixtures/**"]
+    },
+    "tools/docs": {
+      "ignoreDependencies": ["@mermaid-js/mermaid-cli"]
+    }
+  },
+  "rules": {
+    "exports": "warn",
+    "types": "warn",
+    "duplicates": "warn",
+    "enumMembers": "warn"
+  },
+  "ignoreDependencies": ["@stryker-mutator/api"]
+}

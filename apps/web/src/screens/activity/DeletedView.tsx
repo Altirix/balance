@@ -1,3 +1,4 @@
+import '../../styles/activity.css';
 import { revisionsOf, type ExpenseRecord } from '@balance/core';
 import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';

@@ -6,3 +6,7 @@ docs
 README.md
 tests/e2e/playwright-report
 tests/e2e/test-results
+eslint-suppressions.json
+reports
+.stryker-tmp
+.lighthouseci

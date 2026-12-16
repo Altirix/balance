@@ -1,3 +1,4 @@
+import '../../styles/activity.css';
 import { useEffect, useMemo, useState } from 'react';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';

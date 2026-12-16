@@ -15,6 +15,8 @@ To use the app, read the [user guide](guide/README.md). To run a server, read th
 | 7 | Tech stack |
 | 8 | Adding a receipt reader |
 | 9 | Changing the database schema |
+| 10 | Code quality checks |
+| 11 | Making a release |
 
 ## 1. The system on one screen
 
@@ -277,3 +279,102 @@ To run the real server tests on your machine, start a Postgres and pass its URL:
 docker run -d --name balance-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17-alpine
 BALANCE_TEST_POSTGRES_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm vitest run --project @balance/api apps/api/test/db/migrations
 ```
+
+## 10. Code quality checks
+
+Each pull request runs these checks in CI. Each one has a command, so you can run it before you push.
+
+| Check | Command | Fails when |
+|---|---|---|
+| Coverage | `pnpm test:coverage` | Coverage falls under the floor in `vitest.config.ts`. |
+| Complexity and test lint | `pnpm lint` | New code breaks a rule of section 10.2. |
+| Dead code | `pnpm knip` | A file or a dependency is not used. Unused exports are warnings. |
+| Duplication | `pnpm duplication` | More than 1% of the source lines are copies (`.jscpd.json`). |
+| Bundle size | `pnpm --filter @balance/web size` | A script or style file is over its budget (`apps/web/.size-limit.json`). Build first. |
+| Accessibility | e2e spec `48-accessibility.spec.ts` | axe finds a WCAG 2.2 AA problem on a main screen, in light or dark. |
+
+The release workflow runs two slower checks: mutation testing (section 10.4) and Lighthouse (section 11).
+
+### 10.1 Coverage
+
+CI runs the unit tests with coverage and adds a table by package to the run summary. The `coverage` artifact holds `lcov.info` for editors.
+
+The thresholds are a floor just under today's coverage. When coverage goes up, raise the floor in the same change.
+
+### 10.2 Lint rules for complexity and tests
+
+| Rule | Where | Limit |
+|---|---|---|
+| `sonarjs/cognitive-complexity` | `src` | 15 a function |
+| `max-lines-per-function` | `src` | 120 lines, with no blank and comment lines |
+| `max-depth` | `src` | 4 nested blocks |
+| `vitest/expect-expect` | `test` | Each test asserts. Helpers named `expect*`, `assert*` or `push*` count. |
+| `vitest/no-conditional-expect` | `test` | No assertion behind an `if` or in a `catch`. Use `expect(...).rejects` or `toThrow`. |
+| `vitest/no-disabled-tests`, `vitest/no-focused-tests` | `test` | No `skip` or `only`. |
+
+Code that broke a rule when it came in is listed in `eslint-suppressions.json`. New code must pass. When you fix an old hit, run `pnpm lint:prune` to shrink the list. Never add to the list by hand.
+
+### 10.3 Dead code, duplication and bundle size
+
+`knip.json` names the entry files that knip cannot find by itself, such as scripts that tests and tools start. It also names dependencies that are read by path.
+
+The bundle budgets are brotli sizes, a little over today's sizes. Raise a budget only with a reason in the pull request.
+
+### 10.4 Mutation testing
+
+Stryker changes the money logic of `packages/core` one small edit at a time. Then it runs the core tests. A change that no test notices is a "survived" mutant: a test is missing or too weak.
+
+| Shard | Folders of `packages/core/src` |
+|---|---|
+| `split-balance` | split, balance, simplify, money, refund |
+| `fx-payment-budget` | fx, payment, budget, preset, roster, summary |
+| `recurrence-suggest` | recurrence, suggest |
+| `projection` | projection |
+
+Run one shard on your machine. It takes from 20 minutes to 2 hours on 4 cores:
+
+```bash
+STRYKER_SHARD=split-balance pnpm mutation
+```
+
+The report is `reports/mutation/<shard>.html`. A shard fails under a score of 75%. Error message texts are not changed, because no test reads them word for word.
+
+### 10.5 Flaky tests
+
+CI runs the unit tests with `--retry 2`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.
+
+A flaky test is a bug in the test or in the code. Fix it. Do not add retries to it.
+
+## 11. Making a release
+
+A release is a run of the Release workflow. Open Actions, then Release, then Run workflow. Give a version such as `0.2.0`, or `0.2.0-rc.1` for a pre-release.
+
+| Job | What it does |
+|---|---|
+| `version` | Checks the version format and that its tag does not exist. |
+| `ci` | Runs every job of the CI workflow. |
+| `mutation` | Runs the four mutation shards of section 10.4 at the same time. |
+| `lighthouse` | Runs Lighthouse three times on the start page and on Create group. Budgets are in `lighthouserc.json`. |
+| `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile`. Nothing is pushed. |
+| `draft` | Opens a draft GitHub release with notes made from the merged pull requests. |
+
+Read the draft notes, then publish the draft. Publishing creates the tag on the commit that was checked.
+
+Tick "Run the checks only" to run every check with no draft release. The reports of the slow checks are artifacts of the run.
+
+### 11.1 A faster machine for mutation testing
+
+The mutation jobs can run on your own machine. Every other job stays on GitHub's runners. Only people with write access can start the Release workflow, so pull request code never runs there.
+
+| Step | What to do |
+|---|---|
+| 1 | In the repository settings, open Actions, then Runners, then New self-hosted runner. Follow its steps on a Linux machine with Node 22 and Git. |
+| 2 | Give the runner the extra label `balance-release`. |
+| 3 | For more shards at the same time, add more runners with the same label. One runner runs one shard at a time. |
+| 4 | Add the repository variable `RELEASE_RUNNER_LABELS` with the value `["self-hosted", "balance-release"]`. |
+| 5 | With several runners on one machine, add the variable `RELEASE_STRYKER_CONCURRENCY`: the cores divided by the runners. |
+
+Delete `RELEASE_RUNNER_LABELS` to go back to GitHub's runners. A release then waits for no machine of yours.
+
+After you publish, bump the pinned commit in [Altirix/nix-packages](https://github.com/Altirix/nix-packages), as its `balance/README.md` says.
+

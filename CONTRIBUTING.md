@@ -31,8 +31,12 @@ CI runs these. Run them before you open a pull request:
 | Migrations on real Postgres          | See the [developer guide](docs/developer-guide.md#93-tests-that-guard-upgrades), section 9.3                  |
 | End-to-end tests                     | `pnpm --filter @balance/e2e exec playwright test --trace off`                                                 |
 | Third-party requests                 | `pnpm --filter @balance/web build`, then `pnpm --filter @balance/tools-ci audit:requests --dir apps/web/dist` |
+| Coverage floor, flaky tests          | `pnpm test:coverage`                                                                                          |
+| Dead code                            | `pnpm knip`                                                                                                   |
+| Duplication                          | `pnpm duplication`                                                                                            |
+| Bundle size                          | `pnpm --filter @balance/web build`, then `pnpm --filter @balance/web size`                                    |
 
-Run one package with `pnpm vitest run --project @balance/core`.
+Run one package with `pnpm vitest run --project @balance/core`. Section 10 of the [developer guide](docs/developer-guide.md#10-code-quality-checks) explains each quality check, and section 11 the release.
 
 ## Rules that the checks enforce
 

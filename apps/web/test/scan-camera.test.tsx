@@ -25,6 +25,13 @@ import { gbpDraft } from './scan-support';
 
 const holder = vi.hoisted(() => ({ camera: null as CameraSource | null }));
 
+// The screen takes a photo anyway once the overlap has been lost for LOST_CAPTURE_MS (2.5 s, tested
+// in core). A slow runner can spend that long between a pan and the check of the "lost" guidance,
+// so here the wait is long enough never to fire.
+vi.mock('@balance/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@balance/core')>();
+  return { ...core, CAPTURE_CONFIG: { ...core.CAPTURE_CONFIG, lostCaptureMs: 600_000 } };
+});
 vi.mock('../src/features/scan/camera/browser', () => ({
   browserCamera: {
     available: () => holder.camera?.available() ?? false,
@@ -209,8 +216,12 @@ describe('guided capture', () => {
       WAIT,
     );
 
-    // Too far: the overlap is lost.
-    await panTo(290, 290 + FRAME_HEIGHT - 20);
+    // Too far in one move: the overlap is lost. One jump, not small steps: on a slow machine two
+    // looks can land on the same step, which reads as a steady phone and takes a photo mid-way.
+    await act(async () => {
+      camera.moveTo(290 + FRAME_HEIGHT - 20);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
     await waitFor(() => expect(guidance()).toHaveTextContent(c.guidance.lost), WAIT);
     expect(guidance()).toHaveAttribute('role', 'status');
     // The last photo shows, to find its bottom line again; no photo is taken blindly.
