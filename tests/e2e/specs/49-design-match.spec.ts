@@ -705,6 +705,13 @@ const REACH: Record<string, Reach> = {
   'scan-receipt': async (page) => {
     await newExpense(page);
     await scanFromForm(page);
+    // The scan screen is a lazy chunk: picture it once it is drawn, not the shell before it.
+    await expect(page.getByRole('button', { name: 'Enter the items by hand' })).toBeVisible();
+    // Back from the scan goes to the form, itself a sheet: one step here, the form's after.
+    return async () => {
+      await page.getByRole('banner').getByRole('link', { name: /^Back/ }).first().click();
+      await expect(page.getByRole('heading', { name: 'New expense' })).toBeVisible();
+    };
   },
   pay: async (page) => {
     // Saved here, after the Activity boards and before the PIN states (which lock that phone out).
