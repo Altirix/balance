@@ -15,7 +15,7 @@ import {
 } from '../src/features/expenses/query';
 import type { ExpenseRow } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
-import { groupByDay } from '../src/screens/activity/days';
+import { groupByDay } from '../src/features/activity/time';
 import { formatWholePercent } from '../src/features/summary/view';
 import {
   PAGE_SIZE,

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
-import { sentenceParts } from '../src/screens/activity/sentence';
+import { sentenceParts } from '../src/screens/activity/ActivityRow';
 import { activityRows, entryOf, feedList } from './activity-support';
 import { LogBuilder } from './activity-seed';
 import { resetAll } from './helpers';

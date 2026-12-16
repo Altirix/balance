@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { t } from '../../i18n';
-import type { ActivityEntry } from '../../features/activity';
+import { clockOf, type ActivityEntry } from '../../features/activity';
 import { ChildLink } from '../../components/ChildLink';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { ChevronUpIcon, RepeatIcon, UndoIcon } from '../../components/icons';
-import { clockOf } from './days';
-import { sentenceParts, type SentencePart } from './sentence';
 
 /** Who the avatar shows: a member with their tone, the app itself, or nobody known. */
 export type RowAvatar = { kind: 'member'; name: string; tone: number } | { kind: 'system' } | null;
+
+type OnUndo = ((entry: ActivityEntry) => void) | undefined;
 
 interface Props {
   entry: ActivityEntry;
@@ -17,7 +17,41 @@ interface Props {
   /** ID of this device, to label its own entries. */
   ownDeviceId: string | null;
   /** Starts the undo of this entry. Missing when this device has no member (no undo). */
-  onUndo?: ((entry: ActivityEntry) => void) | undefined;
+  onUndo?: OnUndo;
+}
+
+/** A piece of an Activity sentence; `strong` pieces are the names the row sets in bold. */
+export interface SentencePart {
+  text: string;
+  strong: boolean;
+  /** True for the subject: the row links it to the expense (gap 89). */
+  subject?: boolean;
+}
+
+/**
+ * Splits "Ines edited Pastéis de nata" into the author, the plain words and the subject, so the
+ * row can set the two names in bold (board Activity). A name that is not in the sentence stays
+ * plain: the sentence is always shown whole.
+ */
+export function sentenceParts(
+  sentence: string,
+  author: string,
+  subject: string | null,
+): SentencePart[] {
+  const parts: SentencePart[] = [];
+  let rest = sentence;
+  if (author !== '' && rest.startsWith(author) && author !== subject) {
+    parts.push({ text: author, strong: true });
+    rest = rest.slice(author.length);
+  }
+  const at = subject === null || subject === '' ? -1 : rest.lastIndexOf(subject);
+  if (subject !== null && at >= 0) {
+    if (at > 0) parts.push({ text: rest.slice(0, at), strong: false });
+    parts.push({ text: subject, strong: true, subject: true });
+    rest = rest.slice(at + subject.length);
+  }
+  if (rest !== '') parts.push({ text: rest, strong: false });
+  return parts;
 }
 
 function targetPath(entry: ActivityEntry): string | null {
@@ -29,15 +63,12 @@ function targetPath(entry: ActivityEntry): string | null {
 }
 
 /** The undo this row offers, or null. A delete offers it on the row, the rest in the panel. */
-function undoOf(entry: ActivityEntry, onUndo: Props['onUndo']) {
+function undoOf(entry: ActivityEntry, onUndo: OnUndo) {
   const undo = entry.undo;
   if (undo === null || undo.kind === 'done' || onUndo === undefined) return null;
   const u = t.activity.undo;
   if (undo.kind === 'batch') {
-    return {
-      text: t.common.undoImport,
-      label: t.splitwise.undo.actionLabel(entry.sentence),
-    };
+    return { text: t.common.undoImport, label: t.splitwise.undo.actionLabel(entry.sentence) };
   }
   return undo.newest
     ? { text: t.common.undoThisChange, label: u.actionLabel(entry.sentence) }
@@ -51,9 +82,9 @@ function undoOf(entry: ActivityEntry, onUndo: Props['onUndo']) {
  * shows a round undo button on the row.
  */
 export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Props) {
+  const a = t.activity;
   const [open, setOpen] = useState(false);
   const undo = undoOf(entry, onUndo);
-  const ownDevice = entry.deviceId !== null && entry.deviceId === ownDeviceId;
   const rowUndo = entry.removal && undo !== null;
   const canOpen =
     entry.lines.length > 0 ||
@@ -62,8 +93,9 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Pr
     (undo !== null && !rowUndo);
   const panelId = `activity-panel-${entry.key}`;
   const parts = sentenceParts(entry.sentence, entry.author, entry.subject);
+  const path = targetPath(entry);
   // The bold name opens the expense (gap 89); without a name in the sentence the panel keeps it.
-  const subjectLinks = parts.some((p) => p.subject === true) && targetPath(entry) !== null;
+  const subjectLinks = parts.some((p) => p.subject === true) && path !== null;
 
   return (
     <li className="activity-row" data-open={open}>
@@ -81,50 +113,60 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo }: Pr
       <Avatar avatar={avatar} />
       <div className="activity-row__body">
         <p className="activity-row__sentence">
-          {parts.map((part, i) => (
-            <SentencePiece key={i} part={part} entry={entry} link={subjectLinks} />
-          ))}
+          {parts.map((part, i) =>
+            part.subject === true && subjectLinks && path !== null ? (
+              <ChildLink
+                key={i}
+                className="activity-row__subject"
+                to={path}
+                aria-label={entry.target?.label}
+              >
+                {part.text}
+              </ChildLink>
+            ) : part.strong ? (
+              <strong key={i}>{part.text}</strong>
+            ) : (
+              part.text
+            ),
+          )}
         </p>
         <MetaLine entry={entry} timeZone={timeZone} />
         {entry.conflict === null ? null : (
-          <p className="activity-row__conflict">{t.activity.conflict.notice}</p>
+          <p className="activity-row__conflict">{a.conflict.notice}</p>
         )}
         {canOpen ? (
           <ChangePanel
             id={panelId}
             open={open}
             entry={entry}
-            ownDevice={ownDevice}
-            undo={rowUndo ? null : undo}
-            onUndo={onUndo}
-            showTarget={!subjectLinks}
+            ownDevice={entry.deviceId !== null && entry.deviceId === ownDeviceId}
+            undo={rowUndo || onUndo === undefined || undo === null ? null : { ...undo, onUndo }}
+            link={
+              subjectLinks || path === null || entry.target === null
+                ? null
+                : { ...entry.target, path }
+            }
           />
         ) : null}
       </div>
-      <RowSide entry={entry} open={open} undo={rowUndo ? undo : null} onUndo={onUndo} />
+      {entry.undo?.kind === 'done' ? (
+        <span className="activity-row__side activity-row__undone">{a.undo.alreadyUndone}</span>
+      ) : rowUndo && onUndo !== undefined ? (
+        <button
+          type="button"
+          className="activity-row__side activity-row__undo"
+          aria-label={a.undo.deleteLabel}
+          onClick={() => onUndo(entry)}
+        >
+          <UndoIcon className="icon" />
+        </button>
+      ) : open ? (
+        <span className="activity-row__side activity-row__chevron" aria-hidden="true">
+          <ChevronUpIcon className="icon" />
+        </span>
+      ) : null}
     </li>
   );
-}
-
-/** One piece of the sentence: plain words, a bold name, or the subject linked to the expense. */
-function SentencePiece({
-  part,
-  entry,
-  link,
-}: {
-  part: SentencePart;
-  entry: ActivityEntry;
-  link: boolean;
-}) {
-  const path = targetPath(entry);
-  if (part.subject === true && link && path !== null && entry.target !== null) {
-    return (
-      <ChildLink className="activity-row__subject" to={path} aria-label={entry.target.label}>
-        {part.text}
-      </ChildLink>
-    );
-  }
-  return part.strong ? <strong>{part.text}</strong> : <>{part.text}</>;
 }
 
 function Avatar({ avatar }: { avatar: RowAvatar }) {
@@ -142,7 +184,6 @@ function Avatar({ avatar }: { avatar: RowAvatar }) {
 function MetaLine({ entry, timeZone }: { entry: ActivityEntry; timeZone: string }) {
   const a = t.activity;
   const preview = entry.preview;
-  const facts = [...entry.meta];
   return (
     <p className="activity-row__meta">
       {preview === null ? null : (
@@ -154,7 +195,7 @@ function MetaLine({ entry, timeZone }: { entry: ActivityEntry; timeZone: string 
           {' · '}
         </>
       )}
-      {facts.map((fact) => `${fact} · `).join('')}
+      {entry.meta.map((fact) => `${fact} · `).join('')}
       <time dateTime={entry.at}>{clockOf(entry.at, timeZone)}</time>
       {entry.pending ? (
         <>
@@ -171,92 +212,62 @@ interface PanelProps {
   open: boolean;
   entry: ActivityEntry;
   ownDevice: boolean;
-  undo: ReturnType<typeof undoOf>;
-  onUndo: Props['onUndo'];
-  /** Show the expense link: only when the sentence has no linked name. */
-  showTarget: boolean;
+  undo: { text: string; label: string; onUndo: (entry: ActivityEntry) => void } | null;
+  /** The expense link of the panel: only when the sentence has no linked name. */
+  link: (NonNullable<ActivityEntry['target']> & { path: string }) | null;
 }
 
-/** What a tap opens: every change, who changed it later, and the undo. */
-function ChangePanel({ id, open, entry, ownDevice, undo, onUndo, showTarget }: PanelProps) {
+/** What a tap opens: every change, who changed it later, the undo, and both conflict versions. */
+function ChangePanel({ id, open, entry, ownDevice, undo, link }: PanelProps) {
   const a = t.activity;
   const [versionsOpen, setVersionsOpen] = useState(false);
   const versionsId = `${id}-versions`;
-  const hasConflict = entry.conflict !== null && entry.conflict.length > 0;
+  const conflict = entry.conflict ?? [];
+  const line = (text: string, key: number | string) => (
+    <p className="activity-panel__line" key={key}>
+      {text}
+    </p>
+  );
   return (
     <div className="activity-panel" id={id} hidden={!open}>
-      {entry.lines.map((line, i) => (
-        <p className="activity-panel__line" key={i}>
-          {line}
+      {entry.lines.map(line)}
+      {ownDevice ? line(t.common.thisDevice, 'device') : null}
+      {entry.laterBy === null ? null : line(a.panel.editedLater(entry.laterBy), 'later')}
+      {undo === null && conflict.length === 0 && link === null ? null : (
+        <p className="activity-panel__links">
+          {undo === null ? null : (
+            <button
+              type="button"
+              className="activity-link"
+              aria-label={undo.label}
+              onClick={() => undo.onUndo(entry)}
+            >
+              <UndoIcon className="icon" />
+              {undo.text}
+            </button>
+          )}
+          {conflict.length === 0 ? null : (
+            <button
+              type="button"
+              className="activity-link"
+              aria-expanded={versionsOpen}
+              aria-controls={versionsId}
+              onClick={() => setVersionsOpen(!versionsOpen)}
+            >
+              {versionsOpen ? a.conflict.hide : a.conflict.show}
+            </button>
+          )}
+          {link === null ? null : (
+            <ChildLink className="activity-link" to={link.path} aria-label={link.label}>
+              {link.kind === 'open' ? a.panel.openExpense : a.panel.viewDeleted}
+            </ChildLink>
+          )}
         </p>
-      ))}
-      {ownDevice ? <p className="activity-panel__line">{t.common.thisDevice}</p> : null}
-      {entry.laterBy === null ? null : (
-        <p className="activity-panel__line">{a.panel.editedLater(entry.laterBy)}</p>
       )}
-      <PanelLinks
-        entry={entry}
-        showTarget={showTarget}
-        undo={onUndo === undefined ? null : undo}
-        onUndo={onUndo}
-        versions={
-          hasConflict
-            ? { id: versionsId, open: versionsOpen, toggle: () => setVersionsOpen(!versionsOpen) }
-            : null
-        }
-      />
-      {hasConflict && versionsOpen ? (
-        <Versions id={versionsId} conflict={entry.conflict ?? []} />
+      {conflict.length > 0 && versionsOpen ? (
+        <Versions id={versionsId} conflict={conflict} />
       ) : null}
     </div>
-  );
-}
-
-interface LinksProps {
-  entry: ActivityEntry;
-  showTarget: boolean;
-  undo: ReturnType<typeof undoOf>;
-  onUndo: Props['onUndo'];
-  /** The "Show both versions" switch of a conflict, or null. */
-  versions: { id: string; open: boolean; toggle: () => void } | null;
-}
-
-/** The panel's links: the undo, "Show both versions" and the expense. */
-function PanelLinks({ entry, showTarget, undo, onUndo, versions }: LinksProps) {
-  const a = t.activity;
-  const path = showTarget ? targetPath(entry) : null;
-  const target = path === null ? null : entry.target;
-  if (undo === null && versions === null && target === null) return null;
-  return (
-    <p className="activity-panel__links">
-      {undo !== null && onUndo !== undefined ? (
-        <button
-          type="button"
-          className="activity-link"
-          aria-label={undo.label}
-          onClick={() => onUndo(entry)}
-        >
-          <UndoIcon className="icon" />
-          {undo.text}
-        </button>
-      ) : null}
-      {versions === null ? null : (
-        <button
-          type="button"
-          className="activity-link"
-          aria-expanded={versions.open}
-          aria-controls={versions.id}
-          onClick={versions.toggle}
-        >
-          {versions.open ? a.conflict.hide : a.conflict.show}
-        </button>
-      )}
-      {path !== null && target !== null ? (
-        <ChildLink className="activity-link" to={path} aria-label={target.label}>
-          {target.kind === 'open' ? a.panel.openExpense : a.panel.viewDeleted}
-        </ChildLink>
-      ) : null}
-    </p>
   );
 }
 
@@ -274,45 +285,13 @@ function Versions({
       {conflict.map((version) => (
         <section key={version.kind} className="activity-version">
           <h3>{version.kind === 'kept' ? c.kept : c.replaced}</h3>
-          {version.lines.map((line, i) => (
+          {version.lines.map((text, i) => (
             <p className="activity-panel__line" key={i}>
-              {line}
+              {text}
             </p>
           ))}
         </section>
       ))}
     </div>
   );
-}
-
-interface SideProps {
-  entry: ActivityEntry;
-  open: boolean;
-  undo: ReturnType<typeof undoOf>;
-  onUndo: Props['onUndo'];
-}
-
-/** The end of the row: Undo on a delete, "Already undone", or the chevron of an open row. */
-function RowSide({ entry, open, undo, onUndo }: SideProps) {
-  const a = t.activity;
-  if (entry.undo?.kind === 'done') {
-    return <span className="activity-row__side activity-row__undone">{a.undo.alreadyUndone}</span>;
-  }
-  if (undo !== null && onUndo !== undefined) {
-    return (
-      <button
-        type="button"
-        className="activity-row__side activity-row__undo"
-        aria-label={a.undo.deleteLabel}
-        onClick={() => onUndo(entry)}
-      >
-        <UndoIcon className="icon" />
-      </button>
-    );
-  }
-  return open ? (
-    <span className="activity-row__side activity-row__chevron" aria-hidden="true">
-      <ChevronUpIcon className="icon" />
-    </span>
-  ) : null;
 }

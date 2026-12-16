@@ -102,7 +102,24 @@ export class Collection<T, K extends Key> {
     });
   }
 
+  /**
+   * Reads every range with one request each (`getAll`, `count`, `getAllKeys`) when no filter,
+   * limit or reverse order needs a cursor: a cursor costs one round trip for each row.
+   */
+  private bulk<R>(
+    read: (source: IDBObjectStore | IDBIndex, range: IDBKeyRange | null) => IDBRequest<R>,
+  ) {
+    const { index, ranges, filters, reverse, limit } = this.query;
+    if (filters.length > 0 || reverse || limit !== null) return null;
+    return this.table.scope.run(this.table.name, 'r', (os) => {
+      const source = index === null ? os : os.index(index);
+      return Promise.all(ranges.map((range) => request(read(source, range))));
+    });
+  }
+
   async toArray(): Promise<T[]> {
+    const all = this.bulk((source, range) => source.getAll(range) as IDBRequest<T[]>);
+    if (all !== null) return (await all).flat();
     const rows: T[] = [];
     await this.walk('r', (row) => rows.push(row));
     return rows;
@@ -117,12 +134,18 @@ export class Collection<T, K extends Key> {
   }
 
   async count(): Promise<number> {
+    const counts = this.bulk((source, range) => source.count(range ?? undefined));
+    if (counts !== null) return (await counts).reduce((sum, n) => sum + n, 0);
     let n = 0;
     await this.walk('r', () => (n += 1));
     return n;
   }
 
   async primaryKeys(): Promise<K[]> {
+    const all = this.bulk(
+      (source, range) => source.getAllKeys(range) as unknown as IDBRequest<K[]>,
+    );
+    if (all !== null) return (await all).flat();
     const keys: K[] = [];
     await this.walk('r', (_row, key) => keys.push(key));
     return keys;
