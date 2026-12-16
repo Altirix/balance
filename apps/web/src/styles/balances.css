@@ -123,7 +123,7 @@ a.shared-row:hover {
   padding-top: var(--space-1);
 }
 .home-hero__meta {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -135,7 +135,7 @@ a.shared-row:hover {
   font-family: var(--font-mono);
   font-size: var(--text-2xl);
   font-weight: 400;
-  line-height: 1.15;
+  line-height: var(--leading-tight);
   overflow-wrap: break-word;
 }
 /* The name in the accent: 34px text, so large-text contrast (3:1) applies. */
@@ -149,11 +149,11 @@ a.shared-row:hover {
 /* Add expense, the main action, 52 high. */
 .home-actions {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .home-actions .button {
   min-height: 52px;
-  padding-inline: 18px;
+  padding-inline: var(--space-5);
 }
 .home-actions__add {
   flex: 1;
@@ -171,7 +171,7 @@ a.shared-row:hover {
 
 /* The card of my transfers (boards Main, BalancesOwed, BalancesSquare, PersonSeveral). */
 .your-transfers {
-  padding: 12px 14px 6px 16px;
+  padding: var(--space-3) var(--space-4) var(--space-2) var(--space-4);
 }
 .your-transfers.member-transfers {
   margin-top: var(--space-5);
@@ -216,7 +216,7 @@ a.shared-row:hover {
   text-decoration: none;
 }
 .your-transfers__row {
-  gap: 10px;
+  gap: var(--space-3);
   min-height: 52px;
 }
 .your-transfers__row + .your-transfers__row,
@@ -291,8 +291,8 @@ a.shared-row:hover {
   gap: var(--space-2);
   width: 100%;
   min-height: 44px;
-  margin-top: 10px;
-  padding: 0 6px 0 14px;
+  margin-top: var(--space-3);
+  padding: 0 var(--space-2) 0 var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-bg);
@@ -322,7 +322,7 @@ a.shared-row:hover {
   stroke-width: 1.9;
 }
 .home-card__note {
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
@@ -482,7 +482,7 @@ a.shared-row:hover {
   width: 56px;
   height: 56px;
   font-family: var(--font-mono);
-  font-size: 21px;
+  font-size: var(--text-lg);
   font-weight: 700;
 }
 .member-balance__note {
@@ -496,13 +496,13 @@ a.shared-row:hover {
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-5);
-  padding: 14px 14px 14px 16px;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-4);
   border-radius: var(--radius-card);
 }
 .member-transfer__text {
   display: grid;
   flex: 1;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
   font-family: var(--font-mono);
 }
@@ -562,7 +562,7 @@ a.shared-row:hover {
   padding-left: calc(var(--space-4) + 1.2em);
   padding-right: calc(var(--space-4) + 2.5em);
   min-height: 56px;
-  border-radius: 28px;
+  border-radius: var(--radius-pill);
   font-family: var(--font-mono);
   font-size: var(--text-xl);
   font-weight: 700;

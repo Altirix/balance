@@ -362,7 +362,7 @@ a.expense-row:hover {
 .expense-row__head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -430,7 +430,7 @@ a.expense-row:hover {
 }
 
 .expense-list__count {
-  margin: 14px 0 0;
+  margin: var(--space-4) 0 0;
   color: var(--color-text);
   font-family: var(--font-mono);
   font-size: var(--text-label);
@@ -454,11 +454,11 @@ a.expense-row:hover {
 .expense-search__field {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   height: var(--size-touch);
   padding: 0 var(--space-1) 0 14px;
   border: 1px solid var(--color-border-strong);
-  border-radius: 22px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text-muted);
 }
@@ -504,7 +504,7 @@ a.expense-row:hover {
   width: 36px;
   height: 36px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
@@ -531,7 +531,7 @@ a.expense-row:hover {
 }
 
 .expense-search__values {
-  gap: 6px;
+  gap: var(--space-2);
   margin-top: var(--space-2);
 }
 
@@ -543,9 +543,9 @@ a.expense-row:hover {
 .expense-search__hint {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
-  padding-left: 14px;
+  padding-left: var(--space-4);
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
@@ -561,7 +561,7 @@ a.expense-row:hover {
 }
 
 .expense-search__hints + .search-row {
-  margin-top: 10px;
+  margin-top: var(--space-3);
 }
 
 .search-row {
@@ -577,13 +577,13 @@ a.expense-row:hover {
   flex: none;
   align-items: center;
   height: 34px;
-  border-radius: 17px;
+  border-radius: var(--radius-pill);
   font: inherit;
   font-size: var(--text-label);
 }
 
 .search-pick {
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
@@ -604,9 +604,9 @@ a.expense-row:hover {
 .search-token {
   flex: none;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px dashed var(--color-token-dashed);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--color-accent-text);
   font-family: var(--font-mono);
@@ -622,7 +622,7 @@ a.expense-row:hover {
 }
 
 .search-chip {
-  padding-right: 5px;
+  padding-right: var(--space-1);
   border: 1px solid var(--color-chip-border);
   background: var(--color-accent-tint);
   color: var(--color-chip-text);
@@ -703,9 +703,9 @@ a.expense-row:hover {
 .search-offer {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 10px 12px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-3);
   border: 1px dashed var(--color-offer-border);
   border-radius: var(--radius-lg);
   background: var(--color-offer-bg);
@@ -744,7 +744,7 @@ a.expense-row:hover {
   height: 30px;
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: 15px;
+  border-radius: var(--radius-lg);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font: inherit;
@@ -783,7 +783,7 @@ a.expense-row:hover {
 
 /* Day heads (the look is .day-head in components.css). */
 .expense-day__head {
-  margin-top: 14px;
+  margin-top: var(--space-4);
 }
 
 /* Expense detail (board ExpenseDetail): the hero (title as its label), a card of fields, SHARES. */
@@ -964,7 +964,7 @@ html:has(.app-shell--sheet .form-actions) {
    (boards EditExpenseFixErrors, EditExpenseFailed, SettleUpFailed). */
 .form-actions__problem {
   margin: 0 0 var(--space-2);
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-error-border);
   border-radius: var(--radius-row);
   background: var(--color-error-bg);
@@ -976,7 +976,7 @@ html:has(.app-shell--sheet .form-actions) {
 /* A note at the top of a form, such as what refunds gave back (board EditExpenseRefunded). */
 .form-note--warning {
   margin: 0;
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-row);
   background: var(--color-warning-bg);
@@ -991,7 +991,7 @@ html:has(.app-shell--sheet .form-actions) {
 
 .detail-actions__row {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .detail-actions__row > * {

@@ -31,7 +31,7 @@
 .account-code__code {
   margin: var(--space-3) 0 0;
   font-family: var(--font-mono);
-  font-size: 1.625rem;
+  font-size: var(--text-xl);
   font-weight: 700;
   letter-spacing: 0.1em;
 }

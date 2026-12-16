@@ -3,11 +3,11 @@
   display: flex;
   flex-wrap: nowrap;
   gap: var(--space-0-5);
-  padding: 3px;
+  padding: var(--space-1);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  border-radius: 19px;
+  border-radius: var(--radius-pill);
   background: var(--color-track);
   font-family: var(--font-mono);
   font-size: var(--text-xs);

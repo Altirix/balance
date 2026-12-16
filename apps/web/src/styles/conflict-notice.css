@@ -1,7 +1,7 @@
 /* A change made on two devices (board ExpenseDetailConflict): an amber box with who changed
    what, which version is shown, "See both versions" and OK. */
 .conflict-box {
-  padding: 14px 16px;
+  padding: var(--space-4) var(--space-4);
   border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-card);
   background: var(--color-warning-bg);
@@ -9,7 +9,7 @@
 
 .conflict-box .notice__list {
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .conflict-box p {
@@ -31,14 +31,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  margin-top: 10px;
+  margin-top: var(--space-3);
 }
 
 .conflict-notice__both {
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: 18px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;

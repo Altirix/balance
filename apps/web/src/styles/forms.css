@@ -201,7 +201,7 @@
   box-sizing: content-box;
   width: 16px;
   height: 16px;
-  padding: 10px;
+  padding: var(--space-3);
   border-radius: var(--radius-pill);
   color: var(--color-accent-text);
 }

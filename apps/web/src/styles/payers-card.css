@@ -13,7 +13,7 @@
 .payers-card__problem {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-height: 48px;
   margin: 0;
   border-top: 1px solid var(--color-border);
@@ -37,7 +37,7 @@
   width: 96px;
   margin-left: auto;
   margin-right: 34px;
-  padding-right: 10px;
+  padding-right: var(--space-3);
   font-family: var(--font-mono);
   font-weight: 600;
   text-align: right;
@@ -62,7 +62,7 @@
 .payer-one__caret {
   margin-left: -4px;
   color: var(--color-text-muted);
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 
 .payer-one__select {

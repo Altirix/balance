@@ -15,9 +15,9 @@
 .activity-pill {
   flex: none;
   height: 34px;
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: 17px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
@@ -52,12 +52,12 @@
   position: sticky;
   top: calc(var(--size-header-space) + env(safe-area-inset-top));
   z-index: 2;
-  padding: 22px 0 2px;
+  padding: var(--space-6) 0 var(--space-0-5);
   background: var(--color-bg);
 }
 
 .activity-day .day-gap {
-  margin-top: 14px;
+  margin-top: var(--space-4);
 }
 
 /* One entry: avatar, the sentence over a mono line of facts, and the end of the row. */
@@ -145,7 +145,7 @@
 }
 
 .activity-row__meta {
-  margin: 3px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -165,7 +165,7 @@
   margin: var(--space-1) 0 0;
   color: var(--color-conflict-text);
   font-size: var(--text-label);
-  line-height: 1.4;
+  line-height: var(--leading-snug);
 }
 
 .activity-row__side {
@@ -210,7 +210,7 @@
 
 /* The change panel a tap opens. */
 .activity-panel {
-  margin-top: 10px;
+  margin-top: var(--space-3);
   padding: 10px var(--space-3);
   border: 1px solid var(--color-accent-soft-border);
   border-radius: var(--space-3);
@@ -232,15 +232,15 @@
 .activity-panel__links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 18px;
-  margin: 10px 0 0;
+  gap: 0 var(--space-5);
+  margin: var(--space-3) 0 0;
 }
 
 /* A link-looking text button: Undo, Show both versions, Open expense. */
 .activity-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   padding: 0;
   border: 0;
   background: none;
@@ -273,7 +273,7 @@
 .activity-versions {
   display: grid;
   gap: var(--space-2);
-  margin-top: 10px;
+  margin-top: var(--space-3);
 }
 
 .activity-version {
@@ -296,7 +296,7 @@
   margin: var(--space-4) auto 0;
   padding: 0 var(--space-6);
   border: 1px solid var(--color-border);
-  border-radius: 21px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;

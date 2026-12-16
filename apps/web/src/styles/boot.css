@@ -26,9 +26,9 @@
   max-width: 616px;
   min-height: 56px;
   margin: 0 auto;
-  padding: 0 18px;
+  padding: 0 var(--space-5);
   border: 1px solid var(--color-border, #ebe9e4);
-  border-radius: 28px;
+  border-radius: var(--radius-pill);
   background: var(--color-header-bg, #ffffff);
   color: var(--color-on-header, #26252b);
 }

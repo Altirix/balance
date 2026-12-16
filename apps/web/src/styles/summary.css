@@ -72,13 +72,13 @@
 }
 
 .cat-bar {
-  padding: 7px 0;
+  padding: var(--space-2) 0;
 }
 
 .cat-bar__head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   margin: 0;
   font-size: var(--text-sm);
 }
@@ -113,7 +113,7 @@
 }
 
 .cat-bar--sub {
-  padding: 5px 0;
+  padding: var(--space-1) 0;
 }
 
 .cat-bar__sub-icon {
@@ -127,7 +127,7 @@
 .cat-bar--sub .cat-bar__meter {
   width: calc(100% - 25px);
   height: 4px;
-  margin-left: 25px;
+  margin-left: var(--space-6);
 }
 
 .cat-bar--sub .cat-bar__meter::-webkit-meter-bar {
@@ -158,14 +158,14 @@
   appearance: none;
   height: 6px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--color-track);
   --bar-fill: var(--cat-bar);
 }
 
 .cat-bar__meter {
   width: calc(100% - 40px);
-  margin: 5px 0 0 40px;
+  margin: var(--space-1) 0 0 40px;
 }
 
 .cat-bar[data-budget='near'] > .cat-bar__meter {
@@ -180,24 +180,24 @@
 .month-bars__meter::-webkit-meter-bar {
   height: 6px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--color-track);
 }
 
 .cat-bar__meter::-webkit-meter-optimum-value,
 .month-bars__meter::-webkit-meter-optimum-value {
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--bar-fill);
 }
 
 .cat-bar__meter::-moz-meter-bar,
 .month-bars__meter::-moz-meter-bar {
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--bar-fill);
 }
 
 .cat-bar__note {
-  margin: 3px 0 0 40px;
+  margin: var(--space-1) 0 0 40px;
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
@@ -205,7 +205,7 @@
 /* By month: label, bar, amount. */
 .month-bars {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -253,7 +253,7 @@
   align-items: center;
   justify-content: center;
   height: 30px;
-  border-radius: 15px;
+  border-radius: var(--radius-lg);
   font: inherit;
   font-size: var(--text-label);
   font-weight: 600;
@@ -302,7 +302,7 @@
 }
 
 .crumbs__step {
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-accent-soft-border);
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
@@ -380,7 +380,7 @@
 .heat__grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 /* Seven days, then each week's total (gap 95). */
@@ -401,7 +401,7 @@
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 600;
   cursor: pointer;
 }
@@ -419,7 +419,7 @@
 .heat__weekday {
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   text-align: center;
 }
 
@@ -475,7 +475,7 @@
 }
 
 .heat__readout {
-  margin: 10px 0 0;
+  margin: var(--space-3) 0 0;
   font-family: var(--font-mono);
   font-size: var(--text-label);
   font-variant-numeric: tabular-nums;
@@ -484,7 +484,7 @@
 .heat__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: var(--space-1);
   align-items: center;
   margin-top: var(--space-2);
   color: var(--color-text-muted);
@@ -495,7 +495,7 @@
 .heat__swatch {
   width: 12px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .heat__peak {

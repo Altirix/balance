@@ -42,7 +42,7 @@ h3 {
   margin: 0 0 var(--space-3);
   font-family: var(--font-mono);
   font-weight: 500;
-  line-height: 1.25;
+  line-height: var(--leading-tight);
 }
 
 /* One scale: h1 xl, h2 lg, h3 md. Screens do not set their own heading sizes. */

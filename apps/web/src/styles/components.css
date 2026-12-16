@@ -48,8 +48,8 @@
   gap: var(--space-3);
   max-width: calc(var(--size-content-max) - 2 * var(--size-header-gap));
   min-height: var(--size-header);
-  padding-block: 5px;
-  padding-inline: 5px;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-1);
   border: 1px solid var(--color-border);
   border-radius: calc(var(--size-header) / 2);
   background: var(--color-header-bg);
@@ -69,7 +69,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-md);
   font-weight: 500;
-  line-height: 1.25;
+  line-height: var(--leading-tight);
   text-decoration: none;
 }
 
@@ -126,7 +126,7 @@ a.app-brand:hover {
   z-index: 10;
   max-width: calc(var(--size-content-max) - 2 * var(--size-nav-gap));
   margin-inline: auto;
-  padding: 6px;
+  padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: calc(var(--size-nav) / 2);
   background: var(--color-nav-bg);
@@ -154,7 +154,7 @@ a.app-brand:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: var(--space-1);
   min-height: calc(var(--size-nav) - 14px);
   min-width: 0;
   padding: var(--space-1) 2px;
@@ -212,7 +212,7 @@ a.app-brand:hover {
   font: inherit;
   font-family: var(--font-sans);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: var(--leading-tight);
   text-align: center;
   text-decoration: none;
   cursor: pointer;
@@ -343,7 +343,7 @@ a.app-brand:hover {
   /* Never squeezed to nothing: a wide sync pill (an error with its reason) wraps under it. */
   flex: 1 1 12rem;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -363,7 +363,7 @@ a.app-brand:hover {
   font-family: var(--font-mono);
   font-size: var(--text-md);
   font-weight: 500;
-  line-height: 1.25;
+  line-height: var(--leading-tight);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -371,7 +371,7 @@ a.app-brand:hover {
 
 .screen-bar > .page-header__title:first-child,
 .app-brand {
-  padding-inline-start: 13px;
+  padding-inline-start: var(--space-3);
 }
 
 /* The group name in a screen's own bar (Balances) takes the room before its buttons. */
@@ -417,7 +417,7 @@ a.app-brand:hover {
 .more-group {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-4);
   /* 16px under the pill, as drawn; the main column already starts 24px down. */
   margin-top: calc(var(--space-4) - var(--space-6));
   padding: var(--space-4);
@@ -449,7 +449,7 @@ a.app-brand:hover {
   height: 34px;
   box-sizing: border-box;
   border: 1px solid var(--color-border-strong);
-  border-radius: 17px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
@@ -495,7 +495,7 @@ a.app-brand:hover {
   gap: var(--space-3);
   min-height: 54px;
   padding: 0 var(--space-2);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   color: var(--color-text);
   text-decoration: none;
 }
@@ -534,7 +534,7 @@ a.app-brand:hover {
   display: block;
   overflow-wrap: break-word;
   /* A row with a sub line stays 54px, as on board More. */
-  line-height: 1.3;
+  line-height: var(--leading-snug);
 }
 
 .more__row-sub {
@@ -548,7 +548,7 @@ a.app-brand:hover {
 .more__row-icon {
   width: 19px;
   height: 19px;
-  margin-inline: 2.5px;
+  margin-inline: var(--space-0-5);
   color: var(--color-accent-text);
   stroke-width: 1.8;
 }
@@ -602,9 +602,9 @@ a.app-brand:hover {
 .sync-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--color-sunken);
@@ -641,9 +641,9 @@ a.app-brand:hover {
 .sync-pill__body {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--color-error-bg);
   color: var(--color-error);
@@ -683,7 +683,7 @@ a.app-brand:hover {
   max-width: 14rem;
   margin: 0;
   font-size: var(--text-xs);
-  line-height: 1.3;
+  line-height: var(--leading-snug);
   text-align: end;
   overflow-wrap: break-word;
 }
@@ -726,7 +726,7 @@ a.app-brand:hover {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-0-5);
-  padding: 3px;
+  padding: var(--space-1);
   border: 1px solid var(--color-border);
   border-radius: calc(var(--size-touch) / 2 + 4px);
   background: var(--color-sunken);
@@ -867,18 +867,18 @@ a.app-brand:hover {
 .empty-state__title {
   margin: var(--space-4) 0 0;
   font-family: var(--font-mono);
-  font-size: 1.125rem;
+  font-size: var(--text-title);
 }
 
 .empty-state__text {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  line-height: 1.45;
+  line-height: var(--leading-body);
 }
 
 .empty-state > .button {
-  margin-top: 18px;
+  margin-top: var(--space-5);
 }
 
 /* Nothing in a card or a sheet list: one muted line (sweep 03). */
@@ -887,11 +887,11 @@ a.app-brand:hover {
   padding: var(--space-1) 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  line-height: 1.45;
+  line-height: var(--leading-body);
 }
 
 .split-card > .empty-line:first-child {
-  padding-top: 10px;
+  padding-top: var(--space-3);
 }
 
 /* Screen shown when the app fails to draw. */
@@ -1033,11 +1033,11 @@ details[open] > summary::after {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   height: var(--size-touch);
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-accent-soft-border);
-  border-radius: 22px;
+  border-radius: var(--radius-pill);
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
   font-size: var(--text-label);

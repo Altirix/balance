@@ -4,7 +4,7 @@
  */
 .split-card {
   position: relative;
-  padding: 4px 16px 6px;
+  padding: var(--space-1) var(--space-4) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -19,7 +19,7 @@
 /* A section's name above its rows: mono caps, muted. Controls such as "Preset ▾" sit at the right of its line. */
 .section-label {
   margin: 20px 0 var(--space-2);
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -35,7 +35,7 @@
   gap: var(--space-3);
   min-height: 24px;
   margin: 20px 0 var(--space-2);
-  padding-right: 4px;
+  padding-right: var(--space-1);
 }
 
 .section-label__line > .section-label {
@@ -45,7 +45,7 @@
 /* In a card's section the grid gap spaces it from the card. */
 .card-section > .section-label,
 .card-section > .section-label__line {
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
 }
 
 /* The first row of a card has no line above it. */
@@ -59,7 +59,7 @@
   height: 28px;
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--color-accent-tint);
   color: var(--color-accent-strong);
   font-family: var(--font-mono);
@@ -75,18 +75,18 @@
 /* As much space above (to the card edge) as below (to the first row's line). */
 .split-card__methods {
   display: flex;
-  margin: 6px 0 10px;
-  padding: 3px;
-  border-radius: 17px;
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
   background: var(--color-sunken);
 }
 
 .split-card__methods button {
   flex: 1;
   height: 30px;
-  padding: 0 6px;
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
@@ -120,7 +120,7 @@
 .split-line {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-height: 46px;
   border-top: 1px solid var(--color-border);
 }
@@ -163,10 +163,10 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   width: 96px;
   height: 34px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-sunken);
@@ -197,7 +197,7 @@
 .split-line__value {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .split-line__part {
@@ -207,7 +207,7 @@
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
-  line-height: 1.3;
+  line-height: var(--leading-snug);
 }
 
 /* Shares: − n + in one box. */
@@ -275,7 +275,7 @@
 }
 
 .split-card__total {
-  padding: 10px 0 8px;
+  padding: var(--space-3) 0 var(--space-2);
   border-top: 1px solid var(--color-border);
 }
 
@@ -333,7 +333,7 @@
   flex: none;
   width: 28px;
   height: 28px;
-  padding: 6px;
+  padding: var(--space-2);
   border-radius: 50%;
   background: var(--color-accent-tint);
   color: var(--color-accent-strong);
@@ -363,7 +363,7 @@
 .link-row__value {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .link-row__chevron {
@@ -375,9 +375,9 @@
 
 /* One muted line under a card ("Or save one from a split: …"). */
 .card-hint {
-  margin: 0 4px;
+  margin: 0 var(--space-1);
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 /* "Add a member:" and its chips (boards AddExpenseAddPerson, AddExpenseAddMany). */
@@ -386,7 +386,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: 10px 0 12px;
+  padding: var(--space-3) 0 var(--space-3);
   border-top: 1px solid var(--color-border);
 }
 
@@ -427,7 +427,7 @@
 }
 
 .pick-row:has(.pick-row__input:focus-visible) {
-  border-radius: 8px;
+  border-radius: var(--radius-cell);
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -437,7 +437,7 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   align-self: stretch;
   padding: var(--space-2) 0;
   border: 0;

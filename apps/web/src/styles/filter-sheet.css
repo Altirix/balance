@@ -2,12 +2,12 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   height: 44px;
   margin-top: var(--space-3);
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-border-strong);
-  border-radius: 22px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text-muted);
 }
@@ -40,7 +40,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--color-border);
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
@@ -50,7 +50,7 @@
   gap: var(--space-3);
   width: 100%;
   min-height: 50px;
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   border: 0;
   border-top: 1px solid var(--color-border);
   background: transparent;
@@ -78,7 +78,7 @@
 .filter-sheet__name {
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
+  padding: var(--space-2) 0;
 }
 
 .filter-sheet__label {
@@ -110,7 +110,7 @@
   width: 22px;
   height: 22px;
   border: 1.5px solid var(--color-border-dashed);
-  border-radius: 7px;
+  border-radius: var(--radius-cell);
 }
 
 .filter-sheet__row[aria-checked='true'] .filter-sheet__box {
@@ -129,11 +129,11 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10px;
-  margin-top: 14px;
-  padding: 10px 14px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
 
@@ -158,14 +158,14 @@
 .filter-sheet__actions {
   display: flex;
   flex: none;
-  gap: 10px;
-  margin-top: 14px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .filter-sheet__clear,
 .filter-sheet__show {
   height: 50px;
-  border-radius: 25px;
+  border-radius: var(--radius-pill);
   font: inherit;
   font-weight: 600;
   cursor: pointer;

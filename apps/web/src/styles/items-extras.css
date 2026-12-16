@@ -7,7 +7,7 @@
   gap: var(--space-3);
   width: 100%;
   min-height: 50px;
-  padding: 8px 14px;
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-row);
   background: var(--color-sunken);
@@ -47,8 +47,8 @@
 .items-extra--open {
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3);
   border-color: var(--color-primary);
   background: var(--color-surface);
   cursor: auto;
@@ -73,10 +73,10 @@
 .items-extra__field {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   width: 92px;
   height: 42px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
@@ -108,7 +108,7 @@
 
 .items-extra__choice {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .items-extra__choice-label {
@@ -119,7 +119,7 @@
 .items-extra__segments {
   display: flex;
   gap: var(--space-0-5);
-  padding: 3px;
+  padding: var(--space-1);
   border-radius: var(--radius-row);
   background: var(--color-sunken);
 }
@@ -131,7 +131,7 @@
   padding: 0 var(--space-0-5);
   white-space: nowrap;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-cell);
   background: transparent;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
@@ -165,7 +165,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-height: 36px;
   font-size: var(--text-body);
   cursor: pointer;
@@ -185,7 +185,7 @@
   width: 20px;
   height: 20px;
   border: 1.5px solid var(--color-border-strong);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--color-surface);
   color: transparent;
 }
@@ -209,7 +209,7 @@
 .items-extra__people {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .items-extra__hint {
@@ -239,7 +239,7 @@
 
 .items-extras-menu__head {
   margin: 0;
-  padding: 10px 14px 8px;
+  padding: var(--space-3) var(--space-4) var(--space-2);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
@@ -252,7 +252,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-0-5);
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   border: 0;
   background: transparent;
   color: var(--color-text);

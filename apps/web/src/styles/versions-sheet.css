@@ -6,7 +6,7 @@
 }
 
 .versions-sheet .sheet__head {
-  padding: 6px 0 0;
+  padding: var(--space-2) 0 0;
 }
 
 .versions-sheet__lead {
@@ -27,7 +27,7 @@
 
 .versions-sheet__table th,
 .versions-sheet__table td {
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
@@ -54,6 +54,6 @@
 .versions-sheet__actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: var(--space-3);
   margin-top: var(--space-4);
 }

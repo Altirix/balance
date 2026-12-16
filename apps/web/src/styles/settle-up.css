@@ -89,18 +89,18 @@
 .settle__avatars {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .settle__avatars .member-avatar {
   width: 48px;
   height: 48px;
-  font-size: 1.125rem;
+  font-size: var(--text-title);
 }
 /* Short dashes, then a separate → glyph, from payer to receiver (board SettleUp). */
 .settle__arrow {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   width: 92px;
   color: var(--color-primary);
 }
@@ -120,7 +120,7 @@
 .settle h2.settle__pair {
   color: var(--color-text);
   font-family: var(--font-mono);
-  font-size: 1.125rem;
+  font-size: var(--text-title);
   font-weight: 500;
 }
 .settle h2.settle__pays {
@@ -158,7 +158,7 @@
   margin: 0 auto;
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-warning-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-warning-bg);
   color: var(--color-warning);
   font-size: var(--text-label);
@@ -173,7 +173,7 @@
 }
 .settle h2.settle-after__title,
 .settle h2.settled-last__title {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   color: var(--color-accent-text);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -183,7 +183,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
-  padding: 6px 0;
+  padding: var(--space-2) 0;
   font-size: var(--text-body);
 }
 .settle-after__name {
@@ -215,7 +215,7 @@
   font-size: var(--text-label);
 }
 .settle-after__transfer {
-  padding: 6px 0;
+  padding: var(--space-2) 0;
 }
 .settle-after__transfer--rest {
   color: var(--color-accent-text);
@@ -234,7 +234,7 @@
   justify-content: center;
   width: 64px;
   height: 64px;
-  margin-bottom: 18px;
+  margin-bottom: var(--space-5);
   border-radius: 50%;
   background: var(--color-accent-tint);
   color: var(--color-primary);
@@ -253,10 +253,10 @@
   color: var(--color-text-muted);
 }
 .settled-last {
-  padding: 14px 16px;
+  padding: var(--space-4) var(--space-4);
 }
 .settle h2.settled-last__title {
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
 }
 .settled-last__row {
   margin: 0;
@@ -272,8 +272,8 @@
 .settle-photos__row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 12px;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3);
 }
 .settle-photos__thumb {
   flex: none;
@@ -368,7 +368,7 @@
 }
 /* From and To: pill pickers with a small ▾, labels small and muted (board SettleUpPick). */
 .settle-pick__pair .field {
-  gap: 6px;
+  gap: var(--space-2);
 }
 .settle-pick__pair .field__label {
   color: var(--color-text-muted);
@@ -390,7 +390,7 @@
   top: 50%;
   right: 16px;
   color: var(--color-text-muted);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   content: '▾';
   pointer-events: none;
   transform: translateY(-50%);
