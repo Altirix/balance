@@ -33,30 +33,29 @@ function numericish(text: string): boolean {
  */
 export function splitWords(text: string): string[] {
   const out: string[] = [];
-  for (const word of text.split(' ')) {
-    if (word === '') continue;
-    let at = -1;
-    for (let i = 0; i < word.length; i += 1) {
-      if (OPERATORS.has(word[i] ?? '')) {
-        at = i;
-        break;
-      }
-    }
-    if (at < 0 || word.length === 1) {
-      out.push(word);
-      continue;
-    }
-    const left = word.slice(0, at);
-    const right = word.slice(at + 1);
-    const leftOk = left === '' || numericish(left);
-    const rightOk = right === '' || numericish(right);
-    if (leftOk && rightOk && (left !== '' || right !== '')) {
-      if (left !== '') out.push(left);
-      out.push(word[at] ?? 'x');
-      if (right !== '') out.push(right);
-    } else out.push(word);
-  }
+  for (const word of text.split(' ')) if (word !== '') out.push(...splitOperator(word));
   return out;
+}
+
+/** The index of the first operator character of a word, or -1. */
+function firstOperator(word: string): number {
+  for (let i = 0; i < word.length; i += 1) if (OPERATORS.has(word[i] ?? '')) return i;
+  return -1;
+}
+
+/**
+ * A word with an operator inside (`2x3.50`, `x2`) as its number, the operator, and its number.
+ * Any other word as it is.
+ */
+function splitOperator(word: string): string[] {
+  const at = firstOperator(word);
+  if (at < 0 || word.length === 1) return [word];
+  const left = word.slice(0, at);
+  const right = word.slice(at + 1);
+  const leftOk = left === '' || numericish(left);
+  const rightOk = right === '' || numericish(right);
+  if (!leftOk || !rightOk || (left === '' && right === '')) return [word];
+  return [...(left === '' ? [] : [left]), word[at] ?? 'x', ...(right === '' ? [] : [right])];
 }
 
 /** OCR noise folded for keyword matching: digits and letters that OCR swaps read as one. */

@@ -40,54 +40,49 @@ export function forcedChoices(
 ): ForcedChoices {
   const live = deltas.flatMap((d, k) => (d.some((x) => x !== 0) ? [k] : []));
   if (live.length > MAX_REPAIR_CHOICES) return { solutions: 0, open: true, forced: [] };
-  const dims = target.length;
   const half = Math.floor(live.length / 2);
   const left = live.slice(0, half);
   const right = live.slice(half);
-  const sums = (ids: readonly number[]): { key: string; mask: number }[] => {
-    const out: { key: string; mask: number }[] = [];
-    const total = new Array<number>(dims).fill(0);
-    for (let mask = 0; mask < 1 << ids.length; mask += 1) {
-      total.fill(0);
-      for (let b = 0; b < ids.length; b += 1) {
-        if ((mask & (1 << b)) === 0) continue;
-        const d = deltas[ids[b] as number] as readonly number[];
-        for (let i = 0; i < dims; i += 1) total[i] = (total[i] ?? 0) + (d[i] ?? 0);
-      }
-      out.push({ key: total.join(','), mask });
-    }
-    return out;
-  };
+  // Meet in the middle: the sums of every subset of the left half, by their key.
   const table = new Map<string, number[]>();
-  for (const { key, mask } of sums(left)) {
+  for (const { key, mask } of subsetSums(deltas, left, target.length)) {
     const list = table.get(key);
     if (list === undefined) table.set(key, [mask]);
     else list.push(mask);
   }
   const solutions: number[][] = [];
-  const total = new Array<number>(dims).fill(0);
-  for (let mask = 0; mask < 1 << right.length; mask += 1) {
-    total.fill(0);
-    for (let b = 0; b < right.length; b += 1) {
-      if ((mask & (1 << b)) === 0) continue;
-      const d = deltas[right[b] as number] as readonly number[];
-      for (let i = 0; i < dims; i += 1) total[i] = (total[i] ?? 0) + (d[i] ?? 0);
-    }
+  for (const { total, mask } of subsetSums(deltas, right, target.length)) {
     const need = target.map((t, i) => t - (total[i] ?? 0)).join(',');
     for (const leftMask of table.get(need) ?? []) {
-      const set: number[] = [];
-      left.forEach((k, b) => {
-        if ((leftMask & (1 << b)) !== 0) set.push(k);
-      });
-      right.forEach((k, b) => {
-        if ((mask & (1 << b)) !== 0) set.push(k);
-      });
-      solutions.push(set);
-      if (solutions.length > MAX_SOLUTIONS)
+      solutions.push([...fromMask(left, leftMask), ...fromMask(right, mask)]);
+      if (solutions.length > MAX_SOLUTIONS) {
         return { solutions: solutions.length, open: true, forced: [] };
+      }
     }
   }
   if (solutions.length === 0) return { solutions: 0, open: false, forced: [] };
   const forced = (solutions[0] as number[]).filter((k) => solutions.every((s) => s.includes(k)));
   return { solutions: solutions.length, open: false, forced: forced.sort((a, b) => a - b) };
+}
+
+/** The choices of `ids` that a bit mask takes. */
+function fromMask(ids: readonly number[], mask: number): number[] {
+  return ids.filter((_k, b) => (mask & (1 << b)) !== 0);
+}
+
+/** The summed deltas of every subset of `ids`, by bit mask, with the sum as a key. */
+function* subsetSums(
+  deltas: readonly (readonly number[])[],
+  ids: readonly number[],
+  dims: number,
+): Generator<{ key: string; total: readonly number[]; mask: number }> {
+  const total = new Array<number>(dims).fill(0);
+  for (let mask = 0; mask < 1 << ids.length; mask += 1) {
+    total.fill(0);
+    for (const k of fromMask(ids, mask)) {
+      const d = deltas[k] as readonly number[];
+      for (let i = 0; i < dims; i += 1) total[i] = (total[i] ?? 0) + (d[i] ?? 0);
+    }
+    yield { key: total.join(','), total, mask };
+  }
 }

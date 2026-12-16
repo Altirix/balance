@@ -64,39 +64,40 @@ function confidenceOf(value: unknown): number | null {
  * lines, and line length. Never throws, also on values of the wrong type.
  */
 export function readSource(input: OcrPage | string): SourceText {
-  const out: SourceLine[] = [];
-  let truncated = false;
-  if (typeof input === 'string') {
-    let text = input;
-    if (text.length > SCAN_TEXT_MAX_CHARS) {
-      text = text.slice(0, SCAN_TEXT_MAX_CHARS);
-      truncated = true;
-    }
-    let start = 0;
-    for (let i = 0; i <= text.length; i += 1) {
-      const ch = text[i];
-      if (i < text.length && ch !== '\n' && ch !== '\r') continue;
-      if (out.length >= SCAN_TEXT_MAX_LINES) {
-        truncated = true;
-        break;
-      }
-      const raw = text.slice(start, i);
-      if (raw.length > SCAN_TEXT_MAX_LINE_LENGTH) truncated = true;
-      out.push({
-        index: out.length,
-        text: cleanLine(raw, SCAN_TEXT_MAX_LINE_LENGTH),
-        confidence: null,
-        box: null,
-      });
-      if (ch === '\r' && text[i + 1] === '\n') i += 1;
-      start = i + 1;
-    }
-    return { lines: out, truncated };
-  }
+  if (typeof input === 'string') return readText(input);
   const lines: unknown = typeof input === 'object' && input !== null ? input.lines : undefined;
-  if (!Array.isArray(lines)) return { lines: out, truncated };
+  return Array.isArray(lines) ? readOcrLines(lines) : { lines: [], truncated: false };
+}
+
+/** Plain text split on line breaks (`\n`, `\r\n` or `\r`), within the caps. */
+function readText(input: string): SourceText {
+  const out: SourceLine[] = [];
+  let truncated = input.length > SCAN_TEXT_MAX_CHARS;
+  const text = truncated ? input.slice(0, SCAN_TEXT_MAX_CHARS) : input;
+  let start = 0;
+  for (let i = 0; i <= text.length; i += 1) {
+    const ch = text[i];
+    if (i < text.length && ch !== '\n' && ch !== '\r') continue;
+    if (out.length >= SCAN_TEXT_MAX_LINES) return { lines: out, truncated: true };
+    const raw = text.slice(start, i);
+    if (raw.length > SCAN_TEXT_MAX_LINE_LENGTH) truncated = true;
+    out.push({
+      index: out.length,
+      text: cleanLine(raw, SCAN_TEXT_MAX_LINE_LENGTH),
+      confidence: null,
+      box: null,
+    });
+    if (ch === '\r' && text[i + 1] === '\n') i += 1;
+    start = i + 1;
+  }
+  return { lines: out, truncated };
+}
+
+/** OCR lines of any shape, within the caps. */
+function readOcrLines(lines: readonly unknown[]): SourceText {
+  const out: SourceLine[] = [];
+  let truncated = lines.length > SCAN_TEXT_MAX_LINES;
   const count = Math.min(lines.length, SCAN_TEXT_MAX_LINES);
-  if (lines.length > SCAN_TEXT_MAX_LINES) truncated = true;
   for (let i = 0; i < count; i += 1) {
     const line: unknown = lines[i];
     const record =

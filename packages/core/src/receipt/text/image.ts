@@ -8,7 +8,7 @@
  * Every step is linear in the pixels (the small sorts are of 64 values).
  */
 
-import { otsu } from './paper';
+import { cellLevels, otsu } from './paper';
 
 /** A grey picture: one byte a pixel, rows top to bottom. */
 export interface GreyImage {
@@ -111,68 +111,16 @@ export function findPaper(rgba: ArrayLike<number>, width: number, height: number
   const cols = Math.floor(width / MAP_CELL);
   const rows = Math.floor(height / MAP_CELL);
   if (cols < 4 || rows < 4) return null;
-  const level = new Float64Array(cols * rows);
-  const sample: number[] = [];
-  for (let cy = 0; cy < rows; cy += 1) {
-    for (let cx = 0; cx < cols; cx += 1) {
-      sample.length = 0;
-      for (let y = cy * MAP_CELL; y < (cy + 1) * MAP_CELL; y += 2) {
-        for (let x = cx * MAP_CELL; x < (cx + 1) * MAP_CELL; x += 2) {
-          const i = (y * width + x) * 4;
-          sample.push(Math.min(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0));
-        }
-      }
-      sample.sort((a, b) => a - b);
-      level[cy * cols + cx] = sample[Math.floor(sample.length * CELL_PERCENTILE)] ?? 0;
-    }
-  }
+  const level = cellLevels(rgba, width, {
+    cols,
+    rows,
+    cell: MAP_CELL,
+    percentile: CELL_PERCENTILE,
+  });
   const threshold = otsu(level);
-  // Largest 4-connected area of paper cells.
-  const label = new Int32Array(cols * rows).fill(-1);
-  let bestLabel = -1;
-  let bestSize = 0;
-  const stack: number[] = [];
-  for (let start = 0; start < label.length; start += 1) {
-    if (label[start] !== -1 || (level[start] ?? 0) <= threshold) continue;
-    let size = 0;
-    stack.push(start);
-    label[start] = start;
-    while (stack.length > 0) {
-      const k = stack.pop() as number;
-      size += 1;
-      const x = k % cols;
-      const y = (k - x) / cols;
-      const next = [
-        x > 0 ? k - 1 : -1,
-        x < cols - 1 ? k + 1 : -1,
-        y > 0 ? k - cols : -1,
-        y < rows - 1 ? k + cols : -1,
-      ];
-      for (const n of next) {
-        if (n < 0 || label[n] !== -1 || (level[n] ?? 0) <= threshold) continue;
-        label[n] = start;
-        stack.push(n);
-      }
-    }
-    if (size > bestSize) {
-      bestSize = size;
-      bestLabel = start;
-    }
-  }
-  if (bestLabel < 0) return null;
-  let minX = cols;
-  let maxX = -1;
-  let minY = rows;
-  let maxY = -1;
-  for (let k = 0; k < label.length; k += 1) {
-    if (label[k] !== bestLabel) continue;
-    const x = k % cols;
-    const y = (k - x) / cols;
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-    minY = Math.min(minY, y);
-    maxY = Math.max(maxY, y);
-  }
+  const area = largestArea(level, threshold, cols, rows);
+  if (area === null) return null;
+  const { minX, maxX, minY, maxY } = areaBounds(area.label, area.id, cols);
   if (maxX - minX + 1 < cols * MIN_PAPER_SHARE || maxY - minY + 1 < rows * MIN_PAPER_SHARE) {
     return null;
   }
@@ -185,6 +133,88 @@ export function findPaper(rgba: ArrayLike<number>, width: number, height: number
     x1: Math.min(width, (maxX + 1 + m) * MAP_CELL),
     y1: height,
   };
+}
+
+/** The 4 neighbours of cell `k` in the map, -1 off the edge. */
+function neighbours(k: number, cols: number, rows: number): number[] {
+  const x = k % cols;
+  const y = (k - x) / cols;
+  return [
+    x > 0 ? k - 1 : -1,
+    x < cols - 1 ? k + 1 : -1,
+    y > 0 ? k - cols : -1,
+    y < rows - 1 ? k + cols : -1,
+  ];
+}
+
+/**
+ * Labels the 4-connected area of paper cells from `start` with `start`. Returns its size in
+ * cells.
+ */
+function fillArea(
+  start: number,
+  label: Int32Array,
+  paper: (k: number) => boolean,
+  cols: number,
+  rows: number,
+): number {
+  let size = 0;
+  const stack = [start];
+  label[start] = start;
+  while (stack.length > 0) {
+    const k = stack.pop() as number;
+    size += 1;
+    for (const n of neighbours(k, cols, rows)) {
+      if (n < 0 || label[n] !== -1 || !paper(n)) continue;
+      label[n] = start;
+      stack.push(n);
+    }
+  }
+  return size;
+}
+
+/** The largest 4-connected area of paper cells: the label of each cell and the area's id. */
+function largestArea(
+  level: Float64Array,
+  threshold: number,
+  cols: number,
+  rows: number,
+): { label: Int32Array; id: number } | null {
+  const label = new Int32Array(cols * rows).fill(-1);
+  const paper = (k: number): boolean => (level[k] ?? 0) > threshold;
+  let bestLabel = -1;
+  let bestSize = 0;
+  for (let start = 0; start < label.length; start += 1) {
+    if (label[start] !== -1 || !paper(start)) continue;
+    const size = fillArea(start, label, paper, cols, rows);
+    if (size > bestSize) {
+      bestSize = size;
+      bestLabel = start;
+    }
+  }
+  return bestLabel < 0 ? null : { label, id: bestLabel };
+}
+
+/** The bounds of the cells of one area, in cells. */
+function areaBounds(
+  label: Int32Array,
+  id: number,
+  cols: number,
+): { minX: number; maxX: number; minY: number; maxY: number } {
+  let minX = cols;
+  let maxX = -1;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = -1;
+  for (let k = 0; k < label.length; k += 1) {
+    if (label[k] !== id) continue;
+    const x = k % cols;
+    const y = (k - x) / cols;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  return { minX, maxX, minY, maxY };
 }
 
 /**

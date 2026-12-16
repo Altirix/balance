@@ -3,6 +3,8 @@ import {
   MAX_TAX_CODE_LENGTH,
   TaxRatePercent,
   type ScanDraft,
+  type ScanDraftItem,
+  type ScanDraftTaxGroup,
   type ScanWarning,
 } from '@balance/schema';
 import { MONEY_MAX_ABS } from '../money/limits';
@@ -282,37 +284,13 @@ export function scanTaxWarnings(draft: ScanDraft): ScanWarning[] {
       }
     });
   }
-  let sum = 0;
-  let allKnown = true;
+  let sum: number | null = 0;
   for (const g of groups) {
-    const mine = draft.items.filter((i) => i.tax_code === g.code);
-    const lineSum = mine.reduce((n, i) => n + netOf(i), 0);
-    const amount = groupTaxAmount(g, lineSum, included);
-    if (amount === null) allKnown = false;
-    else sum += amount;
-    if (g.rate !== undefined && g.tax_minor !== undefined) {
-      const fromNet = g.net_minor !== undefined;
-      const expected = taxFromRate(g.net_minor ?? lineSum, g.rate, fromNet ? false : included);
-      const tolerance = Math.max(1, Math.ceil(mine.length / 2));
-      if (Math.abs(expected - g.tax_minor) > tolerance) {
-        warnings.push({ code: 'tax_rate_mismatch', tax_code: g.code });
-      }
-    }
-    const expectedSum = expectedLines(g, included);
-    if (expectedSum !== null && mine.length > 0 && expectedSum !== lineSum) {
-      warnings.push({ code: 'tax_group_net_mismatch', tax_code: g.code });
-    }
-    if ((amount ?? 0) > 0 && lineSum <= 0) {
-      warnings.push({ code: 'tax_group_empty', tax_code: g.code });
-    }
+    const amount = checkGroup(g, draft.items, included, warnings);
+    sum = sum === null || amount === null ? null : sum + amount;
   }
-  if (groups.length > 0 && allKnown && sum !== draft.tax_minor) {
-    const difference = draft.tax_minor - sum;
-    warnings.push(
-      Math.abs(difference) <= MONEY_MAX_ABS
-        ? { code: 'tax_groups_mismatch', difference_minor: difference }
-        : { code: 'tax_groups_mismatch' },
-    );
+  if (groups.length > 0 && sum !== null && sum !== draft.tax_minor) {
+    warnings.push(differenceWarning('tax_groups_mismatch', draft.tax_minor - sum));
   }
   if (draft.item_count !== undefined) {
     const count = draft.items.reduce((n, i) => n + i.quantity, 0);
@@ -321,13 +299,44 @@ export function scanTaxWarnings(draft: ScanDraft): ScanWarning[] {
   if (draft.savings_minor !== undefined) {
     const saved = draft.items.reduce((n, i) => n + (i.coupon_minor ?? 0), 0) + draft.discount_minor;
     if (saved !== draft.savings_minor) {
-      const difference = draft.savings_minor - saved;
-      warnings.push(
-        Math.abs(difference) <= MONEY_MAX_ABS
-          ? { code: 'savings_mismatch', difference_minor: difference }
-          : { code: 'savings_mismatch' },
-      );
+      warnings.push(differenceWarning('savings_mismatch', draft.savings_minor - saved));
     }
   }
   return warnings;
+}
+
+/** A mismatch warning, with the difference when it is in the money range. */
+function differenceWarning(
+  code: 'tax_groups_mismatch' | 'savings_mismatch',
+  difference: number,
+): ScanWarning {
+  return Math.abs(difference) <= MONEY_MAX_ABS ? { code, difference_minor: difference } : { code };
+}
+
+/** The checks of one tax group. Returns its tax amount, or null when it is not known. */
+function checkGroup(
+  g: ScanDraftTaxGroup,
+  items: readonly ScanDraftItem[],
+  included: boolean,
+  warnings: ScanWarning[],
+): number | null {
+  const mine = items.filter((i) => i.tax_code === g.code);
+  const lineSum = mine.reduce((n, i) => n + netOf(i), 0);
+  const amount = groupTaxAmount(g, lineSum, included);
+  if (g.rate !== undefined && g.tax_minor !== undefined) {
+    const fromNet = g.net_minor !== undefined;
+    const expected = taxFromRate(g.net_minor ?? lineSum, g.rate, fromNet ? false : included);
+    const tolerance = Math.max(1, Math.ceil(mine.length / 2));
+    if (Math.abs(expected - g.tax_minor) > tolerance) {
+      warnings.push({ code: 'tax_rate_mismatch', tax_code: g.code });
+    }
+  }
+  const expectedSum = expectedLines(g, included);
+  if (expectedSum !== null && mine.length > 0 && expectedSum !== lineSum) {
+    warnings.push({ code: 'tax_group_net_mismatch', tax_code: g.code });
+  }
+  if ((amount ?? 0) > 0 && lineSum <= 0) {
+    warnings.push({ code: 'tax_group_empty', tax_code: g.code });
+  }
+  return amount;
 }

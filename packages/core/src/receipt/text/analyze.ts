@@ -147,19 +147,17 @@ export function wordMatches(keyword: string, word: string): boolean {
   );
 }
 
+/** The phrase words match the folded words from word `p` on. */
+function phraseAt(phrase: readonly string[], folded: readonly string[], p: number): boolean {
+  return phrase.every((word, k) => wordMatches(word, folded[p + k] ?? ''));
+}
+
 /** R5: the first keyword rule with a phrase in the label, or null. */
 export function matchKeyword(folded: readonly string[], locale: PreparedLocale): RowKeyword | null {
   for (const phrase of locale.phrases) {
     const last = phrase.anchored ? 0 : KEYWORD_START_WORDS - 1;
     for (let p = 0; p <= last && p + phrase.words.length <= folded.length; p += 1) {
-      let all = true;
-      for (let k = 0; k < phrase.words.length; k += 1) {
-        if (!wordMatches(phrase.words[k] ?? '', folded[p + k] ?? '')) {
-          all = false;
-          break;
-        }
-      }
-      if (all) return phrase.kind;
+      if (phraseAt(phrase.words, folded, p)) return phrase.kind;
     }
   }
   return null;
@@ -186,6 +184,15 @@ function isVatHeader(words: readonly string[], locale: PreparedLocale): boolean 
   );
 }
 
+/** A time (12:30) or a date (05/12/26) separator at index `i`. */
+function dateOrTimeAt(text: string, i: number): boolean {
+  const ch = text[i] ?? '';
+  if ((ch !== ':' && ch !== '/') || i === 0) return false;
+  const a = text[i - 1] ?? '';
+  const b = text[i + 1] ?? '';
+  return a >= '0' && a <= '9' && b >= '0' && b <= '9';
+}
+
 /** R7: header and footer text (address, phone, date, time, card digits, web address). */
 function isNoise(text: string, words: readonly string[], locale: PreparedLocale): boolean {
   if (countIn(words, locale.noise) > 0) return true;
@@ -193,16 +200,9 @@ function isNoise(text: string, words: readonly string[], locale: PreparedLocale)
   let masked = 0;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i] ?? '';
-    if (ch === 'X' || ch === 'x' || ch === '*') {
-      masked += 1;
-      if (masked >= 4) return true;
-    } else masked = 0;
-    // A time (12:30) or a date (05/12/26).
-    if ((ch === ':' || ch === '/') && i > 0) {
-      const a = text[i - 1] ?? '';
-      const b = text[i + 1] ?? '';
-      if (a >= '0' && a <= '9' && b >= '0' && b <= '9') return true;
-    }
+    masked = ch === 'X' || ch === 'x' || ch === '*' ? masked + 1 : 0;
+    if (masked >= 4 || dateOrTimeAt(text, i)) return true;
+    // An email or web handle.
     if (ch === '@' && i > 0 && letterCount(text[i - 1] ?? '') > 0) return true;
   }
   return false;
@@ -250,6 +250,124 @@ interface QuantityTail {
 
 const PER_UNIT_SUFFIXES = ['/kg', '/lb', '/ea', 'perkg', 'perlb', '/each', 'each', 'ea'];
 
+/** The two sides of a quantity operator at word `k`. */
+interface OperatorSides {
+  readonly k: number;
+  readonly end: number;
+  /** The words right of the operator, joined, without a per unit suffix. */
+  readonly right: string;
+  /** The right side ended in `/kg` or `/lb`. */
+  readonly perUnit: boolean;
+  /** The word left of the operator, with its weight unit word joined on. Empty at the start. */
+  readonly left: string;
+  readonly leftStart: number;
+}
+
+/** The right side of the operator, without a per unit suffix, and whether it was a weight one. */
+function rightSide(words: readonly string[], k: number, end: number): [string, boolean] {
+  const right = words.slice(k + 1, end).join('');
+  for (const suffix of PER_UNIT_SUFFIXES) {
+    if (right.length > suffix.length && right.toLowerCase().endsWith(suffix)) {
+      return [right.slice(0, -suffix.length), suffix.includes('kg') || suffix.includes('lb')];
+    }
+  }
+  return [right, false];
+}
+
+/** The sides of the last operator among the last words, or null when there is none. */
+function operatorSides(words: readonly string[], locale: PreparedLocale): OperatorSides | null {
+  let end = words.length;
+  if (end > 0 && locale.each.has((words[end - 1] ?? '').toLowerCase())) end -= 1;
+  let k = end - 1;
+  while (k >= 0 && k >= end - 4 && !OPERATORS.has(words[k] ?? '')) k -= 1;
+  if (k < 0 || k < end - 4) return null;
+  // Right side: the unit price, maybe with `/kg` glued or as the next word.
+  const [right, perUnit] = rightSide(words, k, end);
+  // Left side: a quantity, or a weight (the unit may be its own word).
+  let leftStart = k - 1;
+  let left = words[leftStart] ?? '';
+  if (locale.weightUnits.includes(left.toLowerCase()) && leftStart >= 1) {
+    leftStart -= 1;
+    left = `${words[leftStart] ?? ''}${left}`;
+  }
+  if (k === 0) left = '';
+  return { k, end, right, perUnit, left, leftStart };
+}
+
+/** The product, or null when it leaves the money range. */
+function productOf(product: number): number | null {
+  return product <= MAX_MINOR_AMOUNT ? product : null;
+}
+
+/** `W kg @ U/kg`: a weight times a price per unit. */
+function weightTail(
+  sides: OperatorSides,
+  unit: TextAmount,
+  locale: PreparedLocale,
+): QuantityTail | null {
+  const weight = weightWord(sides.left, locale.weightUnits);
+  if (weight === null || !(sides.perUnit || weight.unitGiven || sides.left.includes('.'))) {
+    return null;
+  }
+  const product = Number(
+    divRound(BigInt(weight.milli) * BigInt(unit.minor), 1000n, 'halfAwayFromZero'),
+  );
+  return {
+    start: sides.leftStart,
+    quantity: 1,
+    unit: null,
+    product: productOf(product),
+    weight: true,
+    corrected: unit.corrected,
+  };
+}
+
+/** `U x Q` (the price first), `x2` after a name, or `@ 3.25` after a name. */
+function nameSideTail(
+  sides: OperatorSides,
+  unit: TextAmount | null,
+  exponent: number,
+  marks: readonly string[],
+): QuantityTail | null {
+  const { k, end, right, left } = sides;
+  if (k !== end - 2) return null;
+  const reversedQ = right === '' ? null : quantityWord(right);
+  const reversedU = left === '' ? null : parseAmountWord(left, exponent, marks);
+  if (reversedQ !== null && reversedU !== null && reversedU.minor >= 0) {
+    return {
+      start: sides.leftStart,
+      quantity: reversedQ,
+      unit: reversedU.minor,
+      product: productOf(reversedU.minor * reversedQ),
+      weight: false,
+      corrected: reversedU.corrected,
+    };
+  }
+  // `x2` after a name: a quantity, no unit price.
+  if (reversedQ !== null && reversedU === null) {
+    return {
+      start: k,
+      quantity: reversedQ,
+      unit: null,
+      product: null,
+      weight: false,
+      corrected: false,
+    };
+  }
+  // `@ 3.25` after a name: a unit price, the count is in front of the name.
+  if (unit !== null && unit.minor >= 0 && !sides.perUnit) {
+    return {
+      start: k,
+      quantity: null,
+      unit: unit.minor,
+      product: null,
+      weight: false,
+      corrected: unit.corrected,
+    };
+  }
+  return null;
+}
+
 /**
  * Finds `Q x U`, `Q @ U`, `U x Q`, `W kg @ U/kg`, or `x Q` at the end of the words. The operator
  * must be one of the last 3 words. Bounded work: a few words are read.
@@ -260,96 +378,24 @@ function quantityTail(
   locale: PreparedLocale,
 ): QuantityTail | null {
   const marks = locale.table.decimalMarks;
-  let end = words.length;
-  if (end > 0 && locale.each.has((words[end - 1] ?? '').toLowerCase())) end -= 1;
-  for (let k = end - 1; k >= 0 && k >= end - 4; k -= 1) {
-    if (!OPERATORS.has(words[k] ?? '')) continue;
-    // Right side: the unit price, maybe with `/kg` glued or as the next word.
-    let right = words.slice(k + 1, end).join('');
-    let perUnit = false;
-    for (const suffix of PER_UNIT_SUFFIXES) {
-      if (right.length > suffix.length && right.toLowerCase().endsWith(suffix)) {
-        right = right.slice(0, -suffix.length);
-        perUnit = suffix.includes('kg') || suffix.includes('lb');
-        break;
-      }
-    }
-    // Left side: a quantity, or a weight (the unit may be its own word).
-    let leftStart = k - 1;
-    let left = words[leftStart] ?? '';
-    if (locale.weightUnits.includes(left.toLowerCase()) && leftStart >= 1) {
-      leftStart -= 1;
-      left = `${words[leftStart] ?? ''}${left}`;
-    }
-    if (k === 0) left = '';
-    const unit = right === '' ? null : parseAmountWord(right, exponent, marks);
-    const quantity = left === '' ? null : quantityWord(left);
-    if (unit !== null && unit.minor >= 0 && quantity !== null && !perUnit) {
-      const product = unit.minor * quantity;
-      return {
-        start: leftStart,
-        quantity,
-        unit: unit.minor,
-        product: product <= MAX_MINOR_AMOUNT ? product : null,
-        weight: false,
-        corrected: unit.corrected,
-      };
-    }
-    if (unit !== null && unit.minor >= 0 && left !== '') {
-      const weight = weightWord(left, locale.weightUnits);
-      if (weight !== null && (perUnit || weight.unitGiven || left.includes('.'))) {
-        const product = Number(
-          divRound(BigInt(weight.milli) * BigInt(unit.minor), 1000n, 'halfAwayFromZero'),
-        );
-        return {
-          start: leftStart,
-          quantity: 1,
-          unit: null,
-          product: product <= MAX_MINOR_AMOUNT ? product : null,
-          weight: true,
-          corrected: unit.corrected,
-        };
-      }
-    }
-    // `U x Q`: the price first.
-    const reversedQ = right === '' ? null : quantityWord(right);
-    const reversedU = left === '' ? null : parseAmountWord(left, exponent, marks);
-    if (reversedQ !== null && reversedU !== null && reversedU.minor >= 0 && k === end - 2) {
-      const product = reversedU.minor * reversedQ;
-      return {
-        start: leftStart,
-        quantity: reversedQ,
-        unit: reversedU.minor,
-        product: product <= MAX_MINOR_AMOUNT ? product : null,
-        weight: false,
-        corrected: reversedU.corrected,
-      };
-    }
-    // `x2` after a name: a quantity, no unit price.
-    if (reversedQ !== null && k === end - 2 && reversedU === null) {
-      return {
-        start: k,
-        quantity: reversedQ,
-        unit: null,
-        product: null,
-        weight: false,
-        corrected: false,
-      };
-    }
-    // `@ 3.25` after a name: a unit price, the count is in front of the name.
-    if (unit !== null && unit.minor >= 0 && k === end - 2 && !perUnit) {
-      return {
-        start: k,
-        quantity: null,
-        unit: unit.minor,
-        product: null,
-        weight: false,
-        corrected: unit.corrected,
-      };
-    }
-    return null;
+  const sides = operatorSides(words, locale);
+  if (sides === null) return null;
+  const { right, left } = sides;
+  const unit = right === '' ? null : parseAmountWord(right, exponent, marks);
+  const quantity = left === '' ? null : quantityWord(left);
+  const unitOk = unit !== null && unit.minor >= 0;
+  if (unitOk && quantity !== null && !sides.perUnit) {
+    return {
+      start: sides.leftStart,
+      quantity,
+      unit: unit.minor,
+      product: productOf(unit.minor * quantity),
+      weight: false,
+      corrected: unit.corrected,
+    };
   }
-  return null;
+  const weighed = unitOk && left !== '' ? weightTail(sides, unit, locale) : null;
+  return weighed ?? nameSideTail(sides, unit, exponent, marks);
 }
 
 /** Leading count (R3): `2 x Burger`, `2x Burger`, `2 Burger`. */
@@ -443,6 +489,144 @@ function itemShape(
   return { t: 'item', name: itemName(name), quantity, unit, amount };
 }
 
+/** A quantity or weight form with no line total after it: an item, or a quantity row. */
+function quantityFormShape(words: readonly string[], tail: QuantityTail): RowShape | null {
+  if (tail.product === null || tail.quantity === null) return null;
+  const amount: TextAmount = { minor: tail.product, corrected: tail.corrected, code: null };
+  const before = words.slice(0, tail.start);
+  if (nameLetters(before) >= 2) {
+    return {
+      t: 'item',
+      name: itemName(before),
+      quantity: tail.quantity,
+      unit: tail.weight ? null : tail.unit,
+      amount,
+    };
+  }
+  return tail.weight
+    ? { t: 'weight', amount, printed: false }
+    : { t: 'qty', quantity: tail.quantity, unit: tail.unit ?? 0, amount, printed: false };
+}
+
+/** A row with text and no amount: a name, maybe of header or footer noise. */
+function nameShape(
+  text: string,
+  words: readonly string[],
+  plain: readonly string[],
+  kw: RowKeyword | null,
+  locale: PreparedLocale,
+): RowShape {
+  const first = text[0] ?? '';
+  return {
+    t: 'name',
+    name: itemName(words),
+    noise: kw === 'info' || kw === 'noise' || isNoise(text, plain, locale),
+    modifier:
+      first === '+' || first === '-' || first === '>' || locale.modifier.has(plain[0] ?? ''),
+    lowerStart: first >= 'a' && first <= 'z',
+  };
+}
+
+/** The shape of a row with no amount at its end. */
+function shapeWithoutAmount(
+  text: string,
+  words: readonly string[],
+  folded: readonly string[],
+  exponent: number,
+  locale: PreparedLocale,
+): RowShape {
+  const plain = letterWords(text);
+  if (isColumnHeader(plain, locale)) return { t: 'colhead' };
+  if (isVatHeader(plain, locale)) return { t: 'vathead' };
+  const kw = matchKeyword(folded, locale);
+  if (kw !== null && kw !== 'info' && kw !== 'noise') {
+    return { t: 'kw', kw, amount: null, included: countIn(plain, locale.included) > 0 };
+  }
+  const tail = quantityTail(words, exponent, locale);
+  const form = tail === null ? null : quantityFormShape(words, tail);
+  if (form !== null) return form;
+  if (letterCount(text) > 0) return nameShape(text, words, plain, kw, locale);
+  return { t: 'sep' };
+}
+
+/**
+ * `2 @` or `Coffee 2 @` and then the unit price: the count and the line (count times the price),
+ * or null.
+ */
+function countBeforeUnitPrice(
+  label: readonly string[],
+  amount: TextAmount,
+): { quantity: number; amount: TextAmount } | null {
+  const op = label[label.length - 1] ?? '';
+  const q = quantityWord(label[label.length - 2] ?? '');
+  if (!OPERATORS.has(op) || q === null || amount.minor < 0) return null;
+  const product = amount.minor * q;
+  return product <= MAX_MINOR_AMOUNT
+    ? { quantity: q, amount: { ...amount, minor: product } }
+    : null;
+}
+
+/** A row that is only a quantity or weight form with its line total, or null. */
+function quantityRowShape(
+  label: readonly string[],
+  amount: TextAmount,
+  exponent: number,
+  locale: PreparedLocale,
+): RowShape | null {
+  const tail = quantityTail(label, exponent, locale);
+  if (tail === null || nameLetters(label.slice(0, tail.start)) >= 2) return null;
+  if (tail.weight) return { t: 'weight', amount, printed: true };
+  if (tail.unit !== null && tail.quantity !== null) {
+    return { t: 'qty', quantity: tail.quantity, unit: tail.unit, amount, printed: true };
+  }
+  return null;
+}
+
+/** The shape of a row with an amount at its end, after the label words. */
+function shapeWithAmount(
+  label: readonly string[],
+  amount: TextAmount,
+  folded: readonly string[],
+  percent: boolean,
+  exponent: number,
+  locale: PreparedLocale,
+): RowShape {
+  const letters = nameLetters(label);
+  if (percent && letters === 0) return { t: 'pct' };
+  const kw = matchKeyword(folded, locale);
+  if (kw !== null) {
+    const plain = letterWords(label.join(' '));
+    return { t: 'kw', kw, amount, included: countIn(plain, locale.included) > 0 };
+  }
+  const quantityRow = quantityRowShape(label, amount, exponent, locale);
+  if (quantityRow !== null) return quantityRow;
+  const count = countBeforeUnitPrice(label, amount);
+  if (letters < 2) {
+    // `2 @` and then the unit price: the row has no line total.
+    if (count !== null && label.length === 2) {
+      return {
+        t: 'qty',
+        quantity: count.quantity,
+        unit: amount.minor,
+        amount: count.amount,
+        printed: false,
+      };
+    }
+    return { t: 'price', amount };
+  }
+  // `Coffee 2 @` and then the unit price: the amount is a unit price.
+  if (count !== null) {
+    return {
+      t: 'item',
+      name: itemName(label.slice(0, -2)),
+      quantity: count.quantity,
+      unit: amount.minor,
+      amount: count.amount,
+    };
+  }
+  return itemShape(label, amount, exponent, locale);
+}
+
 /** Facts of one row of text (rules R1 to R8 that need only the row). */
 export function analyzeRow(text: string, exponent: number, locale: PreparedLocale): RowFacts {
   if (text === '') return { shape: { t: 'blank' }, amounts: [], percent: false, folded: [] };
@@ -458,137 +642,11 @@ export function analyzeRow(text: string, exponent: number, locale: PreparedLocal
   const trailing = trailingAmount(words, exponent, marks);
   if (trailing === null) {
     const folded = foldWords(text);
-    const plain = letterWords(text);
-    if (isColumnHeader(plain, locale)) return { shape: { t: 'colhead' }, amounts, percent, folded };
-    if (isVatHeader(plain, locale)) return { shape: { t: 'vathead' }, amounts, percent, folded };
-    const kw = matchKeyword(folded, locale);
-    if (kw !== null && kw !== 'info' && kw !== 'noise') {
-      return {
-        shape: { t: 'kw', kw, amount: null, included: countIn(plain, locale.included) > 0 },
-        amounts,
-        percent,
-        folded,
-      };
-    }
-    const tail = quantityTail(words, exponent, locale);
-    if (tail !== null && tail.product !== null && tail.quantity !== null) {
-      const amount: TextAmount = { minor: tail.product, corrected: tail.corrected, code: null };
-      const before = words.slice(0, tail.start);
-      if (nameLetters(before) >= 2) {
-        return {
-          shape: {
-            t: 'item',
-            name: itemName(before),
-            quantity: tail.quantity,
-            unit: tail.weight ? null : tail.unit,
-            amount,
-          },
-          amounts,
-          percent,
-          folded,
-        };
-      }
-      return {
-        shape: tail.weight
-          ? { t: 'weight', amount, printed: false }
-          : { t: 'qty', quantity: tail.quantity, unit: tail.unit ?? 0, amount, printed: false },
-        amounts,
-        percent,
-        folded,
-      };
-    }
-    if (letterCount(text) > 0) {
-      const first = text[0] ?? '';
-      return {
-        shape: {
-          t: 'name',
-          name: itemName(words),
-          noise: kw === 'info' || kw === 'noise' || isNoise(text, plain, locale),
-          modifier:
-            first === '+' || first === '-' || first === '>' || locale.modifier.has(plain[0] ?? ''),
-          lowerStart: first >= 'a' && first <= 'z',
-        },
-        amounts,
-        percent,
-        folded,
-      };
-    }
-    return { shape: { t: 'sep' }, amounts, percent, folded };
+    const shape = shapeWithoutAmount(text, words, folded, exponent, locale);
+    return { shape, amounts, percent, folded };
   }
-
-  const amount = trailing.amount;
   const label = words.slice(0, trailing.start);
-  const labelText = label.join(' ');
-  const folded = foldWords(labelText);
-  const letters = nameLetters(label);
-  if (percent && letters === 0) return { shape: { t: 'pct' }, amounts, percent, folded };
-  const kw = matchKeyword(folded, locale);
-  if (kw !== null) {
-    const plain = letterWords(labelText);
-    return {
-      shape: { t: 'kw', kw, amount, included: countIn(plain, locale.included) > 0 },
-      amounts,
-      percent,
-      folded,
-    };
-  }
-  // A row that is only a quantity or weight form with its line total.
-  const tail = quantityTail(label, exponent, locale);
-  if (tail !== null && nameLetters(label.slice(0, tail.start)) < 2) {
-    if (tail.weight) {
-      return { shape: { t: 'weight', amount, printed: true }, amounts, percent, folded };
-    }
-    if (tail.unit !== null && tail.quantity !== null) {
-      return {
-        shape: { t: 'qty', quantity: tail.quantity, unit: tail.unit, amount, printed: true },
-        amounts,
-        percent,
-        folded,
-      };
-    }
-  }
-  if (letters < 2) {
-    // `2 @` and then the unit price: the row has no line total.
-    const op = label[label.length - 1] ?? '';
-    const q = quantityWord(label[label.length - 2] ?? '');
-    if (OPERATORS.has(op) && q !== null && label.length === 2 && amount.minor >= 0) {
-      const product = amount.minor * q;
-      if (product <= MAX_MINOR_AMOUNT) {
-        return {
-          shape: {
-            t: 'qty',
-            quantity: q,
-            unit: amount.minor,
-            amount: { ...amount, minor: product },
-            printed: false,
-          },
-          amounts,
-          percent,
-          folded,
-        };
-      }
-    }
-    return { shape: { t: 'price', amount }, amounts, percent, folded };
-  }
-  // `Coffee 2 @` and then the unit price: the amount is a unit price.
-  const op = label[label.length - 1] ?? '';
-  const q = quantityWord(label[label.length - 2] ?? '');
-  if (OPERATORS.has(op) && q !== null && amount.minor >= 0) {
-    const product = amount.minor * q;
-    if (product <= MAX_MINOR_AMOUNT) {
-      return {
-        shape: {
-          t: 'item',
-          name: itemName(label.slice(0, -2)),
-          quantity: q,
-          unit: amount.minor,
-          amount: { ...amount, minor: product },
-        },
-        amounts,
-        percent,
-        folded,
-      };
-    }
-  }
-  return { shape: itemShape(label, amount, exponent, locale), amounts, percent, folded };
+  const folded = foldWords(label.join(' '));
+  const shape = shapeWithAmount(label, trailing.amount, folded, percent, exponent, locale);
+  return { shape, amounts, percent, folded };
 }

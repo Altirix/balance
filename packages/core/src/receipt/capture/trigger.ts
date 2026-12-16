@@ -120,6 +120,170 @@ export function quantile(values: readonly number[], share: number): number | nul
   return sorted[at] as number;
 }
 
+/** The paper in view, forgiving one missed look. */
+function paperSpan(
+  state: TriggerState,
+  look: TriggerLook,
+  config: CaptureConfig,
+): { paperSince: number | null; paperSeen: number | null } {
+  const now = look.time;
+  if (look.paper) return { paperSince: state.paperSince ?? now, paperSeen: now };
+  const gone = state.paperSeen === null || now - state.paperSeen > config.paperGapMs;
+  return { paperSince: gone ? null : state.paperSince, paperSeen: state.paperSeen };
+}
+
+/** Sharpness and motion baselines of the recent looks and this one. */
+function baselines(
+  recent: readonly TriggerSample[],
+  look: TriggerLook,
+  config: CaptureConfig,
+): { sharpBase: number | null; motionBase: number | null } {
+  const sharpValues = recent.flatMap((s) => (s.paper && s.sharpness !== null ? [s.sharpness] : []));
+  if (look.paper && look.sharpness !== null) sharpValues.push(look.sharpness);
+  const motionValues = recent.flatMap((s) => (s.motion === null ? [] : [s.motion]));
+  if (look.motion !== null) motionValues.push(look.motion);
+  return {
+    sharpBase: quantile(sharpValues, config.sharpQuantile),
+    motionBase: quantile(motionValues, config.steadyQuantile),
+  };
+}
+
+/** The relaxation: time with paper in view and no photo, and the step it reached. */
+function relaxation(
+  paperSince: number | null,
+  lastCapture: number | null,
+  now: number,
+  config: CaptureConfig,
+): { level: number; elapsed: number } {
+  const since = Math.max(paperSince ?? now, lastCapture ?? Number.NEGATIVE_INFINITY);
+  const elapsed = paperSince === null ? 0 : now - since;
+  if (elapsed < config.relaxAfterMs) return { level: 0, elapsed };
+  const steps = 1 + Math.floor((elapsed - config.relaxAfterMs) / config.relaxStepMs);
+  return { level: Math.min(config.relaxSteps, steps), elapsed };
+}
+
+/** The sharpness a look needs and the motion it may have at a relaxation step. */
+function limits(
+  effective: number,
+  base: { sharpBase: number | null; motionBase: number | null },
+  config: CaptureConfig,
+): { sharpMin: number | null; motionMax: number } {
+  const ratio = Math.max(
+    config.sharpRatioFloor,
+    config.sharpRatio - effective * config.sharpRatioStep,
+  );
+  const sharpMin =
+    base.sharpBase === null ? null : Math.max(config.sharpnessFloor, base.sharpBase * ratio);
+  const motionMax = Math.max(
+    config.motionMax,
+    Math.min(
+      config.motionMax * config.steadyCap,
+      (base.motionBase ?? 0) * (config.steadyFactor + effective * config.steadyFactorStep),
+    ),
+  );
+  return { sharpMin, motionMax };
+}
+
+/** Whether this look is framed, steady and sharp enough. */
+interface LookQuality {
+  readonly framingOk: boolean;
+  readonly steady: boolean;
+  readonly sharp: boolean;
+}
+
+function lookQuality(
+  look: TriggerLook,
+  effective: number,
+  limit: { sharpMin: number | null; motionMax: number },
+  config: CaptureConfig,
+): LookQuality {
+  const { sharpMin, motionMax } = limit;
+  const sharpness = look.sharpness;
+  return {
+    framingOk: look.framing === null || effective >= config.relaxSoftStep,
+    steady: look.moved === true || look.motion === null || look.motion <= motionMax,
+    sharp: sharpness === null || sharpness >= (sharpMin ?? config.sharpnessFloor),
+  };
+}
+
+/** The sharpest recent look with paper. */
+function sharpest(
+  samples: readonly TriggerSample[],
+  now: number,
+  config: CaptureConfig,
+): TriggerSample | null {
+  let best: TriggerSample | null = null;
+  for (const s of samples) {
+    if (!s.paper || now - s.time > config.bestWindowMs) continue;
+    if (best === null || (s.sharpness ?? 0) > (best.sharpness ?? 0)) best = s;
+  }
+  return best;
+}
+
+/** What holds the photo back for this look itself, most urgent first. */
+function lookWait(look: TriggerLook, q: LookQuality, held: boolean): TriggerWait | null {
+  if (!look.paper) return 'paper';
+  if (look.lost) return 'lost';
+  if (look.moved === false) return 'travel';
+  if (!q.framingOk) return 'framing';
+  if (!q.steady) return 'steady';
+  if (!q.sharp) return 'sharp';
+  return held ? null : 'hold';
+}
+
+/** Whether to take the photo now, and whether it is a photo taken while lost. */
+function fireNow(
+  look: TriggerLook,
+  lost: { since: number | null; shot: boolean },
+  ready: boolean,
+  config: CaptureConfig,
+): { fire: boolean; placedByReading: boolean } {
+  if (!look.lost) return { fire: look.moved !== false && ready, placedByReading: false };
+  // Lost: one photo after a while on paper, placed by its lines.
+  const fire = lost.since !== null && !lost.shot && look.time - lost.since >= config.lostCaptureMs;
+  return { fire, placedByReading: fire };
+}
+
+/** Share of the way to the automatic photo (0 to 1): 1 once it fires. */
+function progressOf(
+  fire: boolean,
+  goodShare: number,
+  elapsed: number,
+  config: CaptureConfig,
+): number {
+  if (fire) return 1;
+  const relaxTotal = config.relaxAfterMs + config.relaxSteps * config.relaxStepMs;
+  return Math.min(0.99, Math.max(goodShare / config.holdShare, elapsed / relaxTotal));
+}
+
+/** The share of good looks in the hold window, and whether they are enough to fire. */
+function holdOf(
+  samples: readonly TriggerSample[],
+  now: number,
+  config: CaptureConfig,
+): { goodShare: number; held: boolean } {
+  const hold = samples.filter((s) => now - s.time <= config.holdWindowMs);
+  const goodShare = hold.length === 0 ? 0 : hold.filter((s) => s.good).length / hold.length;
+  return { goodShare, held: hold.length >= config.holdMinLooks && goodShare >= config.holdShare };
+}
+
+/** The sharpest recent look is clearly sharper than this one: use its frame. */
+function betterBest(
+  best: TriggerSample | null,
+  id: number,
+  look: TriggerLook,
+  config: CaptureConfig,
+): boolean {
+  if (best === null || best.id === id) return false;
+  return (look.sharpness ?? 0) < (best.sharpness ?? 0) * config.bestShare;
+}
+
+/** What holds back a good look: the gap after the last photo, or the shutter button. */
+function armedWait(auto: boolean, armed: boolean): TriggerWait | null {
+  if (armed) return null;
+  return auto ? 'gap' : 'manual';
+}
+
 /** One look of the trigger. `auto` false: it never fires (the shutter button still works). */
 export function stepTrigger(
   state: TriggerState,
@@ -129,138 +293,64 @@ export function stepTrigger(
 ): TriggerStep {
   const now = look.time;
   const id = state.nextId;
-  // The paper in view, forgiving one missed look.
-  let paperSince = state.paperSince;
-  let paperSeen = state.paperSeen;
-  if (look.paper) {
-    paperSeen = now;
-    paperSince ??= now;
-  } else if (paperSeen === null || now - paperSeen > config.paperGapMs) paperSince = null;
-  let lostSince = look.lost ? (state.lostSince ?? now) : null;
-  let lostShot = look.lost ? state.lostShot : false;
+  const { paperSince, paperSeen } = paperSpan(state, look, config);
+  const lost = look.lost
+    ? { since: state.lostSince ?? now, shot: state.lostShot }
+    : { since: null, shot: false };
 
   const recent = state.samples.filter((s) => now - s.time <= config.triggerWindowMs);
-  const sharpValues = recent.flatMap((s) => (s.paper && s.sharpness !== null ? [s.sharpness] : []));
-  if (look.paper && look.sharpness !== null) sharpValues.push(look.sharpness);
-  const motionValues = recent.flatMap((s) => (s.motion === null ? [] : [s.motion]));
-  if (look.motion !== null) motionValues.push(look.motion);
-  const sharpBase = quantile(sharpValues, config.sharpQuantile);
-  const motionBase = quantile(motionValues, config.steadyQuantile);
-
-  // The relaxation: time with paper in view and no photo.
-  const since = Math.max(paperSince ?? now, state.lastCapture ?? Number.NEGATIVE_INFINITY);
-  const elapsed = paperSince === null ? 0 : now - since;
-  const level =
-    elapsed < config.relaxAfterMs
-      ? 0
-      : Math.min(
-          config.relaxSteps,
-          1 + Math.floor((elapsed - config.relaxAfterMs) / config.relaxStepMs),
-        );
+  const base = baselines(recent, look, config);
+  const { level, elapsed } = relaxation(paperSince, state.lastCapture, now, config);
   // A move far enough down the receipt counts as one step of relaxation: no wait for stillness.
-  const travelling = look.moved === true;
-  const effective = Math.min(config.relaxSteps, level + (travelling ? 1 : 0));
-  const ratio = Math.max(
-    config.sharpRatioFloor,
-    config.sharpRatio - effective * config.sharpRatioStep,
-  );
-  const sharpMin = sharpBase === null ? null : Math.max(config.sharpnessFloor, sharpBase * ratio);
-  const motionMax = Math.max(
-    config.motionMax,
-    Math.min(
-      config.motionMax * config.steadyCap,
-      (motionBase ?? 0) * (config.steadyFactor + effective * config.steadyFactorStep),
-    ),
-  );
+  const effective = Math.min(config.relaxSteps, level + (look.moved === true ? 1 : 0));
+  const limit = limits(effective, base, config);
+  const q = lookQuality(look, effective, limit, config);
+  const good = look.paper && q.framingOk && q.steady && q.sharp;
+  const samples = [
+    ...recent,
+    { id, time: now, paper: look.paper, sharpness: look.sharpness, motion: look.motion, good },
+  ];
+  const best = sharpest(samples, now, config);
 
-  const framingOk = look.framing === null || effective >= config.relaxSoftStep;
-  const steady = travelling || look.motion === null || look.motion <= motionMax;
-  const sharp =
-    look.sharpness === null ||
-    (sharpMin === null ? look.sharpness >= config.sharpnessFloor : look.sharpness >= sharpMin);
-  const good = look.paper && framingOk && steady && sharp;
-  const sample: TriggerSample = {
-    id,
-    time: now,
-    paper: look.paper,
-    sharpness: look.sharpness,
-    motion: look.motion,
-    good,
-  };
-  const samples = [...recent, sample];
+  const { goodShare, held } = holdOf(samples, now, config);
 
-  // The sharpest recent look with paper.
-  const window = samples.filter((s) => s.paper && now - s.time <= config.bestWindowMs);
-  let best: TriggerSample | null = null;
-  for (const s of window) {
-    if (best === null || (s.sharpness ?? 0) > (best.sharpness ?? 0)) best = s;
-  }
-  const keep = best !== null && best.id === id;
-
-  const hold = samples.filter((s) => now - s.time <= config.holdWindowMs);
-  const goodShare = hold.length === 0 ? 0 : hold.filter((s) => s.good).length / hold.length;
-  const held = hold.length >= config.holdMinLooks && goodShare >= config.holdShare;
-
-  let wait: TriggerWait | null = null;
-  if (!look.paper) wait = 'paper';
-  else if (look.lost) wait = 'lost';
-  else if (look.moved === false) wait = 'travel';
-  else if (!framingOk) wait = 'framing';
-  else if (!steady) wait = 'steady';
-  else if (!sharp) wait = 'sharp';
-  else if (!held) wait = 'hold';
   const gapOk = state.lastCapture === null || now - state.lastCapture >= config.minGapMs;
-
-  let fire = false;
-  let placedByReading = false;
-  if (auto && gapOk && paperSince !== null) {
-    if (look.lost) {
-      // Lost: one photo after a while on paper, placed by its lines.
-      if (lostSince !== null && !lostShot && now - lostSince >= config.lostCaptureMs) {
-        fire = true;
-        placedByReading = true;
-        lostShot = true;
-      }
-    } else if (look.moved !== false) {
-      fire = held || level >= config.relaxSteps;
-    }
-  }
-  if (auto && !gapOk && wait === null) wait = 'gap';
-  if (!auto && wait === null) wait = 'manual';
-  const useBest =
-    best !== null &&
-    best.id !== id &&
-    (look.sharpness ?? 0) < (best.sharpness ?? 0) * config.bestShare;
-  const relaxTotal = config.relaxAfterMs + config.relaxSteps * config.relaxStepMs;
-  const progress =
-    !auto || look.moved === false || look.lost || paperSince === null
-      ? 0
-      : fire
-        ? 1
-        : Math.min(0.99, Math.max(goodShare / config.holdShare, elapsed / relaxTotal));
-  if (fire) {
-    lostSince = look.lost ? lostSince : null;
-    wait = null;
-  }
+  const armed = auto && gapOk;
+  const shot =
+    armed && paperSince !== null
+      ? fireNow(look, lost, held || level >= config.relaxSteps, config)
+      : { fire: false, placedByReading: false };
+  const fire = shot.fire;
+  const wait = fire ? null : (lookWait(look, q, held) ?? armedWait(auto, armed));
+  const useBest = betterBest(best, id, look, config);
+  const counting = auto && look.moved !== false && !look.lost && paperSince !== null;
+  const progress = counting ? progressOf(fire, goodShare, elapsed, config) : 0;
   return {
     state: {
       samples,
       paperSince,
       paperSeen,
       lastCapture: fire ? now : state.lastCapture,
-      lostSince,
-      lostShot,
+      lostSince: lost.since,
+      lostShot: lost.shot || shot.placedByReading,
       nextId: id + 1,
     },
     id,
     fire,
     frame: fire && useBest ? 'best' : 'now',
     bestId: best?.id ?? null,
-    keep,
-    placedByReading,
+    keep: best !== null && best.id === id,
+    placedByReading: shot.placedByReading,
     wait,
     progress,
-    numbers: { sharpBase, sharpMin, motionBase, motionMax, level, goodShare },
+    numbers: {
+      sharpBase: base.sharpBase,
+      sharpMin: limit.sharpMin,
+      motionBase: base.motionBase,
+      motionMax: limit.motionMax,
+      level,
+      goodShare,
+    },
   };
 }
 

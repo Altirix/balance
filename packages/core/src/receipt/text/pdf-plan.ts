@@ -115,37 +115,36 @@ export function pdfImageRgba(
   height: number,
   data: ArrayLike<number>,
 ): Uint8ClampedArray | null {
-  const out = new Uint8ClampedArray(width * height * 4);
+  const pixels = width * height;
   if (kind === PDF_IMAGE_KIND.rgba32) {
-    if (data.length < width * height * 4) return null;
+    if (data.length < pixels * 4) return null;
+    const out = new Uint8ClampedArray(pixels * 4);
     for (let i = 0; i < out.length; i += 1) out[i] = data[i] ?? 0;
     return out;
   }
   if (kind === PDF_IMAGE_KIND.rgb24) {
-    if (data.length < width * height * 3) return null;
-    for (let p = 0, i = 0, o = 0; p < width * height; p += 1, i += 3, o += 4) {
-      out[o] = data[i] ?? 0;
-      out[o + 1] = data[i + 1] ?? 0;
-      out[o + 2] = data[i + 2] ?? 0;
-      out[o + 3] = 255;
-    }
-    return out;
+    return data.length < pixels * 3 ? null : fillRgba(pixels, (p, c) => data[p * 3 + c] ?? 0);
   }
   if (kind === PDF_IMAGE_KIND.grey1) {
     const row = Math.ceil(width / 8);
     if (data.length < row * height) return null;
-    for (let y = 0; y < height; y += 1) {
-      for (let x = 0; x < width; x += 1) {
-        const bit = ((data[y * row + (x >> 3)] ?? 0) >> (7 - (x & 7))) & 1;
-        const o = (y * width + x) * 4;
-        const v = bit === 1 ? 255 : 0;
-        out[o] = v;
-        out[o + 1] = v;
-        out[o + 2] = v;
-        out[o + 3] = 255;
-      }
-    }
-    return out;
+    return fillRgba(pixels, (p) => {
+      const x = p % width;
+      const y = (p - x) / width;
+      return (((data[y * row + (x >> 3)] ?? 0) >> (7 - (x & 7))) & 1) === 1 ? 255 : 0;
+    });
   }
   return null;
+}
+
+/** Opaque RGBA pixels from the value of each colour channel (0 to 2) of each pixel. */
+function fillRgba(pixels: number, value: (p: number, c: number) => number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(pixels * 4);
+  for (let p = 0, o = 0; p < pixels; p += 1, o += 4) {
+    out[o] = value(p, 0);
+    out[o + 1] = value(p, 1);
+    out[o + 2] = value(p, 2);
+    out[o + 3] = 255;
+  }
+  return out;
 }

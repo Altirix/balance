@@ -45,55 +45,91 @@ export function dbBoxes(
   height: number,
   options: DbOptions = DB_DEFAULTS,
 ): DetectedBox[] {
+  const map: ProbMap = { prob, width, height, threshold: options.threshold };
   const label = new Int32Array(width * height);
   const out: DetectedBox[] = [];
-  const stack: number[] = [];
   let next = 0;
   for (let start = 0; start < width * height; start += 1) {
     if (label[start] !== 0 || (prob[start] ?? 0) <= options.threshold) continue;
     next += 1;
-    label[start] = next;
-    stack.push(start);
-    // Per row of the region: its left and right pixel, for the hull.
-    const rowMin = new Map<number, number>();
-    const rowMax = new Map<number, number>();
-    let sum = 0;
-    let count = 0;
-    while (stack.length > 0) {
-      const at = stack.pop() as number;
-      const x = at % width;
-      const y = (at - x) / width;
-      sum += prob[at] ?? 0;
-      count += 1;
-      if (x < (rowMin.get(y) ?? Infinity)) rowMin.set(y, x);
-      if (x > (rowMax.get(y) ?? -Infinity)) rowMax.set(y, x);
-      for (let dy = -1; dy <= 1; dy += 1) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= height) continue;
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const nx = x + dx;
-          if (nx < 0 || nx >= width || (dx === 0 && dy === 0)) continue;
-          const k = ny * width + nx;
-          if (label[k] === 0 && (prob[k] ?? 0) > options.threshold) {
-            label[k] = next;
-            stack.push(k);
-          }
-        }
-      }
-    }
-    const score = sum / count;
+    const region = growRegion(map, label, start, next);
+    const score = region.sum / region.count;
     if (score < options.boxThreshold) continue;
-    const points: Point[] = [];
-    for (const [y, x0] of rowMin) {
-      const x1 = (rowMax.get(y) as number) + 1;
-      points.push({ x: x0, y }, { x: x1, y }, { x: x0, y: y + 1 }, { x: x1, y: y + 1 });
-    }
-    const rect = minAreaRect(points);
+    const rect = minAreaRect(regionHull(region));
     if (Math.min(rect.width, rect.height) < options.minSide) continue;
     out.push({ ...unclipBox(rect, options.unclipRatio), score });
     if (out.length >= options.maxBoxes) break;
   }
   return out.sort((a, b) => a.cy - b.cy || a.cx - b.cx);
+}
+
+/** A probability map and its text threshold. */
+interface ProbMap {
+  readonly prob: ArrayLike<number>;
+  readonly width: number;
+  readonly height: number;
+  readonly threshold: number;
+}
+
+/** A connected region: its probability sum, its pixel count, and per row its left and right. */
+interface Region {
+  sum: number;
+  count: number;
+  readonly rowMin: Map<number, number>;
+  readonly rowMax: Map<number, number>;
+}
+
+/** Labels the 8-connected text pixels from `start` with `id`. */
+function growRegion(map: ProbMap, label: Int32Array, start: number, id: number): Region {
+  const { prob, width } = map;
+  const region: Region = { sum: 0, count: 0, rowMin: new Map(), rowMax: new Map() };
+  label[start] = id;
+  const stack = [start];
+  while (stack.length > 0) {
+    const at = stack.pop() as number;
+    const x = at % width;
+    const y = (at - x) / width;
+    region.sum += prob[at] ?? 0;
+    region.count += 1;
+    if (x < (region.rowMin.get(y) ?? Infinity)) region.rowMin.set(y, x);
+    if (x > (region.rowMax.get(y) ?? -Infinity)) region.rowMax.set(y, x);
+    pushNeighbours(map, label, x, y, id, stack);
+  }
+  return region;
+}
+
+/** Labels the unlabelled text pixels around (x, y) with `id` and puts them on the stack. */
+function pushNeighbours(
+  map: ProbMap,
+  label: Int32Array,
+  x: number,
+  y: number,
+  id: number,
+  stack: number[],
+): void {
+  const { prob, width, height, threshold } = map;
+  const y0 = Math.max(0, y - 1);
+  const y1 = Math.min(height - 1, y + 1);
+  const x0 = Math.max(0, x - 1);
+  const x1 = Math.min(width - 1, x + 1);
+  for (let ny = y0; ny <= y1; ny += 1) {
+    for (let nx = x0; nx <= x1; nx += 1) {
+      const k = ny * width + nx;
+      if (label[k] !== 0 || (prob[k] ?? 0) <= threshold) continue;
+      label[k] = id;
+      stack.push(k);
+    }
+  }
+}
+
+/** The corners of the pixels at the ends of each row of a region, for the hull. */
+function regionHull(region: Region): Point[] {
+  const points: Point[] = [];
+  for (const [y, x0] of region.rowMin) {
+    const x1 = (region.rowMax.get(y) as number) + 1;
+    points.push({ x: x0, y }, { x: x1, y }, { x: x0, y: y + 1 }, { x: x1, y: y + 1 });
+  }
+  return points;
 }
 
 /** Detector size: the picture scaled so its longer side is at most `limit`, both sides /32. */
@@ -112,34 +148,51 @@ export function detectorSize(
  * mean and deviation (the PaddleOCR detector preprocessing). Area averaging when shrinking.
  */
 export function detectorTensor(pic: OcrPicture, w: number, h: number): Float32Array {
-  const mean = [0.406, 0.456, 0.485]; // B, G, R
-  const std = [0.225, 0.224, 0.229];
   const out = new Float32Array(3 * w * h);
+  const grid: SampleGrid = {
+    sx: pic.width / w,
+    sy: pic.height / h,
+    stepsX: Math.max(1, Math.round(pic.width / w)),
+    stepsY: Math.max(1, Math.round(pic.height / h)),
+  };
   const plane = w * h;
-  const sx = pic.width / w;
-  const sy = pic.height / h;
-  const stepsX = Math.max(1, Math.round(sx));
-  const stepsY = Math.max(1, Math.round(sy));
-  const n = stepsX * stepsY;
-  const channels = pic.channels === 1 ? [0] : [2, 1, 0]; // output B, G, R from RGB
+  // Output B, G, R planes from RGB; one grey channel fills all three.
+  const grey = pic.channels === 1;
+  const channels = grey ? [0] : [2, 1, 0];
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      for (let k = 0; k < channels.length; k += 1) {
-        const c = channels[k] as number;
-        let v = 0;
-        for (let j = 0; j < stepsY; j += 1) {
-          const yy = (y + (j + 0.5) / stepsY) * sy - 0.5;
-          for (let i = 0; i < stepsX; i += 1) {
-            v += sampleBilinear(pic, (x + (i + 0.5) / stepsX) * sx - 0.5, yy, c);
-          }
+      channels.forEach((c, k) => {
+        const v = areaMean(pic, grid, x, y, c);
+        for (const q of grey ? [0, 1, 2] : [k]) {
+          out[q * plane + y * w + x] = (v - (MEAN_BGR[q] as number)) / (STD_BGR[q] as number);
         }
-        v /= n * 255;
-        if (channels.length === 1) {
-          for (let q = 0; q < 3; q += 1)
-            out[q * plane + y * w + x] = (v - (mean[q] as number)) / (std[q] as number);
-        } else out[k * plane + y * w + x] = (v - (mean[k] as number)) / (std[k] as number);
-      }
+      });
     }
   }
   return out;
+}
+
+/** ImageNet mean and deviation, in B, G, R order. */
+const MEAN_BGR = [0.406, 0.456, 0.485];
+const STD_BGR = [0.225, 0.224, 0.229];
+
+/** The scale from the tensor to the picture and the samples per tensor pixel on each axis. */
+interface SampleGrid {
+  readonly sx: number;
+  readonly sy: number;
+  readonly stepsX: number;
+  readonly stepsY: number;
+}
+
+/** The mean of channel `c` over the picture area of tensor pixel (x, y), from 0 to 1. */
+function areaMean(pic: OcrPicture, grid: SampleGrid, x: number, y: number, c: number): number {
+  const { sx, sy, stepsX, stepsY } = grid;
+  let v = 0;
+  for (let j = 0; j < stepsY; j += 1) {
+    const yy = (y + (j + 0.5) / stepsY) * sy - 0.5;
+    for (let i = 0; i < stepsX; i += 1) {
+      v += sampleBilinear(pic, (x + (i + 0.5) / stepsX) * sx - 0.5, yy, c);
+    }
+  }
+  return v / (stepsX * stepsY * 255);
 }

@@ -82,75 +82,99 @@ function differingFields(a: ScanDraftItem, b: ScanDraftItem): CompareField[] {
   return out;
 }
 
-/** Aligns the lines of two drafts in receipt order. */
-export function alignLines(
-  as: readonly ScanDraftItem[],
-  bs: readonly ScanDraftItem[],
-): CompareRow[] {
-  const n = as.length;
-  const m = bs.length;
-  // Score and name evidence of every pair, once.
-  const raw = new Int32Array(n * m);
-  const named = new Uint8Array(n * m);
-  for (let i = 0; i < n; i += 1) {
-    for (let j = 0; j < m; j += 1) {
-      const a = as[i] as ScanDraftItem;
-      const b = bs[j] as ScanDraftItem;
-      const r = nameSimilarity(a.name, b.name);
-      raw[i * m + j] = pairScore(a, b, r);
-      named[i * m + j] = r >= NAME_FAR ? 1 : 0;
+/** One step of the alignment: a pair, or a line of one draft only. */
+interface PathStep {
+  readonly a: number | null;
+  readonly b: number | null;
+}
+
+/** The pair scores of two drafts and the table of the best alignment. */
+class LineTable {
+  private readonly raw: Int32Array;
+  private readonly named: Uint8Array;
+  private readonly w: number;
+  /** best[i * w + j]: best total score of the first i lines of A against the first j of B. */
+  private readonly best: Int32Array;
+
+  constructor(
+    as: readonly ScanDraftItem[],
+    bs: readonly ScanDraftItem[],
+    private readonly n = as.length,
+    private readonly m = bs.length,
+  ) {
+    // Score and name evidence of every pair, once.
+    this.raw = new Int32Array(n * m);
+    this.named = new Uint8Array(n * m);
+    for (let i = 0; i < n; i += 1) {
+      for (let j = 0; j < m; j += 1) {
+        const a = as[i] as ScanDraftItem;
+        const b = bs[j] as ScanDraftItem;
+        const r = nameSimilarity(a.name, b.name);
+        this.raw[i * m + j] = pairScore(a, b, r);
+        this.named[i * m + j] = r >= NAME_FAR ? 1 : 0;
+      }
     }
+    this.w = m + 1;
+    this.best = new Int32Array((n + 1) * this.w);
+    for (let i = 1; i <= n; i += 1) for (let j = 1; j <= m; j += 1) this.fill(i, j);
   }
+
   /** A pair that counts on its own: enough score, and names that are not far apart. */
-  const solid = (i: number, j: number): boolean =>
-    i >= 0 &&
-    j >= 0 &&
-    i < n &&
-    j < m &&
-    (raw[i * m + j] ?? 0) >= MATCH_MIN &&
-    named[i * m + j] === 1;
-  /** The score of a pair, or below `MATCH_MIN` when it cannot pair (far names, no neighbour). */
-  const score = (i: number, j: number): number => {
-    const s = raw[i * m + j] ?? 0;
-    if (s < MATCH_MIN || named[i * m + j] === 1) return s;
-    return solid(i - 1, j - 1) || solid(i + 1, j + 1) ? s : -1;
-  };
-  const w = m + 1;
-  // best[i * w + j]: best total score of the first i lines of A against the first j of B.
-  const best = new Int32Array((n + 1) * w);
-  for (let i = 1; i <= n; i += 1) {
-    for (let j = 1; j <= m; j += 1) {
-      const s = score(i - 1, j - 1);
-      const diag = s >= MATCH_MIN ? (best[(i - 1) * w + j - 1] ?? 0) + s : -1;
-      best[i * w + j] = Math.max(diag, best[(i - 1) * w + j] ?? 0, best[i * w + j - 1] ?? 0);
-    }
+  private solid(i: number, j: number): boolean {
+    if (i < 0 || j < 0 || i >= this.n || j >= this.m) return false;
+    return (this.raw[i * this.m + j] ?? 0) >= MATCH_MIN && this.named[i * this.m + j] === 1;
   }
-  const reversed: { a: number | null; b: number | null }[] = [];
-  let i = n;
-  let j = m;
-  while (i > 0 || j > 0) {
-    const here = best[i * w + j] ?? 0;
-    if (i > 0 && j > 0) {
-      const s = score(i - 1, j - 1);
-      if (s >= MATCH_MIN && here === (best[(i - 1) * w + j - 1] ?? 0) + s) {
+
+  /** The score of a pair, or below `MATCH_MIN` when it cannot pair (far names, no neighbour). */
+  score(i: number, j: number): number {
+    const s = this.raw[i * this.m + j] ?? 0;
+    if (s < MATCH_MIN || this.named[i * this.m + j] === 1) return s;
+    return this.solid(i - 1, j - 1) || this.solid(i + 1, j + 1) ? s : -1;
+  }
+
+  at(i: number, j: number): number {
+    return this.best[i * this.w + j] ?? 0;
+  }
+
+  private fill(i: number, j: number): void {
+    const s = this.score(i - 1, j - 1);
+    const diag = s >= MATCH_MIN ? this.at(i - 1, j - 1) + s : -1;
+    this.best[i * this.w + j] = Math.max(diag, this.at(i - 1, j), this.at(i, j - 1));
+  }
+
+  /** The cell (i, j) was reached by pairing line i - 1 of A with line j - 1 of B. */
+  private paired(i: number, j: number): boolean {
+    if (i === 0 || j === 0) return false;
+    const s = this.score(i - 1, j - 1);
+    return s >= MATCH_MIN && this.at(i, j) === this.at(i - 1, j - 1) + s;
+  }
+
+  /** The steps of the best alignment, in order. */
+  path(): PathStep[] {
+    const reversed: PathStep[] = [];
+    let i = this.n;
+    let j = this.m;
+    while (i > 0 || j > 0) {
+      if (this.paired(i, j)) {
         reversed.push({ a: i - 1, b: j - 1 });
         i -= 1;
         j -= 1;
-        continue;
+      } else if (i > 0 && (j === 0 || this.at(i, j) === this.at(i - 1, j))) {
+        reversed.push({ a: i - 1, b: null });
+        i -= 1;
+      } else {
+        reversed.push({ a: null, b: j - 1 });
+        j -= 1;
       }
     }
-    if (i > 0 && (j === 0 || here === (best[(i - 1) * w + j] ?? 0))) {
-      reversed.push({ a: i - 1, b: null });
-      i -= 1;
-    } else {
-      reversed.push({ a: null, b: j - 1 });
-      j -= 1;
-    }
+    return reversed.reverse();
   }
-  const path = reversed.reverse();
-  // Inside a run of unpaired lines, the lines of A come first.
-  const ordered: typeof path = [];
-  let run: typeof path = [];
+}
+
+/** Inside a run of unpaired lines, the lines of A come first. */
+function unpairedAFirst(path: readonly PathStep[]): PathStep[] {
+  const ordered: PathStep[] = [];
+  let run: PathStep[] = [];
   const flush = () => {
     ordered.push(...run.filter((p) => p.a !== null), ...run.filter((p) => p.a === null));
     run = [];
@@ -162,25 +186,41 @@ export function alignLines(
     } else run.push(p);
   }
   flush();
-  return ordered.map((p): CompareRow => {
-    const a = p.a === null ? null : (as[p.a] as ScanDraftItem);
-    const b = p.b === null ? null : (bs[p.b] as ScanDraftItem);
-    if (a !== null && b !== null) {
-      const fields = differingFields(a, b);
-      return {
-        id: `a${p.a}b${p.b}`,
-        kind: fields.length === 0 ? 'equal' : 'different',
-        a,
-        b,
-        aIndex: p.a,
-        bIndex: p.b,
-        fields,
-      };
-    }
-    return a !== null
-      ? { id: `a${p.a}`, kind: 'only_a', a, b: null, aIndex: p.a, bIndex: null, fields: [] }
-      : { id: `b${p.b}`, kind: 'only_b', a: null, b, aIndex: null, bIndex: p.b, fields: [] };
-  });
+  return ordered;
+}
+
+/** The row of one step of the alignment. */
+function compareRow(
+  p: PathStep,
+  as: readonly ScanDraftItem[],
+  bs: readonly ScanDraftItem[],
+): CompareRow {
+  const a = p.a === null ? null : (as[p.a] as ScanDraftItem);
+  const b = p.b === null ? null : (bs[p.b] as ScanDraftItem);
+  if (a !== null && b !== null) {
+    const fields = differingFields(a, b);
+    return {
+      id: `a${p.a}b${p.b}`,
+      kind: fields.length === 0 ? 'equal' : 'different',
+      a,
+      b,
+      aIndex: p.a,
+      bIndex: p.b,
+      fields,
+    };
+  }
+  return a !== null
+    ? { id: `a${p.a}`, kind: 'only_a', a, b: null, aIndex: p.a, bIndex: null, fields: [] }
+    : { id: `b${p.b}`, kind: 'only_b', a: null, b, aIndex: null, bIndex: p.b, fields: [] };
+}
+
+/** Aligns the lines of two drafts in receipt order. */
+export function alignLines(
+  as: readonly ScanDraftItem[],
+  bs: readonly ScanDraftItem[],
+): CompareRow[] {
+  const path = new LineTable(as, bs).path();
+  return unpairedAFirst(path).map((p) => compareRow(p, as, bs));
 }
 
 function groupsKey(d: ScanDraft): string {

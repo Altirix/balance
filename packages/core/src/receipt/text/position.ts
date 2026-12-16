@@ -197,21 +197,10 @@ export function receiptCrop(input: ReceiptCropInput): StripCut[] | null {
   };
   const end = joined(totalsEnd.page, totalsEnd.y);
   if (end === null) return null;
-  let first = Number.POSITIVE_INFINITY;
-  let last = Number.NEGATIVE_INFINITY;
-  for (const p of input.positions) {
-    if (p === null) continue;
-    const boxes = p.coupon === undefined ? [p.box] : [p.box, p.coupon];
-    for (const b of boxes) {
-      const y0 = joined(p.page, b.y0);
-      const y1 = joined(p.page, b.y1);
-      if (y0 !== null) first = Math.min(first, y0);
-      if (y1 !== null) last = Math.max(last, y1);
-    }
-  }
-  if (!Number.isFinite(first)) return null;
-  const from = first - RECEIPT_CROP_MARGIN;
-  const to = Math.max(end, last) + RECEIPT_CROP_MARGIN;
+  const span = itemSpan(input.positions, joined);
+  if (span === null) return null;
+  const from = span.first - RECEIPT_CROP_MARGIN;
+  const to = Math.max(end, span.last) + RECEIPT_CROP_MARGIN;
   const cuts: StripCut[] = [];
   for (const p of placements) {
     const aspect = aspects.get(p.page);
@@ -222,6 +211,24 @@ export function receiptCrop(input: ReceiptCropInput): StripCut[] | null {
     cuts.push({ page: p.page, y0, y1 });
   }
   return cuts;
+}
+
+/** The top of the highest item box and the bottom of the lowest, in the joined view. */
+function itemSpan(
+  positions: ReceiptCropInput['positions'],
+  joined: (page: number, y: number) => number | null,
+): { first: number; last: number } | null {
+  let first = Number.POSITIVE_INFINITY;
+  let last = Number.NEGATIVE_INFINITY;
+  for (const p of positions) {
+    if (p === null) continue;
+    const boxes = p.coupon === undefined ? [p.box] : [p.box, p.coupon];
+    for (const b of boxes) {
+      first = Math.min(first, joined(p.page, b.y0) ?? first);
+      last = Math.max(last, joined(p.page, b.y1) ?? last);
+    }
+  }
+  return Number.isFinite(first) ? { first, last } : null;
 }
 
 /**
