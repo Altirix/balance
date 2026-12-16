@@ -1,4 +1,5 @@
 import type { DaySpend, SummaryRange } from '@balance/core';
+import { addDays, daysIn } from './dates';
 
 /** The grid shows at most this many weeks: the ones that end with the last day of spending. */
 export const HEAT_MAX_WEEKS = 14;
@@ -20,121 +21,60 @@ export interface HeatModel {
   readonly capped: boolean;
 }
 
-const DAY_MS = 86_400_000;
-
-function toTime(date: string): number {
-  return Date.parse(`${date}T00:00:00Z`);
-}
-
-function toDate(time: number): string {
-  return new Date(time).toISOString().slice(0, 10);
-}
-
 /** Monday is 0, Sunday is 6. */
-function weekday(time: number): number {
-  return (new Date(time).getUTCDay() + 6) % 7;
-}
+const weekday = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+const monday = (date: string) => addDays(date, -weekday(date));
+const sunday = (date: string) => addDays(date, 6 - weekday(date));
+const min = (a: string, b: string) => (a < b ? a : b);
 
 /** Level of a day: its share of the peak, in four steps. A day with no positive spending is 0. */
 function levelOf(total: number, peak: number): HeatDay['level'] {
-  if (total <= 0 || peak <= 0) return 0;
+  if (total <= 0) return 0;
   return Math.min(4, Math.max(1, Math.ceil((total / peak) * 4))) as HeatDay['level'];
-}
-
-/** The last day of the grid: the range's end, or the Sunday of this week when it holds today (gap 81). */
-function endOf(start: number, end: number, today: string | undefined): number {
-  if (today === undefined || today === '') return end;
-  const now = toTime(today);
-  return now >= start && now <= end ? Math.min(end, now + (6 - weekday(now)) * DAY_MS) : end;
 }
 
 /**
  * The heat grid of a summary: every day from the start of the range (or the first day of
- * spending) to its end (or the last day of spending), in weeks that start on Monday. A long range
- * keeps the last `HEAT_MAX_WEEKS` weeks. Null when no day has positive spending.
+ * spending) to its end (or the last day of spending), in weeks that start on Monday. When the
+ * range holds `today`, it ends with this week's Sunday (gap 81). A long range keeps the last
+ * `HEAT_MAX_WEEKS` weeks. Null when no day has positive spending.
  */
 export function heatModel(
   byDay: readonly DaySpend[],
   range: SummaryRange,
-  today?: string,
+  today = '',
 ): HeatModel | null {
-  const spent = byDay.filter((d) => d.total > 0);
-  const first = byDay[0];
-  const last = byDay[byDay.length - 1];
-  if (spent.length === 0 || first === undefined || last === undefined) return null;
-  const peakTotal = Math.max(...spent.map((d) => d.total));
+  const first = byDay[0]?.date;
+  const last = byDay[byDay.length - 1]?.date;
+  const peakTotal = Math.max(0, ...byDay.map((d) => d.total));
+  if (first === undefined || last === undefined || peakTotal <= 0) return null;
 
-  let start = toTime(range.from ?? first.date);
-  let end = endOf(start, toTime(range.to ?? last.date), today);
-  // Align to whole weeks: Monday before the start, Sunday after the end.
-  let gridStart = start - weekday(start) * DAY_MS;
-  let gridEnd = end + (6 - weekday(end)) * DAY_MS;
-  let capped = false;
-  if ((gridEnd - gridStart) / DAY_MS + 1 > HEAT_MAX_WEEKS * 7) {
-    capped = true;
-    const lastTime = toTime(last.date);
-    end = Math.min(end, lastTime + (6 - weekday(lastTime)) * DAY_MS);
-    gridEnd = end + (6 - weekday(end)) * DAY_MS;
-    gridStart = gridEnd - (HEAT_MAX_WEEKS * 7 - 1) * DAY_MS;
-    start = Math.max(start, gridStart);
+  let start = range.from ?? first;
+  let end = range.to ?? last;
+  if (today >= start && today <= end) end = min(end, sunday(today));
+  let gridStart = monday(start);
+  let gridEnd = sunday(end);
+  const capped = daysIn(gridStart, gridEnd) > HEAT_MAX_WEEKS * 7;
+  if (capped) {
+    end = min(end, sunday(last));
+    gridEnd = sunday(end);
+    gridStart = addDays(gridEnd, 1 - HEAT_MAX_WEEKS * 7);
+    if (start < gridStart) start = gridStart;
   }
 
   const days = new Map(byDay.map((d) => [d.date, d]));
   const weeks: (HeatDay | null)[][] = [];
   let peak: HeatDay | null = null;
-  for (let time = gridStart; time <= gridEnd; time += DAY_MS) {
-    if (weekday(time) === 0) weeks.push([]);
-    const week = weeks[weeks.length - 1];
-    if (week === undefined) continue;
-    if (time < start || time > end) {
-      week.push(null);
-      continue;
+  for (let date = gridStart; date <= gridEnd; date = addDays(date, 1)) {
+    if (weekday(date) === 0) weeks.push([]);
+    let day: HeatDay | null = null;
+    if (date >= start && date <= end) {
+      const spend = days.get(date);
+      const total = spend?.total ?? 0;
+      day = { date, total, count: spend?.count ?? 0, level: levelOf(total, peakTotal) };
+      if (peak === null || total > peak.total) peak = day;
     }
-    const date = toDate(time);
-    const spend = days.get(date);
-    const day: HeatDay = {
-      date,
-      total: spend?.total ?? 0,
-      count: spend?.count ?? 0,
-      level: levelOf(spend?.total ?? 0, peakTotal),
-    };
-    if (peak === null || day.total > peak.total) peak = day;
-    week.push(day);
+    weeks[weeks.length - 1]?.push(day);
   }
-  if (peak === null || peak.total <= 0) return null;
-  return { weeks, peak, capped };
-}
-
-/** "Mon 8 June" for a `YYYY-MM-DD` date. */
-export function formatDayLong(date: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  }).format(new Date(toTime(date)));
-}
-
-/** "Mon 8 Jun" for a `YYYY-MM-DD` date. */
-export function formatDayShort(date: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(toTime(date)));
-}
-
-/** "Mon 8" for a `YYYY-MM-DD` date: the peak under the heat grid. */
-export function formatDayBrief(date: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(toTime(date)));
-}
-
-/** The day of the month, "8". */
-export function dayOfMonth(date: string): string {
-  return String(Number(date.slice(8, 10)));
+  return peak === null || peak.total <= 0 ? null : { weeks, peak, capped };
 }

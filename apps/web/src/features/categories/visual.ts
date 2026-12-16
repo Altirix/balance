@@ -79,32 +79,25 @@ export const PICKER_ICONS: readonly LineIconKey[] = [
 /** The icon for a category when none is stored. */
 const FALLBACK_ICON: LineIconKey = 'tag';
 
-function isLineIcon(value: string): value is LineIconKey {
-  return Object.hasOwn(LINE_ICONS, value);
+/** A stored icon when it is a line icon key; an older emoji or nothing is not shown (gap 96). */
+function lineIcon(stored: string): LineIconKey | null {
+  const key = stored.trim();
+  return Object.hasOwn(LINE_ICONS, key) ? (key as LineIconKey) : null;
 }
 
-type Info = ReturnType<typeof resolveCategory>;
-
-/**
- * A category's own icon: a built-in's line icon or a stored line icon key. Anything else stored
- * (no icon, an older emoji) has none, so the parent's icon or the tag stands in (gap 96).
- */
-function ownIcon(info: Info): LineIconKey | null {
-  if (!info.custom) return BUILT_IN_ICONS[info.categoryId] ?? null;
-  const stored = info.icon.trim();
-  return isLineIcon(stored) ? stored : null;
+/** A category's own icon: a built-in's line icon, or a stored line icon key. */
+function ownIcon(info: ReturnType<typeof resolveCategory>): LineIconKey | null {
+  return info.custom ? lineIcon(info.icon) : (BUILT_IN_ICONS[info.categoryId] ?? null);
 }
 
-/** The tile of a stored category ID. */
+/** The tile of a stored category ID: the top-level tone; its own icon, the parent's, or the tag. */
 export function categoryVisual(
   state: Pick<ProjectionState, 'categories'>,
   id: string,
 ): CategoryVisual {
   const info = resolveCategory(state, id);
-  const top = info.parent ?? info;
-  const icon =
-    ownIcon(info) ?? (info.parent === null ? null : ownIcon(info.parent)) ?? FALLBACK_ICON;
-  return { tone: top.color, icon };
+  const parentIcon = info.parent === null ? null : ownIcon(info.parent);
+  return { tone: (info.parent ?? info).color, icon: ownIcon(info) ?? parentIcon ?? FALLBACK_ICON };
 }
 
 /**
@@ -119,9 +112,8 @@ export function draftVisual(
   icon: string,
 ): CategoryVisual {
   const parent = parentId === '' ? null : categoryVisual(state, parentId);
-  const own = icon.trim();
   return {
     tone: parent?.tone ?? customColor(id),
-    icon: isLineIcon(own) ? own : (parent?.icon ?? FALLBACK_ICON),
+    icon: lineIcon(icon) ?? parent?.icon ?? FALLBACK_ICON,
   };
 }

@@ -6,8 +6,8 @@ import {
   type ProjectionState,
   type SummaryRange,
 } from '@balance/core';
-import { wholeMonthOf } from '../budget/month';
-import { budgetLineName } from '../budget/name';
+import { wholeMonthOf } from '../summary/dates';
+import { budgetLineName } from '../budget';
 
 /** Joins the names of several payers in one cell. */
 const PAYER_SEPARATOR = '; ';

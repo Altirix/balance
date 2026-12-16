@@ -7,12 +7,12 @@ import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { CategoryChips, CHIP_COUNT } from '../../components/CategoryChips';
-import { recentCategories } from '../../features/categories/recent';
+import { recentCategories } from '../../features/categories/history';
 import {
   followDescription,
   isSuggestedCategory,
   useCategoryHistory,
-} from '../../features/categories/suggest';
+} from '../../features/categories/history';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { ScanIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';

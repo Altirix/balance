@@ -1,6 +1,6 @@
 import { currencyExponent, type ProjectionState } from '@balance/core';
 import { t } from '../../../i18n';
-import { allCategoryOptions } from '../../categories/view';
+import { allCategoryOptions } from '../../categories';
 import { memberName } from '../members';
 import type { ExpenseRow } from '../view';
 import {
