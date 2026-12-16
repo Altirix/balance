@@ -21,8 +21,8 @@ import {
  * (docs/design/components.md).
  *
  * 1. Starts the web app's dev server and opens the parts gallery (apps/web/parts.html), light and
- *    dark. Each `[data-part]` section is one part; an element marked `data-focus` is given
- *    keyboard focus first, so focus rings show.
+ *    dark. Each `[data-part]` section is one part; an element marked `data-focus` (or the first
+ *    control under `data-focus-within`) is given keyboard focus first, so focus rings show.
  * 2. Each section's picture is stored as WebP, kept when it barely changed (as `design:docs`).
  * 3. The `measure` entries of design/parts.json are read from the light gallery into specs.json.
  */
@@ -147,9 +147,10 @@ export async function designParts(
         if ((await section.count()) === 0) throw new Error(`the gallery has no part "${part.id}"`);
         await section.evaluate((el) => {
           (document.activeElement as HTMLElement | null)?.blur();
-          el.querySelector<HTMLElement>('[data-focus]')?.focus({
-            focusVisible: true,
-          } as FocusOptions);
+          const target =
+            el.querySelector<HTMLElement>('[data-focus]') ??
+            el.querySelector<HTMLElement>('[data-focus-within] :is(a, button, input, select)');
+          target?.focus({ focusVisible: true } as FocusOptions);
         });
         const png = await section.screenshot({ animations: 'disabled' });
         const out = join(dir, pictureName(part.id, theme));
