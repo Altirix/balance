@@ -6,7 +6,7 @@ import {
   ChevronUpIcon,
   WalletIcon,
 } from '../../components/icons';
-import { TOP_CATEGORIES, type CategoryRow } from '../../features/summary/view';
+import { TOP_CATEGORIES, type CategoryRow } from '../../features/summary';
 import { t } from '../../i18n';
 
 interface Props {

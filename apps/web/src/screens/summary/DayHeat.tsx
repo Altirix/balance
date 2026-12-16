@@ -9,8 +9,8 @@ import {
   HEAT_MAX_WEEKS,
   heatModel,
   type HeatDay,
+  formatWhole,
 } from '../../features/summary';
-import { formatWhole } from '../../features/summary/view';
 import { t } from '../../i18n';
 import { ChevronRightIcon } from '../../components/icons';
 

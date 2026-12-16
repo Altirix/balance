@@ -30,29 +30,27 @@ function currentTheme(): Theme {
   return stored() ?? system();
 }
 
-function apply(): void {
-  document.documentElement.dataset.theme = currentTheme();
+/** Writes `theme` (the pick or the system's) to the page and tells the toggle. */
+function apply(theme: Theme = currentTheme()): void {
+  document.documentElement.dataset.theme = theme;
   for (const listener of listeners) listener();
 }
 
 /** Writes the theme to the page and follows system changes. Call once, before the first render. */
 export function startTheme(): void {
   apply();
-  window.matchMedia(DARK_QUERY).addEventListener('change', apply);
+  window.matchMedia(DARK_QUERY).addEventListener('change', () => apply());
 }
 
-/** Switches to the other theme and keeps the pick on this device. */
+/** Switches to the other theme and keeps the pick on this device (when storage allows). */
 export function toggleTheme(): void {
   const next: Theme = currentTheme() === 'dark' ? 'light' : 'dark';
   try {
     window.localStorage.setItem(KEY, next);
   } catch {
     // Not kept, but still applied for this visit.
-    document.documentElement.dataset.theme = next;
-    for (const listener of listeners) listener();
-    return;
   }
-  apply();
+  apply(next);
 }
 
 function subscribe(listener: () => void): () => void {
