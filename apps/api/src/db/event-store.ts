@@ -37,6 +37,7 @@ import {
 } from '../attachments/presence';
 import {
   AccountRequiredError,
+  type MemberLockView,
   MEMBER_LOCKED_REASON,
   memberLockProblem,
   readMemberLocks,
@@ -521,6 +522,8 @@ interface PushPlan {
   readonly taken: ReadonlySet<string>;
   /** `attachment.added` events whose file is not in the ledger (S5). */
   readonly missingFiles: ReadonlySet<string>;
+  /** Members linked to an account (D52); null for server work, which is not checked. */
+  readonly memberLocks: MemberLockView | null;
   readonly rateCheck: ServerRateCheck | null;
   readonly maxOpenBatches: number;
   readonly maxBatchBytes: number;
@@ -596,6 +599,11 @@ function cheapFailure(plan: PushPlan, e: ClientEvent): AppendResult | null {
   const author = plan.options.allowSystemAuthor ?? false;
   const problem = envelopeProblem(state, plan.groupId, e, author);
   if (problem !== null) return problem;
+  const lock = plan.memberLocks === null ? null : memberLockProblem(plan.memberLocks, e);
+  // Writing as a locked member needs its account: the whole push waits for a sign-in, and
+  // nothing is rejected (D52).
+  if (lock === 'account') throw new AccountRequiredError();
+  if (lock === 'member') return failure(e.id, 'invalid', 'MEMBER_LOCKED', MEMBER_LOCKED_REASON);
   // In order: each check runs only when the ones before it passed.
   const refusals: readonly (readonly [() => boolean, PushErrorCode, string])[] = [
     [() => plan.missingFiles.has(e.id), 'ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON],
@@ -855,6 +863,12 @@ export async function appendInTransaction(
     );
   }
   const group = await lockGroupRow(tx, groupId, options.caller);
+  // Linked members are locked (D52). Read under the row lock, so a link or an unlink that
+  // commits meanwhile is seen. The worker writes as "system" and is not checked.
+  const memberLocks =
+    options.caller.kind === 'client'
+      ? await readMemberLocks(tx, groupId, options.caller.accountSessionHash ?? null)
+      : null;
   const known = await storedById(tx, clientEvents);
   const fresh = clientEvents.filter((e) => !known.has(e.id));
   const taken = await takenOccurrences(
@@ -874,6 +888,7 @@ export async function appendInTransaction(
     known,
     taken,
     missingFiles,
+    memberLocks,
     ...settings,
     batchBytes: new Map(),
     planned: new Map(),

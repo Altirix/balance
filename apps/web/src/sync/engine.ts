@@ -167,6 +167,7 @@ function apiProblem(err: ApiError): ErrorKind {
   if (err.kind === 'response') return 'response';
   if (err.isGroupDeleted) return 'deleted';
   if (err.isPinRequired) return 'pin';
+  if (err.isAccountRequired) return 'account';
   if (err.status === 401 || err.status === 403) return 'link';
   return 'server';
 }

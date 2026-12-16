@@ -160,6 +160,7 @@ interface EngineFlags {
   pinRequired: boolean;
   quotaFull: boolean;
   instanceFull: boolean;
+  accountRequired: boolean;
   clockAhead: boolean;
 }
 
@@ -168,6 +169,7 @@ const NO_FLAGS: EngineFlags = {
   pinRequired: false,
   quotaFull: false,
   instanceFull: false,
+  accountRequired: false,
   clockAhead: false,
 };
 
@@ -178,6 +180,7 @@ function engineFlags(engine: EngineStatus | null, groupId: string | undefined): 
     pinRequired: engine.pinRequired,
     quotaFull: engine.problem === 'quota',
     instanceFull: engine.problem === 'instance_full',
+    accountRequired: engine.problem === 'account',
     clockAhead: engine.clockAhead,
   };
 }
@@ -214,6 +217,16 @@ function EngineNotices({ flags, groupId }: { flags: EngineFlags; groupId: string
       {flags.instanceFull ? (
         <NoticeBox variant="warning">
           <p role="status">{s.instanceFull}</p>
+        </NoticeBox>
+      ) : null}
+      {flags.accountRequired ? (
+        <NoticeBox variant="warning">
+          <p role="alert">{s.accountRequired}</p>
+          <div className="notice__actions">
+            <Link className="button button--secondary" to="/account">
+              {s.accountRequiredAction}
+            </Link>
+          </div>
         </NoticeBox>
       ) : null}
       {flags.clockAhead ? (

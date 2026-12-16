@@ -422,6 +422,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   const demoGroup = parseDemoGroup(get, issues);
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
   const scan = parseScanConfig(get, issues);
+  const passkey = parsePasskeyConfig(get, issues);
   const timeouts = readTimeouts(get, issues);
 
   if (
