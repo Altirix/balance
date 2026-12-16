@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
  * are drawn at 1280px with a 520px and a 360px column and a 64px gap; below this width those
  * columns would wrap, so the phone layout is used instead.
  */
-export const WIDE_QUERY = '(min-width: 960px)';
+const WIDE_QUERY = '(min-width: 960px)';
 
 function query(): MediaQueryList | null {
   return typeof window.matchMedia === 'function' ? window.matchMedia(WIDE_QUERY) : null;

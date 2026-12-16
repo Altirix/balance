@@ -6,13 +6,13 @@ import type { QueryContext } from './model';
  */
 
 /** Most value suggestions shown at once. */
-export const MAX_VALUE_SUGGESTIONS = 5;
+const MAX_VALUE_SUGGESTIONS = 5;
 
 const MEMBER_KEY = /^(paid|with|owes|owed):(.*)$/;
 const CATEGORY_KEY = /^in:(.*)$/;
 
 /** The word being typed: the last one, unless the query ends in a space. */
-export function wordBeingTyped(query: string): string {
+function wordBeingTyped(query: string): string {
   return /\s$/.test(query) ? '' : (query.split(/\s+/).pop() ?? '');
 }
 

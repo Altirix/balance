@@ -19,7 +19,7 @@ import { t } from '../../i18n';
 export const TOP_CATEGORIES = 5;
 
 /** A budget is "near" from this share of it on (gap 85: amber bar). */
-export const BUDGET_NEAR_PERCENT = 90;
+const BUDGET_NEAR_PERCENT = 90;
 
 /** "€72", "€1,180": an amount rounded to whole units, for averages and bar labels. */
 export function formatWhole(amount: number, currency: string): string {
@@ -66,7 +66,7 @@ export function spanLine(
 }
 
 /** Where a budgeted category stands: under, near (90% or more) or over its budget (gap 85). */
-export type BudgetLevel = 'under' | 'near' | 'over';
+type BudgetLevel = 'under' | 'near' | 'over';
 
 export interface CategoryRow {
   id: string;
@@ -198,7 +198,7 @@ function nextMonth(month: string): string {
 }
 
 /** By month shows this many months up to the last one, then "Show Jan – Jun" (gap 94). */
-export const RECENT_MONTHS = 6;
+const RECENT_MONTHS = 6;
 
 /** The By month card: the recent rows, and the older ones behind "Show Jan – Jun". */
 export interface MonthBarsModel {

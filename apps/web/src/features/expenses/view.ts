@@ -72,16 +72,6 @@ export function payerNamesOf(
     .map(({ p }) => memberName(state, p.member_id));
 }
 
-/** Names of the members in `amounts` (positive minor units), the largest amount first. */
-export function namesByAmount(
-  state: ProjectionState,
-  amounts: Readonly<Record<string, number>>,
-): string[] {
-  return Object.entries(amounts)
-    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
-    .map(([id]) => memberName(state, id));
-}
-
 function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string): ExpenseRow {
   const { data } = record;
   const mine = data.shares.find((s) => s.member_id === memberId);

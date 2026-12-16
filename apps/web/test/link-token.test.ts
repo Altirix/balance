@@ -1,11 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  PENDING_TOKEN_KEY,
-  consumeLinkToken,
-  parseTokenFromHash,
-  takePendingToken,
-} from '../src/app/link-token';
+import { PENDING_TOKEN_KEY, consumeLinkToken, parseTokenFromHash } from '../src/app/link-token';
 import { BalanceDb } from '../src/db/schema';
 
 const TOKEN = 'k3Jx9Qw2_Lm-Zt8Rb4VnYp7A';
@@ -60,12 +55,5 @@ describe('consumeLinkToken', () => {
     expect(await consumeLinkToken(window, db)).toBe(false);
     expect(window.location.hash).toBe('');
     expect(await db.meta.get(PENDING_TOKEN_KEY)).toBeUndefined();
-  });
-
-  it('takePendingToken returns the token once', async () => {
-    window.history.replaceState(null, '', `/g#t=${TOKEN}`);
-    await consumeLinkToken(window, db);
-    expect(await takePendingToken(db)).toBe(TOKEN);
-    expect(await takePendingToken(db)).toBeUndefined();
   });
 });

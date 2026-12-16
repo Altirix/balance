@@ -143,16 +143,6 @@ export async function storePendingLink(
   });
 }
 
-/** Read and clear the stored link token. The join flow calls this once it knows the group ID. */
-export async function takePendingToken(db: BalanceDb = getDb()): Promise<string | undefined> {
-  return db.transaction('rw', db.meta, async () => {
-    const row = await db.meta.get(PENDING_TOKEN_KEY);
-    if (row === undefined) return undefined;
-    await db.meta.bulkDelete([PENDING_TOKEN_KEY, PENDING_GROUP_KEY, PENDING_GRANT_KEY]);
-    return typeof row.value === 'string' ? row.value : undefined;
-  });
-}
-
 /** Also handle a link opened while the app is already running. Returns a cleanup function. */
 export function watchLinkToken(
   onStored?: () => void,

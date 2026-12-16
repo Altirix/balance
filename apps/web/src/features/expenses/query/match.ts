@@ -27,7 +27,7 @@ function dateMatches(date: string, filter: Extract<Filter, { key: 'date' }>): bo
 }
 
 /** True when the expense meets one filter. An error filter meets nothing. */
-export function filterMatches(doc: QueryDoc, filter: Filter): boolean {
+function filterMatches(doc: QueryDoc, filter: Filter): boolean {
   switch (filter.key) {
     case 'in':
       return filter.categoryIds.has(doc.categoryId);
@@ -57,7 +57,7 @@ export function filterMatches(doc: QueryDoc, filter: Filter): boolean {
 }
 
 /** True when the expense meets the node. */
-export function nodeMatches(doc: QueryDoc, node: QueryNode): boolean {
+function nodeMatches(doc: QueryDoc, node: QueryNode): boolean {
   switch (node.kind) {
     case 'text':
       return doc.text.includes(node.text);

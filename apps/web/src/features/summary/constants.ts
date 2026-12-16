@@ -3,6 +3,3 @@ export const RANGE_KEYS = ['thisMonth', 'lastMonth', 'thisYear', 'all', 'custom'
 
 /** Key of one range preset. */
 export type RangeKey = (typeof RANGE_KEYS)[number];
-
-/** Range shown when the screen opens. */
-export const DEFAULT_RANGE_KEY: RangeKey = 'thisMonth';

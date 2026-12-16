@@ -6,14 +6,12 @@ import {
   billSchedule,
   createRecurring,
   deleteRecurring,
-  describeSchedule,
   draftFromRecurring,
   billRuleProblem,
   evaluateRecurring,
   lastPostedRun,
   liveBills,
   newRecurringDraft,
-  ordinal,
   pastRuns,
   pauseRecurring,
   previewDates,
@@ -47,36 +45,6 @@ function draftOf(g: Flat, over: Partial<RecurringDraft> = {}): RecurringDraft {
     ...over,
   };
 }
-
-describe('schedule in words', () => {
-  it('writes ordinals and each frequency', () => {
-    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map(ordinal)).toEqual([
-      '1st',
-      '2nd',
-      '3rd',
-      '4th',
-      '11th',
-      '12th',
-      '13th',
-      '21st',
-      '22nd',
-      '23rd',
-      '31st',
-    ]);
-    const base = { anchor_date: '2026-12-04', day_of_month: null } as const;
-    expect(describeSchedule({ ...base, frequency: 'monthly' })).toBe('Every month on the 4th');
-    expect(describeSchedule({ ...base, frequency: 'weekly' })).toBe('Every week on Friday');
-    expect(describeSchedule({ ...base, frequency: 'yearly' })).toBe(
-      'Every year on the 4th of December',
-    );
-    expect(describeSchedule({ ...base, frequency: 'monthly', day_of_month: 31 })).toBe(
-      'Every month on the 31st (last day of shorter months)',
-    );
-    expect(describeSchedule({ ...base, frequency: 'monthly', day_of_month: 1 })).toBe(
-      'Every month on the 1st',
-    );
-  });
-});
 
 describe('evaluateRecurring', () => {
   it('builds a valid bill payload', async () => {

@@ -15,7 +15,7 @@ import {
 } from '../export/run-import';
 import { countedPlanBytes } from './batch-bytes';
 import { checkImportCapacity, type ImportCapacity } from './capacity';
-import { clearJob, loadJob, saveJob, type ImportJob } from './job';
+import { clearJob, saveJob, type ImportJob } from './job';
 
 /** Reason code of a run that was stopped before it began, because the group has no room. */
 export const NO_ROOM_CODE = 'IMPORT_NO_ROOM';
@@ -243,17 +243,6 @@ export async function continueImport(
   }
   await clearJob(job.groupId, db);
   return result('done');
-}
-
-/** Runs the unfinished import of a group again, or returns null when there is none. */
-export async function resumeImport(
-  groupId: string,
-  onProgress: (sent: number, total: number) => void = () => {},
-  deps: RunDeps = {},
-): Promise<RunResult | null> {
-  const { db } = resolve(deps);
-  const job = await loadJob(groupId, db);
-  return job === null ? null : continueImport(job, onProgress, deps);
 }
 
 /** True when the server holds at least one event of the batch, so an open batch exists there. */
