@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { designBoards } from './boards.js';
 import { composeSheets, type Sheet } from './compose.js';
-import { fromRoot, loadReviewConfig } from './config.js';
+import { fromRoot, loadReviewConfig, type ReviewConfig } from './config.js';
 import { designDocs } from './docs.js';
 import { designDrift, designDriftFromLog } from './drift.js';
 import { designParts } from './parts.js';
@@ -24,6 +25,10 @@ const USAGE = `usage:
   pnpm design:parts [--page-only]
       The shared parts page (docs/design/components.md): pictures and spacing of every part from
       the parts gallery (apps/web/parts.html), or (--page-only) the committed ones.
+  pnpm design:boards [--check] [--boards a,b]
+      Draws every board of docs/design/canvas into its picture in docs/design/boards; --check
+      fails on a stale or missing picture, a board of the wrong size, a light board with no dark
+      one, or a picture with no board.
 Settings: docs/design/review.config.json. More: docs/design/design-map.md.`;
 
 const OPTIONS = {
@@ -36,6 +41,8 @@ const OPTIONS = {
   log: { type: 'string' },
   'page-only': { type: 'boolean', default: false },
   accept: { type: 'boolean', default: false },
+  check: { type: 'boolean', default: false },
+  boards: { type: 'string' },
   'no-before': { type: 'boolean', default: false },
   'reuse-after': { type: 'boolean', default: false },
   help: { type: 'boolean', default: false },
@@ -77,6 +84,35 @@ function drift(shots: string | undefined, log: string | undefined, accept: boole
   for (const line of lines) console.log(line);
 }
 
+type Values = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>['values'];
+
+/** The commands that take only options: `pnpm design:<name>`. */
+const COMMANDS: Record<string, (values: Values, config: ReviewConfig) => Promise<void> | void> = {
+  docs: async (values, config) => {
+    await designDocs(
+      {
+        shots: values.shots === undefined ? undefined : typed(values.shots),
+        pageOnly: values['page-only'],
+      },
+      config,
+    );
+  },
+  drift: (values) => {
+    drift(values.shots, values.log, values.accept);
+  },
+  boards: async (values, config) => {
+    const { lines, ok } = await designBoards(
+      { check: values.check, only: list(values.boards) },
+      config,
+    );
+    for (const line of lines) console.log(line);
+    if (!ok) process.exitCode = 1;
+  },
+  parts: async (values, config) => {
+    console.log(await designParts({ pageOnly: values['page-only'] }, config));
+  },
+};
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     options: OPTIONS,
@@ -95,22 +131,9 @@ async function main(): Promise<void> {
     for (const sheet of sheets) console.log(sheet.out);
     return;
   }
-  if (positionals[0] === 'docs' && positionals.length === 1) {
-    await designDocs(
-      {
-        shots: values.shots === undefined ? undefined : typed(values.shots),
-        pageOnly: values['page-only'],
-      },
-      config,
-    );
-    return;
-  }
-  if (positionals[0] === 'drift' && positionals.length === 1) {
-    drift(values.shots, values.log, values.accept);
-    return;
-  }
-  if (positionals[0] === 'parts' && positionals.length === 1) {
-    console.log(await designParts({ pageOnly: values['page-only'] }, config));
+  const command = positionals.length === 1 ? COMMANDS[positionals[0] ?? ''] : undefined;
+  if (command !== undefined) {
+    await command(values, config);
     return;
   }
   if (positionals.length > 0) throw new Error(USAGE);

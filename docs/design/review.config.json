@@ -1,8 +1,11 @@
 {
   "$comment": "Settings of `pnpm design:review` (tools/ci/src/design-review). See docs/design/design-map.md.",
   "base": "origin/main",
-  "themes": ["light", "dark"],
-  "boardDirs": ["/mnt/project-files/balance-design/build/boards"],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "boardDirs": [],
   "outDir": "test-results/design-review",
   "cacheDir": "test-results/design-review-cache",
   "sheet": {
@@ -39,5 +42,40 @@
     "usesSkip": "^design/",
     "width": 300,
     "maxBytes": 2500000
+  },
+  "boards": {
+    "canvasDir": "docs/design/canvas",
+    "keepBelow": 0.003,
+    "ownSize": [
+      "Part*",
+      "TabBar",
+      "Tokens",
+      "CategoryIcons",
+      "CategoryIconsDark",
+      "Pay",
+      "PayDark",
+      "ImportCheck",
+      "ImportCheckDark",
+      "MemberPaymentsMany",
+      "MemberPaymentsManyDark",
+      "RecurringEditor",
+      "RecurringEditorDark"
+    ],
+    "noDark": {
+      "TabBar": "A part other boards show; its dark prop draws it dark.",
+      "Tokens": "The colour and type tokens of both themes on one board."
+    },
+    "notBoards": {
+      "CategoriesNew": "Shows board NewCategory, which the canvas no longer has; CategoryNew is the board.",
+      "CategoriesNewDark": "Shows board NewCategoryDark, which the canvas no longer has; CategoryNewDark is the board.",
+      "AddExpenseMembers": "Shows board AddExpenseAddMany.",
+      "ExpensesSearchAdding": "Shows board Expenses with search props the Expenses board no longer reads.",
+      "ExpensesSearchScrolled": "Shows board Expenses with search props the Expenses board no longer reads.",
+      "ExpensesSearchTyping": "Shows board Expenses with search props the Expenses board no longer reads."
+    },
+    "retired": {
+      "Scan": "The old Assign items board; screen assign-items still names it.",
+      "ScanShares": "The old Assign items board; screen assign-items-shares still names it."
+    }
   }
 }

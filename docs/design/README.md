@@ -114,7 +114,7 @@ Route `/` · first visit, only the operator makes groups
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/LandingClosed.png" width="180" alt="Board LandingClosed"></td><td><img src="app/light/mobile/landing-closed.webp" width="180" alt="App, landing-closed, light"></td><td>15.2%<br>accepted 20%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><em>No picture of LandingClosedDark</em></td><td><img src="app/dark/mobile/landing-closed.webp" width="180" alt="App, landing-closed, dark"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingClosedDark.png" width="180" alt="Board LandingClosedDark"></td><td><img src="app/dark/mobile/landing-closed.webp" width="180" alt="App, landing-closed, dark"></td><td></td></tr>
 </table>
 
 ### landing-returning-closed
@@ -166,7 +166,7 @@ Route `/group` · the group owes you
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/BalancesOwed.png" width="180" alt="Board BalancesOwed"></td><td><em>Not captured by spec 49: Needs a group where everyone owes you; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
-<tr><th>Dark</th><td><em>No picture of BalancesOwedDark</em></td><td><em>Not captured by spec 49: Needs a group where everyone owes you; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesOwedDark.png" width="180" alt="Board BalancesOwedDark"></td><td><em>Not captured by spec 49: Needs a group where everyone owes you; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
 </table>
 
 ### balances-square
@@ -176,7 +176,7 @@ Route `/group` · you are square, others are not
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/BalancesSquare.png" width="180" alt="Board BalancesSquare"></td><td><em>Not captured by spec 49: Needs a group where you are square and others are not; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
-<tr><th>Dark</th><td><em>No picture of BalancesSquareDark</em></td><td><em>Not captured by spec 49: Needs a group where you are square and others are not; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesSquareDark.png" width="180" alt="Board BalancesSquareDark"></td><td><em>Not captured by spec 49: Needs a group where you are square and others are not; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
 </table>
 
 ### balances-empty
@@ -186,7 +186,7 @@ Route `/group` · a new group with no expenses
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/NewGroup.png" width="180" alt="Board NewGroup"></td><td><img src="app/light/mobile/balances-empty.webp" width="180" alt="App, balances-empty, light"></td><td>16%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><em>No picture of NewGroupDark</em></td><td><img src="app/dark/mobile/balances-empty.webp" width="180" alt="App, balances-empty, dark"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/NewGroupDark.png" width="180" alt="Board NewGroupDark"></td><td><img src="app/dark/mobile/balances-empty.webp" width="180" alt="App, balances-empty, dark"></td><td></td></tr>
 </table>
 
 ### balances-settled
@@ -196,7 +196,7 @@ Route `/group` · everyone is square
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/Settled.png" width="180" alt="Board Settled"></td><td><em>Not captured by spec 49: Needs a group where everyone is square; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
-<tr><th>Dark</th><td><em>No picture of SettledDark</em></td><td><em>Not captured by spec 49: Needs a group where everyone is square; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettledDark.png" width="180" alt="Board SettledDark"></td><td><em>Not captured by spec 49: Needs a group where everyone is square; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
 </table>
 
 ### balances-long-names
@@ -206,7 +206,7 @@ Route `/group` · long names and large amounts
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/Stress.png" width="180" alt="Board Stress"></td><td><em>Not captured by spec 49: Needs a group with long names and large amounts; the board is a template to redraw from the fixture first.</em></td><td></td></tr>
-<tr><th>Dark</th><td><em>No picture of StressDark</em></td><td><em>Not captured by spec 49: Needs a group with long names and large amounts; the board is a template to redraw from the fixture first.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/StressDark.png" width="180" alt="Board StressDark"></td><td><em>Not captured by spec 49: Needs a group with long names and large amounts; the board is a template to redraw from the fixture first.</em></td><td></td></tr>
 </table>
 
 ## Add
