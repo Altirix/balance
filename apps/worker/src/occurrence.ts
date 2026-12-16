@@ -1,6 +1,7 @@
 import {
   buildOccurrenceExpense,
   occurrenceEventId,
+  recentRunAmounts,
   occurrenceExpenseId,
   RecurrenceError,
   type LockedRate,
@@ -52,6 +53,8 @@ export function occurrenceEvent(
     preset,
     roster: occurrenceRoster(state, bill.data, occurrenceDate),
     rate,
+    recentAmounts:
+      bill.data.varies === true ? recentRunAmounts(state, bill.id, occurrenceDate) : [],
   });
   const parsed = ClientEvent.safeParse({
     id: occurrenceEventId(groupId, bill.id, occurrenceDate),

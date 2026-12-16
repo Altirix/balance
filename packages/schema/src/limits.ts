@@ -104,6 +104,12 @@ export const MAX_MEMBER_PERIODS = 50;
  */
 export const MAX_RECURRING_CATCH_UP = 400;
 
+/**
+ * Most amount steps on one recurring bill: about ten years of a yearly change, or several years
+ * of an imported history whose amount or split changed now and then.
+ */
+export const MAX_RECURRING_STEPS = 60;
+
 /** Largest length of a group name. */
 export const MAX_GROUP_NAME_LENGTH = 100;
 

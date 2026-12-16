@@ -55,6 +55,11 @@ export const ExpenseCreatedPayload = z
     occurrence_date: z.nullable(IsoDate),
     note: Note,
     refund_of: z.optional(ExpenseId),
+    /**
+     * A run of a bill whose amount varies, posted with an estimate (16 Dec "Varies"). It counts
+     * like any expense. Saving the expense again without it marks the real bill as put in.
+     */
+    estimate: z.optional(z.literal(true)),
   })
   .check(
     z.refine(
@@ -74,6 +79,10 @@ export const ExpenseCreatedPayload = z
     z.refine((e) => e.refund_of === undefined || (e.amount < 0 && e.recurring_bill_id === null), {
       message: 'A linked refund has a negative amount and no recurring bill',
       path: ['refund_of'],
+    }),
+    z.refine((e) => e.estimate === undefined || e.recurring_bill_id !== null, {
+      message: 'Only a run of a recurring bill is an estimate',
+      path: ['estimate'],
     }),
   );
 export type ExpenseCreatedPayload = z.infer<typeof ExpenseCreatedPayload>;
