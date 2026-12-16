@@ -15,7 +15,7 @@ import {
 import { getDb, type BalanceDb } from '../../db/schema';
 import { t } from '../../i18n';
 import { prepareImage, type PreparedImage } from '../attachments/image';
-import { addPhoto } from '../attachments/local';
+import { addPhoto } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';
 import { saveLastCurrency } from '../currency/last';
 import { addExpense } from '../expenses/actions';

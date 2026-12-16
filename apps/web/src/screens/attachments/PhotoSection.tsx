@@ -1,47 +1,53 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { useLiveQuery } from '../../db/live';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import type { ProjectionState } from '@balance/core';
-import type { AttachmentAddedPayload } from '@balance/schema';
+import { MAX_ATTACHMENTS_PER_OWNER, type AttachmentAddedPayload } from '@balance/schema';
+import { useLiveQuery } from '../../db/live';
 import { getDb } from '../../db/schema';
-import { t } from '../../i18n';
-import { MAX_PHOTOS_PER_OWNER } from '../../features/attachments/constants';
+import { imageErrorMessage } from '../../features/attachments/image';
 import {
   addPhoto,
   discardDrafts,
   photoRowsOf,
   removePhoto,
   retryPhoto,
-} from '../../features/attachments/local';
+} from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
+import { t } from '../../i18n';
 import { Notice } from '../expenses/fields';
 import { PhotoViewer } from './PhotoViewer';
-import { addFailureText, canFetch, photoItems, type Item } from './photo-items';
-import { AddControls, PhotoList, PhotoProblems, RemoveConfirm } from './PhotoParts';
+import { canFetch, photoItems, usePhotoFile, type Item } from './usePhotoFile';
 import '../../styles/attachments.css';
 
 const a = t.attachments;
+type OwnerType = AttachmentAddedPayload['owner_type'];
 
 interface Props {
   groupId: string;
   memberId: string;
   state: ProjectionState;
-  ownerType: AttachmentAddedPayload['owner_type'];
+  ownerType: OwnerType;
   ownerId: string;
   /**
    * The owner is not saved yet (a new expense form): photos wait as drafts and the parent calls
-   * `releasePhotos` after it saves. Drafts that are left unsaved are dropped when this unmounts.
+   * `releaseDrafts` after it saves. Drafts that are left unsaved are dropped when this unmounts.
    */
   draft?: boolean;
 }
 
+/** Why a photo could not be added. */
+function addFailureText(error: unknown): string {
+  const leftGroup = error instanceof Error && error.message === 'Unknown group';
+  return leftGroup ? a.section.saveFailed : imageErrorMessage(error);
+}
+
 /**
- * The photos of one expense or settlement: thumbnails, states, view, remove (x, "Remove photo N",
- * then a confirm), and a greyed "+" tile last in the row that adds a photo.
+ * The photos of one expense or settlement: thumbnails with their upload state, view, remove
+ * (x, "Remove photo N", then a confirm), and a greyed "+" tile last in the row that adds one.
+ * The public demo group takes no uploads (D36): its photos are shown only, with the reason.
  */
 export function PhotoSection(props: Props) {
   const { groupId, memberId, state, ownerType, ownerId, draft = false } = props;
-  // The public demo group takes no uploads (D36): its photos are shown only, with the reason.
   const readOnly = useIsDemoGroup();
   const db = getDb();
   const pick = useRef<HTMLInputElement>(null);
@@ -56,14 +62,11 @@ export function PhotoSection(props: Props) {
   // A form that is left without saving drops its draft photos. Saved photos are `queued` by then.
   useEffect(() => {
     if (!draft) return;
-    return () => {
-      void discardDrafts(db, ownerId).catch(() => undefined);
-    };
+    return () => void discardDrafts(db, ownerId).catch(() => undefined);
   }, [db, draft, ownerId]);
 
   // A photo that reads `uploading` when the screen opens may be a leftover of a reload or a closed
-  // tab mid upload. The queue puts it back to `queued` (it holds the upload lock, so it never
-  // touches a real upload of another tab), also offline.
+  // tab. The queue puts it back under its lock, so a real upload of another tab is never touched.
   const leftover = rows.some((r) => r.state === 'uploading');
   useEffect(() => {
     if (leftover) kickUploads(groupId);
@@ -73,28 +76,22 @@ export function PhotoSection(props: Props) {
     () => photoItems(rows, state.attachments, ownerId, groupId),
     [rows, state.attachments, ownerId, groupId],
   );
-
-  const full = items.length >= MAX_PHOTOS_PER_OWNER;
+  const full = items.length >= MAX_ATTACHMENTS_PER_OWNER;
+  const settlement = ownerType === 'settlement';
 
   async function onFiles(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
-    const files = [...(input.files ?? [])];
+    const files = [...(input.files ?? [])].slice(0, MAX_ATTACHMENTS_PER_OWNER - items.length);
     input.value = '';
     if (files.length === 0) return;
     setProblem(null);
     setBusy(true);
-    let room = MAX_PHOTOS_PER_OWNER - items.length;
     try {
       for (const file of files) {
-        if (room <= 0) break;
-        try {
-          await addPhoto({ groupId, memberId, ownerType, ownerId }, file, { draft });
-          room -= 1;
-        } catch (error) {
-          setProblem(addFailureText(error));
-          break;
-        }
+        await addPhoto({ groupId, memberId, ownerType, ownerId }, file, { draft });
       }
+    } catch (error) {
+      setProblem(addFailureText(error));
     } finally {
       setBusy(false);
     }
@@ -105,11 +102,8 @@ export function PhotoSection(props: Props) {
     setBusy(true);
     setRemoveFailed(false);
     try {
-      await removePhoto(
-        { groupId, memberId },
-        item.photo.id,
-        item.version === null ? null : { version: item.version },
-      );
+      const record = item.version === null ? null : { version: item.version };
+      await removePhoto({ groupId, memberId }, item.photo.id, record);
       setRemoving(null);
     } catch {
       setRemoveFailed(true);
@@ -118,42 +112,58 @@ export function PhotoSection(props: Props) {
     }
   }
 
-  const viewingItem = items.find((i) => i.photo.id === viewing);
+  const viewingIndex = items.findIndex((i) => i.photo.id === viewing);
   const removingItem = items.find((i) => i.photo.id === removing);
-  const notice = items.find((i) => i.notice === 'instance_full') !== undefined;
-
   return (
     <section className="photos" aria-labelledby="photos-title">
       <h2 id="photos-title">{a.section.title}</h2>
       {items.length === 0 && readOnly ? <p className="field__hint">{a.section.empty}</p> : null}
       {items.length > 0 || !readOnly ? (
-        <PhotoList
-          items={items}
-          ownerType={ownerType}
-          readOnly={readOnly}
-          addOff={full || busy}
-          full={full}
-          onOpen={setViewing}
-          onRemove={(id) => {
-            setRemoveFailed(false);
-            setRemoving(id);
-          }}
-          onAdd={() => pick.current?.click()}
-        />
+        <ul className="photos__list">
+          {items.map((item, index) => (
+            <PhotoCard
+              key={item.photo.id}
+              item={item}
+              n={index + 1}
+              total={items.length}
+              settlement={settlement}
+              readOnly={readOnly}
+              onOpen={() => setViewing(item.photo.id)}
+              onRemove={() => {
+                setRemoveFailed(false);
+                setRemoving(item.photo.id);
+              }}
+            />
+          ))}
+          {readOnly ? null : (
+            <li className="photos__item">
+              <button
+                type="button"
+                className="photos__thumb photos__add"
+                aria-label={a.section.add}
+                aria-describedby={full ? 'photos-limit' : undefined}
+                disabled={full || busy}
+                onClick={() => pick.current?.click()}
+              >
+                <span aria-hidden="true">+</span>
+              </button>
+            </li>
+          )}
+        </ul>
       ) : null}
-      <PhotoProblems
+      <Problems
         items={items}
         readOnly={readOnly}
-        onRetry={(id) => {
-          void retryPhoto(db, id).then(() => kickUploads(groupId));
-        }}
+        onRetry={(id) => void retryPhoto(db, id).then(() => kickUploads(groupId))}
       />
       {draft && items.length > 0 ? (
         <p className="field__hint">
-          {ownerType === 'settlement' ? a.section.draftNoteSettlement : a.section.draftNote}
+          {settlement ? a.section.draftNoteSettlement : a.section.draftNote}
         </p>
       ) : null}
-      {notice ? <Notice role="status">{a.notice.instanceFull}</Notice> : null}
+      {items.some((i) => i.notice === 'instance_full') ? (
+        <Notice role="status">{a.notice.instanceFull}</Notice>
+      ) : null}
       {problem !== null ? (
         <Notice tone="error" role="alert">
           {problem}
@@ -163,8 +173,8 @@ export function PhotoSection(props: Props) {
       {readOnly ? <DemoRefusal reason={t.demo.refused.photos} /> : null}
       {readOnly ? null : (
         <AddControls
+          off={full || busy}
           full={full}
-          busy={busy}
           pick={pick}
           camera={camera}
           onFiles={(e) => void onFiles(e)}
@@ -173,7 +183,7 @@ export function PhotoSection(props: Props) {
 
       {removingItem !== undefined ? (
         <RemoveConfirm
-          ownerType={ownerType}
+          settlement={settlement}
           failed={removeFailed}
           busy={busy}
           onYes={() => void confirmRemove(removingItem)}
@@ -181,15 +191,191 @@ export function PhotoSection(props: Props) {
         />
       ) : null}
 
-      {viewingItem !== undefined ? (
+      {viewingIndex >= 0 ? (
         <PhotoViewer
           photos={items.map((i) => ({ photo: i.photo, canFetch: canFetch(i) }))}
-          index={items.indexOf(viewingItem)}
+          index={viewingIndex}
           label={a.viewer.title}
           onIndex={(i) => setViewing(items[i]?.photo.id ?? null)}
           onClose={() => setViewing(null)}
         />
       ) : null}
     </section>
+  );
+}
+
+/** "Take a photo" on touch devices, the limit note, and the hidden file inputs. */
+function AddControls(props: {
+  off: boolean;
+  full: boolean;
+  pick: RefObject<HTMLInputElement | null>;
+  camera: RefObject<HTMLInputElement | null>;
+  onFiles: (event: ChangeEvent<HTMLInputElement>) => void;
+}) {
+  const input = (ref: typeof props.pick, extra: object, testId: string) => (
+    <input
+      ref={ref}
+      type="file"
+      accept="image/*"
+      hidden
+      data-testid={testId}
+      onChange={props.onFiles}
+      {...extra}
+    />
+  );
+  return (
+    <>
+      {window.matchMedia?.('(pointer: coarse)').matches ? (
+        <div className="button-row">
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={props.off}
+            onClick={() => props.camera.current?.click()}
+          >
+            {a.section.take}
+          </button>
+        </div>
+      ) : null}
+      {props.full ? (
+        <p id="photos-limit" className="field__hint">
+          {a.section.limit(MAX_ATTACHMENTS_PER_OWNER)}
+        </p>
+      ) : null}
+      {input(props.pick, { multiple: true }, 'photo-file-input')}
+      {input(props.camera, { capture: 'environment' }, 'photo-camera-input')}
+    </>
+  );
+}
+
+/** Failed uploads with their reason, and Try again where a retry can help. */
+function Problems(props: { items: Item[]; readOnly: boolean; onRetry: (id: string) => void }) {
+  const failed = props.items.filter((i) => i.local === 'failed' && i.failure !== null);
+  if (failed.length === 0) return null;
+  return (
+    <ul className="photos__problems">
+      {failed.map(({ photo, failure }) => (
+        <li key={photo.id} className="photos__problem">
+          <p className="field__error photos__error">
+            {failure === null ? null : a.failure[failure]}
+          </p>
+          {props.readOnly || failure === 'missing_file' ? null : (
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => props.onRetry(photo.id)}
+            >
+              {t.common.tryAgain}
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "Remove this photo?" with Remove and Keep. */
+function RemoveConfirm(props: {
+  settlement: boolean;
+  failed: boolean;
+  busy: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby="photo-confirm-title"
+      aria-describedby="photo-confirm-body"
+      className="confirm"
+    >
+      <h2 id="photo-confirm-title">{a.confirm.title}</h2>
+      <p id="photo-confirm-body">{props.settlement ? a.confirm.bodySettlement : a.confirm.body}</p>
+      {props.failed ? (
+        <Notice tone="error" role="alert">
+          {a.confirm.failed}
+        </Notice>
+      ) : null}
+      <div className="button-row">
+        <button
+          type="button"
+          className="button button--danger"
+          disabled={props.busy}
+          onClick={props.onYes}
+        >
+          {a.confirm.yes}
+        </button>
+        <button type="button" className="button button--secondary" autoFocus onClick={props.onNo}>
+          {a.confirm.no}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface CardProps {
+  item: Item;
+  n: number;
+  total: number;
+  settlement: boolean;
+  readOnly: boolean;
+  onOpen: () => void;
+  onRemove: () => void;
+}
+
+/** One 72px thumbnail with a remove icon button and a small status dot. */
+function PhotoCard({ item, n, total, settlement, readOnly, onOpen, onRemove }: CardProps) {
+  const { file } = usePhotoFile(item.photo, canFetch(item));
+  const { local } = item;
+  const stateText =
+    local === null || local === 'remote'
+      ? null
+      : local === 'draft' && settlement
+        ? a.states.draftSettlement
+        : a.states[local];
+  const placeholder = {
+    loading: t.common.loading,
+    missing: a.thumb.unavailable,
+    error: a.thumb.loadFailed,
+  };
+  const { width, height } = item.photo.data;
+  return (
+    <li className="photos__item">
+      <button
+        type="button"
+        className="photos__thumb"
+        aria-label={a.section.open(n, total)}
+        onClick={onOpen}
+      >
+        {file.status === 'ready' ? (
+          <img className="photos__image" src={file.url} {...{ width, height }} alt="" />
+        ) : (
+          <span className="photos__placeholder">{placeholder[file.status]}</span>
+        )}
+      </button>
+      {stateText !== null ? (
+        <span className={`photos__dot photos__dot--${local}`} title={stateText}>
+          <span className="photos__state">{stateText}</span>
+        </span>
+      ) : null}
+      {readOnly ? null : (
+        <button
+          type="button"
+          className="photos__remove"
+          aria-label={a.removeN(n)}
+          onClick={onRemove}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path
+              d="M4 4l8 8M12 4l-8 8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      )}
+    </li>
   );
 }

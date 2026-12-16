@@ -15,7 +15,12 @@ import {
   Sha256Hex,
   UNSUPPORTED_MEDIA_TYPE_CODE,
   UuidV7,
+  formatOfMime,
+  mimeOf,
+  readImageFile,
   type AttachmentUploadResponse,
+  type ImageFile,
+  type ImageFormat,
 } from '@balance/schema';
 import {
   groupAuth,
@@ -31,14 +36,6 @@ import {
   releaseAttachment,
   reserveAttachment,
 } from '../attachments/store';
-import {
-  formatOfMime,
-  inspectImage,
-  mimeOf,
-  sniffImage,
-  type ImageFormat,
-  type ImageReport,
-} from '../attachments/image';
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
 import { GroupNotFoundError } from '../db/event-store';
@@ -94,17 +91,15 @@ function checkUpload(
   declared: ImageFormat,
   declaredSha: string,
 ):
-  | { ok: true; format: ImageFormat; report: ImageReport }
-  | { ok: false; code: string; text: string } {
-  const format = sniffImage(bytes);
-  if (format === null || format !== declared) {
+  { ok: true; format: ImageFormat; report: ImageFile } | { ok: false; code: string; text: string } {
+  const report = readImageFile(bytes);
+  if (report === null || report.format !== declared) {
     return { ok: false, code: ATTACHMENT_INVALID_CODE, text: NOT_VALID_IMAGE };
   }
   if (sha256Of(bytes) !== declaredSha) {
     const text = 'The SHA-256 of the file is not the declared one.';
     return { ok: false, code: ATTACHMENT_HASH_MISMATCH_CODE, text };
   }
-  const report = inspectImage(bytes, format);
   if (report.metadata.length > 0) {
     const text =
       'The file holds more than picture data (for example EXIF, XMP, or an ICC profile).';
@@ -117,7 +112,7 @@ function checkUpload(
     const text = `A side of the image is over ${MAX_ATTACHMENT_SIDE} pixels.`;
     return { ok: false, code: ATTACHMENT_DIMENSIONS_CODE, text };
   }
-  return { ok: true, format, report };
+  return { ok: true, format: report.format, report };
 }
 
 /**

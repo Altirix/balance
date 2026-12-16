@@ -7,9 +7,9 @@ import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
 import { downloadAttachment, uploadAttachment } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
-import { MAX_PHOTOS_PER_OWNER } from '../src/features/attachments/constants';
+import { MAX_ATTACHMENTS_PER_OWNER } from '@balance/schema';
 import { ImageError, prepareImage } from '../src/features/attachments/image';
-import { addPhoto } from '../src/features/attachments/local';
+import { addPhoto } from '../src/features/attachments/photos';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { en } from '../src/i18n/en';
 import {
@@ -139,12 +139,12 @@ describe('photos in the add expense form', () => {
 
   it('stops at the limit for each expense', async () => {
     renderAt('/group/add');
-    for (let i = 0; i < MAX_PHOTOS_PER_OWNER; i++) {
+    for (let i = 0; i < MAX_ATTACHMENTS_PER_OWNER; i++) {
       await pick(`p${i}`);
       await screen.findByRole('button', { name: a.section.open(i + 1, i + 1) });
     }
     expect(screen.getByRole('button', { name: a.section.add })).toBeDisabled();
-    expect(screen.getByText(a.section.limit(MAX_PHOTOS_PER_OWNER))).toBeInTheDocument();
+    expect(screen.getByText(a.section.limit(MAX_ATTACHMENTS_PER_OWNER))).toBeInTheDocument();
   });
 
   it('drops draft photos when the form is left without saving', async () => {

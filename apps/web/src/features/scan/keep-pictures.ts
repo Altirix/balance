@@ -15,8 +15,8 @@ import {
   RECEIPT_BOX_SCALE,
   type ReceiptLinePosition,
 } from '@balance/schema';
-import { MAX_PHOTOS_PER_OWNER } from '../attachments/constants';
-import { MAX_IMAGE_SIDE } from '../attachments/image/constants';
+import { MAX_ATTACHMENTS_PER_OWNER } from '@balance/schema';
+import { MAX_IMAGE_SIDE } from '../attachments/image';
 
 /*
  * Which parts of the processed receipt strips a saved expense keeps, and the positions of its
@@ -218,5 +218,5 @@ export function positionBoxes(position: ReceiptLinePosition): { box: NormBox; co
 /** How many photos a save keeps, and whether that fits the limit of one expense. */
 export function keptCount(strips: number, originals: number): { count: number; fits: boolean } {
   const count = strips + originals;
-  return { count, fits: count <= MAX_PHOTOS_PER_OWNER };
+  return { count, fits: count <= MAX_ATTACHMENTS_PER_OWNER };
 }

@@ -2,8 +2,11 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { REPO_ROOT } from '../harness/paths.ts';
 
-/** Entry of the image pipeline module in the web app. */
-const ENTRY = resolve(REPO_ROOT, 'apps/web/src/features/attachments/image/index.ts');
+/** What the page gets: the app's image pipeline and the shared file reader of the schema. */
+const ENTRY = [
+  `export * from '${resolve(REPO_ROOT, 'apps/web/src/features/attachments/image.ts')}';`,
+  `export { isCleanImage, readImageFile } from '${resolve(REPO_ROOT, 'packages/schema/src/image-file.ts')}';`,
+].join('\n');
 
 /** Global name that the bundle sets on `window`. */
 export const PIPELINE_GLOBAL = 'BalanceImage';
@@ -28,7 +31,7 @@ export function bundleImagePipeline(): Promise<string> {
     const fromTsx = createRequire(here.resolve('tsx'));
     const esbuild = fromTsx('esbuild') as Esbuild;
     const result = await esbuild.build({
-      entryPoints: [ENTRY],
+      stdin: { contents: ENTRY, resolveDir: REPO_ROOT, loader: 'ts' },
       bundle: true,
       write: false,
       format: 'iife',

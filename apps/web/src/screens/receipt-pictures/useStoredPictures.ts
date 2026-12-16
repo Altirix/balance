@@ -3,8 +3,8 @@ import { useLiveQuery } from '../../db/live';
 import type { ProjectionState } from '@balance/core';
 import type { ReceiptPicture } from '@balance/schema';
 import { getDb } from '../../db/schema';
-import { fetchPhoto, type FetchOutcome } from '../../features/attachments/fetch';
-import { asPhotoRow } from '../../features/attachments/types';
+import { fetchPhoto, type FetchOutcome } from '../../features/attachments/photos';
+import { asPhotoRow } from '../../features/attachments/photos';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
 

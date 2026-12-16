@@ -76,7 +76,7 @@ import {
   type PresetApplication,
 } from '../../features/presets';
 import { joinNames } from '../../features/roster';
-import { releaseDrafts } from '../../features/attachments/local';
+import { releaseDrafts } from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { SCAN_ROUTE } from '../../features/scan/constants';

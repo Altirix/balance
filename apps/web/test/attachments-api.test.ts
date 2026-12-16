@@ -3,7 +3,7 @@ import { ATTACHMENT_SHA256_HEADER, PIN_GRANT_HEADER } from '@balance/schema';
 import { downloadAttachment, uploadAttachment } from '../src/api/attachments';
 import { ApiError } from '../src/api/client';
 import { getDb } from '../src/db/schema';
-import { fetchPhoto } from '../src/features/attachments/fetch';
+import { fetchPhoto } from '../src/features/attachments/photos';
 import { fakePrepared, storedExpenseWithPhoto, type World } from './attachments-support';
 import { seedWithDan } from './expenses-support';
 import { json, resetAll, TOKEN } from './helpers';
