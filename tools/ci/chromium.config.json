@@ -1,0 +1,4 @@
+{
+  "$comment": "Where to find Chromium when Playwright's own build is not installed and cannot be downloaded (a cloud box with a different Playwright's browser preinstalled). CI installs Playwright's own build, so it never reads this. BALANCE_CHROMIUM=<path> wins over the list. See tools/ci/src/chromium.ts.",
+  "fallbackExecutables": ["/opt/pw-browsers/chromium"]
+}

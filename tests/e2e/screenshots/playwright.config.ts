@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { chromiumLaunchOptions } from '@balance/tools-ci/chromium';
 
 /**
  * Screenshots for the README. Not part of the test suite: `playwright.config.ts` in the parent
@@ -16,5 +17,5 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   outputDir: '../test-results/screenshots',
-  use: { trace: 'off' },
+  use: { trace: 'off', launchOptions: chromiumLaunchOptions() },
 });

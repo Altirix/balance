@@ -127,6 +127,18 @@ Run the end-to-end tests. They build the web app, start the API on an in-memory 
 pnpm --filter @balance/e2e exec playwright test --trace off
 ```
 
+Check the styles and both themes without a browser (about 3 seconds): tokens set in light and dark, text contrast of every rule that sets a text colour and a background, `var()` names, colours outside the tokens, and class names with no style. Exceptions live in `apps/web/style-check.config.json`:
+
+```bash
+pnpm style:check
+```
+
+Make design review sheets (Before on `main` | After on this checkout | Board, light and dark, changed areas outlined). See [design/README.md](../design/README.md):
+
+```bash
+pnpm design:review --screens balances,expenses
+```
+
 Check the docs:
 
 ```bash

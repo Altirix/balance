@@ -28,3 +28,59 @@ A new route, or a new state of a screen that the canvas does not show, needs its
 ## Refresh a board picture
 
 Export the light phone board from the canvas at 390 by 902 pixels, and save it as `boards/<Board name>.png`.
+
+## Fast checks while you work
+
+CI stays the final gate. While you iterate, these are quicker:
+
+| Command | Takes | What it gives |
+| ------- | ----- | ------------- |
+| `pnpm style:check` | ~3 s, no browser | Fails on a colour token with no dark value (or a dark one with no light one), text below 4.5:1 on its background in either theme (any rule that sets both), a `var(--x)` that nothing sets, a fallback that differs from its token, a colour written outside the tokens, or a class name no stylesheet styles. Allowed exceptions, each with its reason: `apps/web/style-check.config.json`. |
+| `pnpm design:review` | ~20 s, or a few minutes the first time on a new base | One review sheet per screen in `test-results/design-review/`. |
+
+## Review sheets
+
+`pnpm design:review` runs spec 49 on this checkout and on the base commit (`origin/main`, in a temporary worktree), and writes one sheet per screen: a Light row and a Dark row, each with **Before** (base), **After** (this checkout) and **Board** panels. Areas where Before and After differ are outlined in pink and numbered on both pictures. The Before pictures are cached per base commit in `test-results/design-review-cache/`, so only the first run after `main` moves builds it.
+
+```bash
+pnpm design:review --screens balances,expenses     # some screens (ids from screens.json)
+pnpm design:review --themes dark --reuse-after     # recompose from the last After pictures
+pnpm design:review --notes notes.json              # "Changed:" lines and hand-drawn boxes
+pnpm design:review --no-before                     # app and board only
+```
+
+A notes file gives each screen its "Changed:" line, and boxes (`[x, y, width, height]` in the picture's pixels) for areas the pixel comparison cannot find, such as app against board:
+
+```json
+{ "balances": { "changed": "Settle up moved into the card head", "light": { "Board": [[20, 760, 350, 60]] } } }
+```
+
+Without notes, the line says how many areas were outlined.
+
+Any other sheet (A/B options, board against board) comes from a sheet file. Paths in it are relative to the file. A panel with `diffWith` is compared pixel by pixel with the panel of that label:
+
+```bash
+pnpm design:review compose sheet.json
+```
+
+```json
+{
+  "title": "Settle up: A or B",
+  "out": "settle-ab.png",
+  "rows": [
+    {
+      "title": "Light",
+      "changed": "B moves the payment details into the card",
+      "panels": [
+        { "label": "Option A", "image": "SettleUpA.png", "diffWith": "Option B" },
+        { "label": "Option B", "image": "SettleUpB.png", "diffWith": "Option A" }
+      ]
+    }
+  ]
+}
+```
+
+Settings (base, themes, extra board folders, highlight colour, comparison thresholds) are in `design/review.config.json`. Dark board pictures are not in `boards/` yet; `boardDirs` adds the folder they are exported to.
+
+Spec 49 takes the pictures with `DESIGN_SHOTS_DIR` (bare screenshots) and `DESIGN_THEMES=light,dark`. Dark is the system setting, which the app follows, so no patch is needed. On pull requests CI still uploads `design-compare` (light only).
+

@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { chromiumLaunchOptions } from './chromium.js';
 
 const PUBLIC = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -29,7 +30,7 @@ export function maskableSvg(iconSvg: string): string {
 
 async function main(): Promise<void> {
   const iconSvg = readFileSync(path.join(PUBLIC, 'icon.svg'), 'utf8');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(chromiumLaunchOptions());
   try {
     const jobs: [string, string, number][] = [
       ['icon-192.png', iconSvg, 192],

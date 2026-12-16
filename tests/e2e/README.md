@@ -37,6 +37,8 @@ Run the suite from the repository root:
 
 Set `E2E_SKIP_BUILD=1` to reuse an existing `apps/web/dist`.
 
+Every browser launch takes its options from `tools/ci/src/chromium.ts`. When the Chromium build that matches this Playwright is not installed, it uses an installed one instead: `BALANCE_CHROMIUM=<path>` if set, else the first path in `tools/ci/chromium.config.json` that exists (the cloud box ships another Playwright's Chromium in `/opt/pw-browsers`). CI installs the matching build, so it never uses the fallback. No symlinks or `PLAYWRIGHT_BROWSERS_PATH` changes are needed.
+
 The harness also starts a test-only control server on 127.0.0.1. It exists only in the harness process, never in `apps/api`. The `runWorkerTick(now)` fixture calls it to run one real tick of the recurring worker against the harness database, with `now` as the clock. The `seedRates(days)` fixture stores provider rates (base EUR) in the rate table of the harness database, so `GET /v1/rates` serves them.
 
 The control server also has `POST /scan`, for the fake scan runtime of the harness. The scan is OFF by default: the scan routes answer 404 and `GET /v1/scan/status` says `enabled: false`. The `setScan({ on, answer, failure, delayMs })` fixture turns it on for one test and switches it off again when the test ends. The fake runtime calls no model and no network. It returns `answer` (the text of a model answer) for every image.

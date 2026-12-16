@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./design-map": "./src/design-map.ts"
+    "./design-map": "./src/design-map.ts",
+    "./chromium": "./src/chromium.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -11,7 +12,8 @@
     "icons": "tsx src/make-icons.ts",
     "diff-coverage": "tsx src/diff-coverage.ts",
     "changed-mutants": "tsx src/changed-mutants.ts",
-    "badges": "tsx src/badges.ts"
+    "badges": "tsx src/badges.ts",
+    "design-review": "tsx src/design-review/cli.ts"
   },
   "devDependencies": {
     "playwright": "1.65.2",

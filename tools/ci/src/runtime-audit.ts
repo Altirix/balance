@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { chromiumLaunchOptions } from './chromium.js';
 
 /** One request that left the page origin and the allowlist. */
 export interface Violation {
@@ -50,7 +51,7 @@ export async function runtimeAudit(options: RuntimeAuditOptions): Promise<Violat
     return origin !== null && !allowed.has(origin);
   };
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(chromiumLaunchOptions());
   const violations: Violation[] = [];
   const seen = new Set<string>();
   try {

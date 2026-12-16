@@ -1,14 +1,12 @@
-import { mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { Browser, Locator, Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
-  BOARDS_DIR,
   loadDesignMap,
   matcher,
   type DesignElement,
   type DesignScreen,
 } from '@balance/tools-ci/design-map';
 import { addExpense, leaveSheet, openMember, openTab, startFlat } from '../support/app.ts';
+import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
 
 /*
@@ -18,9 +16,8 @@ import { expect, test, type Device } from '../support/fixtures.ts';
  *
  * With DESIGN_COMPARE_DIR set (CI does this on pull requests), it also saves one picture per
  * screen: the app on the left, the board on the right, for a person to compare before merge.
+ * DESIGN_SHOTS_DIR and DESIGN_THEMES: see support/design-shots.ts.
  */
-
-const COMPARE_DIR = process.env.DESIGN_COMPARE_DIR;
 
 type Reach = (page: Page) => Promise<void>;
 
@@ -109,22 +106,6 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
       )
       .toBe(0);
   }
-}
-
-async function sideBySide(browser: Browser, page: Page, screen: DesignScreen): Promise<void> {
-  if (COMPARE_DIR === undefined || COMPARE_DIR === '') return;
-  mkdirSync(COMPARE_DIR, { recursive: true });
-  const png = (data: Buffer) => `data:image/png;base64,${data.toString('base64')}`;
-  const app = png(await page.screenshot());
-  const board = png(readFileSync(join(BOARDS_DIR, `${screen.boards.light}.png`)));
-  const sheet = await browser.newPage({ viewport: { width: 840, height: 960 } });
-  await sheet.setContent(
-    `<body style="margin:0;padding:12px;display:flex;gap:36px;font:13px system-ui;background:#eee">` +
-      `<figure style="margin:0"><figcaption>App: ${screen.route}</figcaption><img src="${app}"></figure>` +
-      `<figure style="margin:0"><figcaption>Board: ${screen.boards.light}</figcaption><img src="${board}"></figure></body>`,
-  );
-  await sheet.screenshot({ path: join(COMPARE_DIR, `${screen.id}.png`), fullPage: true });
-  await sheet.close();
 }
 
 const checked = loadDesignMap().screens.filter((s) => (s.elements ?? []).length > 0);
