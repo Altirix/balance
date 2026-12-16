@@ -33,4 +33,4 @@ These documents describe how Balance is built. Read the [developer guide](guide/
 | [Board vs app](design/design-map.md) | How does each screen of the app compare with its board on the design canvas? |
 | [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
 
-The folder `img/screens/` holds the screenshots of the README and the user guide.
+The screenshots of the README and the user guide come from `design/app/`, taken by e2e spec 49. The folder `img/screens/` still holds the Pay, Offline, Export and Recurring shots until spec 49 covers those screens.
