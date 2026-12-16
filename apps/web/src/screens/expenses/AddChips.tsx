@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import type { MemberOption } from '../../features/expenses/members';
 import { t } from '../../i18n';
+import '../../styles/category-picker.css';
 
 // "All N members…" opens the sheet, which loads when first opened.
 const AddToSplitSheet = lazy(() =>

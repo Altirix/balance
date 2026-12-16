@@ -1,20 +1,23 @@
-/* Tax, tip, service charge and discount under the items of Assign items (boards ScanManualTax,
-   ScanManualExtras, ScanManualCharges): grey rows that open in place, and the menu of
-   "Add tax, tip or charge" above its button. */
+/* Tax, tip, fees and discount as rows of the Charges card (boards ScanItemsList, ScanItemsAssign):
+   a tap opens the charge's sheet; and the menu of "Add tax, tip or charge" above its button. */
 .items-extra {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
   min-height: 50px;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-row);
-  background: var(--color-sunken);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
   color: var(--color-text);
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.split-card__rows > li:first-child > .items-extra {
+  border-top: 0;
 }
 
 .items-extra__text {

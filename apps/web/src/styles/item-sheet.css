@@ -288,3 +288,10 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* Who had it: the avatar beside the name (board ScanItemsWho). */
+.who-row .split-line__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}

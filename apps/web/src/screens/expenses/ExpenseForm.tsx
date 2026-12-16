@@ -5,7 +5,7 @@ import type { ExpenseRecord } from '@balance/core';
 import { IsoDate, newId, type PresetSplit } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
-import { t } from '../../i18n';
+import { loadLazyCopy, t } from '../../i18n';
 import { recentCategories } from '../../features/categories/history';
 import {
   followDescription,
@@ -60,7 +60,7 @@ import { splitFooter } from './split-card-model';
 
 // The full split editor (behind "Add a person" and an item split's Edit) loads when first opened.
 // Assign items (board ScanManual) loads when first opened.
-const ItemsView = lazy(() => import('./ItemsView'));
+const ItemsView = lazy(() => loadLazyCopy().then(() => import('./ItemsView')));
 
 // "Create …" in the category sheet opens the New category page; its editor loads when first used.
 const NewCategoryView = lazy(() =>
@@ -444,6 +444,7 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
           onChange={(items) => changeSplit({ ...draft.split, method: 'item', items })}
           peekOf={scan?.peekOf}
           stored={{ groupId: ctx.groupId, state }}
+          presets={presets}
           onDone={() => {
             setView('form');
             const receipt = evaluation.split.receiptTotal;

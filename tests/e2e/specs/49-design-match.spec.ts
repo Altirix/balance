@@ -150,6 +150,36 @@ async function scannedForm(page: Page): Promise<void> {
   await page.getByLabel('Description').fill('Corner Cafe');
 }
 
+/**
+ * Assign items from the boards' scan form (ScanItemsAssign): Latte to you, Croissant ×3 to you
+ * and Ben. The draft is kept between states, so a row is tapped only when it lacks the person.
+ */
+async function scannedAssign(page: Page): Promise<void> {
+  await reopenScan(page);
+  const use = page.getByRole('button', { name: 'Use these items' });
+  if (await use.isVisible()) await use.click();
+  await page.getByRole('button', { name: 'Open items' }).click();
+  const give = async (who: string, name: string, item: string) => {
+    await page.getByRole('button', { name: who, exact: true }).click();
+    const row = page.getByRole('button', { name: new RegExp(`^${item}, `) });
+    if (!(await row.getAttribute('aria-label'))?.includes(name)) await row.click();
+  };
+  await give('Ben', 'Ben', 'Croissant');
+  await give('You', 'Ana', 'Latte');
+  await give('You', 'Ana', 'Croissant');
+}
+
+/** An item's sheet from the boards' Assign items, scrolled to its Who had it card. */
+async function openWho(page: Page, item: string): Promise<Locator> {
+  await scannedAssign(page);
+  await page.getByRole('button', { name: `Change ${item}` }).click();
+  const who = page
+    .getByRole('dialog', { name: 'Item' })
+    .getByRole('region', { name: 'Who had it' });
+  await who.scrollIntoViewIfNeeded();
+  return who;
+}
+
 /** The detail of Groceries with two saved photos (board ExpenseDetailPhotos). */
 async function expenseWithPhotos(page: Page): Promise<void> {
   await openExpense(page, 'Groceries');
@@ -287,6 +317,28 @@ const REACH: Record<string, Reach> = {
     if (await use.isVisible()) await use.click();
     await page.reload();
     await expect(page.getByLabel('Description')).toHaveValue('Corner Cafe');
+  },
+  'scan-assign': scannedAssign,
+  'scan-who': async (page) => {
+    await openWho(page, 'Croissant');
+  },
+  'scan-who-add': async (page) => {
+    await openWho(page, 'Club Sandwich');
+    await page.getByRole('button', { name: 'Add a person' }).click();
+  },
+  'scan-who-preset': async (page) => {
+    const who = await openWho(page, 'Club Sandwich');
+    await who.getByRole('button', { name: /^Preset:/ }).click();
+    await page.getByRole('button', { name: 'Everyone equally' }).click();
+  },
+  'scan-who-big': async (page) => {
+    await openWho(page, 'Latte');
+    await page.getByRole('button', { name: 'Add a person' }).click();
+  },
+  'scan-who-big-sheet': async (page) => {
+    await openWho(page, 'Latte');
+    await page.getByRole('button', { name: 'Add a person' }).click();
+    await page.getByRole('button', { name: /^All \d+ members/ }).click();
   },
   'add-expense-items-edit': async (page) => {
     await threeItems(page);
@@ -715,7 +767,14 @@ function daysAgo(n: number): string {
  * Screens that need a bigger group (six members, so "All N members…" shows) or a member who
  * left: reached last, in this order, so the earlier boards keep the three-member group.
  */
-const LATE = ['edit-expense-payers-many', 'edit-expense-payers-sheet', 'edit-expense-payer-left'];
+const LATE = [
+  'edit-expense-payers-many',
+  'edit-expense-payers-sheet',
+  'edit-expense-payer-left',
+  'scan-who-big',
+  'scan-who-big-sheet',
+  'scan-who-preset',
+];
 
 /** Three more members, from More › Members. */
 async function growGroup(page: Page): Promise<void> {
