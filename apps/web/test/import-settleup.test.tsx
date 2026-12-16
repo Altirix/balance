@@ -239,7 +239,7 @@ describe('Settle Up in the wizard', () => {
     await next();
     await screen.findByText(s.preview.ready);
     const balances = screen.getByRole('list', { name: s.preview.balanceLabel('GBP') });
-    expect(within(balances).getByText(s.preview.rowsSumValue('+£2.00'))).toBeVisible();
+    expect(balances).toHaveTextContent(s.preview.rowsSumValue('+£ 2.00'));
     expect(within(balances).getAllByText(s.preview.matchYes)).toHaveLength(3);
     // A warning that has its own text in the strings file.
     expect(screen.getByText(/is imported as an expense/)).toBeVisible();

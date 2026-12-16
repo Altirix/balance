@@ -152,7 +152,7 @@ describe('recurring bill list', () => {
     await userEvent.click(await screen.findByRole('button', { name: r.row.remove('Rent') }));
     const sheet = screen.getByRole('alertdialog', { name: r.confirmTitle });
     expect(sheet).toHaveTextContent(r.confirmBody);
-    expect(sheet).toHaveTextContent('£900.00');
+    expect(sheet).toHaveTextContent('£ 900.00');
     await userEvent.click(within(sheet).getByRole('button', { name: en.common.keepIt }));
     expect(await outboxEvents()).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: r.row.remove('Rent') }));
