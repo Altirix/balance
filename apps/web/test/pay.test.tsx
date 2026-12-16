@@ -367,7 +367,13 @@ describe('Pay screen', () => {
     );
     await user.click(within(sheet).getByRole('button', { name: s.copyIban }));
     expect(await navigator.clipboard.readText()).toBe('GB29 NWBK 6016 1331 9268 19');
-    expect(within(sheet).getByText(u.copied)).toBeInTheDocument();
+    expect(await screen.findByText(s.copied)).toBeInTheDocument();
+    // The IBAN itself is the button: its text is on the pill, the hint says to tap it.
+    expect(screen.getByRole('button', { name: s.copyIban })).toHaveTextContent(
+      'GB29 NWBK 6016 1331 9268 19',
+    );
+    await user.click(screen.getByRole('button', { name: s.copyDetails }));
+    expect(await navigator.clipboard.readText()).toBe('Sort code 12-34-56, account 12345678');
     // The EPC text needs euros, so there is no button in pounds.
     expect(within(sheet).queryByRole('button', { name: s.copyEpc })).not.toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: en.common.close }));
