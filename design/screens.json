@@ -224,12 +224,12 @@
           "name": "Date"
         },
         {
-          "role": "radiogroup",
-          "name": "Category"
+          "role": "heading",
+          "name": "Details"
         },
         {
           "role": "button",
-          "name": "More categories"
+          "name": "/^Category: .*, change$/"
         },
         {
           "role": "button",
@@ -444,7 +444,7 @@
         },
         {
           "role": "button",
-          "name": "+ Tax, tip or charge"
+          "name": "Add tax, tip or charge"
         },
         {
           "text": "Editing. Tap the name or price of any item to change it; tap the rest of the row to give it to someone."
@@ -483,7 +483,7 @@
     {
       "id": "add-expense-items-extras",
       "route": "/group/add",
-      "state": "Assign items: the menu of + Tax, tip or charge, the tip already added",
+      "state": "Assign items: the menu of Add tax, tip or charge, the tip already added",
       "boards": {
         "light": "ScanManualExtras"
       },
@@ -552,7 +552,7 @@
     {
       "id": "add-expense-category",
       "route": "/group/add",
-      "state": "More… on the category chips: the category sheet",
+      "state": "the Category row of the Details card: the category sheet",
       "boards": {
         "light": "CategoryPicker",
         "dark": "CategoryPickerDark"

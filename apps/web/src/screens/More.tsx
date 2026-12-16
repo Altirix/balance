@@ -7,11 +7,10 @@ import type { ProjectionState } from '@balance/core';
 import { useAccountsAvailable } from '../features/instance';
 import { t } from '../i18n';
 import { PageHeader } from '../components/PageHeader';
-import { ChildLink } from '../components/ChildLink';
+import { NavRow } from '../components/Card';
 import { MemberAvatar } from '../components/MemberAvatar';
 import {
   BookmarkIcon,
-  ChevronRightIcon,
   DownloadIcon,
   KeyIcon,
   RepeatIcon,
@@ -121,16 +120,7 @@ export function More() {
           <ul className="more__list">
             {section.rows.map(({ to, label, sub, Icon }) => (
               <li key={to}>
-                {/* Back on each of these returns to More, also where its fixed parent is
-                    another screen (Export and the import live under Settings). */}
-                <ChildLink to={to} className="more__row">
-                  <Icon className="icon more__row-icon" />
-                  <span className="more__row-text">
-                    <span className="more__row-label">{label}</span>
-                    {sub === undefined ? null : <span className="more__row-sub">{sub}</span>}
-                  </span>
-                  <ChevronRightIcon className="icon more__row-chevron" />
-                </ChildLink>
+                <NavRow to={to} label={label} sub={sub} Icon={Icon} />
               </li>
             ))}
           </ul>

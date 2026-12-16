@@ -1,8 +1,9 @@
+import { AddRow } from '../../components/Card';
 import { useEffect, useRef, useState } from 'react';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
-import { CheckIcon, PlusIcon, TrashIcon } from '../../components/icons';
+import { CheckIcon, TrashIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
@@ -138,10 +139,7 @@ export default function ItemsView(props: ItemsViewProps) {
       </ul>
       {editing?.isNew === true ? <p className="items-view__hint">{c.hint}</p> : null}
       <div className="items-view__adds">
-        <button type="button" className="items-view__add" disabled={atLimit} onClick={add}>
-          <PlusIcon className="icon" />
-          {c.add}
-        </button>
+        <AddRow label={c.add} disabled={atLimit} onClick={add} />
         <AddExtra items={items} currency={currency} onPick={pick} onMenu={() => setOpen(null)} />
       </div>
       {atLimit ? (

@@ -16,6 +16,7 @@ import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
 import { en } from '../src/i18n/en';
+import { categoryRow, chosenCategory } from './category-row-support';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { getSyncStatus } from '../src/state/sync-status';
 import { resetAll, expectHeading } from './helpers';
@@ -485,10 +486,10 @@ describe('expenses list', () => {
 const pk = en.categories.picker;
 
 describe('category picker', () => {
-  /** The chip of the category chosen now. */
-  const chosen = (name: string) => screen.getByRole('radio', { name, checked: true });
-  /** "More…" on the chip row: opens the sheet with every category. */
-  const more = () => screen.getByRole('button', { name: pk.moreLabel });
+  /** The Category row, once it shows `name`. */
+  const chosen = chosenCategory;
+  /** The Category row: opens the sheet with every category. */
+  const more = categoryRow;
   const sheet = () => screen.queryByRole('dialog', { name: en.common.category });
   const list = () => screen.getByRole('listbox', { name: pk.chooser(en.common.category) });
 
@@ -496,20 +497,13 @@ describe('category picker', () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
-    expect(screen.getByText(en.common.category, { selector: '.field__label' })).toBeVisible();
-    // Chips (board AddExpense): the chosen one first, filled; with no history yet, the first
-    // top-level categories fill the row; then "More…".
-    const chips = within(screen.getByRole('radiogroup', { name: en.common.category }));
-    expect(chips.getAllByRole('radio').map((c) => c.textContent)).toEqual([
-      'Other',
-      'Food',
-      'Eating out',
-    ]);
+    // Details card B3: one Category row showing the chosen one with its line icon, and ›.
+    const details = within(screen.getByRole('region', { name: e.form.details }));
+    expect(details.getByRole('button', { name: pk.trigger(en.common.category, 'Other') })).toBe(
+      chosen('Other'),
+    );
+    expect(screen.queryByRole('radiogroup', { name: en.common.category })).toBeNull();
     expect(chosen('Other').querySelector('svg.cat-glyph')).not.toBeNull();
-    await userEvent.click(chips.getByRole('radio', { name: 'Food' }));
-    expect(chosen('Food')).toBeVisible();
-    await userEvent.click(chips.getByRole('radio', { name: 'Other' }));
-    expect(more()).toHaveTextContent(en.common.more);
     expect(more()).toHaveAttribute('aria-haspopup', 'dialog');
     expect(more()).toHaveAttribute('aria-expanded', 'false');
     expect(sheet()).toBeNull();
@@ -590,7 +584,9 @@ describe('category picker', () => {
     );
     await screen.findByRole('heading', { level: 1, name: en.common.newCategory });
     await userEvent.click(screen.getByRole('button', { name: en.categories.editor.create }));
-    expect(await screen.findByRole('radio', { name: 'Boats', checked: true })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: pk.trigger(en.common.category, 'Boats') }),
+    ).toBeVisible();
     expect(screen.getByLabelText(en.common.description)).toHaveValue('Kayak');
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));

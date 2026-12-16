@@ -48,8 +48,8 @@ export async function leaveSheet(page: Page): Promise<void> {
 }
 
 /**
- * The category chosen now: the checked chip on the expense form (board AddExpense), or the
- * one-line field of the other forms ("Category: Food, change").
+ * The category chosen now: the checked chip (recurring bills), or the Category row of the expense
+ * form's Details card ("Category: Food, change").
  */
 export function chosenCategory(page: Page, name: string): Locator {
   return page
@@ -57,7 +57,7 @@ export function chosenCategory(page: Page, name: string): Locator {
     .or(page.getByRole('button', { name: `Category: ${name}, change` }));
 }
 
-/** What opens the category sheet: "More…" on the chip row, or the one-line field. */
+/** What opens the category sheet: "More…" on the chip row (recurring bills), or the Category row. */
 export function categorySheetOpener(page: Page): Locator {
   return page
     .getByRole('button', { name: 'More categories' })
@@ -283,7 +283,7 @@ export async function addExpense(page: Page, input: ExpenseInput): Promise<void>
   await page.getByLabel('Amount', { exact: true }).fill(input.amount);
   await page.getByLabel('Description').fill(input.title);
   if (input.paidBy !== undefined)
-    await page.getByLabel('Paid by').selectOption({ label: input.paidBy });
+    await page.getByLabel('Paid by', { exact: true }).selectOption({ label: input.paidBy });
   if (input.shares !== undefined) {
     // The split card on the form (board AddExpenseShares): no Apply step.
     await page.getByRole('tab', { name: 'Shares' }).click();
@@ -321,7 +321,7 @@ export async function enterReceiptByHand(
     await page.getByLabel('Price', { exact: true }).last().fill(line.price);
   }
   await page.getByLabel('Description').fill(title);
-  await page.getByLabel('Paid by').selectOption({ label: paidBy });
+  await page.getByLabel('Paid by', { exact: true }).selectOption({ label: paidBy });
   await page.getByRole('button', { name: 'Save and choose who had what' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
 }
@@ -356,7 +356,7 @@ export async function chooseItemsFor(page: Page, name: string): Promise<void> {
 }
 
 /**
- * In Assign items: "+ Tax, tip or charge", one of its menu, and its amount (boards
+ * In Assign items: "Add tax, tip or charge", one of its menu, and its amount (boards
  * ScanManualExtras, ScanManualCharges).
  */
 export async function addReceiptExtra(
@@ -364,7 +364,7 @@ export async function addReceiptExtra(
   label: 'Tax' | 'Tip' | 'Service charge' | 'Discount',
   amount: string,
 ): Promise<void> {
-  await page.getByRole('button', { name: '+ Tax, tip or charge' }).click();
+  await page.getByRole('button', { name: 'Add tax, tip or charge' }).click();
   await page.getByRole('button', { name: label, exact: true }).click();
   await page.getByLabel(`${label} amount`).fill(amount);
 }
@@ -462,7 +462,10 @@ export async function transferCount(page: Page): Promise<number> {
 /** Names in the "Paid by" list of Add expense: the members this device sees. */
 export async function memberNames(page: Page): Promise<string[]> {
   await clickAddExpense(page);
-  const names = await page.getByLabel('Paid by').locator('option').allTextContents();
+  const names = await page
+    .getByLabel('Paid by', { exact: true })
+    .locator('option')
+    .allTextContents();
   // Back is a link up to where Add expense was opened from (features/navigation/up.ts).
   await page.getByRole('link', { name: 'Back', exact: true }).click();
   return names.sort();

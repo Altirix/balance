@@ -1,0 +1,79 @@
+/*
+ * The Details card of Add expense (board AddExpense, Details card B3): label on the left, the value
+ * on the right in the split-card row style. Description is typed in place.
+ */
+.details-card__row {
+  justify-content: space-between;
+}
+
+.details-card__input,
+.details-card__value {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: right;
+}
+
+.details-card__input {
+  flex: 1;
+}
+
+.details-card__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.details-card__input:focus-visible,
+.details-card__date:focus-visible,
+.details-card__category:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.details-card__date {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.details-card__category {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.details-card__category .details-card__value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.details-card__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details-card__chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.details-card__error {
+  padding-bottom: 8px;
+  list-style: none;
+}

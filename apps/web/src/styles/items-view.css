@@ -251,32 +251,9 @@
 }
 
 .items-view__adds {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.items-view__add {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  height: 52px;
-  border: 1px dashed var(--color-border-dashed);
-  border-radius: 12px;
-  background: transparent;
-  color: var(--color-accent-text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.items-view__add .icon {
-  width: 16px;
-  height: 16px;
+  flex-direction: column;
+  margin-top: 4px;
 }
 
 .items-view__gap {

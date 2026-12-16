@@ -6,7 +6,6 @@ import { IsoDate, newId, type PresetSplit } from '@balance/schema';
 import { getDb } from '../../db/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { CategoryChips, CHIP_COUNT } from '../../components/CategoryChips';
 import { recentCategories } from '../../features/categories/history';
 import {
   followDescription,
@@ -50,7 +49,8 @@ import {
   presetNameMessage,
   savedManualRate,
 } from './expense-form-model';
-import { DateField, RefundedNote, SaveFooter, TitleField } from './ExpenseFormParts';
+import { RefundedNote, SaveFooter } from './ExpenseFormParts';
+import { DetailsCard } from './DetailsCard';
 import { DeleteAction } from './DeleteAction';
 import { PayersCard } from './PayersCard';
 import { absentOn } from './absent';
@@ -81,6 +81,10 @@ import { releaseDrafts } from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { SCAN_ROUTE } from '../../features/scan/constants';
+
+/** How many recent categories the category sheet offers first. */
+const RECENT_CATEGORIES = 3;
+
 /** Route "/group/add". */
 export function AddExpense() {
   const ctx = useExpenseScreenContext();
@@ -204,7 +208,7 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
 
   const categoryHistory = useCategoryHistory(state);
   const recentCategoryIds = useMemo(
-    () => recentCategories(categoryHistory, CHIP_COUNT),
+    () => recentCategories(categoryHistory, RECENT_CATEGORIES),
     [categoryHistory],
   );
   const presets = useMemo(() => livePresets(state), [state]);
@@ -452,19 +456,19 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
           <CurrencyPicker id={FIELD_IDS.currency} pill value={currency} onChange={changeCurrency} />
         </div>
 
-        <TitleField
-          value={draft.title}
-          error={errors.title}
-          onChange={(title) => patch({ title })}
-        />
-
-        {/* Date on its own row, then the Paid by card (boards AddExpense, AddExpenseMore). */}
-        <DateField
-          value={draft.date}
-          error={errors.date}
-          onChange={changeDate}
+        <DetailsCard
+          title={draft.title}
+          date={draft.date}
+          categoryId={draft.categoryId}
+          errors={{ title: errors.title, date: errors.date }}
           today={today}
           state={state}
+          recent={recentCategoryIds}
+          suggested={isSuggestedCategory(draft)}
+          onTitle={(title) => patch({ title })}
+          onDate={changeDate}
+          onCategory={(categoryId) => patch({ categoryId, categoryTouched: true })}
+          onCreate={setCreating}
         />
 
         <RateCard
@@ -498,17 +502,6 @@ function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
         {/* A refund entered on its own before linked refunds (D39) keeps its sign: shown, not
             changed here. New refunds start from Refund on a saved expense. */}
         {draft.refund ? <p className="field__hint">{t.refunds.formNote}</p> : null}
-
-        <CategoryChips
-          legend={t.common.category}
-          name="expense-category"
-          recent={recentCategoryIds}
-          state={state}
-          value={draft.categoryId}
-          suggested={isSuggestedCategory(draft)}
-          onChange={(categoryId) => patch({ categoryId, categoryTouched: true })}
-          onCreate={setCreating}
-        />
 
         <SplitSection
           draft={draft}
@@ -599,12 +592,7 @@ function ScanEntry({
 }) {
   if (row) {
     return (
-      <Link
-        className="items-card__action"
-        to={SCAN_ROUTE}
-        state={originState(location)}
-        onClick={onPark}
-      >
+      <Link className="add-row" to={SCAN_ROUTE} state={originState(location)} onClick={onPark}>
         <ScanIcon className="icon" />
         {t.sheets.items.scan}
       </Link>

@@ -18,7 +18,7 @@ import { t } from '../../i18n';
 import { absentLine } from './absent';
 import { AddChips } from './AddChips';
 import { payersProblem } from './messages';
-import '../../styles/split-card.css';
+import { Card } from '../../components/Card';
 import '../../styles/payers-card.css';
 
 interface PayersCardProps {
@@ -68,14 +68,13 @@ export function PayersCard(props: PayersCardProps) {
   const remove = (id: string) => props.onChange(removePayer(value, id, order));
 
   return (
-    <section className="split-card payers-card">
-      <div className="split-card__head">
-        <h2 id="payers-card-title" className="split-card__title">
-          {props.label ?? t.common.paidBy}{' '}
-          <span className="split-card__count">· {t.sheets.split.people(ids.length)}</span>
-        </h2>
-        {several ? <PaidOf {...props} evaluation={evaluation} /> : null}
-      </div>
+    <Card
+      id="payers-card-title"
+      className="payers-card"
+      title={props.label ?? t.common.paidBy}
+      count={t.sheets.split.people(ids.length)}
+      action={several ? <PaidOf {...props} evaluation={evaluation} /> : undefined}
+    >
       <ul aria-label={p.names(ids.map(nameOf))} className="split-card__rows">
         {several ? null : <OnePayer {...props} id={ids[0] ?? ''} order={order} />}
         {(several ? ids : []).map((id) => (
@@ -98,7 +97,7 @@ export function PayersCard(props: PayersCardProps) {
         tones={props.tones}
         onAdd={add}
       />
-    </section>
+    </Card>
   );
 }
 

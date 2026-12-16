@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ServiceSplitMode } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { CheckIcon } from '../../components/icons';
+import { CheckIcon, PlusIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
 import { amountToInputText } from '../../features/expenses/format';
 import {
@@ -34,7 +34,7 @@ import '../../styles/items-extras.css';
 /*
  * The rows under the items of Assign items (boards ScanManualTax, ScanManualExtras,
  * ScanManualCharges): each tax line, the service charge, the discount and the tip, as grey rows
- * that open in place. "+ Tax, tip or charge" opens a menu of what can be added.
+ * that open in place. "Add tax, tip or charge" opens a menu of what can be added.
  */
 
 /** Which row is open: `tax:all`, `tax:<code>`, or an extra field. */
@@ -415,10 +415,10 @@ function ServiceSplitChoice(props: ExtrasProps) {
   );
 }
 
-/** What "+ Tax, tip or charge" can add. */
+/** What "Add tax, tip or charge" can add. */
 export type ExtraKind = 'tax' | ExtraField;
 
-/** "+ Tax, tip or charge" and its menu, above the button (board ScanManualExtras). */
+/** "Add tax, tip or charge" and its menu, above the button (board ScanManualExtras). */
 export function AddExtra(props: {
   items: ItemsDraft;
   currency: string;
@@ -454,7 +454,7 @@ export function AddExtra(props: {
     <div className="items-extras-add" ref={box}>
       <button
         type="button"
-        className="items-view__add"
+        className="add-row"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => {
@@ -462,7 +462,8 @@ export function AddExtra(props: {
           setOpen(!open);
         }}
       >
-        + {c().addExtra}
+        <PlusIcon className="icon" />
+        {c().addExtra}
       </button>
       {open ? (
         <div id={menuId} role="group" aria-labelledby={headId} className="items-extras-menu">
