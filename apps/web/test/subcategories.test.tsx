@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { CategoryPicker } from '../src/components/CategoryPicker';
 import { routes } from '../src/app/routes';
-import { filterRows } from '../src/screens/expenses/list-model';
 import {
   parseSearch,
   queryContextOf,
@@ -458,7 +457,7 @@ describe('summary breakdown and filters', () => {
     const ctx = queryContextOf(log.state, ana, '2026-12-13');
     const docs = queryDocs(log.state, rows);
     const titles = (query: string) =>
-      filterRows(rows, queryMatcher(docs, parseSearch(query, ctx))).map((r) => r.title);
+      rows.filter(queryMatcher(docs, parseSearch(query, ctx))).map((r) => r.title);
     expect(titles('in:utilities').sort()).toEqual(['Bin fee', 'Meter reading', 'Water bill']);
     expect(titles('in:water')).toEqual(['Water bill']);
     const water = rows.find((r) => r.title === 'Water bill');
