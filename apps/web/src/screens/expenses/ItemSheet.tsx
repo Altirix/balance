@@ -1,3 +1,4 @@
+import { stripForbiddenChars } from '@balance/schema';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { ItemTaxGroup } from '@balance/schema';
@@ -17,6 +18,7 @@ import {
 } from '../../features/expenses/item-numbers';
 import type { ItemLineDraft } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
+import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from './DetailsCard';
 import '../../styles/item-sheet.css';
 
@@ -202,6 +204,16 @@ function ItemBody(props: ItemSheetProps) {
           {props.combine}
         </Rows>
       </Card>
+      <FieldProblems
+        problems={problemsOf(
+          (['each', 'total', 'discount'] as const).map((field) => ({
+            id: `${uid}-${field}`,
+            label: { each: s.eachLabel, total: s.total, discount: s.discount }[field],
+            value: typing[field] ?? shown[field],
+            error: errorOf(field),
+          })),
+        )}
+      />
       {props.who}
       <button type="button" className="card-button card-button--danger" onClick={props.onDelete}>
         <TrashIcon className="icon" />
@@ -234,7 +246,7 @@ function ItemHero(props: {
         aria-label={s.name}
         value={line.name}
         autoComplete="off"
-        onChange={(e) => props.onName(e.target.value)}
+        onChange={(e) => props.onName(stripForbiddenChars(e.target.value, false))}
       />
       {nameError ? (
         <p id={props.errorId} className="field__error">

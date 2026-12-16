@@ -19,7 +19,7 @@ export const presets = {
     titleEdit: 'Edit preset',
     nameHint: 'For example: Rent 60/40',
     errorName: (max: number) => `Enter a name. Use 1 to ${max} characters.`,
-    errorChars: 'The name has a hidden or special character. Remove it and try again.',
+    errorChars: 'Remove hidden characters from the name.',
     errorDuplicate: 'A preset already has this name. Use another name.',
     fixErrors: 'Fix the problems above, then save.',
     notFound: 'This preset was not found. It may have been deleted.',

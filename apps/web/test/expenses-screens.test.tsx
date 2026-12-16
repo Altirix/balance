@@ -7,6 +7,7 @@ import { createMemoryRouter } from '../src/app/router';
 import {
   DEFAULT_CATEGORIES,
   MAX_ITEM_LABEL_LENGTH,
+  MAX_TITLE_LENGTH,
   SEED_CATEGORIES,
   categoryById,
 } from '@balance/schema';
@@ -86,13 +87,16 @@ describe('add expense form', () => {
     expect(field.getAttribute('aria-describedby')).toContain('expense-title-error');
     // It asks in place: the placeholder is the ask, and the error stays for screen readers only.
     expect(field).toHaveAttribute('placeholder', en.common.ask.description);
-    expect(field).toHaveClass('field-ask');
-    expect(screen.getByText(en.common.description)).not.toHaveClass('field-ask');
+    expect(field.closest('li')).toHaveClass('details-card__row--error');
     expect(screen.getByText(e.form.errors.title)).toHaveClass('sr-only');
+    // Only the input turns red, never the label (Shared parts, 16 Dec).
+    expect(screen.getByText(en.common.description)).not.toHaveClass('details-card__row--error');
 
-    // Once it has text, the placeholder is hidden, so an error shows as a line again.
-    await userEvent.type(field, 'x');
-    expect(field).not.toHaveClass('field-ask');
+    // A typed value that is wrong is listed in one line under the card, which the input points to.
+    fireEvent.change(field, { target: { value: 'x'.repeat(MAX_TITLE_LENGTH + 1) } });
+    const problem = await screen.findByText(e.form.errors.titleLong(MAX_TITLE_LENGTH));
+    expect(problem.closest('p')).toHaveClass('details-card__problems');
+    expect(field.getAttribute('aria-describedby')).toContain(problem.id);
   });
 
   it('money input rejects bad input: letters, a minus sign, too many decimals', async () => {
@@ -711,12 +715,11 @@ describe('item names', () => {
     return screen.getByLabelText(en.sheets.item.name);
   }
 
-  it('says why a name with a hidden character is refused', async () => {
+  it('drops a hidden character as it is typed, so the name needs no fixing', async () => {
     const name = await openItems();
-    fireEvent.change(name, { target: { value: 'Cola\u200B' } });
-    expect(name).toHaveAttribute('aria-invalid', 'true');
-    const message = document.getElementById(name.getAttribute('aria-describedby') ?? '');
-    expect(message).toHaveTextContent(e.items.errorNameChars);
+    fireEvent.change(name, { target: { value: 'Co\u202ela\u200B 🥤' } });
+    expect(name).toHaveValue('Cola 🥤');
+    expect(name).not.toHaveAttribute('aria-invalid');
   });
 
   it('says when a name is too long', async () => {

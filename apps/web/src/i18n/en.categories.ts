@@ -9,7 +9,7 @@ export const categories = {
   added: (name: string) => `The category ${name} was added.`,
   saved: (name: string) => `The category ${name} was saved.`,
   errorName: (max: number) => `Enter a name. Use 1 to ${max} characters.`,
-  errorChars: 'The text has a hidden or special character. Remove it and try again.',
+  errorChars: 'Remove hidden characters from the name.',
   errorDuplicate: 'A category already has this name. Use another name.',
   archivedOption: (name: string) => `${name} (archived)`,
   /** The category pages (gap 97, boards Categories, CategoryDetail, CategoryBudget). */

@@ -1,6 +1,7 @@
+import { FieldProblems, FieldRow, problemsOf } from '../../components/FieldRow';
 import { useId, useState, type RefObject } from 'react';
 import type { ProjectionState } from '@balance/core';
-import { MAX_CATEGORY_NAME_LENGTH } from '@balance/schema';
+import { MAX_CATEGORY_NAME_LENGTH, stripForbiddenChars } from '@balance/schema';
 import { AddRow, Card, Rows } from '../../components/Card';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CategoryTile } from '../../components/CategoryTile';
@@ -102,29 +103,20 @@ function NameStep(props: { state: ProjectionState; first: string; onAdd: (name: 
     <div className="cat-sheet__body">
       <Card id="category-new-details" title={e.details}>
         <Rows>
-          <li className="split-line details-card__row">
-            <label className="split-line__name" htmlFor="category-new-name">
-              {t.common.name}
-            </label>
-            <input
-              id="category-new-name"
-              className="details-card__input"
-              value={name}
-              placeholder={e.namePlaceholder}
-              autoComplete="off"
-              maxLength={MAX_CATEGORY_NAME_LENGTH}
-              aria-invalid={error === null ? undefined : true}
-              aria-describedby={error === null ? undefined : 'category-new-name-error'}
-              onChange={(ev) => setName(ev.target.value)}
-            />
-          </li>
-          {error === null ? null : (
-            <li id="category-new-name-error" className="field__error details-card__error">
-              {error}
-            </li>
-          )}
+          <FieldRow
+            id="category-new-name"
+            label={t.common.name}
+            value={name}
+            placeholder={e.namePlaceholder}
+            autoComplete="off"
+            maxLength={MAX_CATEGORY_NAME_LENGTH}
+            error={error}
+            ask={t.common.ask.name}
+            onChange={(ev) => setName(stripForbiddenChars(ev.target.value, false))}
+          />
         </Rows>
       </Card>
+      <FieldProblems problems={problemsOf([{ id: 'category-new-name', value: name, error }])} />
       <button
         type="button"
         className="button button--block cat-choose__add"

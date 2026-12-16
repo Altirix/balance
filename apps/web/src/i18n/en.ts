@@ -29,7 +29,7 @@ import type { lazyCopy } from './en.lazy';
 const eager = {
   /** Words and sentences that several screens show the same way. */
   common: {
-    /** What an empty required field asks in place of its placeholder (components/field-ask.ts). */
+    /** What an empty required field asks in place of its placeholder (FieldRow and Field `ask`). */
     ask: {
       description: 'Enter a description',
       groupName: 'Enter a group name',
@@ -272,13 +272,13 @@ const eager = {
       submitting: 'Creating group',
       errorName: 'Enter a group name.',
       errorNameLong: (max: number) => `Use ${max} characters or fewer for the group name.`,
-      errorNameChars: 'The group name has a hidden or special character. Remove it and try again.',
+      errorNameChars: 'Remove hidden characters from the group name.',
       errorYourName: 'Enter your name.',
       errorYourNameLong: (max: number) => `Use ${max} characters or fewer for your name.`,
-      errorYourNameChars: 'Your name has a hidden or special character. Remove it and try again.',
+      errorYourNameChars: 'Remove hidden characters from your name.',
       errorMemberName: (max: number) =>
         `A member name is empty or too long. Use 1 to ${max} characters.`,
-      errorMemberChars: 'A member name has a hidden or special character. Remove it and try again.',
+      errorMemberChars: 'Remove hidden characters from the member names.',
       errorFailed: 'The group was not created. Check your signal and try again.',
       creationClosed:
         'New groups are created by the person who runs this server. Ask them for a link.',

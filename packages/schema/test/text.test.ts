@@ -11,6 +11,7 @@ import {
   isWellFormedText,
   label,
   newId,
+  stripForbiddenChars,
 } from '../src/index';
 import { ids } from './fixtures';
 
@@ -182,5 +183,31 @@ describe('F15: error messages do not echo input values', () => {
     expect(result.success).toBe(false);
     const messages = JSON.stringify(result.error?.issues.map((i) => [i.message, i.path]));
     expect(messages).not.toContain('secret-value');
+  });
+});
+
+describe('stripForbiddenChars', () => {
+  it('drops hidden characters and keeps letters, accents, symbols and emoji', () => {
+    expect(stripForbiddenChars('Din\u202ener\u200b at Café Rouge ✓ 🍷', false)).toBe(
+      'Dinner at Café Rouge ✓ 🍷',
+    );
+    expect(stripForbiddenChars('a\u0000b\tc\u00ad', false)).toBe('abc');
+    expect(stripForbiddenChars('a\uD800b', false)).toBe('ab');
+  });
+
+  it('keeps joiners where text needs them, and a line feed only when asked', () => {
+    const family = '👩\u200d👩\u200d👧';
+    const persian = 'می\u200cخواهم';
+    expect(stripForbiddenChars(family, false)).toBe(family);
+    expect(stripForbiddenChars(persian, false)).toBe(persian);
+    expect(stripForbiddenChars('a\nb', true)).toBe('a\nb');
+    expect(stripForbiddenChars('a\nb', false)).toBe('ab');
+  });
+
+  it('leaves nothing that hasForbiddenChars refuses', () => {
+    for (const text of ['\u202eabc', 'x\u2060y', '\uFEFFz', 'ㅤname', 'a\u200db']) {
+      const clean = stripForbiddenChars(text, false);
+      expect(hasForbiddenChars(clean, false), JSON.stringify(text)).toBe(false);
+    }
   });
 });

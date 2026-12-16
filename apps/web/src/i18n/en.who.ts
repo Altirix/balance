@@ -29,7 +29,7 @@ export const whoAreYou = {
     `There is already ${withArticle} in this group. If that is you, tap ${name} above. ` +
     `If not, add a surname or initial, like “${name} S”.`,
   errorName: (max: number) => `Enter your name. Use 1 to ${max} characters.`,
-  errorNameChars: 'Your name has a hidden or special character. Remove it and try again.',
+  errorNameChars: 'Remove hidden characters from your name.',
   errorFailed: 'Could not save your choice on this device. Try again.',
   foot: 'Only this device stores your choice. You can change it in Settings.',
   footChange: 'Switching only changes this device. Nothing in the group changes.',

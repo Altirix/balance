@@ -91,7 +91,7 @@ export const members = {
     submit: 'Add member',
     added: (name: string) => `${name} was added.`,
     errorName: (max: number) => `Enter a name. Use 1 to ${max} characters.`,
-    errorChars: 'The name has a hidden or special character. Remove it and try again.',
+    errorChars: 'Remove hidden characters from the name.',
     errorDuplicate: 'A member already has this name. Use another name.',
     lookAlike: (other: string) =>
       `This name looks like ${other}. Check that it is not the same person. You can still use it.`,

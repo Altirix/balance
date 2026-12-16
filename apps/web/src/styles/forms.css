@@ -48,8 +48,7 @@
   border-color: var(--color-error);
 }
 
-/* An empty required field with an error asks in place (components/field-ask.ts). */
-.field-ask::placeholder,
+/* An empty required field with an error asks in place (Field's `ask`). */
 .field--ask .input::placeholder {
   color: var(--color-error);
   opacity: 1;

@@ -480,7 +480,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. An error turns only the input red, never the label: an empty field shows its ask in red where the value goes; a typed value that is wrong turns red and FieldProblems lists what is wrong in one red centred line under the card ("Tip: enter an amount like 12.50."), while the footer says "Fix the fields marked in red." The pill Field (label above a box) is being retired: screens move onto FieldRow.
 
-Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.field`, `.input`, `.fieldset`, `.field-ask`.
+Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.field`, `.input`, `.fieldset`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/fields.light.webp" width="300" alt="Text field, light"></td><td><img src="parts/fields.dark.webp" width="300" alt="Text field, dark"></td></tr></table>
@@ -492,7 +492,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 4 files: screens/members (2), screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 6 files: screens/categories, screens/expenses, screens/members (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -500,10 +500,11 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 | `label` | `ReactNode` |  |
 | `unit?` | `string` | A unit after the value, such as a currency code or "%". |
 | `error?` | `string \| null` | What is wrong (Shared parts, 16 Dec): only the input turns red, never the label. An empty field shows it as its placeholder; a typed value's error is listed by FieldProblems under the card, which this input points to. |
+| `ask?` | `string` | The short ask an empty field shows in place of `error` ("Enter a description"). |
 
 ### `FieldProblems`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). Not used by any screen yet.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 9 files: screens/categories (2), screens/create-group, screens/expenses (3), screens/members, screens/presets, screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -519,7 +520,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 | `label` | `string` |  |
 | `hint?` | `string \| null` |  |
 | `error?` | `string \| null` |  |
-| `ask?` | `{ value: string; text: string }` | The control's text and what it asks when empty with an error, shown in place (field-ask). |
+| `ask?` | `{ value: string; text: string }` | The control's text and the short ask it shows in red as its placeholder when it is empty with an error ("Enter a name"); the error itself is then for screen readers only, as in FieldRow. |
 | `children` | `(aria: { 'aria-invalid': true \| undefined; 'aria-describedby': string \| undefined; placeholder?: string; }) => ReactNode` | The control, given its `aria-invalid` and `aria-describedby`, and the ask as its placeholder. |
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
@@ -587,7 +588,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 4 files: screens/members (2), screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 6 files: screens/categories, screens/expenses, screens/members (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -595,6 +596,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `label` | `ReactNode` |  |
 | `unit?` | `string` | A unit after the value, such as a currency code or "%". |
 | `error?` | `string \| null` | What is wrong (Shared parts, 16 Dec): only the input turns red, never the label. An empty field shows it as its placeholder; a typed value's error is listed by FieldProblems under the card, which this input points to. |
+| `ask?` | `string` | The short ask an empty field shows in place of `error` ("Enter a description"). |
 
 **Variants** (part of the design):
 

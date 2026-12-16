@@ -32,6 +32,7 @@ import { ButtonRow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
 import { nameErrorOf } from './name-error';
 import { Notice } from '../../components/Notice';
+import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../expenses/DetailsCard';
 import '../../styles/details-card.css';
 
@@ -126,6 +127,9 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
           <NameLine sub={!ownTop} {...{ draft, change, nameError }} />
         </Rows>
       </div>
+      <FieldProblems
+        problems={problemsOf([{ id: 'category-name', value: draft.name, error: nameError }])}
+      />
 
       <p id="category-icon-label" className="cat-editor__label">
         {c.icon}

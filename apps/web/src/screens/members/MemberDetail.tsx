@@ -1,3 +1,4 @@
+import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { useState } from 'react';
 import type { MemberRecord } from '@balance/core';
 import { normalizeLabel, type MemberLinksResponse } from '@balance/schema';
@@ -92,6 +93,7 @@ function DetailsCard({ ctx, member, locked, onReview }: MemberDetailProps & { lo
   const lastDay = lastDayOf(periods);
   const leaving = periods.some((p) => p.leave_date === null);
   const [errors, setErrors] = useState<Partial<Record<PeriodKind | 'last', string>>>({});
+  const named = useNameDraft(ctx, member);
 
   function review(kind: PeriodKind, date: string | null) {
     // Last day errors show on its row, whether it moves out or changes the day.
@@ -111,55 +113,64 @@ function DetailsCard({ ctx, member, locked, onReview }: MemberDetailProps & { lo
     later: true,
   };
   return (
-    <Card id="details-title" title={d.heading}>
-      <Rows>
-        <NameRow ctx={ctx} member={member} locked={locked} />
-        <Row label={t.common.status}>
-          <span className="details-card__value member-detail__value">
-            {statusText(memberStatus(member, today), today)}
-          </span>
-        </Row>
-        <Row label={d.periodsHeading}>
-          <span className="details-card__value member-detail__value member-periods">
-            {periods.map((p) => (
-              <span key={p.join_date}>
-                {d.period(
-                  formatShortDate(p.join_date, today),
-                  p.leave_date === null ? null : formatShortDate(p.leave_date, today),
-                )}
-              </span>
-            ))}
-          </span>
-        </Row>
-        {member.archived || (lastDay === null && !leaving) ? null : (
-          <DateRow
-            {...dateRow}
-            id="leave-date"
-            label={d.leaveLabel}
-            sub={d.leaveSub}
-            date={lastDay ?? ''}
-            error={errors.last ?? null}
-            none={
-              lastDay === null
-                ? undefined
-                : { label: d.removeLeave, onUse: () => review('editLeave', null) }
-            }
-            onDate={(day) => review(lastDay === null ? 'leave' : 'editLeave', day)}
-          />
-        )}
-        {member.archived || leaving ? null : (
-          <DateRow
-            {...dateRow}
-            id="rejoin-date"
-            label={d.rejoinLabel}
-            sub={d.rejoinSub}
-            date=""
-            error={errors.rejoin ?? null}
-            onDate={(day) => review('rejoin', day)}
-          />
-        )}
-      </Rows>
-    </Card>
+    <>
+      <Card id="details-title" title={d.heading}>
+        <Rows>
+          <NameRow ctx={ctx} member={member} locked={locked} draft={named} />
+          <Row label={t.common.status}>
+            <span className="details-card__value member-detail__value">
+              {statusText(memberStatus(member, today), today)}
+            </span>
+          </Row>
+          <Row label={d.periodsHeading}>
+            <span className="details-card__value member-detail__value member-periods">
+              {periods.map((p) => (
+                <span key={p.join_date}>
+                  {d.period(
+                    formatShortDate(p.join_date, today),
+                    p.leave_date === null ? null : formatShortDate(p.leave_date, today),
+                  )}
+                </span>
+              ))}
+            </span>
+          </Row>
+          {member.archived || (lastDay === null && !leaving) ? null : (
+            <DateRow
+              {...dateRow}
+              id="leave-date"
+              label={d.leaveLabel}
+              sub={d.leaveSub}
+              date={lastDay ?? ''}
+              error={errors.last ?? null}
+              none={
+                lastDay === null
+                  ? undefined
+                  : { label: d.removeLeave, onUse: () => review('editLeave', null) }
+              }
+              onDate={(day) => review(lastDay === null ? 'leave' : 'editLeave', day)}
+            />
+          )}
+          {member.archived || leaving ? null : (
+            <DateRow
+              {...dateRow}
+              id="rejoin-date"
+              label={d.rejoinLabel}
+              sub={d.rejoinSub}
+              date=""
+              error={errors.rejoin ?? null}
+              onDate={(day) => review('rejoin', day)}
+            />
+          )}
+        </Rows>
+      </Card>
+      <FieldProblems
+        problems={problemsOf([
+          { id: 'rename-field', value: named.name, error: locked ? null : named.error },
+          { id: 'leave-date', error: errors.last },
+          { id: 'rejoin-date', error: errors.rejoin },
+        ])}
+      />
+    </>
   );
 }
 
@@ -167,24 +178,32 @@ function DetailsCard({ ctx, member, locked, onReview }: MemberDetailProps & { lo
  * The name, typed in place. Save shows once it changed; someone else's linked member shows the
  * name only (D52).
  */
-function NameRow({
-  ctx,
-  member,
-  locked,
-}: {
-  ctx: ExpenseScreenContext;
-  member: MemberRecord;
-  locked: boolean;
-}) {
-  const d = t.members.detail;
+/** The typed name of a member and its check, shared by its row and the card's problem line. */
+function useNameDraft(ctx: ExpenseScreenContext, member: MemberRecord) {
   const [name, setName] = useState(member.data.name);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const others = Object.values(ctx.state.members)
     .filter((x) => x.id !== member.id)
     .map((x) => x.data.name);
   const check = checkMemberName(name, others);
   const changed = normalizeLabel(name) !== member.data.name;
+  return { name, setName, check, changed, error: changed ? check.error : null };
+}
+
+function NameRow({
+  ctx,
+  member,
+  locked,
+  draft,
+}: {
+  ctx: ExpenseScreenContext;
+  member: MemberRecord;
+  locked: boolean;
+  draft: ReturnType<typeof useNameDraft>;
+}) {
+  const d = t.members.detail;
+  const { name, setName, check, changed } = draft;
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function rename() {
     setResult(null);
@@ -220,21 +239,21 @@ function NameRow({
         label={t.common.name}
         value={name}
         placeholder=""
-        error={changed ? check.error : null}
+        error={draft.error}
         onChange={(next) => {
           setName(next);
           setResult(null);
         }}
       />
       {check.lookAlike === null ? null : (
-        <li role="status" className="details-card__error notice notice--warning">
+        <li role="status" className="details-card__notice notice notice--warning">
           {t.members.add.lookAlike(check.lookAlike)}
         </li>
       )}
       {result === null ? null : (
         <li
           role={result.ok ? 'status' : 'alert'}
-          className={`details-card__error notice ${result.ok ? 'notice--success' : 'notice--error'}`}
+          className={`details-card__notice notice ${result.ok ? 'notice--success' : 'notice--error'}`}
         >
           {result.text}
         </li>
