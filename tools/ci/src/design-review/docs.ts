@@ -12,7 +12,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, posix, relative } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { REPO_ROOT } from '../config.js';
-import { BOARDS_DIR, PICTURE_FOLDERS, loadDesignMap } from '../design-map.js';
+import { driftKey, loadDriftList } from '../design-drift.js';
+import { BOARDS_DIR, PICTURE_FOLDERS, loadDesignMap, type DesignScreen } from '../design-map.js';
 import { chromiumLaunchOptions } from '../chromium.js';
 import { fromRoot, type ReviewConfig } from './config.js';
 import { docsPage, shotName, SHOT_EXT, type Theme } from './docs-page.js';
@@ -124,10 +125,41 @@ export function expectedDocsPage(config: ReviewConfig): string {
       picturesIn(BOARDS_DIR, 'png').map((path) => [posix.basename(path, '.png'), path]),
     ),
     shots: new Set(picturesIn(appDir, SHOT_EXT)),
+    scores: readScores(appDir),
+    accepted: loadDriftList().accepted,
     boardsPath: relative(pageDir, BOARDS_DIR),
     appPath: relative(pageDir, appDir),
     width: config.docs.width,
   });
+}
+
+const SCORES_FILE = 'scores.json';
+
+function readScores(appDir: string): Record<string, number> {
+  const raw = readIfThere(join(appDir, SCORES_FILE));
+  return raw === undefined ? {} : (JSON.parse(raw.toString('utf8')) as Record<string, number>);
+}
+
+/** A new score replaces the old one with its picture, so the page's number fits the picture. */
+function takeScore(
+  scores: Record<string, number>,
+  taken: Record<string, number>,
+  key: string,
+  newPicture: boolean,
+): void {
+  const score = taken[key];
+  if (score !== undefined && (newPicture || scores[key] === undefined)) scores[key] = score;
+}
+
+/** The scores of the screens still in the design map, sorted. */
+function writeScores(appDir: string, scores: Record<string, number>, screens: DesignScreen[]) {
+  const keys = new Set(screens.flatMap((s) => THEMES.map((t) => driftKey(s.id, t))));
+  const kept = Object.fromEntries(
+    Object.entries(scores)
+      .filter(([key]) => keys.has(key))
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+  writeFileSync(join(appDir, SCORES_FILE), `${JSON.stringify(kept, null, 2)}\n`);
 }
 
 /** Takes or reads the pictures, updates the app folder and writes the page; returns its path. */
@@ -145,6 +177,8 @@ export async function designDocs(options: DocsOptions, config: ReviewConfig): Pr
 
   for (const folder of PICTURE_FOLDERS) mkdirSync(join(appDir, folder), { recursive: true });
   const wanted = new Set(map.screens.flatMap((s) => THEMES.map((t) => shotName(s, t))));
+  const taken = readScores(shots);
+  const scores = readScores(appDir);
   const browser = await chromium.launch(chromiumLaunchOptions());
   let written = 0;
   let kept = 0;
@@ -158,6 +192,7 @@ export async function designDocs(options: DocsOptions, config: ReviewConfig): Pr
         if (png === undefined) continue;
         const out = join(appDir, shotName(screen, theme));
         const webp = await encode(page, png, readIfThere(out), config);
+        takeScore(scores, taken, driftKey(screen.id, theme), webp !== null);
         if (webp === null) kept++;
         else {
           writeFileSync(out, webp);
@@ -172,6 +207,7 @@ export async function designDocs(options: DocsOptions, config: ReviewConfig): Pr
   for (const file of picturesIn(appDir, SHOT_EXT)) {
     if (!wanted.has(file)) rmSync(join(appDir, file));
   }
+  writeScores(appDir, scores, map.screens);
 
   writeFileSync(pagePath, expectedDocsPage(config));
   const present = picturesIn(appDir, SHOT_EXT).length;

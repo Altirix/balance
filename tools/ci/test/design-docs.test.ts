@@ -43,6 +43,8 @@ describe('Board vs app page', () => {
       ],
       boards: new Map([['Pay', 'light/mobile/Pay.png']]),
       shots: new Set(['light/mobile/pay-now.webp']),
+      scores: { 'pay-now.light': 12.5 },
+      accepted: { 'pay-now.light': { max: 13, why: 'amount 8px lower' } },
       boardsPath: '../b',
       appPath: 'app',
       width: 100,
@@ -54,5 +56,7 @@ describe('Board vs app page', () => {
     );
     expect(page).toContain('<em>No picture of PayDark</em>');
     expect(page).toContain('<em>Not captured by spec 49</em>');
+    expect(page).toContain('<td>12.5%<br>accepted 13%:<br><em>amount 8px lower</em></td>');
+    expect(page).toContain('| [pay-now](#pay-now) | light | 12.5% |');
   });
 });

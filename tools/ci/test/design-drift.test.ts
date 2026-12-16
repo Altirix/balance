@@ -24,7 +24,9 @@ describe('drift allow-list', () => {
   });
 
   it('fails new drift, naming the accepted reason', () => {
-    expect(driftProblem('balances.light', 11.5, LIST)).toMatch(/more than the 10% .*hero 8px lower/);
+    expect(driftProblem('balances.light', 11.5, LIST)).toMatch(
+      /more than the 10% .*hero 8px lower/,
+    );
     expect(driftProblem('expenses.light', 4.1, LIST)).toMatch(/unlisted pairs may drift 3%/);
   });
 
