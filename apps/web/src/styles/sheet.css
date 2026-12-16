@@ -1,0 +1,111 @@
+/*
+ * The bottom sheet frame (components/BottomSheet): backdrop, handle, title and ×. The default look
+ * fits its content (filter and date sheets); `--tall` keeps a fixed height so a search does not
+ * make it jump (category, add-to-split, delete and versions sheets).
+ */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--color-sheet-scrim);
+}
+
+.sheet-backdrop--tall {
+  background: var(--color-picker-scrim);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--size-content-max);
+  max-height: 85dvh;
+  padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+  background: var(--color-bg);
+  box-shadow: var(--shadow-sheet);
+  color: var(--color-text);
+}
+
+.sheet--tall {
+  height: calc(100vh - 64px);
+  height: calc(100dvh - 64px);
+  max-height: none;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+  box-shadow: none;
+}
+
+.sheet__grab {
+  flex: none;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 2px;
+  background: var(--color-token-dashed);
+}
+
+.sheet--tall .sheet__grab {
+  margin: 10px auto 0;
+  background: var(--color-border-strong);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+}
+
+.sheet--tall .sheet__head {
+  gap: var(--space-2);
+  padding: 6px 12px 0 24px;
+}
+
+.sheet__title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.sheet--tall .sheet__title {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.sheet__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.sheet__close .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (min-width: 640px) {
+  .sheet-backdrop {
+    align-items: center;
+  }
+
+  .sheet {
+    border-radius: 28px;
+  }
+
+  .sheet--tall {
+    height: min(85vh, 44rem);
+    border: 1px solid var(--color-border);
+  }
+}

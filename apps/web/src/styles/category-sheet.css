@@ -1,56 +1,3 @@
-/*
- * The category sheet (board CategoryPicker): a title, a search pill, the Suggested chips, and one
- * list where each top-level category is a card with its sub-categories under it. The chips' look
- * is in category-picker.css.
- */
-.cat-sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: var(--color-picker-scrim);
-}
-
-.cat-sheet {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: var(--size-content-max);
-  /* A fixed height, so the sheet does not jump while a search shortens the list. */
-  height: calc(100vh - 64px);
-  height: calc(100dvh - 64px);
-  border-top: 1px solid var(--color-border);
-  border-radius: 28px 28px 0 0;
-  background: var(--color-bg);
-  color: var(--color-text);
-}
-
-.cat-sheet__grab {
-  flex: none;
-  width: 40px;
-  height: 4px;
-  margin: 10px auto 0;
-  border-radius: 2px;
-  background: var(--color-border-strong);
-}
-
-.cat-sheet__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 6px 12px 0 24px;
-}
-
-.cat-sheet__title {
-  flex: 1;
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 16px;
-  font-weight: 500;
-}
-
 /* The search: a 44px pill with the magnifier (board CategoryPicker). */
 .cat-search {
   display: flex;
@@ -225,16 +172,4 @@
   margin: 12px 4px 0;
   color: var(--color-text-muted);
   font-size: 12px;
-}
-
-@media (min-width: 640px) {
-  .cat-sheet-backdrop {
-    align-items: center;
-  }
-
-  .cat-sheet {
-    height: min(85vh, 44rem);
-    border: 1px solid var(--color-border);
-    border-radius: 28px;
-  }
 }

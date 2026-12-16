@@ -1,12 +1,12 @@
 /* Delete on Edit expense (board EditExpenseDelete): a short sheet, the expense as a card, the
    body, and one red button. */
-.cat-sheet.delete-sheet {
+.sheet--tall.delete-sheet {
   height: auto;
   gap: 14px;
   padding: 0 20px 20px;
 }
 
-.delete-sheet .cat-sheet__head {
+.delete-sheet .sheet__head {
   padding: 6px 0 0;
 }
 
@@ -62,7 +62,7 @@
   height: 16px;
 }
 
-.delete-sheet .cat-sheet__head .icon {
+.delete-sheet .sheet__head .icon {
   width: 16px;
   height: 16px;
 }

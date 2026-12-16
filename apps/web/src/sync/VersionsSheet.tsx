@@ -4,7 +4,7 @@ import { CloseIcon } from '../components/icons';
 import { useModal } from '../components/useModal';
 import { t } from '../i18n';
 import type { ConflictItem } from './notices';
-import '../styles/category-sheet.css';
+import '../styles/sheet.css';
 import '../styles/versions-sheet.css';
 
 const s = t.syncNotices;
@@ -27,7 +27,7 @@ export function VersionsSheet(props: {
   const shownBy = c.kind === 'won' ? t.common.you : (c.author ?? t.common.someone);
   return createPortal(
     <div
-      className="cat-sheet-backdrop"
+      className="sheet-backdrop sheet-backdrop--tall"
       onClick={(event) => {
         if (event.target === event.currentTarget) props.onClose();
       }}
@@ -38,12 +38,12 @@ export function VersionsSheet(props: {
         aria-modal="true"
         aria-labelledby={`${uid}-title`}
         aria-describedby={`${uid}-lead`}
-        className="cat-sheet versions-sheet"
+        className="sheet sheet--tall versions-sheet"
         onKeyDown={onKeyDown}
       >
-        <span className="cat-sheet__grab" aria-hidden="true" />
-        <div className="cat-sheet__head">
-          <h2 id={`${uid}-title`} className="cat-sheet__title">
+        <span className="sheet__grab" aria-hidden="true" />
+        <div className="sheet__head">
+          <h2 id={`${uid}-title`} className="sheet__title">
             {t.common.bothVersions}
           </h2>
           <button
