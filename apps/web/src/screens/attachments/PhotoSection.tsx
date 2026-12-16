@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { MAX_ATTACHMENTS_PER_OWNER, type AttachmentAddedPayload } from '@balance/schema';
 import { useLiveQuery } from '../../db/live';
@@ -21,8 +13,6 @@ import {
 } from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
-import { AddRow, Card } from '../../components/Card';
-import { CameraIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { Notice } from '../expenses/fields';
 import { PhotoViewer } from './PhotoViewer';
@@ -43,8 +33,6 @@ interface Props {
    * `releaseDrafts` after it saves. Drafts that are left unsaved are dropped when this unmounts.
    */
   draft?: boolean;
-  /** Inside another card's row (Settle up's "Add a photo"): no card frame or title of its own. */
-  embedded?: boolean;
 }
 
 /** Why a photo could not be added. */
@@ -54,12 +42,12 @@ function addFailureText(error: unknown): string {
 }
 
 /**
- * The Photos card of one expense or settlement: thumbnails with their upload state, view, remove
- * (x, "Remove photo N", then a confirm), and an "Add a photo" row.
+ * The photos of one expense or settlement: thumbnails with their upload state, view, remove
+ * (x, "Remove photo N", then a confirm), and a greyed "+" tile last in the row that adds one.
  * The public demo group takes no uploads (D36): its photos are shown only, with the reason.
  */
 export function PhotoSection(props: Props) {
-  const { groupId, memberId, state, ownerType, ownerId, draft = false, embedded = false } = props;
+  const { groupId, memberId, state, ownerType, ownerId, draft = false } = props;
   const readOnly = useIsDemoGroup();
   const db = getDb();
   const pick = useRef<HTMLInputElement>(null);
@@ -127,9 +115,10 @@ export function PhotoSection(props: Props) {
   const viewingIndex = items.findIndex((i) => i.photo.id === viewing);
   const removingItem = items.find((i) => i.photo.id === removing);
   return (
-    <Frame embedded={embedded}>
+    <section className="photos" aria-labelledby="photos-title">
+      <h2 id="photos-title">{a.section.title}</h2>
       {items.length === 0 && readOnly ? <p className="field__hint">{a.section.empty}</p> : null}
-      {items.length > 0 ? (
+      {items.length > 0 || !readOnly ? (
         <ul className="photos__list">
           {items.map((item, index) => (
             <PhotoCard
@@ -146,6 +135,20 @@ export function PhotoSection(props: Props) {
               }}
             />
           ))}
+          {readOnly ? null : (
+            <li className="photos__item">
+              <button
+                type="button"
+                className="photos__thumb photos__add"
+                aria-label={a.section.add}
+                aria-describedby={full ? 'photos-limit' : undefined}
+                disabled={full || busy}
+                onClick={() => pick.current?.click()}
+              >
+                <span aria-hidden="true">+</span>
+              </button>
+            </li>
+          )}
         </ul>
       ) : null}
       <Problems
@@ -197,27 +200,11 @@ export function PhotoSection(props: Props) {
           onClose={() => setViewing(null)}
         />
       ) : null}
-    </Frame>
-  );
-}
-
-/** The Photos card, or a plain labelled group where a card row already holds the photos. */
-function Frame({ embedded, children }: { embedded: boolean; children: ReactNode }) {
-  if (!embedded) {
-    return (
-      <Card id="photos-title" title={a.section.title} className="photos">
-        {children}
-      </Card>
-    );
-  }
-  return (
-    <section className="photos photos--embedded" aria-label={a.section.title}>
-      {children}
     </section>
   );
 }
 
-/** Add a photo, Take a photo on touch devices, the limit note, and the hidden file inputs. */
+/** "Take a photo" on touch devices, the limit note, and the hidden file inputs. */
 function AddControls(props: {
   off: boolean;
   full: boolean;
@@ -238,18 +225,17 @@ function AddControls(props: {
   );
   return (
     <>
-      <AddRow
-        label={a.section.add}
-        disabled={props.off}
-        onClick={() => props.pick.current?.click()}
-      />
       {window.matchMedia?.('(pointer: coarse)').matches ? (
-        <AddRow
-          label={a.section.take}
-          Icon={CameraIcon}
-          disabled={props.off}
-          onClick={() => props.camera.current?.click()}
-        />
+        <div className="button-row">
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={props.off}
+            onClick={() => props.camera.current?.click()}
+          >
+            {a.section.take}
+          </button>
+        </div>
       ) : null}
       {props.full ? (
         <p id="photos-limit" className="field__hint">

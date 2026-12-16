@@ -1,4 +1,4 @@
-/* The Photos card of an expense or payment. No inline styles: sizes come from these rules. */
+/* Photos of an expense. No inline styles: sizes come from these rules. */
 .photos {
   margin-block: var(--space-4);
 }
@@ -211,4 +211,22 @@
   width: auto;
   height: auto;
   object-fit: contain;
+}
+
+/* Add tile: thumbnail sized and greyed, last in the row. */
+.photos__add {
+  border-style: dashed;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.photos__add:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.photos__add:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
