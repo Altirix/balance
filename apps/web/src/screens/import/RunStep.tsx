@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import {
-  BATCH_SIZE_CODE,
   OPEN_LIMIT_CODE,
   SETTINGS_PATH,
   type ImportCapacity,
@@ -8,6 +7,9 @@ import {
 } from '../../features/import';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
+
+/** Push reason code when a batch has more events than `MAX_IMPORT_BATCH_EVENTS`. */
+const BATCH_SIZE_CODE = 'BATCH_SIZE_LIMIT';
 
 const s = t.splitwise.run;
 

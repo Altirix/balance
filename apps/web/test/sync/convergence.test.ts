@@ -5,7 +5,7 @@ import { BalanceDb } from '../../src/db/schema';
 import { loadState } from '../../src/group/local';
 import type { SyncEngine } from '../../src/sync/engine';
 import { loadSyncNotices } from '../../src/sync/notices';
-import { isWaiting } from '../../src/sync/outbox';
+import { isWaiting } from '../../src/group/local';
 import type { NetAction } from './fake-server';
 import {
   anyEvent,

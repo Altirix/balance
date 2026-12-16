@@ -1,14 +1,6 @@
 import { newId } from '@balance/schema';
 import type { BalanceDb } from '../db/schema';
-import { LOCK_LEASE_MS, LOCK_NAME_PREFIX } from './constants';
-
-/** Another tab took the lease while this one worked (it expired). Stop and try later. */
-export class LockLostError extends Error {
-  constructor() {
-    super('Sync lock lost');
-    this.name = 'LockLostError';
-  }
-}
+import { LOCK_LEASE_MS, LOCK_NAME_PREFIX, SyncStop } from './constants';
 
 /** Work done under the lock. Call `renew` before each slow step (network call). */
 type LockedWork<T> = (renew: () => Promise<void>) => Promise<T>;
@@ -25,22 +17,12 @@ export interface GroupLock {
 /** Which lock to use: Web Locks when the browser has them, else an IndexedDB lease. */
 export type LockMode = 'auto' | 'web' | 'lease';
 
-interface LeaseValue {
-  owner: string;
-  expires: number;
-}
-
-function isLease(value: unknown): value is LeaseValue {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as LeaseValue).owner === 'string' &&
-    typeof (value as LeaseValue).expires === 'number'
-  );
-}
-
-function webLocks(): LockManager | undefined {
-  return typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : undefined;
+/** The lease row of a `meta` value, or undefined. */
+function leaseOf(value: unknown): { owner: string; expires: number } | undefined {
+  const lease = value as { owner?: unknown; expires?: unknown } | null | undefined;
+  return typeof lease?.owner === 'string' && typeof lease.expires === 'number'
+    ? { owner: lease.owner, expires: lease.expires }
+    : undefined;
 }
 
 /**
@@ -57,7 +39,7 @@ export function createGroupLock(
   const name = `${LOCK_NAME_PREFIX}${groupId}`;
   const now = options.now ?? (() => Date.now());
   const mode = options.mode ?? 'auto';
-  const locks = mode === 'lease' ? undefined : webLocks();
+  const locks = mode === 'lease' ? undefined : globalThis.navigator?.locks;
 
   if (locks !== undefined) {
     return {
@@ -74,8 +56,7 @@ export function createGroupLock(
   // `renew`: keep a lease this owner holds; fails if another owner took it meanwhile.
   const take = (renew: boolean): Promise<boolean> =>
     db.transaction('rw', db.meta, async () => {
-      const row = await db.meta.get(name);
-      const held = isLease(row?.value) ? row.value : undefined;
+      const held = leaseOf((await db.meta.get(name))?.value);
       if (held !== undefined && held.owner !== owner && (renew || held.expires > now())) {
         return false;
       }
@@ -84,8 +65,7 @@ export function createGroupLock(
     });
   const release = () =>
     db.transaction('rw', db.meta, async () => {
-      const row = await db.meta.get(name);
-      if (isLease(row?.value) && row.value.owner === owner) await db.meta.delete(name);
+      if (leaseOf((await db.meta.get(name))?.value)?.owner === owner) await db.meta.delete(name);
     });
 
   return {
@@ -93,7 +73,7 @@ export function createGroupLock(
       if (!(await take(false))) return { acquired: false };
       try {
         const value = await work(async () => {
-          if (!(await take(true))) throw new LockLostError();
+          if (!(await take(true))) throw new SyncStop('lock_lost');
         });
         return { acquired: true, value };
       } finally {

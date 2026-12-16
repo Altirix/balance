@@ -1345,7 +1345,7 @@ The models come from the npm package `paddle-ocr-onnx-models` 0.2.0 (`ch_PP-OCRv
 
 #### The prepared picture
 
-A viewer can show the picture a reader read. `readPhoto`, `runStitch` and `runOnDevice` take an optional `onPrepared` callback. It gets the PNG the engine read, its size, the steps (`preparationSteps`) and the engine. It also gets the paper outline on the photo (`paperOutline`). Nothing is made when no callback is given. The picture stays in memory unless the member keeps it with the expense (13.5). `prepareReceiptView` in core makes the same picture without reading it. It suits a photo before a scan. The server reader gets the upright, downscaled photo from `prepareImage`, not the prepared picture.
+A viewer can show the picture a reader read. `readPhoto`, `runStitch` and `runOnePhoto` take an optional `onPrepared` callback. It gets the PNG the engine read, its size, the steps (`preparationSteps`) and the engine. It also gets the paper outline on the photo (`paperOutline`). Nothing is made when no callback is given. The picture stays in memory unless the member keeps it with the expense (13.5). `prepareReceiptView` in core makes the same picture without reading it. It suits a photo before a scan. The server reader gets the upright, downscaled photo from `prepareImage`, not the prepared picture.
 
 #### Several photos of one receipt
 
@@ -1565,7 +1565,7 @@ flowchart TD
 | Checks | `checkScanDraft` uses `receiptDraftFromScan`, `checkReceiptTotal`, and `scanTaxWarnings`: the lines against the printed total, each code against its tax group, and the item and coupon counts. The result says which draft balances (`a`, `b`, `both`, `neither`). |
 | Merge | `mergeScanDrafts(a, b, choices)` builds one draft from a choice for each row (a side, or `drop`) and one choice for the totals block and the tax table. It is checked with the `ScanDraft` schema and `receiptDraftFromScan` again. `takeAll('a' or 'b')` and `defaultChoices` make the usual choices. |
 | App state | `features/scan/compare.ts`. The two readings and the choices live in memory in the scan screen, next to the review draft. They hold drafts, never photos, and they are not stored with the expense. A reload loses them with the photos. A reading is kept only for the photos it was made from (`filesKey`). |
-| Second reading | `features/scan/compare-run.ts` calls the normal readers: `runScan` (limits, stages, cancel, failures, the photo cap of the server) and `runOnDevice` or `runStitch`. A failure or cancel goes back to the review as it was. |
+| Second reading | The scan screen calls the normal readers: `runScan` (limits, stages, cancel, failures, the photo cap of the server) and `runOnePhoto` or `runStitch`. A failure or cancel goes back to the review as it was. |
 | Consent | `CompareConsent.tsx` shows `PrivacyHint`, the same component and strings as the capture view, for the provider of the server. The photos are sent only after the tap. |
 | Views | `CompareView.tsx`: a header for each reading, one row for each line that differs (a radio group), runs of equal lines folded behind "n lines agree", a choice for the totals, "Use all from ...", and a footer that runs the core merge and checks on every choice. |
 | Marks | When the second reading arrives, each review line gets its row id. So the marks show after "Use this result" and after "Back" too. `CompareMarks.tsx` shows "Readers differ" (icon and words) under a line, with both readings side by side and one tap to take either. A line only one reader found has "Keep" and "Remove". A line that is not in the review shows as its own mark. The totals and tax table have a mark too. The top of the review counts the open marks and jumps to the next. A choice, a hand edit, or "Looks right" settles a mark. Taking a reader's side on a line edited by hand asks first. Saving with open marks asks once. |
@@ -1599,7 +1599,7 @@ flowchart LR
 | Limit | Kept strips and originals together must fit `MAX_ATTACHMENTS_PER_OWNER` (5). Past it the screen says so, and the expense is saved without pictures. A group quota the server refuses later shows as the usual upload state of the photo. |
 | Stored | `receipt_pictures` on the item split: the attachment of each kept strip, in receipt order, with its top in the joined view. `position` on each item line: the picture index and the box, rebased to the crop, as whole ten-thousandths (`RECEIPT_BOX_SCALE`). Optional fields, checked by I24 ([03 Data model](03-data-model.md)). They never change money. |
 | After save | The peek and the joined viewer read the stored strips: from the device file store, or fetched once from the server. They work after sync and offline once fetched. Editing the expense keeps the positions of the lines that stay. A removed or missing strip shows no peek; the positions stay in the event. |
-| Code | `features/scan/places.ts`, `features/scan/keep-pictures.ts`, `features/scan/keep-pictures-canvas.ts`, `features/scan/save.ts`, `features/receipt-pictures/`, `screens/receipt-pictures/`. |
+| Code | `features/scan/stitch/draft.ts` (places), `features/scan/keep-pictures.ts`, `features/scan/keep-pictures-canvas.ts`, `features/scan/save.ts`, `features/receipt-pictures/`, `screens/receipt-pictures/`. |
 
 ### 13.6 PDF receipts and screenshots
 
@@ -1632,11 +1632,11 @@ flowchart LR
 | Scanned pages | A page with little text and a large picture is rendered and read by the device reader (13.1), with no search for paper edges: a scan is flat. The review says "This page was a picture, so it was read like a photo". |
 | Slid picture | Some apps slide one tall receipt picture across the pages. The app takes that picture once from the PDF library and reads it as a long screenshot. |
 | Screenshots | One picked PNG that looks digital and is more than 2.2 widths tall is cut into strips at blank rows. Each strip is read without the paper preparation, made 1480 pixels wide. A photo, a JPEG, or a dark screen keeps the photo path. |
-| Join | The parts follow one another, so there is no overlap search. Their lines are joined into one page and read once (`stitch/pieces.ts`). Two equal lines stay two lines. The places are given back to the parts for the viewer and the peek. |
+| Join | The parts follow one another, so there is no overlap search. Their lines are joined into one page and read once (`joinPieces` in `stitch/draft.ts`). Two equal lines stay two lines. The places are given back to the parts for the viewer and the peek. |
 | Review | The summary reads "PDF, 2 pages, 14 items" and "Read from the PDF's own text". No second reading is offered. The totals check and all edits stay. The photos panel is hidden: the parts of one file are not edited one by one. |
 | Pictures | The rendered pages are the processed pictures: the viewer, the peek, the compare view and the kept pictures use them, with the default crop of 13.5. |
 | Privacy | The PDF never leaves the device. Only when the member compares with the server reader (13.4) are the rendered page pictures sent, through the image path of 13.2 that strips all metadata. The PDF file and its metadata are never sent. |
-| Code | `features/scan/pdf/` (`run.ts`, `read.ts`, `adapter.ts`, `lib.ts`, `tall.ts`, `constants.ts`), `features/scan/stitch/pieces.ts`, `screens/scan/MergeSummary.tsx`. Eval: `pnpm --filter @balance/eval pdf-receipt <file>`. |
+| Code | `features/scan/pdf/` (`run.ts`, `read.ts`, `adapter.ts`, `lib.ts`, `tall.ts`, `constants.ts`), `features/scan/stitch/draft.ts`, `screens/scan/MergeSummary.tsx`. Eval: `pnpm --filter @balance/eval pdf-receipt <file>`. |
 
 ## 14. Tests
 

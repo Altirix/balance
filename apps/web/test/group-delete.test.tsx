@@ -12,7 +12,7 @@ import { formatPlannedDate } from '../src/features/retention/planned-date';
 import { DELETED_NOTICE_KEY, deleteGroup, forgetDeletedGroup } from '../src/group/deleted';
 import { en } from '../src/i18n/en';
 import { LOCK_NAME_PREFIX } from '../src/sync/constants';
-import { activeEngine, startSync } from '../src/sync';
+import { activeEngine, startSync } from '../src/sync/runtime';
 import { resetAll } from './helpers';
 import { FakeStream, until } from './sync/fake-stream';
 import {

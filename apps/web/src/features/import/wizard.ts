@@ -1,17 +1,17 @@
-import type { ExistingMember, MemberMapping } from '@balance/core';
-import { usableRates } from './rates';
-import { sourceFor, type ImportFile, type SourceId } from './source';
+import type { ExistingMember, MemberMapping, ProjectionState } from '@balance/core';
+import { rateTextForCore } from '../currency/rate-text';
+import { chooseDraftRate } from '../expenses/rate-draft';
+import { sourceFor, type ImportFile, type PlanInput, type SourceId } from './source';
 
 /** Steps of the wizard before the import starts. Import and done are phases of the screen. */
-export type WizardStep = 'file' | 'members' | 'rates' | 'preview';
+type WizardStep = 'file' | 'members' | 'rates' | 'preview';
 
-/** A file that was read. */
+/** A file that was read, with the source it was detected or chosen as. */
 export interface LoadedFile {
   readonly name: string;
   readonly size: number;
   readonly sha256: string;
   readonly file: ImportFile;
-  /** Source of the file, as detected or chosen. */
   readonly source: SourceId;
 }
 
@@ -25,13 +25,13 @@ export interface WizardState {
   readonly needed: readonly string[];
   /** Currencies of the file other than the group currency, in code order. */
   readonly foreign: readonly string[];
-  /** Settle Up: use the rates in the file where they are valid. Default true. */
+  /** Settle Up: use the rates in the file where they are valid. */
   readonly useFileRates: boolean;
   /** Rate text of each needed currency, as typed. */
   readonly rates: Readonly<Record<string, string>>;
 }
 
-export type WizardAction =
+type WizardAction =
   | {
       readonly type: 'loaded';
       readonly loaded: LoadedFile;
@@ -57,20 +57,11 @@ export const START: WizardState = {
   rates: {},
 };
 
-/** Steps in order for a file: the rate step only when a foreign currency is in it. */
+/** Steps in order for a file: the rate step only when a currency needs a rate or `optional`. */
 export function stepsFor(needed: readonly string[], optional = false): readonly WizardStep[] {
   return needed.length > 0 || optional
     ? ['file', 'members', 'rates', 'preview']
     : ['file', 'members', 'preview'];
-}
-
-/** 1-based number of the step, and how many steps there are. */
-export function stepNumber(state: Pick<WizardState, 'step' | 'needed'> & Partial<WizardState>): {
-  n: number;
-  total: number;
-} {
-  const steps = stepsFor(state.needed, ratesAreOptional(state));
-  return { n: steps.indexOf(state.step) + 1, total: steps.length };
 }
 
 /**
@@ -81,18 +72,33 @@ export function ratesAreOptional(state: Partial<Pick<WizardState, 'loaded' | 'fo
   return state.loaded?.source === 'settleup' && (state.foreign?.length ?? 0) > 0;
 }
 
-/** Moves to the next or the previous step. A step that does not apply is skipped. */
+type StepFacts = Pick<WizardState, 'step' | 'needed'> & Partial<WizardState>;
+
+const stepsOf = (state: StepFacts) => stepsFor(state.needed, ratesAreOptional(state));
+
+/** 1-based number of the step, and how many steps there are. */
+export function stepNumber(state: StepFacts): { n: number; total: number } {
+  const steps = stepsOf(state);
+  return { n: steps.indexOf(state.step) + 1, total: steps.length };
+}
+
+/** The step `offset` away from this one, or this one at either end. */
+function moveStep(state: WizardState, offset: 1 | -1): WizardState {
+  const steps = stepsOf(state);
+  const step = steps[steps.indexOf(state.step) + offset];
+  return step === undefined ? state : { ...state, step };
+}
+
 export function reducer(state: WizardState, action: WizardAction): WizardState {
   switch (action.type) {
     case 'loaded':
       return {
+        ...START,
         step: 'members',
         loaded: action.loaded,
         mapping: action.mapping,
         needed: action.needed,
         foreign: action.foreign ?? action.needed,
-        useFileRates: true,
-        rates: {},
       };
     case 'fileRates':
       return { ...state, useFileRates: action.use, needed: action.needed };
@@ -103,16 +109,10 @@ export function reducer(state: WizardState, action: WizardAction): WizardState {
       };
     case 'rate':
       return { ...state, rates: { ...state.rates, [action.code]: action.text } };
-    case 'next': {
-      const steps = stepsFor(state.needed, ratesAreOptional(state));
-      const next = steps[steps.indexOf(state.step) + 1];
-      return next === undefined || state.loaded === null ? state : { ...state, step: next };
-    }
-    case 'back': {
-      const steps = stepsFor(state.needed, ratesAreOptional(state));
-      const previous = steps[steps.indexOf(state.step) - 1];
-      return previous === undefined ? state : { ...state, step: previous };
-    }
+    case 'next':
+      return state.loaded === null ? state : moveStep(state, 1);
+    case 'back':
+      return moveStep(state, -1);
     case 'reset':
       return START;
   }
@@ -128,18 +128,11 @@ export function columnIsEmpty(file: ImportFile, index: number, source?: SourceId
 
 /** Indexes of the columns that use an existing member that another column also uses. */
 export function duplicateColumns(mapping: readonly MemberMapping[]): ReadonlySet<number> {
-  const first = new Map<string, number>();
-  const bad = new Set<number>();
+  const columns = new Map<string, number[]>();
   mapping.forEach((m, index) => {
-    if (m.kind !== 'existing') return;
-    const seen = first.get(m.memberId);
-    if (seen === undefined) first.set(m.memberId, index);
-    else {
-      bad.add(seen);
-      bad.add(index);
-    }
+    if (m.kind === 'existing') columns.set(m.memberId, [...(columns.get(m.memberId) ?? []), index]);
   });
-  return bad;
+  return new Set([...columns.values()].filter((list) => list.length > 1).flat());
 }
 
 /** Why the member step cannot go on, or null. */
@@ -157,21 +150,80 @@ export function membersProblem(
   return null;
 }
 
-/** True when the member step can go on. */
 export function canLeaveMembers(state: WizardState, existing: readonly ExistingMember[]): boolean {
   return (
     state.loaded !== null && membersProblem(state.loaded.file, state.mapping, existing) === null
   );
 }
 
-/** True when every needed currency has a usable rate. */
 export function canLeaveRates(state: WizardState, baseCurrency: string): boolean {
   return usableRates(state.needed, state.rates, baseCurrency) !== null;
 }
 
-/** Number of rows in each foreign currency, for the rate step. */
+/** Number of rows in each currency, for the rate step. */
 export function rowsByCurrency(file: ImportFile): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const row of file.rows) counts.set(row.currency, (counts.get(row.currency) ?? 0) + 1);
   return counts;
+}
+
+/** What the rate step knows about the text of one currency. */
+type RateCheck =
+  | { readonly status: 'empty' }
+  | { readonly status: 'ok'; readonly rate: string }
+  | { readonly status: 'invalid'; readonly code: string };
+
+/**
+ * Checks the typed rate of one currency like the own-rate field of an expense: the text is cleaned
+ * like that field does, and core `parseRate` judges it. The rate cache is not read, because an
+ * import has no provider rate for past dates (04 Algorithms section 10.5), so the date and the
+ * table only fill the call.
+ */
+export function checkRate(text: string, currency: string, baseCurrency: string): RateCheck {
+  const manual = rateTextForCore(text);
+  if (manual === '') return { status: 'empty' };
+  const choice = chooseDraftRate({
+    table: { pivot: 'EUR', days: {} },
+    date: '2000-01-01',
+    currency,
+    baseCurrency,
+    manual,
+  });
+  if (choice.status === 'ready') return { status: 'ok', rate: choice.rate };
+  if (choice.status === 'manual-invalid') return { status: 'invalid', code: choice.code };
+  return { status: 'empty' };
+}
+
+/** Canonical rate text for each needed currency, or null while one is not usable. */
+export function usableRates(
+  needed: readonly string[],
+  typed: Readonly<Record<string, string>>,
+  baseCurrency: string,
+): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  for (const code of needed) {
+    const check = checkRate(typed[code] ?? '', code, baseCurrency);
+    if (check.status !== 'ok') return null;
+    out[code] = check.rate;
+  }
+  return out;
+}
+
+/** Members of the group for the mapping step, by name. */
+export function existingMembersOf(state: ProjectionState): ExistingMember[] {
+  return Object.values(state.members)
+    .map((record) => ({ id: record.id, name: record.data.name, archived: record.archived }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Inputs of the plan from the group, the device, and the choices of the wizard. */
+export function planInputFor({
+  state,
+  now = new Date(),
+  ...input
+}: Omit<PlanInput, 'clientTs' | 'existingMembers'> & {
+  readonly state: ProjectionState;
+  readonly now?: Date;
+}): PlanInput {
+  return { ...input, clientTs: now.toISOString(), existingMembers: existingMembersOf(state) };
 }

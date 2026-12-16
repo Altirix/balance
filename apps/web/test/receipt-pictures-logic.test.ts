@@ -9,7 +9,7 @@ import {
   positionBoxes,
   storedPosition,
 } from '../src/features/scan/keep-pictures';
-import { joinedPlaces } from '../src/features/scan/places';
+import { joinedPlaces } from '../src/features/scan/stitch/draft';
 import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
 import {
   keepSummary,

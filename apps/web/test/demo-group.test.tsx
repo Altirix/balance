@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGroup } from '../src/api/client';
-import { getDemo } from '../src/api/instance';
+import { getDemo } from '../src/api/client';
 import { App } from '../src/app/App';
 import { peekPendingLink } from '../src/app/link-token';
 import { routes } from '../src/app/routes';

@@ -7,46 +7,31 @@ const DB_NAME = 'balance';
 /** Current schema version. Bump and add an upgrade step for every store change. */
 export const DB_VERSION = 5;
 
-/** `groups`: one row per group on this device. The token lives here and nowhere else. */
+/**
+ * `groups`: one row per group on this device. Secrets (never logged, never in a URL but the
+ * fragment of a share link): `token`, the PIN `grant` sent as `X-Pin-Grant` (D03), and the
+ * `next_token` / `next_grant` of a link rotation or PIN change this device started, saved before
+ * the call so a lost response cannot lose the key. While the call may still reach the server
+ * (`next_call_until`, epoch ms), a refusal of that pair proves nothing (PIN review, R8).
+ * `deleted_held`: the server deleted the group while this device had unsent changes; the data
+ * stays until the member removes it (T7). `demo`: the reset facts of the public demo group
+ * (D36). Fields after `cursor_seq` are optional, so older rows stay valid; none is indexed.
+ */
 export interface GroupRow {
   group_id: string;
-  /** Group token (secret). Never log it, never put it in a URL except the fragment of a share link. */
   token: string;
   name: string;
   base_currency: string;
   selected_member_id: string | null;
   /** Highest server seq pulled so far. */
   cursor_seq: number;
-  /**
-   * PIN grant of this device (secret, D03), or null when the group has no PIN or this device has
-   * not entered it. Sent as `X-Pin-Grant`. Optional, so rows from before PIN grants existed stay valid.
-   */
   grant?: string | null;
   /** True when the group has a PIN, as last seen from the server. */
   pin_set?: boolean;
-  /**
-   * New token of a link rotation that this device started (secret). Saved before the call, so a
-   * lost response cannot lose the key. Cleared once the outcome is known.
-   */
   next_token?: string | null;
-  /** New grant of a rotation or PIN change that this device started (secret). Same rule. */
   next_grant?: string | null;
-  /**
-   * Epoch milliseconds until which the call that sends `next_token` / `next_grant` may still
-   * reach the server, or null once it has finished. While it may, a refusal of the new pair does
-   * not prove the server never took it, so the pair is kept (PIN review, R8).
-   */
   next_call_until?: number | null;
-  /**
-   * True when the server said the group was deleted while this device still had unsent changes.
-   * The data stays until the member removes it; sync is stopped (security review T7).
-   */
   deleted_held?: boolean;
-  /**
-   * Reset facts of the public demo group (D36), as the server sent them when this device opened
-   * it; null or missing for any other group. Each reset makes a new group, so they never change.
-   * Not indexed: no new database version.
-   */
   demo?: DemoInfo | null;
 }
 
@@ -60,33 +45,28 @@ export interface MetaRow {
 export type EventRow = StoredEvent;
 
 /**
- * `outbox`: local events with their push state (02 Architecture 8.3). Writers add rows with
- * `state: 'pending'`; only the sync engine (src/sync) moves them on. `pending` and `sending` wait
- * for the server; `confirmed` is stored on the server and leaves the outbox when the pull brings
- * it into `events`; `rejected` is refused by the server and stays for the member to see.
- * `error` is a legacy value from version 1 and means `pending`.
+ * `outbox`: local events with their push state (02 Architecture 8.3, see sync/outbox.ts).
+ * `error` is a version 1 value that means `pending`.
  */
 export type OutboxState = 'pending' | 'sending' | 'error' | 'confirmed' | 'rejected';
-/** One outbox row. Fields after `event` are optional, so rows from version 1 stay valid. */
+/**
+ * One outbox row. `error` is the server reason of a rejected event (display only), `error_code`
+ * its machine-readable code. `seq`, `conflict` (D07), `entity_version` and `server_ts` are the
+ * server facts of a confirmed event. Fields after `event` are optional (version 1 rows).
+ */
 export type OutboxRow = {
   id: string;
   group_id: string;
   local_order: number;
   state: OutboxState;
-  /** Server reason of a rejected event (display only), else null. */
   error: string | null;
   event: ClientEvent;
   /** Push attempts so far. */
   attempts?: number;
-  /** Machine-readable reject code, for example `invalid` push code `INVARIANT_VIOLATION`. */
   error_code?: string | null;
-  /** Server seq of a confirmed event. */
   seq?: number | null;
-  /** Server conflict flag of a confirmed event (D07). */
   conflict?: boolean;
-  /** Entity version after a confirmed event, as the server counted it. */
   entity_version?: number | null;
-  /** Server time of storage of a confirmed event. */
   server_ts?: string | null;
 };
 

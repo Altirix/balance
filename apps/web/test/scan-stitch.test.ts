@@ -11,7 +11,8 @@ import {
   type PhotoList,
   type ScanPhoto,
 } from '../src/features/scan/stitch/photos';
-import { assembleStitch, runStitch, type StitchOutcome } from '../src/features/scan/stitch/run';
+import { assembleStitch } from '../src/features/scan/stitch/draft';
+import { runStitch, type StitchOutcome } from '../src/features/scan/stitch/run';
 import { fakePhoto, fakeReader, WAREHOUSE_PAGES, WAREHOUSE_TRUTH } from './stitch-support';
 
 const GBP = 'GBP';
@@ -71,8 +72,8 @@ describe('stitching photos of one receipt', () => {
     if (out.kind !== 'done') return;
     expect(out.draft.items).toHaveLength(PRINTED_ITEMS);
     expect(out.draft.total_minor).toBe(PRINTED_TOTAL);
-    expect(out.merge.photos).toBe(7);
-    expect(out.merge.unreadable).toEqual([]);
+    expect(out.merge?.photos).toBe(7);
+    expect(out.merge?.unreadable).toEqual([]);
     expect(out.info.suggestServer).toBe(false);
     // One photo at a time, in the order of the list, each read once.
     expect(reader.recognized).toEqual([0, 1, 2, 3, 4, 5, 6]);
@@ -91,7 +92,7 @@ describe('stitching photos of one receipt', () => {
     const { out } = await stitch(listOf([0, 1, 4, 5, 6]));
     expect(out.kind).toBe('done');
     if (out.kind !== 'done') return;
-    expect(out.merge.messages.some((m) => /may not overlap/.test(m))).toBe(true);
+    expect(out.merge?.messages.some((m) => /may not overlap/.test(m))).toBe(true);
     expect(out.draft.items.length).toBeLessThan(PRINTED_ITEMS);
   });
 
@@ -101,9 +102,9 @@ describe('stitching photos of one receipt', () => {
     expect(reader.recognized).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(out.kind).toBe('done');
     if (out.kind !== 'done') return;
-    expect(out.merge.unreadable).toEqual([{ photo: 4, reason: 'reader_timeout' }]);
+    expect(out.merge?.unreadable).toEqual([{ photo: 4, reason: 'reader_timeout' }]);
     // Photo 4 is reported by its own line, not twice.
-    expect(out.merge.messages.some((m) => /No line was read on photo 4/.test(m))).toBe(false);
+    expect(out.merge?.messages.some((m) => /No line was read on photo 4/.test(m))).toBe(false);
     expect(out.draft.items.length).toBeGreaterThan(30);
   });
 
@@ -207,6 +208,56 @@ describe('stitching photos of one receipt', () => {
     expect(download).not.toHaveBeenCalled();
   });
 
+  it('says why when the reader module does not load, online or offline', async () => {
+    for (const [online, kind] of [
+      [true, 'reader_download'],
+      [false, 'reader_offline'],
+    ] as const) {
+      const reader = fakeReader(WAREHOUSE_PAGES);
+      const failing = { engine: () => Promise.reject(new Error('chunk')) };
+      const { engine: _engine, ...rest } = reader.deps;
+      void _engine;
+      const deps = { ...rest, online: () => online, reader: failing as never };
+      const out = await runStitch(
+        {
+          photos: listOf([0]).photos,
+          currency: GBP,
+          signal: new AbortController().signal,
+          onStage: () => undefined,
+        },
+        deps,
+      );
+      expect(out).toEqual({ kind: 'failed', failure: { kind } });
+    }
+  });
+
+  it('asks for no reader when every photo was read before', async () => {
+    let list = listOf([0, 1]);
+    const first = fakeReader(WAREHOUSE_PAGES);
+    await runStitch(
+      {
+        photos: list.photos,
+        currency: GBP,
+        signal: new AbortController().signal,
+        onStage: () => undefined,
+        onRead: (id, read) => (list = withRead(list, id, read)),
+      },
+      first.deps,
+    );
+    const engine = vi.fn();
+    const out = await runStitch(
+      {
+        photos: list.photos,
+        currency: GBP,
+        signal: new AbortController().signal,
+        onStage: () => undefined,
+      },
+      { reader: { engine } as never },
+    );
+    expect(out.kind).toBe('done');
+    expect(engine).not.toHaveBeenCalled();
+  });
+
   it('puts the engine error codes into failures', async () => {
     for (const [code, kind] of [
       ['timeout', 'reader_timeout'],
@@ -267,7 +318,7 @@ describe('photos of a receipt with no item codes', () => {
     expect(out.kind).toBe('done');
     if (out.kind !== 'done') return;
     expect(out.draft.items).toHaveLength(3);
-    expect(out.merge.photos).toBe(2);
-    expect(out.merge.messages).toHaveLength(1);
+    expect(out.merge?.photos).toBe(2);
+    expect(out.merge?.messages).toHaveLength(1);
   });
 });

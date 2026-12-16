@@ -13,8 +13,7 @@ import {
   type RowChoice,
 } from '@balance/core';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
-import type { DeviceReviewInfo } from './ocr/run';
-import type { ScanPlaces } from './places';
+import type { DeviceReviewInfo, ScanPlaces } from './stitch/draft';
 import {
   reviewFromScan,
   scanLineFields,
@@ -182,21 +181,23 @@ function differsFromRow(session: CompareSession, line: ReviewLine, currency: str
   return (Object.keys(fields) as (keyof typeof fields)[]).some((k) => fields[k] !== line[k]);
 }
 
+/** The fields of the totals block and the tax table: what a side of the totals replaces. */
+const TOTALS_FIELDS = [
+  'currency',
+  'tax',
+  'taxIncluded',
+  'taxGroups',
+  'nextGroupKey',
+  'printedItemCount',
+  'printedSavings',
+  'service',
+  'tip',
+  'total',
+] as const satisfies readonly (keyof ReviewState)[];
+
 /** The totals block and the tax table of `fresh` (a review of one draft) put into `state`. */
 function withTotalsOf(state: ReviewState, fresh: ReviewState): ReviewState {
-  return {
-    ...state,
-    currency: fresh.currency,
-    tax: fresh.tax,
-    taxIncluded: fresh.taxIncluded,
-    taxGroups: fresh.taxGroups,
-    nextGroupKey: fresh.nextGroupKey,
-    printedItemCount: fresh.printedItemCount,
-    printedSavings: fresh.printedSavings,
-    service: fresh.service,
-    tip: fresh.tip,
-    total: fresh.total,
-  };
+  return { ...state, ...Object.fromEntries(TOTALS_FIELDS.map((k) => [k, fresh[k]])) };
 }
 
 const sideReading = (session: CompareSession, side: CompareSide): Reading =>
@@ -337,6 +338,7 @@ export function chooseTotals(session: CompareSession, side: CompareSide): Compar
   return settle({ ...session, choices: { ...session.choices, totals: side } }, TOTALS_ID);
 }
 
+/** The totals as typed, to tell whether the member edited them. */
 function totalsPrint(state: ReviewState): string {
   const { tax, taxIncluded, service, tip, total, taxGroups } = state;
   const groups = taxGroups.map((g) => [g.code, g.rate, g.tax]);

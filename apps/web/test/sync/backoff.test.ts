@@ -1,6 +1,6 @@
 import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backoffDelay } from '../../src/sync/backoff';
+import { backoffDelay } from '../../src/sync/engine';
 import { BACKOFF_MAX_MS, FAILURES_BEFORE_ERROR, MAX_AUTO_RETRIES } from '../../src/sync/constants';
 import {
   engineFor,

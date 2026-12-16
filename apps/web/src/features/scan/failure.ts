@@ -8,7 +8,7 @@ import {
 import { ApiError } from '../../api/client';
 import { ImageError } from '../attachments/image';
 
-/** A device reading that stopped. Here, not in ocr/device.ts, so the lazy reader module can throw it without a cycle. */
+/** A device reading that stopped. Here, so the lazy reader module can throw it without a cycle. */
 export class OcrError extends Error {
   constructor(
     /** Why a reading stopped. `load` and `memory` mean the reader cannot run on this device now. */
@@ -21,18 +21,14 @@ export class OcrError extends Error {
 }
 
 /**
- * Every kind of failure, in the order the tests and the strings use them. Each has its own message
- * in `en.scan.ts`, and each message ends with a way forward (usually "Enter the items by hand").
- *
- * - `photos_too_large`: several photos that do not fit the server limits together, even smaller.
- * - `reader_unavailable`: the reader cannot run on this device (no support, no load, no memory).
- * - `pdf_too_large`: over `PDF_MAX_BYTES`; `pdf_locked`: asks for a password or is encrypted.
- * - `pdf_empty`: no text and no picture to read; `pdf_mixed`: a PDF with photos, or two PDFs.
+ * Every kind of failure. Each has its own message in `en.scan.ts`, and each message ends with a
+ * way forward (usually "Enter the items by hand").
  */
 export const SCAN_FAILURE_KINDS = [
   'quota',
   'busy',
   'too_large',
+  /** Several photos that do not fit the server limits together, even smaller. */
   'photos_too_large',
   'too_many_photos',
   'not_image',
@@ -45,14 +41,19 @@ export const SCAN_FAILURE_KINDS = [
   'access',
   'reader_download',
   'reader_offline',
+  /** The reader cannot run on this device (no support, no load, no memory). */
   'reader_unavailable',
   'reader_no_text',
   'reader_timeout',
+  /** Over `PDF_MAX_BYTES`. */
   'pdf_too_large',
   'pdf_too_many_pages',
+  /** Asks for a password or is encrypted. */
   'pdf_locked',
   'pdf_damaged',
+  /** No text and no picture to read. */
   'pdf_empty',
+  /** A PDF with photos, or two PDFs. */
   'pdf_mixed',
   'unknown',
 ] as const;
@@ -65,36 +66,61 @@ export type ScanFailure =
   | { kind: 'busy'; retryAfterSeconds: number | null }
   | { kind: Exclude<ScanFailureKind, 'quota' | 'busy'> };
 
-/** The reason code of a failed job to the failure the member sees. */
+/** The reason code of a failed server job. */
+const REASON_FAILURES = {
+  timeout: 'timeout',
+  bad_output: 'bad_output',
+  response_too_large: 'bad_output',
+  runtime_unavailable: 'runtime_unavailable',
+  runtime_error: 'runtime_unavailable',
+  internal: 'runtime_unavailable',
+} as const satisfies Record<ScanFailureReason, ScanFailureKind>;
+
+/** The code of an image that the attachment pipeline refused. */
+const IMAGE_FAILURES = {
+  'too-large': 'too_large',
+  dimensions: 'too_large',
+  'output-too-large': 'too_large',
+  'not-image': 'not_image',
+  'decode-failed': 'not_image',
+  'encode-failed': 'not_image',
+  'metadata-left': 'not_image',
+  unsupported: 'unknown',
+} as const satisfies Record<ImageError['code'], ScanFailureKind>;
+
+/** By the error code of a refused call (`other` for any other code). */
+type ByCode = { other: ScanFailureKind } & Partial<Record<string, ScanFailureKind>>;
+
+/** The HTTP status of a refused call to the scan routes. Any other 5xx: the runtime is down. */
+const STATUS_FAILURES: Partial<Record<number, ScanFailureKind | ByCode>> = {
+  401: 'access',
+  403: 'access',
+  404: 'unavailable',
+  408: 'timeout',
+  413: 'too_large',
+  415: 'not_image',
+  422: {
+    [SCAN_TOO_MANY_PHOTOS_CODE]: 'too_many_photos',
+    [SCAN_IMAGE_DIMENSIONS_CODE]: 'too_large',
+    other: 'not_image',
+  },
+  429: { [SCAN_QUOTA_CODE]: 'quota', other: 'busy' },
+  503: { [SCAN_BUSY_CODE]: 'busy', other: 'runtime_unavailable' },
+};
+
 export function failureFromReason(reason: ScanFailureReason): ScanFailure {
-  switch (reason) {
-    case 'timeout':
-      return { kind: 'timeout' };
-    case 'bad_output':
-    case 'response_too_large':
-      return { kind: 'bad_output' };
-    case 'runtime_unavailable':
-    case 'runtime_error':
-    case 'internal':
-      return { kind: 'runtime_unavailable' };
-  }
+  return { kind: REASON_FAILURES[reason] };
 }
 
-/** The failure of an image that the pipeline refused. */
 export function failureFromImageError(error: ImageError): ScanFailure {
-  switch (error.code) {
-    case 'too-large':
-    case 'dimensions':
-    case 'output-too-large':
-      return { kind: 'too_large' };
-    case 'not-image':
-    case 'decode-failed':
-    case 'encode-failed':
-    case 'metadata-left':
-      return { kind: 'not_image' };
-    case 'unsupported':
-      return { kind: 'unknown' };
-  }
+  return { kind: IMAGE_FAILURES[error.code] };
+}
+
+function statusKind(error: ApiError): ScanFailureKind {
+  const entry = STATUS_FAILURES[error.status];
+  if (entry === undefined) return error.status >= 500 ? 'runtime_unavailable' : 'unknown';
+  if (typeof entry === 'string') return entry;
+  return entry[error.code] ?? entry.other;
 }
 
 /**
@@ -103,36 +129,12 @@ export function failureFromImageError(error: ImageError): ScanFailure {
  */
 export function failureFromApiError(error: unknown, limit: number | null = null): ScanFailure {
   if (error instanceof ImageError) return failureFromImageError(error);
-  if (!(error instanceof ApiError)) return { kind: 'unknown' };
+  if (!(error instanceof ApiError) || error.kind === 'response') return { kind: 'unknown' };
   if (error.kind === 'network') return { kind: 'offline' };
-  if (error.kind === 'response') return { kind: 'unknown' };
   if (error.isGroupDeleted || error.isPinRequired) return { kind: 'access' };
-  switch (error.status) {
-    case 429:
-      return error.code === SCAN_QUOTA_CODE
-        ? { kind: 'quota', retryAfterSeconds: error.retryAfterSeconds, limit }
-        : { kind: 'busy', retryAfterSeconds: error.retryAfterSeconds };
-    case 503:
-      return error.code === SCAN_BUSY_CODE
-        ? { kind: 'busy', retryAfterSeconds: error.retryAfterSeconds }
-        : { kind: 'runtime_unavailable' };
-    case 413:
-      return { kind: 'too_large' };
-    case 415:
-      return { kind: 'not_image' };
-    case 422:
-      if (error.code === SCAN_TOO_MANY_PHOTOS_CODE) return { kind: 'too_many_photos' };
-      return error.code === SCAN_IMAGE_DIMENSIONS_CODE
-        ? { kind: 'too_large' }
-        : { kind: 'not_image' };
-    case 408:
-      return { kind: 'timeout' };
-    case 404:
-      return { kind: 'unavailable' };
-    case 401:
-    case 403:
-      return { kind: 'access' };
-    default:
-      return error.status >= 500 ? { kind: 'runtime_unavailable' } : { kind: 'unknown' };
-  }
+  const kind = statusKind(error);
+  const retryAfterSeconds = error.retryAfterSeconds;
+  if (kind === 'quota') return { kind, retryAfterSeconds, limit };
+  if (kind === 'busy') return { kind, retryAfterSeconds };
+  return { kind };
 }

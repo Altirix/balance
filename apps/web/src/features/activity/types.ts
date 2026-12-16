@@ -5,7 +5,7 @@ export const FILTER_KEYS = ['all', 'expenses', 'settlements', 'edits', 'mine'] a
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 /** One version of an entity in a conflict, as plain lines. */
-export interface ConflictVersion {
+interface ConflictVersion {
   /** Which version: `kept` is the later change, `replaced` is the earlier one. */
   kind: 'kept' | 'replaced';
   lines: readonly string[];

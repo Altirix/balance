@@ -12,7 +12,7 @@ import { getDb } from '../src/db/schema';
 import { prepareImage } from '../src/features/attachments/image';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { SCAN_FAILURE_KINDS, type ScanFailure } from '../src/features/scan/failure';
-import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
+import { runOnePhoto, type StitchOutcome } from '../src/features/scan/stitch/run';
 import { runScan, type ScanOutcome } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { loadReviewDraft } from '../src/features/scan/draft-store';
@@ -36,9 +36,9 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
   prepareImage: vi.fn(),
 }));
-vi.mock('../src/features/scan/ocr/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/ocr/run')>()),
-  runOnDevice: vi.fn(),
+vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
+  runOnePhoto: vi.fn(),
 }));
 vi.mock('../src/features/scan/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/run')>()),
@@ -49,7 +49,7 @@ const s = en.scan;
 const r = s.review;
 const status = vi.mocked(getScanStatus);
 const scan = vi.mocked(runScan);
-const device = vi.mocked(runOnDevice);
+const device = vi.mocked(runOnePhoto);
 const prepare = vi.mocked(prepareImage);
 const upload = vi.mocked(uploadAttachment);
 
@@ -296,16 +296,18 @@ describe('capture and progress', () => {
 });
 
 describe('the reader on the device', () => {
-  const lines = (info: Partial<import('../src/features/scan/ocr/run').DeviceReviewInfo> = {}) =>
+  const lines = (
+    info: Partial<import('../src/features/scan/stitch/draft').DeviceReviewInfo> = {},
+  ) =>
     ({
       kind: 'done',
       draft: gbpDraft(),
       warnings: [],
       info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, ...info },
-    }) satisfies DeviceOutcome;
+    }) satisfies StitchOutcome;
 
   it('is the default: shows download progress, then the review with the path named', async () => {
-    let finish: (o: DeviceOutcome) => void = () => undefined;
+    let finish: (o: StitchOutcome) => void = () => undefined;
     device.mockImplementation(
       (input) =>
         new Promise((resolve) => {

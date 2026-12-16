@@ -21,7 +21,7 @@ import {
 } from '../src/features/scan/pdf/read';
 import { isPdfFile, planPicked } from '../src/features/scan/pdf/run';
 import { cropOnWhite, tallPictureStrips } from '../src/features/scan/pdf/tall';
-import { assembleStitch } from '../src/features/scan/stitch/run';
+import { assembleStitch } from '../src/features/scan/stitch/draft';
 import type { PhotoRead } from '../src/features/scan/stitch/photos';
 
 /*
@@ -181,7 +181,7 @@ describe('readPdf: a PDF to parts', () => {
       ['Apples 1kg', 230],
     ]);
     expect(done.draft.total_minor).toBe(585);
-    expect(done.merge.pieces).toEqual(out.review);
+    expect(done.merge?.pieces).toEqual(out.review);
     // The viewer places each item on the rendering.
     expect(done.places?.items.every((p) => p !== null)).toBe(true);
   });

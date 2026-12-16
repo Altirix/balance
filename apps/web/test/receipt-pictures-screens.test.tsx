@@ -13,8 +13,7 @@ import { prepareImage } from '../src/features/attachments/image';
 import { cutStrip } from '../src/features/scan/keep-pictures-canvas';
 import { reviewFromScan } from '../src/features/scan/review';
 import type { KeepSummary } from '../src/features/scan/save';
-import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
-import { runStitch, type StitchOutcome } from '../src/features/scan/stitch/run';
+import { runOnePhoto, type StitchOutcome, runStitch } from '../src/features/scan/stitch/run';
 import type { PreparedPhoto } from '../src/features/scan/stitch/read-page';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
@@ -46,18 +45,15 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   prepareImage: vi.fn(),
 }));
 vi.mock('../src/features/scan/keep-pictures-canvas', () => ({ cutStrip: vi.fn() }));
-vi.mock('../src/features/scan/ocr/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/ocr/run')>()),
-  runOnDevice: vi.fn(),
-}));
 vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
+  runOnePhoto: vi.fn(),
   runStitch: vi.fn(),
 }));
 
 const p = en.pictures;
 const r = en.scan.review;
-const device = vi.mocked(runOnDevice);
+const device = vi.mocked(runOnePhoto);
 const stitch = vi.mocked(runStitch);
 const cut = vi.mocked(cutStrip);
 const prepare = vi.mocked(prepareImage);
@@ -119,7 +115,7 @@ function placedRead(positions: (ItemPosition | null)[] = [TEA, null]) {
         placements: [{ page: 0, top: 0 }],
         totalsEnd: { page: 0, y: 0.6 },
       },
-    } satisfies DeviceOutcome);
+    } satisfies StitchOutcome);
   });
 }
 

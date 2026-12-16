@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { forgetLastCurrency } from '../../features/currency/last';
-import { countUnsynced, leaveGroupOnDevice } from '../../group/security';
+import { countWaiting } from '../../group/local';
+import { leaveGroupOnDevice } from '../../group/security';
 import { t } from '../../i18n';
 
 const s = t.security.leave;
@@ -18,7 +19,7 @@ export function LeaveGroupSection({ groupId }: { groupId: string }) {
 
   async function ask() {
     setError(null);
-    setUnsynced(await countUnsynced(groupId));
+    setUnsynced(await countWaiting(groupId));
   }
 
   async function leave() {

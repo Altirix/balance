@@ -214,7 +214,7 @@ flowchart LR
 | 8. Service worker | Add a `CacheFirst` route for the new folder in `apps/web/pwa.config.ts`, same origin and `pathname.startsWith`, as the PaddleOCR route. Keep `ocr/**` out of the precache. |
 | 9. Privacy guard | `pnpm --filter @balance/web build`, then the privacy guard in `tools/ci` reads `apps/web/dist`. A URL in the new files fails it. If the library holds a dead default (a CDN path it never uses), name that prefix by file in `builtOutputScan.allowedPrefixes` of `tools/ci/privacy-guards.config.json`, with the reason. Never allow a host for all files. The CSP stays as it is: `'wasm-unsafe-eval'` and `worker-src 'self'`. |
 | 10. Measure | Add the engine to `tests/eval/src/ocr-bakeoff.ts` and run `pnpm --filter @balance/eval ocr-bakeoff` on the local receipt photos. Compare lines found and money fixes with `v4-en:soft`. Add the result to `tests/eval/results/ocr-bakeoff.md`. |
-| 11. Tests | A unit test like `apps/web/test/ocr-device.test.ts` ("another reader module"): pass the module as `load` to `createDeviceReader`, scan through `runOnDevice`, and check the draft. Check that `createEngine` gives null where the reader cannot run. |
+| 11. Tests | A unit test like `apps/web/test/ocr-device.test.ts` ("another reader module"): pass the module as `load` to `createDeviceReader`, scan through `runOnePhoto`, and check the draft. Check that `createEngine` gives null where the reader cannot run. |
 
 ### 8.2 A server provider
 

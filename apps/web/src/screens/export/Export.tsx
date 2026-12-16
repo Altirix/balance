@@ -1,22 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getDb } from '../../db/schema';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import {
-  CSV_MIME,
   IMPORT_PATH,
-  JSON_INDENT,
-  JSON_MIME,
   PRINT_PATH,
   PRINT_QUERY,
   buildBalancesCsv,
   buildBudgetsCsv,
   buildExpensesCsv,
-  buildExportFile,
   downloadText,
   exportFileName,
-  loadExportInput,
+  exportJsonText,
 } from '../../features/export';
 import { todayOf } from '../../features/settlements/actions';
 import { isBackwards, rangeFor, type RangeKey } from '../../features/summary';
@@ -24,7 +19,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PeriodControl } from '../../components/PeriodControl';
 import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
-import { countWaiting } from '../../sync/outbox';
+import { countWaiting } from '../../group/local';
 import { t } from '../../i18n';
 import '../../styles/export.css';
 
@@ -37,7 +32,7 @@ export function Export() {
   const [error, setError] = useState<string | null>(null);
   const groupId = ctx?.groupId;
   const waiting = useLiveQuery(
-    async () => (groupId === undefined ? 0 : countWaiting(getDb(), groupId)),
+    async () => (groupId === undefined ? 0 : countWaiting(groupId)),
     [groupId],
     0,
   );
@@ -64,11 +59,7 @@ export function Export() {
     void (async () => {
       try {
         const text = await make();
-        downloadText(
-          text,
-          exportFileName(groupName, kind, today, ext),
-          ext === 'csv' ? CSV_MIME : JSON_MIME,
-        );
+        downloadText(text, exportFileName(groupName, kind, today, ext));
       } catch {
         setError(s.failed);
       }
@@ -177,18 +168,7 @@ export function Export() {
           <button
             type="button"
             className="button"
-            onClick={() =>
-              run(
-                async () =>
-                  JSON.stringify(
-                    buildExportFile(await loadExportInput(ctx.groupId)),
-                    null,
-                    JSON_INDENT,
-                  ),
-                'copy',
-                'json',
-              )
-            }
+            onClick={() => run(() => exportJsonText(ctx.groupId), 'copy', 'json')}
           >
             {s.jsonDownload}
           </button>

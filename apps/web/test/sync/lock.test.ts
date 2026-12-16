@@ -2,7 +2,7 @@ import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BalanceDb } from '../../src/db/schema';
 import { LOCK_LEASE_MS } from '../../src/sync/constants';
-import { createGroupLock, LockLostError } from '../../src/sync/lock';
+import { createGroupLock } from '../../src/sync/lock';
 import {
   engineFor,
   log,
@@ -86,6 +86,6 @@ describe('one sync per group across tabs', () => {
           await renew(); // the old holder sees the new lease and stops
         });
       }),
-    ).rejects.toBeInstanceOf(LockLostError);
+    ).rejects.toMatchObject({ reason: 'lock_lost' });
   });
 });

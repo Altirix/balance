@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/schema';
-import { defaultSyncRound } from '../src/features/export/run-import';
+import { defaultSyncRound } from '../src/features/export';
 import {
   checkImportCapacity,
   countedEventBytes,

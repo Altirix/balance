@@ -4,7 +4,7 @@ import { groupNameConfirms, MAX_GROUP_NAME_LENGTH } from '@balance/schema';
 import { useGroupState } from '../../features/expenses/state';
 import { EXPORT_PATH } from '../../features/export/constants';
 import { deleteGroup, type DeleteOutcome } from '../../group/deleted';
-import { countUnsynced } from '../../group/security';
+import { countWaiting } from '../../group/local';
 import { t } from '../../i18n';
 
 const s = t.groupDelete;
@@ -43,7 +43,7 @@ export function DeleteGroup({ groupId }: DeleteGroupProps) {
   async function ask() {
     setError(null);
     setTyped('');
-    setUnsynced(await countUnsynced(groupId).catch(() => 0));
+    setUnsynced(await countWaiting(groupId).catch(() => 0));
     setOpen(true);
   }
 

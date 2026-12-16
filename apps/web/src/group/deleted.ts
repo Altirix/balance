@@ -1,9 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { deleteGroupOnServer } from '../api/group-delete';
-import { ApiError } from '../api/client';
+import { ApiError, classifyError, type ErrorTable, deleteGroupOnServer } from '../api/client';
 import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
+import { countWaiting } from './local';
 import { forgetLastCurrency } from '../features/currency/last';
-import { countWaiting } from '../sync/outbox';
 import { leaveGroupOnDevice } from './security';
 
 /**
@@ -64,7 +63,7 @@ export async function wipeDeletedGroup(groupId: string, db: BalanceDb = getDb())
  */
 export async function forgetDeletedGroup(groupId: string, db: BalanceDb = getDb()): Promise<void> {
   const demo = ((await db.groups.get(groupId))?.demo ?? null) !== null;
-  if (!demo && (await countWaiting(db, groupId)) > 0) {
+  if (!demo && (await countWaiting(groupId, db)) > 0) {
     await db.groups.update(groupId, { deleted_held: true });
     return;
   }
@@ -85,7 +84,7 @@ export function useHeldGroup(): GroupRow | null | undefined {
 
 /** Number of unsent changes of a group, live. Undefined for the first moment. */
 export function useUnsentCount(groupId: string): number | undefined {
-  return useLiveQuery(async () => countWaiting(getDb(), groupId), [groupId], undefined);
+  return useLiveQuery(async () => countWaiting(groupId), [groupId], undefined);
 }
 
 /** Hides the notice. */
@@ -119,10 +118,18 @@ export type DeleteOutcome =
   | 'busy'
   | 'failed';
 
+/** Refusals of a delete in the order they are checked. A 410 means another device was first. */
+const DELETE_FAILURES = [
+  [(e) => e.isGroupDeleted, 'deleted'],
+  [(e) => e.kind === 'network', 'offline'],
+  [(e) => e.status === 422, 'mismatch'],
+  [(e) => e.status === 429, 'busy'],
+  [(e) => e.status === 401 || e.status === 403, 'access'],
+] as const satisfies ErrorTable<DeleteOutcome>;
+
 /**
- * Deletes the group on the server, then on this device (D27). A 410 means another device was
- * first: the result is the same. Local data is removed only after the server confirmed, so a
- * failed call changes nothing here.
+ * Deletes the group on the server, then on this device (D27). Local data is removed only after
+ * the server confirmed, so a failed call changes nothing here.
  */
 export async function deleteGroup(
   groupId: string,
@@ -131,23 +138,14 @@ export async function deleteGroup(
 ): Promise<DeleteOutcome> {
   const group = await db.groups.get(groupId);
   if (group === undefined) return 'failed';
-  try {
-    await deleteGroupOnServer(
-      groupId,
-      { token: group.token, grant: group.grant ?? null },
-      confirmName,
-    );
-  } catch (err) {
-    if (!(err instanceof ApiError)) return 'failed';
-    if (!err.isGroupDeleted) {
-      if (err.kind === 'network') return 'offline';
-      if (err.status === 422) return 'mismatch';
-      if (err.status === 429) return 'busy';
-      if (err.status === 401 || err.status === 403) return 'access';
-      return 'failed';
-    }
-  }
+  const outcome = await deleteGroupOnServer(groupId, group, confirmName).then(
+    (): DeleteOutcome => 'deleted',
+    (err: unknown) => {
+      if (!(err instanceof ApiError)) return 'failed';
+      return classifyError(err, DELETE_FAILURES, 'failed');
+    },
+  );
   // The member saw the unsent-changes warning before the delete, so there is no hold here.
-  await wipeDeletedGroup(groupId, db);
-  return 'deleted';
+  if (outcome === 'deleted') await wipeDeletedGroup(groupId, db);
+  return outcome;
 }

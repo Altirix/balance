@@ -13,19 +13,33 @@ import {
   type DemoInfo,
 } from '@balance/schema';
 import { getDeviceId, setActiveGroupId } from '../db/identity';
-import { getDb, type BalanceDb, type GroupRow, type OutboxRow } from '../db/schema';
+import {
+  getDb,
+  type BalanceDb,
+  type GroupRow,
+  type OutboxRow,
+  type OutboxState,
+} from '../db/schema';
+import { saveEvent } from '../features/expenses/save';
 import { setPendingCount } from '../state/sync-status';
 import { CONFIRMED_STATE_CACHE_MAX_GROUPS } from './constants';
 import { buildMemberAdded, dateInZone, deviceTimeZone } from './events';
 
-/** Make the stored form of an event the server confirmed. */
-export function toStoredEvent(event: ClientEvent, seq: number): StoredEvent {
+/**
+ * The stored form of an event the server confirmed. Uses the entity version and server time the
+ * server sent; without them (an older server, or a test log) the first version and client time.
+ */
+export function toStoredEvent(
+  event: ClientEvent,
+  seq: number,
+  facts?: { entityVersion: number; serverTs: string },
+): StoredEvent {
   return StoredEvent.parse({
     ...event,
     seq,
-    entity_version: 1,
+    entity_version: facts?.entityVersion ?? 1,
     conflict: false,
-    server_ts: event.client_ts,
+    server_ts: facts?.serverTs ?? event.client_ts,
   });
 }
 
@@ -75,22 +89,44 @@ export async function saveGroup(input: SaveGroupInput, db: BalanceDb = getDb()):
   });
 }
 
-const MAX_KEY = Number.MAX_SAFE_INTEGER;
+/**
+ * Bounds of a `[group_id+seq]` or `[group_id+local_order]` range, both included: the whole group,
+ * or from `from` on. For `between(...groupRange(groupId))`.
+ */
+export function groupRange(groupId: string, from = 0, to = Number.MAX_SAFE_INTEGER) {
+  return [[groupId, from], [groupId, to], true, true] as const;
+}
 
 /** Confirmed events of a group in seq order. */
-export async function loadEvents(groupId: string, db: BalanceDb = getDb()): Promise<StoredEvent[]> {
+export function loadEvents(groupId: string, db: BalanceDb = getDb()): Promise<StoredEvent[]> {
   return db.events
     .where('[group_id+seq]')
-    .between([groupId, 0], [groupId, MAX_KEY], true, true)
+    .between(...groupRange(groupId))
     .toArray();
 }
 
 /** Outbox rows of a group in local order. */
-export async function loadOutbox(groupId: string, db: BalanceDb = getDb()): Promise<OutboxRow[]> {
+export function loadOutbox(groupId: string, db: BalanceDb = getDb()): Promise<OutboxRow[]> {
   return db.outbox
     .where('[group_id+local_order]')
-    .between([groupId, 0], [groupId, MAX_KEY], true, true)
+    .between(...groupRange(groupId))
     .toArray();
+}
+
+/**
+ * Outbox states that wait for a push. `sending` after a reload means the reply was never read;
+ * `error` is the version 1 name of `pending`.
+ */
+const WAITING_STATES = ['pending', 'sending', 'error'] as const satisfies readonly OutboxState[];
+
+/** True when the outbox row still needs a push. */
+export function isWaiting(row: Pick<OutboxRow, 'state'>): boolean {
+  return (WAITING_STATES as readonly OutboxState[]).includes(row.state);
+}
+
+/** Changes of a group that the server does not have yet: the "n waiting" of the pill. */
+export async function countWaiting(groupId: string, db: BalanceDb = getDb()): Promise<number> {
+  return (await loadOutbox(groupId, db)).filter(isWaiting).length;
 }
 
 /** Confirmed state of a group and the ID of the event at its `lastSeq` (null at seq 0). */
@@ -144,15 +180,11 @@ export async function loadConfirmedState(
   }
   const newer = await db.events
     .where('[group_id+seq]')
-    .between([groupId, base.state.lastSeq + 1], [groupId, MAX_KEY], true, true)
+    .between(...groupRange(groupId, base.state.lastSeq + 1))
     .toArray();
+  const last = newer.at(-1);
   const entry: ConfirmedEntry =
-    newer.length === 0
-      ? base
-      : {
-          state: applyEvents(base.state, newer),
-          headEventId: newer[newer.length - 1]?.id ?? null,
-        };
+    last === undefined ? base : { state: applyEvents(base.state, newer), headEventId: last.id };
   remember(db, groupId, entry);
   return entry.state;
 }
@@ -218,7 +250,7 @@ export function cleanMemberName(raw: string): string | null {
 
 /** Count the outbox and show it in the sync pill. */
 export async function refreshPendingCount(db: BalanceDb = getDb()): Promise<void> {
-  setPendingCount(await db.outbox.where('state').anyOf('pending', 'sending', 'error').count());
+  setPendingCount(await db.outbox.where('state').anyOf(WAITING_STATES).count());
 }
 
 /**
@@ -248,18 +280,7 @@ export async function addMeToGroup(
   });
 
   await db.transaction('rw', db.groups, db.outbox, async () => {
-    const last = await db.outbox
-      .where('[group_id+local_order]')
-      .between([groupId, 0], [groupId, MAX_KEY], true, true)
-      .last();
-    await db.outbox.add({
-      id: event.id,
-      group_id: groupId,
-      local_order: (last?.local_order ?? 0) + 1,
-      state: 'pending',
-      error: null,
-      event,
-    });
+    await saveEvent(event, db);
     if ((await db.groups.update(groupId, { selected_member_id: memberId })) === 0) {
       throw new Error('Unknown group');
     }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError, getGroup } from '../../api/client';
-import { keepGroupOnServer } from '../../api/group-delete';
+import { keepGroupOnServer } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { forgetDeletedGroup } from '../../group/deleted';
 

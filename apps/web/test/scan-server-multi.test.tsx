@@ -9,7 +9,7 @@ import { uploadAttachment } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
 import { prepareImage } from '../src/features/attachments/image';
 import { loadReviewDraft, saveReviewDraft } from '../src/features/scan/draft-store';
-import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
+import { runOnePhoto, type StitchOutcome } from '../src/features/scan/stitch/run';
 import { reviewFromScan } from '../src/features/scan/review';
 import { runScan, type ScanLimits, type ScanOutcome } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
@@ -38,9 +38,9 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
   prepareImage: vi.fn(),
 }));
-vi.mock('../src/features/scan/ocr/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/ocr/run')>()),
-  runOnDevice: vi.fn(),
+vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
+  runOnePhoto: vi.fn(),
 }));
 vi.mock('../src/features/scan/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/scan/run')>()),
@@ -52,7 +52,7 @@ const r = s.review;
 const st = s.stitch;
 const status = vi.mocked(getScanStatus);
 const scan = vi.mocked(runScan);
-const device = vi.mocked(runOnDevice);
+const device = vi.mocked(runOnePhoto);
 
 const BASE: ScanLimits = {
   enabled: true,
@@ -162,7 +162,7 @@ describe('words for each provider, before anything is sent', () => {
   });
 
   it('repeats the warning next to "Try the server instead" after a weak device read', async () => {
-    const weak: DeviceOutcome = {
+    const weak: StitchOutcome = {
       kind: 'done',
       draft: gbpDraft(),
       warnings: [],

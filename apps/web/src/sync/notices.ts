@@ -11,20 +11,17 @@ import { fieldRows, type ChangeRow } from '../features/activity/rollback';
 import { saveEvent } from '../features/expenses/save';
 import { dateInZone } from '../group/events';
 import { buildEnvelope } from '../group/envelope';
-import { loadState } from '../group/local';
+import { loadOutbox, loadState } from '../group/local';
 import { analyzeConflict, type ConflictAnalysis, type ConflictRole } from './conflict-analysis';
 import { CONFLICT_SEEN_ROWS_KEEP, CONFLICT_UNSEEN_ROWS_MAX } from './constants';
-import { loadGroupOutbox } from './outbox';
-
-/** Which notice a conflict shows on this device (05 User flows 3l). */
-type ConflictKind = ConflictRole;
 
 /** One unseen conflict, ready to show. Names are null when unknown. */
 export interface ConflictItem {
   eventId: string;
   /** Server seq of the conflict event. Newest first in the list. */
   seq: number;
-  kind: ConflictKind;
+  /** Which notice it shows on this device (05 User flows 3l). */
+  kind: ConflictRole;
   entityType: EntityType;
   entityId: string;
   /** Entry name: expense title, member name, and so on. Null for a settlement or unknown. */
@@ -84,16 +81,6 @@ function readDeviceId(db: BalanceDb): Promise<string | null> {
   return db.meta.get('device_id').then((r) => (typeof r?.value === 'string' ? r.value : null));
 }
 
-async function entityEvents(
-  db: BalanceDb,
-  groupId: string,
-  entityId: string,
-): Promise<StoredEvent[]> {
-  return (await db.events.where('[group_id+entity_id]').equals([groupId, entityId]).toArray()).sort(
-    (a, b) => a.seq - b.seq,
-  );
-}
-
 /** The analysis of one conflict row on this device, or null when it needs no notice. */
 async function analyzeRow(
   db: BalanceDb,
@@ -104,7 +91,10 @@ async function analyzeRow(
 ): Promise<{ event: StoredEvent; analysis: ConflictAnalysis } | null> {
   const event = await db.events.get(row.event_id as StoredEvent['id']);
   if (event === undefined) return null;
-  const history = await entityEvents(db, groupId, event.entity_id);
+  const history = await db.events
+    .where('[group_id+entity_id]')
+    .equals([groupId, event.entity_id])
+    .sortBy('seq');
   const analysis = analyzeConflict(state, history, event, deviceId);
   if (analysis === null) return null;
   // The other version is back already (a restore, or the same values again): nothing to show.
@@ -118,14 +108,20 @@ function seqOf(row: ConflictRow): number {
   return typeof seq === 'number' ? seq : 0;
 }
 
+/** Conflict rows of a group, newest first. */
+async function conflictRows(db: BalanceDb, groupId: string): Promise<ConflictRow[]> {
+  const rows = await db.conflicts.where('group_id').equals(groupId).toArray();
+  return rows.sort((a, b) => seqOf(b) - seqOf(a));
+}
+
 /** Reads unseen conflict notices and rejected events of a group. Read only (runs in liveQuery). */
 export async function loadSyncNotices(db: BalanceDb, groupId: string): Promise<SyncNoticesData> {
   const [rows, outbox, deviceId] = await Promise.all([
-    db.conflicts.where('group_id').equals(groupId).toArray(),
-    loadGroupOutbox(db, groupId),
+    conflictRows(db, groupId),
+    loadOutbox(groupId, db),
     readDeviceId(db),
   ]);
-  const unseen = rows.filter((r) => r.seen === 0).sort((a, b) => seqOf(b) - seqOf(a));
+  const unseen = rows.filter((r) => r.seen === 0);
   const rejectedRows = outbox.filter((r) => r.state === 'rejected');
   if (unseen.length === 0 && rejectedRows.length === 0) return { conflicts: [], rejected: [] };
   const state = await loadState(groupId, db);
@@ -178,8 +174,8 @@ export async function loadSyncNotices(db: BalanceDb, groupId: string): Promise<S
  * never comes back.
  */
 export async function reviewConflicts(db: BalanceDb, groupId: string): Promise<void> {
-  const rows = await db.conflicts.where('group_id').equals(groupId).toArray();
-  const unseen = rows.filter((r) => r.seen === 0).sort((a, b) => seqOf(b) - seqOf(a));
+  const rows = await conflictRows(db, groupId);
+  const unseen = rows.filter((r) => r.seen === 0);
   const settled = new Set<string>();
   if (unseen.length > 0) {
     const [state, deviceId] = await Promise.all([loadState(groupId, db), readDeviceId(db)]);
@@ -192,9 +188,7 @@ export async function reviewConflicts(db: BalanceDb, groupId: string): Promise<v
       else settled.add(row.event_id);
     }
   }
-  const seen = rows
-    .filter((r) => r.seen === 1 || settled.has(r.event_id))
-    .sort((a, b) => seqOf(b) - seqOf(a));
+  const seen = rows.filter((r) => r.seen === 1 || settled.has(r.event_id));
   const drop = seen.slice(CONFLICT_SEEN_ROWS_KEEP).map((r) => r.event_id);
   if (settled.size === 0 && drop.length === 0) return;
   await db.transaction('rw', db.conflicts, async () => {

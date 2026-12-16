@@ -1,170 +1,172 @@
 import { emptyState, type ProjectionState } from '@balance/core';
 import { describe, expect, it } from 'vitest';
-import { searchDocOf } from '../src/features/expenses/search/doc';
-import { inRange, type SearchDoc } from '../src/features/expenses/search/match';
-import { parseAmount, parseQuery } from '../src/features/expenses/search/parse';
+import {
+  parseSearch,
+  queryContextOf,
+  queryDocOf,
+  queryMatcher,
+  suggestFilter,
+  type QueryContext,
+  type QueryDoc,
+} from '../src/features/expenses/query';
+import { inRange, parseAmount, parseDateValue } from '../src/features/expenses/query/values';
 import type { ExpenseRow } from '../src/features/expenses/view';
 
 /** A Tuesday. */
 const TODAY = '2026-12-08';
 
-const q = (text: string, today = TODAY) => parseQuery(text, today);
+const CTX: QueryContext = {
+  today: TODAY,
+  meId: 'me',
+  currency: 'EUR',
+  members: [],
+  categories: [],
+};
+
+/** The words of a query as the search reads them. */
+const words = (text: string) =>
+  parseSearch(text, CTX).terms.map((node) => (node.kind === 'text' ? node.text : node.kind));
+
+/** The operator a phrase is offered as, or null. */
+const offer = (text: string, today = TODAY) =>
+  suggestFilter(text, { ...CTX, today })?.operator ?? null;
 
 describe('search query: words', () => {
   it('folds case and accents and splits on spaces', () => {
-    expect(q('  Café   PIZZA ')).toEqual([{ text: 'cafe' }, { text: 'pizza' }]);
+    expect(words('  Café   PIZZA ')).toEqual(['cafe', 'pizza']);
   });
 
   it('keeps words in quotes together and reads them as text only', () => {
-    expect(q('"council  tax" "12.50"')).toEqual([{ text: 'council tax' }, { text: '12.50' }]);
-    expect(q('“last week”')).toEqual([{ text: 'last week' }]);
+    expect(words('"council  tax" "12.50"')).toEqual(['council tax', '12.50']);
+    expect(words('“last week”')).toEqual(['last week']);
+    expect(offer('“last week”')).toBeNull();
   });
 
   it('gives no terms for an empty query', () => {
-    expect(q('   ')).toEqual([]);
+    expect(words('   ')).toEqual([]);
   });
 });
 
 describe('search query: amounts', () => {
   it('reads a dot or a comma as the decimal mark, with or without a currency sign', () => {
-    const exact = { value: { units: 1250, scale: 2 }, whole: false };
     for (const text of ['12.50', '12,50', '£12.50', '12.50€', '-12.50']) {
-      expect(parseAmount(text), text).toEqual(exact);
+      expect(parseAmount(text), text).toEqual({ units: 1250, scale: 2 });
     }
-    expect(q('£12.50')).toEqual([{ text: '£12.50', amount: exact }]);
   });
 
   it('reads the last mark as the decimal mark when there are several', () => {
-    expect(parseAmount('1,250.00')).toEqual({ value: { units: 125000, scale: 2 }, whole: false });
-    expect(parseAmount('1.250,5')).toEqual({ value: { units: 12505, scale: 1 }, whole: false });
+    expect(parseAmount('1,250.00')).toEqual({ units: 125000, scale: 2 });
+    expect(parseAmount('1.250,5')).toEqual({ units: 12505, scale: 1 });
   });
 
-  it('marks a whole number, and refuses too many decimals or digits', () => {
-    expect(parseAmount('12')).toEqual({ value: { units: 12, scale: 0 }, whole: true });
+  it('refuses too many decimals or digits', () => {
+    expect(parseAmount('12')).toEqual({ units: 12, scale: 0 });
     expect(parseAmount('12.5678')).toBeNull();
     expect(parseAmount('1234567890123')).toBeNull();
     expect(parseAmount('12a')).toBeNull();
-    expect(q('12.5678')).toEqual([{ text: '12.5678' }]);
   });
 
-  it('reads a 4-digit number as an amount and as a year', () => {
-    expect(q('2025')).toEqual([
-      {
-        text: '2025',
-        amount: { value: { units: 2025, scale: 0 }, whole: true },
-        date: { from: '2025-01-01', to: '2025-12-31' },
-      },
-    ]);
-    expect(q('3000')[0]?.date).toBeUndefined();
-  });
-
-  it('reads limits and spans', () => {
+  it('reads limits and spans as operators', () => {
+    const testOf = (text: string) => {
+      const [node] = parseSearch(text, CTX).terms;
+      return node?.kind === 'filter' && 'test' in node.filter ? node.filter.test : null;
+    };
     const v = (units: number, scale = 0) => ({ units, scale });
-    expect(q('>50')[0]?.range).toEqual({
+    expect(testOf('>50')).toEqual({
       min: v(50),
       max: null,
       minIncluded: false,
       maxIncluded: false,
     });
-    expect(q('>=50')[0]?.range).toMatchObject({ min: v(50), minIncluded: true });
-    expect(q('<20.5')[0]?.range).toEqual({
+    expect(testOf('>=50')).toMatchObject({ min: v(50), minIncluded: true });
+    expect(testOf('<20.5')).toEqual({
       min: null,
       max: v(205, 1),
       minIncluded: false,
       maxIncluded: false,
     });
-    expect(q('<=20')[0]?.range).toMatchObject({ max: v(20), maxIncluded: true });
-    const span = { min: v(10), max: v(20), minIncluded: true, maxIncluded: true };
-    expect(q('10-20')[0]?.range).toEqual(span);
-    expect(q('20-10')[0]?.range).toEqual(span);
-    expect(q('£10-£20')[0]?.range).toEqual(span);
+    expect(testOf('<=20')).toMatchObject({ max: v(20), maxIncluded: true });
+    expect(testOf('amount:£10..£20')).toEqual({
+      min: v(10),
+      max: v(20),
+      minIncluded: true,
+      maxIncluded: true,
+    });
   });
 
-  it('reads "over 50", "under 20", and "> 50" as one limit', () => {
-    expect(q('over 50')).toEqual([
-      {
-        text: 'over 50',
-        range: { min: { units: 50, scale: 0 }, max: null, minIncluded: false, maxIncluded: false },
-      },
-    ]);
-    expect(q('Under 20')[0]?.range?.max).toEqual({ units: 20, scale: 0 });
-    expect(q('> 50')[0]?.range?.min).toEqual({ units: 50, scale: 0 });
+  it('offers "over 50" and "under 20" as one limit', () => {
+    expect(offer('over 50')).toBe('>50');
+    expect(offer('Under 20')).toBe('<20');
+    expect(offer('above £12.50')).toBe('>12.50');
     // Without an amount after it, the word is text.
-    expect(q('over pizza')).toEqual([{ text: 'over' }, { text: 'pizza' }]);
+    expect(offer('over pizza')).toBeNull();
   });
 });
 
 describe('search query: dates', () => {
-  const dateOf = (text: string, today = TODAY) => {
-    const terms = q(text, today);
-    expect(terms, text).toHaveLength(1);
-    return terms[0]?.date;
-  };
-
-  it('reads month names and their first three or more letters, in any year', () => {
-    expect(dateOf('March')).toEqual({ month: 3, day: null });
-    expect(dateOf('mar')).toEqual({ month: 3, day: null });
-    expect(dateOf('sept')).toEqual({ month: 9, day: null });
-    expect(dateOf('may')).toEqual({ month: 5, day: null });
-    expect(q('ma')).toEqual([{ text: 'ma' }]);
-    expect(q('marble')).toEqual([{ text: 'marble' }]);
+  it('reads month names and their first three or more letters', () => {
+    expect(offer('March')).toBe('date:mar');
+    expect(offer('sept')).toBe('date:sep');
+    expect(offer('may')).toBe('date:may');
+    expect(offer('ma')).toBeNull();
+    expect(offer('marble')).toBeNull();
   });
 
   it('reads a month with a year, and a day with a month, in either order', () => {
-    expect(dateOf('mar 2026')).toEqual({ from: '2026-03-01', to: '2026-03-31' });
-    expect(dateOf('february 2024')).toEqual({ from: '2024-02-01', to: '2024-02-29' });
-    expect(dateOf('12 march')).toEqual({ month: 3, day: 12 });
-    expect(dateOf('march 12')).toEqual({ month: 3, day: 12 });
-    expect(dateOf('3rd mar')).toEqual({ month: 3, day: 3 });
-    expect(dateOf('12 mar 2026')).toEqual({ from: '2026-03-12', to: '2026-03-12' });
-    expect(dateOf('mar 12 2026')).toEqual({ from: '2026-03-12', to: '2026-03-12' });
-    expect(q('12 march')[0]?.text).toBe('12 march');
+    expect(offer('mar 2025')).toBe('date:mar2025');
+    expect(offer('february 2024')).toBe('date:feb2024');
+    expect(offer('12 march')).toBe('date:12mar');
+    expect(offer('march 12')).toBe('date:12mar');
+    expect(offer('3rd mar')).toBe('date:3mar');
+    expect(offer('12 mar 2025')).toBe('date:12mar2025');
+    expect(offer('mar 12 2025')).toBe('date:12mar2025');
+    expect(suggestFilter('taxi 12 march', CTX)?.query).toBe('taxi date:12mar');
   });
 
   it('reads numeric dates day first, as the app shows them', () => {
-    expect(dateOf('2026-03')).toEqual({ from: '2026-03-01', to: '2026-03-31' });
-    expect(dateOf('2026-03-12')).toEqual({ from: '2026-03-12', to: '2026-03-12' });
-    expect(dateOf('12/03')).toEqual({ month: 3, day: 12 });
-    expect(dateOf('12/03/2026')).toEqual({ from: '2026-03-12', to: '2026-03-12' });
-    expect(dateOf('12/03/26')).toEqual({ from: '2026-03-12', to: '2026-03-12' });
-    expect(dateOf('03/2026')).toEqual({ from: '2026-03-01', to: '2026-03-31' });
-    expect(dateOf('29/02')).toEqual({ month: 2, day: 29 });
+    const on = (text: string) => parseDateValue(text, TODAY);
+    expect(on('2026-03')).toEqual({ from: '2026-03-01', to: '2026-03-31' });
+    expect(on('2026-03-12')).toEqual({ from: '2026-03-12', to: '2026-03-12' });
+    expect(on('12/03')).toEqual({ from: '2026-03-12', to: '2026-03-12' });
+    expect(on('12/03/2025')).toEqual({ from: '2025-03-12', to: '2025-03-12' });
+    expect(on('12/03/25')).toEqual({ from: '2025-03-12', to: '2025-03-12' });
+    expect(on('03/2025')).toEqual({ from: '2025-03-01', to: '2025-03-31' });
+    expect(on('29/02')).toEqual({ from: '2024-02-29', to: '2024-02-29' });
+    // A date of numbers only is one word: "12 2026" is two words, not December.
+    expect(offer('12 2026')).toBeNull();
   });
 
   it('reads a day that does not exist as text', () => {
-    expect(q('31/02')).toEqual([{ text: '31/02' }]);
-    expect(q('2026-02-30')).toEqual([{ text: '2026-02-30' }]);
-    expect(q('29/02/2025')).toEqual([{ text: '29/02/2025' }]);
+    expect(parseDateValue('31/02', TODAY)).toBeNull();
+    expect(parseDateValue('2026-02-30', TODAY)).toBeNull();
+    expect(parseDateValue('29/02/2025', TODAY)).toBeNull();
+    expect(offer('since 31/02')).toBeNull();
   });
 
   it('reads today, yesterday, and this or last week, month, and year', () => {
-    expect(dateOf('today')).toEqual({ from: TODAY, to: TODAY });
-    expect(dateOf('Yesterday')).toEqual({ from: '2026-12-07', to: '2026-12-07' });
+    const days = (text: string, today = TODAY) => parseDateValue(text, today);
+    expect(days('today')).toEqual({ from: TODAY, to: TODAY });
+    expect(days('Yesterday')).toEqual({ from: '2026-12-07', to: '2026-12-07' });
     // Weeks start on Monday: 8 December 2026 is a Tuesday.
-    expect(dateOf('this week')).toEqual({ from: '2026-12-07', to: '2026-12-13' });
-    expect(dateOf('last week')).toEqual({ from: '2026-11-30', to: '2026-12-06' });
-    expect(dateOf('this week', '2026-12-13')).toEqual({ from: '2026-12-07', to: '2026-12-13' });
-    expect(dateOf('this month')).toEqual({ from: '2026-12-01', to: '2026-12-31' });
-    expect(dateOf('last month')).toEqual({ from: '2026-11-01', to: '2026-11-30' });
-    expect(dateOf('last month', '2026-01-15')).toEqual({ from: '2025-12-01', to: '2025-12-31' });
-    expect(dateOf('this year')).toEqual({ from: '2026-01-01', to: '2026-12-31' });
-    expect(dateOf('last year')).toEqual({ from: '2025-01-01', to: '2025-12-31' });
-    expect(q('last')).toEqual([{ text: 'last' }]);
-    expect(q('last taxi')).toEqual([{ text: 'last' }, { text: 'taxi' }]);
+    expect(days('this week')).toEqual({ from: '2026-12-07', to: '2026-12-13' });
+    expect(days('last week')).toEqual({ from: '2026-11-30', to: '2026-12-06' });
+    expect(days('this week', '2026-12-13')).toEqual({ from: '2026-12-07', to: '2026-12-13' });
+    expect(days('this month')).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+    expect(days('last month', '2026-01-15')).toEqual({ from: '2025-12-01', to: '2025-12-31' });
+    expect(days('last year')).toEqual({ from: '2025-01-01', to: '2025-12-31' });
+    expect(offer('this year')).toBe('date:2026');
+    expect(offer('last week')).toBe('date:30nov..6dec');
+    expect(offer('last')).toBeNull();
+    expect(offer('last taxi')).toBeNull();
   });
 });
 
 describe('search query: date ranges', () => {
   /** A Sunday, as on the day the ranges were added. */
   const SUNDAY = '2026-12-13';
-  const range = (text: string, today = SUNDAY) => {
-    const terms = q(text, today);
-    expect(terms, text).toHaveLength(1);
-    return terms[0]?.date;
-  };
+  const range = (text: string) => offer(text, SUNDAY);
 
   it('joins two dates with to, until, till, a dash, or between and', () => {
-    const week = { from: '2026-12-01', to: '2026-12-07' };
     for (const text of [
       '1 dec to 7 dec',
       '1 Dec until 7 Dec',
@@ -173,45 +175,43 @@ describe('search query: date ranges', () => {
       'from 1 dec to 7 dec',
       'between 1 dec and 7 dec',
     ]) {
-      expect(range(text), text).toEqual(week);
+      expect(range(text), text).toBe('date:1dec..7dec');
     }
-    expect(range('march to may')).toEqual({ from: '2026-03-01', to: '2026-05-31' });
-    expect(range('2025 to 2026')).toEqual({ from: '2025-01-01', to: '2026-12-31' });
+    expect(range('march to may')).toBe('date:1mar..31may');
+    expect(range('2025 to 2026')).toBe('date:1jan2025..31dec2026');
   });
 
   it('takes a missing year from the other end, or runs over a new year', () => {
-    expect(range('1 dec to 7 dec 2025')).toEqual({ from: '2025-12-01', to: '2025-12-07' });
-    expect(range('1 dec 2025 to 5 jan')).toEqual({ from: '2025-12-01', to: '2026-01-05' });
-    expect(range('20 dec to 5 jan')).toEqual({ from: '2025-12-20', to: '2026-01-05' });
-    // An end before the start joins nothing: the dates stay apart, and both must match.
-    expect(q('20 dec 2025 to 5 jan 2025', SUNDAY)).toHaveLength(3);
+    expect(range('1 dec to 7 dec 2025')).toBe('date:1dec2025..7dec2025');
+    expect(range('1 dec 2025 to 5 jan')).toBe('date:1dec2025..5jan');
+    expect(range('20 dec to 5 jan')).toBe('date:20dec..5jan');
+    // An end before the start joins nothing: the first date is offered alone.
+    expect(range('20 dec 2025 to 5 jan 2025')).toBe('date:20dec');
   });
 
   it('reads since, after, until, and before as open ranges on the most recent such day', () => {
-    expect(range('since 3 dec')).toEqual({ from: '2026-12-03', to: '9999-12-31' });
-    expect(range('from 3 dec')).toEqual({ from: '2026-12-03', to: '9999-12-31' });
-    expect(range('after 3 dec')).toEqual({ from: '2026-12-04', to: '9999-12-31' });
-    expect(range('until 3 dec')).toEqual({ from: '0001-01-01', to: '2026-12-03' });
-    expect(range('before 3 dec')).toEqual({ from: '0001-01-01', to: '2026-12-02' });
+    expect(range('since 3 dec')).toBe('after:2dec');
+    expect(range('from 3 dec')).toBe('after:2dec');
+    expect(range('after 3 dec')).toBe('after:3dec');
+    expect(range('until 3 dec')).toBe('before:4dec');
+    expect(range('before 3 dec')).toBe('before:3dec');
     // 20 December has not come yet this year, so it is last year's.
-    expect(range('since 20 dec')).toEqual({ from: '2025-12-20', to: '9999-12-31' });
-    expect(range('since march')).toEqual({ from: '2026-03-01', to: '9999-12-31' });
-    expect(range('after march')).toEqual({ from: '2026-04-01', to: '9999-12-31' });
-    expect(range('since 2025')).toEqual({ from: '2025-01-01', to: '9999-12-31' });
+    expect(range('since 20 dec')).toBe('after:19dec');
+    expect(range('since march')).toBe('after:28feb');
+    expect(range('after march')).toBe('after:31mar');
+    expect(range('since 2025')).toBe('after:31dec2024');
   });
 
   it('leaves the words as words when they join no date, or are in quotes', () => {
-    expect(q('trip to porto')).toEqual([{ text: 'trip' }, { text: 'to' }, { text: 'porto' }]);
-    expect(q('since')).toEqual([{ text: 'since' }]);
-    expect(q('"to" 7 dec', SUNDAY)).toEqual([
-      { text: 'to' },
-      { text: '7 dec', date: { month: 12, day: 7 } },
-    ]);
-    expect(q('"since" 3 dec', SUNDAY)).toHaveLength(2);
-    expect(q('taxi since 3 dec', SUNDAY)).toEqual([
-      { text: 'taxi' },
-      { text: 'since 3 dec', date: { from: '2026-12-03', to: '9999-12-31' } },
-    ]);
+    expect(range('trip to porto')).toBeNull();
+    expect(range('since')).toBeNull();
+    expect(suggestFilter('"to" 7 dec', { ...CTX, today: SUNDAY })?.query).toBe('"to" date:7dec');
+    expect(suggestFilter('"since" 3 dec', { ...CTX, today: SUNDAY })?.query).toBe(
+      '"since" date:3dec',
+    );
+    expect(suggestFilter('taxi since 3 dec', { ...CTX, today: SUNDAY })?.query).toBe(
+      'taxi after:2dec',
+    );
   });
 });
 
@@ -254,6 +254,7 @@ function stateWith(): ProjectionState {
         deleted: false,
         data: {
           note: 'Booked for the long weekend',
+          split: { method: 'equal', inputs: {} },
           items: [
             { id: 'i1', kind: 'item', label: 'Garlic bread', amount: 450, assignee_ids: [] },
             { id: 'i2', kind: 'tip', label: 'Tip', amount: 300, assignee_ids: [] },
@@ -272,10 +273,15 @@ function stateWith(): ProjectionState {
 
 describe('search text', () => {
   const state = stateWith();
+  const searchDocOf = (s: ProjectionState, r: ExpenseRow) => queryDocOf(s, r);
   const pizza = row({ id: 'e1', title: 'Pizzería Luigi', amount: 4050, baseAmount: 4050 });
   const doc = searchDocOf(state, pizza);
-  /** True when every word of the query is in the search text, as a text node finds it. */
-  const finds = (d: SearchDoc, text: string) => q(text).every((term) => d.text.includes(term.text));
+  /** True when the query finds the expense. */
+  const finds = (d: QueryDoc, text: string) =>
+    queryMatcher(
+      new Map([['x', d]]),
+      parseSearch(text, queryContextOf(state, 'ana', TODAY)),
+    )(row({}));
 
   it('finds by name, note, receipt line, category, payer, split member, and currency', () => {
     for (const text of [
@@ -353,8 +359,7 @@ describe('search text', () => {
 
 describe('amount limits', () => {
   const range = (min: string | null, max: string | null, included = true) => {
-    const value = (text: string | null) =>
-      text === null ? null : (parseAmount(text)?.value ?? null);
+    const value = (text: string | null) => (text === null ? null : parseAmount(text));
     return { min: value(min), max: value(max), minIncluded: included, maxIncluded: included };
   };
 

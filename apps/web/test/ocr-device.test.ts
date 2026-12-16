@@ -19,7 +19,7 @@ import {
   paddleFileSet,
   paddleReader,
 } from '../src/features/scan/ocr/paddle-engine';
-import { runOnDevice } from '../src/features/scan/ocr/run';
+import { runOnePhoto } from '../src/features/scan/stitch/run';
 
 const ORIGIN = 'https://balance.example';
 const STRONG: DeviceFacts = { simd: true, deviceMemory: 8 };
@@ -122,7 +122,7 @@ const pageDeps = {
 };
 
 const scanInput = () => ({
-  file: new Blob(['x']),
+  file: new File(['x'], 'photo.jpg'),
   currency: 'GBP',
   signal: new AbortController().signal,
   onStage: () => undefined,
@@ -159,7 +159,7 @@ describe('another reader module', () => {
       facts: () => STRONG,
       caches: cachesWith(['balance-ocr-fake-1']),
     });
-    const out = await runOnDevice(scanInput(), { ...pageDeps, reader });
+    const out = await runOnePhoto(scanInput(), { ...pageDeps, reader });
     expect(module.recognize).toHaveBeenCalledTimes(1);
     expect(out.kind).toBe('done');
     if (out.kind !== 'done') return;
@@ -174,7 +174,7 @@ describe('another reader module', () => {
       origin: ORIGIN,
       facts: () => STRONG,
     });
-    const out = await runOnDevice(scanInput(), { ...pageDeps, reader });
+    const out = await runOnePhoto(scanInput(), { ...pageDeps, reader });
     expect(out).toEqual({ kind: 'failed', failure: { kind: 'reader_unavailable' } });
     expect(module.recognize).not.toHaveBeenCalled();
   });

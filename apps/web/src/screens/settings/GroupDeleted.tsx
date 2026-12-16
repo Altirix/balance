@@ -1,14 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { GroupRow } from '../../db/schema';
-import {
-  JSON_INDENT,
-  JSON_MIME,
-  buildExportFile,
-  downloadText,
-  exportFileName,
-  loadExportInput,
-} from '../../features/export';
+import { downloadText, exportFileName, exportJsonText } from '../../features/export';
 import {
   dismissDeletedNotice,
   useDeletedNotice,
@@ -63,13 +56,9 @@ function Held({ group }: { group: GroupRow }) {
   async function exportCopy() {
     setState('idle');
     try {
-      const text = JSON.stringify(
-        buildExportFile(await loadExportInput(group.group_id)),
-        null,
-        JSON_INDENT,
-      );
+      const text = await exportJsonText(group.group_id);
       const today = dateInZone(deviceTimeZone());
-      downloadText(text, exportFileName(group.name, 'copy', today, 'json'), JSON_MIME);
+      downloadText(text, exportFileName(group.name, 'copy', today, 'json'));
       setState('exported');
     } catch {
       setState('failed');

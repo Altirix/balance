@@ -1,4 +1,4 @@
-import { getDemo } from '../../api/instance';
+import { getDemo } from '../../api/client';
 import { storePendingLink } from '../../app/link-token';
 import { getDb, type BalanceDb } from '../../db/schema';
 

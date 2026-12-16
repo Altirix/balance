@@ -6,16 +6,14 @@ import type {
   BlockerCode,
   WarningCode,
 } from '@balance/core';
-import {
-  PREVIEW_LIST_LIMIT,
-  type ImportFile,
-  type ImportRunner,
-  type PlanInput,
-} from '../../features/import';
+import { type ImportFile, type ImportRunner, type PlanInput } from '../../features/import';
 import { formatSigned } from '../../features/settlements/money';
 import { TableScroll } from '../../components/TableScroll';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
+
+/** Most warnings, blockers, and left out rows that the preview lists. The rest is counted. */
+const PREVIEW_LIST_LIMIT = 100;
 
 const s = t.splitwise.preview;
 

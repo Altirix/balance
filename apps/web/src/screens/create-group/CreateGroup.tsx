@@ -17,8 +17,7 @@ import { getDeviceId } from '../../db/identity';
 import { buildCreateGroupEvents, deviceTimeZone, type CreateGroupEvents } from '../../group/events';
 import { buildGroupLink } from '../../group/link';
 import { nameProblem } from '../../group/name-check';
-import { confirmedEvent } from '../../group/confirmed-event';
-import { cleanMemberName, saveGroup } from '../../group/local';
+import { cleanMemberName, saveGroup, toStoredEvent } from '../../group/local';
 import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
@@ -156,7 +155,7 @@ export function CreateGroup() {
       const result = await createGroup(clientToken, events);
       const token = clientToken;
       const stored: StoredEvent[] = events.map((e, i) =>
-        confirmedEvent(e, result.seqById.get(e.id) ?? i + 1, result.serverById.get(e.id)),
+        toStoredEvent(e, result.seqById.get(e.id) ?? i + 1, result.serverById.get(e.id)),
       );
       await saveGroup({
         groupId,
