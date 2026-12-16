@@ -22,8 +22,6 @@ const ERRORS: Record<Exclude<DeleteOutcome, 'deleted'>, string> = {
 
 interface DeleteGroupProps {
   groupId: string;
-  /** Path of the export screen, offered before the delete (F13). */
-  exportPath?: string;
 }
 
 /**
@@ -31,7 +29,7 @@ interface DeleteGroupProps {
  * checks it again. The dialog offers the export first and says how many changes of this device
  * are not sent yet. After the delete the group and its data leave this device.
  */
-export function DeleteGroup({ groupId, exportPath = EXPORT_PATH }: DeleteGroupProps) {
+export function DeleteGroup({ groupId }: DeleteGroupProps) {
   const navigate = useNavigate();
   const state = useGroupState(groupId);
   const name = state?.group?.data.name ?? '';
@@ -69,7 +67,7 @@ export function DeleteGroup({ groupId, exportPath = EXPORT_PATH }: DeleteGroupPr
       <h2 id="delete-group-title">{s.section.title}</h2>
       <p className="field__hint">{s.section.about}</p>
       <p>
-        <Link to={exportPath}>{s.section.exportFirst}</Link>
+        <Link to={EXPORT_PATH}>{s.section.exportFirst}</Link>
       </p>
       {!open ? (
         <p>
@@ -95,7 +93,7 @@ export function DeleteGroup({ groupId, exportPath = EXPORT_PATH }: DeleteGroupPr
           <p id="delete-confirm-body">{s.confirm.body(name)}</p>
           {unsynced > 0 ? <p className="field__error">{s.confirm.unsynced(unsynced)}</p> : null}
           <p>
-            <Link to={exportPath}>{s.section.exportFirst}</Link>
+            <Link to={EXPORT_PATH}>{s.section.exportFirst}</Link>
           </p>
           <div className="field">
             <label className="field__label" htmlFor="delete-confirm-name">

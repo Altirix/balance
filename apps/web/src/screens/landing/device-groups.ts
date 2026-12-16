@@ -61,7 +61,7 @@ async function readGroup(
  * Every group on this device, newest activity first. A row that a join is still filling in (no
  * name yet) is left out. Undefined for the first moment.
  */
-export async function readDeviceGroups(db: BalanceDb = getDb()): Promise<DeviceGroup[]> {
+async function readDeviceGroups(db: BalanceDb = getDb()): Promise<DeviceGroup[]> {
   const rows = (await db.groups.toArray()).filter((g) => g.name !== '');
   const groups = await Promise.all(rows.map((row) => readGroup(row, db)));
   return groups.sort((a, b) => (b.lastActivity ?? '').localeCompare(a.lastActivity ?? ''));

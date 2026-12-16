@@ -3,8 +3,9 @@ import type { ProjectionState } from '@balance/core';
 import type { CategoryOption } from '../features/categories/view';
 import { categoryVisual } from '../features/categories/visual';
 import { t } from '../i18n';
-import { CloseIcon, PlusIcon, SearchIcon } from './icons';
+import { PlusIcon, SearchIcon } from './icons';
 import { useModal } from './useModal';
+import { BottomSheet } from './BottomSheet';
 import { CategoryGlyph, CategoryTile } from './CategoryTile';
 import { labelOf, pathLabel, type CategoryGroup } from './category-groups';
 import '../styles/category-sheet.css';
@@ -96,63 +97,54 @@ export function CategorySheet({
   );
 
   return (
-    <div
-      className="cat-sheet-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <BottomSheet
+      look="cat"
+      modal={{ rootRef, onKeyDown }}
+      titleId={titleId}
+      title={legend}
+      closeLabel={t.categories.picker.close}
+      portal={false}
+      onClose={onClose}
     >
-      <div
-        ref={rootRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="cat-sheet"
-        onKeyDown={onKeyDown}
-      >
-        <SheetHead titleId={titleId} legend={legend} onClose={onClose} />
-        <SearchPill
-          query={query}
-          placeholder={onCreate === undefined ? p.search : p.searchOrCreate}
-          onQuery={(text) => {
-            setQuery(text);
-            setActive('');
-          }}
-          onKeyDown={onSearchKey}
-        />
-        <div className="cat-sheet__body">
-          {chips.length > 0 ? (
-            <SuggestedChips {...{ chips, groups, value, state, onPick }} />
-          ) : null}
-          <div
-            ref={keepRef}
-            role="listbox"
-            tabIndex={0}
-            aria-label={p.chooser(legend)}
-            aria-activedescendant={activeId === undefined ? undefined : optionId(activeId)}
-            className="cat-list"
-            onKeyDown={onListKey}
-          >
-            {shown.map((g) => (
-              <div key={g.top.id} role="none" className="cat-card">
-                {renderOption(g.top, false)}
-                {g.subs.length > 0 ? (
-                  <div role="group" aria-label={labelOf(g.top)}>
-                    {g.subs.map((s) => renderOption(s, true))}
-                  </div>
-                ) : null}
-              </div>
-            ))}
-          </div>
-          {flat.length === 0 ? (
-            <p className="cat-sheet__empty">
-              {onCreate === undefined ? p.noMatch : p.noneCalled(typed)}
-            </p>
-          ) : null}
-          {onCreate === undefined ? null : <CreateCard typed={typed} onCreate={onCreate} />}
+      <SearchPill
+        query={query}
+        placeholder={onCreate === undefined ? p.search : p.searchOrCreate}
+        onQuery={(text) => {
+          setQuery(text);
+          setActive('');
+        }}
+        onKeyDown={onSearchKey}
+      />
+      <div className="cat-sheet__body">
+        {chips.length > 0 ? <SuggestedChips {...{ chips, groups, value, state, onPick }} /> : null}
+        <div
+          ref={keepRef}
+          role="listbox"
+          tabIndex={0}
+          aria-label={p.chooser(legend)}
+          aria-activedescendant={activeId === undefined ? undefined : optionId(activeId)}
+          className="cat-list"
+          onKeyDown={onListKey}
+        >
+          {shown.map((g) => (
+            <div key={g.top.id} role="none" className="cat-card">
+              {renderOption(g.top, false)}
+              {g.subs.length > 0 ? (
+                <div role="group" aria-label={labelOf(g.top)}>
+                  {g.subs.map((s) => renderOption(s, true))}
+                </div>
+              ) : null}
+            </div>
+          ))}
         </div>
+        {flat.length === 0 ? (
+          <p className="cat-sheet__empty">
+            {onCreate === undefined ? p.noMatch : p.noneCalled(typed)}
+          </p>
+        ) : null}
+        {onCreate === undefined ? null : <CreateCard typed={typed} onCreate={onCreate} />}
       </div>
-    </div>
+    </BottomSheet>
   );
 }
 
@@ -297,27 +289,6 @@ function useFollowActive(activeElementId: string | null, startAtTop: boolean): v
     if (activeElementId === null || (first && atTop)) return;
     document.getElementById(activeElementId)?.scrollIntoView?.({ block: 'nearest' });
   }, [activeElementId, atTop]);
-}
-
-function SheetHead(props: { titleId: string; legend: string; onClose: () => void }) {
-  return (
-    <>
-      <span className="cat-sheet__grab" aria-hidden="true" />
-      <div className="cat-sheet__head">
-        <h2 id={props.titleId} className="cat-sheet__title">
-          {props.legend}
-        </h2>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t.categories.picker.close}
-          onClick={props.onClose}
-        >
-          <CloseIcon className="icon" />
-        </button>
-      </div>
-    </>
-  );
 }
 
 /** The search (board CategoryPicker): a 44px pill with the magnifier. */

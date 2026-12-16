@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useArrivalNotice } from '../../components/useArrivalNotice';
 import type { PresetRecord } from '@balance/core';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { ChildLink } from '../../components/ChildLink';
 import { livePresets, presetRows } from '../../features/presets';
 import { t } from '../../i18n';
@@ -12,28 +13,11 @@ import '../../styles/compact-list.css';
 /** Preset list (F07): saved percent and weight splits. A row opens the editor, where Delete is. */
 export function Presets() {
   const ctx = useExpenseScreenContext();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [notice] = useState<string | null>(
-    (location.state as { notice?: string } | null)?.notice ?? null,
-  );
-  const arrivedWithNotice = (location.state as { notice?: string } | null)?.notice !== undefined;
-
-  // Show the "saved" or "deleted" notice once: drop it from the history entry.
-  useEffect(() => {
-    if (arrivedWithNotice) void navigate(location.pathname + location.search, { replace: true });
-  }, [arrivedWithNotice, location.pathname, location.search, navigate]);
+  const notice = useArrivalNotice();
   const p = t.presets;
 
   if (ctx === null) {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={p.title} backTo="/more" />
-        <p role="status" className="field__hint">
-          {p.loading}
-        </p>
-      </section>
-    );
+    return <LoadingScreen title={p.title} backTo="/more" text={p.loading} />;
   }
 
   const presets = sortPresets(livePresets(ctx.state));

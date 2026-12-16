@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { ReceiptAssignView } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { t } from '../../i18n';
 import { initialOf, memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
@@ -41,12 +42,11 @@ export function ReceiptAssign(props: { tapWindowMs?: number }) {
   const ctx = useExpenseScreenContext();
   if (ctx === null) {
     return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={t.receipt.assign.title} backTo="/expenses" />
-        <p role="status" className="field__hint">
-          {t.receipt.assign.loading}
-        </p>
-      </section>
+      <LoadingScreen
+        title={t.receipt.assign.title}
+        backTo="/expenses"
+        text={t.receipt.assign.loading}
+      />
     );
   }
   return <AssignScreen ctx={ctx} expenseId={expenseId} tapWindowMs={props.tapWindowMs} />;

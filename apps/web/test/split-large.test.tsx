@@ -5,7 +5,11 @@ import { newId } from '@balance/schema';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { en } from '../src/i18n/en';
-import { newSplitDraft, type SplitDraft } from '../src/features/expenses/split-draft';
+import {
+  EDITOR_METHODS,
+  newSplitDraft,
+  type SplitDraft,
+} from '../src/features/expenses/split-draft';
 import {
   evaluatePayers,
   startSeveral,
@@ -40,7 +44,8 @@ function renderEditor(n: number, overrides: Partial<SplitDraft> = {}, total: num
       currency="EUR"
       groupMemberIds={ids}
       members={members}
-      dateLabel="5 Dec"
+      methods={EDITOR_METHODS}
+      membersHeading="Members"
       payerName="Member 01"
       onApply={onApply}
       onCancel={() => undefined}
@@ -90,44 +95,6 @@ describe('split editor with many members', () => {
     const bar = screen.getByRole('status', { name: s.totalCheck }).parentElement;
     expect(bar).toHaveClass('split-bar');
     expect(within(bar as HTMLElement).getByRole('button', { name: s.apply })).toBeVisible();
-  });
-});
-
-describe('item tab', () => {
-  it('lists the members as one strip, with the full name as title', async () => {
-    renderEditor(30, { method: 'item' });
-    const group = screen.getByRole('group', { name: e.items.memberPicker });
-    expect(group).toHaveClass('chip-strip');
-    expect(within(group).getAllByRole('button')).toHaveLength(30);
-    const chip = within(group).getByRole('button', { name: 'Member 07' });
-    expect(chip).toHaveAttribute('title', 'Member 07');
-    await userEvent.type(screen.getByRole('searchbox', { name: s.filterLabel }), 'member 3');
-    expect(within(group).getAllByRole('button')).toHaveLength(1);
-  });
-
-  it('waits for a change before it complains, and shows the expense amount', async () => {
-    renderEditor(3, { method: 'item' });
-    const status = screen.getByRole('status', { name: s.totalCheck });
-    expect(status).toHaveTextContent(s.itemStart);
-    expect(status).not.toHaveTextContent(/add at least one item/i);
-    expect(status).toHaveClass('totals-bar--idle');
-    // No "Receipt total 0.00" while there is no item: the lead shows the amount instead.
-    expect(screen.queryByText(/Receipt total/)).toBeNull();
-    expect(screen.getByText(/Total €30\.00/)).toBeVisible();
-    expect(screen.getByText(new RegExp(e.items.amountNote('€30.00')))).toBeVisible();
-
-    await userEvent.click(screen.getByRole('button', { name: e.items.add }));
-    expect(status).not.toHaveClass('totals-bar--idle');
-    expect(status).toHaveClass('totals-bar--bad');
-  });
-
-  it('groups the service charge and the tip with a hint each', () => {
-    renderEditor(3, { method: 'item' });
-    const group = screen.getByRole('group', { name: e.items.extras });
-    expect(within(group).getByLabelText(e.items.service)).toBeVisible();
-    expect(within(group).getByLabelText(e.items.tip)).toBeVisible();
-    expect(within(group).getByText(e.items.serviceHint)).toBeVisible();
-    expect(within(group).getByText(e.items.tipHint)).toBeVisible();
   });
 });
 

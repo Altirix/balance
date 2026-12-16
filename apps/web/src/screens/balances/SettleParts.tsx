@@ -1,9 +1,9 @@
 import { useId } from 'react';
-import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import type { ProjectionState } from '@balance/core';
-import { CheckIcon, CloseIcon } from '../../components/icons';
+import { CheckIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
+import { BottomSheet } from '../../components/BottomSheet';
 import { formatAmount } from '../../features/settlements/money';
 import type { BalanceView } from '../../features/settlements/view';
 import { formatShortDate } from '../../group/format';
@@ -80,59 +80,39 @@ export function OverSheet(props: {
     over.who === 'to'
       ? s.overSheetTo(name, money(over.owed), money(over.after))
       : s.overSheetFrom(name, money(over.owed), money(over.after));
-  return createPortal(
-    <div
-      className="cat-sheet-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !props.busy) props.onClose();
-      }}
+  return (
+    <BottomSheet
+      look="cat"
+      modal={{ rootRef, onKeyDown }}
+      role="alertdialog"
+      titleId={`${uid}-title`}
+      title={s.overSheetTitle}
+      describedBy={`${uid}-body`}
+      closeLabel={s.overSheetClose}
+      closeRef={keepRef}
+      className="delete-sheet"
+      busy={props.busy}
+      onClose={props.onClose}
     >
-      <div
-        ref={rootRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={`${uid}-title`}
-        aria-describedby={`${uid}-body`}
-        className="cat-sheet delete-sheet"
-        onKeyDown={onKeyDown}
-      >
-        <span className="cat-sheet__grab" aria-hidden="true" />
-        <div className="cat-sheet__head">
-          <h2 id={`${uid}-title`} className="cat-sheet__title">
-            {s.overSheetTitle}
-          </h2>
-          <button
-            ref={keepRef}
-            type="button"
-            className="icon-button"
-            aria-label={s.overSheetClose}
-            disabled={props.busy}
-            onClick={props.onClose}
-          >
-            <CloseIcon className="icon" />
-          </button>
-        </div>
-        <div className="delete-sheet__card">
-          <span className="delete-sheet__text settle__sheet-pair">
-            {s.arrow(view.nameOf(props.payer), view.nameOf(props.receiver))}
-          </span>
-          <span className="delete-sheet__amount">{props.amount}</span>
-        </div>
-        <p id={`${uid}-body`} className="delete-sheet__body">
-          {body}
-        </p>
-        <button
-          type="button"
-          className="button button--block delete-sheet__yes"
-          disabled={props.busy}
-          onClick={props.onYes}
-        >
-          <CheckIcon className="icon" />
-          {s.overSheetYes(props.amount)}
-        </button>
+      <div className="delete-sheet__card">
+        <span className="delete-sheet__text settle__sheet-pair">
+          {s.arrow(view.nameOf(props.payer), view.nameOf(props.receiver))}
+        </span>
+        <span className="delete-sheet__amount">{props.amount}</span>
       </div>
-    </div>,
-    document.body,
+      <p id={`${uid}-body`} className="delete-sheet__body">
+        {body}
+      </p>
+      <button
+        type="button"
+        className="button button--block delete-sheet__yes"
+        disabled={props.busy}
+        onClick={props.onYes}
+      >
+        <CheckIcon className="icon" />
+        {s.overSheetYes(props.amount)}
+      </button>
+    </BottomSheet>
   );
 }
 

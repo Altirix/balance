@@ -1,7 +1,8 @@
 import { useId, useState, type RefObject } from 'react';
-import { CloseIcon, SearchIcon } from '../../components/icons';
+import { SearchIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { useModal } from '../../components/useModal';
+import { BottomSheet } from '../../components/BottomSheet';
 import type { MemberOption } from '../../features/expenses/members';
 import { nameKey } from '../../group/name-check';
 import { t } from '../../i18n';
@@ -55,97 +56,77 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
   const ordered = () => props.members.map((m) => m.id).filter((id) => picked.includes(id));
 
   return (
-    <div
-      className="cat-sheet-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
-      }}
+    <BottomSheet
+      look="cat"
+      modal={{ rootRef, onKeyDown }}
+      titleId={`${uid}-title`}
+      title={words.title}
+      describedBy={`${uid}-lead`}
+      closeLabel={c.close}
+      portal={false}
+      onClose={props.onClose}
     >
-      <div
-        ref={rootRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${uid}-title`}
-        aria-describedby={`${uid}-lead`}
-        className="cat-sheet"
-        onKeyDown={onKeyDown}
-      >
-        <span className="cat-sheet__grab" aria-hidden="true" />
-        <div className="cat-sheet__head">
-          <h2 id={`${uid}-title`} className="cat-sheet__title">
-            {words.title}
-          </h2>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={c.close}
-            onClick={props.onClose}
-          >
-            <CloseIcon className="icon" />
-          </button>
-        </div>
-        <p id={`${uid}-lead`} className="add-split__lead">
-          {words.lead(props.members.length)}
-        </p>
-        <label className="cat-search">
-          <SearchIcon className="icon" />
-          <input
-            ref={keepRef}
-            type="search"
-            aria-label={c.search}
-            placeholder={c.search}
-            value={query}
-            autoComplete="off"
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <div className="cat-sheet__body">
-          <div className="cat-card add-split__list">
-            {needle === '' && words.everyone !== null ? (
-              <label className="add-split__row add-split__row--all">
-                <span className="add-split__name">{words.everyone}</span>
-                <span className="add-split__count">{props.members.length}</span>
+      <p id={`${uid}-lead`} className="add-split__lead">
+        {words.lead(props.members.length)}
+      </p>
+      <label className="cat-search">
+        <SearchIcon className="icon" />
+        <input
+          ref={keepRef}
+          type="search"
+          aria-label={c.search}
+          placeholder={c.search}
+          value={query}
+          autoComplete="off"
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+      <div className="cat-sheet__body">
+        <div className="cat-card add-split__list">
+          {needle === '' && words.everyone !== null ? (
+            <label className="add-split__row add-split__row--all">
+              <span className="add-split__name">{words.everyone}</span>
+              <span className="add-split__count">{props.members.length}</span>
+              <input
+                type="checkbox"
+                checked={all}
+                onChange={() => setPicked(all ? [] : props.members.map((m) => m.id))}
+              />
+            </label>
+          ) : null}
+          {shown.map((m) => {
+            const n = props.counts.get(m.id) ?? 0;
+            return (
+              <label key={m.id} className="add-split__row">
+                <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
+                <span className="add-split__name">
+                  {m.name}
+                  {n > 0 ? <span className="add-split__sub">{c.splitWithYou(n)}</span> : null}
+                </span>
                 <input
                   type="checkbox"
-                  checked={all}
-                  onChange={() => setPicked(all ? [] : props.members.map((m) => m.id))}
+                  checked={picked.includes(m.id)}
+                  onChange={() => toggle(m.id)}
                 />
               </label>
-            ) : null}
-            {shown.map((m) => {
-              const n = props.counts.get(m.id) ?? 0;
-              return (
-                <label key={m.id} className="add-split__row">
-                  <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
-                  <span className="add-split__name">
-                    {m.name}
-                    {n > 0 ? <span className="add-split__sub">{c.splitWithYou(n)}</span> : null}
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(m.id)}
-                    onChange={() => toggle(m.id)}
-                  />
-                </label>
-              );
-            })}
-            {shown.length === 0 ? <p className="cat-sheet__empty">{c.noMatch}</p> : null}
-          </div>
-          {words.foot === null ? null : (
-            <p className="cat-sheet__foot add-split__foot">{words.foot}</p>
-          )}
+            );
+          })}
+          {shown.length === 0 ? <p className="cat-sheet__empty">{c.noMatch}</p> : null}
         </div>
-        <div className="add-split__actions">
-          <button
-            type="button"
-            className="button button--block"
-            disabled={picked.length === 0}
-            onClick={() => props.onAdd(ordered())}
-          >
-            {c.addPeople(picked.length)}
-          </button>
-        </div>
+        {words.foot === null ? null : (
+          <p className="cat-sheet__foot add-split__foot">{words.foot}</p>
+        )}
       </div>
-    </div>
+      <div className="add-split__actions">
+        <button
+          type="button"
+          className="button button--block"
+          disabled={picked.length === 0}
+          onClick={() => props.onAdd(ordered())}
+        >
+          {c.addPeople(picked.length)}
+        </button>
+      </div>
+    </BottomSheet>
   );
 }

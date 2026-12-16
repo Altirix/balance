@@ -43,7 +43,6 @@ interface Props {
   lines: readonly ViewerLine[];
   /** `server`: the processed view is the photo as it will be sent; there is no joined view. */
   kind: 'device' | 'server' | 'stored';
-  initialIndex?: number;
   initialMode?: ViewerMode;
   /** A tap on a line: the screen goes to it. Absent: the lines are drawn but not buttons. */
   onLine?: (key: string) => void;
@@ -81,7 +80,6 @@ export function ReceiptViewer({
   placements,
   lines,
   kind,
-  initialIndex = 0,
   initialMode,
   onLine,
   onClose,
@@ -91,7 +89,7 @@ export function ReceiptViewer({
   const rootRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(Math.min(initialIndex, Math.max(0, photos.length - 1)));
+  const [index, setIndex] = useState(0);
   const current = photos[index];
   const processedOf = useMadePictures(photos, current?.key);
   const hasJoined = kind !== 'server' && photos.some((p) => processedOf(p) !== null);

@@ -13,7 +13,7 @@ import {
 } from '../../features/expenses/item-extras';
 import { itemsGap, type ItemsGap } from '../../features/expenses/items-card';
 import type { MemberOption } from '../../features/expenses/members';
-import { parseAmountText } from '../../features/expenses/money-input';
+import { parseAmountText, type AmountError } from '../../features/expenses/money-input';
 import {
   newItemLine,
   type ItemLineDraft,
@@ -21,8 +21,8 @@ import {
   type SplitEvaluation,
 } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
-import { lineErrors } from './ItemEditorParts';
 import { ALL_TAX, AddExtra, ExtraRows, taxKey, type ExtraKey, type ExtraKind } from './ItemsExtras';
+import { amountMessage, itemNameMessage } from './messages';
 import '../../styles/items-view.css';
 
 /** What is open: an item being typed or changed, or a tax, tip, charge or discount row. */
@@ -523,4 +523,33 @@ function TypingLine(props: {
       {props.onRemove === undefined ? null : <p className="items-view__edit-hint">{c.editHint}</p>}
     </li>
   );
+}
+
+function priceMessage(error: AmountError, digits: number, currency: string): string {
+  return error === 'empty' || error === 'zero' || error === 'invalid' || error === 'negative'
+    ? t.expenses.items.errorPrice
+    : amountMessage(error, digits, currency);
+}
+
+/**
+ * The errors of a line. An open line is being typed in: show only a price that is typed and
+ * wrong. A closed line shows every problem, so the person sees what is left to fix.
+ */
+function lineErrors(
+  line: ItemLineDraft,
+  errs: LineErrors | undefined,
+  open: boolean,
+  currency: string,
+) {
+  const parsed = parseAmountText(line.price, currency, { allowNegative: true });
+  const nameProblem = errs?.name ?? null;
+  const nameError =
+    nameProblem !== null && (!open || nameProblem !== 'empty')
+      ? itemNameMessage(nameProblem)
+      : null;
+  const priceShown = Boolean(errs?.price) && (!open || line.price.trim() !== '');
+  const priceError =
+    priceShown && !parsed.ok ? priceMessage(parsed.error, parsed.digits, currency) : null;
+  const priceText = parsed.ok ? formatAmount(parsed.amount, currency) : '';
+  return { nameError, priceError, priceText };
 }

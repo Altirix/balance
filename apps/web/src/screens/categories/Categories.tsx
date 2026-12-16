@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { MAX_CUSTOM_CATEGORIES } from '@balance/schema';
 import { CategoryTile } from '../../components/CategoryTile';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { PlusIcon, WalletIcon } from '../../components/icons';
 import { builtInRows, groupRowMeta, monthBudgets, ownRows } from '../../features/categories/pages';
 import { liveCategories } from '../../features/categories';
@@ -34,14 +35,7 @@ export function Categories() {
   const budgets = useMemo(() => (state ? monthBudgets(state, todayOf(state)) : null), [state]);
 
   if (ctx === null || state === undefined || budgets === null) {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={c.title} backTo="/more" />
-        <p role="status" className="field__hint">
-          {c.loading}
-        </p>
-      </section>
-    );
+    return <LoadingScreen title={c.title} backTo="/more" text={c.loading} />;
   }
 
   const count = liveCategories(state).length;

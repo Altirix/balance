@@ -1,8 +1,7 @@
 import { useId, useState, type FormEvent, type Ref } from 'react';
-import { createPortal } from 'react-dom';
 import type { BudgetRecord } from '@balance/core';
 import { useModal } from '../../components/useModal';
-import { CloseIcon } from '../../components/icons';
+import { BottomSheet } from '../../components/BottomSheet';
 import { clearBudget, setBudget } from '../../features/budget';
 import {
   amountFieldText,
@@ -160,69 +159,48 @@ export function BudgetSheet(props: BudgetSheetProps) {
   }
 
   const remove = props.target.remove;
-  return createPortal(
-    <div
-      className="filter-sheet-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) props.onClose();
-      }}
+  return (
+    <BottomSheet
+      modal={{ rootRef, onKeyDown }}
+      titleId={titleId}
+      title={group ? s.groupTitle : s.title(props.name)}
+      closeLabel={s.close}
+      className="budget-sheet"
+      busy={busy}
+      onClose={props.onClose}
     >
-      <div
-        ref={rootRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="filter-sheet budget-sheet"
-        onKeyDown={onKeyDown}
-      >
-        <span className="filter-sheet__handle" aria-hidden="true" />
-        <div className="filter-sheet__head">
-          <h2 id={titleId} className="filter-sheet__title">
-            {group ? s.groupTitle : s.title(props.name)}
-          </h2>
-          <button
-            type="button"
-            className="filter-sheet__close"
-            aria-label={s.close}
-            onClick={props.onClose}
-          >
-            <CloseIcon className="icon" />
+      <p className="budget-sheet__intro">{group ? s.groupIntro : s.intro(props.name)}</p>
+      <form onSubmit={save} noValidate>
+        <MonthlyAmount
+          id={`${uid}-amount`}
+          inputRef={keepRef}
+          currency={props.currency}
+          value={text}
+          error={error}
+          note={parsed.ok ? showsNote(group, props.spent, parsed.minor, props.currency) : null}
+          onChange={setText}
+        />
+        {failed ? (
+          <p role="alert" className="notice notice--error">
+            {b.errorFailed}
+          </p>
+        ) : null}
+        <div className="budget-sheet__actions">
+          {remove === null ? null : (
+            <button
+              type="button"
+              className="budget-sheet__remove"
+              disabled={busy}
+              onClick={() => void run(remove, b.cleared(label))}
+            >
+              {s.remove}
+            </button>
+          )}
+          <button type="submit" className="budget-sheet__save" disabled={busy}>
+            {s.save}
           </button>
         </div>
-        <p className="budget-sheet__intro">{group ? s.groupIntro : s.intro(props.name)}</p>
-        <form onSubmit={save} noValidate>
-          <MonthlyAmount
-            id={`${uid}-amount`}
-            inputRef={keepRef}
-            currency={props.currency}
-            value={text}
-            error={error}
-            note={parsed.ok ? showsNote(group, props.spent, parsed.minor, props.currency) : null}
-            onChange={setText}
-          />
-          {failed ? (
-            <p role="alert" className="notice notice--error">
-              {b.errorFailed}
-            </p>
-          ) : null}
-          <div className="budget-sheet__actions">
-            {remove === null ? null : (
-              <button
-                type="button"
-                className="budget-sheet__remove"
-                disabled={busy}
-                onClick={() => void run(remove, b.cleared(label))}
-              >
-                {s.remove}
-              </button>
-            )}
-            <button type="submit" className="budget-sheet__save" disabled={busy}>
-              {s.save}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body,
+      </form>
+    </BottomSheet>
   );
 }

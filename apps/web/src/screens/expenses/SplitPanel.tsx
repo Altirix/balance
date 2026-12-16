@@ -1,6 +1,4 @@
 import {
-  lazy,
-  Suspense,
   useEffect,
   useRef,
   useState,
@@ -8,7 +6,6 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { createPortal } from 'react-dom';
 import type { SplitMethod } from '@balance/schema';
 import { CloseIcon, PlusIcon } from '../../components/icons';
 import { currencySymbol } from '../../features/currency/format';
@@ -24,6 +21,7 @@ import {
 } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { absentLine } from './absent';
+import { AddChips } from './AddChips';
 import { FIELD_IDS } from './expense-form-model';
 import { percentText, sharesOf, sharesText, totalShares } from './split-card-model';
 import { Notice } from './fields';
@@ -281,14 +279,6 @@ function MethodTabs(props: { method: SplitMethod; onChoose: (method: SplitMethod
   );
 }
 
-// "All N members…" opens the sheet, which loads when first opened.
-const AddToSplitSheet = lazy(() =>
-  import('./AddToSplitSheet').then((m) => ({ default: m.AddToSplitSheet })),
-);
-
-/** Chips shown under "Add a member" before the "All N members…" sheet takes over. */
-const ADD_CHIPS = 3;
-
 /**
  * "+ Add a member", then the chips (boards AddExpenseAddPerson, AddExpenseAddMany): "+ Everyone"
  * when two or more can join, each person, and past three, "All N members…", which opens the
@@ -303,9 +293,6 @@ function AddMembers(props: {
 }) {
   const c = t.sheets.split;
   const [open, setOpen] = useState(false);
-  const [sheet, setSheet] = useState(false);
-  const allRef = useRef<HTMLButtonElement>(null);
-  const many = props.addable.length > ADD_CHIPS;
   if (props.addable.length === 0) return null;
   if (!open) {
     return (
@@ -316,61 +303,17 @@ function AddMembers(props: {
     );
   }
   return (
-    <div className="split-card__adding" role="group" aria-label={c.addMember}>
-      <span className="split-card__adding-label" aria-hidden="true">
-        {c.addLabel}
-      </span>
-      {!many && props.addable.length > 1 ? (
-        <button
-          type="button"
-          className="cat-chip split-chip--all"
-          aria-label={c.everyoneLabel}
-          onClick={() => props.onAdd(props.addable.map((m) => m.id))}
-        >
-          {c.everyone}
-        </button>
-      ) : null}
-      {props.addable.slice(0, ADD_CHIPS).map((m) => (
-        <button
-          key={m.id}
-          type="button"
-          className="cat-chip"
-          aria-label={c.addOneLabel(m.name)}
-          onClick={() => props.onAdd([m.id])}
-        >
-          {c.addOne(m.name)}
-        </button>
-      ))}
-      {many ? (
-        <button
-          ref={allRef}
-          type="button"
-          className="cat-chip cat-chip--more"
-          aria-haspopup="dialog"
-          onClick={() => setSheet(true)}
-        >
-          {c.allMembers(props.everyone)}
-        </button>
-      ) : null}
-      {sheet
-        ? createPortal(
-            <Suspense fallback={null}>
-              <AddToSplitSheet
-                members={props.addable}
-                counts={props.counts}
-                tones={props.tones}
-                returnRef={allRef}
-                onClose={() => setSheet(false)}
-                onAdd={(ids) => {
-                  setSheet(false);
-                  props.onAdd(ids);
-                }}
-              />
-            </Suspense>,
-            document.body,
-          )
-        : null}
-    </div>
+    <AddChips
+      members={props.addable}
+      everyone={props.everyone}
+      counts={props.counts}
+      tones={props.tones}
+      label={c.addMember}
+      lead={c.addLabel}
+      chipLabel={c.addOneLabel}
+      everyoneChip
+      onAdd={props.onAdd}
+    />
   );
 }
 

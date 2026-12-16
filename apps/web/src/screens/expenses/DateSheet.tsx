@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { CloseIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
+import { BottomSheet } from '../../components/BottomSheet';
 import {
   DATE_MODES,
   dateOperatorOf,
@@ -68,97 +67,75 @@ export default function DateSheet(props: DateSheetProps) {
   const [y, m] = month.split('-').map(Number) as [number, number];
   const outside = rangeOutside(pick, y, m);
 
-  return createPortal(
-    <div
-      className="filter-sheet-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
-      }}
+  return (
+    <BottomSheet
+      modal={{ rootRef, onKeyDown }}
+      titleId={`${uid}-title`}
+      title={d.title}
+      closeLabel={s.close}
+      closeRef={keepRef}
+      className="date-sheet"
+      onClose={props.onClose}
     >
-      <div
-        ref={rootRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${uid}-title`}
-        className="filter-sheet date-sheet"
-        onKeyDown={onKeyDown}
-      >
-        <span className="filter-sheet__handle" aria-hidden="true" />
-        <div className="filter-sheet__head">
-          <h2 id={`${uid}-title`} className="filter-sheet__title">
-            {d.title}
-          </h2>
+      <div role="group" aria-label={d.modesLabel} className="date-sheet__modes">
+        {DATE_MODES.map((mode) => (
           <button
-            ref={keepRef}
+            key={mode}
             type="button"
-            className="filter-sheet__close"
-            aria-label={s.close}
-            onClick={props.onClose}
+            aria-pressed={pick.mode === mode}
+            onClick={() => setPick(withMode(pick, mode))}
           >
-            <CloseIcon className="icon" />
+            {d.modes[mode]}
           </button>
-        </div>
-        <div role="group" aria-label={d.modesLabel} className="date-sheet__modes">
-          {DATE_MODES.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={pick.mode === mode}
-              onClick={() => setPick(withMode(pick, mode))}
-            >
-              {d.modes[mode]}
-            </button>
-          ))}
-        </div>
-        <div role="group" aria-label={d.presetsLabel} className="date-sheet__presets">
-          {presetsOf(pick.mode).map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              className="cat-chip"
-              onClick={() => {
-                const picked = pickOfPreset(preset, pick.mode, props.today);
-                setPick(picked);
-                setMonth((picked.from ?? props.today).slice(0, 7));
-              }}
-            >
-              {d.presets[preset]}
-            </button>
-          ))}
-        </div>
-        <MonthCalendar
-          month={month}
-          expenseDays={props.expenseDays}
-          isEnd={(day) => day === pick.from || (pick.mode === 'range' && day === pick.to)}
-          inside={(day) => isInside(pick, day)}
-          onMove={(by) => setMonth(movedMonth(month, by))}
-          onTap={(day) => setPick(tapDay(pick, day))}
-          note={<OutsideNote {...outside} />}
-        />
-        <Readback pick={pick} operator={operator} total={total} />
-        <div className="filter-sheet__actions">
+        ))}
+      </div>
+      <div role="group" aria-label={d.presetsLabel} className="date-sheet__presets">
+        {presetsOf(pick.mode).map((preset) => (
           <button
+            key={preset}
             type="button"
-            className="filter-sheet__clear"
-            onClick={() => setPick({ mode: pick.mode, from: null, to: null })}
-          >
-            {s.clear}
-          </button>
-          <button
-            type="button"
-            className="filter-sheet__show"
-            disabled={half || (operator !== '' && total === 0)}
+            className="cat-chip"
             onClick={() => {
-              props.onSet(next);
-              props.onClose();
+              const picked = pickOfPreset(preset, pick.mode, props.today);
+              setPick(picked);
+              setMonth((picked.from ?? props.today).slice(0, 7));
             }}
           >
-            {operator !== '' && total === 0 && !half ? d.showNone : s.show(total)}
+            {d.presets[preset]}
           </button>
-        </div>
+        ))}
       </div>
-    </div>,
-    document.body,
+      <MonthCalendar
+        month={month}
+        expenseDays={props.expenseDays}
+        isEnd={(day) => day === pick.from || (pick.mode === 'range' && day === pick.to)}
+        inside={(day) => isInside(pick, day)}
+        onMove={(by) => setMonth(movedMonth(month, by))}
+        onTap={(day) => setPick(tapDay(pick, day))}
+        note={<OutsideNote {...outside} />}
+      />
+      <Readback pick={pick} operator={operator} total={total} />
+      <div className="filter-sheet__actions">
+        <button
+          type="button"
+          className="filter-sheet__clear"
+          onClick={() => setPick({ mode: pick.mode, from: null, to: null })}
+        >
+          {s.clear}
+        </button>
+        <button
+          type="button"
+          className="filter-sheet__show"
+          disabled={half || (operator !== '' && total === 0)}
+          onClick={() => {
+            props.onSet(next);
+            props.onClose();
+          }}
+        >
+          {operator !== '' && total === 0 && !half ? d.showNone : s.show(total)}
+        </button>
+      </div>
+    </BottomSheet>
   );
 }
 

@@ -2,7 +2,7 @@ import '../styles/currency.css';
 import { t } from '../i18n';
 
 /** Small clock drawing. Decorative: the word "Provisional" always sits beside it. */
-export function ClockIcon() {
+function ClockIcon() {
   return (
     <svg className="clock-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />

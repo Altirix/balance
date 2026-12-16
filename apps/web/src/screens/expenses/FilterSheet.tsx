@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { t } from '../../i18n';
-import { CloseIcon, SearchIcon, TickIcon } from '../../components/icons';
+import { SearchIcon, TickIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
+import { BottomSheet } from '../../components/BottomSheet';
 import '../../styles/filter-sheet.css';
 
 /** One row of a filter sheet: a tile or avatar, the name, an optional line under it, a count. */
@@ -63,81 +63,58 @@ export function FilterSheet(props: FilterSheetProps) {
   const toggle = (id: string) =>
     setTicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
 
-  return createPortal(
-    <div
-      className="filter-sheet-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
-      }}
+  return (
+    <BottomSheet
+      modal={{ rootRef, onKeyDown }}
+      titleId={titleId}
+      title={props.title}
+      closeLabel={s.close}
+      closeRef={keepRef}
+      onClose={props.onClose}
     >
-      <div
-        ref={rootRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="filter-sheet"
-        onKeyDown={onKeyDown}
-      >
-        <span className="filter-sheet__handle" aria-hidden="true" />
-        <div className="filter-sheet__head">
-          <h2 id={titleId} className="filter-sheet__title">
-            {props.title}
-          </h2>
-          <button
-            ref={keepRef}
-            type="button"
-            className="filter-sheet__close"
-            aria-label={s.close}
-            onClick={props.onClose}
-          >
-            <CloseIcon className="icon" />
-          </button>
-        </div>
-        {props.searchLabel === undefined ? null : (
-          <label className="filter-sheet__search">
-            <SearchIcon className="icon" />
-            <input
-              type="search"
-              aria-label={props.searchLabel}
-              placeholder={props.searchLabel}
-              autoComplete="off"
-              enterKeyHint="search"
-              value={find}
-              onChange={(e) => setFind(e.target.value)}
-            />
-          </label>
-        )}
-        <div className="filter-sheet__list" role="group" aria-labelledby={titleId}>
-          {shown.map((o) => (
-            <SheetRow
-              key={o.id}
-              option={o}
-              checked={ticked.includes(o.id)}
-              onToggle={() => toggle(o.id)}
-            />
-          ))}
-          {shown.length === 0 ? <p className="filter-sheet__empty">{s.noCategory}</p> : null}
-        </div>
-        {readback === null ? null : (
-          <div className="filter-sheet__readback" role="status">
-            <span className="filter-sheet__readback-text">
-              <span className="filter-sheet__readback-label">{readback.label}</span>
-              <code className="filter-sheet__readback-op">{readback.operator}</code>
-            </span>
-            <span className="filter-sheet__count">{s.count(total)}</span>
-          </div>
-        )}
-        <div className="filter-sheet__actions">
-          <button type="button" className="filter-sheet__clear" onClick={() => setTicked([])}>
-            {s.clear}
-          </button>
-          <button type="button" className="filter-sheet__show" onClick={() => props.onApply(ids)}>
-            {s.show(total)}
-          </button>
-        </div>
+      {props.searchLabel === undefined ? null : (
+        <label className="filter-sheet__search">
+          <SearchIcon className="icon" />
+          <input
+            type="search"
+            aria-label={props.searchLabel}
+            placeholder={props.searchLabel}
+            autoComplete="off"
+            enterKeyHint="search"
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+          />
+        </label>
+      )}
+      <div className="filter-sheet__list" role="group" aria-labelledby={titleId}>
+        {shown.map((o) => (
+          <SheetRow
+            key={o.id}
+            option={o}
+            checked={ticked.includes(o.id)}
+            onToggle={() => toggle(o.id)}
+          />
+        ))}
+        {shown.length === 0 ? <p className="filter-sheet__empty">{s.noCategory}</p> : null}
       </div>
-    </div>,
-    document.body,
+      {readback === null ? null : (
+        <div className="filter-sheet__readback" role="status">
+          <span className="filter-sheet__readback-text">
+            <span className="filter-sheet__readback-label">{readback.label}</span>
+            <code className="filter-sheet__readback-op">{readback.operator}</code>
+          </span>
+          <span className="filter-sheet__count">{s.count(total)}</span>
+        </div>
+      )}
+      <div className="filter-sheet__actions">
+        <button type="button" className="filter-sheet__clear" onClick={() => setTicked([])}>
+          {s.clear}
+        </button>
+        <button type="button" className="filter-sheet__show" onClick={() => props.onApply(ids)}>
+          {s.show(total)}
+        </button>
+      </div>
+    </BottomSheet>
   );
 }
 

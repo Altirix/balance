@@ -36,7 +36,6 @@ import {
   type RecurringEvaluation,
 } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { SplitEditor } from '../expenses/SplitEditor';
@@ -181,7 +180,6 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
         methods={methods}
         payers={payers}
         groupMemberIds={groupMemberIds}
-        today={today}
         onApply={(split) => {
           patch({ split });
           setView('form');
@@ -404,7 +402,6 @@ interface SplitViewProps {
   methods: readonly SplitMethod[];
   payers: MemberOption[];
   groupMemberIds: string[];
-  today: string;
   onApply: (split: SplitDraft) => void;
   onCancel: () => void;
 }
@@ -417,7 +414,6 @@ function SplitView({
   methods,
   payers,
   groupMemberIds,
-  today,
   onApply,
   onCancel,
 }: SplitViewProps) {
@@ -440,7 +436,6 @@ function SplitView({
       currency={draft.currency}
       groupMemberIds={groupMemberIds}
       members={members}
-      dateLabel={formatShortDate(draft.anchor, today)}
       payerName={memberName(state, draft.payerId)}
       methods={methods}
       membersHeading={t.recurring.form.splitMembersHeading}

@@ -161,16 +161,6 @@ export function InfoIcon({ className }: IconProps) {
   );
 }
 
-/** Success notice: a circle with a check. */
-export function CheckCircleIcon({ className }: IconProps) {
-  return (
-    <Icon className={className}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8 12.5 3 3 5-6" />
-    </Icon>
-  );
-}
-
 /** Warning notice: a triangle with an exclamation mark. */
 export function WarningIcon({ className }: IconProps) {
   return (

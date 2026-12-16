@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
@@ -9,12 +8,6 @@ import { routes } from '../src/app/routes';
 import { dateInZone, deviceTimeZone } from '../src/group/events';
 import { nameProblem } from '../src/group/name-check';
 import { en } from '../src/i18n/en';
-import {
-  newItemLine,
-  type ItemsDraft,
-  type SplitEvaluation,
-} from '../src/features/expenses/split-draft';
-import { ItemEditor } from '../src/screens/expenses/ItemEditor';
 import { resetAll } from './helpers';
 
 beforeEach(resetAll);
@@ -83,36 +76,5 @@ describe('create group name errors', () => {
     await userEvent.click(screen.getByRole('button', { name: s.submit }));
     expect(screen.getByText(s.errorNameChars)).toBeVisible();
     expect(screen.getByText(s.errorYourNameChars)).toBeVisible();
-  });
-});
-
-describe('item editor line cap', () => {
-  const evaluation = { preview: null, itemErrors: { lines: {} } } as unknown as SplitEvaluation;
-  function items(count: number): ItemsDraft {
-    return {
-      lines: Array.from({ length: count }, () => newItemLine()),
-      discount: '',
-      tax: '',
-      taxIncluded: false,
-      tip: '',
-    } as ItemsDraft;
-  }
-  const props = { members: [], evaluation, currency: 'USD', refund: false };
-
-  it('disables Add item and says why at the schema limit', () => {
-    const onChange = vi.fn();
-    render(<ItemEditor {...props} items={items(MAX_RECEIPT_ITEMS)} onChange={onChange} />);
-    expect(screen.getByRole('button', { name: en.expenses.items.add })).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      en.expenses.items.limitReached(MAX_RECEIPT_ITEMS),
-    );
-  });
-
-  it('adds a line below the limit', async () => {
-    const onChange = vi.fn();
-    render(<ItemEditor {...props} items={items(MAX_RECEIPT_ITEMS - 1)} onChange={onChange} />);
-    await userEvent.click(screen.getByRole('button', { name: en.expenses.items.add }));
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

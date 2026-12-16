@@ -12,7 +12,6 @@ interface CurrencyPickerProps {
   onChange: (code: string) => void;
   /** Visible caption above the button. */
   label?: string;
-  disabled?: boolean;
   /** A small pill showing the code only, under a big amount (board AddExpense). */
   pill?: boolean;
 }
@@ -23,14 +22,7 @@ interface CurrencyPickerProps {
  * symbol. The search field is a combobox with a listbox: arrow keys move, Enter picks, Escape
  * closes and returns focus to the button.
  */
-export function CurrencyPicker({
-  id,
-  value,
-  onChange,
-  label,
-  disabled,
-  pill = false,
-}: CurrencyPickerProps) {
+export function CurrencyPicker({ id, value, onChange, label, pill = false }: CurrencyPickerProps) {
   const p = t.currency.picker;
   const uid = useId();
   const listId = `${uid}-list`;
@@ -144,7 +136,6 @@ export function CurrencyPicker({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={p.openLabel(current)}
-        disabled={disabled}
         onClick={() => (open ? close(false) : setOpen(true))}
       >
         <span aria-hidden="true">{pill || symbol === value ? value : `${symbol} ${value}`}</span>

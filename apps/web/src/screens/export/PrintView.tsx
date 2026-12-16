@@ -5,6 +5,7 @@ import { useExpenseScreenContext } from '../../features/expenses/state';
 import { EXPORT_PATH, PRINT_QUERY, buildPrintModel } from '../../features/export';
 import { todayOf } from '../../features/settlements/actions';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { TableScroll } from '../../components/TableScroll';
 import { t } from '../../i18n';
 import '../../styles/export.css';
@@ -42,12 +43,13 @@ export function PrintView() {
 
   if (model === null) {
     return (
-      <section aria-labelledby="screen-title" className="print stack">
-        <PageHeader title={s.title} backTo={EXPORT_PATH} backLabel={s.back} />
-        <p role="status" className="field__hint">
-          {s.loading}
-        </p>
-      </section>
+      <LoadingScreen
+        title={s.title}
+        backTo={EXPORT_PATH}
+        backLabel={s.back}
+        className="print stack"
+        text={s.loading}
+      />
     );
   }
 
