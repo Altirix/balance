@@ -1,6 +1,51 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { buildPrintModel, downloadText, REVOKE_DELAY_MS } from '../src/features/export';
-import { LogMaker, blobBytes, richLog } from './export-support';
+import { LogMaker, blobBytes, budgetLog, richLog } from './export-support';
+
+describe('print model budgets', () => {
+  it('compares spending with each budget when the period is one whole month', () => {
+    const { log } = budgetLog();
+    const model = buildPrintModel(
+      log.state,
+      { from: '2026-03-01', to: '2026-03-31' },
+      '2026-04-02',
+    );
+    expect(model.budgets.noteText).toBe('Spending is counted for 2026-03.');
+    expect(model.budgets.rows).toEqual([
+      {
+        name: 'Whole group',
+        amountText: '£60.00',
+        spentText: '£70.00',
+        statusText: 'Over budget by £10.00',
+        over: true,
+      },
+      {
+        name: 'Food',
+        amountText: '£50.00',
+        spentText: '£40.00',
+        statusText: '£10.00 left',
+        over: false,
+      },
+    ]);
+  });
+
+  it('shows the budget amounts alone for a period that is not one month', () => {
+    const { log } = budgetLog();
+    const model = buildPrintModel(log.state, { from: null, to: null }, '2026-04-02');
+    expect(model.budgets.rows.map((r) => [r.name, r.amountText, r.spentText])).toEqual([
+      ['Whole group', '£60.00', null],
+      ['Food', '£50.00', null],
+    ]);
+    expect(model.budgets.noteText).toMatch(/one whole month/);
+  });
+
+  it('has no rows for a group without a budget', () => {
+    const { log } = richLog();
+    expect(buildPrintModel(log.state, { from: null, to: null }, '2026-12-05').budgets.rows).toEqual(
+      [],
+    );
+  });
+});
 
 describe('print model', () => {
   it('holds the group name, balances, transfers, expenses, and category totals', () => {

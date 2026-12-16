@@ -130,7 +130,7 @@ function settlementAmountText(ctx: LineContext, s: SettlementRecord['data']): st
   return formatWithBase(s.amount, s.currency, s.base_amount, baseCurrencyOf(ctx, s.currency));
 }
 
-function amountOf(type: EntityType, record: EntityRecord, ctx: LineContext): string {
+export function amountOf(type: EntityType, record: EntityRecord, ctx: LineContext): string {
   if (type === 'expense') {
     return expenseAmountText(ctx, (record as ExpenseRecord).data);
   }

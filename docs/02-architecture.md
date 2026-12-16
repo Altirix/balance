@@ -303,6 +303,7 @@ sequenceDiagram
 | Immutability | A database trigger refuses `UPDATE`, `DELETE`, and `TRUNCATE` on `events`. Only a group purge deletes. |
 | State cache | The loader keeps folded states in memory, bounded by groups and bytes. A cold fold reads pages. |
 | Photo limit | `attachments/presence.ts`: an owner with `MAX_ATTACHMENTS_PER_OWNER` (5) live photos refuses a sixth with `ATTACHMENT_LIMIT`. A rollback that restores a photo counts too. It is an API rule, not a fold rule, so old logs still fold. |
+| Category limit | `categories/limit.ts`: a group with `MAX_CUSTOM_CATEGORIES` (30) categories that are not archived refuses a `category.created` with `CATEGORY_LIMIT`. A rollback that brings an archived category back counts too. Events of an import batch are not counted. It is an API rule, not a fold rule, so old logs still fold. |
 | File check | An `attachment.added` needs a ledger row with the same id and SHA-256. Else `ATTACHMENT_MISSING` (section 9). |
 | Rate claims | A member event that claims a `provider` rate must match the final server rate. Else `RATE_MISMATCH` or `RATE_UNAVAILABLE` ([04 Algorithms](04-algorithms.md) section 4.7). |
 | Import batches | A batch may span several pushes, `import.committed` last ([03 Data model](03-data-model.md) section 5b). A refused commit is remembered until the head moves. |
@@ -347,6 +348,7 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 | `API_ACK_NO_PROXY` | false | Needed when `API_HOST` is not loopback and no proxy hop is trusted. Else start fails. |
 | `CORS_ALLOWED_ORIGINS` | not supported | Start fails if it is set. The app and the API share one origin. |
 | `LOG_LEVEL`, `APP_VERSION` | `info`, `0.0.0` | Logging and the `/healthz` version |
+| `GROUP_CREATION` | `open` | `open` or `operator`. Start fails for any other value. With `operator`, `POST /v1/groups` answers 403 `group_creation_closed` (D34). |
 
 ### 5.6 Routes
 
@@ -355,7 +357,8 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 | Method | Path | Purpose | Auth and budget |
 |---|---|---|---|
 | GET | `/healthz` | Liveness and version | None |
-| POST | `/groups` | Create a group. Body holds `group.created`. The server stores the token hash. | New token, `groupCreate` per IP, `groupCreateGlobal` |
+| POST | `/groups` | Create a group. Body holds `group.created`. The server stores the token hash. With `GROUP_CREATION=operator` it answers 403 `group_creation_closed` before it reads the token or spends a budget. | New token, `groupCreate` per IP, `groupCreateGlobal` |
+| GET | `/instance` | Public setting `group_creation`: `open` or `operator` (D34). The app reads it on the landing screen. | None, no budget |
 | GET | `/groups/{id}` | Name, base currency, time zone, head seq, PIN set, `deletion_planned_on` | Token, grant |
 | POST | `/groups/{id}/events` | Push up to 200 events. Idempotent by event id. A result for each event. | Token, grant, push budget |
 | GET | `/groups/{id}/events?after=&limit=` | Pull up to 500 events after the cursor. Returns `next`, `has_more`. | Token, grant, pull budget |
@@ -375,7 +378,7 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 
 The device id travels in the event envelope (`device_id`) and in the unlock, PIN, and link bodies. CORS allows an `X-Device-Id` header, but the client does not send it.
 
-There is no server export route. CSV, print summary, and JSON export are all made on the device.
+There is no server export route. CSV, print summary, and JSON export are all made on the device. The CSV files are expenses and payments, balances, and budgets. The print summary has a Budgets table.
 
 ### 5.7 Answers and error codes
 
@@ -393,13 +396,14 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 | Push error codes (`PUSH_ERROR_CODES` in `packages/schema/src/sync.ts`) | Source |
 |---|---|
 | `WRONG_GROUP`, `GROUP_NOT_CREATED`, `SEQ_GAP`, `OPTIMISTIC_STATE`, `UNKNOWN_ENTITY`, `ENTITY_EXISTS`, `ENTITY_DELETED`, `VERSION_MISMATCH`, `UNKNOWN_REFERENCE`, `ROLLBACK_TARGET_INVALID`, `BATCH_INVALID`, `BATCH_SIZE_LIMIT`, `INVARIANT_VIOLATION` | The fold (`ProjectionError`) |
-| `ID_REUSE`, `AUTHOR_NOT_MEMBER`, `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING`, `ATTACHMENT_LIMIT`, `BATCH_OPEN_LIMIT`, `RATE_MISMATCH`, `RATE_UNAVAILABLE` | The API |
+| `ID_REUSE`, `AUTHOR_NOT_MEMBER`, `SYSTEM_AUTHOR`, `ABORTED`, `ATTACHMENT_MISSING`, `ATTACHMENT_LIMIT`, `CATEGORY_LIMIT`, `BATCH_OPEN_LIMIT`, `RATE_MISMATCH`, `RATE_UNAVAILABLE` | The API |
 
 | Answer | Meaning | Client action |
 |---|---|---|
 | 400 | Invalid JSON or request | Bug. Do not retry. |
 | 401 `unauthorized` | Uniform auth failure | Hold the outbox. Show the paste field for a new link. |
 | 403 `pin_required` | Valid token, no valid grant | Ask for the PIN |
+| 403 `group_creation_closed` | `POST /groups` on a server with `GROUP_CREATION=operator` (D34). Also a restore or an import that makes a new group. | Show "New groups are created by the person who runs this server." Do not retry. |
 | 408 `attachment_timeout`, `scan_image_timeout` | Body slower than its deadline | Retry with backoff |
 | 409 `group_exists`, `token_in_use`, `attachment_conflict` | Id or token already used | Bug, or a new id |
 | 410 `group_deleted` | Group deleted (section 10) | Clear the group on this device |
@@ -420,9 +424,31 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 |---|---|---|
 | `ATTACHMENT_MISSING` | The server has no file for an `attachment.added` | The upload queue uploads again, then resends the same event (section 9) |
 | `ATTACHMENT_LIMIT` | Owner already holds 5 live photos | Tell the member. The orphan file is cleaned up later. |
+| `CATEGORY_LIMIT` | The group already has 30 custom categories that are not archived | Tell the member. Archive a category first. The categories screen stops at 30, so this is rare. |
 | `RATE_MISMATCH`, `RATE_UNAVAILABLE` | Provider rate claim does not match the server table, or the table has no final rate yet | Drop a `*.rate_confirmed` and plan again after the next refresh. For an edit, the member picks a manual rate. |
 | `BATCH_OPEN_LIMIT` | `quota.maxOpenBatchesPerGroup` open import batches | Finish or roll back an open import |
 | `BATCH_SIZE_LIMIT`, `BATCH_INVALID` | Import batch breaks a rule: count, bytes, sender, content, closed | Close with `batch.rolled_back` and plan again |
+
+### 5.8 Operator tool (`balance-admin`)
+
+A command-line tool in `apps/api/src/admin`. It is not part of the HTTP surface. It reads the same `DATABASE_URL` and `LIMITS_FILE` as the API, opens one short connection, and exits. The image has no build step, so it runs through `tsx` like the API: `node --import tsx src/admin/cli.ts`, or `pnpm --filter @balance/api admin`.
+
+| Command | What it does | Where the work happens |
+|---|---|---|
+| `groups list` | One row per group. Sorts by created date, last member activity, event bytes, or event count. | One page query on `groups` with a limit, in pages of 200. Name, newest event, and file totals are index probes for the page only. Member and expense counts are `distinct on` over lifecycle events of the page. |
+| `groups show <id>` | The same fields, member names, currencies, counts by event type, open import batches. `--events N` prints stored JSON. | Queries for one group. |
+| `groups create` | Makes a group and prints the join link once. | `createGroupWithEvents`, the function behind `POST /v1/groups`, with the same request check and the instance caps. |
+| `groups delete <id> --yes` | Deletes a group like a member delete. | `deleteGroupByOperator`, then `finishGroupPurge`. Both live in `db/group-delete.ts` with the member path. |
+| `stats` | Totals against the caps, groups per month. | Four aggregate queries. |
+
+Notes:
+
+- The group name is not a column that follows renames. `groups.name` is the name at creation. The tool reads the payload of the newest `group.created` or `group.updated` event of the group, one index probe each, and falls back to the column.
+- Member and expense counts come from the newest lifecycle event of each entity. Rollbacks are not applied, because that needs the full projection. The counts are for an overview.
+- `last activity` filters and sorts use `groups.last_activity_at`, the clock of the inactive group rule. The `LAST EVENT` column is the newest event of any author.
+- Delete shares `markGroupDeleted` and `finishGroupPurge` with the member route and the worker. The operator path takes the same row lock and writes the same mark, tombstone, and notice. The tombstone holds hashes only, so there is no actor field and nothing to record. The in-memory scan jobs of the API process are not dropped, because the tool runs in another process. They end by their own time limit.
+- Output never holds a token, grant, or PIN hash. A failed query prints the error class and SQLSTATE only.
+- Exit codes: 0 ok, 1 failed, 2 usage or invalid value, 3 configuration, 4 not found, 5 `--yes` missing, 6 refused by a cap.
 
 ## 6. apps/worker
 
@@ -1117,7 +1143,7 @@ Budgets are token buckets in memory. They reset on restart. The client IP comes 
 | `MIN_PIN_LENGTH`, `MAX_PIN_LENGTH` | 6, 12 |
 | `MAX_GROUP_NAME_LENGTH`, `MAX_MEMBER_NAME_LENGTH`, `MAX_TITLE_LENGTH`, `MAX_NOTE_LENGTH` | 100, 100, 200, 2000 |
 | `MAX_CATEGORY_NAME_LENGTH`, `MAX_CATEGORY_ICON_LENGTH` | 60, 32 |
-| `MAX_CUSTOM_CATEGORIES` | 30 custom categories that are not archived. The categories screen stops there. The fold does not check it. |
+| `MAX_CUSTOM_CATEGORIES` | 30 custom categories that are not archived. The categories screen stops there, and the server refuses a 31st with `CATEGORY_LIMIT`. The fold does not check it. |
 | `MAX_RECEIPT_ITEMS`, `MAX_RECEIPT_ASSIGNEE_ENTRIES` | 200 lines, 2,000 member entries (`RECEIPT_TOO_LARGE`) |
 | `MAX_ITEM_ASSIGNMENTS_PER_EVENT` | 400 |
 | `MAX_RECURRING_CATCH_UP` | 400 runs per bill per tick |
@@ -1182,22 +1208,76 @@ Two readers make the same draft, so the review and assign screens are the same. 
 
 ### 13.1 On-device reader (D33)
 
-Tesseract compiled to WebAssembly runs in a web worker and finds text lines. `parseReceiptText` in core builds the draft ([04 Algorithms](04-algorithms.md) section 3.10). No request carries the photo. English only.
+The device reads the photo itself. No request carries the photo. English only. There are two readers behind one engine interface (`OcrEngine` in `features/scan/ocr/engine.ts`):
 
-The reader does more than find text. For a receipt with item codes it finds the paper in the photo and makes it straight. It removes pen strokes. It prepares the photo two ways, reads each, and lets the two readings vote on every line. The vote never invents a value: each value was read at least once. A device with 4 cores or fewer, or 4 GB of memory or less, reads once. See `SCAN_READINGS` and `readingCount` in `features/scan/`. A receipt with no item codes still goes through the plain parser.
+- **PaddleOCR** is the default (`SCAN_DEFAULT_ENGINE` in `features/scan/constants.ts`). It is the PP-OCRv4 mobile text detector and English line recogniser. ONNX Runtime Web (WebAssembly) runs them in a module worker. The detector finds text boxes. The recogniser reads a strip cut from each box. The boxes of one printed row are joined into one line along the row's slope.
+- **Tesseract** compiled to WebAssembly is the fallback. It runs in its own worker.
 
-The limits are real. A long, slanted, or pen-marked receipt still needs a check line by line. The review marks what the checks doubt. It cannot see an error that every reading shares.
+Both give the same OCR page, so the parsers of core are the same. Coded receipts use `readReceiptLayout`, `mergeReceiptPages` and `layoutScanDraft`. The rest use `parseReceiptText` ([04 Algorithms](04-algorithms.md) section 3.10).
+
+The pure parts of the PaddleOCR reader are in core, in `packages/core/src/receipt/ocr/`. They are the detector post-processing, the strip cut, the CTC decoding and the row join. Spaces are put back from the gaps between characters. `readOcrBoxes` runs the two models through a small runtime interface. The app's worker and the eval harness use the same code.
+
+#### Which reader, and the preparation
+
+`readerPlan` in `features/scan/readings.ts` picks the reader once per page. It is pure and tested.
+
+| Device | Reader |
+|---|---|
+| WebAssembly SIMD, more than 4 GB (or memory not given) | PaddleOCR, one reading per photo, detector input 1600 px |
+| WebAssembly SIMD, 3 or 4 GB | PaddleOCR, one reading, detector input 1280 px |
+| 2 GB or less (`SCAN_PADDLE_MIN_MEMORY_GB`), or no SIMD | Tesseract, with the readings of `readingCount` |
+
+A device with 4 cores or fewer still uses PaddleOCR. It runs one thread anyway (see Threads below). On the test receipt PaddleOCR left 2 money fixes, Tesseract 23.
+
+Both readers start from `prepareReceiptReadings` in core. It finds the paper, cuts it out, makes it straight and levels the rows. Tesseract then gets a light blur and a hard threshold. It reads up to three preparations that vote (`RECEIPT_READINGS`). PaddleOCR gets one grey picture with no threshold (`PADDLE_READING`). The threshold broke the print at the paper's left edge and on curled paper. This model was also trained on grey photos. A second PaddleOCR reading that votes made the result worse, so there is none.
+
+#### Fallback
+
+`device.ts` holds the reader of the page. It falls back to Tesseract for the rest of the page when PaddleOCR cannot start:
+
+- its files fail to download (network, status, or a wrong hash);
+- the device is offline, the PaddleOCR files were never downloaded, and the Tesseract files are on the device;
+- its worker or runtime does not load, or it runs out of memory. The same photo then goes to Tesseract at once.
+
+A timeout, a cancel or a photo with no text does not fall back. So a scan is never worse than with Tesseract alone. E2e spec 29 refuses every PaddleOCR file and checks that Tesseract reads the receipt.
+
+#### Files
+
+| Part | PaddleOCR | Tesseract |
+|---|---|---|
+| Folder | `/ocr/ppocrv4-en-1-ort1.31.1/` | `/ocr/7.0.0/` |
+| Files | `ort.wasm.bundle.min.mjs` (77 KB, ONNX Runtime with its loader inside), `ort-wasm-simd-threaded.wasm` (14.8 MB), `det.onnx` (2.4 MB), `rec-en.onnx` (3.9 MB) | `engine.js` (63 KB), `worker.min.js` (111 KB), a core `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB), `eng.traineddata.gz` (2.95 MB) |
+| First use | About 21 MB of files, about 10 MB on the wire: Caddy compresses the WebAssembly to about 3.8 MB with gzip. The model files go as they are; their weights barely pack. | About 7 MB |
+| From | `onnxruntime-web` 1.31.1 from npm. The models are in `apps/web/ocr-models/` (see below). | `tesseract.js`, `tesseract.js-core`, `@tesseract.js-data/eng` from npm |
+| Licence | ONNX Runtime: MIT. Models: Apache-2.0. See `apps/web/ocr-models/NOTICE.md`. | Apache-2.0 |
+| Cache | `balance-ocr-ppocrv4-en-1-ort1.31.1` | `balance-ocr-7.0.0` |
+
+The dictionary of the English recogniser is not a file. It is `EN_CHARSET` in core: 94 printable ASCII characters and two space classes.
+
+The models come from the npm package `paddle-ocr-onnx-models` 0.2.0 (`ch_PP-OCRv4_det_infer.onnx`, `en_PP-OCRv4_rec.onnx`). `tests/eval/scripts/quantise-models.py` stores their weights as float16, with a cast back to float32 in front of each use. They compute in float32 and read the same as the originals, at half the bytes. Dynamic int8 copies were tried and lost most lines, so they are not shipped. The script needs Python. The build does not: it reads the files from the repository.
 
 | Part | Detail |
 |---|---|
-| Files | `/ocr/7.0.0/`: `engine.js` (63 KB loader), `worker.min.js` (111 KB), a core `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB, the device picks), `eng.traineddata.gz` (2.95 MB). About 7 MB on first use. |
-| Origin | All from the app origin. No CDN. |
-| Build | `apps/web/ocr-assets.ts` copies the files from `node_modules` into the build and serves them in `vite dev`. The build stops if `tesseract.js` is not `OCR_VERSION` or a file misses its pinned SHA-256 in `OCR_FILES`. |
-| Load | Lazy. Not in the main bundle or the precache (`globIgnores: ['ocr/**']`). The first scan downloads into Cache Storage `balance-ocr-<version>` with progress. |
-| Integrity | `downloadReader` hashes each file and throws `integrity` before `cache.put` |
-| Offline | A `CacheFirst` route for the version folder. Later scans work offline. |
-| Worker | `createWorker` with app-origin paths, `workerBlobURL: false`, `cacheMethod: 'none'`. Ends after 30 s idle, on cancel, on a 2 minute timeout, and when the screen closes. |
-| Code | `features/scan/ocr/`: `constants.ts`, `assets.ts`, `prepare.ts` (grey, upscale), `engine.ts`, `run.ts`. A one photo scan reads once as before. When that page has `SCAN_STITCH_MIN_CODED_ROWS` coded rows, the photo is read again the better way. |
+| Origin | All from the app origin. No CDN. The worker reads the WebAssembly bytes itself and hands them to ONNX Runtime (`env.wasm.wasmBinary`), so the runtime makes no fetch. Its WebAssembly path is set to the app origin too. ONNX Runtime 1.31.1 has no CDN default; the built output scan in `tools/ci` names its one link text (a console warning) by file. |
+| Build | `apps/web/ocr-assets.ts` copies the files into the build and serves them in `vite dev`. The build stops if a package version is not the pinned one (`OCR_VERSION`, `PADDLE_RUNTIME_VERSION`) or a file misses its pinned SHA-256 (`OCR_FILES`, `PADDLE_FILES`). |
+| Load | Lazy. Not in the main bundle or the precache (`globIgnores: ['ocr/**']`). The first scan downloads the files of the reader in use into its Cache Storage with progress, and the capture screen says "Getting the reader ready, about N MB, once" with the real size of those files. |
+| Integrity | `downloadFileSet` hashes each file and throws `integrity` before `cache.put`. The PaddleOCR worker checks each file's hash again before it uses the bytes. |
+| Offline | A `CacheFirst` route for each version folder. Later scans work offline. |
+| Worker | PaddleOCR: a module worker of the app origin (`paddle.worker.ts`, 10 KB). One runtime and one pair of model sessions are made at the first photo and kept for the next ones. Each photo's pixels and tensors are released when its reading ends. Tesseract: `createWorker` with app-origin paths, `workerBlobURL: false`, `cacheMethod: 'none'`. Both end after 30 s idle, on cancel, on a 2 minute timeout per photo, and when the screen closes. |
+| CSP | Nothing new. `'wasm-unsafe-eval'` lets both compile WebAssembly; `worker-src 'self'` covers both workers. |
+| Threads | One thread. WebAssembly threads need cross-origin isolation (`Cross-Origin-Embedder-Policy` next to the existing `Cross-Origin-Opener-Policy`). It is not turned on (see the note below). With isolation the worker would use up to 4 threads (`paddleThreads`). |
+| Code | `features/scan/ocr/`: `constants.ts`, `paddle-constants.ts`, `assets.ts`, `device.ts` (plan and fallback), `engine.ts` (Tesseract), `paddle-engine.ts`, `paddle-worker-core.ts`, `paddle.worker.ts`, `prepare.ts`, `run.ts`. |
+
+#### Limits
+
+- Speed. A 4 core cloud machine ran single thread WebAssembly. PaddleOCR took about 10 to 13 s per photo of a long receipt, Tesseract about 2 s. A phone core is often 1.5 to 3 times slower. So a phone may take 15 to 40 s per photo. No phone was measured.
+- Memory. One reading peaks at a few hundred MB in the worker. Not measured on a phone.
+- Accuracy was measured on one receipt from one shop (`tests/eval/results/ocr-bakeoff.md`). Both readers still miss the last two lines of that receipt, on curled paper.
+- A long, slanted, or pen-marked receipt still needs a check line by line. The review marks what the checks doubt. It cannot see an error that every reading shares.
+
+#### The prepared picture
+
+A viewer can show the picture a reader read. `readPhoto`, `runStitch` and `runOnDevice` take an optional `onPrepared` callback. It gets the PNG the engine read, its size, the steps (`preparationSteps`) and the engine. It also gets the paper outline on the photo (`paperOutline`). Nothing is made when no callback is given, and nothing is stored. `prepareReceiptView` in core makes the same picture without reading it. It suits a photo before a scan, or one for the server reader. The server reader gets the upright, downscaled photo from `prepareImage`, not the prepared picture.
 
 #### Several photos of one receipt
 
@@ -1206,7 +1286,7 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 | Part | Detail |
 |---|---|
 | Entry | One photo from the camera or the gallery runs the single photo path as before. Several photos from the gallery, or "Add another photo" in the review, run the stitch. The guided camera of 13.3 hands its photos to the same entry. The cap is `SCAN_MAX_PHOTOS` (12) in `features/scan/constants.ts`. |
-| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` (one picture for each reading), the reader (PSM 6) and `readReceiptLayout` for each picture, then `fuseReadings`. Progress still reads "Reading photo 3 of 7". If the first reading fails, the photo fails. A later reading that fails is left out. The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
+| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` (one grey picture for PaddleOCR; one picture for each reading for Tesseract), the reader and `readReceiptLayout` for each picture, then `fuseReadings`. Progress still reads "Reading photo 3 of 7". If the first reading fails, the photo fails. A later reading that fails is left out. The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
 | Keep | Each photo keeps only the text lines of its first reading and its fused layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
 | Bad photo | A photo that fails (no text, memory, timeout) is reported with its number and skipped. A reader that cannot be had ends the run. |
 | Join | With 3 or more coded rows in all photos (`SCAN_STITCH_MIN_CODED_ROWS`): `mergeReceiptPages`, then `layoutScanDraft`, then `reviewFromScan`. Otherwise the lines of the photos are joined in list order and read by `parseReceiptText`, with a note that a line may show twice. |
@@ -1375,6 +1455,36 @@ Browser support and limits:
 - A browser with no `getUserMedia`, or a page that is not secure, shows a message and the photo inputs.
 - The thresholds are guesses. They were set on drawn pictures and a fake camera, not on phones. They are named constants in one file, ready to tune.
 - Moving closer or further between photos changes the scale, which the travel match does not model.
+
+### 13.4 Compare of the two readings
+
+The reader on the device (13.1) and the server scan (13.2) both give a `ScanDraft`. The compare view lets the member see both and build one result. It is a choice, never automatic.
+
+```mermaid
+flowchart TD
+  R["Review of one reading"] --> E{"Which reading is missing?"}
+  E -->|"Server"| C["Words and a tap (consent)"]
+  E -->|"Device"| D["Read on the device"]
+  C --> S["Normal server scan: limits, progress, cancel"]
+  S --> V["Compare view"]
+  D --> V
+  V -->|"Use this result"| M["Review with marks"]
+  V -->|"Back"| R
+  M -->|"Compare all"| V
+```
+
+| Part | Detail |
+|---|---|
+| Core | `packages/core/src/receipt/compare/`. Pure, integer money. `compareScanDrafts(a, b)` aligns the lines in receipt order and returns rows: `equal`, `different` (with the fields: name, price, quantity, tax code, coupon), `only_a`, `only_b`. Each row has a stable id such as `a3b4`, `a5`, `b7`. |
+| Alignment | A weighted longest common subsequence in `align.ts`. A pair scores from the price in minor units, the tax code, the coupon flag, and a name similarity that tolerates OCR noise. The name alone never makes a pair. Identical repeated lines pair in order. Order is never shuffled. |
+| Checks | `checkScanDraft` uses `receiptDraftFromScan`, `checkReceiptTotal`, and `scanTaxWarnings`: the lines against the printed total, each code against its tax group, and the item and coupon counts. The result says which draft balances (`a`, `b`, `both`, `neither`). |
+| Merge | `mergeScanDrafts(a, b, choices)` builds one draft from a choice for each row (a side, or `drop`) and one choice for the totals block and the tax table. It is checked with the `ScanDraft` schema and `receiptDraftFromScan` again. `takeAll('a' or 'b')` and `defaultChoices` make the usual choices. |
+| App state | `features/scan/compare.ts`. The two readings and the choices live in memory in the scan screen, next to the review draft. They hold drafts, never photos, and they are not stored with the expense. A reload loses them with the photos. A reading is kept only for the photos it was made from (`filesKey`). |
+| Second reading | `features/scan/compare-run.ts` calls the normal readers: `runScan` (limits, stages, cancel, failures, the photo cap of the server) and `runOnDevice` or `runStitch`. A failure or cancel goes back to the review as it was. |
+| Consent | `CompareConsent.tsx` shows `PrivacyHint`, the same component and strings as the capture view, for the provider of the server. The photos are sent only after the tap. |
+| Views | `CompareView.tsx`: a header for each reading, one row for each line that differs (a radio group), runs of equal lines folded behind "n lines agree", a choice for the totals, "Use all from ...", and a footer that runs the core merge and checks on every choice. |
+| Marks | After "Use this result", each review line carries its row id. `CompareMarks.tsx` shows "Readers differ" (icon and words) under a line, with both readings side by side and one tap to take either. A line only one reader found has "Keep" and "Remove". A line that is not in the review shows as its own mark. The totals and tax table have a mark too. The top of the review counts the open marks and jumps to the next. A choice, a hand edit, or "Looks right" settles a mark. Saving with open marks asks once. |
+| Capture setting | "Read both ways and compare" on the capture view, off by default. It reads on the device, shows the consent step, reads on the server, and opens the compare view. |
 
 ## 14. Tests
 

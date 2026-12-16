@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { ocrSourceFiles } from '../ocr-assets';
+import { ocrSourceFiles, paddleSourceFiles } from '../ocr-assets';
 import {
   downloadReader,
   isReaderCached,
@@ -18,6 +18,13 @@ import {
   OCR_FILES,
   OCR_VERSION,
 } from '../src/features/scan/ocr/constants';
+import {
+  PADDLE_BASE_PATH,
+  PADDLE_CACHE_NAME,
+  PADDLE_FILES,
+  PADDLE_VERSION,
+} from '../src/features/scan/ocr/paddle-constants';
+import { fileSetBytes, paddleFileSet, paddleUrls } from '../src/features/scan/ocr/assets';
 import { ocrScale, toGrey } from '../src/features/scan/ocr/prepare';
 
 const ORIGIN = 'https://balance.example';
@@ -68,6 +75,43 @@ describe('the reader files', () => {
   it('the first download is about 7 MB', () => {
     expect(readerBytes('coreSimd')).toBeGreaterThan(6_500_000);
     expect(readerBytes('coreSimd')).toBeLessThan(7_500_000);
+  });
+});
+
+describe('the PaddleOCR reader files', () => {
+  it('exist with the pinned sizes and SHA-256 (a package or model update must update them)', () => {
+    const sources = paddleSourceFiles();
+    for (const { file, bytes, sha256 } of Object.values(PADDLE_FILES)) {
+      const source = sources[file] as string;
+      expect(statSync(source).size, file).toBe(bytes);
+      expect(createHash('sha256').update(readFileSync(source)).digest('hex'), file).toBe(sha256);
+    }
+  });
+
+  it('the runtime imports nothing and the WebAssembly and models are what they say', () => {
+    const sources = paddleSourceFiles();
+    const runtime = readFileSync(sources[PADDLE_FILES.runtime.file] as string, 'utf8');
+    expect(runtime).not.toMatch(/^import /m);
+    expect(runtime).not.toMatch(/jsdelivr|unpkg|cdn\./);
+    const wasm = readFileSync(sources[PADDLE_FILES.wasm.file] as string);
+    expect([...wasm.subarray(0, 4)]).toEqual([0, 97, 115, 109]);
+    // The model files are the float16 copies of this app (ocr-models/), not the npm originals.
+    expect(sources[PADDLE_FILES.detector.file]).toContain('ocr-models');
+  });
+
+  it('sit on the page origin in their own versioned folder and cache', () => {
+    expect(PADDLE_BASE_PATH).toBe(`/ocr/${PADDLE_VERSION}`);
+    expect(PADDLE_CACHE_NAME.startsWith(OCR_CACHE_PREFIX)).toBe(true);
+    for (const url of Object.values(paddleUrls(ORIGIN))) {
+      expect(new URL(url).origin).toBe(ORIGIN);
+      expect(new URL(url).pathname.startsWith(`${PADDLE_BASE_PATH}/`)).toBe(true);
+    }
+  });
+
+  it('the first download is about 21 MB', () => {
+    const bytes = fileSetBytes(paddleFileSet(ORIGIN));
+    expect(bytes).toBeGreaterThan(20_500_000);
+    expect(bytes).toBeLessThan(21_500_000);
   });
 });
 
@@ -177,13 +221,16 @@ describe('the first download', () => {
     ).rejects.toBeInstanceOf(ReaderDownloadError);
   });
 
-  it('removes the caches of other reader versions only', async () => {
+  it('removes the caches of other reader versions only, and keeps both readers', async () => {
     const { storage, stores } = fakeCaches();
     stores.set(`${OCR_CACHE_PREFIX}6.0.0`, new Map());
     stores.set(OCR_CACHE_NAME, new Map());
+    stores.set(PADDLE_CACHE_NAME, new Map());
     stores.set('other-cache', new Map());
     await pruneReaderCaches({ caches: storage });
-    expect([...stores.keys()].sort()).toEqual([OCR_CACHE_NAME, 'other-cache'].sort());
+    expect([...stores.keys()].sort()).toEqual(
+      [OCR_CACHE_NAME, PADDLE_CACHE_NAME, 'other-cache'].sort(),
+    );
   });
 
   it('with no Cache Storage the reader counts as not cached', async () => {
@@ -221,5 +268,16 @@ describe('the service worker settings', () => {
     expect(at(`${ORIGIN}/ocr/6.0.0/worker.min.js`)).toBe(false);
     expect(at(`${ORIGIN}/x${OCR_BASE_PATH}/worker.min.js`)).toBe(false);
     expect(at(`${ORIGIN}/v1/ocr/${OCR_VERSION}/x`)).toBe(false);
+
+    // The PaddleOCR folder has its own route and cache, with the same rule.
+    const paddle = pwaOptions.workbox?.runtimeCaching?.[1];
+    expect(paddle?.handler).toBe('CacheFirst');
+    expect(paddle?.options?.cacheName).toBe(PADDLE_CACHE_NAME);
+    const matchPaddle = paddle?.urlPattern as (o: { url: URL; sameOrigin: boolean }) => boolean;
+    const atPaddle = (href: string, sameOrigin = true) =>
+      matchPaddle({ url: new URL(href), sameOrigin });
+    expect(atPaddle(`${ORIGIN}${PADDLE_BASE_PATH}/${PADDLE_FILES.wasm.file}`)).toBe(true);
+    expect(atPaddle(`https://other.example${PADDLE_BASE_PATH}/x`, false)).toBe(false);
+    expect(atPaddle(`${ORIGIN}${OCR_BASE_PATH}/worker.min.js`)).toBe(false);
   });
 });

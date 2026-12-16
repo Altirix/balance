@@ -435,8 +435,8 @@ sequenceDiagram
 
 | ID | Criterion |
 |---|---|
-| F13-A1 | One click gives a CSV file of all expenses and settlements. |
-| F13-A2 | One click gives a PDF with expenses, balances, and transfers. |
+| F13-A1 | One click gives a CSV file of all expenses and settlements. Balances and budgets have their own CSV files. |
+| F13-A2 | One click gives a PDF with expenses, balances, transfers, and budgets. |
 | F13-A3 | A JSON export contains the full event log. |
 | F13-A4 | A Splitwise CSV import shows a preview before it saves. |
 | F13-A5 | After import, the balances equal the balances in the Splitwise file. |

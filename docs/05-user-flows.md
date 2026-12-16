@@ -57,6 +57,8 @@ flowchart LR
 
 The form pre-fills the base currency from the device locale. You enter your name once, so "Who are you" is skipped. Add other members later, or on the form with the Enter key.
 
+When the operator has closed group creation (`GROUP_CREATION=operator`, D34), the landing screen hides "Create group" and "Restore from a file". It says: "New groups are created by the person who runs this server. Ask them for a link." The create screen shows the same sentence in place of the form. The operator makes the group in a terminal and sends the join link. The person opens the link and picks their name as in any join. A device that does not know the mode yet shows the form. If the server answers 403 `group_creation_closed`, the app shows the same sentence and keeps what the person typed out of storage. Restore from a file makes a new group, so it is closed too. The operator can set the mode to open for the time of a restore, then set it back.
+
 | Measure | Target |
 |---|---|
 | Taps to first saved expense | 4 (5 with Share link) |
@@ -343,6 +345,35 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | 6 | Totals | Each member total. Sum equals the receipt total. |
 | 7 | Save | Saves the expense with item shares. |
 
+#### g1a. Compare the two readings
+
+A receipt can be read on the device and on the server. The member can see both and keep the best of each line. It is always a choice.
+
+| Step | What the member sees and does |
+|---|---|
+| Capture setting | With the server scan on, the capture view has the switch "Read both ways and compare". It is off by default. On: the receipt is read on the device, then the words about the server come, then the photos go to the server after a tap, and the compare view opens. |
+| Entry | The review of a device reading has "Compare with the server reading". The review of a server reading has "Compare with the reading on this device". Both need the photos in memory. |
+| Photos gone | After a reload the photos are gone. The review says so and offers "Choose the photos again". The receipt is then read both ways. |
+| Words first | For the server, a step shows the same words as the capture view. They say when the photos go on to Anthropic. Nothing is sent until "Send the photos and compare". "Not now" keeps the review as it was. |
+| Second reading | A normal server scan: progress, "Cancel", and the usual failure messages. If the server takes fewer photos, the compare view says "Only N of the photos were added". A failure or a cancel goes back to the review as it was. |
+| Compare view | A header for each reading: which reader, the lines, what they add up to, the printed total, and "Adds up to the printed total" or "Does not add up". Then one row for each line that differs, both readings side by side on a wide screen and stacked on a phone. Lines that agree are folded behind "n lines agree". |
+| Differences | A field that differs shows the sign for different, its name, and a tint. A line only one reader found says "Only on the device" or "Only on the server". |
+| Choices | Each row has a radio choice. It starts on the reading that adds up, or on the current draft when neither does. "Use all from the device" and "Use all from the server" set every row. The totals and the tax table have one choice of their own. |
+| Footer | "With these choices the lines add up to X. Printed total Y." and the difference. It changes as the choices change. |
+| Use or leave | "Use this result" writes the lines, the totals, and the tax table into the review. The description, date, category, and payer stay. If the member edited lines by hand, a warning asks first. "Back" leaves the review as it was. |
+
+After "Use this result", the review itself shows where the readers disagree.
+
+| Review part | What the member can do |
+|---|---|
+| Summary | "The two readings differ on N lines". "Check the next difference" jumps to the next open mark and opens it. The count goes down as marks are settled. "Compare all" opens the compare view with the same choices. |
+| Mark on a line | "Readers differ", with an icon. It opens a small panel under the line with both readings side by side and the fields that differ marked. "Use the device reading" and "Use the server reading" switch the line in place. "Looks right" keeps it as it is. |
+| Line only one reader found | "Only the server found this line" (or the device). "Keep" and "Remove". |
+| Settled marks | A choice, a hand edit of the line, or "Looks right" settles a mark. A settled mark shows "Checked" and can still be opened. Lines both readers agree on show nothing. |
+| Totals mark | "Readers differ on the totals or the tax table", with both readings and one tap to take either. |
+| Totals bar | The bar that stays in view shows whether the lines add up to the printed total, and follows every change. |
+| Save | Saving with open marks is allowed. The app asks once: "N lines still differ between the readers. Save anyway?". The marks and the second reading are not saved with the expense. |
+
 #### g2. Assign items
 
 The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored as an expense before every line has a member (open receipt, D21). Any member opens the screen and taps. There is no Save button on this screen: each tap is saved on the device at once.
@@ -462,8 +493,8 @@ flowchart TD
 
 | Output | Where | What it holds |
 |---|---|---|
-| CSV | Settings, Export and import | One file for expenses and payments, one for balances. One column for each member. |
-| PDF | Settings, Export and import, Open the summary | A print page. The browser prints it. Choose "Save as PDF". |
+| CSV | Settings, Export and import | One file for expenses and payments, one for balances, one for budgets. The first has one column for each member. The budgets file has one row for each monthly budget, with the spent and left amounts of the month that holds today. |
+| PDF | Settings, Export and import, Open the summary | A print page with balances, transfers, expenses, budgets, and totals by category. The Budgets table compares spending with each budget when the period is one whole month. Else it lists the budget amounts. The browser prints it. Choose "Save as PDF". |
 | JSON | Settings, Export and import | Full history, no link, no PIN, no device data. Photos are not in it, only their details. |
 
 Restore always makes a new group. The old group does not change. Photos are not restored. Every file is made on the device and nothing is sent.

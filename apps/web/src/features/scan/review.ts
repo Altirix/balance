@@ -83,6 +83,8 @@ export interface DeviceReviewExtras {
   checkLines: readonly string[];
   notes: readonly ReviewNote[];
   suggestServer: boolean;
+  /** Reader messages for the whole receipt (single photo). */
+  readerNotes?: readonly string[];
   /** Set when several photos were stitched. */
   merge?: ReviewMerge | null;
 }
@@ -102,6 +104,11 @@ export interface ReviewLine {
   /** Tax code of the line (a code of the tax table), or empty for none. Items only. */
   taxCode: string;
   warnings: LineWarningCode[];
+  /**
+   * Id of the compare row this line came from, while the two readings are compared in memory.
+   * Never saved with the expense.
+   */
+  rowId?: string;
 }
 
 /** One row of the tax table of the review (04 section 3.11): text fields. */
@@ -150,6 +157,8 @@ export interface ReviewState {
   notes: ReviewNote[];
   /** True when the app should offer "Try the server instead". */
   suggestServer: boolean;
+  /** Reader messages of a single photo (derived total, repaired tax code). Empty for none. */
+  readerNotes: string[];
   /** Set when the lines came from several photos of one receipt. Null otherwise. */
   merge: ReviewMerge | null;
   /** Photos the server read for this draft. 0 when the draft did not come from the server. */
@@ -199,6 +208,7 @@ function baseState(defaults: ReviewDefaults): ReviewState {
     checkLines: [],
     notes: [],
     suggestServer: false,
+    readerNotes: [],
     merge: null,
     serverPhotos: 0,
     keepPhoto: false,
@@ -254,6 +264,7 @@ export function reviewFromScan(
     checkLines: device === undefined ? [] : [...device.checkLines],
     notes: device === undefined ? [] : [...device.notes],
     suggestServer: device?.suggestServer ?? false,
+    readerNotes: [...(device?.readerNotes ?? [])],
     merge: device?.merge ?? null,
   };
   for (const [i, item] of draft.items.entries()) {

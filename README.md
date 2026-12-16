@@ -27,6 +27,7 @@ Balance is a web app for sharing costs with friends, family, and flatmates. You 
 - **Flexible splits (F03).** Split a cost equally, by exact amounts, by percent, by weight, or by item. Rounding uses the largest remainder method, so the shares always add up to the total.
 - **Receipt scan and item assign (F14).** Take a photo of a receipt, check the items, then tap names and items. Everyone can pick their own lines on their own phone at the same time. Tax and tip are shared in proportion.
 - **Guided receipt camera.** Scan a long receipt with the camera in the app. It outlines the paper, says when to hold still or move closer, and takes overlapping photos as you move down. The photos stay on your phone.
+- **Compare two readings of a receipt.** Read it on your phone and on the server, then see both side by side. Lines where the readers disagree are marked in the review. One tap takes either reading. The photos go to the server only after you read where they go and tap.
 
 <p align="center">
   <img src="docs/img/screens/07-receipt-assign.png" width="200" alt="Assigning receipt items to members">
@@ -83,7 +84,7 @@ Balance is a web app for sharing costs with friends, family, and flatmates. You 
 
 ### Good to know
 
-- **Receipt scanning** reads the photo on your own device and works in English only for now. The person who runs your server can turn on an optional server scan. It reads long receipts better and takes several photos of one receipt. It runs on their own GPU, or on the hosted Claude API of Anthropic. With the hosted choice the photos go to Anthropic, and the app says so before you send. You always choose it for each scan. Reading on your device is the default and keeps the photos on your phone.
+- **Receipt scanning** reads the photo on your own device and works in English only for now. The first scan downloads the reader, about 21 MB, once. On a phone a long receipt can take tens of seconds a photo. A weak phone uses a smaller, less exact reader (about 7 MB). The person who runs your server can turn on an optional server scan. It reads long receipts better and takes several photos of one receipt. It runs on their own GPU, or on the hosted Claude API of Anthropic. With the hosted choice the photos go to Anthropic, and the app says so before you send. You always choose it for each scan. Reading on your device is the default and keeps the photos on your phone.
 - **The Docker deploy files** have not been run by the project yet. They are checked and documented, but expect to fix small things on the first build. See [deploy/README.md](deploy/README.md).
 - **Not end-to-end encrypted.** The server holds the group data so that phones can sync. Members of a group and the person who runs the server can read it. [Privacy](docs/06-privacy.md) lists exactly what is stored.
 
@@ -157,6 +158,8 @@ docker compose -f deploy/compose.yaml build
 docker compose -f deploy/compose.yaml up -d
 ```
 
+On NixOS, use the flake and its module instead. [deploy/nixos.md](deploy/nixos.md) explains it.
+
 ## Documentation
 
 Start at [docs/README.md](docs/README.md). The main documents:
@@ -175,7 +178,7 @@ Start at [docs/README.md](docs/README.md). The main documents:
 
 ## Tech stack
 
-TypeScript in a pnpm workspace. React and Vite for the installable web app. Dexie (IndexedDB) is the on-device store, and Tesseract.js (WebAssembly) reads receipts. Hono on Node is the API. PostgreSQL with Drizzle holds events, S3-compatible storage holds photos, and a small worker handles recurring bills and exchange rates. Caddy serves it all. Tests run on Vitest and Playwright.
+TypeScript in a pnpm workspace. React and Vite for the installable web app. Dexie (IndexedDB) is the on-device store, and PaddleOCR on ONNX Runtime Web (WebAssembly) reads receipts, with Tesseract.js as the fallback. Hono on Node is the API. PostgreSQL with Drizzle holds events, S3-compatible storage holds photos, and a small worker handles recurring bills and exchange rates. Caddy serves it all. Tests run on Vitest and Playwright.
 
 ## License
 

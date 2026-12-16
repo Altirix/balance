@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import {
+  GROUP_CREATION_MODES,
+  type GroupCreationMode,
   DEFAULT_MAX_BATCH_BYTES,
   DEFAULT_MAX_INSTANCE_ATTACHMENT_BYTES,
   DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
@@ -88,6 +90,8 @@ export const PLACEHOLDER_PASSWORD_PREFIX = 'change-me';
 
 export interface ApiConfig {
   port: number;
+  /** Who may create a group: `open` (default) or `operator` (terminal only). */
+  groupCreation: GroupCreationMode;
   databaseUrl: string;
   /** Object storage for attachment files (D19). Holds the secret key: never log it. */
   objectStorage: ObjectStorageConfig;
@@ -299,6 +303,12 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     }
   }
 
+  const groupCreationRaw = (get('GROUP_CREATION') ?? 'open').toLowerCase();
+  const groupCreation = GROUP_CREATION_MODES.find((m) => m === groupCreationRaw);
+  if (groupCreation === undefined) {
+    issues.push(`GROUP_CREATION must be one of: ${GROUP_CREATION_MODES.join(', ')}`);
+  }
+
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
   const scan = parseScanConfig(get, issues);
 
@@ -329,6 +339,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     logLevel === undefined ||
     maxBodyBytes === undefined ||
     appEnv === undefined ||
+    groupCreation === undefined ||
     requestTimeoutSeconds === undefined ||
     headersTimeoutSeconds === undefined
   ) {
@@ -336,6 +347,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   }
   return {
     port,
+    groupCreation,
     databaseUrl: databaseUrl as string,
     objectStorage,
     logLevel,

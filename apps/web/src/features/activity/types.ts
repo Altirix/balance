@@ -52,6 +52,11 @@ export interface ActivityEntry {
   /** Device ID of the author, or null when the event has none. */
   deviceId: string | null;
   pending: boolean;
+  /**
+   * Amount of the expense or payment, formatted ("€40.00 (£34.45)"), for the row. Null for
+   * entries that are not about one expense or payment.
+   */
+  amount: string | null;
   /** Short facts or the field diff, all lines. */
   lines: readonly string[];
   /** Present when the server flagged a conflict (D07). */

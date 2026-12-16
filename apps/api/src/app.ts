@@ -30,7 +30,7 @@ export type { ErrorBody } from './http/errors';
 /** Dependencies of the app. Tests inject a PGlite database; `main.ts` injects node-postgres. */
 export interface AppDeps {
   config: Pick<ApiConfig, 'maxBodyBytes' | 'version'> &
-    Partial<Pick<ApiConfig, 'trustedProxyHops'>> & {
+    Partial<Pick<ApiConfig, 'trustedProxyHops' | 'groupCreation'>> & {
       /** Origins that may call from another origin. Tests only: the shipped config is same-origin. */
       corsAllowedOrigins?: string[];
     };
@@ -122,6 +122,7 @@ export function createApp(deps: AppDeps): Hono {
       maxClockAheadMs,
       instance,
       retention: limits.retention,
+      groupCreation: config.groupCreation ?? 'open',
     }),
   );
   v1.route(

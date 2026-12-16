@@ -116,6 +116,16 @@ button.activity-entry__toggle {
   white-space: nowrap;
 }
 
+.activity-entry__amount {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: end;
+  white-space: nowrap;
+}
+
 .activity-entry__device {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);

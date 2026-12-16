@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useGroupSession } from '../../group/session';
 import { IMPORT_PATH } from '../../features/export/constants';
+import { useGroupCreationClosed } from '../../features/instance';
 import { t } from '../../i18n';
 
 /**
@@ -9,6 +10,7 @@ import { t } from '../../i18n';
  */
 export function Landing() {
   const session = useGroupSession();
+  const closed = useGroupCreationClosed();
 
   return (
     <section aria-labelledby="screen-title" className="stack">
@@ -24,18 +26,26 @@ export function Landing() {
           </Link>
         </p>
       ) : null}
-      <p>
-        <Link
-          className={`button button--block${session.status === 'ready' ? ' button--secondary' : ''}`}
-          to="/new"
-        >
-          {t.screens.landing.create}
-        </Link>
-      </p>
+      {closed ? (
+        <p role="status" className="notice notice--info">
+          {t.screens.landing.creationClosed}
+        </p>
+      ) : (
+        <p>
+          <Link
+            className={`button button--block${session.status === 'ready' ? ' button--secondary' : ''}`}
+            to="/new"
+          >
+            {t.screens.landing.create}
+          </Link>
+        </p>
+      )}
       <p className="screen__lead">{t.screens.landing.openLinkHint}</p>
-      <p>
-        <Link to={IMPORT_PATH}>{t.splitwise.landing.restore}</Link>
-      </p>
+      {closed ? null : (
+        <p>
+          <Link to={IMPORT_PATH}>{t.splitwise.landing.restore}</Link>
+        </p>
+      )}
     </section>
   );
 }

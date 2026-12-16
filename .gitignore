@@ -8,3 +8,10 @@ config/*.env
 
 # Real receipt photos for local reader tests. They hold personal data: never commit.
 tests/eval/local-receipts/
+
+# Model copies made by tests/eval/scripts/quantise-models.py (rebuilt from npm, not committed).
+tests/eval/models/
+
+# Nix build output links (nix build).
+result
+result-*

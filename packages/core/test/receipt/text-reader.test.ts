@@ -6,8 +6,12 @@ import {
   findPaperEdges,
   fuseReadings,
   mergeReceiptPages,
+  PADDLE_READING,
+  paperOutline,
+  preparationSteps,
   prepareReceiptImage,
   prepareReceiptReadings,
+  prepareReceiptView,
   RECEIPT_READINGS,
   readReceiptLayout,
   rectifyPaper,
@@ -186,6 +190,76 @@ describe('prepareReceiptReadings and prepareReceiptImage', () => {
     const old = prepareReceiptImage(rgba, 400, 600, { straighten: false });
     expect(old.straightened).toBe(false);
     expect(old.scale).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('the preparation of the PaddleOCR reader, and the view of a prepared photo', () => {
+  it('gives the straightened grey with no threshold, and leaves the Tesseract readings as they were', () => {
+    const rgba = photo();
+    const [paddle, tesseract] = prepareReceiptReadings(rgba, 400, 600, [
+      PADDLE_READING,
+      RECEIPT_READINGS[0] ?? {},
+    ]).images;
+    // Grey: more than two levels. Tesseract's: black and white only.
+    expect(new Set(paddle?.data).size).toBeGreaterThan(2);
+    expect(new Set(tesseract?.data)).toEqual(new Set([0, 255]));
+    expect(paddle?.width).toBe(tesseract?.width);
+    // The same pictures as before the option existed: the Tesseract path is unchanged.
+    const before = prepareReceiptReadings(rgba, 400, 600, RECEIPT_READINGS.slice(0, 1)).images[0];
+    expect(before?.data).toEqual(tesseract?.data);
+  });
+
+  it('keeps the contrast of the straightened paper when asked', () => {
+    const rgba = photo();
+    const [stretched, flat] = prepareReceiptReadings(rgba, 400, 600, [
+      PADDLE_READING,
+      { ...PADDLE_READING, contrast: false },
+    ]).images;
+    expect(flat?.data).not.toEqual(stretched?.data);
+    const darkest = (image: GreyImage | undefined) =>
+      (image?.data ?? new Uint8Array()).reduce((m, v) => Math.min(m, v), 255);
+    expect(darkest(flat)).toBeGreaterThan(darkest(stretched));
+  });
+
+  it('gives the picture the reader would read, the paper outline on the photo, and the steps', () => {
+    const rgba = photo();
+    const view = prepareReceiptView(rgba, 400, 600, PADDLE_READING);
+    const read = prepareReceiptReadings(rgba, 400, 600, [PADDLE_READING]);
+    expect(view.image.data).toEqual(read.images[0]?.data);
+    expect(view.steps).toEqual([
+      'grey_balanced',
+      'paper_straightened',
+      'contrast',
+      'rows_levelled',
+    ]);
+    const outline = view.outline ?? [];
+    expect(outline).toHaveLength(4);
+    // Near the drawn paper (within a cell of the paper map, 16 px): top left about (98, 40),
+    // bottom right about (328, 560).
+    const near = (a: number | undefined, b: number) =>
+      expect(Math.abs((a ?? 0) - b)).toBeLessThan(16);
+    near(outline[0]?.x, left(40));
+    near(outline[0]?.y, 40);
+    near(outline[2]?.x, right(560));
+    near(outline[2]?.y, 560);
+    expect(
+      paperOutline(read.edges ?? { left: { a: 0, b: 0 }, right: { a: 0, b: 0 }, y0: 0, y1: 0 }),
+    ).toEqual(outline);
+  });
+
+  it('names every step, and the earlier preparation when no paper is found', () => {
+    expect(preparationSteps(RECEIPT_READINGS[1] ?? {}, true)).toEqual([
+      'grey_balanced',
+      'pen_removed',
+      'paper_straightened',
+      'contrast',
+      'rows_levelled',
+      'threshold',
+    ]);
+    const flat = new Uint8ClampedArray(200 * 200 * 4).fill(90);
+    const view = prepareReceiptView(flat, 200, 200);
+    expect(view.outline).toBeNull();
+    expect(view.steps).toEqual(['grey', 'paper_cropped', 'shade_evened', 'contrast', 'scaled']);
   });
 });
 

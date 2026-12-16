@@ -336,7 +336,7 @@ describe('the reader on the device', () => {
         }),
     );
     const terminate = vi.spyOn(
-      (await import('../src/features/scan/ocr/engine')).deviceEngine,
+      (await import('../src/features/scan/ocr/device')).deviceEngine,
       'terminate',
     );
     renderAt('/group/scan');

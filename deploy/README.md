@@ -1,9 +1,12 @@
 # Balance deployment
 
+This guide runs Balance with Docker Compose, on any system with Docker. On NixOS, use the flake and its module instead: see [nixos.md](nixos.md).
+
 | File | Purpose |
 |---|---|
 | `deploy/compose.yaml` | Services, networks, volumes, ports. No secrets. Has a check for placeholder passwords. |
 | `deploy/Dockerfile` | One file, three image targets: `api`, `worker`, `web`. |
+| `deploy/nixos.md`, `flake.nix`, `nix/` | The NixOS route: packages, the `services.balance` module, and its checks. |
 | `.dockerignore` | Keeps tests, docs, and `config/*.env` out of the build context. |
 | `config/postgres.env.example` | Template for database settings. |
 | `config/Caddyfile` | Serves the web app. Sends `/v1` to the API. Sets cache rules. |
@@ -509,6 +512,60 @@ What to know:
 | Logs | Codes and counts only, never group IDs or names. |
 | Backups | A deleted group stays in old backups until they expire. |
 
+## Operator tool
+
+`balance-admin` is a command-line tool for the person who runs the server. There is no web admin page. It reads the same database settings as the API, never starts the HTTP server, opens one short connection, and exits. It adds convenience, not new access: the operator can already read the database (`docs/06-privacy.md`).
+
+**Not run by the project.** The tool has tests against an in-memory database. It was never run in a container or against a real Postgres. The commands below are not run by the project, like the rest of this file.
+
+Run it in the `api` container, which already holds `DATABASE_URL`, `LIMITS_FILE`, and the object storage settings:
+
+```sh
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts --help
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --sort activity --inactive-days 90
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --json --limit 50
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups show GROUP_ID
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts stats
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups create --name "Flat 12" --currency EUR --member Ana --member Ben --base-url https://balance.example.org
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID --yes
+```
+
+Without a TTY, add `-T` after `exec`. On a machine with Node and the repository, `pnpm --filter @balance/api admin groups list` does the same.
+
+| Command | Result |
+|---|---|
+| `groups list` | One row per group: ID, name, created date, time of the newest event, members (active/archived), expenses, events, event bytes, file bytes, PIN set, state. `--sort created\|activity\|size\|events`, `--limit N`, `--inactive-days N`, `--json`. It reads in pages, so many groups need little memory. |
+| `groups show ID` | The same fields, member names, currencies, counts by event type, open import batches. It prints no expense text, amount, payment detail, or photo. `--events N` prints the last N events as stored JSON, with a warning that this is member data. |
+| `groups create` | Makes a group and prints its join link once. It works with both values of `GROUP_CREATION`. `--base-url` is the public address of your site. `--member` is repeated, the first is the creator. `--time-zone` defaults to `UTC`. |
+| `groups delete ID --yes` | Deletes a group like a member delete: tombstone, 410 for every client, files and rows removed. Without `--yes` it prints what it would delete and exits with code 5. If the object store is down, the group is still marked deleted and the worker finishes the purge. |
+| `stats` | Groups by state, events and bytes against the instance caps, files and bytes against the file cap, groups created per month for 12 months. |
+
+What the tool cannot do:
+
+- It cannot make a join link for an existing group. The server keeps only a hash of the token. Send a new link with `groups create`, or ask a member to rotate the link in the app.
+- It never prints token hashes, grant hashes, PIN hashes, or the database URL.
+- "State" is `active`, `pending DATE` (in the retention warning period, with the planned date), or `deleting` (marked deleted, purge not finished). A group whose purge ended has no row. `stats` counts its tombstone.
+
+Exit codes: 0 ok, 1 failed, 2 usage or invalid value, 3 configuration, 4 group not found, 5 `--yes` missing, 6 refused because the server is at a cap.
+
+### Only the operator creates groups
+
+By default anyone can create a group in the app. To close that, set this in `config/api.env` and restart the API:
+
+```
+GROUP_CREATION=operator
+```
+
+| Effect | Detail |
+|---|---|
+| `POST /v1/groups` | Answers `403 group_creation_closed` before it reads the token or spends a budget. Nothing is stored. |
+| The app | Reads `GET /v1/instance`. It hides "Create group" and "Restore from a file" and says: "New groups are created by the person who runs this server. Ask them for a link." An app that has not asked yet shows the form, and shows the same sentence when the server answers 403. |
+| Existing groups | Joining, syncing, pushing, exports, delete, and link rotation are unchanged. |
+| Restore from a file and the JSON import | Both make a new group with `POST /v1/groups`, so both are refused. The Splitwise import works inside an existing group and is not affected. To restore a file, set `GROUP_CREATION=open`, restart the API, let the member restore, then set it back. |
+| Your own groups | `balance-admin groups create` works in both modes. |
+
 ## The client IP and the proxy
 
 The API limits requests for each client IP. Behind Caddy, every request reaches the API from Caddy's address. So the API must read the real client address from the `X-Forwarded-For` header that Caddy sets. If it does not, all users share one limit, and one stranger can use it up for everyone.
@@ -882,6 +939,17 @@ ANTHROPIC_API_KEY=your-key pnpm --filter @balance/eval claude-receipts
 
 Use `--dir` and `--truth` for another folder and truth file. Each photo must be at most 5 MB.
 
+## On-device reader files
+
+The app reads receipts on the phone (D33). The build puts the reader files in `/ocr/` of the web root, in one folder per version: `/ocr/ppocrv4-en-1-ort1.31.1/` for PaddleOCR (about 21 MB) and `/ocr/7.0.0/` for Tesseract (about 7 MB). They are not in the service worker precache. A phone downloads one set at its first scan.
+
+| Fact | Detail |
+|---|---|
+| Caddy | `handle /ocr/*` serves them with `Cache-Control: public, max-age=31536000, immutable`. Caddy sends `.mjs` as JavaScript and `.wasm` as `application/wasm`. Nothing to set. |
+| Transfer | The `encode` rule packs the 14.8 MB WebAssembly to about 3.8 MB. The first PaddleOCR download is about 10 MB on the wire. |
+| Headers | No new header. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. The reader runs one thread: `Cross-Origin-Embedder-Policy` is not sent. |
+| Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR, and the app falls back to Tesseract. |
+
 ## Same origin only
 
 The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.
@@ -892,6 +960,7 @@ The web app and the API must share one origin. The Caddyfile does this: it serve
 |---|---|
 | `413 batch_too_large` | This request is too big. Send fewer events at once. |
 | `413 quota_exceeded` | This group has reached its own limit (events, or attachment files). |
+| `403 group_creation_closed` | This server lets only its operator create groups (`GROUP_CREATION=operator`). |
 | `413 instance_full` | The whole server is full. Try later or tell the operator. |
 | `429 rate_limited` | Too many requests. Wait for `Retry-After` seconds. |
 | `503 storage_unavailable` | The object store did not answer. The upload can be sent again. |

@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "balance-admin": "./src/admin/cli.ts"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./store": "./src/store.ts"
@@ -12,7 +15,8 @@
     "dev": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/db/migrate.ts"
+    "db:migrate": "tsx src/db/migrate.ts",
+    "admin": "tsx src/admin/cli.ts"
   },
   "dependencies": {
     "@balance/core": "workspace:*",

@@ -113,6 +113,7 @@ export function Categories() {
       await archiveCategory(who, category);
       setNotice(c.archived(category.data.name));
       setConfirmId(null);
+      setEditing(null);
     } catch {
       setFailed(true);
     }
@@ -178,6 +179,50 @@ export function Categories() {
             {c.cancel}
           </button>
         </div>
+        {editing.kind === 'edit' ? (
+          <section className="bill-actions" aria-labelledby="category-actions-title">
+            <h2 id="category-actions-title">{c.manage}</h2>
+            {confirmId === editing.category.id ? (
+              <div
+                className="stack"
+                role="group"
+                aria-label={c.confirmArchive(editing.category.data.name)}
+              >
+                <p>{c.confirmArchive(editing.category.data.name)}</p>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button button--danger"
+                    onClick={() => void archive(editing.category)}
+                  >
+                    {c.confirmYes}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    onClick={() => setConfirmId(null)}
+                  >
+                    {c.confirmNo}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="button button--danger"
+                  aria-label={c.archive(editing.category.data.name)}
+                  onClick={() => {
+                    setNotice(null);
+                    setConfirmId(editing.category.id);
+                  }}
+                >
+                  {c.archiveShort}
+                </button>
+              </div>
+            )}
+          </section>
+        ) : null}
       </form>
     );
 
@@ -201,61 +246,20 @@ export function Categories() {
         <h2 id="categories-custom">{c.customHeading}</h2>
         {live.length === 0 ? <p className="field__hint">{c.customEmpty}</p> : null}
         {live.length > 0 ? (
-          <ul className="preset-list compact-list" aria-label={c.customList}>
+          <ul className="bill-list" aria-label={c.customList}>
             {live.map((category) => (
-              <li key={category.id} className="preset-row">
-                <span className="preset-row__main">
-                  <span className="preset-row__name">
+              <li key={category.id}>
+                <button
+                  type="button"
+                  className="bill-link"
+                  aria-label={c.edit(category.data.name)}
+                  aria-expanded={ownId === category.id}
+                  onClick={() => open({ kind: 'edit', category })}
+                >
+                  <span className="bill-link__title" title={category.data.name}>
                     <span aria-hidden="true">{category.data.icon}</span> {category.data.name}
                   </span>
-                </span>
-                {confirmId === category.id ? (
-                  <div
-                    className="stack preset-row__actions"
-                    role="group"
-                    aria-label={c.confirmArchive(category.data.name)}
-                  >
-                    <p>{c.confirmArchive(category.data.name)}</p>
-                    <div className="button-row">
-                      <button
-                        type="button"
-                        className="button button--danger"
-                        onClick={() => void archive(category)}
-                      >
-                        {c.confirmYes}
-                      </button>
-                      <button
-                        type="button"
-                        className="button button--secondary"
-                        onClick={() => setConfirmId(null)}
-                      >
-                        {c.confirmNo}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="preset-row__actions">
-                    <button
-                      type="button"
-                      className="button button--secondary"
-                      aria-label={c.edit(category.data.name)}
-                      onClick={() => open({ kind: 'edit', category })}
-                    >
-                      {c.editShort}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--secondary"
-                      aria-label={c.archive(category.data.name)}
-                      onClick={() => {
-                        setNotice(null);
-                        setConfirmId(category.id);
-                      }}
-                    >
-                      {c.archiveShort}
-                    </button>
-                  </div>
-                )}
+                </button>
               </li>
             ))}
           </ul>

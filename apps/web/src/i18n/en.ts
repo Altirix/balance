@@ -97,6 +97,8 @@ export const en = {
       create: 'Create group',
       openGroup: (group: string) => `Open ${group}`,
       openLinkHint: 'Have a group link? Open it in this browser. The link opens the group.',
+      creationClosed:
+        'New groups are created by the person who runs this server. Ask them for a link.',
     },
     createGroup: {
       title: 'Create group',
@@ -125,6 +127,9 @@ export const en = {
         `A member name is empty or too long. Use 1 to ${max} characters.`,
       errorMemberChars: 'A member name has a hidden or special character. Remove it and try again.',
       errorFailed: 'The group was not created. Check your signal and try again.',
+      creationClosed:
+        'New groups are created by the person who runs this server. Ask them for a link.',
+      creationClosedBack: 'Back to start',
       shareTitle: 'Group created',
       shareIntro: 'Share this link with your group. Anyone with the link can open the group.',
       shareWarning: 'Keep the link private. It is the key to your group.',

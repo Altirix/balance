@@ -1,7 +1,9 @@
 import type { ScanWarningCode } from '@balance/schema';
+import { compare } from './en.scan-compare';
 
 /** Strings of the receipt scan (F14). Merged into `en` as `scan`. */
 export const scan = {
+  compare,
   entry: {
     button: 'Scan receipt',
     hint: 'Take a photo and we read the items for you.',
@@ -138,6 +140,7 @@ export const scan = {
       `${photos} ${photos === 1 ? 'photo' : 'photos'}, ${items} ${items === 1 ? 'item' : 'items'}`,
     unreadable: (photo: number, why: string) => `Photo ${photo} could not be read: ${why}`,
     mergeHeading: 'What we saw when joining the photos',
+    readerHeading: 'What we saw when reading the receipt',
     mergeNone: 'The photos joined with no problem.',
     joinedNote:
       'This receipt has no item codes, so the photos were joined in the order they are listed. A line that two photos share can show twice. Check the items.',
