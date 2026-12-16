@@ -38,6 +38,7 @@ import {
   type ReviewPictures,
   type ScanFlowState,
 } from './scan-flow';
+import { DeskFrame, useDesk } from './ScanDesk';
 import { TotalCheck } from './TotalCheck';
 import type { usePhotoThumbs } from './usePhotoThumbs';
 
@@ -69,15 +70,25 @@ export function ScannedView(props: ScannedViewProps) {
   const members = useMemo(() => selectableMembers(ctx.state), [ctx.state]);
   const tones = useMemo(() => memberTones(ctx.state), [ctx.state]);
   const groupMemberIds = useMemo(() => Object.keys(ctx.state.members), [ctx.state.members]);
+  const desk = useDesk(openId);
   if (form === null) return null;
   const { currency } = form;
   const items = form.draft.split.items;
   const receiptTotal = evaluateExpense(form.draft, { currency, groupMemberIds }).split.receiptTotal;
-
   const setItems = (next: ItemsDraft) =>
     session.editDraft((d) => ({ ...d, split: { ...d.split, items: next } }));
   const flags = scanFlags(form, review, appliedOf(snapshot.compare), receiptTotal);
-  const slots = lineSlots({ form, review, flags, pictures, session, receiptTotal, setOpenId });
+  const lines = viewerLinesOf(items.lines, form.lineKeys, review);
+  const slots = lineSlots({
+    form,
+    review,
+    flags,
+    pictures,
+    session,
+    receiptTotal,
+    setOpenId,
+    desk,
+  });
   const inMemory = photosInMemory(snapshot.list.photos, snapshot.photo).length > 0;
   const toward = review.source === 'device' ? 'server' : 'device';
   const offered = compareOffered(review, flow.reader.limits !== null);
@@ -98,22 +109,9 @@ export function ScannedView(props: ScannedViewProps) {
       compare={offered && inMemory ? { toward, onStart: session.startCompare } : undefined}
     />
   );
-
-  const gap = printedTotalGap(form, receiptTotal);
-  const totalCheck =
-    gap.kind === 'even' || receiptTotal === null ? undefined : (
-      <TotalCheck
-        gap={gap}
-        items={receiptTotal}
-        printed={form.printedTotal}
-        suspect={items.lines.some((l) => slots.flagsOf(l).some((f) => f.reason === 'total'))}
-        currency={currency}
-        onAddLine={() =>
-          session.editForm((f) => addDifferenceLine(f, receiptTotal, t.scan.review.adjustmentName))
-        }
-        onUseSum={() => session.editForm((f) => itemsSumAsAmount(f, receiptTotal))}
-      />
-    );
+  const totalCheck = footerCheck(form, receiptTotal, session, (l) =>
+    slots.flagsOf(l).some((f) => f.reason === 'total'),
+  );
   const checks = (
     <>
       {demo ? <DemoRefusal reason={t.demo.refused.pictures} /> : <KeepNotices keep={keep} />}
@@ -128,53 +126,116 @@ export function ScannedView(props: ScannedViewProps) {
 
   return (
     <>
-      <ScannedReceipt
-        items={items}
-        currency={currency}
-        receiptTotal={receiptTotal}
-        printedTotal={form.printedTotal}
-        members={members}
-        meId={ctx.memberId}
-        tones={tones}
-        receipt={receipt}
-        checks={checks}
-        totalCheck={totalCheck}
-        flagsOf={slots.flagsOf}
-        ghostsAfter={slots.ghostsAfter}
-        readsOf={slots.readsOf}
-        placesOf={slots.placesOf}
-        combineOf={slots.combineOf}
+      <DeskFrame
+        desk={desk}
         openId={openId}
-        onOpen={setOpenId}
-        onBack={props.onBack}
-        onChange={setItems}
-        onClear={() => setClearing(true)}
-        onUse={() => applyTheseItems(session, receiptTotal, currency)}
-      />
+        pane={
+          viewer === null || viewer.kind === 'server'
+            ? null
+            : { ...viewer, lines, onLine: setOpenId }
+        }
+      >
+        <ScannedReceipt
+          items={items}
+          currency={currency}
+          receiptTotal={receiptTotal}
+          printedTotal={form.printedTotal}
+          members={members}
+          meId={ctx.memberId}
+          tones={tones}
+          receipt={receipt}
+          checks={checks}
+          totalCheck={totalCheck}
+          flagsOf={slots.flagsOf}
+          ghostsAfter={slots.ghostsAfter}
+          readsOf={slots.readsOf}
+          placesOf={slots.placesOf}
+          combineOf={slots.combineOf}
+          openId={openId}
+          onOpen={setOpenId}
+          onBack={props.onBack}
+          onChange={setItems}
+          onClear={() => setClearing(true)}
+          onUse={() => applyTheseItems(session, receiptTotal, currency)}
+          desk={desk.desk}
+        />
+      </DeskFrame>
       {photosOpen ? (
         <ScanPhotosSheet review={review} flow={flow} onClose={() => onPhotosOpen(false)} />
       ) : null}
-      {viewerOpen && viewer !== null ? (
+      <ScannedSheets
+        viewer={viewerOpen ? viewer : null}
+        lines={lines}
+        clearing={clearing ? { count: items.lines.length, total: receiptTotal, currency } : null}
+        onLine={(id) => {
+          setViewerOpen(false);
+          setOpenId(id);
+        }}
+        onCloseViewer={() => setViewerOpen(false)}
+        onClear={session.startOver}
+        onCloseClear={() => setClearing(false)}
+      />
+    </>
+  );
+}
+
+/** The red total card over "Use these items" when the items miss the printed total. */
+function footerCheck(
+  form: ScanHandOff,
+  receiptTotal: number | null,
+  session: ScanFlowState['session'],
+  isSuspect: (line: ItemLineDraft) => boolean,
+): ReactNode {
+  const gap = printedTotalGap(form, receiptTotal);
+  if (gap.kind === 'even' || receiptTotal === null) return undefined;
+  return (
+    <TotalCheck
+      gap={gap}
+      items={receiptTotal}
+      printed={form.printedTotal}
+      suspect={form.draft.split.items.lines.some(isSuspect)}
+      currency={form.currency}
+      onAddLine={() =>
+        session.editForm((f) => addDifferenceLine(f, receiptTotal, t.scan.review.adjustmentName))
+      }
+      onUseSum={() => session.editForm((f) => itemsSumAsAmount(f, receiptTotal))}
+    />
+  );
+}
+
+/** The photo viewer ("See the photo") and the "Clear all" ask, when open. */
+function ScannedSheets(props: {
+  viewer: ReviewPictures['viewer'] | null;
+  lines: ViewerLine[];
+  clearing: { count: number; total: number | null; currency: string } | null;
+  onLine: (id: string) => void;
+  onCloseViewer: () => void;
+  onClear: () => void;
+  onCloseClear: () => void;
+}) {
+  const { viewer, clearing } = props;
+  return (
+    <>
+      {viewer == null ? null : (
         <ReceiptViewer
           photos={viewer.photos}
           placements={viewer.placements}
-          lines={viewerLinesOf(items.lines, form.lineKeys, review)}
+          lines={props.lines}
           kind={viewer.kind}
-          onLine={(id) => {
-            setViewerOpen(false);
-            setOpenId(id);
-          }}
-          onClose={() => setViewerOpen(false)}
+          onLine={props.onLine}
+          onClose={props.onCloseViewer}
         />
-      ) : null}
-      {clearing ? (
+      )}
+      {clearing === null ? null : (
         <ClearSheet
-          count={items.lines.length}
-          total={receiptTotal === null ? undefined : formatAmount(receiptTotal, currency)}
-          onYes={session.startOver}
-          onClose={() => setClearing(false)}
+          count={clearing.count}
+          total={
+            clearing.total === null ? undefined : formatAmount(clearing.total, clearing.currency)
+          }
+          onYes={props.onClear}
+          onClose={props.onCloseClear}
         />
-      ) : null}
+      )}
     </>
   );
 }
@@ -336,6 +397,7 @@ function lineSlots({
   session,
   receiptTotal,
   setOpenId,
+  desk,
 }: {
   form: ScanHandOff;
   review: ReviewState;
@@ -344,6 +406,7 @@ function lineSlots({
   session: ScanFlowState['session'];
   receiptTotal: number | null;
   setOpenId: (id: string | null) => void;
+  desk: ReturnType<typeof useDesk>;
 }) {
   const { currency } = form;
   const items = form.draft.split.items;
@@ -400,6 +463,7 @@ function lineSlots({
         setItems(splitOff(items, line.id, place.id, currency), rest?.id);
       }}
       onSplitAll={() => setItems(splitAll(items, line.id), partsOf(line)[0]?.id)}
+      {...(desk.places === undefined ? {} : { desk: desk.places })}
     />
   );
   const combineOf = (line: ItemLineDraft) => (

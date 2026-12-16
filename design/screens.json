@@ -1825,6 +1825,44 @@
       ]
     },
     {
+      "id": "scan-desk",
+      "route": "/group/scan",
+      "state": "Scanned receipt on a desktop window: the list in a wider page",
+      "wide": true,
+      "boards": {
+        "light": "ScanItemsDesk",
+        "dark": "ScanItemsDeskDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "Scanned receipt" },
+        { "role": "button", "name": "Use these items" },
+        {
+          "role": "group",
+          "name": "All processed pictures joined in receipt order",
+          "drift": "Typed by hand: no photo, so no receipt column."
+        }
+      ]
+    },
+    {
+      "id": "scan-desk-item",
+      "route": "/group/scan",
+      "state": "An item open on a desktop window: a column beside the list, not a sheet",
+      "wide": true,
+      "boards": {
+        "light": "ScanItemsDeskItem",
+        "dark": "ScanItemsDeskItemDark"
+      },
+      "elements": [
+        { "role": "region", "name": "Item" },
+        { "role": "button", "name": "Delete item" },
+        {
+          "role": "button",
+          "name": "Next place",
+          "drift": "Typed by hand: Croissant was read in one place."
+        }
+      ]
+    },
+    {
       "id": "scan-form",
       "route": "/group/scan",
       "state": "Use these items: Add expense on Items, as the last step of the scan",

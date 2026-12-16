@@ -1,0 +1,49 @@
+/* The whole receipt beside the list on a wide window (boards ScanItemsDesk, ScanItemsDeskItem). */
+.receipt-pane {
+  position: sticky;
+  top: var(--space-4);
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.receipt-pane__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Each read line: a thin outline, a tap opens its item. */
+.receipt-pane__line {
+  fill: transparent;
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.receipt-pane__line:focus-visible,
+.receipt-pane__line--hover {
+  fill: color-mix(in oklab, var(--color-primary) 14%, transparent);
+  stroke: var(--color-accent-strong);
+  stroke-width: 2;
+  outline: none;
+}
+
+/* The open item's place shown: filled with a thick outline (highlight sheet, person's pick). */
+.receipt-pane__line--open {
+  fill: color-mix(in oklab, var(--color-primary) 22%, transparent);
+  stroke: var(--color-primary);
+  stroke-width: 3;
+}
+
+/* Its other places: dashed. */
+.receipt-pane__line--place {
+  fill: color-mix(in oklab, var(--color-primary) 6%, transparent);
+  stroke: var(--color-accent-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}

@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
 import { t } from '../../i18n';
 
 /** A swipe this far (px) moves to the next or the previous place. */
@@ -14,13 +15,22 @@ export function PlaceSwipe(props: {
   count: number;
   peekAt: (index: number) => ReactNode;
   actions?: (index: number) => ReactNode;
+  /** The place shown, when the screen keeps it (desktop: the photo pane follows it). */
+  at?: number;
+  onAt?: (index: number) => void;
+  /** Desktop (board ScanItemsDeskItem): ‹ n of N › in place of the cut-out and its dots. */
+  arrows?: { label: (n: number, all: number) => string; previous: string; next: string };
 }) {
   const s = t.sheets.item.places;
-  const [at, setAt] = useState(0);
+  const [own, setOwn] = useState(0);
   const from = useRef<number | null>(null);
-  const index = Math.max(0, Math.min(at, props.count - 1));
-  const peek = props.peekAt(index);
-  const go = (to: number) => setAt(Math.max(0, Math.min(props.count - 1, to)));
+  const index = Math.max(0, Math.min(props.at ?? own, props.count - 1));
+  const peek = props.arrows === undefined ? props.peekAt(index) : null;
+  const go = (to: number) => {
+    const next = Math.max(0, Math.min(props.count - 1, to));
+    setOwn(next);
+    props.onAt?.(next);
+  };
   return (
     <>
       {peek == null ? null : (
@@ -41,21 +51,45 @@ export function PlaceSwipe(props: {
       )}
       {props.count < 2 ? null : (
         <div className="item-places">
-          <p className="item-places__where">
-            <span className="item-places__dots">
-              {Array.from({ length: props.count }, (_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className="item-places__dot"
-                  aria-label={s.show(i + 1, props.count)}
-                  aria-current={i === index ? 'true' : undefined}
-                  onClick={() => go(i)}
-                />
-              ))}
-            </span>
-            <span aria-live="polite">{s.of(index + 1, props.count)}</span>
-          </p>
+          {props.arrows !== undefined ? (
+            <p className="item-places__where">
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={props.arrows.previous}
+                disabled={index === 0}
+                onClick={() => go(index - 1)}
+              >
+                <ChevronLeftIcon className="icon" />
+              </button>
+              <span aria-live="polite">{props.arrows.label(index + 1, props.count)}</span>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={props.arrows.next}
+                disabled={index === props.count - 1}
+                onClick={() => go(index + 1)}
+              >
+                <ChevronRightIcon className="icon" />
+              </button>
+            </p>
+          ) : (
+            <p className="item-places__where">
+              <span className="item-places__dots">
+                {Array.from({ length: props.count }, (_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className="item-places__dot"
+                    aria-label={s.show(i + 1, props.count)}
+                    aria-current={i === index ? 'true' : undefined}
+                    onClick={() => go(i)}
+                  />
+                ))}
+              </span>
+              <span aria-live="polite">{s.of(index + 1, props.count)}</span>
+            </p>
+          )}
           {props.actions?.(index)}
         </div>
       )}

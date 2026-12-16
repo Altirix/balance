@@ -96,7 +96,15 @@ function stepsOf(mode: ViewerMode, ready: ViewerProcessed | null): string | null
 }
 
 /** One strip of the joined view: its picture as an SVG image. */
-function JoinedStrip({ picture, y, height }: { picture: PeekPicture; y: number; height: number }) {
+export function JoinedStrip({
+  picture,
+  y,
+  height,
+}: {
+  picture: PeekPicture;
+  y: number;
+  height: number;
+}) {
   const url = useObjectUrl(picture.image);
   if (url === null) return null;
   return (

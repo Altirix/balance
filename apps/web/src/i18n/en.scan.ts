@@ -416,6 +416,10 @@ export const scan = {
       splitAll: (n: number) => `Split all ${n}`,
       combine: 'Combine with…',
       combineWith: (name: string, price: string) => `Combine with ${name}, ${price}`,
+      // Desktop: the photo pane shows the place, so the panel steps through them (ScanItemsDeskItem).
+      here: (n: number, all: number) => `${n} of ${all} on the receipt`,
+      previous: 'Previous place',
+      next: 'Next place',
     },
     // The red total card over Use these items (board ScanItemsFlags).
     totalCheck: {

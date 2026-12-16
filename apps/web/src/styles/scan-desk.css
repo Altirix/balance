@@ -1,0 +1,61 @@
+/*
+ * The scan's lists on a wide window (boards ScanItemsDesk, ScanItemsDeskItem): the list, the open
+ * item in a column beside it, and the whole receipt. The page is wider than the sheet column.
+ */
+.app-main:has(.scan-desk) {
+  max-width: 1280px;
+}
+
+.scan-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 580px) minmax(0, 400px);
+  justify-content: center;
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.scan-desk--item {
+  grid-template-columns: minmax(0, 430px) minmax(0, 370px) minmax(0, 1fr);
+}
+
+/* The list keeps the grid track's width (a long item name must not widen the column). */
+.scan-desk__list {
+  min-width: 0;
+}
+
+.scan-desk__item[hidden] {
+  display: none;
+}
+
+.scan-desk__item {
+  position: sticky;
+  top: var(--space-4);
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+}
+
+/* The item column: the sheet's content in a card-coloured panel. */
+.item-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+}
+
+/* The open item's row in the list, and the row under the pointer: tinted across the card (the
+   shadows carry the tint over the card's padding without moving the row). */
+.scan-desk .scanned__row--open {
+  background: var(--color-accent-tint);
+  box-shadow:
+    calc(-1 * var(--space-4)) 0 0 var(--color-accent-tint),
+    var(--space-4) 0 0 var(--color-accent-tint);
+}
+
+.scan-desk .scanned__row--hover {
+  background: var(--color-sunken);
+  box-shadow:
+    calc(-1 * var(--space-4)) 0 0 var(--color-sunken),
+    var(--space-4) 0 0 var(--color-sunken);
+}
