@@ -51,7 +51,8 @@ export const pictures = {
     stepsLabel: (steps: string) => `Steps: ${steps}.`,
   },
   keep: {
-    pictureHint: 'Stored with the expense, so the group can see where each line came from.',
+    pictureHint:
+      'Uploaded to the server with the expense, so the group can see where each line came from.',
     whole: 'Keep the whole receipt',
     wholeHint: 'Off leaves out the payment slip under the totals (card digits, member numbers).',
     wholeNoTotals: 'No totals were found, so the whole receipt is kept.',
