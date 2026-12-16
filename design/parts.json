@@ -43,6 +43,16 @@
           "file": "src/styles/components.css",
           "class": "split-card",
           "why": "An empty line as the first child keeps the card padding."
+        },
+        {
+          "file": "src/styles/scan-desk.css",
+          "class": "card-section",
+          "why": "Desktop scan: card label lines share one height so the three columns' cards start level."
+        },
+        {
+          "file": "src/styles/scan-desk.css",
+          "class": "section-label",
+          "why": "Same: every label line as tall as one with an action."
         }
       ]
     },
@@ -225,6 +235,11 @@
           "file": "src/styles/photos-sheet.css",
           "class": "card-button",
           "why": "Photo viewer actions in one row."
+        },
+        {
+          "file": "src/styles/scan-desk.css",
+          "class": "button",
+          "why": "Desktop scan footer: Use these items takes half the bar."
         }
       ]
     },
@@ -316,7 +331,7 @@
           "file": "apps/web/src/components/Field.tsx"
         }
       ],
-      "css": ["details-card", "field", "input", "fieldset"],
+      "css": ["details-card", "field", "input", "fieldset", "field-ask"],
       "measure": [
         {
           "label": "Row",
@@ -488,6 +503,11 @@
           "file": "src/styles/balances.css",
           "class": "home-hero",
           "why": "The group title block of Balances, not an amount."
+        },
+        {
+          "file": "src/styles/scan-desk.css",
+          "class": "app-header",
+          "why": "Desktop scan: the header pill narrows to the scan's centre column."
         }
       ]
     },
@@ -535,6 +555,11 @@
           "file": "src/styles/desk-panel.css",
           "class": "form-actions",
           "why": "In a desktop panel the footer sits at the panel bottom."
+        },
+        {
+          "file": "src/styles/scan-desk.css",
+          "class": "form-actions",
+          "why": "Desktop scan: the footer is pinned at the window's foot, as wide as the header pill."
         }
       ]
     },
