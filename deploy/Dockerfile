@@ -16,6 +16,9 @@ ARG CADDY_IMAGE=caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031fa
 # to `caddy version` in CADDY_IMAGE.
 ARG GO_IMAGE=golang:1.27-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d
 ARG CADDY_VERSION=v2.11.9
+# Dependencies of that Caddy raised past versions the image scan reports. Drop one once Caddy's own
+# go.mod requires it or newer.
+ARG CADDY_UPGRADES="github.com/klauspost/compress@v1.20.2 golang.org/x/net@v0.64.0"
 
 # ---- pnpm: Node with the pnpm version that package.json pins ("packageManager") ----
 FROM ${NODE_IMAGE} AS pnpm
@@ -101,11 +104,18 @@ USER node
 WORKDIR /app/apps/worker
 CMD ["node", "--import", "tsx", "src/main.ts"]
 
-# ---- caddy: CADDY_VERSION built with GO_IMAGE's Go, no cgo ----
+# ---- caddy: CADDY_VERSION with CADDY_UPGRADES, built with GO_IMAGE's Go, no cgo ----
 FROM ${GO_IMAGE} AS caddy
 ARG CADDY_VERSION
-ENV CGO_ENABLED=0 GOFLAGS=-trimpath
-RUN go install "github.com/caddyserver/caddy/v2/cmd/caddy@${CADDY_VERSION}"
+ARG CADDY_UPGRADES
+ENV CGO_ENABLED=0
+WORKDIR /src
+COPY deploy/caddy/main.go ./
+# hadolint ignore=SC2086
+RUN go mod init balance/caddy \
+ && go get "github.com/caddyserver/caddy/v2@${CADDY_VERSION}" ${CADDY_UPGRADES} \
+ && go mod tidy \
+ && go build -trimpath -o /go/bin/caddy .
 
 # ---- web: Caddy with the built app, config/Caddyfile and the security headers ----
 FROM ${CADDY_IMAGE} AS web
