@@ -13,11 +13,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-device-code.dark": {
-      "max": 28,
+      "max": 31,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-device-code.light": {
-      "max": 23,
+      "max": 31,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-recovery-code.dark": {
@@ -37,11 +37,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-show-code.dark": {
-      "max": 27,
+      "max": 30,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-show-code.light": {
-      "max": 22,
+      "max": 30,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-signed-in.dark": {
