@@ -1,4 +1,22 @@
 import { MAX_PIN_LENGTH } from '@balance/schema';
+import type { SecurityOutcome } from '../../group/security';
+import { t } from '../../i18n';
+
+const s = t.security.pin;
+
+/** Plain text for an outcome that did not work. Never a status code or server text. */
+const OUTCOME_TEXT: Record<Exclude<SecurityOutcome['kind'], 'done'>, string> = {
+  incorrect: s.errorIncorrect,
+  'too-many': s.errorTooMany,
+  unreachable: s.errorUnreachable,
+  'link-invalid': s.errorLink,
+  'pin-required': s.errorNeedsPin,
+  failed: s.errorFailed,
+};
+
+export function outcomeMessage(outcome: Exclude<SecurityOutcome, { kind: 'done' }>): string {
+  return OUTCOME_TEXT[outcome.kind];
+}
 
 interface PinFieldProps {
   id: string;
@@ -7,7 +25,7 @@ interface PinFieldProps {
   onChange: (value: string) => void;
   /** ID of the error text, when the field is in error. */
   errorId?: string | undefined;
-  hint?: string;
+  hint?: string | undefined;
   autoFocus?: boolean;
 }
 

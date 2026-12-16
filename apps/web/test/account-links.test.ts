@@ -32,33 +32,23 @@ function links(input: {
 describe('memberAccountView (D52)', () => {
   it('offers the first link of a group with no admin to this device only', () => {
     const state = links({});
-    expect(memberAccountView(state, ANA, true, true).offers.link).toBe(true);
-    expect(memberAccountView(state, BEN, false, true).offers.link).toBe(false);
-    expect(memberAccountView(state, ANA, true, false).offers).toMatchObject({
-      link: false,
-      signIn: true,
-    });
+    expect(memberAccountView(state, ANA, true, true).actions).toContain('link');
+    expect(memberAccountView(state, BEN, false, true).actions).not.toContain('link');
+    expect(memberAccountView(state, ANA, true, false)).toMatchObject({ actions: [], signIn: true });
   });
 
   it('asks for a claim link once the group has an admin', () => {
     const view = memberAccountView(links({ linked: [BEN], admins: [BEN] }), ANA, true, true);
     expect(view.needClaim).toBe(true);
-    expect(view.offers.link).toBe(false);
+    expect(view.actions).not.toContain('link');
   });
 
   it('lets an admin make claim links and admins, never edit a claimed member', () => {
     const state = links({ linked: [ANA, BEN], acting: ANA, admins: [ANA] });
-    expect(memberAccountView(state, BEN, false, true).offers).toMatchObject({
-      claimLink: false,
-      makeAdmin: true,
-      unlink: false,
-    });
-    expect(memberAccountView(state, ANA, true, true).offers).toMatchObject({
-      leaveAdmin: true,
-      unlink: true,
-    });
+    expect(memberAccountView(state, BEN, false, true).actions).toEqual(['admin', 'reset']);
+    expect(memberAccountView(state, ANA, true, true).actions).toEqual(['admin/leave', 'unlink']);
     const free = '0190a4b2-7c3d-7e4f-8a1b-2c3d4e5f6a03';
-    expect(memberAccountView(state, free, false, true).offers.claimLink).toBe(true);
+    expect(memberAccountView(state, free, false, true).actions).toEqual(['claim-link']);
   });
 
   it('locks a member linked to another account only', () => {

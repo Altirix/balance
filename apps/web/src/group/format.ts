@@ -31,3 +31,8 @@ export function formatDayHeading(isoDate: string, today?: string): string {
   );
   return `${weekday} ${formatShortDate(isoDate, today ?? isoDate)}`;
 }
+
+/** "Ana", "Ana and Ben", "Ana, Ben and Chloe". */
+export function joinNames(names: readonly string[]): string {
+  return new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(names);
+}

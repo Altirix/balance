@@ -1,23 +1,67 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useLiveQuery } from '../../db/live';
 import { isGroupPinFormat } from '@balance/schema';
+import { useLiveQuery } from '../../db/live';
 import { getDb } from '../../db/schema';
 import { refreshPinState, removePin, setPin, type SecurityOutcome } from '../../group/security';
 import { t } from '../../i18n';
-import { outcomeMessage } from './messages';
-import { PinField } from './PinField';
+import { outcomeMessage, PinField } from './PinField';
 
 const s = t.security.pin;
 
-type Mode = 'view' | 'set' | 'change' | 'remove';
+type Mode = 'set' | 'change' | 'remove';
+type Field = 'current' | 'next' | 'again';
+
+/** The fields, button and done text of each form, and the call it makes. */
+const MODES: Record<
+  Mode,
+  {
+    fields: Field[];
+    label: string;
+    done: string;
+    send: (groupId: string, pins: Record<Field, string>) => Promise<SecurityOutcome>;
+  }
+> = {
+  set: {
+    fields: ['next', 'again'],
+    label: s.set,
+    done: s.doneSet,
+    send: (groupId, pins) => setPin(groupId, null, pins.next),
+  },
+  change: {
+    fields: ['current', 'next', 'again'],
+    label: s.change,
+    done: s.doneChanged,
+    send: (groupId, pins) => setPin(groupId, pins.current, pins.next),
+  },
+  remove: {
+    fields: ['current'],
+    label: s.remove,
+    done: s.doneRemoved,
+    send: (groupId, pins) => removePin(groupId, pins.current),
+  },
+};
+
+const FIELDS: Record<Field, { label: string; hint?: string }> = {
+  current: { label: s.current },
+  next: { label: s.new, hint: s.format },
+  again: { label: s.again },
+};
+
+const EMPTY: Record<Field, string> = { current: '', next: '', again: '' };
+
+/** The first problem of a filled form, or null. */
+function formProblem(fields: Field[], pins: Record<Field, string>): string | null {
+  const used = fields.filter((f) => f !== 'again');
+  if (used.some((f) => !isGroupPinFormat(pins[f]))) return s.errorFormat;
+  if (fields.includes('again') && pins.next !== pins.again) return s.errorMatch;
+  return null;
+}
 
 /** Settings section "Group PIN" (D03): set, change, or remove the PIN of the group. */
 export function GroupPinSection({ groupId }: { groupId: string }) {
   const pinSet = useLiveQuery(async () => (await getDb().groups.get(groupId))?.pin_set, [groupId]);
-  const [mode, setMode] = useState<Mode>('view');
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [again, setAgain] = useState('');
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [pins, setPins] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -26,26 +70,26 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
     void refreshPinState(groupId);
   }, [groupId]);
 
-  function open(m: Mode) {
-    setMode(m);
-    setCurrent('');
-    setNext('');
-    setAgain('');
+  function open(next: Mode | null) {
+    setMode(next);
+    setPins(EMPTY);
     setError(null);
     setDone(null);
   }
 
-  async function run(action: () => Promise<SecurityOutcome>, doneText: string) {
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || mode === null) return;
+    const { fields, send, done: doneText } = MODES[mode];
+    const problem = formProblem(fields, pins);
+    if (problem !== null) return setError(problem);
     setBusy(true);
     setError(null);
     try {
-      const result = await action();
-      if (result.kind === 'done') {
-        open('view');
-        setDone(doneText);
-      } else {
-        setError(outcomeMessage(result));
-      }
+      const result = await send(groupId, pins);
+      if (result.kind !== 'done') return setError(outcomeMessage(result));
+      open(null);
+      setDone(doneText);
     } catch {
       setError(s.errorFailed);
     } finally {
@@ -53,26 +97,9 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
     }
   }
 
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (busy) return;
-    if (mode === 'remove') {
-      if (!isGroupPinFormat(current)) return setError(s.errorFormat);
-      void run(() => removePin(groupId, current), s.doneRemoved);
-      return;
-    }
-    if (mode === 'change' && !isGroupPinFormat(current)) return setError(s.errorFormat);
-    if (!isGroupPinFormat(next)) return setError(s.errorFormat);
-    if (next !== again) return setError(s.errorMatch);
-    const currentPin = mode === 'change' ? current : null;
-    void run(
-      () => setPin(groupId, currentPin, next),
-      mode === 'change' ? s.doneChanged : s.doneSet,
-    );
-  }
-
   const errorId = error === null ? undefined : 'pin-error';
   const state = pinSet === true ? s.stateOn : pinSet === false ? s.stateOff : s.stateUnknown;
+  const offered: Mode[] = pinSet === true ? ['change', 'remove'] : ['set'];
 
   return (
     <section aria-labelledby="group-pin-title" className="stack">
@@ -84,63 +111,38 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
           {done}
         </p>
       )}
-      {mode === 'view' ? (
+      {mode === null ? (
         <div className="button-row">
-          {pinSet === true ? (
-            <>
-              <button
-                type="button"
-                className="button button--secondary"
-                onClick={() => open('change')}
-              >
-                {s.change}
-              </button>
-              <button
-                type="button"
-                className="button button--secondary"
-                onClick={() => open('remove')}
-              >
-                {s.remove}
-              </button>
-            </>
-          ) : (
-            <button type="button" className="button button--secondary" onClick={() => open('set')}>
-              {s.set}
+          {offered.map((m) => (
+            <button
+              key={m}
+              type="button"
+              className="button button--secondary"
+              onClick={() => open(m)}
+            >
+              {MODES[m].label}
             </button>
-          )}
+          ))}
         </div>
       ) : (
-        <form className="stack" onSubmit={onSubmit} noValidate aria-label={formLabel(mode)}>
-          {mode === 'change' || mode === 'remove' ? (
+        <form
+          className="stack"
+          onSubmit={(e) => void onSubmit(e)}
+          noValidate
+          aria-label={MODES[mode].label}
+        >
+          {MODES[mode].fields.map((field, i) => (
             <PinField
-              id="pin-current"
-              label={s.current}
-              value={current}
-              onChange={setCurrent}
+              key={field}
+              id={`pin-${field === 'next' ? 'new' : field}`}
+              label={FIELDS[field].label}
+              hint={FIELDS[field].hint}
+              value={pins[field]}
+              onChange={(value) => setPins((p) => ({ ...p, [field]: value }))}
               errorId={errorId}
-              autoFocus
+              autoFocus={i === 0}
             />
-          ) : null}
-          {mode === 'set' || mode === 'change' ? (
-            <>
-              <PinField
-                id="pin-new"
-                label={s.new}
-                value={next}
-                onChange={setNext}
-                hint={s.format}
-                errorId={errorId}
-                autoFocus={mode === 'set'}
-              />
-              <PinField
-                id="pin-again"
-                label={s.again}
-                value={again}
-                onChange={setAgain}
-                errorId={errorId}
-              />
-            </>
-          ) : null}
+          ))}
           {error === null ? null : (
             <p id="pin-error" role="alert" className="field__error">
               {error}
@@ -148,12 +150,12 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
           )}
           <div className="button-row">
             <button type="submit" className="button" disabled={busy}>
-              {busy ? t.common.saving : formLabel(mode)}
+              {busy ? t.common.saving : MODES[mode].label}
             </button>
             <button
               type="button"
               className="button button--secondary"
-              onClick={() => open('view')}
+              onClick={() => open(null)}
               disabled={busy}
             >
               {t.common.cancel}
@@ -163,10 +165,4 @@ export function GroupPinSection({ groupId }: { groupId: string }) {
       )}
     </section>
   );
-}
-
-function formLabel(mode: Mode): string {
-  if (mode === 'change') return s.change;
-  if (mode === 'remove') return s.remove;
-  return s.set;
 }

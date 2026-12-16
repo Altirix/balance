@@ -1,13 +1,20 @@
 import { useMemo, useRef, useEffect, useState } from 'react';
-import type { MemberRecord, PeriodChangeImpact, RosterFlag } from '@balance/core';
+import {
+  periodChangeImpact,
+  type MemberRecord,
+  type PeriodChangeImpact,
+  type RosterFlag,
+} from '@balance/core';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
-import { changeMemberPeriods, impactOf, joinNames, type PeriodChange } from '../../features/roster';
+import type { PeriodChange } from '../../features/roster';
+import { joinNames } from '../../group/format';
+import { saveMember } from '../../group/queue';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { rosterMessage } from './messages';
+import { rosterMessage } from './parts';
 
 interface ImpactStepProps {
   ctx: ExpenseScreenContext;
@@ -33,7 +40,7 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
 
   const impact = useMemo<PeriodChangeImpact | Error>(() => {
     try {
-      return impactOf(ctx.state, member, change);
+      return periodChangeImpact(ctx.state, member.id, change.periods);
     } catch (error) {
       return error instanceof Error ? error : new Error('impact');
     }
@@ -43,11 +50,8 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
     setBusy(true);
     setFailed(null);
     try {
-      await changeMemberPeriods(
-        { groupId: ctx.groupId, memberId: ctx.memberId },
-        member,
-        change.periods,
-      );
+      const payload = { periods: change.periods };
+      await saveMember(ctx, member, { type: 'member.period_changed', payload });
       onSaved(i.saved(name));
     } catch {
       setFailed(t.common.changeNotSaved);

@@ -5,7 +5,7 @@ import { LinkPill } from '../../components/LinkPill';
 import { buildGroupLink } from '../../group/link';
 import { rotateLink } from '../../group/security';
 import { t } from '../../i18n';
-import { outcomeMessage } from './messages';
+import { outcomeMessage } from './PinField';
 
 const s = t.security.link;
 

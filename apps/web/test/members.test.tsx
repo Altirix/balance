@@ -279,12 +279,12 @@ describe('members screen', () => {
 describe('a big roster', () => {
   const names = Array.from({ length: 14 }, (_, i) => `Member${String(i + 1).padStart(2, '0')}`);
 
-  it('opens a member with one tap on the row and keeps Add a member at the top', async () => {
+  it('opens a member with one tap on the row, with Add a member as the row after the list', async () => {
     await seedFlat();
     renderMembers();
     const add = await screen.findByRole('button', { name: en.common.addAMember });
     const list = screen.getByRole('list', { name: m.listLabel });
-    expect(add.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The row is the button: no second Manage button inside it.
     const row = within(list).getAllByRole('listitem')[1]!;
     expect(within(row).getAllByRole('button')).toHaveLength(1);

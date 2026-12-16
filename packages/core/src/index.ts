@@ -3,7 +3,7 @@ export * from './projection/index';
 export * from './split/index';
 export * from './balance';
 export * from './preset';
-export * from './roster/index';
+export * from './roster';
 export * from './calendar';
 export * from './recurrence';
 export * from './summary/index';

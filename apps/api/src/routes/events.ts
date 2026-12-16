@@ -14,7 +14,7 @@ import {
   unauthorized,
   type GroupAuthEnv,
 } from '../auth/group-auth';
-import { AccountRequiredError } from '../accounts/member-lock';
+import { AccountRequiredError } from '../db/member-access';
 import { accountRequired } from '../auth/account-auth';
 import type { Database } from '../db/client';
 import {

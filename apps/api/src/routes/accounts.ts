@@ -56,9 +56,8 @@ import {
   type NewPasskey,
 } from '../db/accounts';
 import type { Database } from '../db/client';
-import { logSecurity, settleAdmins } from '../db/group-admins';
 import { notifyGroupChanged } from '../db/head-notify';
-import { dropReset } from '../db/member-resets';
+import { afterUnlink } from '../db/member-access';
 import { errorBody } from '../http/errors';
 import { utcDate } from '../local-date';
 import type { RateLimits } from '../security/rate-limit';
@@ -404,9 +403,7 @@ function signedInRoutes(kit: Kit): void {
     const groups = new Set<string>();
     await deleteAccount(db, accountId, async (tx, { groupId, memberId }) => {
       groups.add(groupId);
-      await dropReset(tx, groupId, memberId);
-      await logSecurity(tx, { groupId, date, memberId, kind: 'unlinked', actor: memberId });
-      await settleAdmins(tx, groupId, date);
+      await afterUnlink(tx, { groupId, memberId, date, kind: 'unlinked' }, memberId);
       await notifyGroupChanged(tx, groupId);
     });
     return { body: { deleted: true, groups: groups.size } };

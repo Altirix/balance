@@ -1,69 +1,63 @@
-import { useState } from 'react';
-import { t } from '../../i18n';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import type { MemberRecord } from '@balance/core';
+import { IsoDate, MAX_MEMBERS_PER_GROUP, normalizeLabel } from '@balance/schema';
+import { AddRow } from '../../components/Card';
+import { Field } from '../../components/Field';
+import { ChevronRightIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
-import { useExpenseScreenContext } from '../../features/expenses/state';
-import { activeRoster, archivedRoster, type PeriodChange } from '../../features/roster';
-import { useMemberLinks } from '../../features/account/links';
+import { PageHeader } from '../../components/PageHeader';
+import { setSelectedMember } from '../../db/identity';
+import { linkOf, useMemberLinks } from '../../features/account/links';
+import { initialOf } from '../../features/expenses/members';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { useAccountsAvailable } from '../../features/instance';
+import {
+  FILTER_FROM,
+  filterByName,
+  memberStatus,
+  rosterOf,
+  type PeriodChange,
+} from '../../features/roster';
+import { dateInZone } from '../../group/events';
+import { addMember, saveMember } from '../../group/queue';
 import { useGroupSession } from '../../group/session';
-import { MemberDetail } from './MemberDetail';
-import { MemberList } from './MemberList';
+import { shareGroupLink } from '../../group/share';
+import { t } from '../../i18n';
+import { ClaimBanner } from '../account/ClaimBanner';
+import { Avatar } from '../expenses/fields';
 import { ImpactStep } from './ImpactStep';
-import { ArchiveStep } from './ArchiveStep';
+import { MemberDetail } from './MemberDetail';
+import { checkMemberName, DateField, NameField, statusText } from './parts';
+import { SecurityLog } from './SecurityLog';
 
 type View =
   | { kind: 'list' }
   | { kind: 'member'; id: string }
-  | { kind: 'confirm'; id: string; change: PeriodChange }
-  | { kind: 'archive'; id: string };
+  | { kind: 'confirm'; id: string; change: PeriodChange };
 
-/** Members screen (F06, docs/05 flow i): the roster, add, rename, last day, and move back in. */
+/** Members screen (F06, board Members): the roster, add, and each member's own screen. */
 export function Members() {
   const ctx = useExpenseScreenContext();
   const session = useGroupSession();
   const [view, setView] = useState<View>({ kind: 'list' });
   const [notice, setNotice] = useState<string | null>(null);
   const links = useMemberLinks(session.status === 'ready' ? session.group : null);
+  const accounts = useAccountsAvailable();
 
   if (ctx === null || session.status !== 'ready') {
     return <LoadingScreen title={t.common.members} text={t.members.loading} />;
   }
-
   const member = view.kind === 'list' ? undefined : ctx.state.members[view.id];
-  if (view.kind !== 'list' && member === undefined) {
-    // The member is gone from the state (for example after a sync). Show the list again.
+  const toList = (message: string) => {
+    setNotice(message);
     setView({ kind: 'list' });
-    return null;
-  }
-
+  };
   if (view.kind === 'confirm' && member !== undefined) {
+    const back = () => setView({ kind: 'member', id: member.id });
     return (
-      <ImpactStep
-        ctx={ctx}
-        member={member}
-        change={view.change}
-        onBack={() => setView({ kind: 'member', id: member.id })}
-        onSaved={(message) => {
-          setNotice(message);
-          setView({ kind: 'list' });
-        }}
-      />
+      <ImpactStep ctx={ctx} member={member} change={view.change} onBack={back} onSaved={toList} />
     );
   }
-
-  if (view.kind === 'archive' && member !== undefined) {
-    return (
-      <ArchiveStep
-        ctx={ctx}
-        member={member}
-        onBack={() => setView({ kind: 'member', id: member.id })}
-        onSaved={(message) => {
-          setNotice(message);
-          setView({ kind: 'list' });
-        }}
-      />
-    );
-  }
-
   if (view.kind === 'member' && member !== undefined) {
     return (
       <MemberDetail
@@ -73,28 +67,335 @@ export function Members() {
         links={links}
         onBack={() => setView({ kind: 'list' })}
         onReview={(change) => setView({ kind: 'confirm', id: member.id, change })}
-        onArchive={() => setView({ kind: 'archive', id: member.id })}
-        onRestored={(message) => {
-          setNotice(message);
-          setView({ kind: 'list' });
-        }}
+        onDone={toList}
       />
+    );
+  }
+  // A member who is gone from the state (after a sync, say) leaves the list showing.
+  const { active, archived } = rosterOf(ctx.state);
+  const everyone = [...active, ...archived];
+  const names = Object.fromEntries(everyone.map((x) => [x.id, x.data.name]));
+  const today = dateInZone(ctx.timeZone);
+  const open = (id: string) => {
+    setNotice(null);
+    setView({ kind: 'member', id });
+  };
+  const row = (m: MemberRecord, status: string) => (
+    <MemberRow
+      member={m}
+      you={m.id === ctx.memberId}
+      linked={linkOf(links, m.id) !== undefined}
+      status={status}
+      onOpen={open}
+    />
+  );
+
+  async function share() {
+    const g = session.status === 'ready' ? session.group : null;
+    if (g === null) return;
+    const result = await shareGroupLink(
+      g.group_id,
+      g.token,
+      g.name,
+      t.balances.shareMessage(g.name),
+    );
+    setNotice(
+      result === 'copied'
+        ? t.common.linkCopied
+        : result === 'failed'
+          ? t.members.shareFailed
+          : null,
     );
   }
 
   return (
-    <MemberList
-      ctx={ctx}
-      group={session.group}
-      links={links}
-      members={activeRoster(ctx.state)}
-      archived={archivedRoster(ctx.state)}
-      notice={notice}
-      onNotice={setNotice}
-      onManage={(id) => {
-        setNotice(null);
-        setView({ kind: 'member', id });
-      }}
-    />
+    <section aria-labelledby="screen-title" className="stack members">
+      <PageHeader title={t.common.members} backTo="/more" />
+      {notice === null ? null : (
+        <p role="status" className="notice notice--success">
+          {notice}
+        </p>
+      )}
+      <ClaimBanner
+        group={session.group}
+        names={names}
+        onClaimed={(id) => {
+          void setSelectedMember(session.group.group_id, id);
+          setNotice(t.account.claim.done(names[id] ?? ''));
+        }}
+      />
+      {everyone.length === 1 ? (
+        <div className="empty-state">
+          <p className="empty-state__title">{t.members.alone}</p>
+          <button type="button" className="button" onClick={() => void share()}>
+            {t.common.shareLink}
+          </button>
+        </div>
+      ) : null}
+      <MemberLists
+        everyone={everyone.length}
+        active={active}
+        archived={archived}
+        today={today}
+        row={row}
+        ctx={ctx}
+        names={everyone.map((x) => x.data.name)}
+        onNotice={setNotice}
+      />
+      {accounts ? <SecurityLog group={session.group} names={names} /> : null}
+    </section>
+  );
+}
+
+interface MemberListsProps {
+  everyone: number;
+  active: MemberRecord[];
+  archived: MemberRecord[];
+  today: string;
+  row: (member: MemberRecord, status: string) => ReactNode;
+  ctx: ExpenseScreenContext;
+  names: readonly string[];
+  onNotice: (message: string | null) => void;
+}
+
+/** The members, the add row (or the add form in its place), then the archived members. */
+function MemberLists({
+  everyone,
+  active,
+  archived,
+  today,
+  row,
+  ctx,
+  names,
+  onNotice,
+}: MemberListsProps) {
+  const m = t.members;
+  const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
+  // What was typed stays when the form is closed and opened again; a member added clears it.
+  const [draft, setDraft] = useState<Draft>({ name: '', moveIn: today });
+  const [busy, setBusy] = useState<string | null>(null);
+  const filtering = everyone > FILTER_FROM;
+  const [shown, shownArchived] = [active, archived].map((list) =>
+    filtering ? filterByName(list, search, (x) => x.data.name) : list,
+  ) as [MemberRecord[], MemberRecord[]];
+
+  async function restore(member: MemberRecord) {
+    setBusy(member.id);
+    onNotice(null);
+    try {
+      await saveMember(ctx, member, { type: 'member.restored', payload: {} });
+      onNotice(m.archive.restored(member.data.name));
+    } catch {
+      onNotice(m.archive.restoreFailed);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      {filtering ? (
+        <Field id="member-filter" label={t.common.findAMember}>
+          {(aria) => (
+            <input
+              id="member-filter"
+              className="input"
+              type="search"
+              value={search}
+              autoComplete="off"
+              placeholder={m.filterPlaceholder}
+              onChange={(e) => setSearch(e.target.value)}
+              {...aria}
+            />
+          )}
+        </Field>
+      ) : null}
+      <ul className="member-list" aria-label={m.listLabel}>
+        {shown.map((member) => (
+          <li key={member.id} className="member-item">
+            {row(member, statusText(memberStatus(member, today), today))}
+          </li>
+        ))}
+      </ul>
+      {filtering && search.trim() !== '' && shown.length + shownArchived.length === 0 ? (
+        <p role="status" className="field__hint">
+          {t.common.noMatch}
+        </p>
+      ) : null}
+      {adding ? (
+        <AddMemberForm
+          ctx={ctx}
+          names={names}
+          draft={draft}
+          onDraft={setDraft}
+          onNotice={onNotice}
+          onAdded={() => setDraft({ name: '', moveIn: today })}
+          onClose={() => setAdding(false)}
+        />
+      ) : (
+        <AddRow label={t.common.addAMember} onClick={() => setAdding(true)} />
+      )}
+      {shownArchived.length === 0 ? null : (
+        <section aria-labelledby="archived-title" className="stack">
+          <h2 id="archived-title">{t.common.archived}</h2>
+          <ul className="member-list" aria-label={m.archive.listLabel}>
+            {shownArchived.map((member) => (
+              <li key={member.id} className="member-item">
+                {row(member, t.common.archived)}
+                <button
+                  type="button"
+                  className="button"
+                  aria-label={m.archive.restoreShort(member.data.name)}
+                  disabled={busy !== null}
+                  onClick={() => void restore(member)}
+                >
+                  {m.archive.restore}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+interface MemberRowProps {
+  member: MemberRecord;
+  you: boolean;
+  /** Linked to an account (D52). */
+  linked: boolean;
+  status: string;
+  onOpen: (memberId: string) => void;
+}
+
+/** One row of the roster: the whole row opens the member. */
+function MemberRow({ member, you, linked, status, onOpen }: MemberRowProps) {
+  return (
+    <button
+      type="button"
+      className="member-row member-row--open"
+      aria-label={t.members.manage(member.data.name)}
+      onClick={() => onOpen(member.id)}
+    >
+      <Avatar letter={initialOf(member.data.name)} />
+      <span className="member-row__main">
+        <span className="member-row__name">
+          {member.data.name}
+          {you ? <span className="badge">{t.common.you}</span> : null}
+          {linked ? <span className="badge">{t.members.linkedBadge}</span> : null}
+        </span>
+        <span className="member-row__status">{status}</span>
+      </span>
+      <ChevronRightIcon className="member-row__chevron" />
+    </button>
+  );
+}
+
+interface Draft {
+  name: string;
+  moveIn: string;
+}
+
+interface AddMemberFormProps {
+  ctx: ExpenseScreenContext;
+  /** The names of every member, archived ones too. */
+  names: readonly string[];
+  draft: Draft;
+  onDraft: (draft: Draft) => void;
+  onNotice: (message: string | null) => void;
+  onAdded: () => void;
+  onClose: () => void;
+}
+
+/** Add a member: a name and the day they move in. It opens in place of the add row. */
+function AddMemberForm({
+  ctx,
+  names,
+  draft,
+  onDraft,
+  onNotice,
+  onAdded,
+  onClose,
+}: AddMemberFormProps) {
+  const m = t.members;
+  const { name, moveIn } = draft;
+  const setName = (next: string) => onDraft({ ...draft, name: next });
+  const setMoveIn = (next: string) => onDraft({ ...draft, moveIn: next });
+  const [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const atLimit = names.length >= MAX_MEMBERS_PER_GROUP;
+  const check = checkMemberName(name, names);
+  const dateError = IsoDate.safeParse(moveIn).success ? null : m.add.errorDate;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setAttempted(true);
+    setFailed(false);
+    onNotice(null);
+    if (check.error !== null || dateError !== null || atLimit) {
+      document.getElementById(check.error !== null ? 'member-name' : 'member-move-in')?.focus();
+      return;
+    }
+    setBusy(true);
+    try {
+      const clean = normalizeLabel(name);
+      await addMember(ctx, clean, moveIn);
+      onNotice(m.add.added(clean));
+      onAdded();
+      onClose();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="stack card members__form"
+      onSubmit={(e) => void submit(e)}
+      noValidate
+      aria-labelledby="add-member-title"
+    >
+      <h2 id="add-member-title">{t.common.addAMember}</h2>
+      <NameField
+        id="member-name"
+        name={name}
+        hint={m.add.nameHint}
+        error={!attempted && name === '' ? null : check.error}
+        lookAlike={check.lookAlike}
+        autoFocus
+        onChange={setName}
+      />
+      <DateField
+        id="member-move-in"
+        label={t.common.moveInDate}
+        hint={m.add.moveInHint}
+        error={dateError}
+        value={moveIn}
+        onChange={setMoveIn}
+      />
+      {atLimit ? (
+        <p role="alert" className="field__error">
+          {m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}
+        </p>
+      ) : null}
+      {failed ? (
+        <p role="alert" className="notice notice--error">
+          {m.add.errorFailed}
+        </p>
+      ) : null}
+      <div className="button-row">
+        <button type="submit" className="button" disabled={busy || atLimit}>
+          {busy ? t.common.saving : m.add.submit}
+        </button>
+        <button type="button" className="button button--secondary" onClick={onClose}>
+          {t.common.cancel}
+        </button>
+      </div>
+    </form>
   );
 }

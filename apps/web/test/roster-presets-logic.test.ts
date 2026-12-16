@@ -8,14 +8,8 @@ import {
   livePresets,
   presetNameProblem,
 } from '../src/features/presets';
-import {
-  hasLastDay,
-  impactOf,
-  lastDayOf,
-  memberStatus,
-  planLeaveEdit,
-  planPeriodChange,
-} from '../src/features/roster';
+import { periodChangeImpact } from '@balance/core';
+import { lastDayOf, memberStatus, planPeriods } from '../src/features/roster';
 import { loadState } from '../src/group/local';
 import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
@@ -42,17 +36,17 @@ describe('last day edit', () => {
     const { state, ids } = await flat();
     const chloe = state.members[ids.Chloe as string];
     if (chloe === undefined) throw new Error('no member');
-    expect(hasLastDay(chloe.data.periods)).toBe(false);
-    expect(() => planLeaveEdit(chloe, '2025-12-01')).toThrow(RosterError);
+    expect(lastDayOf(chloe.data.periods) !== null).toBe(false);
+    expect(() => planPeriods(chloe, 'editLeave', '2025-12-01')).toThrow(RosterError);
 
-    const left = planPeriodChange(chloe, 'leave', '2025-11-15');
+    const left = planPeriods(chloe, 'leave', '2025-11-15');
     const gone = { ...chloe, data: { ...chloe.data, periods: left.periods } };
-    expect(hasLastDay(gone.data.periods)).toBe(true);
+    expect(lastDayOf(gone.data.periods) !== null).toBe(true);
     expect(lastDayOf(gone.data.periods)).toBe('2025-11-15');
-    const moved = planLeaveEdit(gone, '2025-12-01');
+    const moved = planPeriods(gone, 'editLeave', '2025-12-01');
     expect(moved).toMatchObject({ kind: 'editLeave', date: '2025-12-01' });
     expect(moved.periods).toEqual([{ join_date: '2025-09-01', leave_date: '2025-12-01' }]);
-    expect(planLeaveEdit(gone, null).periods).toEqual([
+    expect(planPeriods(gone, 'editLeave', null).periods).toEqual([
       { join_date: '2025-09-01', leave_date: null },
     ]);
   });
@@ -65,7 +59,7 @@ describe('member status', () => {
     if (chloe === undefined) throw new Error('no member');
     expect(memberStatus(chloe, '2025-10-01')).toEqual({ kind: 'active', lastDay: null });
     expect(memberStatus(chloe, '2025-08-01')).toEqual({ kind: 'upcoming', joins: '2025-09-01' });
-    const left = planPeriodChange(chloe, 'leave', '2025-11-15');
+    const left = planPeriods(chloe, 'leave', '2025-11-15');
     const changed = { ...chloe, data: { ...chloe.data, periods: left.periods } };
     expect(memberStatus(changed, '2025-11-15')).toEqual({ kind: 'active', lastDay: '2025-11-15' });
     expect(memberStatus(changed, '2025-11-16')).toEqual({ kind: 'left', lastDay: '2025-11-15' });
@@ -78,8 +72,8 @@ describe('member status', () => {
     const { state, ids } = await flat();
     const chloe = state.members[ids.Chloe as string];
     if (chloe === undefined) throw new Error('no member');
-    expect(() => planPeriodChange(chloe, 'rejoin', '2025-12-01')).toThrow(RosterError);
-    expect(() => planPeriodChange(chloe, 'leave', '2025-01-01')).toThrow(
+    expect(() => planPeriods(chloe, 'rejoin', '2025-12-01')).toThrow(RosterError);
+    expect(() => planPeriods(chloe, 'leave', '2025-01-01')).toThrow(
       expect.objectContaining({ code: 'LEAVE_BEFORE_JOIN' }),
     );
   });
@@ -88,7 +82,11 @@ describe('member status', () => {
     const { state, ids } = await flat();
     const chloe = state.members[ids.Chloe as string];
     if (chloe === undefined) throw new Error('no member');
-    const impact = impactOf(state, chloe, planPeriodChange(chloe, 'leave', '2025-11-15'));
+    const impact = periodChangeImpact(
+      state,
+      chloe.id,
+      planPeriods(chloe, 'leave', '2025-11-15').periods,
+    );
     expect(impact.balance).toBe(-1000);
     expect(impact.leavesWithBalance).toBe(true);
     expect(impact.flagged.map((f) => [f.expenseDate, f.wasActive])).toEqual([['2025-11-20', true]]);

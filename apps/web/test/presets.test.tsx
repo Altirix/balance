@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { createPreset, deletePreset } from '../src/features/presets';
-import { changeMemberPeriods } from '../src/features/roster';
+import { saveMember } from '../src/group/queue';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
@@ -61,7 +61,10 @@ async function chloeLeaves(g: Awaited<ReturnType<typeof seedFlat>>) {
   const state = await loadState(g.groupId);
   const chloe = state.members[g.ids.Chloe as string];
   if (chloe === undefined) throw new Error('no Chloe');
-  await changeMemberPeriods(g.who, chloe, [{ join_date: '2025-09-01', leave_date: '2025-11-15' }]);
+  await saveMember(g.who, chloe, {
+    type: 'member.period_changed',
+    payload: { periods: [{ join_date: '2025-09-01', leave_date: '2025-11-15' }] },
+  });
 }
 
 const setDate = pickFormDate;

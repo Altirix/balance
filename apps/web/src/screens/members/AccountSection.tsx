@@ -1,17 +1,20 @@
 import { useState } from 'react';
-import { Link } from '../../app/router';
 import type { MemberRecord } from '@balance/core';
-import type { MemberLinksResponse } from '@balance/schema';
+import type { MemberLinksResponse, MemberResetInfo } from '@balance/schema';
 import { ApiError } from '../../api/client';
-import type { MemberAction } from '../../api/accounts';
+import { Link } from '../../app/router';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { LinkPill } from '../../components/LinkPill';
 import type { GroupRow } from '../../db/schema';
-import { memberAccountView, runMemberAction } from '../../features/account/links';
+import {
+  memberAccountView,
+  runMemberAction,
+  type MemberAction,
+} from '../../features/account/links';
 import { buildClaimLink } from '../../features/account/pending';
 import { signedIn } from '../../features/account/session';
 import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
-import { ResetSection } from './ResetSection';
 
 interface AccountSectionProps {
   group: GroupRow;
@@ -21,21 +24,53 @@ interface AccountSectionProps {
   self: boolean;
 }
 
+const a = t.account;
+const m = a.member;
+const r = a.reset;
+
+/** Button label, look, and confirm text of each action. Reset actions sit in the Reset part. */
+const ACTIONS: Record<MemberAction, { label: string; primary?: true; confirm?: string }> = {
+  link: { label: m.link, primary: true },
+  'claim-link': { label: m.claimLink },
+  admin: { label: m.makeAdmin },
+  'admin/leave': { label: m.leaveAdmin },
+  unlink: { label: m.unlink, confirm: m.unlinkConfirm },
+  reset: { label: r.start, confirm: r.startConfirm },
+  'reset/vote': { label: r.vote },
+  'reset/cancel': { label: r.cancel, primary: true },
+};
+
+const RESET_ACTIONS: readonly MemberAction[] = ['reset', 'reset/vote', 'reset/cancel'];
+
 /** The text of a refused member action. */
 function actionError(error: unknown): string {
-  const a = t.account;
   if (!(error instanceof ApiError)) return a.errors.failed;
   if (error.kind === 'network') return a.offline;
   if (error.status === 429) return a.errors.busy;
   const codes: Record<string, string> = {
-    claim_needed: a.member.needClaim,
-    member_linked: a.member.alreadyLinked,
-    last_admin: a.member.lastAdmin,
+    claim_needed: m.needClaim,
+    member_linked: m.alreadyLinked,
+    last_admin: m.lastAdmin,
     account_required: a.errors.session,
     session_invalid: a.errors.session,
-    ...a.reset.errors,
+    ...r.errors,
   };
-  return (error.code === null ? undefined : codes[error.code]) ?? a.errors.failed;
+  return codes[error.code ?? ''] ?? a.errors.failed;
+}
+
+/** What a running reset says: the votes or the wait, and when it ends. */
+function resetLines(reset: MemberResetInfo, me: string | null): string[] {
+  const due = reset.due_at === null ? null : new Date(reset.due_at);
+  const dueText = due?.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const progress =
+    reset.kind === 'timed'
+      ? r.timed
+      : `${r.votes(reset.voters.length, reset.needed)} ${due === null ? r.voteWait : ''}`.trim();
+  return [
+    progress,
+    ...(dueText === undefined ? [] : [r.due(dueText)]),
+    ...(me !== null && reset.voters.some((id) => id === me) ? [r.voted] : []),
+  ];
 }
 
 /**
@@ -43,48 +78,48 @@ function actionError(error: unknown): string {
  * links, and the reset. The server checks every action; this card only offers the likely ones.
  */
 export function AccountSection({ group, member, links, self }: AccountSectionProps) {
-  const m = t.account.member;
-  const isSignedIn = signedIn.use();
+  const view = memberAccountView(links, member.id, self, signedIn.use());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [claimLink, setClaimLink] = useState<string | null>(null);
-  const [unlinking, setUnlinking] = useState(false);
-  const view = memberAccountView(links, member.id, self, isSignedIn);
+  const [confirming, setConfirming] = useState<MemberAction | null>(null);
 
-  async function act(action: MemberAction, body?: Record<string, unknown>) {
+  async function run(action: MemberAction) {
     setBusy(true);
     setError(null);
     try {
-      await runMemberAction(group, member.id, action, body);
-      return true;
+      const code = action === 'claim-link' ? newGroupToken() : undefined;
+      await runMemberAction(group, member.id, action, code === undefined ? {} : { code });
+      if (code !== undefined) {
+        const claim = { groupId: group.group_id, token: group.token, memberId: member.id, code };
+        setClaimLink(buildClaimLink(claim));
+      }
     } catch (err) {
       setError(actionError(err));
-      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  async function makeClaimLink() {
-    const code = newGroupToken();
-    if (await act('claim-link', { code })) {
-      setClaimLink(
-        buildClaimLink({ groupId: group.group_id, token: group.token, memberId: member.id, code }),
-      );
-    }
-  }
-
-  const button = (label: string, onClick: () => void, secondary = true) => (
-    <button
-      type="button"
-      className={secondary ? 'button button--secondary' : 'button'}
-      disabled={busy}
-      onClick={onClick}
-    >
-      {label}
-    </button>
+  const buttons = (actions: MemberAction[]) => (
+    <div className="button-row">
+      {actions.map((action) => (
+        <button
+          key={action}
+          type="button"
+          className={ACTIONS[action].primary ? 'button' : 'button button--secondary'}
+          disabled={busy}
+          onClick={() =>
+            ACTIONS[action].confirm === undefined ? void run(action) : setConfirming(action)
+          }
+        >
+          {ACTIONS[action].label}
+        </button>
+      ))}
+    </div>
   );
-  const { offers } = view;
+  const reset = view.link?.reset ?? null;
+  const resetActions = view.actions.filter((x) => RESET_ACTIONS.includes(x));
 
   return (
     <section className="member-card" aria-labelledby="account-title">
@@ -105,33 +140,43 @@ export function AccountSection({ group, member, links, self }: AccountSectionPro
           label={m.claimLink}
           copyLabel={m.claimCopy}
           copied={t.common.linkCopied}
-          copyFailed={t.account.copyFailed}
+          copyFailed={a.copyFailed}
           hint={m.claimHint}
         />
       )}
-      {unlinking ? (
-        <div role="alert" className="stack">
-          <p>{m.unlinkConfirm}</p>
-          <div className="button-row">
-            {button(t.common.keepIt, () => setUnlinking(false))}
-            {button(m.unlink, () => void act('unlink').then(() => setUnlinking(false)), false)}
-          </div>
-        </div>
-      ) : null}
-      <div className="button-row">
-        {offers.signIn ? (
+      {view.signIn ? (
+        <div className="button-row">
           <Link className="button" to="/account">
             {m.linkSignIn}
           </Link>
-        ) : null}
-        {offers.link ? button(m.link, () => void act('link'), false) : null}
-        {offers.claimLink ? button(m.claimLink, () => void makeClaimLink()) : null}
-        {offers.makeAdmin ? button(m.makeAdmin, () => void act('admin')) : null}
-        {offers.leaveAdmin ? button(m.leaveAdmin, () => void act('admin/leave')) : null}
-        {offers.unlink && !unlinking ? button(m.unlink, () => setUnlinking(true)) : null}
-      </div>
-      {view.link === undefined ? null : (
-        <ResetSection link={view.link} mine={view.mine} links={links} busy={busy} act={act} />
+        </div>
+      ) : null}
+      {buttons(view.actions.filter((x) => !RESET_ACTIONS.includes(x)))}
+      {reset === null && resetActions.length === 0 ? null : (
+        <div className="stack" role={view.mine && reset !== null ? 'alert' : undefined}>
+          <h3>{r.heading}</h3>
+          {reset === null ? <p className="field__hint">{r.intro}</p> : null}
+          {view.mine && reset !== null ? (
+            <p className="notice notice--warning">{r.mineWarning}</p>
+          ) : null}
+          {reset === null
+            ? null
+            : resetLines(reset, links.acting_member_id).map((line) => <p key={line}>{line}</p>)}
+          {buttons(resetActions)}
+        </div>
+      )}
+      {confirming === null ? null : (
+        <ConfirmSheet
+          title={ACTIONS[confirming].label}
+          closeLabel={t.common.keepIt}
+          name={member.data.name}
+          yes={ACTIONS[confirming].label}
+          failed={a.errors.failed}
+          onYes={() => run(confirming).then(() => setConfirming(null))}
+          onClose={() => setConfirming(null)}
+        >
+          <p>{ACTIONS[confirming].confirm}</p>
+        </ConfirmSheet>
       )}
     </section>
   );

@@ -4,7 +4,7 @@ import { buildEnvelope, type EventAuthor } from '../../group/envelope';
 import { todayOf } from '../../group/events';
 import { queueEvent, type Who } from '../../group/queue';
 import type { ReadyRate } from '../expenses/rate-draft';
-import { buildMemberUpdated } from '../roster/events';
+import { saveMember } from '../../group/queue';
 
 /** A payment in another currency than the group currency (F04): its rate and base amount. */
 interface ForeignPayment {
@@ -104,12 +104,6 @@ export async function saveHandles(
   member: MemberRecord,
   handles: readonly PaymentHandle[],
 ): Promise<void> {
-  await queueEvent(who, (deviceId) =>
-    buildMemberUpdated(
-      { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-      member.id,
-      member.version,
-      { name: member.data.name, payment_handles: [...handles] },
-    ),
-  );
+  const payload = { name: member.data.name, payment_handles: [...handles] };
+  await saveMember(who, member, { type: 'member.updated', payload });
 }
