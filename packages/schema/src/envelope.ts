@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { BatchId, DeviceId, EntityId, EventId, GroupId, MemberId, SYSTEM_DEVICE_ID } from './ids';
 import { Timestamp } from './primitives';
 import { eventBodies } from './events/index';
@@ -15,23 +15,25 @@ export type EventBody = z.infer<typeof EventBody>;
 export type EventType = EventBody['type'];
 
 /** Every event type in the catalogue, in catalogue order. */
-export const EVENT_TYPES = eventBodies.map((b) => b.shape.type.value) as readonly EventType[];
+export const EVENT_TYPES = eventBodies.map(
+  (b) => b.shape.type.def.values[0],
+) as readonly EventType[];
 
 /** Field present only on a stored event; a client event must not carry it. */
-const serverOnly = z.never().optional();
+const serverOnly = z.optional(z.never());
 
 /** Client-set envelope fields (data model section 3). Server fields are absent. */
 export const ClientEnvelope = z.object({
   id: EventId,
   group_id: GroupId,
   entity_id: EntityId,
-  base_version: z.int().min(0),
+  base_version: z.int().check(z.gte(0)),
   author_kind: AuthorKind,
-  author_member_id: MemberId.nullable(),
+  author_member_id: z.nullable(MemberId),
   device_id: DeviceId,
-  batch_id: BatchId.nullable(),
+  batch_id: z.nullable(BatchId),
   client_ts: Timestamp,
-  schema_version: z.int().min(1),
+  schema_version: z.int().check(z.gte(1)),
   seq: serverOnly,
   entity_version: serverOnly,
   conflict: serverOnly,
@@ -39,9 +41,9 @@ export const ClientEnvelope = z.object({
 });
 
 /** Envelope of an event in the server log, with the server-set fields. */
-export const StoredEnvelope = ClientEnvelope.extend({
-  seq: z.int().min(1),
-  entity_version: z.int().min(1),
+export const StoredEnvelope = z.extend(ClientEnvelope, {
+  seq: z.int().check(z.gte(1)),
+  entity_version: z.int().check(z.gte(1)),
   conflict: z.boolean(),
   server_ts: Timestamp,
 });
@@ -103,9 +105,13 @@ export function checkEnvelope(
 }
 
 /** Event as a client makes it: no `seq`, `entity_version`, `conflict`, or `server_ts`. */
-export const ClientEvent = z.intersection(ClientEnvelope, EventBody).superRefine(checkEnvelope);
+export const ClientEvent = z
+  .intersection(ClientEnvelope, EventBody)
+  .check(z.superRefine(checkEnvelope));
 export type ClientEvent = z.infer<typeof ClientEvent>;
 
 /** Event as the server stores and serves it. */
-export const StoredEvent = z.intersection(StoredEnvelope, EventBody).superRefine(checkEnvelope);
+export const StoredEvent = z
+  .intersection(StoredEnvelope, EventBody)
+  .check(z.superRefine(checkEnvelope));
 export type StoredEvent = z.infer<typeof StoredEvent>;

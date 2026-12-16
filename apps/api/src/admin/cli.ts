@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ClientEvent, CreateGroupRequest, isKnownTimeZone, newId } from '@balance/schema';
-import { ZodError } from 'zod';
+import { z } from 'zod/mini';
 import { hashGroupToken, newGroupToken } from '../auth/token';
 import {
   ConfigError,
@@ -505,7 +505,7 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
     const parsed = CreateGroupRequest.safeParse({ events });
     if (!parsed.success) throw parsed.error;
   } catch (err) {
-    if (err instanceof ZodError) {
+    if (err instanceof z.core.$ZodError) {
       const lines = err.issues.map((i) => `  ${i.path.join('.') || 'value'}: ${i.message}`);
       throw new UsageError(`Invalid group:\n${lines.join('\n')}`);
     }

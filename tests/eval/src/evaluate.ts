@@ -8,13 +8,13 @@ import {
   type ScanRuntime,
 } from '@balance/api';
 import { CurrencyCode, ScanDraft } from '@balance/schema';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { scoreReceipt, summarize, type ModelSummary, type ReceiptOutcome } from './score';
 
 /** The expected file next to an image: `receipt.jpg` has `receipt.expected.json`. */
 const ExpectedFile = z.object({
   /** The group currency for the draft. Default: the currency of the expected draft. */
-  base_currency: CurrencyCode.optional(),
+  base_currency: z.optional(CurrencyCode),
   draft: ScanDraft,
 });
 

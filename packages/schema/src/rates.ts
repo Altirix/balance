@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { CurrencyCode, IsoDate, Rate } from './primitives';
 
 /**
@@ -22,19 +22,21 @@ function daysBetween(a: string, b: string): number {
  * Query of `GET /v1/rates?from=YYYY-MM-DD&to=YYYY-MM-DD`. Both ends are included. `from` must not
  * be after `to`, and the range must not span more than `MAX_RATES_RANGE_DAYS` days.
  */
-export const RatesQuery = z
-  .strictObject({ from: IsoDate, to: IsoDate })
-  .refine((q) => q.from <= q.to, { message: '`from` must not be after `to`', path: ['from'] })
-  .refine((q) => daysBetween(q.from, q.to) + 1 <= MAX_RATES_RANGE_DAYS, {
+export const RatesQuery = z.strictObject({ from: IsoDate, to: IsoDate }).check(
+  z.refine((q) => q.from <= q.to, { message: '`from` must not be after `to`', path: ['from'] }),
+  z.refine((q) => daysBetween(q.from, q.to) + 1 <= MAX_RATES_RANGE_DAYS, {
     message: `Range is longer than ${MAX_RATES_RANGE_DAYS} days`,
     path: ['to'],
-  });
+  }),
+);
 export type RatesQuery = z.infer<typeof RatesQuery>;
 
 /** Rates of one published day against the provider base: quote code to decimal string. */
 export const DayRates = z
   .record(CurrencyCode, Rate)
-  .refine((r) => Object.keys(r).length <= MAX_RATES_PER_DAY, 'Too many currencies in one day');
+  .check(
+    z.refine((r) => Object.keys(r).length <= MAX_RATES_PER_DAY, 'Too many currencies in one day'),
+  );
 export type DayRates = z.infer<typeof DayRates>;
 
 /**
@@ -47,7 +49,7 @@ export type DayRates = z.infer<typeof DayRates>;
  */
 export const RatesResponse = z.strictObject({
   base: CurrencyCode,
-  source: z.string().min(1).max(32),
+  source: z.string().check(z.minLength(1), z.maxLength(32)),
   from: IsoDate,
   to: IsoDate,
   rates: z.record(IsoDate, DayRates),

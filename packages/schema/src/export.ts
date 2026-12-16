@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { AuthorKind, EventBody } from './envelope';
 import { BatchId, EntityId, EventId, GroupId, MemberId } from './ids';
 import { MAX_EXPORT_EVENTS, MAX_GROUP_NAME_LENGTH, MAX_MEMBERS_PER_GROUP } from './limits';
@@ -19,7 +19,7 @@ export const EXPORT_VERSION = 1;
  */
 export const ExportHeader = z.object({
   format: z.literal(EXPORT_FORMAT),
-  version: z.int().min(1),
+  version: z.int().check(z.gte(1)),
 });
 export type ExportHeader = z.infer<typeof ExportHeader>;
 
@@ -32,34 +32,36 @@ export type ExportHeader = z.infer<typeof ExportHeader>;
 export const ExportEnvelope = z.object({
   id: EventId,
   entity_id: EntityId,
-  base_version: z.int().min(0),
+  base_version: z.int().check(z.gte(0)),
   author_kind: AuthorKind,
-  author_member_id: MemberId.nullable(),
-  batch_id: BatchId.nullable(),
+  author_member_id: z.nullable(MemberId),
+  batch_id: z.nullable(BatchId),
   client_ts: Timestamp,
-  schema_version: z.int().min(1),
+  schema_version: z.int().check(z.gte(1)),
 });
 
 /**
  * One exported event: the envelope above and the event body (`type`, `entity_type`, `payload`).
  * A member author needs a member ID. A system author (the recurring bill worker, D29) has none.
  */
-export const ExportEvent = z.intersection(ExportEnvelope, EventBody).superRefine((e, ctx) => {
-  if ((e.author_kind === 'member') === (e.author_member_id === null)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'A member author has a member ID and a system author has none',
-      path: ['author_member_id'],
-    });
-  }
-  if (e.type.endsWith('.created') && e.base_version !== 0) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Create events have base_version 0',
-      path: ['base_version'],
-    });
-  }
-});
+export const ExportEvent = z.intersection(ExportEnvelope, EventBody).check(
+  z.superRefine((e, ctx) => {
+    if ((e.author_kind === 'member') === (e.author_member_id === null)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'A member author has a member ID and a system author has none',
+        path: ['author_member_id'],
+      });
+    }
+    if (e.type.endsWith('.created') && e.base_version !== 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Create events have base_version 0',
+        path: ['base_version'],
+      });
+    }
+  }),
+);
 export type ExportEvent = z.infer<typeof ExportEvent>;
 
 /** Balance of one member in group base currency minor units, as the app showed it at export. */
@@ -91,9 +93,11 @@ export const ExportFile = z.strictObject({
   }),
   attachments: z.strictObject({
     mode: z.literal('metadata'),
-    count: z.int().min(0).max(MAX_EXPORT_EVENTS),
+    count: z.int().check(z.gte(0), z.lte(MAX_EXPORT_EVENTS)),
   }),
-  balances: z.array(ExportBalance).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
-  events: z.array(ExportEvent).min(2).max(MAX_EXPORT_EVENTS, { abort: true }),
+  balances: z.array(ExportBalance).check(z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true })),
+  events: z
+    .array(ExportEvent)
+    .check(z.minLength(2), z.maxLength(MAX_EXPORT_EVENTS, { abort: true })),
 });
 export type ExportFile = z.infer<typeof ExportFile>;

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { CategoryId } from '../ids';
 import { MAX_CATEGORY_ICON_LENGTH, MAX_CATEGORY_NAME_LENGTH } from '../limits';
 import { label } from '../primitives';
@@ -12,7 +12,7 @@ import { EmptyPayload, eventBody } from './common';
 export const CategoryCreatedPayload = z.strictObject({
   name: label(MAX_CATEGORY_NAME_LENGTH),
   icon: label(MAX_CATEGORY_ICON_LENGTH),
-  parent_id: CategoryId.optional(),
+  parent_id: z.optional(CategoryId),
 });
 export type CategoryCreatedPayload = z.infer<typeof CategoryCreatedPayload>;
 

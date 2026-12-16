@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { AttachmentMime } from './events/attachment';
 import { UuidV7 } from './ids';
 import { Sha256Hex } from './primitives';
@@ -47,9 +47,9 @@ export const ATTACHMENT_MISSING_CODE = 'ATTACHMENT_MISSING';
 export const AttachmentUploadResponse = z.strictObject({
   attachment_id: UuidV7,
   mime: AttachmentMime,
-  bytes: z.int().min(1),
-  width: z.int().min(1).max(MAX_ATTACHMENT_SIDE),
-  height: z.int().min(1).max(MAX_ATTACHMENT_SIDE),
+  bytes: z.int().check(z.gte(1)),
+  width: z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_SIDE)),
+  height: z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_SIDE)),
   sha256: Sha256Hex,
 });
 export type AttachmentUploadResponse = z.infer<typeof AttachmentUploadResponse>;

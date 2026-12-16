@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { MAX_GROUP_NAME_LENGTH } from './limits';
 import { IsoDate } from './primitives';
 import { isWellFormedText, normalizeLabel } from './text';
@@ -41,7 +41,7 @@ export function groupNameConfirms(typed: string, name: string): boolean {
  */
 export const DeleteGroupRequest = z.strictObject({
   // Room for spaces that the rule folds away. The compare rejects anything longer anyway.
-  confirm_name: z.string().max(MAX_GROUP_NAME_LENGTH * 2, { abort: true }),
+  confirm_name: z.string().check(z.maxLength(MAX_GROUP_NAME_LENGTH * 2, { abort: true })),
 });
 export type DeleteGroupRequest = z.infer<typeof DeleteGroupRequest>;
 
@@ -55,7 +55,7 @@ export type DeleteGroupResponse = z.infer<typeof DeleteGroupResponse>;
  * The planned deletion date of an inactive group (O3), in UTC, or null when the group is not in
  * the warning period. Part of `GET /v1/groups/{id}` and of the "Keep group" answer.
  */
-export const DeletionPlannedOn = IsoDate.nullable();
+export const DeletionPlannedOn = z.nullable(IsoDate);
 export type DeletionPlannedOn = z.infer<typeof DeletionPlannedOn>;
 
 /**

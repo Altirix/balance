@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { UuidV7 } from '../ids';
 import { Sha256Hex } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
@@ -17,9 +17,9 @@ export const AttachmentAddedPayload = z.strictObject({
   owner_type: AttachmentOwnerType,
   owner_id: UuidV7,
   mime: AttachmentMime,
-  bytes: z.int().min(1).max(MAX_ATTACHMENT_BYTES),
-  width: z.int().min(1).max(1600),
-  height: z.int().min(1).max(1600),
+  bytes: z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_BYTES)),
+  width: z.int().check(z.gte(1), z.lte(1600)),
+  height: z.int().check(z.gte(1), z.lte(1600)),
   sha256: Sha256Hex,
 });
 export type AttachmentAddedPayload = z.infer<typeof AttachmentAddedPayload>;

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { MAX_MEMBER_NAME_LENGTH, MAX_MEMBER_PERIODS, MAX_PAYMENT_HANDLE_LENGTH } from '../limits';
 import { IsoDate, label } from '../primitives';
 import { EmptyPayload, eventBody } from './common';
@@ -15,28 +15,32 @@ export const PaymentHandle = z.strictObject({
 export type PaymentHandle = z.infer<typeof PaymentHandle>;
 
 /** List of payment handles with at most one for each provider (F11-A1). */
-export const PaymentHandles = z
-  .array(PaymentHandle)
-  .max(PaymentProvider.options.length, { abort: true })
-  .refine(
+export const PaymentHandles = z.array(PaymentHandle).check(
+  z.maxLength(PaymentProvider.options.length, { abort: true }),
+  z.refine(
     (rows) => new Set(rows.map((r) => r.provider)).size === rows.length,
     'Duplicate provider',
-  );
+  ),
+);
 
 /**
  * One active period, inclusive (D14). Check (trivial cross-field): leave date is on or after
  * join date (part of I10). Overlap between periods is checked in core.
  */
 export const MemberPeriod = z
-  .strictObject({ join_date: IsoDate, leave_date: IsoDate.nullable() })
-  .refine((p) => p.leave_date === null || p.leave_date >= p.join_date, {
-    message: 'Leave date is before join date',
-    path: ['leave_date'],
-  });
+  .strictObject({ join_date: IsoDate, leave_date: z.nullable(IsoDate) })
+  .check(
+    z.refine((p) => p.leave_date === null || p.leave_date >= p.join_date, {
+      message: 'Leave date is before join date',
+      path: ['leave_date'],
+    }),
+  );
 export type MemberPeriod = z.infer<typeof MemberPeriod>;
 
 /** List of 1 to `MAX_MEMBER_PERIODS` active periods. The size check aborts. */
-export const MemberPeriods = z.array(MemberPeriod).max(MAX_MEMBER_PERIODS, { abort: true }).min(1);
+export const MemberPeriods = z
+  .array(MemberPeriod)
+  .check(z.maxLength(MAX_MEMBER_PERIODS, { abort: true }), z.minLength(1));
 
 /** Payload of `member.added`. */
 export const MemberAddedPayload = z.strictObject({

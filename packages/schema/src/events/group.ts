@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { MAX_GROUP_NAME_LENGTH } from '../limits';
 import { CurrencyCode, TimeZone, label } from '../primitives';
 import { eventBody } from './common';

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
 /** Entity types that an event can change (data model section 3). */
 export const ENTITY_TYPES = [
@@ -27,8 +27,8 @@ export type EmptyPayload = z.infer<typeof EmptyPayload>;
  */
 export function eventBody<
   T extends string,
-  E extends z.ZodType<EntityType>,
-  P extends z.ZodType<Record<string, unknown>>,
+  E extends z.ZodMiniType<EntityType>,
+  P extends z.ZodMiniType<Record<string, unknown>>,
 >(type: T, entityType: E, payload: P) {
   return z.object({ type: z.literal(type), entity_type: entityType, payload });
 }

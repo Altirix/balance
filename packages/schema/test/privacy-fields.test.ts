@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import * as schemas from '../src/index';
 
 /**
@@ -25,7 +25,7 @@ function words(name: string): string[] {
 }
 
 /** Every object field name that a schema can hold, found through its JSON Schema form. */
-function fieldNames(schema: z.ZodType): Set<string> {
+function fieldNames(schema: z.ZodMiniType): Set<string> {
   const json = z.toJSONSchema(schema, {
     unrepresentable: 'any',
     io: 'input',
@@ -55,9 +55,9 @@ function forbiddenFields(names: Iterable<string>): string[] {
 }
 
 describe('schema privacy: no email, phone, or address field', () => {
-  const exported: [string, z.ZodType][] = [];
+  const exported: [string, z.ZodMiniType][] = [];
   for (const [name, value] of Object.entries(schemas)) {
-    if (value instanceof z.ZodType) exported.push([name, value]);
+    if (value instanceof z.ZodMiniType) exported.push([name, value]);
   }
 
   it('reads every exported schema, so the check cannot pass on nothing', () => {

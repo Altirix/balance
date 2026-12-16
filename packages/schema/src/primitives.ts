@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { ItemId, MemberId, UuidV7 } from './ids';
 import {
   ISO_DATE_LENGTH,
@@ -36,19 +36,18 @@ export const MAX_MINOR_AMOUNT = 9_999_999_999_999;
 /** ISO 4217 currency code: three upper-case letters. Membership in the exponent table is checked in core. */
 export const CurrencyCode = z
   .string()
-  .length(3, { abort: true })
-  .regex(/^[A-Z]{3}$/, 'Expected an ISO 4217 code');
+  .check(z.length(3, { abort: true }), z.regex(/^[A-Z]{3}$/, 'Expected an ISO 4217 code'));
 export type CurrencyCode = z.infer<typeof CurrencyCode>;
 
 /** Signed integer money value in minor units, within the core range limit (D09, I11). */
-export const MinorAmount = z.int().min(-MAX_MINOR_AMOUNT).max(MAX_MINOR_AMOUNT);
+export const MinorAmount = z.int().check(z.gte(-MAX_MINOR_AMOUNT), z.lte(MAX_MINOR_AMOUNT));
 export type MinorAmount = z.infer<typeof MinorAmount>;
 
 /** Minor-unit amount that is 0 or more. */
-export const NonNegativeMinorAmount = MinorAmount.min(0);
+export const NonNegativeMinorAmount = MinorAmount.check(z.gte(0));
 
 /** Minor-unit amount that is greater than 0. */
-export const PositiveMinorAmount = MinorAmount.min(1);
+export const PositiveMinorAmount = MinorAmount.check(z.gte(1));
 
 /** True when the text starts with a year from `MIN_YEAR` to `MAX_YEAR` (F6). */
 function yearInRange(text: string): boolean {
@@ -61,17 +60,21 @@ const YEAR_RANGE_MESSAGE = `Year must be from ${MIN_YEAR} to ${MAX_YEAR}`;
 /** Calendar date `YYYY-MM-DD` in the group time zone (G6, D28), years 2000 to 2100. */
 export const IsoDate = z
   .string()
-  .max(ISO_DATE_LENGTH, { abort: true })
-  .regex(z.regexes.date, { message: 'Expected a date YYYY-MM-DD', abort: true })
-  .refine(yearInRange, YEAR_RANGE_MESSAGE);
+  .check(
+    z.maxLength(ISO_DATE_LENGTH, { abort: true }),
+    z.regex(z.regexes.date, { message: 'Expected a date YYYY-MM-DD', abort: true }),
+    z.refine(yearInRange, YEAR_RANGE_MESSAGE),
+  );
 export type IsoDate = z.infer<typeof IsoDate>;
 
 /** UTC timestamp in ISO 8601 form with a `Z` suffix, years 2000 to 2100. */
 export const Timestamp = z
   .string()
-  .max(MAX_TIMESTAMP_LENGTH, { abort: true })
-  .regex(z.regexes.datetime({}), { message: 'Expected an ISO UTC timestamp', abort: true })
-  .refine(yearInRange, YEAR_RANGE_MESSAGE);
+  .check(
+    z.maxLength(MAX_TIMESTAMP_LENGTH, { abort: true }),
+    z.regex(z.regexes.datetime({}), { message: 'Expected an ISO UTC timestamp', abort: true }),
+    z.refine(yearInRange, YEAR_RANGE_MESSAGE),
+  );
 export type Timestamp = z.infer<typeof Timestamp>;
 
 /** Time zones this runtime is known to accept. Holds only valid names, so its size is bounded. */
@@ -96,14 +99,14 @@ export function isKnownTimeZone(timeZone: string): boolean {
  * IANA time zone name (D28): checked by shape, then by `Intl.DateTimeFormat` (F4).
  * A name that `Intl` rejects would make every member's date helpers throw.
  */
-export const TimeZone = z
-  .string()
-  .max(MAX_TIME_ZONE_LENGTH, { abort: true })
-  .regex(/^(?:UTC|[A-Za-z][A-Za-z_-]*(?:\/[A-Za-z0-9_+-]+)+)$/, {
+export const TimeZone = z.string().check(
+  z.maxLength(MAX_TIME_ZONE_LENGTH, { abort: true }),
+  z.regex(/^(?:UTC|[A-Za-z][A-Za-z_-]*(?:\/[A-Za-z0-9_+-]+)+)$/, {
     message: 'Expected an IANA time zone',
     abort: true,
-  })
-  .refine(isKnownTimeZone, 'Unknown time zone');
+  }),
+  z.refine(isKnownTimeZone, 'Unknown time zone'),
+);
 export type TimeZone = z.infer<typeof TimeZone>;
 
 /** Largest number of significant digits in a rate (04 Algorithms section 4.2). */
@@ -130,18 +133,18 @@ function significantDigits(decimal: string): number {
  * Base units for 1 original unit. At most 10 significant digits.
  * The length check aborts, so the pattern and refinements see at most 32 characters (F1).
  */
-export const Rate = z
-  .string()
-  .max(MAX_RATE_LENGTH, { abort: true })
-  .regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/, {
+export const Rate = z.string().check(
+  z.maxLength(MAX_RATE_LENGTH, { abort: true }),
+  z.regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/, {
     message: 'Expected a plain decimal string',
     abort: true,
-  })
-  .refine((s) => /[1-9]/.test(s), 'Rate must be greater than 0')
-  .refine(
+  }),
+  z.refine((s) => /[1-9]/.test(s), 'Rate must be greater than 0'),
+  z.refine(
     (s) => significantDigits(s) <= MAX_RATE_SIGNIFICANT_DIGITS,
     `Rate has more than ${MAX_RATE_SIGNIFICANT_DIGITS} significant digits`,
-  );
+  ),
+);
 export type Rate = z.infer<typeof Rate>;
 
 /** Source of an expense rate, as named in the `expenses.rate_source` column. */
@@ -154,33 +157,36 @@ export type RateSource = z.infer<typeof RateSource>;
  * then length again and no control, format, or invisible characters (see `hasForbiddenChars`).
  */
 export function label(max: number) {
-  return z
-    .string()
-    .max(max, { abort: true })
-    .refine(isWellFormedText, { message: 'Malformed text', abort: true })
-    .overwrite(normalizeLabel)
-    .min(1)
-    .max(max)
-    .refine((t) => !hasForbiddenChars(t, false), 'Control or invisible characters');
+  return z.string().check(
+    z.maxLength(max, { abort: true }),
+    z.refine(isWellFormedText, { message: 'Malformed text', abort: true }),
+    z.overwrite(normalizeLabel),
+    z.minLength(1),
+    z.maxLength(max),
+    z.refine((t) => !hasForbiddenChars(t, false), 'Control or invisible characters'),
+  );
 }
 
 /**
  * Free text note of up to 2000 characters (F6, F8). Line feeds are allowed. Null when empty.
  * Normalised to NFC and trimmed; control, format, and invisible characters are refused.
  */
-export const Note = z
-  .string()
-  .max(MAX_NOTE_LENGTH, { abort: true })
-  .refine(isWellFormedText, { message: 'Malformed text', abort: true })
-  .overwrite(normalizeNote)
-  .refine((t) => !hasForbiddenChars(t, true), 'Control or invisible characters')
-  .nullable();
+export const Note = z.nullable(
+  z.string().check(
+    z.maxLength(MAX_NOTE_LENGTH, { abort: true }),
+    z.refine(isWellFormedText, { message: 'Malformed text', abort: true }),
+    z.overwrite(normalizeNote),
+    z.refine((t) => !hasForbiddenChars(t, true), 'Control or invisible characters'),
+  ),
+);
 
 /** Lower-case hex SHA-256 digest. */
 export const Sha256Hex = z
   .string()
-  .length(SHA256_HEX_LENGTH, { abort: true })
-  .regex(/^[0-9a-f]{64}$/, 'Expected a lower-case SHA-256 hex');
+  .check(
+    z.length(SHA256_HEX_LENGTH, { abort: true }),
+    z.regex(/^[0-9a-f]{64}$/, 'Expected a lower-case SHA-256 hex'),
+  );
 
 /** Split methods (glossary, F03). */
 export const SPLIT_METHODS = ['equal', 'exact', 'percent', 'weight', 'item'] as const;
@@ -204,12 +210,14 @@ export function uniqueBy<T>(key: (row: T) => string) {
 const uniqueMembers = uniqueBy((row: { member_id: string }) => row.member_id);
 
 /** List of 1 to `MAX_MEMBERS_PER_GROUP` rows, each member at most once. The size check aborts. */
-export function uniqueMemberList<T extends z.ZodType<{ member_id: string }>>(row: T) {
+export function uniqueMemberList<T extends z.ZodMiniType<{ member_id: string }>>(row: T) {
   return z
     .array(row)
-    .max(MAX_MEMBERS_PER_GROUP, { abort: true })
-    .min(1)
-    .refine(uniqueMembers, 'Duplicate member');
+    .check(
+      z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true }),
+      z.minLength(1),
+      z.refine(uniqueMembers, 'Duplicate member'),
+    );
 }
 
 /** Equal split input: the included participants. */
@@ -227,7 +235,7 @@ export const PercentSplitInputs = z.strictObject({
   participants: uniqueMemberList(
     z.strictObject({
       member_id: MemberId,
-      basis_points: z.int().min(0).max(BASIS_POINTS_TOTAL),
+      basis_points: z.int().check(z.gte(0), z.lte(BASIS_POINTS_TOTAL)),
     }),
   ),
 });
@@ -237,7 +245,7 @@ export const WeightSplitInputs = z.strictObject({
   participants: uniqueMemberList(
     z.strictObject({
       member_id: MemberId,
-      thousandths: z.int().min(0).max(MAX_WEIGHT_THOUSANDTHS),
+      thousandths: z.int().check(z.gte(0), z.lte(MAX_WEIGHT_THOUSANDTHS)),
     }),
   ),
 });
@@ -245,7 +253,7 @@ export const WeightSplitInputs = z.strictObject({
 /** One assignee of a receipt item with an integer assignment weight (default 1). */
 export const ItemAssignee = z.strictObject({
   member_id: MemberId,
-  weight: z.int().min(1).max(MAX_WEIGHT_THOUSANDTHS).default(1),
+  weight: z._default(z.int().check(z.gte(1), z.lte(MAX_WEIGHT_THOUSANDTHS)), 1),
 });
 
 /**
@@ -254,8 +262,10 @@ export const ItemAssignee = z.strictObject({
  */
 export const TaxCode = z
   .string()
-  .max(MAX_TAX_CODE_LENGTH, { abort: true })
-  .regex(/^[A-Z0-9]{1,4}$/, 'Expected a tax code of 1 to 4 letters or digits');
+  .check(
+    z.maxLength(MAX_TAX_CODE_LENGTH, { abort: true }),
+    z.regex(/^[A-Z0-9]{1,4}$/, 'Expected a tax code of 1 to 4 letters or digits'),
+  );
 export type TaxCode = z.infer<typeof TaxCode>;
 
 /** True when a plain decimal percent text is at most 100. */
@@ -270,14 +280,14 @@ function percentAtMost100(text: string): boolean {
  * Tax rate as a plain decimal percent text, never a float: `20`, `5.5`, `8.875`, `0`. 0 to 100,
  * at most 4 decimals. Core reads it with integer maths (`parseTaxRate`).
  */
-export const TaxRatePercent = z
-  .string()
-  .max(MAX_TAX_RATE_LENGTH, { abort: true })
-  .regex(/^(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,4})?$/, {
+export const TaxRatePercent = z.string().check(
+  z.maxLength(MAX_TAX_RATE_LENGTH, { abort: true }),
+  z.regex(/^(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,4})?$/, {
     message: 'Expected a percent such as 20 or 8.875',
     abort: true,
-  })
-  .refine(percentAtMost100, 'Rate must be at most 100');
+  }),
+  z.refine(percentAtMost100, 'Rate must be at most 100'),
+);
 export type TaxRatePercent = z.infer<typeof TaxRatePercent>;
 
 /**
@@ -287,13 +297,13 @@ export type TaxRatePercent = z.infer<typeof TaxRatePercent>;
  */
 export const ItemTaxGroup = z.strictObject({
   code: TaxCode,
-  rate: TaxRatePercent.optional(),
+  rate: z.optional(TaxRatePercent),
   amount: NonNegativeMinorAmount,
 });
 export type ItemTaxGroup = z.infer<typeof ItemTaxGroup>;
 
 /** One edge of a stored receipt box: 0 to `RECEIPT_BOX_SCALE` (ten-thousandths of the picture). */
-const BoxEdge = z.int().min(0).max(RECEIPT_BOX_SCALE);
+const BoxEdge = z.int().check(z.gte(0), z.lte(RECEIPT_BOX_SCALE));
 
 /**
  * A box on a kept receipt picture (02 Architecture 13.5), normalised to the picture and stored as
@@ -302,7 +312,7 @@ const BoxEdge = z.int().min(0).max(RECEIPT_BOX_SCALE);
  */
 export const ReceiptBox = z
   .strictObject({ x0: BoxEdge, y0: BoxEdge, x1: BoxEdge, y1: BoxEdge })
-  .refine((b) => b.x0 < b.x1 && b.y0 < b.y1, 'Expected a box with a size');
+  .check(z.refine((b) => b.x0 < b.x1 && b.y0 < b.y1, 'Expected a box with a size'));
 export type ReceiptBox = z.infer<typeof ReceiptBox>;
 
 /**
@@ -311,12 +321,9 @@ export type ReceiptBox = z.infer<typeof ReceiptBox>;
  * of a two-row item), and the box of the coupon printed under it, when it has one. Display only.
  */
 export const ReceiptLinePosition = z.strictObject({
-  picture: z
-    .int()
-    .min(0)
-    .max(MAX_RECEIPT_PICTURES - 1),
+  picture: z.int().check(z.gte(0), z.lte(MAX_RECEIPT_PICTURES - 1)),
   box: ReceiptBox,
-  coupon: ReceiptBox.optional(),
+  coupon: z.optional(ReceiptBox),
 });
 export type ReceiptLinePosition = z.infer<typeof ReceiptLinePosition>;
 
@@ -329,7 +336,7 @@ export type ReceiptLinePosition = z.infer<typeof ReceiptLinePosition>;
  */
 export const ReceiptPicture = z.strictObject({
   attachment_id: UuidV7,
-  top: z.int().min(0).max(MAX_RECEIPT_PICTURE_TOP),
+  top: z.int().check(z.gte(0), z.lte(MAX_RECEIPT_PICTURE_TOP)),
 });
 export type ReceiptPicture = z.infer<typeof ReceiptPicture>;
 
@@ -347,14 +354,16 @@ export type ReceiptPicture = z.infer<typeof ReceiptPicture>;
 export const ItemSplitLine = z.strictObject({
   item_id: ItemId,
   price: MinorAmount,
-  quantity: z.int().min(1).max(MAX_ITEM_QUANTITY).optional(),
-  tax_code: TaxCode.optional(),
-  coupon: PositiveMinorAmount.optional(),
-  position: ReceiptLinePosition.optional(),
+  quantity: z.optional(z.int().check(z.gte(1), z.lte(MAX_ITEM_QUANTITY))),
+  tax_code: z.optional(TaxCode),
+  coupon: z.optional(PositiveMinorAmount),
+  position: z.optional(ReceiptLinePosition),
   assignees: z
     .array(ItemAssignee)
-    .max(MAX_MEMBERS_PER_GROUP, { abort: true })
-    .refine(uniqueMembers, 'Duplicate member'),
+    .check(
+      z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true }),
+      z.refine(uniqueMembers, 'Duplicate member'),
+    ),
 });
 
 /**
@@ -379,9 +388,9 @@ export type ServiceSplitMode = z.infer<typeof ServiceSplitMode>;
 
 /** The service split of an item split: the mode, and the member who pays for `member`. */
 export const ServiceSplit = z.discriminatedUnion('mode', [
-  z.strictObject({ mode: z.literal(ServiceSplitMode.enum.proportional) }),
-  z.strictObject({ mode: z.literal(ServiceSplitMode.enum.equal) }),
-  z.strictObject({ mode: z.literal(ServiceSplitMode.enum.member), member_id: MemberId }),
+  z.strictObject({ mode: z.literal('proportional') }),
+  z.strictObject({ mode: z.literal('equal') }),
+  z.strictObject({ mode: z.literal('member'), member_id: MemberId }),
 ]);
 export type ServiceSplit = z.infer<typeof ServiceSplit>;
 
@@ -398,34 +407,40 @@ export type ServiceSplit = z.infer<typeof ServiceSplit>;
  */
 export const ItemSplitInputs = z
   .strictObject({
-    items: z.array(ItemSplitLine).max(MAX_RECEIPT_ITEMS, { abort: true }).min(1),
+    items: z
+      .array(ItemSplitLine)
+      .check(z.maxLength(MAX_RECEIPT_ITEMS, { abort: true }), z.minLength(1)),
     discount: NonNegativeMinorAmount,
     tax: NonNegativeMinorAmount,
     tax_included: z.boolean(),
-    tax_groups: z
-      .array(ItemTaxGroup)
-      .max(MAX_RECEIPT_TAX_GROUPS, { abort: true })
-      .refine(
-        uniqueBy((group: { code: string }) => group.code),
-        'Duplicate tax code',
-      )
-      .optional(),
-    service: NonNegativeMinorAmount.optional(),
-    service_split: ServiceSplit.optional(),
+    tax_groups: z.optional(
+      z.array(ItemTaxGroup).check(
+        z.maxLength(MAX_RECEIPT_TAX_GROUPS, { abort: true }),
+        z.refine(
+          uniqueBy((group: { code: string }) => group.code),
+          'Duplicate tax code',
+        ),
+      ),
+    ),
+    service: z.optional(NonNegativeMinorAmount),
+    service_split: z.optional(ServiceSplit),
     tip: NonNegativeMinorAmount,
-    receipt_pictures: z
-      .array(ReceiptPicture)
-      .max(MAX_RECEIPT_PICTURES, { abort: true })
-      .refine(
-        uniqueBy((picture: { attachment_id: string }) => picture.attachment_id),
-        'Duplicate receipt picture',
-      )
-      .optional(),
+    receipt_pictures: z.optional(
+      z.array(ReceiptPicture).check(
+        z.maxLength(MAX_RECEIPT_PICTURES, { abort: true }),
+        z.refine(
+          uniqueBy((picture: { attachment_id: string }) => picture.attachment_id),
+          'Duplicate receipt picture',
+        ),
+      ),
+    ),
   })
-  .refine(positionsNamePictures, {
-    message: 'A line position names no receipt picture',
-    path: ['items'],
-  });
+  .check(
+    z.refine(positionsNamePictures, {
+      message: 'A line position names no receipt picture',
+      path: ['items'],
+    }),
+  );
 
 /** Split rule with method-specific inputs, discriminated on `method`. */
 export const Split = z.discriminatedUnion('method', [
@@ -470,9 +485,11 @@ export const Item = z.strictObject({
   kind: ItemKind,
   label: label(MAX_ITEM_LABEL_LENGTH),
   amount: MinorAmount,
-  assignee_ids: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
+  assignee_ids: z.array(MemberId).check(z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true })),
 });
 export type Item = z.infer<typeof Item>;
 
 /** Expense item rows: receipt lines plus discount, tax, service, and tip rows. */
-export const ExpenseItems = z.array(Item).max(MAX_EXPENSE_ITEM_ROWS, { abort: true });
+export const ExpenseItems = z
+  .array(Item)
+  .check(z.maxLength(MAX_EXPENSE_ITEM_ROWS, { abort: true }));

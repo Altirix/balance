@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { ClientEnvelope, checkEnvelope } from './envelope';
 import { groupEventBodies } from './events/group';
 import { memberEventBodies } from './events/member';
@@ -33,8 +33,10 @@ const GROUP_TOKEN_PATTERN = new RegExp(`^[A-Za-z0-9_-]{${GROUP_TOKEN_LENGTH - 1}
  */
 export const GroupToken = z
   .string()
-  .length(GROUP_TOKEN_LENGTH)
-  .regex(GROUP_TOKEN_PATTERN, 'Expected a canonical base64url group token');
+  .check(
+    z.length(GROUP_TOKEN_LENGTH),
+    z.regex(GROUP_TOKEN_PATTERN, 'Expected a canonical base64url group token'),
+  );
 export type GroupToken = z.infer<typeof GroupToken>;
 
 /** True when the value is a canonical encoded group token. Never throws. */
@@ -51,7 +53,7 @@ const CreateGroupEvent = z
     ClientEnvelope,
     z.discriminatedUnion('type', [groupEventBodies[0], memberEventBodies[0]]),
   )
-  .superRefine(checkEnvelope);
+  .check(z.superRefine(checkEnvelope));
 
 type Path = (string | number)[];
 
@@ -66,39 +68,40 @@ export const CreateGroupRequest = z
   .strictObject({
     events: z
       .array(CreateGroupEvent)
-      .max(1 + MAX_INITIAL_MEMBERS, { abort: true })
-      .min(2),
+      .check(z.maxLength(1 + MAX_INITIAL_MEMBERS, { abort: true }), z.minLength(2)),
   })
-  .superRefine(({ events }, ctx) => {
-    const add = (path: Path, message: string): void => {
-      ctx.addIssue({ code: 'custom', path: ['events', ...path], message });
-    };
-    const [first, creator] = events;
-    if (first === undefined || creator === undefined) return;
-    if (first.type !== 'group.created') {
-      add([0, 'type'], 'First event must be group.created');
-    } else {
-      if (String(first.entity_id) !== first.group_id)
-        add([0, 'entity_id'], 'Entity must be the group');
-    }
-    const eventIds = new Set<string>();
-    const entityIds = new Set<string>();
-    events.forEach((e, i) => {
-      if (i > 0 && e.type !== 'member.added') add([i, 'type'], 'Expected member.added');
-      if (e.group_id !== first.group_id) add([i, 'group_id'], 'All events need one group_id');
-      if (e.author_kind !== 'member' || e.author_member_id !== String(creator.entity_id)) {
-        add([i, 'author_member_id'], 'The creator member authors every event');
+  .check(
+    z.superRefine(({ events }, ctx) => {
+      const add = (path: Path, message: string): void => {
+        ctx.addIssue({ code: 'custom', path: ['events', ...path], message });
+      };
+      const [first, creator] = events;
+      if (first === undefined || creator === undefined) return;
+      if (first.type !== 'group.created') {
+        add([0, 'type'], 'First event must be group.created');
+      } else {
+        if (String(first.entity_id) !== first.group_id)
+          add([0, 'entity_id'], 'Entity must be the group');
       }
-      if (e.device_id === SYSTEM_DEVICE_ID) add([i, 'device_id'], 'Device "system" is reserved');
-      if (e.device_id !== first.device_id) add([i, 'device_id'], 'All events need one device_id');
-      if (e.batch_id !== null) add([i, 'batch_id'], 'Expected null');
-      if (e.base_version !== 0) add([i, 'base_version'], 'Expected 0');
-      if (eventIds.has(e.id)) add([i, 'id'], 'Duplicate event ID');
-      if (entityIds.has(e.entity_id)) add([i, 'entity_id'], 'Duplicate entity ID');
-      eventIds.add(e.id);
-      entityIds.add(e.entity_id);
-    });
-  });
+      const eventIds = new Set<string>();
+      const entityIds = new Set<string>();
+      events.forEach((e, i) => {
+        if (i > 0 && e.type !== 'member.added') add([i, 'type'], 'Expected member.added');
+        if (e.group_id !== first.group_id) add([i, 'group_id'], 'All events need one group_id');
+        if (e.author_kind !== 'member' || e.author_member_id !== String(creator.entity_id)) {
+          add([i, 'author_member_id'], 'The creator member authors every event');
+        }
+        if (e.device_id === SYSTEM_DEVICE_ID) add([i, 'device_id'], 'Device "system" is reserved');
+        if (e.device_id !== first.device_id) add([i, 'device_id'], 'All events need one device_id');
+        if (e.batch_id !== null) add([i, 'batch_id'], 'Expected null');
+        if (e.base_version !== 0) add([i, 'base_version'], 'Expected 0');
+        if (eventIds.has(e.id)) add([i, 'id'], 'Duplicate event ID');
+        if (entityIds.has(e.entity_id)) add([i, 'entity_id'], 'Duplicate entity ID');
+        eventIds.add(e.id);
+        entityIds.add(e.entity_id);
+      });
+    }),
+  );
 export type CreateGroupRequest = z.infer<typeof CreateGroupRequest>;
 
 /**
@@ -108,8 +111,8 @@ export type CreateGroupRequest = z.infer<typeof CreateGroupRequest>;
  */
 export const CreateGroupResponse = z.strictObject({
   group_id: GroupId,
-  head_seq: z.int().min(1),
-  results: z.array(PushResult).max(1 + MAX_INITIAL_MEMBERS, { abort: true }),
+  head_seq: z.int().check(z.gte(1)),
+  results: z.array(PushResult).check(z.maxLength(1 + MAX_INITIAL_MEMBERS, { abort: true })),
 });
 export type CreateGroupResponse = z.infer<typeof CreateGroupResponse>;
 
@@ -128,9 +131,9 @@ export const MEMBER_RESET_TIMED_WAIT_DAYS = 7;
 export const MemberResetInfo = z.strictObject({
   kind: z.enum(['vote', 'timed']),
   started_on: IsoDate,
-  needed: z.int().min(0).max(MAX_MEMBERS_PER_GROUP),
-  voters: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }),
-  due_at: z.iso.datetime().nullable(),
+  needed: z.int().check(z.gte(0), z.lte(MAX_MEMBERS_PER_GROUP)),
+  voters: z.array(MemberId).check(z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true })),
+  due_at: z.nullable(z.iso.datetime()),
 });
 export type MemberResetInfo = z.infer<typeof MemberResetInfo>;
 
@@ -140,38 +143,40 @@ export const MemberLinkInfo = z.strictObject({
   /** UTC date the member was linked to an account. */
   linked_on: IsoDate,
   /** The reset in progress, or null. Optional, so an older server still parses. */
-  reset: MemberResetInfo.nullable().optional(),
+  reset: z.optional(z.nullable(MemberResetInfo)),
 });
 export type MemberLinkInfo = z.infer<typeof MemberLinkInfo>;
 
 /** Response body of `GET /v1/groups/{id}`: group metadata. */
 export const GroupResponse = z.strictObject({
   id: GroupId,
-  name: z.string().max(MAX_GROUP_NAME_LENGTH, { abort: true }),
+  name: z.string().check(z.maxLength(MAX_GROUP_NAME_LENGTH, { abort: true })),
   base_currency: CurrencyCode,
   time_zone: TimeZone,
-  head_seq: z.int().min(0),
+  head_seq: z.int().check(z.gte(0)),
   /** True when the group has a PIN (D03). Never the PIN or its hash. */
   pin_set: z.boolean(),
   /**
    * UTC date on which the worker deletes the inactive group (O3), when the group is in the
    * warning period. Null otherwise. Optional, so an older server still parses.
    */
-  deletion_planned_on: DeletionPlannedOn.optional(),
+  deletion_planned_on: z.optional(DeletionPlannedOn),
   /**
    * Set when the group is the public demo group of the server (D36), else null. Optional, so an
    * older server still parses.
    */
-  demo: DemoInfo.nullable().optional(),
+  demo: z.optional(z.nullable(DemoInfo)),
   /** Members linked to an account (D52). Optional, so an older server still parses. */
-  member_links: z.array(MemberLinkInfo).max(MAX_MEMBERS_PER_GROUP, { abort: true }).optional(),
+  member_links: z.optional(
+    z.array(MemberLinkInfo).check(z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true })),
+  ),
   /**
    * The member that the account of the request is linked to (D52), else null. Optional, so an
    * older server still parses.
    */
-  acting_member_id: MemberId.nullable().optional(),
+  acting_member_id: z.optional(z.nullable(MemberId)),
   /** Admins of the group: linked members who hand out claim links (D52). Optional. */
-  admins: z.array(MemberId).max(MAX_MEMBERS_PER_GROUP, { abort: true }).optional(),
+  admins: z.optional(z.array(MemberId).check(z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true }))),
 });
 export type GroupResponse = z.infer<typeof GroupResponse>;
 
@@ -181,8 +186,10 @@ export type GroupResponse = z.infer<typeof GroupResponse>;
  */
 export const GroupPin = z
   .string()
-  .max(MAX_PIN_LENGTH, { abort: true })
-  .regex(new RegExp(`^[0-9]{${MIN_PIN_LENGTH},${MAX_PIN_LENGTH}}$`), 'Expected a PIN of digits');
+  .check(
+    z.maxLength(MAX_PIN_LENGTH, { abort: true }),
+    z.regex(new RegExp(`^[0-9]{${MIN_PIN_LENGTH},${MAX_PIN_LENGTH}}$`), 'Expected a PIN of digits'),
+  );
 export type GroupPin = z.infer<typeof GroupPin>;
 
 /** True when the value is a well-formed group PIN. Never throws. */
@@ -212,9 +219,8 @@ export const PIN_CHANGED_CODE = 'pin_changed';
 export const TOKEN_IN_USE_CODE = 'token_in_use';
 
 /** A device ID that a person's device may use: not the reserved `system`. */
-const MemberDeviceId = DeviceId.refine(
-  (id) => id !== SYSTEM_DEVICE_ID,
-  'Device "system" is reserved',
+const MemberDeviceId = DeviceId.check(
+  z.refine((id) => id !== SYSTEM_DEVICE_ID, 'Device "system" is reserved'),
 );
 
 /**
@@ -233,7 +239,7 @@ export type UnlockRequest = z.infer<typeof UnlockRequest>;
  * group has a PIN. Every grant is revoked; `grant` becomes the grant of this device.
  */
 export const SetPinRequest = z.strictObject({
-  current_pin: GroupPin.nullable(),
+  current_pin: z.nullable(GroupPin),
   new_pin: GroupPin,
   grant: PinGrant,
   device_id: MemberDeviceId,
@@ -283,12 +289,12 @@ export const InstanceResponse = z.strictObject({
    * True when the server offers the public demo group (D36, `DEMO_GROUP=on`). Optional, so an
    * older server still parses; absent means no demo.
    */
-  demo: z.boolean().optional(),
+  demo: z.optional(z.boolean()),
   /**
    * True when the server offers passkey accounts (D52, `PASSKEY_ORIGIN`). Optional, so an older
    * server still parses; absent means no accounts.
    */
-  accounts: z.boolean().optional(),
+  accounts: z.optional(z.boolean()),
 });
 export type InstanceResponse = z.infer<typeof InstanceResponse>;
 

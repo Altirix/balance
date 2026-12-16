@@ -28,7 +28,7 @@ import {
   MIN_RETENTION_INACTIVE_MONTHS,
   MIN_RETENTION_WARNING_DAYS,
 } from '@balance/schema';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import {
   checkPlaceholders,
   envReader,
@@ -304,29 +304,39 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   };
 }
 
-const positiveInt = z.number().int().positive();
+const positiveInt = z.number().check(z.int(), z.positive());
 const Budget = z.strictObject({ max: positiveInt, windowSeconds: positiveInt });
-const Slots = z.strictObject({ running: positiveInt, queued: z.number().int().min(0) });
+const Slots = z.strictObject({ running: positiveInt, queued: z.number().check(z.int(), z.gte(0)) });
 /** An optional budget of `max` requests for each `windowSeconds`. */
-const budget = (max: number, windowSeconds: number) => Budget.default({ max, windowSeconds });
+const budget = (max: number, windowSeconds: number) => z._default(Budget, { max, windowSeconds });
 /**
  * A batch commit budget (M4 security review, T1) in work units: one staged event, or
  * `BATCH_COMMIT_UNIT_BYTES` counted bytes of staged events, whichever is more. It must hold the
  * largest batch (`MAX_IMPORT_BATCH_EVENTS`), or a legal import could never commit.
  */
 const commitBudget = (batches: number) =>
-  Budget.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
-    message: `max must be at least ${MAX_IMPORT_BATCH_EVENTS}, the largest import batch`,
-  }).default({ max: batches * MAX_IMPORT_BATCH_EVENTS, windowSeconds: 3600 });
+  z._default(
+    Budget.check(
+      z.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
+        message: `max must be at least ${MAX_IMPORT_BATCH_EVENTS}, the largest import batch`,
+      }),
+    ),
+    { max: batches * MAX_IMPORT_BATCH_EVENTS, windowSeconds: 3600 },
+  );
 /**
  * A receipt work budget (M5 security review, U1) in work units: an `expense.items_assigned` costs
  * the assignee entries of its target receipt (at least 1). It must hold one event on the largest
  * receipt (`MAX_RECEIPT_ASSIGNEE_ENTRIES`), or a legal tap could never apply.
  */
 const receiptWorkBudget = () =>
-  Budget.refine((b) => b.max >= MAX_RECEIPT_ASSIGNEE_ENTRIES, {
-    message: `max must be at least ${MAX_RECEIPT_ASSIGNEE_ENTRIES}, the largest receipt`,
-  }).default({ max: 40_000, windowSeconds: 60 });
+  z._default(
+    Budget.check(
+      z.refine((b) => b.max >= MAX_RECEIPT_ASSIGNEE_ENTRIES, {
+        message: `max must be at least ${MAX_RECEIPT_ASSIGNEE_ENTRIES}, the largest receipt`,
+      }),
+    ),
+    { max: 40_000, windowSeconds: 60 },
+  );
 
 /**
  * The limits file (config/limits.json, D25). Keys with a default are optional, so an older file
@@ -349,7 +359,7 @@ const LimitsSchema = z.strictObject({
     // Every request that runs scrypt, right PIN or wrong (PIN review, R1).
     pinCheckPerGroup: budget(60, 900),
     pinCheckPerIp: budget(30, 900),
-    pinHashSlots: Slots.default({ running: 2, queued: 16 }),
+    pinHashSlots: z._default(Slots, { running: 2, queued: 16 }),
     // Buckets of their own, so a burst of photos cannot lock out sync (F3).
     uploadPerGroup: budget(30, 60),
     uploadPerIp: budget(60, 60),
@@ -370,121 +380,146 @@ const LimitsSchema = z.strictObject({
     maxMembersPerGroup: positiveInt,
     maxPushBatchBytes: positiveInt,
     maxGroupStorageBytes: positiveInt,
-    maxInstanceGroups: positiveInt.default(100_000),
+    maxInstanceGroups: z._default(positiveInt, 100_000),
     // 10 GiB of counted event bytes.
-    maxInstanceStorageBytes: positiveInt.default(10_737_418_240),
-    maxInstanceAttachmentBytes: positiveInt.default(10_737_418_240),
-    maxPinGrantsPerGroup: positiveInt.default(500),
-    maxAttachmentsPerGroup: positiveInt.default(500),
+    maxInstanceStorageBytes: z._default(positiveInt, 10_737_418_240),
+    maxInstanceAttachmentBytes: z._default(positiveInt, 10_737_418_240),
+    maxPinGrantsPerGroup: z._default(positiveInt, 500),
+    maxAttachmentsPerGroup: z._default(positiveInt, 500),
     // 50 MiB of attachment files in one group.
-    maxAttachmentBytesPerGroup: positiveInt.default(52_428_800),
-    maxOpenBatchesPerGroup: positiveInt.max(20).default(DEFAULT_MAX_OPEN_BATCHES_PER_GROUP),
-    openBatchMaxAgeDays: positiveInt
-      .max(MAX_OPEN_BATCH_MAX_AGE_DAYS)
-      .default(DEFAULT_OPEN_BATCH_MAX_AGE_DAYS),
-    maxBatchBytes: positiveInt.default(DEFAULT_MAX_BATCH_BYTES),
+    maxAttachmentBytesPerGroup: z._default(positiveInt, 52_428_800),
+    maxOpenBatchesPerGroup: z._default(
+      positiveInt.check(z.lte(20)),
+      DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
+    ),
+    openBatchMaxAgeDays: z._default(
+      positiveInt.check(z.lte(MAX_OPEN_BATCH_MAX_AGE_DAYS)),
+      DEFAULT_OPEN_BATCH_MAX_AGE_DAYS,
+    ),
+    maxBatchBytes: z._default(positiveInt, DEFAULT_MAX_BATCH_BYTES),
   }),
-  sync: z
-    .strictObject({
-      maxClientClockAheadSeconds: positiveInt.default(86_400),
-      maxRateLookupsPerPush: positiveInt
-        .max(MAX_PUSH_EVENTS)
-        .default(DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH),
-    })
-    .prefault({}),
+  sync: z.prefault(
+    z.strictObject({
+      maxClientClockAheadSeconds: z._default(positiveInt, 86_400),
+      maxRateLookupsPerPush: z._default(
+        positiveInt.check(z.lte(MAX_PUSH_EVENTS)),
+        DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
+      ),
+    }),
+    {},
+  ),
   /** Open event streams and their intervals (D08). Seconds are bounded so a typing mistake cannot stop heartbeats. */
-  stream: z
-    .strictObject({
-      maxPerGroup: positiveInt.default(50),
-      maxPerIp: positiveInt.default(20),
-      maxPerIpPerGroup: positiveInt.default(4),
-      maxPerInstance: positiveInt.default(2_000),
+  stream: z.prefault(
+    z.strictObject({
+      maxPerGroup: z._default(positiveInt, 50),
+      maxPerIp: z._default(positiveInt, 20),
+      maxPerIpPerGroup: z._default(positiveInt, 4),
+      maxPerInstance: z._default(positiveInt, 2_000),
       openPerIp: budget(60, 60),
-      heartbeatSeconds: positiveInt.max(120).default(25),
-      recheckSeconds: positiveInt.max(600).default(30),
-      pollSeconds: positiveInt.max(60).default(2),
-      retrySeconds: positiveInt.max(600).default(3),
-      busyRetrySeconds: positiveInt.max(3_600).default(30),
-      maxLifetimeSeconds: positiveInt.max(86_400).default(3_600),
-    })
-    .prefault({}),
+      heartbeatSeconds: z._default(positiveInt.check(z.lte(120)), 25),
+      recheckSeconds: z._default(positiveInt.check(z.lte(600)), 30),
+      pollSeconds: z._default(positiveInt.check(z.lte(60)), 2),
+      retrySeconds: z._default(positiveInt.check(z.lte(600)), 3),
+      busyRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 30),
+      maxLifetimeSeconds: z._default(positiveInt.check(z.lte(86_400)), 3_600),
+    }),
+    {},
+  ),
   /** Slots for attachment bodies in flight and the body deadline (M3 security review, S1). */
-  upload: z
-    .strictObject({
-      maxInFlight: positiveInt.default(8),
-      maxInFlightPerIp: positiveInt.default(2),
-      bodyDeadlineSeconds: positiveInt.max(300).default(20),
-      busyRetrySeconds: positiveInt.max(3_600).default(3),
-    })
-    .prefault({}),
+  upload: z.prefault(
+    z.strictObject({
+      maxInFlight: z._default(positiveInt, 8),
+      maxInFlightPerIp: z._default(positiveInt, 2),
+      bodyDeadlineSeconds: z._default(positiveInt.check(z.lte(300)), 20),
+      busyRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 3),
+    }),
+    {},
+  ),
   /** The inactive group rule of the worker and the warning date of the API (decision O3). */
-  retention: z
-    .strictObject({
-      enabled: z.boolean().default(true),
-      inactiveMonths: positiveInt
-        .min(MIN_RETENTION_INACTIVE_MONTHS)
-        .default(DEFAULT_RETENTION_INACTIVE_MONTHS),
-      warningDays: positiveInt
-        .min(MIN_RETENTION_WARNING_DAYS)
-        .max(MAX_RETENTION_WARNING_DAYS)
-        .default(DEFAULT_RETENTION_WARNING_DAYS),
-      maxDeletesPerTick: positiveInt
-        .max(MAX_RETENTION_MAX_DELETES_PER_TICK)
-        .default(DEFAULT_RETENTION_MAX_DELETES_PER_TICK),
-      maxClockSkewSeconds: positiveInt.max(86_400).default(300),
-      maxDueSharePercent: positiveInt.max(100).default(DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT),
-    })
-    .refine((r) => r.warningDays < r.inactiveMonths * 28, {
-      message: 'warningDays must be shorter than inactiveMonths',
-    })
-    .prefault({}),
+  retention: z.prefault(
+    z
+      .strictObject({
+        enabled: z._default(z.boolean(), true),
+        inactiveMonths: z._default(
+          positiveInt.check(z.gte(MIN_RETENTION_INACTIVE_MONTHS)),
+          DEFAULT_RETENTION_INACTIVE_MONTHS,
+        ),
+        warningDays: z._default(
+          positiveInt.check(z.gte(MIN_RETENTION_WARNING_DAYS), z.lte(MAX_RETENTION_WARNING_DAYS)),
+          DEFAULT_RETENTION_WARNING_DAYS,
+        ),
+        maxDeletesPerTick: z._default(
+          positiveInt.check(z.lte(MAX_RETENTION_MAX_DELETES_PER_TICK)),
+          DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
+        ),
+        maxClockSkewSeconds: z._default(positiveInt.check(z.lte(86_400)), 300),
+        maxDueSharePercent: z._default(
+          positiveInt.check(z.lte(100)),
+          DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT,
+        ),
+      })
+      .check(
+        z.refine((r) => r.warningDays < r.inactiveMonths * 28, {
+          message: 'warningDays must be shorter than inactiveMonths',
+        }),
+      ),
+    {},
+  ),
   /**
    * Budgets and limits of the receipt scan. The provider settings (key, model, timeout, queue,
    * concurrency) are in config/api.env.
    */
-  scan: z
-    .strictObject({
-      perGroupPerDay: positiveInt.max(10_000).default(20),
+  scan: z.prefault(
+    z.strictObject({
+      perGroupPerDay: z._default(positiveInt.check(z.lte(10_000)), 20),
       perIp: budget(20, 3_600),
-      maxImageBytes: positiveInt.max(MAX_SCAN_IMAGE_BYTES).default(DEFAULT_SCAN_MAX_IMAGE_BYTES),
-      maxImageSide: positiveInt.max(16_384).default(4_096),
-      maxImagePixels: positiveInt.max(50_000_000).default(8_000_000),
-      maxInFlight: positiveInt.default(4),
-      maxInFlightPerIp: positiveInt.default(1),
-      bodyDeadlineSeconds: positiveInt.max(300).default(20),
-      busyRetrySeconds: positiveInt.max(3_600).default(5),
-      queueRetrySeconds: positiveInt.max(3_600).default(15),
-      jobTtlSeconds: positiveInt.min(30).max(3_600).default(600),
-      maxRetainedJobs: positiveInt.max(10_000).default(200),
-      maxActiveJobsPerIp: positiveInt.max(100).default(1),
-      maxActiveJobsPerGroup: positiveInt.max(100).default(2),
-      maxPhotos: positiveInt.max(SCAN_MAX_PHOTOS).default(SCAN_MAX_PHOTOS),
-      maxTotalImageBytes: positiveInt.max(MAX_SCAN_TOTAL_IMAGE_BYTES).default(12_000_000),
+      maxImageBytes: z._default(
+        positiveInt.check(z.lte(MAX_SCAN_IMAGE_BYTES)),
+        DEFAULT_SCAN_MAX_IMAGE_BYTES,
+      ),
+      maxImageSide: z._default(positiveInt.check(z.lte(16_384)), 4_096),
+      maxImagePixels: z._default(positiveInt.check(z.lte(50_000_000)), 8_000_000),
+      maxInFlight: z._default(positiveInt, 4),
+      maxInFlightPerIp: z._default(positiveInt, 1),
+      bodyDeadlineSeconds: z._default(positiveInt.check(z.lte(300)), 20),
+      busyRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 5),
+      queueRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 15),
+      jobTtlSeconds: z._default(positiveInt.check(z.gte(30), z.lte(3_600)), 600),
+      maxRetainedJobs: z._default(positiveInt.check(z.lte(10_000)), 200),
+      maxActiveJobsPerIp: z._default(positiveInt.check(z.lte(100)), 1),
+      maxActiveJobsPerGroup: z._default(positiveInt.check(z.lte(100)), 2),
+      maxPhotos: z._default(positiveInt.check(z.lte(SCAN_MAX_PHOTOS)), SCAN_MAX_PHOTOS),
+      maxTotalImageBytes: z._default(
+        positiveInt.check(z.lte(MAX_SCAN_TOTAL_IMAGE_BYTES)),
+        12_000_000,
+      ),
       apiImagesPerIp: budget(60, 3_600),
       apiImagesPerGroup: budget(120, 3_600),
-    })
-    .prefault({}),
+    }),
+    {},
+  ),
   /** Settings of the worker rate job (M3 security review, S12). A ratio above 1, never money. */
-  rateFetch: z
-    .strictObject({
-      maxDailyMoveFactor: z
-        .number()
-        .gt(1)
-        .max(1_000_000)
-        .default(DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR),
-    })
-    .prefault({}),
+  rateFetch: z.prefault(
+    z.strictObject({
+      maxDailyMoveFactor: z._default(
+        z.number().check(z.gt(1), z.lte(1_000_000)),
+        DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
+      ),
+    }),
+    {},
+  ),
   /** The public demo group (D36). The switch is `DEMO_GROUP` in the env files. */
-  demo: z
-    .strictObject({
-      resetHours: positiveInt
-        .min(MIN_DEMO_RESET_HOURS)
-        .max(MAX_DEMO_RESET_HOURS)
-        .default(DEFAULT_DEMO_RESET_HOURS),
-      maxEventsPerGroup: positiveInt.default(5_000),
-      maxGroupStorageBytes: positiveInt.default(5 * 1024 * 1024),
-    })
-    .prefault({}),
+  demo: z.prefault(
+    z.strictObject({
+      resetHours: z._default(
+        positiveInt.check(z.gte(MIN_DEMO_RESET_HOURS), z.lte(MAX_DEMO_RESET_HOURS)),
+        DEFAULT_DEMO_RESET_HOURS,
+      ),
+      maxEventsPerGroup: z._default(positiveInt, 5_000),
+      maxGroupStorageBytes: z._default(positiveInt, 5 * 1024 * 1024),
+    }),
+    {},
+  ),
 });
 
 export type LimitsConfig = z.infer<typeof LimitsSchema>;
