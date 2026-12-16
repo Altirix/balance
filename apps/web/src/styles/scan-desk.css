@@ -1,13 +1,26 @@
 /*
- * The scan's lists on a wide window (boards ScanItemsDesk, ScanItemsDeskItem, ScanItemsDeskAssign).
+ * The scan's lists on a wide window (boards ScanItemsDesk, ScanItemsDeskItem, ScanItemsDeskAssign):
+ * the list, the open item in a column beside it, and the whole receipt.
  *
- * The list is the page: it stays centred at one width whatever opens, and the header pill and the
- * footer bar share that width, so Done and Use these items never move (the person: the main
- * button jumped as columns came and went). The whole receipt opens on the left of it and the open
- * item on the right.
+ * The page fills the window and its columns share one width with the header pill, so the pill
+ * sits over the columns (scan-desk-*: it was off-centre over a left-hugging grid). The width
+ * follows what is open: the list alone, the list and the receipt, the list and the item, or all
+ * three across the window.
  */
 .app-shell:has(.scan-desk) {
-  --scan-desk-width: clamp(360px, 38vw, 480px);
+  --scan-desk-width: 580px;
+}
+
+.app-shell:has(.scan-desk--pane) {
+  --scan-desk-width: 1004px;
+}
+
+.app-shell:has(.scan-desk--item) {
+  --scan-desk-width: 944px;
+}
+
+.app-shell:has(.scan-desk--item.scan-desk--pane) {
+  --scan-desk-width: 100%;
 }
 
 .app-shell:has(.scan-desk) .app-header {
@@ -19,38 +32,49 @@
   margin-inline: auto;
 }
 
+/* main, the screen, and the grid grow to the window's foot, so the list's footer can sit there. */
 .app-main:has(.scan-desk) {
+  display: flex;
+  flex-direction: column;
   max-width: 1280px;
 }
 
-/* Row 1: the people over the list (Assign items); row 2: the receipt, the list, the item. */
+.app-main:has(.scan-desk) > :has(.scan-desk),
+.scan-desk {
+  flex: 1;
+}
+
+/* Row 1: the people over the list (Assign items); row 2: the list, the item, the receipt. */
 .scan-desk {
   /* What the item and the receipt sit below so their tops meet the list's first card: the
      label line over a card (8px above, 24px line, 8px gap). */
   --scan-desk-card-top: calc(2 * var(--space-2) + 24px);
-  /* Where that card starts in the window, and so the most the item and the receipt can take
-     above the footer bar. Assign items' chips over the list add their 72px. */
-  --scan-desk-top: calc(var(--size-header-space) + var(--space-6) + var(--scan-desk-card-top));
-  --scan-desk-room: calc(
-    100dvh - var(--scan-desk-top) - var(--size-header) - 2 * var(--size-header-gap)
-  );
 
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1fr) var(--scan-desk-width) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   column-gap: var(--space-5);
+  width: 100%;
+  max-width: var(--scan-desk-width);
+  margin-inline: auto;
 }
 
-.scan-desk:has(> .scan-desk__head:not(:empty)) {
-  --scan-desk-top: calc(
-    var(--size-header-space) + var(--space-6) + 72px + var(--scan-desk-card-top)
-  );
+.scan-desk--pane {
+  grid-template-columns: minmax(0, 580fr) minmax(0, 400fr);
+}
+
+.scan-desk--item {
+  grid-template-columns: minmax(0, 520fr) minmax(0, 400fr);
+}
+
+.scan-desk--item.scan-desk--pane {
+  grid-template-columns: minmax(0, 430fr) minmax(0, 370fr) minmax(0, 432fr);
 }
 
 .scan-desk__head {
   grid-row: 1;
-  grid-column: 2;
+  grid-column: 1;
   min-width: 0;
 }
 
@@ -58,63 +82,28 @@
   grid-row: 2;
 }
 
-.scan-desk > .receipt-pane {
-  grid-column: 1;
-}
-
-.scan-desk__list {
-  grid-column: 2;
-}
-
-.scan-desk__item {
-  grid-column: 3;
-}
-
-/* The list: its cards, clear of the footer bar at the foot. A long name must not widen the column. */
+/* The list runs to the window's foot: its cards, then the footer pinned at the bottom. A long
+   name must not widen the column. */
 .scan-desk__list {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  align-self: stretch;
   min-width: 0;
-  padding-bottom: calc(var(--size-header) + var(--space-8));
 }
 
 .scan-desk__list > .scanned {
   display: flex;
+  flex: 1;
   flex-direction: column;
 }
 
-/* The footer mirrors the header pill: the same width and edges, pinned at the window's foot,
-   the summary at its start and the action at its end (the person: top and bottom bars one
-   width). */
+/* The footer is the list column's own: its width, the page colour, a line over it, at the
+   window's foot (it was a wider, darker band in the middle of the page). */
 .app-shell .scan-desk .form-actions {
-  position: fixed;
-  inset-inline: var(--space-6);
-  bottom: var(--size-header-gap);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  max-width: var(--scan-desk-width);
-  min-height: var(--size-header);
-  margin: 0 auto;
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: calc(var(--size-header) / 2);
-  background: var(--color-header-bg);
-  /* The gap under the bar is page colour, so the list does not show below it. */
-  box-shadow: 0 var(--size-header-gap) 0 var(--color-bg);
-}
-
-.scan-desk .form-actions > :first-child {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  text-align: start;
-}
-
-.scan-desk .form-actions > .button {
-  flex: none;
-  width: 50%;
+  margin: auto 0 0;
+  padding: var(--space-3) 0 var(--space-4);
+  background: var(--color-bg);
 }
 
 .scan-desk__item[hidden] {
@@ -124,10 +113,6 @@
 .scan-desk__item,
 .scan-desk > .receipt-pane {
   margin-top: var(--scan-desk-card-top);
-}
-
-.scan-desk > .receipt-pane {
-  max-height: var(--scan-desk-room);
 }
 
 .scan-desk__item {

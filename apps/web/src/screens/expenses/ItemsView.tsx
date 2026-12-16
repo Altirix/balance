@@ -119,11 +119,11 @@ export default function ItemsView(props: ItemsViewProps) {
         head={<People {...props} members={members} chosenId={chosenId} onChoose={setChosenId} />}
       >
         <Card
-          id="items-view-whose"
+          id="items-view-items"
           title={c.itemsOf}
           action={<ItemsSum sum={receiptSum} gap={gap} total={total} currency={currency} />}
         >
-          <ul aria-labelledby="items-view-whose" className="split-card__rows">
+          <ul aria-labelledby="items-view-items" className="split-card__rows">
             <ItemRows
               items={items}
               evaluation={evaluation}

@@ -24,14 +24,14 @@ function frame(openId: string | null) {
 }
 
 describe('DeskFrame', () => {
-  it('puts the head over the list, with a column for the open item', () => {
+  it('puts the head over the list and sizes the grid by what is open', () => {
     windowWide(true);
     const closed = frame(null);
     const grid = closed.querySelector('.scan-desk');
+    expect(grid?.className).toBe('scan-desk');
     expect(grid?.querySelector('.scan-desk__head')).toHaveTextContent('People');
     expect(grid?.querySelector('.scan-desk__list')).toHaveTextContent('List');
-    expect(grid?.querySelector('.scan-desk__item')).toHaveAttribute('hidden');
-    expect(frame('a').querySelector('.scan-desk__item')).not.toHaveAttribute('hidden');
+    expect(frame('a').querySelector('.scan-desk')?.className).toBe('scan-desk scan-desk--item');
   });
 
   it('is just the head and the list on a phone', () => {
