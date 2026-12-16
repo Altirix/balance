@@ -47,40 +47,6 @@
   font-weight: 500;
 }
 
-.items-extra__segments {
-  display: flex;
-  gap: var(--space-0-5);
-  padding: var(--space-1);
-  border-radius: var(--radius-row);
-  background: var(--color-sunken);
-}
-
-.items-extra__segments button {
-  flex: 1;
-  min-width: 0;
-  min-height: 34px;
-  padding: 0 var(--space-0-5);
-  white-space: nowrap;
-  border: 0;
-  border-radius: var(--radius-cell);
-  background: transparent;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.items-extra__segments button[aria-pressed='true'] {
-  background: var(--color-surface);
-  box-shadow: var(--shadow-thumb);
-  color: var(--color-text);
-}
-
-.items-extra__segments button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 .items-extras-add {
   position: relative;
 }

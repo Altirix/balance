@@ -29,7 +29,7 @@
 
 /* The code under the QR: big, to read and type from the other screen. */
 .account-code__code {
-  margin: var(--space-3) 0 0;
+  margin: var(--space-4) 0 0;
   font-family: var(--font-mono);
   font-size: var(--text-xl);
   font-weight: 700;
@@ -99,8 +99,14 @@
   font-size: var(--text-label);
 }
 
-.account-code {
+.split-card.account-code {
+  padding-top: var(--space-4);
   text-align: center;
+}
+
+/* "Works once · 5:01 left": room above the rows under it (board AccountShowCode). */
+.account-code > .field__hint {
+  margin: var(--space-1) 0 var(--space-3);
 }
 
 .account-code .split-card__rows {

@@ -349,15 +349,17 @@ function AssignScreen(props: {
         <span className="assign-bar__left" data-testid="assign-left">
           {progressText(lines.length, unassignedCount)}
         </span>
-        <button
-          type="button"
-          className="button button--secondary assign-bar__split"
-          aria-label={s.splitRest}
-          disabled={unassignedCount === 0}
-          onClick={() => applySplit(everyone)}
-        >
-          {t.common.splitTheRest}
-        </button>
+        {/* Nothing left to split: the count already says so, so the shortcut goes. */}
+        {unassignedCount === 0 ? null : (
+          <button
+            type="button"
+            className="button button--secondary assign-bar__split"
+            aria-label={s.splitRest}
+            onClick={() => applySplit(everyone)}
+          >
+            {t.common.splitTheRest}
+          </button>
+        )}
         <UpLink className="button assign-bar__done" to={`/expenses/${expenseId}`}>
           {t.common.done}
         </UpLink>

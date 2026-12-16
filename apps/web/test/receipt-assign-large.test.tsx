@@ -138,7 +138,7 @@ describe('assign screen with twelve members and 56 lines', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: s.splitRest }));
     expect(screen.getByTestId('assign-left')).toHaveTextContent(/^12 of 12 items assigned$/);
-    expect(screen.getByRole('button', { name: s.splitRest })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: s.splitRest })).not.toBeInTheDocument();
     await waitFor(async () => {
       const queued = (await outboxEvents()).filter((e) => e.type === 'expense.items_assigned');
       expect(queued.length).toBeGreaterThan(0);

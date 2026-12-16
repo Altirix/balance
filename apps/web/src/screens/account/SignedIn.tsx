@@ -3,6 +3,7 @@ import type { AccountResponse } from '@balance/schema';
 import { ActionRow, AddRow, Card, Row, RowGroup, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { CloseIcon, KeyIcon, PhoneIcon, SignOutIcon, TrashIcon } from '../../components/icons';
+import { CameraIcon, LaptopIcon, QrCodeIcon } from './icons';
 import {
   addPasskey,
   deleteAccount,
@@ -24,14 +25,22 @@ type Step = 'show' | 'scan' | 'renew' | 'signOut' | 'delete';
 
 const a = t.account;
 
+/** Labels that name a phone or tablet; any other passkey is shown as a computer. */
+const HANDHELD = /phone|android|pixel|galaxy|pad|tablet|mobile/i;
+
+/** The device mark of a passkey row, guessed from its label ("iPhone", "Laptop"). */
+export function passkeyIcon(label: string) {
+  return HANDHELD.test(label) ? PhoneIcon : LaptopIcon;
+}
+
 /** The rows under the passkeys: what each says, and the step it runs. */
 const ROW_GROUPS = [
   {
     id: 'device-title',
     heading: t.common.addADevice,
     rows: [
-      { step: 'show', Icon: PhoneIcon, label: a.device.show, sub: a.device.showHintSignedIn },
-      { step: 'scan', Icon: PhoneIcon, label: t.common.scanACode, sub: a.device.scanHintSignedIn },
+      { step: 'show', Icon: QrCodeIcon, label: a.device.show, sub: a.device.showHintSignedIn },
+      { step: 'scan', Icon: CameraIcon, label: t.common.scanACode, sub: a.device.scanHintSignedIn },
     ],
   },
   {
@@ -72,6 +81,7 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
             {account.passkeys.map((key) => (
               <Row
                 key={key.id}
+                Icon={passkeyIcon(key.label)}
                 label={key.label}
                 sub={`${a.passkeys.added(key.created_on)} · ${a.passkeys.lastUsed(key.last_used_on)}`}
               >

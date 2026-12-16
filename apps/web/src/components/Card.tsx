@@ -78,6 +78,8 @@ export function Rows({ label, children }: { label?: string; children: ReactNode 
 }
 
 interface RowProps {
+  /** A mark before the label, as on More rows (a passkey's device). */
+  Icon?: ComponentType<{ className?: string }>;
   label: ReactNode;
   /** A short muted line under the label. */
   sub?: ReactNode;
@@ -87,9 +89,10 @@ interface RowProps {
 }
 
 /** One row: the label (and its second line) on the left, the value on the right. */
-export function Row({ label, sub, className, children }: RowProps) {
+export function Row({ Icon, label, sub, className, children }: RowProps) {
   return (
     <li className={className === undefined ? 'split-line' : `split-line ${className}`}>
+      {Icon === undefined ? null : <Icon className="icon more__row-icon" />}
       <span className="split-line__who">
         <span className="split-line__name">{label}</span>
         {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
@@ -181,18 +184,25 @@ interface RowTextProps {
   sub?: ReactNode;
   /** A short value before the end mark, such as "GBP" or "None". */
   value?: ReactNode;
-  Icon: ComponentType<{ className?: string }>;
+  /** The mark on the left; without it an empty slot keeps the text in line with the rows above. */
+  Icon?: ComponentType<{ className?: string }>;
 }
 
 interface NavRowProps extends RowTextProps {
   to: string;
+  /** Shown muted and not a link, such as Open the summary while the period runs backwards. */
+  disabled?: boolean;
 }
 
 /** The icon, label, second line and value of a More-style row. */
 function RowText({ label, sub, value, subId, Icon }: RowTextProps & { subId?: string }) {
   return (
     <>
-      <Icon className="icon more__row-icon" />
+      {Icon === undefined ? (
+        <span className="more__row-icon" aria-hidden="true" />
+      ) : (
+        <Icon className="icon more__row-icon" />
+      )}
       <span className="more__row-text">
         <span className="more__row-label">{label}</span>
         {sub === undefined ? null : (
@@ -216,7 +226,15 @@ export function InfoRow(text: RowTextProps) {
 }
 
 /** A row that opens another screen (board More): icon, label, second line, ›. */
-export function NavRow({ to, ...text }: NavRowProps) {
+export function NavRow({ to, disabled, ...text }: NavRowProps) {
+  if (disabled === true) {
+    return (
+      <span className="more__row more__row--disabled" aria-disabled="true">
+        <RowText {...text} />
+        <ChevronRightIcon className="icon more__row-chevron" />
+      </span>
+    );
+  }
   return (
     // Back on the opened screen returns here, also where its fixed parent is another screen.
     <ChildLink to={to} className="more__row">
@@ -355,20 +373,16 @@ interface SelectRowProps<T extends string> {
   onChange: (option: T) => void;
 }
 
-/** A card row whose value is a choice: "Period · All ▾". A native select over the row picks. */
-export function SelectRow<T extends string>(props: SelectRowProps<T>) {
+/** The chosen option's words with a ▾, and a native select over the whole row that picks. */
+function Choice<T extends string>(props: SelectRowProps<T> & { valueClass: string }) {
   const option = (o: T) => (
     <option key={o} value={o} disabled={props.optionDisabled?.(o)}>
       {props.name(o)}
     </option>
   );
   return (
-    <Row
-      label={<label htmlFor={props.id}>{props.label}</label>}
-      sub={props.sub}
-      className="pick-row"
-    >
-      <span className="pick-row__value" aria-hidden="true">
+    <>
+      <span className={props.valueClass} aria-hidden="true">
         {props.name(props.value)} ▾
       </span>
       <select
@@ -388,7 +402,51 @@ export function SelectRow<T extends string>(props: SelectRowProps<T>) {
               </optgroup>
             ))}
       </select>
+    </>
+  );
+}
+
+/** A card row whose value is a choice: "Period · All ▾". A native select over the row picks. */
+export function SelectRow<T extends string>(props: SelectRowProps<T>) {
+  return (
+    <Row
+      label={<label htmlFor={props.id}>{props.label}</label>}
+      sub={props.sub}
+      className="pick-row"
+    >
+      <Choice {...props} valueClass="pick-row__value" />
     </Row>
+  );
+}
+
+/** A More-style row whose value is a choice: icon, label, "All ▾" (board Export, Period). */
+export function PickRow<T extends string>({
+  Icon,
+  ...props
+}: SelectRowProps<T> & Pick<RowTextProps, 'Icon'>) {
+  return (
+    <FieldRow
+      Icon={Icon}
+      label={<label htmlFor={props.id}>{props.label}</label>}
+      sub={props.sub}
+      className="pick-row"
+    >
+      <Choice {...props} valueClass="more__row-value" />
+    </FieldRow>
+  );
+}
+
+/** A More-style row with a control on the right, such as a date. Its label names the control. */
+export function FieldRow({
+  className,
+  children,
+  ...text
+}: Omit<RowTextProps, 'value'> & { className?: string; children: ReactNode }) {
+  return (
+    <div className={className === undefined ? 'more__row' : `more__row ${className}`}>
+      <RowText {...text} />
+      {children}
+    </div>
   );
 }
 

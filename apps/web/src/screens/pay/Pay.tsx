@@ -3,6 +3,7 @@ import { PROVIDER_ORDER, paymentOptions, type PaymentResult } from '@balance/cor
 import { useLiveQuery } from '../../db/live';
 import { useNavigate, useSearchParams } from '../../app/router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { LinkPill } from '../../components/LinkPill';
 import { PageHeader } from '../../components/PageHeader';
 import { amountToInputText, formatAmount, formatWithBase } from '../../features/currency/format';
 import { navigateUp } from '../../features/navigation/up';
@@ -328,18 +329,16 @@ function Way({
     const { epc } = option;
     body = (
       <>
-        <p className="pay__details" data-testid={`pay-${option.provider}`}>
-          <span className="field__label">{name}</span> <code>{option.value}</code>
-        </p>
-        <div className="button-row">
-          <button
-            type="button"
-            className="button button--secondary"
-            onClick={() => void copy(option.value)}
-          >
-            {option.field === 'iban' ? s.copyIban : s.copyDetails}
-          </button>
-          {epc === null ? null : (
+        <LinkPill
+          link={option.value}
+          label={name}
+          copyLabel={option.field === 'iban' ? s.copyIban : s.copyDetails}
+          copied={s.copied}
+          copyFailed={s.copyFailed}
+          tapHint={s.tapToCopy}
+        />
+        {epc === null ? null : (
+          <>
             <button
               type="button"
               className="button button--secondary"
@@ -347,12 +346,12 @@ function Way({
             >
               {s.copyEpc}
             </button>
-          )}
-        </div>
+            <p role="status" className="field__hint">
+              {copied}
+            </p>
+          </>
+        )}
         {epc === null ? null : <p className="field__hint">{s.epcHint}</p>}
-        <p role="status" className="field__hint">
-          {copied}
-        </p>
       </>
     );
   }

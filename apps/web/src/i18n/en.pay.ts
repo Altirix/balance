@@ -70,6 +70,7 @@ const screen = {
   copyDetails: 'Copy bank details',
   copyEpc: 'Copy SEPA QR text',
   copied: 'Copied.',
+  tapToCopy: 'Tap to copy.',
   copyFailed: 'Could not copy. Select the text and copy it.',
   epcHint: 'The SEPA QR text works in banking apps that scan a payment code.',
   refusal: {

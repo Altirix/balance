@@ -134,7 +134,7 @@ function PayerRow(
   const p = t.expenses.form.payers;
   const bad = evaluation?.fieldErrors[id] !== undefined;
   return (
-    <li className="split-line payer-row">
+    <li className="split-line payers-line">
       <Who name={props.name} absent={props.absent} id={id} />
       {evaluation !== null ? (
         <label className="split-line__money">

@@ -334,7 +334,7 @@ describe('assign screen: totals and actions', () => {
     await userEvent.click(screen.getByRole('button', { name: s.splitRest }));
     expect(await screen.findByText(s.counted)).toBeVisible();
     expect(screen.getByText(s.splitDone(3, 4))).toBeVisible();
-    expect(screen.getByRole('button', { name: s.splitRest })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: s.splitRest })).not.toBeInTheDocument();
     expect(screen.getByText(s.splitRestNone)).toBeVisible();
     // The first tap and the split are written in order.
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));

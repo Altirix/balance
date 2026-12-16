@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
  * no icon font, no image file and no inline style (strict CSP). Always decorative: the visible
  * label or an accessible name sits beside them.
  */
-function Icon({ className, children }: { className?: string; children: ReactNode }) {
+export function Icon({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <svg
       className={className ?? 'icon'}
@@ -25,7 +25,7 @@ function Icon({ className, children }: { className?: string; children: ReactNode
   );
 }
 
-interface IconProps {
+export interface IconProps {
   className?: string;
 }
 
@@ -241,6 +241,27 @@ export function TableIcon({ className }: IconProps) {
     <Icon className={className}>
       <rect x="3" y="3" width="18" height="18" rx="2" />
       <path d="M3 9h18M3 15h18M9 9v12M15 9v12" />
+    </Icon>
+  );
+}
+
+/** A period of days (Lucide "calendar", ISC). */
+export function CalendarIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path d="M16 2v4M8 2v4M3 10h18" />
+    </Icon>
+  );
+}
+
+/** Print (Lucide "printer", ISC). */
+export function PrinterIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M6 9V2h12v7" />
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+      <rect x="6" y="14" width="12" height="8" />
     </Icon>
   );
 }

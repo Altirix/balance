@@ -125,6 +125,11 @@ select.input {
   background: var(--color-sunken);
 }
 
+/* A chip that starts with an avatar: as much room left of it as above and below (Assign items). */
+.chip:has(> .avatar:first-child) {
+  padding-inline-start: calc((var(--size-touch) - 28px) / 2 - 1px);
+}
+
 /* A chosen filter chip is the dark pill. */
 .chip[aria-pressed='true'] {
   border-color: var(--color-pill-dark-bg);

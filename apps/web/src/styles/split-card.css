@@ -4,7 +4,7 @@
  */
 .split-card {
   position: relative;
-  padding: var(--space-1) var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -49,9 +49,11 @@
   margin: var(--space-2) 0 0;
 }
 
-/* The first row of a card has no line above it. */
+/* The first row of a card has no line above it, whatever kind of row it is (a list of rows, an
+   add row, the "Add: + Ana + Ben" chips). */
 .split-card__rows:first-child > .split-line:first-child,
-.split-card__rows:first-child > li:first-child > .split-line {
+.split-card__rows:first-child > li:first-child > .split-line,
+.split-card > :is(.split-line, .split-card__adding, .add-row):first-child {
   border-top: 0;
 }
 
@@ -95,10 +97,28 @@
   cursor: pointer;
 }
 
-.split-card__methods button[aria-selected='true'] {
+.split-card__methods button[aria-selected='true'],
+.split-card__methods button[aria-pressed='true'] {
   background: var(--color-surface);
   box-shadow: var(--shadow-thumb);
   color: var(--color-text);
+}
+
+.split-card__methods button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Segments that do not fit (five periods on a narrow phone) scroll sideways. */
+.segments--scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.segments--scroll button {
+  flex: 1 0 auto;
+  white-space: nowrap;
 }
 
 .split-card__methods button:focus-visible {
@@ -131,6 +151,8 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  /* A row with a second line keeps the same room above and below as a More row. */
+  padding: var(--space-2) 0;
 }
 
 .split-line__name {
@@ -323,6 +345,18 @@
   border-top: 0;
 }
 
+/* In a list the add row is the li's only child: it keeps its line unless it is the first row. */
+li:not(:first-child) > .add-row {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Divider rule: rows that lead with an icon (More-style) have no lines, and neither does the
+   add row under them. Text-only rows keep theirs. */
+.split-line:has(> .more__row-icon),
+.split-card__rows:has(> .split-line > .more__row-icon) > li > .add-row {
+  border-top: 0;
+}
+
 .add-row:disabled {
   color: var(--color-text-muted);
   cursor: default;
@@ -440,7 +474,7 @@
   align-items: center;
   gap: var(--space-3);
   align-self: stretch;
-  padding: var(--space-2) 0;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--color-text);
