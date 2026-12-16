@@ -5,7 +5,7 @@ import { useLiveQuery } from '../../db/live';
 import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { CameraIcon, CheckIcon, CloseIcon } from '../../components/icons';
+import { CheckIcon, CloseIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { useModal } from '../../components/useModal';
@@ -544,34 +544,18 @@ function PhotoRow({
   );
 }
 
-/** "With the payment": a photo, and the currency it was paid in (board SettleUpPick). */
+/** "With the payment": the currency it was paid in, then the photos (board SettleUpPick). */
 function WithPayment({ form, photos }: { form: PaymentForm; photos: ReactNode }) {
   const s = t.balances.settle;
-  const [photosOpen, setPhotosOpen] = useState(false);
-  const row = (text: ReactNode, sub: string) => (
-    <span className="settle-pick__text">
-      <span>{text}</span>
-      <span className="settle-pick__sub">{sub}</span>
-    </span>
-  );
   return (
     <>
       <h2 className="settle-pick__head">{s.pickWith}</h2>
       <div className="settle-pick__card">
-        <button
-          type="button"
-          className="settle-pick__row settle-pick__row--button"
-          aria-expanded={photosOpen}
-          onClick={() => setPhotosOpen(!photosOpen)}
-        >
-          {row(s.addPhoto, s.addPhotoHint)}
-          <CameraIcon className="icon" />
-        </button>
-        <div hidden={!photosOpen} className="settle-pick__photos">
-          {photos}
-        </div>
         <div className="settle-pick__row">
-          {row(<span id="settle-pick-currency">{s.otherCurrency}</span>, s.otherCurrencyHint)}
+          <span className="settle-pick__text">
+            <span id="settle-pick-currency">{s.otherCurrency}</span>
+            <span className="settle-pick__sub">{s.otherCurrencyHint}</span>
+          </span>
           <CurrencyPicker
             id="settle-pick-currency-button"
             pill
@@ -580,6 +564,7 @@ function WithPayment({ form, photos }: { form: PaymentForm; photos: ReactNode })
           />
         </div>
       </div>
+      {photos}
     </>
   );
 }

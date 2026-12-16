@@ -67,10 +67,9 @@ async function pick(label = 'one', container?: HTMLElement) {
   });
 }
 
-/** Choose a payment (board SettleUpPick) from "1 of 1", then "Add a photo". */
+/** Choose a payment (board SettleUpPick) from "1 of 1": its photos sit under the currency. */
 async function openPhotos() {
   await userEvent.click(await screen.findByRole('button', { name: /^Choose a payment/ }));
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${g.addPhoto}`) }));
 }
 
 /** Back to Settle up with the same payment. */
