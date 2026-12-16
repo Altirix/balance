@@ -186,13 +186,16 @@
   --color-avatar-3-bg: #f5f3f9;
   --color-avatar-3-text: #55467f;
 
+  /* Spacing: a 4px grid (board Tokens), plus 2 for hairline gaps. */
+  --space-0-5: 2px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
 
   /* One radius rule. A pill is height / 2 (999px gives that at any height). A card is 20 on a
      phone and 24 on a wide screen. A shape inside another is concentric:
@@ -203,6 +206,12 @@
   --radius-field: 24px;
   /* A row of a list (its hover and focus shape). */
   --radius-row: 12px;
+  /* A block inside a sheet or card that is not a pill: tiles, banners, inner cards. */
+  --radius-lg: 16px;
+  /* Heat cells and other small squares (board Tokens: 7 to 8). */
+  --radius-cell: 8px;
+  /* Bars, ticks and marks a few pixels high. */
+  --radius-xs: 4px;
   /* A field or a small block inside a card. */
   --radius-sm: 10px;
   --radius-md: var(--radius-card);
@@ -222,15 +231,34 @@
   --size-content-max: 640px;
   --size-mark: 24px;
 
+  /* Type (board Tokens): tab 11, label 12 to 13, body 15, title 16 to 17, amount 40, heading 34,
+     display 38 phone / 64 wide. */
+  --text-2xs: 0.6875rem;
   --text-xs: 0.75rem;
+  --text-label: 0.8125rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
+  --text-title: 1.0625rem;
   /* Body text: Inter 400 15 (board Tokens). */
   --text-body: 0.9375rem;
   --text-lg: 1.25rem;
   --text-xl: 1.625rem;
-  /* The landing headline only. */
+  /* Headings: Maple Mono 400 34. */
   --text-2xl: 2.125rem;
+  --text-display: 2.375rem;
+  --text-amount: 2.5rem;
+  /* The amount typed in the Add expense hero. */
+  --text-hero: 2.75rem;
+  --text-heading-wide: 3rem;
+  --text-display-wide: 4rem;
+
+  --leading-none: 1;
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-body: 1.5;
+  /* Eyebrows: caps at +0.08em. */
+  --tracking-caps: 0.08em;
+  --tracking-tight: -0.01em;
 }
 
 @media (min-width: 48rem) {

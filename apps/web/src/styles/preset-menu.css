@@ -5,9 +5,9 @@
   right: 12px;
   z-index: 5;
   width: min(232px, calc(100% - 24px));
-  padding: 4px 0;
+  padding: var(--space-1) 0;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-row);
   background: var(--color-surface);
   box-shadow: var(--shadow-nav);
 }
@@ -18,7 +18,7 @@
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: 10px;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 
@@ -30,7 +30,7 @@
 .preset-menu__item {
   display: grid;
   grid-template-columns: 1fr auto;
-  column-gap: 8px;
+  column-gap: var(--space-2);
   align-items: center;
   padding: 9px 14px;
   border: 0;
@@ -46,7 +46,7 @@
 }
 
 .preset-menu__name {
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .preset-menu__line {
@@ -66,7 +66,7 @@
   margin: 0;
   padding: 6px 14px;
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .preset-menu__save-link {
@@ -76,7 +76,7 @@
   border-top: 1px solid var(--color-border);
   background: none;
   color: var(--color-accent-strong);
-  font-size: 13px;
+  font-size: var(--text-label);
   text-align: left;
   cursor: pointer;
 }

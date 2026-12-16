@@ -334,7 +334,7 @@ a.expense-row:hover {
 .expense-row__main,
 .expense-row__money {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -398,7 +398,7 @@ a.expense-row:hover {
 .expense-row__under {
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 /* The waiting banner's arrow. */
@@ -426,7 +426,7 @@ a.expense-row:hover {
   margin: 14px 0 0;
   color: var(--color-text);
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--text-label);
 }
 
 /* The status line stays in the page while it is empty, so screen readers hear each change. */
@@ -437,7 +437,7 @@ a.expense-row:hover {
 /* Search (board Expenses with its search states, boards SearchB, SearchBApplied). */
 /* 16px under the header pill, as on the board: the page already starts 24px down. */
 .expense-search {
-  margin-top: calc(var(--space-4) - var(--space-5));
+  margin-top: calc(var(--space-4) - var(--space-6));
 }
 
 .expense-list__waiting + .expense-search {
@@ -540,7 +540,7 @@ a.expense-row:hover {
   margin: 0;
   padding-left: 14px;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 .expense-search__hint .icon {
@@ -559,8 +559,8 @@ a.expense-row:hover {
 
 .search-row {
   align-items: center;
-  margin: var(--space-3) calc(var(--space-5) * -1) 0;
-  padding: 0 var(--space-5);
+  margin: var(--space-3) calc(var(--space-6) * -1) 0;
+  padding: 0 var(--space-6);
 }
 
 .search-pick,
@@ -572,7 +572,7 @@ a.expense-row:hover {
   height: 34px;
   border-radius: 17px;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-label);
 }
 
 .search-pick {
@@ -585,8 +585,8 @@ a.expense-row:hover {
 
 /* Category and Paid by open a sheet: a small chevron after the words. */
 .search-pick--menu {
-  gap: 4px;
-  padding: 0 12px;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
 }
 
 .search-pick--menu .icon {
@@ -603,7 +603,7 @@ a.expense-row:hover {
   background: transparent;
   color: var(--color-accent-text);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 
@@ -623,7 +623,7 @@ a.expense-row:hover {
 
 .search-chip__label {
   height: 32px;
-  padding: 0 2px 0 12px;
+  padding: 0 var(--space-0-5) 0 var(--space-3);
   border: 0;
   background: transparent;
   color: inherit;
@@ -634,13 +634,13 @@ a.expense-row:hover {
 /* A group typed as text ("(taxi OR uber)") shows its own words, in mono. */
 .search-chip[data-raw='true'] {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 /* A value the search cannot read: red, with an alert icon (gap 56). */
 .search-chip[data-error='true'] {
   gap: var(--space-1);
-  padding-left: 12px;
+  padding-left: var(--space-3);
   border-color: var(--color-chip-error-border);
   background: var(--color-chip-error-bg);
   color: var(--color-chip-error-text);
@@ -674,8 +674,8 @@ a.expense-row:hover {
 }
 
 .search-chip--back {
-  gap: 2px;
-  padding: 0 12px 0 8px;
+  gap: var(--space-0-5);
+  padding: 0 var(--space-3) 0 var(--space-2);
   cursor: pointer;
 }
 
@@ -685,7 +685,7 @@ a.expense-row:hover {
 }
 
 .search-add {
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 1px dashed var(--color-token-dashed);
   background: transparent;
   color: var(--color-accent-text);
@@ -700,7 +700,7 @@ a.expense-row:hover {
   margin-top: 10px;
   padding: 10px 12px;
   border: 1px dashed var(--color-offer-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--color-offer-bg);
 }
 
@@ -716,8 +716,8 @@ a.expense-row:hover {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.35;
+  font-size: var(--text-label);
+  line-height: var(--leading-snug);
 }
 
 .search-offer__text strong {
@@ -728,20 +728,20 @@ a.expense-row:hover {
   display: block;
   color: var(--color-accent-text);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
 
 .search-offer__use {
   flex: none;
   height: 30px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: 15px;
   background: var(--color-primary);
   color: var(--color-on-primary);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-label);
   font-weight: 600;
   cursor: pointer;
 }
@@ -778,7 +778,7 @@ a.expense-row:hover {
   justify-content: center;
   width: 64px;
   height: 64px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
 }
@@ -798,7 +798,7 @@ a.expense-row:hover {
 .expense-empty__text {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   line-height: 1.45;
 }
 
@@ -818,7 +818,7 @@ a.expense-row:hover {
 .expense-empty__line {
   margin: 40px var(--space-2) 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   text-align: center;
 }
 
@@ -829,23 +829,23 @@ a.expense-row:hover {
 
 /* Expense detail (board ExpenseDetail): title, big amount, a card of fields, SHARES. */
 .detail-title {
-  margin: 8px 0 4px;
+  margin: var(--space-2) 0 var(--space-1);
   font-family: var(--font-sans);
-  font-size: 20px;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
 .detail-amount {
-  margin: 0 0 var(--space-5);
-  font-size: 40px;
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-amount);
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .detail-list {
-  margin: 0 0 var(--space-5);
-  padding: 0 16px;
+  margin: 0 0 var(--space-6);
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -856,7 +856,7 @@ a.expense-row:hover {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 12px 0;
+  padding: var(--space-3) 0;
 }
 
 .detail-list > div + div {
@@ -865,33 +865,33 @@ a.expense-row:hover {
 
 .detail-list dt {
   color: var(--color-text-muted);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .detail-list dd {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-sm);
   text-align: right;
 }
 
 .detail-head {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   font-weight: 400;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 
 .detail-shares {
-  margin-bottom: var(--space-5);
-  padding: 0 16px;
+  margin-bottom: var(--space-6);
+  padding: 0 var(--space-4);
 }
 
 .detail-shares > .card__row {
-  padding-block: 12px;
+  padding-block: var(--space-3);
 }
 
 .detail-shares .avatar {
@@ -900,7 +900,7 @@ a.expense-row:hover {
   border-radius: 50%;
   background: var(--color-track);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 
 /* The edit pencil in the header pill is the board's small line icon. */
@@ -981,8 +981,8 @@ a.expense-row:hover {
   position: sticky;
   bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
   z-index: 5;
-  margin: 0 calc(var(--space-5) * -1);
-  padding: var(--space-2) var(--space-5);
+  margin: 0 calc(var(--space-6) * -1);
+  padding: var(--space-2) var(--space-6);
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
 }
@@ -1028,10 +1028,10 @@ html:has(.app-shell--sheet .form-actions) {
   margin: 0 0 var(--space-2);
   padding: 10px 14px;
   border: 1px solid var(--color-error-border);
-  border-radius: 12px;
+  border-radius: var(--radius-row);
   background: var(--color-error-bg);
   color: var(--color-error);
-  font-size: 13px;
+  font-size: var(--text-label);
   text-align: left;
 }
 
@@ -1040,10 +1040,10 @@ html:has(.app-shell--sheet .form-actions) {
   margin: 0;
   padding: 10px 14px;
   border: 1px solid var(--color-warning-border);
-  border-radius: 12px;
+  border-radius: var(--radius-row);
   background: var(--color-warning-bg);
   color: var(--color-warning);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 /* Refund and Delete side by side in the detail's foot (board ExpenseDetail). */
@@ -1095,7 +1095,7 @@ html:has(.app-shell--sheet .form-actions) {
   left: 12px;
   width: 24px;
   height: 24px;
-  font-size: 0.6875rem;
+  font-size: var(--text-2xs);
   transform: translateY(-50%);
   pointer-events: none;
 }

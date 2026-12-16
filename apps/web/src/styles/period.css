@@ -2,7 +2,7 @@
 .period-control {
   display: flex;
   flex-wrap: nowrap;
-  gap: 2px;
+  gap: var(--space-0-5);
   padding: 3px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -18,7 +18,7 @@
   height: 32px;
   padding: 0 var(--space-2);
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;

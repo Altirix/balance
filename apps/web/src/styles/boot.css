@@ -22,7 +22,7 @@
 .boot__bar-inner {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   max-width: 616px;
   min-height: 56px;
   margin: 0 auto;
@@ -42,21 +42,21 @@
 
 .boot__name {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-md);
   font-weight: 500;
 }
 
 .boot__body {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   max-width: 640px;
   margin: 0 auto;
-  padding: 24px;
+  padding: var(--space-6);
 }
 
 .boot__row {
   height: 1.25rem;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-skeleton, #f0eee9);
   animation: boot-pulse 1.4s ease-in-out infinite;
 }
@@ -68,7 +68,7 @@
 
 .boot__row--card {
   height: 4.5rem;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
 }
 
 @keyframes boot-pulse {

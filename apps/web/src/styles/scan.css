@@ -129,7 +129,7 @@
   min-height: var(--size-touch);
   padding: 0;
   font-size: var(--text-lg);
-  line-height: 1;
+  line-height: var(--leading-none);
 }
 
 /* A dot on the toggle says that quantity or coupon hold a value while it is shut. */
@@ -209,8 +209,8 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  margin: 0 calc(var(--space-5) * -1);
-  padding: var(--space-2) var(--space-5);
+  margin: 0 calc(var(--space-6) * -1);
+  padding: var(--space-2) var(--space-6);
   border-top: 2px solid var(--color-border);
   background: var(--color-bg);
   font-weight: 700;

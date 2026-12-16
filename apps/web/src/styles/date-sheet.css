@@ -1,12 +1,12 @@
 /* The Date sheet of Expenses (board ExpensesDatePicker): mode segments, quick-pick chips, the
    month calendar with the picked range, then the filter sheet's readback and actions. */
 .date-sheet {
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .date-sheet__modes {
   display: flex;
-  gap: 2px;
+  gap: var(--space-0-5);
   padding: 3px;
   border-radius: 17px;
   background: var(--color-sunken);
@@ -20,7 +20,7 @@
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -33,9 +33,9 @@
 
 .date-sheet__presets {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0 -20px;
-  padding: 0 20px;
+  padding: 0 var(--space-5);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -53,7 +53,7 @@
 .date-sheet__month-title {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -83,10 +83,10 @@
 }
 
 .date-sheet__grid th {
-  padding-bottom: 2px;
+  padding-bottom: var(--space-0-5);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   font-weight: 400;
 }
 
@@ -104,12 +104,12 @@
   background: transparent;
   color: var(--color-text);
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
 .date-sheet__day--in {
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-accent-tint);
   color: var(--color-accent-text);
 }
@@ -142,10 +142,10 @@
 .date-sheet__outside {
   display: flex;
   justify-content: space-between;
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 /* Today on the form's sheet: a ring until it is picked (board AddExpenseDate). */

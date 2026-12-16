@@ -22,15 +22,15 @@
 }
 
 .conflict-notice__body {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--color-warning);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .conflict-notice__actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   margin-top: 10px;
 }
 
@@ -42,7 +42,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -52,7 +52,7 @@
   background: none;
   color: var(--color-accent-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }
