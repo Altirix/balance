@@ -1,5 +1,7 @@
 # 02 Architecture
 
+> Part of the developer docs, which describe how Balance is built. Start with the [developer guide](developer-guide.md). To use the app, read the [user guide](guide/README.md).
+
 This document describes the Balance application as it is built. It is for a developer or an operator who is new to the project.
 The code is the source of truth. [00 Decisions](00-decisions.md) gives the reason for each choice (D01 to D34, O1 to O10). Terms are in its glossary.
 
@@ -43,7 +45,6 @@ flowchart LR
   pg[("PostgreSQL")]
   obj[("Object storage<br/>S3, MinIO, folder")]
   rates["Rate provider<br/>Frankfurter"]
-  scanrt["Scan runtime<br/>Ollama, optional"]
   claude["Claude API<br/>hosted scan, optional"]
   pay["Payment apps"]
   pwa --- idb
@@ -55,7 +56,6 @@ flowchart LR
   worker -->|"SQL"| pg
   worker -->|"S3 API"| obj
   worker -->|"HTTPS GET, once a day"| rates
-  api -.->|"HTTP, scan network only"| scanrt
   api -.->|"HTTPS, off by default"| claude
   pwa -.->|"deep link only, no server call"| pay
 ```
@@ -64,13 +64,12 @@ flowchart LR
 |---|---|---|---|---|
 | PWA | Browser tab | API through the proxy | HTTPS JSON. SSE read by `fetch`. | D02, F10 |
 | Service worker | Browser worker | Cache Storage | Workbox precache of the app shell. A `CacheFirst` route for the on-device reader files. | D24 |
-| API | `apps/api/src/main.ts` | PostgreSQL, object storage, scan runtime or Claude API | SQL (node-postgres), S3 API, HTTP, HTTPS | D01, D06 |
+| API | `apps/api/src/main.ts` | PostgreSQL, object storage, Claude API | SQL (node-postgres), S3 API, HTTPS | D01, D06 |
 | Worker | `apps/worker/src/main.ts` | PostgreSQL, object storage, rate provider | SQL, S3 API, HTTPS | D18, D12 |
 | PostgreSQL | Container | API, worker | SQL. The API also uses `LISTEN` and `NOTIFY`. | D04 |
 | Object storage | Container or folder | API, worker | S3 API, or the local file system | D19 |
 | Reverse proxy | Caddy, compose service `web` | Static files, API | Config in `config/Caddyfile` | D24 |
 | Rate provider | External, no key | Worker only | HTTPS. The API never calls it. | D12 |
-| Scan runtime | Ollama on the operator GPU (optional overlay) | API only | HTTP, OpenAI-compatible, on the `scan` network | D20 |
 | Claude API | External, hosted by Anthropic (optional, off by default) | API only, when `SCAN_PROVIDER=anthropic` | HTTPS Messages API at `api.anthropic.com` | D20 (section 13.2) |
 | Payment apps | Apps on the device | Nobody on the server side | Deep link opened by the device | D22 |
 
@@ -238,7 +237,7 @@ Algorithms with worked examples are in [04 Algorithms](04-algorithms.md).
 | Sync | `sync` | State loader with cache, stream hub, head listener, rate check, refused commit memo, wire format |
 | Database | `db` | Drizzle schema, client, event store, group security, delete, retention, recurring, head notify, migrate |
 | Attachments | `attachments` | Image checks, ledger store, presence check |
-| Scan | `scan` | Runtime adapter, job table and fair queue, GPU budget, IP key, image checks, prompt, draft builder |
+| Scan | `scan` | Provider interface and registry, Claude API adapter, job table and fair queue, photo budgets, IP key, image checks, prompt, draft builder |
 | Storage | `storage` | Port with S3 (SigV4), filesystem, and memory drivers |
 | HTTP | `http` | JSON error body, capped body reader, safe JSON parse |
 | Config | `config.ts`, `constants.ts` | Env and `limits.json` parsing, fixed constants |
@@ -332,8 +331,7 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 |---|---|---|
 | `config/api.env` (process env) | `loadConfig` | At start. Refuses placeholder passwords unless `API_ENV=development`. |
 | `config/limits.json` (path in `LIMITS_FILE`) | `loadLimits` | At start. Strict Zod schema. Keys that start with `_` are comments. |
-| `config/scan.env` (process env) | `scan/config.ts` | At start. No `SCAN_RUNTIME_URL` and no `SCAN_PROVIDER` means the scan is off. |
-| Hosted scan keys in `config/api.env` | `scan/config.ts` | At start. `SCAN_PROVIDER=anthropic` needs `ANTHROPIC_API_KEY` (section 13.2). |
+| Scan keys in `config/api.env` | `scan/config.ts` | At start. No `SCAN_PROVIDER` means the scan is off. `SCAN_PROVIDER=anthropic` needs `ANTHROPIC_API_KEY` (section 13.2). |
 | `config/migrate.env` | `loadMigrateConfig` | Migration job only. Reads `DATABASE_URL` and `API_ENV`. |
 | `DEFAULT_LIMITS` in `config.ts` | Tests, missing optional keys | A test keeps it equal to `limits.json`. |
 | `packages/schema/src/limits.ts` | Every package | Compiled in. |
@@ -434,7 +432,7 @@ Error bodies are `{ error: { code, message, issues? } }`. Messages never echo re
 
 ### 5.8 Operator tool (`balance-admin`)
 
-A command-line tool in `apps/api/src/admin`, outside the HTTP surface. It reads the same `DATABASE_URL` and `LIMITS_FILE` as the API. It opens one short connection, then exits. It runs through `tsx` like the API: `node --import tsx src/admin/cli.ts`, or `pnpm --filter @balance/api admin`. Operator use is in [deploy/README.md](../deploy/README.md#operator-tool).
+A command-line tool in `apps/api/src/admin`, outside the HTTP surface. It reads the same `DATABASE_URL` and `LIMITS_FILE` as the API. It opens one short connection, then exits. It runs through `tsx` like the API: `node --import tsx src/admin/cli.ts`, or `pnpm --filter @balance/api admin`. Operator use is in [deploy/README.md](../deploy/README.md#operator-tool-create-and-manage-groups).
 
 | Command | What it does | Where the work happens |
 |---|---|---|
@@ -451,7 +449,7 @@ Notes:
 - `last activity` filters and sorts use `groups.last_activity_at`, the clock of the inactive group rule. The `LAST EVENT` column is the newest event of any author.
 - Delete shares `markGroupDeleted` and `finishGroupPurge` with the member route and the worker. It takes the same row lock and writes the same mark, tombstone, and notice. The tombstone holds hashes only, so it records no actor. The tool runs in another process, so it cannot drop the in-memory scan jobs of the API. They end by their own time limit.
 - Output never holds a token, grant, or PIN hash. A failed query prints the error class and SQLSTATE only.
-- Exit codes are listed in [deploy/README.md](../deploy/README.md#operator-tool).
+- Exit codes are listed in [deploy/README.md](../deploy/README.md#list-inspect-and-delete-groups).
 
 ## 6. apps/worker
 
@@ -1088,13 +1086,12 @@ default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-
 | Upload abuse | Streamed size cap, magic bytes, SHA-256, metadata allowlist, size limit, group quota, instance cap (D25), own buckets, body slots, deadline, recheck after the body. Keys from two UUIDs. |
 | XSS by names, titles, notes | React escaping only. No `dangerouslySetInnerHTML`. Strict CSP, no inline script. Zod length limits. Control characters removed. |
 | CSV formula injection in export | Text cells that start with `=`, `+`, `-`, `@`, tab, or carriage return get a leading apostrophe. App-formatted amounts stay plain. |
-| GPU exhaustion by scan abuse | Group quota, IP budget, active job caps, fair queue, GPU seconds per IP key, body slots, image limits, bounded queue, timeout (section 13) |
+| Scan cost or capacity abuse | Group quota, IP budget, active job caps, fair queue, photo budgets per IP key and per group, body slots, image limits, bounded queue, timeout (section 13) |
 | Cost abuse of the hosted scan | Every photo is billed. Photo budgets per IP key and per group (`apiImagesPerIp`, `apiImagesPerGroup`), counted per photo before the job is queued. The group quota, IP budget, active job caps, queue, and photo caps still apply. One retry at most. A fixed output token cap. Off by default. |
 | Leak of the hosted scan key | Read from `config/api.env` only. Sent in one header to a fixed address. The address changes only with `API_ENV=development`. Redirects refused. Never logged, never in an error, a job answer, or a status answer. Errors hold a reason code and a fixed detail word, never a provider body. |
 | Receipt photos sent to a third party | Only with `SCAN_PROVIDER=anthropic`, set by the operator. Each scan is started by a member with "Read on the server". The on-device reader stays the default. Photos are not stored by the server ([06 Privacy](06-privacy.md)). |
 | Prompt injection by a receipt | Rules in the system message, images alone in the user message, strict schema, integer money, cleaned text, user review. The hosted answer is checked the same way: it is untrusted. No redirect, size cap, operator-only URL (no SSRF). |
 | Scan image kept | Image and draft in process memory only, dropped early (section 13) |
-| Scan runtime exposed | No published port. Only `api` and `scan-runtime` join the `scan` network. Caddy has no route to it. |
 | Malicious member edits history | Events are immutable. Rollback restores any version. |
 | Quota exhaustion and DoS | Budgets per group and IP for every route class, body limits, page limit 500, stream caps, import and receipt work budgets, bounded rate lookups (section 12) |
 | Open stream after a new link or PIN | Recheck on every notice and every `recheckSeconds`. Rotation and PIN changes notify. |
@@ -1213,49 +1210,58 @@ Two readers make the same draft, so the review and assign screens are the same. 
 
 ### 13.1 On-device reader (D33)
 
-The device reads the photo itself. No request carries the photo. English only. There are two readers behind one engine interface (`OcrEngine` in `features/scan/ocr/engine.ts`):
+The device reads the photo itself. No request carries the photo. English only. One reader ships: **PaddleOCR**, the PP-OCRv4 mobile text detector and English line recogniser. ONNX Runtime Web (WebAssembly) runs them in a module worker. The detector finds text boxes. The recogniser reads a strip cut from each box. The boxes of one printed row are joined into one line along the row's slope. There is no second reader (D35).
 
-- **PaddleOCR** is the default (`SCAN_DEFAULT_ENGINE` in `features/scan/constants.ts`). It is the PP-OCRv4 mobile text detector and English line recogniser. ONNX Runtime Web (WebAssembly) runs them in a module worker. The detector finds text boxes. The recogniser reads a strip cut from each box. The boxes of one printed row are joined into one line along the row's slope.
-- **Tesseract** compiled to WebAssembly is the fallback. It runs in its own worker.
+#### The reader interface
 
-Both give the same OCR page, so the parsers of core are the same. Coded receipts use `readReceiptLayout`, `mergeReceiptPages` and `layoutScanDraft`. The rest use `parseReceiptText` ([04 Algorithms](04-algorithms.md) section 3.10).
+A reader is one module behind two interfaces in `features/scan/ocr/engine.ts`:
+
+| Part | Detail |
+|---|---|
+| `OcrReader` | The module: `id`, `files(origin)` (its file set: cache name, and each file with its URL, size and SHA-256) and `createEngine(facts)`. `createEngine` gets the facts of the device (`DeviceFacts`: SIMD, cores, memory) and returns an engine, or null when the reader cannot run on this device. |
+| `OcrEngine` | A started reader: `id`, `reading` (the preparation of core it wants, `ReceiptReadingOptions`), `recognize(image, options)` that returns an `OcrPage`, `terminate()` and `alive`. It throws `OcrError` with a code: `load` and `memory` (cannot run here), `timeout`, `aborted`, `failed`. |
+| Registry | `OCR_READERS` in `features/scan/ocr/readers.ts`: each id maps to a lazy `import()` of its module, so a reader that is not used costs no bundle bytes. |
+| Choice | `SCAN_DEVICE_READER` in `features/scan/constants.ts` (`paddle`). `createDeviceReader` in `device.ts` is the one place that loads it. The screens and the scan runs use `deviceReader` from there, never a reader module. |
+
+Everything after recognition depends only on `OcrPage`, so the parsers of core are the same for any reader. PaddleOCR goes through exactly this path (`paddle-reader.ts`). Adding a reader: [Developer guide](developer-guide.md), "Adding a receipt reader".
+
+The OCR page goes to the parsers of core. Coded receipts use `readReceiptLayout`, `mergeReceiptPages` and `layoutScanDraft`. The rest use `parseReceiptText` ([04 Algorithms](04-algorithms.md) section 3.10).
 
 The pure parts of the PaddleOCR reader are in core, in `packages/core/src/receipt/ocr/`. They are the detector post-processing, the strip cut, the CTC decoding and the row join. Spaces are put back from the gaps between characters. `readOcrBoxes` runs the two models through a small runtime interface. The app's worker and the eval harness use the same code.
 
-#### Which reader, and the preparation
+#### The plan of a device, and the preparation
 
-`readerPlan` in `features/scan/readings.ts` picks the reader once per page. It is pure and tested.
+`paddleDetLimit` in `paddle-reader.ts` sets the plan once per page. It is pure and tested. The allowed settings and their measured numbers are in `paddle-constants.ts`.
 
-| Device | Reader |
+| Device | Plan |
 |---|---|
-| WebAssembly SIMD, more than 4 GB (or memory not given) | PaddleOCR, one reading per photo, detector input 1600 px |
-| WebAssembly SIMD, 3 or 4 GB | PaddleOCR, one reading, detector input 1280 px |
-| 2 GB or less (`SCAN_PADDLE_MIN_MEMORY_GB`), or no SIMD | Tesseract, with the readings of `readingCount` |
+| WebAssembly SIMD, more than 4 GB (or memory not given) | One reading per photo, detector input 1600 px (2 money fixes on the test receipt) |
+| WebAssembly SIMD, 4 GB or less (`PADDLE_LOW_MEMORY_GB`) | One reading, detector input 1280 px (3 money fixes) |
+| No WebAssembly SIMD | No reading on the device |
 
-A device with 4 cores or fewer still uses PaddleOCR. It runs one thread anyway (see Threads below). On the test receipt PaddleOCR left 2 money fixes, Tesseract 23.
+There is no smaller plan. At 960 px the test receipt needed 8 money fixes, and a poor reading is worse than none. A device with 4 cores or fewer still uses PaddleOCR. It runs one thread anyway (see Threads below).
 
-Both readers start from `prepareReceiptReadings` in core. It finds the paper, cuts it out, makes it straight and levels the rows. Tesseract then gets a light blur and a hard threshold. It reads up to three preparations that vote (`RECEIPT_READINGS`). PaddleOCR gets one grey picture with no threshold (`PADDLE_READING`). The threshold broke the print at the paper's left edge and on curled paper. This model was also trained on grey photos. A second PaddleOCR reading that votes made the result worse, so there is none.
+The reader starts from `prepareReceiptReadings` in core. It finds the paper, cuts it out, makes it straight and levels the rows. PaddleOCR gets one grey picture with no threshold (`PADDLE_READING`). A threshold broke the print at the paper's left edge and on curled paper. This model was also trained on grey photos. A second reading that votes made the result worse, so there is none.
 
-#### Fallback
+#### When the reader cannot run
 
-`device.ts` holds the reader of the page. It falls back to Tesseract for the rest of the page when PaddleOCR cannot start:
+There is no second reader. When the reader cannot run on the device, the scan says so and offers the other ways:
 
-- its files fail to download (network, status, or a wrong hash);
-- the device is offline, the PaddleOCR files were never downloaded, and the Tesseract files are on the device;
-- its worker or runtime does not load, or it runs out of memory. The same photo then goes to Tesseract at once.
+- no WebAssembly SIMD: `createEngine` gives null. The capture view says "The reader does not run on this device. You can enter the items by hand." Nothing is downloaded.
+- the worker or the runtime does not load, or it runs out of memory (`OcrError` `load` or `memory`). The scan ends with `reader_unavailable`.
 
-A timeout, a cancel or a photo with no text does not fall back. So a scan is never worse than with Tesseract alone. E2e spec 29 refuses every PaddleOCR file and checks that Tesseract reads the receipt.
+`reader_unavailable` shows "We could not read the receipt on this device" with "Enter the items by hand". It adds "Try the server instead" when the operator turned the server reader on. It has no "Try again": the same device would fail the same way. A failed download, a timeout, a cancel or a photo with no text keep their own messages. E2e spec 29 checks both cases.
 
 #### Files
 
-| Part | PaddleOCR | Tesseract |
-|---|---|---|
-| Folder | `/ocr/ppocrv4-en-1-ort1.31.1/` | `/ocr/7.0.0/` |
-| Files | `ort.wasm.bundle.min.mjs` (77 KB, ONNX Runtime with its loader inside), `ort-wasm-simd-threaded.wasm` (14.8 MB), `det.onnx` (2.4 MB), `rec-en.onnx` (3.9 MB) | `engine.js` (63 KB), `worker.min.js` (111 KB), a core `tesseract-core-simd-lstm.wasm.js` or `tesseract-core-lstm.wasm.js` (3.9 MB), `eng.traineddata.gz` (2.95 MB) |
-| First use | About 21 MB of files, about 10 MB on the wire: Caddy compresses the WebAssembly to about 3.8 MB with gzip. The model files go as they are; their weights barely pack. | About 7 MB |
-| From | `onnxruntime-web` 1.31.1 from npm. The models are in `apps/web/ocr-models/` (see below). | `tesseract.js`, `tesseract.js-core`, `@tesseract.js-data/eng` from npm |
-| Licence | ONNX Runtime: MIT. Models: Apache-2.0. See `apps/web/ocr-models/NOTICE.md`. | Apache-2.0 |
-| Cache | `balance-ocr-ppocrv4-en-1-ort1.31.1` | `balance-ocr-7.0.0` |
+| Part | Detail |
+|---|---|
+| Folder | `/ocr/ppocrv4-en-1-ort1.31.1/` |
+| Files | `ort.wasm.bundle.min.mjs` (77 KB, ONNX Runtime with its loader inside), `ort-wasm-simd-threaded.wasm` (14.8 MB), `det.onnx` (2.4 MB), `rec-en.onnx` (3.9 MB) |
+| First use | About 21 MB of files, about 10 MB on the wire: Caddy compresses the WebAssembly to about 3.8 MB with gzip. The model files go as they are; their weights barely pack. |
+| From | `onnxruntime-web` 1.31.1 from npm. The models are in `apps/web/ocr-models/` (see below). |
+| Licence | ONNX Runtime: MIT. Models: Apache-2.0. See `apps/web/ocr-models/NOTICE.md`. |
+| Cache | `balance-ocr-ppocrv4-en-1-ort1.31.1`. A download removes the caches of other reader versions (`pruneReaderCaches`). |
 
 The dictionary of the English recogniser is not a file. It is `EN_CHARSET` in core: 94 printable ASCII characters and two space classes.
 
@@ -1264,20 +1270,20 @@ The models come from the npm package `paddle-ocr-onnx-models` 0.2.0 (`ch_PP-OCRv
 | Part | Detail |
 |---|---|
 | Origin | All from the app origin. No CDN. The worker reads the WebAssembly bytes itself and hands them to ONNX Runtime (`env.wasm.wasmBinary`), so the runtime makes no fetch. Its WebAssembly path is set to the app origin too. ONNX Runtime 1.31.1 has no CDN default; the built output scan in `tools/ci` names its one link text (a console warning) by file. |
-| Build | `apps/web/ocr-assets.ts` copies the files into the build and serves them in `vite dev`. The build stops if a package version is not the pinned one (`OCR_VERSION`, `PADDLE_RUNTIME_VERSION`) or a file misses its pinned SHA-256 (`OCR_FILES`, `PADDLE_FILES`). |
+| Build | `apps/web/ocr-assets.ts` copies the files of each reader in `READER_SOURCES` into the build and serves them in `vite dev`. The build stops if a package version is not the pinned one (`PADDLE_RUNTIME_VERSION`) or a file misses its pinned SHA-256 (`PADDLE_FILES`). |
 | Load | Lazy. Not in the main bundle or the precache (`globIgnores: ['ocr/**']`). The first scan downloads the files of the reader in use into its Cache Storage with progress, and the capture screen says "Getting the reader ready, about N MB, once" with the real size of those files. |
 | Integrity | `downloadFileSet` hashes each file and throws `integrity` before `cache.put`. The PaddleOCR worker checks each file's hash again before it uses the bytes. |
 | Offline | A `CacheFirst` route for each version folder. Later scans work offline. |
-| Worker | PaddleOCR: a module worker of the app origin (`paddle.worker.ts`, 10 KB). One runtime and one pair of model sessions are made at the first photo and kept for the next ones. Each photo's pixels and tensors are released when its reading ends. Tesseract: `createWorker` with app-origin paths, `workerBlobURL: false`, `cacheMethod: 'none'`. Both end after 30 s idle, on cancel, on a 2 minute timeout per photo, and when the screen closes. |
-| CSP | Nothing new. `'wasm-unsafe-eval'` lets both compile WebAssembly; `worker-src 'self'` covers both workers. |
+| Worker | A module worker of the app origin (`paddle.worker.ts`, 10 KB). One runtime and one pair of model sessions are made at the first photo and kept for the next ones. Each photo's pixels and tensors are released when its reading ends. It ends after 30 s idle, on cancel, on a 2 minute timeout per photo, and when the screen closes. |
+| CSP | Nothing new. `'wasm-unsafe-eval'` lets it compile WebAssembly; `worker-src 'self'` covers the worker. |
 | Threads | One thread. WebAssembly threads need cross-origin isolation (`Cross-Origin-Embedder-Policy` next to the existing `Cross-Origin-Opener-Policy`). It is not turned on (see the note below). With isolation the worker would use up to 4 threads (`paddleThreads`). |
-| Code | `features/scan/ocr/`: `constants.ts`, `paddle-constants.ts`, `assets.ts`, `device.ts` (plan and fallback), `engine.ts` (Tesseract), `paddle-engine.ts`, `paddle-worker-core.ts`, `paddle.worker.ts`, `prepare.ts`, `run.ts`. |
+| Code | `features/scan/ocr/`: `engine.ts` (the interfaces), `readers.ts` (the registry), `device.ts` (the reader of the page), `assets.ts` (download and cache), `constants.ts`, `run.ts`, and the PaddleOCR module: `paddle-reader.ts`, `paddle-constants.ts`, `paddle-engine.ts`, `paddle-protocol.ts`, `paddle-worker-core.ts`, `paddle.worker.ts`. |
 
 #### Limits
 
-- Speed. A 4 core cloud machine ran single thread WebAssembly. PaddleOCR took about 10 to 13 s per photo of a long receipt, Tesseract about 2 s. A phone core is often 1.5 to 3 times slower. So a phone may take 15 to 40 s per photo. No phone was measured.
+- Speed. A 4 core cloud machine ran single thread WebAssembly. PaddleOCR took about 10 to 13 s per photo of a long receipt. A phone core is often 1.5 to 3 times slower. So a phone may take 15 to 40 s per photo. No phone was measured.
 - Memory. One reading peaks at a few hundred MB in the worker. Not measured on a phone.
-- Accuracy was measured on one receipt from one shop (`tests/eval/results/ocr-bakeoff.md`). Both readers still miss the last two lines of that receipt, on curled paper.
+- Accuracy was measured on one receipt from one shop (`tests/eval/results/ocr-bakeoff.md`). The reader still misses a line at the end of that receipt, on curled paper.
 - A long, slanted, or pen-marked receipt still needs a check line by line. The review marks what the checks doubt. It cannot see an error that every reading shares.
 
 #### The prepared picture
@@ -1291,37 +1297,37 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 | Part | Detail |
 |---|---|
 | Entry | One photo from the camera or the gallery runs the single photo path as before. Several photos from the gallery, or "Add another photo" in the review, run the stitch. The guided camera of 13.3 hands its photos to the same entry. The cap is `SCAN_MAX_PHOTOS` (12) in `features/scan/constants.ts`. |
-| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` (one grey picture for PaddleOCR; one picture for each reading for Tesseract), the reader and `readReceiptLayout` for each picture, then `fuseReadings`. Progress still reads "Reading photo 3 of 7". If the first reading fails, the photo fails. A later reading that fails is left out. The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
-| Keep | Each photo keeps only the text lines of its first reading and its fused layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
-| Bad photo | A photo that fails (no text, memory, timeout) is reported with its number and skipped. A reader that cannot be had ends the run. |
+| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` with the `reading` of the engine (one picture), the reader, then `readReceiptLayout`. Progress still reads "Reading photo 3 of 7". The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
+| Keep | Each photo keeps only its text lines and its layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
+| Bad photo | A photo that fails (no text, timeout) is reported with its number and skipped. A reader that cannot run on the device, or cannot be had, ends the run (`reader_unavailable`, `reader_offline`). |
 | Join | With 3 or more coded rows in all photos (`SCAN_STITCH_MIN_CODED_ROWS`): `mergeReceiptPages`, then `layoutScanDraft`, then `reviewFromScan`. Otherwise the lines of the photos are joined in list order and read by `parseReceiptText`, with a note that a line may show twice. |
 | Review | `ReviewState.merge` holds the photo count, the unreadable photos, and the merge messages as text. The review shows "7 photos, 45 items" and each message at the top. The draft store keeps this text. It never keeps a photo. |
+| Duplicates | The review marks a run of two or more lines that reads the same as an earlier run, line for line ([04 Algorithms](04-algorithms.md) section 3.14). It says which lines, and shows the printed total and item count now and without the copy. "Remove the duplicates" removes the copy in one tap. Nothing is removed without the tap. One line bought twice is not marked. It works the same for gallery photos and the server reading: it looks only at the lines. Code: `features/scan/duplicates.ts`, `screens/scan/DuplicateRuns.tsx`. |
 | Change | Add, retake, and remove run the join again and replace the lines. When the member edited the lines, the screen asks first. The description, date, category, and payer stay. Cancel or a failure goes back to the review as it was. |
-| Server | The server reader takes up to `max_photos` of `/scan/status` in one job and returns one draft. That is 1 for the local runtime by default and up to 12 for the hosted provider. The capture view says how many. The photos are not merged on the device first. |
+| Server | The server reader takes up to `max_photos` of `/scan/status` in one job and returns one draft. That is up to 12 for the Claude API provider; another provider may take fewer. The capture view says how many. The photos are not merged on the device first. |
 | Code | `features/scan/stitch/`: `photos.ts` (the list), `read-page.ts` (one photo), `run.ts` (the run and `assembleStitch`). `screens/scan/`: `PhotosPanel.tsx`, `MergeSummary.tsx`, `usePhotoThumbs.ts`. |
 
 ### 13.2 Server scan (D20, optional)
 
-Off by default. There are two providers, and the operator picks one:
+Off by default. `SCAN_PROVIDER` turns it on and picks the provider. One provider ships:
 
 | Provider | On when | Where the photo goes | Photos in one job |
 |---|---|---|---|
-| Local (`ollama`) | `SCAN_RUNTIME_URL` is set in `config/scan.env`, with no `SCAN_PROVIDER` or `SCAN_PROVIDER=ollama` | The runtime on the operator GPU, on the `scan` network. It does not leave the server. | 1, or up to 12 when the operator sets `SCAN_LOCAL_MAX_PHOTOS` |
-| Hosted (`anthropic`) | `SCAN_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `config/api.env` | The Claude API of Anthropic at `api.anthropic.com`, over HTTPS. **It leaves the server.** | Up to 12 (`scan.maxPhotos`) |
+| Claude API (`anthropic`) | `SCAN_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `config/api.env` | The Claude API of Anthropic at `api.anthropic.com`, over HTTPS. **It leaves the server.** | Up to 12 (`scan.maxPhotos`) |
 
-Keys of the other provider stop the start, so one provider is clear. A member starts each server scan with "Read on the server". The on-device reader stays the default. The scan is a job: the client polls, and the API holds no request open during inference.
+A scan key with no `SCAN_PROVIDER` stops the start. So does a key of a provider that was not chosen. A setting is never ignored in silence. A member starts each server scan with "Read on the server". The on-device reader stays the default. The scan is a job: the client polls, and the API holds no request open during inference.
 
 ```mermaid
 flowchart TB
   post["POST /groups/id/scan<br/>raw image or photo parts"] --> auth["groupAuth, IP budget<br/>scan IP key"]
-  auth --> early["admission:<br/>active jobs, GPU seconds<br/>or photo budget, queue, group quota"]
+  auth --> early["admission:<br/>active jobs, photo budget,<br/>queue, group quota"]
   early -->|"refused"| r429["429 or 503<br/>no body read"]
   early --> slot["body slot, capped read,<br/>deadline"]
   slot --> img["magic bytes, no metadata,<br/>side and pixel limits"]
   img --> sub["submit: take quota,<br/>queue job, answer 202"]
   sub --> fq["fair queue<br/>one list per IP key"]
-  fq --> run["runtime adapter<br/>rules in system message, images only"]
-  run --> out["drop image, parse, build draft,<br/>check ScanJobResponse"]
+  fq --> run["provider: ScanReader.read<br/>rules in system message, images only"]
+  run --> out["drop image, check draft<br/>with ScanJobResponse"]
   out --> job[("job table<br/>memory")]
   get["GET /groups/id/scan/jobId<br/>polled every 2 s"] --> job
   job -->|"first read of a finished job"| gone["job dropped"]
@@ -1333,17 +1339,15 @@ flowchart TB
 | Job routes | `routes/scan.ts` | Not mounted when the scan is off, so they answer 404 |
 | Upload checks | `scan/image.ts`, `http/capped-body.ts` | JPEG, PNG, or WebP by magic bytes. No metadata. Size counted while streaming. Body slots and a deadline. |
 | Several photos | `routes/scan.ts` | `multipart/form-data`, parts named `photo` in order, top of the receipt first. Each part has its own type, checked against its magic bytes, and passes the checks of one photo. Bytes of all photos at most `maxTotalImageBytes`. Any other field, a text field, or no photo: 422 `scan_image_invalid`. More than `max_photos`: 422 `scan_too_many_photos`. A raw body is still one photo. |
-| Admission | `scan/service.ts` | Active jobs, GPU seconds (local) or one photo token (hosted), queue, and group quota are checked before the body is read. The photo budgets are charged in full, one token a photo, when the job is queued. |
+| Admission | `scan/service.ts` | Active jobs, one photo token for each photo, queue, and group quota are checked before the body is read. The photo budgets are charged in full, one token a photo, when the job is queued. |
 | Fair queue | `scan/service.ts` | One list per IP key. `pump` takes the first job of the first key, then moves that key to the back. |
-| Runtime adapter | `scan/runtime.ts` | OpenAI-compatible `POST {url}/chat/completions` with one image. No redirect. Answer read up to 256 KiB. |
+| Provider | `scan/provider.ts`, `scan/providers.ts` | The service uses only `ScanReader.read(images, options, signal)` of the chosen provider (see below). |
 | Hosted adapter | `scan/anthropic.ts` | `POST https://api.anthropic.com/v1/messages` with `fetch`, no SDK. Key in `x-api-key`. Photos as base64 image blocks, in order, and nothing else in the user message. Structured output with the schema of the model output, less the keywords the API does not take. Only text blocks are read. One retry on 429, 5xx, 529. A time limit for each try. No redirect. Answer read up to 256 KiB. |
 | Hosted failures | `scan/anthropic.ts` | 401, 403, other 4xx: `runtime_error`. 429, 5xx, 529 after the retry, or a network error: `runtime_unavailable`. A try past its limit: `timeout`. `refusal`, an empty answer, or another stop reason: `bad_output`. `max_tokens`: `response_too_large`. The log adds a fixed detail word. No provider text is read or kept. |
-| Format fallback | `scan/runtime.ts` | A 400, 415, or 422 gets one retry without `response_format`. The switch is kept only if the first 4 KiB of the error name `response_format` or `json_schema`. |
 | Prompt and schema | `scan/prompt.ts`, `packages/schema/src/scan.ts` | Rules in the system message. The user message holds only the image. Strict Zod check of the output. |
 | Draft | `scan/output.ts` | Integer minor units via `parseDecimalMinor`. Cleaned text. Sum check gives warnings, never a failure. |
 | Outliers | `scan/output.ts` | A line at least `SCAN_OUTLIER_FACTOR` (100) times the median of the others gets `item_amount_outlier`. The on-device reader does the same. |
 | Answer check | `scan/service.ts` | The whole job answer is parsed with `ScanJobResponse` before it is stored. A failure is `bad_output`. |
-| GPU seconds | `scan/gpu-budget.ts` | A job charges the seconds it ran when it ends. A key may start while its bucket is above zero. Debt is capped at one window. |
 | IP key | `scan/ip-key.ts` | IPv4 as is. IPv6 by its `/56`. |
 | `dropGroup` | `scan/service.ts` | Group delete and link rotation drop every job of the group. A short marker refuses an upload still streaming, with the uniform 401. |
 
@@ -1351,27 +1355,26 @@ flowchart TB
 |---|---|---|
 | Per group per day | `scan.perGroupPerDay` (20). A `runtime_unavailable` failure gives it back. | 429 `scan_quota_exceeded` with `Retry-After` |
 | Per IP | `scan.perIp` (20 an hour) | 429 `rate_limited` |
-| Hosted photos per IP key and per group | `apiImagesPerIp` (60 an hour), `apiImagesPerGroup` (120 an hour). One token a photo. Each at least `maxPhotos`, checked at start. | 429 `rate_limited`, before the body |
+| Photos per IP key and per group | `apiImagesPerIp` (60 an hour), `apiImagesPerGroup` (120 an hour). One token a photo. Each at least `maxPhotos`, checked at start. | 429 `rate_limited`, before the body |
 | Active jobs | `maxActiveJobsPerIp` (1), `maxActiveJobsPerGroup` (2) | 429 `rate_limited`, before the body |
-| GPU seconds per IP key | `gpuSecondsPerIp` (600 an hour). Local runtime only. | 429 `rate_limited`, before the body |
 | Bodies at once | `maxInFlight` (4), `maxInFlightPerIp` (1). Retry after `busyRetrySeconds` (5). | 429 `rate_limited`, before the body |
 | Body deadline | `bodyDeadlineSeconds` (20) | 408 `scan_image_timeout` |
 | Queue | `SCAN_QUEUE_LENGTH` (8), `maxRetainedJobs` (200). Retry after `queueRetrySeconds` (15). | 503 `scan_busy` |
 | Inferences at once | `SCAN_CONCURRENCY` (1) | Jobs wait |
 | One scan | `SCAN_TIMEOUT_SECONDS` (90) | Job `failed`, reason `timeout` |
-| Image | `maxImageBytes` 2 MiB a photo (most 3 MB), `maxImageSide` 4096 (most 8000 for the hosted provider), `maxImagePixels` 8,000,000 | 413 `scan_image_too_large`, 422 `scan_image_dimensions` |
+| Image | `maxImageBytes` 2 MiB a photo (most 3 MB), `maxImageSide` 4096 (most 8000 for the Claude API), `maxImagePixels` 8,000,000 | 413 `scan_image_too_large`, 422 `scan_image_dimensions` |
 | Photos | `maxPhotos` 12, `maxTotalImageBytes` 12,000,000 (most 20,000,000). Caddy lets only the scan route take 21 MB. | 422 `scan_too_many_photos`, 413 `scan_image_too_large` |
 
 | Memory rule | Detail |
 |---|---|
-| Image | Held while queued or running. Dropped when inference ends, whatever the result. With the hosted provider a copy is sent to Anthropic. What Anthropic keeps is set by its terms, not by this app ([06 Privacy](06-privacy.md)). |
+| Image | Held while queued or running. Dropped when inference ends, whatever the result. With the Claude API provider a copy is sent to Anthropic. What Anthropic keeps is set by its terms, not by this app ([06 Privacy](06-privacy.md)). |
 | Draft | Held until the first read of a finished job, or `jobTtlSeconds` (600) after creation |
 | Not stored | No database row, object, or log line holds an image, draft, or model answer. Logs hold the reason code only. |
 | Restart | Loses all jobs. The app shows a failed scan. |
 | Several API processes | A job lives only in the process that took it. Run one API process, or route a client to one process. |
 
 A receipt may carry text that tries to steer the model. The controls sit outside the model.
-The user message holds only the images. The answer of either provider is untrusted and gets the same checks. Only the first JSON object of an answer is read.
+The user message holds only the images. The answer of any provider is untrusted. The service checks the draft with `ScanJobResponse`. The Claude API provider first parses the model text with the strict schema. Only the first JSON object of an answer is read.
 Amounts are decimal text read digit by digit. Text loses control, bidi, and zero width characters, and is cut at 200 characters.
 The answer is never run, fetched, or sent on. The member reviews the draft, and only the saved expense becomes an event.
 
@@ -1393,73 +1396,93 @@ Tax data (prompt version 3, [04 Algorithms](04-algorithms.md) section 3.11):
 | Checks | `scanTaxWarnings`: `tax_code_unknown`, `tax_groups_mismatch`, `tax_rate_mismatch`, `tax_group_net_mismatch`, `tax_group_empty`, `item_count_mismatch`, `savings_mismatch` |
 | Draft to expense | `receiptDraftFromScan` turns the groups into `tax_groups` of the item split, with the printed tax of each code, or rate times its lines |
 
-| `scan.env` setting | Default | Meaning |
+| `api.env` setting of every provider | Default | Meaning |
 |---|---|---|
-| `SCAN_RUNTIME_URL` | none (off) | Runtime base URL, set by the operator only |
-| `SCAN_MODEL` | example `qwen2.5vl:7b` | Model name |
-| `SCAN_API_KEY` | none | Optional key for the runtime |
+| `SCAN_PROVIDER` | none (off) | The provider, from the registry: `anthropic`. Any other value stops the start with the list. |
 | `SCAN_TIMEOUT_SECONDS` | 90 (most 600) | Time for one scan |
 | `SCAN_CONCURRENCY` | 1 (most 8) | Inferences at once |
 | `SCAN_QUEUE_LENGTH` | 8 (most 100) | Jobs that wait |
 | `SCAN_RESPONSE_FORMAT` | `json_schema` | Or `none` |
-| `SCAN_LOCAL_MAX_PHOTOS` | 1 (most 12) | Local provider only. Photos in one chat request. Untested on a real GPU. Raise it after your own evaluation. `scan.maxPhotos` still caps it. |
 
-| `api.env` setting of the hosted provider | Default | Meaning |
+| `api.env` setting of the Claude API provider | Default | Meaning |
 |---|---|---|
-| `SCAN_PROVIDER` | none | `anthropic` or `ollama`. Unset: local when `SCAN_RUNTIME_URL` is set, else off. |
 | `ANTHROPIC_API_KEY` | none | Required for `anthropic`. Server only. |
 | `SCAN_ANTHROPIC_MODEL` | `claude-haiku-5-5` | Model name |
 | `SCAN_ANTHROPIC_MAX_TOKENS` | 16000 (1024 to 32000) | Output token cap |
 | `SCAN_ANTHROPIC_TIMEOUT_SECONDS` | 60, at most `SCAN_TIMEOUT_SECONDS` | Time for each try |
 | `SCAN_ANTHROPIC_BASE_URL` | none | Tests only, with `API_ENV=development` |
 
-The shared keys `SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`, and `SCAN_RESPONSE_FORMAT` apply to both providers.
+#### The provider interface
+
+A server provider is one module that exports a `ScanProvider` (`apps/api/src/scan/provider.ts`), listed once in `PROVIDERS` of `scan/providers.ts`:
+
+| Part | Detail |
+|---|---|
+| `id` | The value of `SCAN_PROVIDER`, lower case |
+| `envKeys` | Its own keys. A key of a provider that was not chosen stops the start. |
+| `configure(get, shared, issues)` | Reads and checks its keys on top of the shared settings. Returns a `ScanConfig` (its own fields added, such as a key) or null with the problems. No problem text holds a secret. |
+| `limitIssues(limits)` | Its own checks of the `scan` limits, after the shared one (each photo budget at least `maxPhotos`) |
+| `open(config)` | Returns a `ScanReader`: `maxPhotos` and `read(images, options, signal)`, which returns the draft and its warnings, or throws `ScanRuntimeError` with a reason code |
+
+These come from the registry: `SCAN_PROVIDERS`, the error text of `SCAN_PROVIDER`, and the keys checked with the scan off. A provider whose model writes the JSON of the scan schema wraps its call in `readerFromAnswers`. It parses and builds the draft as the Claude API provider does. Adding a provider: [Developer guide](developer-guide.md), "Adding a receipt reader".
 
 Item assignment after the scan uses `expense.items_assigned` ([03 Data model](03-data-model.md) section 4b).
 
 ### 13.3 Guided camera
 
-"Scan with camera" on the capture view opens a guided scanner inside the app. It helps the member take sharp, flat, overlapping photos of a long receipt. It then hands them to the reader of 13.1 as ordinary photos. Device path only.
+"Scan with camera" on the capture view opens a guided scanner inside the app. It helps the member capture a long receipt in sharp, overlapping pieces. It then hands them to the reader of 13.1 as ordinary photos. Device path only.
+
+There are two ways to capture. A sweep is the main one, for a long receipt. Photos, one at a time, are the other, for a short receipt or a slow phone.
 
 ```mermaid
 flowchart TD
   A["Scan with camera"] --> B{"Camera opens?"}
   B -->|"No: missing, refused, or failed"| F["Message, and the photo inputs as before"]
   B -->|"Yes"| L["Live view, paper outline, guidance"]
-  L -->|"Good for a moment"| P1["Photo 1"]
+  L -->|"Sweep: Start"| W["Move down without stopping. The sharpest frame of each stretch is kept"]
+  W -->|"Done, paper gone, or still at the end"| C["Core chooses the fewest frames that cover the receipt"]
+  W -->|"Too few looks a second"| L2["Photos, with a note why"]
+  L -->|"Photos"| P1["Photo 1: good enough for a moment, or the sharpest after a short wait"]
   P1 --> M["Member moves down the receipt"]
-  M -->|"About a third still in view"| PN["Next photo"]
-  M -->|"Too far"| U["Go back up a little"]
+  M -->|"About a third still in view"| PN["Next photo, no wait for stillness"]
+  M -->|"Place lost"| U["Go back to the last line in the strip"]
   U --> M
-  PN --> M
   PN -->|"Done"| R["Check: joined preview, retake, remove"]
+  C --> R
   R -->|"Read the receipt"| S["Stitch of 13.1, one photo at a time"]
 ```
 
 | Part | Detail |
 |---|---|
-| Camera | `getUserMedia` with the back camera (`facingMode: environment`), asking for 3840 by 2160. A browser gives the nearest size it can. Then a plainer request, then any camera. |
-| Stills | `ImageCapture.takePhoto` where the browser has it. Else `ImageCapture.grabFrame`. Else the video drawn on a canvas, as on iOS Safari. |
-| Looks | About 8 times a second the app draws the video 320 pixels wide and reads the pixels. Core says what it sees. Sharpness uses a full size square from the middle. |
+| Camera | `getUserMedia` with the back camera (`facingMode: environment`), asking for 3840 by 2160. A browser gives the nearest size it can. Then a plainer request, then any camera. Continuous focus where the camera offers it. The size the camera really gives is read from the video and the track settings. |
+| Resolution | The reader makes the paper 900 pixels wide (`STRAIGHT_PAPER_WIDTH`). The paper fills about seven tenths of the picture width. A portrait 1080 pixel stream gives about 750 pixels across the paper, so the reader enlarges it a little. A 2160 pixel stream gives about 1500, which is plenty. Below 960 pixels across (`MIN_STREAM_WIDTH`) the screen asks the member to hold the phone closer. |
+| Stills | Photos: `ImageCapture.takePhoto` where the browser has it. Else `ImageCapture.grabFrame`. Else the video drawn on a canvas, as on iOS Safari. Sweep frames and the sharpest recent look are copied from the video at full size (`createImageBitmap`), then made JPEG files. |
+| Looks | The app reads the video 320 pixels wide on each new video frame (`requestVideoFrameCallback`), at most about 20 a second in a sweep and 8 in photos. Where the browser has no frame callback, a timer does it. Core says what it sees. Sharpness uses a full size square from the middle, where the print is. |
 | Paper | `findPaperEdges` of the reader finds the two edges. The outline is drawn as SVG over the video. Fill, tilt, and turn come from the edges. |
 | Guidance | In order: too dark, no paper, something covers it, glare, move closer, move back, turn the phone, hold it flat, hold still, not sharp. The text is in a live region. |
-| First photo | Taken by itself when the picture is good for half a second. |
-| Next photos | A row profile of the paper is kept for each photo. Its best match with the live view gives the travel down the receipt. A photo is taken near 30 percent overlap. Under 15 percent the guidance says "You moved too far. Go back up a little". |
-| Control | The shutter button always works. Auto capture can be turned off. A light button shows when the camera has a torch. Done ends the capture. The end of a receipt is not detected. |
-| Check | The small pictures sit one under another by the measured travel, with no blending. Each photo can be retaken or removed. The reader reads the separate photos, never the joined picture. |
+| Sweep | After Start, every look is scored: sharpness, framing, and the travel from the look before. The sharpest frame of each fifth of a picture height of travel is kept as a JPEG. The others are let go at once. At most 30 frames are kept: past that, the frame whose loss leaves the smallest gap goes. When a look cannot be matched to the one before, the sweep says "Keep going" and keeps one frame every 0.6 seconds instead. The sweep ends on Done, a second with no paper, or 3 seconds still after a picture height of travel. Core then chooses the fewest kept frames that cover the travel with about 35 percent overlap, sharp ones first. Frames of unsure travel are all kept. The chosen frames go on like photos. |
+| Pace | Over the last second: faster than 0.45 picture heights a second, or most looks blurred against the sweep's own sharp ones, says "A little slower". |
+| Slow phone | Under 4 looks a second (`SWEEP_MIN_FPS`) after 1.5 seconds, the sweep cannot follow the travel. The camera goes to photos and says why. |
+| First photo | The tolerant trigger (below) takes it. A ring fills on the way to it. |
+| Trigger | Sharpness and steadiness are judged against the session's own recent looks, not fixed numbers. A photo comes when most looks of the last half second are good. After 1.5 seconds on paper the bar comes down step by step. At 3 seconds the sharpest look of the last 1.5 seconds is taken whatever it is. So a photo always comes while paper is in view. |
+| Next photos | A row profile of the paper is kept for each photo. Its best match with the live view gives the travel down the receipt. A photo is taken near 30 percent overlap as soon as a look is good enough, with no wait for stillness. Under 15 percent the guidance says "Lost my place. Go back to the last line you see in the strip" and shows the last photo. No photo is taken blindly. After 2.5 seconds lost on paper, one photo is taken and marked "placed by reading": the merge places it by its lines. |
+| Control | The shutter button always shows in photos and always works. Auto capture can be turned off. A light button shows when the camera has a torch. Done ends the capture. A vibration and a short white flash mark each photo. With reduced motion the flash does not show. |
+| Details | A "Details" button, off by default, shows the live numbers: looks a second, stream and analysis size, focus, sharpness, its baseline and the bar, motion and its bar, the relaxation step, what held the last look back, and the sweep's kept and dropped frames, travel, speed, and sharpness range. "Copy numbers" copies a short text of the ranges of these numbers over the session to the clipboard. It holds no picture and no text from the receipt. Nothing is sent anywhere. |
+| Check | The small pictures sit one under another by the measured travel, with no blending. Each photo can be retaken or removed. A retake always uses a photo. The reader reads the separate photos, never the joined picture. |
 | Hand over | "Read the receipt" turns the stills into files. They go to the same entry as photos from the gallery. One photo reads the single photo way. Up to `SCAN_MAX_PHOTOS`. |
-| Off | The tracks stop on Done, cancel, leaving the route, a hidden tab, and unmount. No look runs while the tab is hidden. |
+| Off | The tracks stop on Done, cancel, leaving the route, a hidden tab, and unmount. No look runs while the tab is hidden. Every kept frame is let go when the sweep ends or stops. |
 | Privacy | The pictures stay in memory on the device. Nothing is sent or stored. The stills go with the photo list when the screen closes. |
-| Headers | `Permissions-Policy` allows `camera=(self)` in `config/security-headers.caddy`. Microphone and the other features stay off. The video needs no CSP change: a stream is not a fetch. |
-| Code | Core `receipt/capture/`: `frame.ts`, `travel.ts`, `analyze.ts`, `guide.ts`, `layout.ts`, and `config.ts` with every threshold. App `features/scan/camera/` and `screens/scan/CameraView.tsx`, `CameraReview.tsx`. |
+| Headers | `Permissions-Policy` allows `camera=(self)` in `config/security-headers.caddy`. Microphone and the other features stay off. The video needs no CSP change: a stream is not a fetch. The ring and outline use SVG attributes, not inline styles. |
+| Code | Core `receipt/capture/`: `frame.ts`, `travel.ts`, `analyze.ts`, `guide.ts`, `trigger.ts`, `sweep.ts`, `diagnostics.ts`, `layout.ts`, and `config.ts` with every threshold and why. App `features/scan/camera/` and `screens/scan/CameraView.tsx`, `CameraReview.tsx`. |
 
 Browser support and limits:
 
 - Chrome on Android has `ImageCapture` and often a torch. Stills there are full camera photos.
 - iOS Safari has no `ImageCapture` and no torch control. Stills are video frames, often 1920 by 1080 or less.
 - A browser with no `getUserMedia`, or a page that is not secure, shows a message and the photo inputs.
-- The thresholds are guesses. They were set on drawn pictures and a fake camera, not on phones. They are named constants in one file, ready to tune.
-- Moving closer or further between photos changes the scale, which the travel match does not model.
+- The thresholds were set on drawn pictures, made up numbers, and a fake camera, not on phones. They are named constants in one file, each with a note on how it was chosen. "Copy numbers" from a phone is the way to tune them.
+- Moving closer or further during a capture changes the scale, which the travel match does not model.
+- A video file from the gallery is not read. Reading one would need the video seeked frame by frame, or WebCodecs where the browser has it. A minute of 4K video is a few hundred megabytes to decode. The sweep gives the same frames live with less memory.
 
 ### 13.4 Compare of the two readings
 
@@ -1521,6 +1544,43 @@ flowchart LR
 | After save | The peek and the joined viewer read the stored strips: from the device file store, or fetched once from the server. They work after sync and offline once fetched. Editing the expense keeps the positions of the lines that stay. A removed or missing strip shows no peek; the positions stay in the event. |
 | Code | `features/scan/places.ts`, `features/scan/keep-pictures.ts`, `features/scan/keep-pictures-canvas.ts`, `features/scan/save.ts`, `features/receipt-pictures/`, `screens/receipt-pictures/`. |
 
+### 13.6 PDF receipts and screenshots
+
+Some shops send the receipt as a PDF in their app or by email. Others show it on a screen of their app. The scan reads both on the device. The rules are in [04 Algorithms](04-algorithms.md) section 3.13.
+
+```mermaid
+flowchart LR
+  F["Picked file"] --> K{"Kind"}
+  K -->|"PDF"| P["pdf.js in a worker:<br/>text layer, pictures"]
+  K -->|"tall PNG screenshot"| S["Strips cut at blank rows"]
+  K -->|"photos"| O["Photo path (13.1)"]
+  P -->|"text page"| T["Lines from the text,<br/>page rendered for the viewer"]
+  P -->|"scanned page"| R["Rendered, read like a photo"]
+  P -->|"one slid picture"| S
+  S --> R
+  T --> J["One joined page, read once"]
+  R --> J
+  J --> V["Review (13.5)"]
+```
+
+| Part | Detail |
+|---|---|
+| Input | The file picker takes `image/*,application/pdf`. Its label is "Photo or PDF". One PDF per scan. A PDF picked with photos, or two PDFs, shows "Pick a PDF or photos". A file with no type and a name ending in `.pdf` is a PDF. The screen has no drop area, so there is no drag and drop. |
+| Limits | `features/scan/pdf/constants.ts`: at most 10 MB (`PDF_MAX_BYTES`) and 12 pages (`PDF_MAX_PAGES`), at most 24 rendered strips. Each has its own message: too big, too many pages, locked (a password or encryption), damaged, nothing to read. |
+| Library | `pdfjs-dist` 6.5.438 (Apache-2.0), pinned. `pdf/lib.ts` loads it with a dynamic import at the first PDF, so the entry chunk does not grow. Its worker is a module worker bundled by Vite (`pdf/pdf.worker.ts`), on the app's own origin. |
+| Data files | Standard fonts, character maps, image decoders (WebAssembly) and colour profiles are copied at build time to `/pdfjs/6.5.438/` by `apps/web/pdf-assets.ts`, with their licences. The build stops when the package is another version. The scripting engine and the decoders for browsers without WebAssembly are left out. |
+| CSP | Fonts are drawn as paths (`disableFontFace`), no system fonts, no XFA, no scripts in the PDF. A page is only ever drawn to a canvas. There is no viewer, no text layer DOM and no annotation layer. WebAssembly runs under `'wasm-unsafe-eval'` as for the device reader. |
+| Cache | The pdf.js code chunk, its worker and the data files are not in the service worker precache. A cache-first runtime route keeps each one after its first use (`balance-pdfjs-6.5.438`). |
+| Text pages | `ocrPageFromTextItems` makes an OCR page with confidence 100 and engine `pdf-text`. The page is rendered about 1400 pixels wide (scale 1 to 4) with the same view matrix, so each line's box is on the rendering. A tall page is rendered in strips cut between lines, each at most 4.2 million pixels. Each canvas is let go once its PNG is made. |
+| Scanned pages | A page with little text and a large picture is rendered and read by the device reader (13.1), with no search for paper edges: a scan is flat. The review says "This page was a picture, so it was read like a photo". |
+| Slid picture | Some apps slide one tall receipt picture across the pages. The app takes that picture once from the PDF library and reads it as a long screenshot. |
+| Screenshots | One picked PNG that looks digital and is more than 2.2 widths tall is cut into strips at blank rows. Each strip is read without the paper preparation, made 1480 pixels wide. A photo, a JPEG, or a dark screen keeps the photo path. |
+| Join | The parts follow one another, so there is no overlap search. Their lines are joined into one page and read once (`stitch/pieces.ts`). Two equal lines stay two lines. The places are given back to the parts for the viewer and the peek. |
+| Review | The summary reads "PDF, 2 pages, 14 items" and "Read from the PDF's own text". No second reading is offered. The totals check and all edits stay. The photos panel is hidden: the parts of one file are not edited one by one. |
+| Pictures | The rendered pages are the processed pictures: the viewer, the peek, the compare view and the kept pictures use them, with the default crop of 13.5. |
+| Privacy | The PDF never leaves the device. Only when the member compares with the server reader (13.4) are the rendered page pictures sent, through the image path of 13.2 that strips all metadata. The PDF file and its metadata are never sent. |
+| Code | `features/scan/pdf/` (`run.ts`, `read.ts`, `adapter.ts`, `lib.ts`, `tall.ts`, `constants.ts`), `features/scan/stitch/pieces.ts`, `screens/scan/MergeSummary.tsx`. Eval: `pnpm --filter @balance/eval pdf-receipt <file>`. |
+
 ## 14. Tests
 
 | Layer | Where | Tool | Notes |
@@ -1581,20 +1641,18 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 | `api` | `api` | HTTP API. No published port. |
 | `worker` | `worker` | Jobs of section 6. No port. |
 | `web` | `web` (Caddy by digest) | The only published ports: host 80, 443, 443/udp to Caddy 8080 and 8443. Volumes `caddydata`, `caddyconfig`. |
-| `scan-runtime` | `ollama/ollama:0.40.19` (`SCAN_RUNTIME_IMAGE`), digest set by the operator | Overlay `deploy/compose.scan.yaml`. GPU reservation, `mem_limit`, `pids_limit`, volume `scanmodels`, no port. |
 
 | File | Content |
 |---|---|
 | `deploy/compose.yaml` | Services, networks `edge` and `backend`, four volumes. No secrets. |
-| `deploy/compose.scan.yaml` | Scan overlay. Network `scan`, joined only by `api` and `scan-runtime`. `SCAN_NETWORK_INTERNAL=true` makes it internal after the model pull. |
 | `deploy/Dockerfile` | Targets `api`, `worker`, `web`. Node and Caddy base images pinned by digest. |
 | `config/Caddyfile` | Site, TLS, static files, `/v1` proxy, SSE flush, 3 MB body cap, no access log, admin API off |
 | `config/security-headers.caddy` | CSP, Referrer-Policy, HSTS, nosniff |
-| `config/api.env.example`, `worker.env.example`, `web.env.example`, `postgres.env.example`, `minio.env.example`, `migrate.env.example`, `scan.env.example` | Templates. Copy each to `config/<name>.env`. Real env files are ignored by git. |
+| `config/api.env.example`, `worker.env.example`, `web.env.example`, `postgres.env.example`, `minio.env.example`, `migrate.env.example` | Templates. Copy each to `config/<name>.env`. Real env files are ignored by git. |
 | `config/limits.json` | Limits of section 12, read by API and worker |
 | `.github/dependabot.yml` | Weekly update pull requests: `github-actions`, `npm`, `docker`, `docker-compose` |
 
-`web.env` holds `SITE_ADDRESS` (the domain) and `API_UPSTREAM` (where `/v1` goes). The scan runtime can run on another GPU host that the internal network reaches.
+`web.env` holds `SITE_ADDRESS` (the domain) and `API_UPSTREAM` (where `/v1` goes).
 
 ## 16. Built but never run, and not built
 
@@ -1602,8 +1660,7 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 |---|---|---|
 | Docker images and compose stack | `deploy/Dockerfile`, `deploy/compose.yaml` | Not built or started by the project yet. `docker compose config` parses the files. |
 | Caddy config | `config/Caddyfile`, `config/security-headers.caddy` | Never loaded by Caddy. Only the e2e static server used the headers. |
-| Scan overlay and a real model | `deploy/compose.scan.yaml`, `config/scan.env.example` | No GPU. A fake runtime backs all scan tests. The Ollama digest and model tag are not confirmed. |
-| Scan model evaluation | `tests/eval` | Never run against a real model |
+| Server reader evaluation | `tests/eval/src/run.ts` | Moved to the Claude API provider on 2026-12-07 and not run since. It needs a key and bills each photo. |
 | Settle Up file format | `packages/core/src/import/settleup` | Tested on fixtures only, not on a real export |
 | On-device reader on real photos | `apps/web/src/features/scan/ocr` | Tested on one drawn receipt (spec 29) |
 | Payment link formats, live provider calls | `packages/core/src/payment`, `apps/worker/src/rates` | Not checked against the real apps or the live provider |

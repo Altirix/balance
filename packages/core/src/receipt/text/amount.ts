@@ -110,6 +110,17 @@ export function isFlagWord(word: string): boolean {
   return word === '**';
 }
 
+/** A rate word such as `20%` or `5.5%`: a VAT column printed after the line amount. */
+export function isRateWord(word: string): boolean {
+  if (word.length < 2 || word.length > 6 || !word.endsWith('%')) return false;
+  let digits = 0;
+  for (const ch of word.slice(0, -1)) {
+    if (isDigit(ch)) digits += 1;
+    else if (ch !== '.' && ch !== ',') return false;
+  }
+  return digits > 0;
+}
+
 /** Length of the currency prefix at the start of `s` (symbol, `US$`, or a code before a digit). */
 function prefixLength(s: string): { length: number; code: string | null } {
   const first = s[0] ?? '';
@@ -305,8 +316,8 @@ export function trailingAmount(
   for (let skipped = 0; j >= 0 && skipped < 3; skipped += 1) {
     const w = words[j] ?? '';
     if (w === '-') negative = true;
-    else if (isFlagWord(w)) {
-      // A flag letter after a price.
+    else if (isFlagWord(w) || isRateWord(w)) {
+      // A flag letter after a price, or a VAT rate column after it (D4: `1.00 20%`).
     } else {
       const mark = currencyWord(w);
       if (mark === undefined) break;
@@ -346,6 +357,48 @@ export function trailingAmount(
   }
   const minor = negative && amount.minor > 0 ? -amount.minor : amount.minor;
   return { amount: { minor, corrected: amount.corrected, code: amount.code ?? code }, start };
+}
+
+/** A number with one decimal (`1.5`, `12,3`): the left part of a split amount. */
+const SHORT_DECIMAL = /^-?\d{1,5}[.,]\d$/;
+
+/** A money word with two decimals (`12.50`, `-1,234.50`, `3.49A`), as whole minor units. */
+function twoDecimalMinor(word: string): number | null {
+  const w = word.replace(/[A-Z*#]$/, '');
+  if (!/^-?\d[\d.,]*[.,]\d\d$/.test(w)) return null;
+  return Number(w.replace(/\D/g, ''));
+}
+
+/**
+ * The words with a last digit split off a money amount joined again (`1.5 8` to `1.58`): the
+ * reader sets such a gap inside a number of a screenshot (13.6). Only for two decimal places,
+ * and only one digit after a number with one decimal. In a row with no other amount, only the
+ * amount at the end of the row is joined. In a row with other amounts the gap may part two
+ * columns, so a split number is joined only when the row confirms it: the joined amount equals
+ * another amount of the row (`1x 3.49 3.4 9 Z`, `8.00 -8.0 0 Z`), or it is zero at the end of
+ * the row (`VAT 0% 25.80 0.0 0`).
+ */
+export function joinSplitDecimals(words: readonly string[], exponent: number): string[] {
+  if (exponent !== 2) return [...words];
+  const amounts = words.map(twoDecimalMinor).filter((m): m is number => m !== null);
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i += 1) {
+    const w = words[i] ?? '';
+    const next = words[i + 1] ?? '';
+    // Only the amount at the end of the row, or before one code letter.
+    const rest = words.length - (i + 2);
+    const last = rest === 0 || (rest === 1 && isFlagWord(words[i + 2] ?? ''));
+    let join = false;
+    if (SHORT_DECIMAL.test(w) && next.length === 1 && isDigit(next)) {
+      const minor = Number((w + next).replace(/\D/g, ''));
+      join = amounts.length === 0 ? last : amounts.includes(minor) || (last && minor === 0);
+    }
+    if (join) {
+      out.push(w + next);
+      i += 1;
+    } else out.push(w);
+  }
+  return out;
 }
 
 /** A whole quantity from 1 to `SCAN_MAX_QUANTITY` written as 1 or 2 digits, or null. */

@@ -4,20 +4,17 @@ import {
   SCAN_MAX_PHOTOS,
   type ScanDraft,
   type ScanFailureReason,
-  type ScanProvider,
   type ScanWarning,
 } from '@balance/schema';
 import type { LimitsConfig } from '../config';
 import { createRateLimiter } from '../security/rate-limit';
-import type { ScanRuntimeConfig } from './config';
-import { createGpuBudget } from './gpu-budget';
-import { buildDraft, parseModelOutput } from './output';
 import {
   ScanRuntimeError,
+  type ScanConfig,
   type ScanFailureDetail,
   type ScanImage,
-  type ScanRuntime,
-} from './runtime';
+  type ScanReader,
+} from './provider';
 
 /** Seconds in the window of the daily group quota. */
 const DAY_SECONDS = 86_400;
@@ -31,8 +28,8 @@ export interface ScanRefusal {
   /**
    * `busy`: the queue or the job table is full (503 `scan_busy`). `quota`: the group used its
    * scans of the day (429 `scan_quota_exceeded`). `rate`: the IP key or the group has as many
-   * jobs waiting or running as it may, the IP key spent its GPU seconds (local runtime), or the IP
-   * key or the group spent its photos of the hour (hosted provider) (429 `rate_limited`).
+   * jobs waiting or running as it may, or the IP key or the group spent its photos of the hour
+   * (429 `rate_limited`).
    * `dropped`: the jobs of the group were dropped (group delete or link rotation) after the
    * request began, so its credentials may be gone (the uniform 401). Only `submit` gives it.
    */
@@ -60,8 +57,11 @@ export interface ScanStats {
 
 /** Options of `createScanService`. */
 export interface ScanServiceOptions {
-  runtime: ScanRuntime;
-  settings: Pick<ScanRuntimeConfig, 'timeoutMs' | 'concurrency' | 'queueLength'>;
+  /** The reader of the provider (`ScanProvider.open`). The service knows no provider. */
+  reader: ScanReader;
+  /** The id of the provider, for `GET /scan/status`. */
+  provider: string;
+  settings: Pick<ScanConfig, 'timeoutMs' | 'concurrency' | 'queueLength'>;
   /** The `scan` section of the limits. */
   limits: LimitsConfig['scan'];
   /** Cap of keys in the quota map (`rate.maxTrackedKeys`). */
@@ -69,15 +69,10 @@ export interface ScanServiceOptions {
   /** Clock in milliseconds. For tests. */
   now?: () => number;
   /**
-   * Called with a reason code when a job fails, and a fixed operator detail word when the runtime
+   * Called with a reason code when a job fails, and a fixed operator detail word when the provider
    * gave one. No image, no answer of the model, no provider text, no key. The main file logs it.
    */
   onFailure?: (reason: ScanFailureReason, detail: ScanFailureDetail | null) => void;
-  /**
-   * Who reads the photos. Left out: `ollama`. It picks the cost budget: GPU seconds for the local
-   * runtime, photos per hour (`apiImagesPerIp`, `apiImagesPerGroup`) for the hosted provider.
-   */
-  provider?: ScanProvider;
   /**
    * Switch for tests and the e2e harness. When it returns false, the scan acts as if it were off.
    * Left out: always on.
@@ -96,11 +91,11 @@ export interface ScanServiceOptions {
 export interface ScanService {
   /** True when the scan is on. Routes answer 404 when it is not. */
   enabled(): boolean;
-  /** Who reads the photos. */
-  provider(): ScanProvider;
+  /** The id of the provider that reads the photos. */
+  provider(): string;
   /**
-   * Most photos of one job: what the runtime takes, `scan.maxPhotos`, and `SCAN_MAX_PHOTOS`,
-   * whichever is least. 1 for the local runtime.
+   * Most photos of one job: what the provider takes, `scan.maxPhotos`, and `SCAN_MAX_PHOTOS`,
+   * whichever is least.
    */
   maxPhotos(): number;
   /**
@@ -115,8 +110,8 @@ export interface ScanService {
    */
   dropMark(): number;
   /**
-   * Takes one scan of the group quota (and, for the hosted provider, one photo token of the IP key
-   * and of the group for each photo) and queues the photos, in one synchronous step. Returns the
+   * Takes one scan of the group quota (and one photo token of the IP key and of the group for
+   * each photo) and queues the photos, in one synchronous step. Returns the
    * job ID, or the refusal (and uses no quota). `images` holds 1 to `maxPhotos()` photos of one
    * receipt, in order: the route checks the count first. `since` is the `dropMark` the request took before
    * its auth. When `dropGroup` ran for the group after that mark, the request is refused with
@@ -136,9 +131,9 @@ export interface ScanService {
    */
   read(groupId: string, jobId: string): ScanJobView | null;
   /**
-   * Drops every job of the group, in all states: a queued job never reaches the runtime, a
+   * Drops every job of the group, in all states: a queued job never reaches the provider, a
    * running one is aborted, and an unread result is gone. Called after a group delete and a link
-   * rotation (M5 review, U12). The quota and GPU seconds already used stay used. It also leaves a short
+   * rotation (M5 review, U12). The quota and photo tokens already used stay used. It also leaves a short
    * marker, kept for `jobTtlSeconds`, so a request that began before the drop cannot queue a job
    * after it (see `submit`).
    */
@@ -166,18 +161,10 @@ interface Job {
 
 /** Builds the scan service. Call `close` on shutdown. */
 export function createScanService(options: ScanServiceOptions): ScanService {
-  const { runtime, settings, limits } = options;
+  const { reader, settings, limits } = options;
   const now = options.now ?? (() => Date.now());
   const quota = createRateLimiter({
     budget: { max: limits.perGroupPerDay, windowSeconds: DAY_SECONDS },
-    maxKeys: options.maxTrackedKeys,
-    now,
-  });
-  const provider = options.provider ?? 'ollama';
-  /** The hosted provider bills each photo: it has photo budgets, not a GPU seconds budget. */
-  const hosted = provider === 'anthropic';
-  const gpu = createGpuBudget({
-    budget: limits.gpuSecondsPerIp,
     maxKeys: options.maxTrackedKeys,
     now,
   });
@@ -191,10 +178,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     maxKeys: options.maxTrackedKeys,
     now,
   });
-  const maxPhotos = Math.max(
-    1,
-    Math.min(runtime.maxPhotos ?? 1, limits.maxPhotos, SCAN_MAX_PHOTOS),
-  );
+  const maxPhotos = Math.max(1, Math.min(reader.maxPhotos, limits.maxPhotos, SCAN_MAX_PHOTOS));
   const jobs = new Map<string, Job>();
   /**
    * The fair queue (M5 review, U2): one list for each IP key, in the order the keys came. `pump` takes
@@ -273,23 +257,16 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     if (counts.ip >= limits.maxActiveJobsPerIp || counts.group >= limits.maxActiveJobsPerGroup) {
       return { ok: false, reason: 'rate', retryAfterSeconds: limits.queueRetrySeconds };
     }
-    if (hosted) {
-      // Each photo costs money at the provider. A job of 7 photos takes 7 tokens of the IP key
-      // and 7 of the group, so many photos in one job cost the same as many jobs.
-      const ip = photosPerIp.check(ipKey, photos);
-      const group = photosPerGroup.check(groupId, photos);
-      if (!ip.allowed || !group.allowed) {
-        return {
-          ok: false,
-          reason: 'rate',
-          retryAfterSeconds: Math.max(ip.retryAfterSeconds, group.retryAfterSeconds),
-        };
-      }
-    } else {
-      const seconds = gpu.check(ipKey);
-      if (!seconds.allowed) {
-        return { ok: false, reason: 'rate', retryAfterSeconds: seconds.retryAfterSeconds };
-      }
+    // Each photo costs at the provider. A job of 7 photos takes 7 tokens of the IP key and 7 of
+    // the group, so many photos in one job cost the same as many jobs.
+    const ip = photosPerIp.check(ipKey, photos);
+    const group = photosPerGroup.check(groupId, photos);
+    if (!ip.allowed || !group.allowed) {
+      return {
+        ok: false,
+        reason: 'rate',
+        retryAfterSeconds: Math.max(ip.retryAfterSeconds, group.retryAfterSeconds),
+      };
     }
     // The queue is full when every place runs and every waiting place is taken.
     const full = running >= settings.concurrency && queued >= settings.queueLength;
@@ -312,8 +289,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     job.reason = reason;
     if (reason !== null) {
       options.onFailure?.(reason, detail);
-      // The runtime did no work when it was not reached: give the scan back. The photo tokens of
-      // the hosted provider stay used: they cap the requests a client can cause, not the bill.
+      // The provider did no work when it was not reached: give the scan back. The photo tokens
+      // stay used: they cap the requests a client can cause, not the bill.
       if (reason === 'runtime_unavailable') quota.refund(job.groupId);
     }
   }
@@ -321,7 +298,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   async function run(job: Job): Promise<void> {
     job.state = 'running';
     running += 1;
-    const startedAt = now();
     const controller = new AbortController();
     job.controller = controller;
     let timedOut = false;
@@ -332,28 +308,27 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     try {
       const images = job.images;
       if (images === null || images.length === 0) throw new ScanRuntimeError('internal');
-      // A runtime that ignores the abort signal must not hold the job: race it with the signal.
+      // A provider that ignores the abort signal must not hold the job: race it with the signal.
       const aborted = new Promise<never>((_, reject) => {
         controller.signal.addEventListener('abort', () => reject(new Error('aborted')), {
           once: true,
         });
       });
       aborted.catch(() => undefined);
-      const answer = await Promise.race([runtime.infer(images, controller.signal), aborted]);
-      const output = parseModelOutput(answer);
-      const built = output === null ? null : buildDraft(output, job.baseCurrency);
+      const built = await Promise.race([
+        reader.read(images, { baseCurrency: job.baseCurrency }, controller.signal),
+        aborted,
+      ]);
       // The whole answer of the job route must pass its schema, or the read-once job would be lost
       // to a parse failure in the app (M5 review, U10). Checked here, before the result is stored.
-      const answerOk =
-        built !== null &&
-        ScanJobResponse.safeParse({
-          job_id: job.id,
-          status: 'done',
-          draft: built.draft,
-          warnings: built.warnings,
-        }).success;
-      if (built === null || !answerOk) finish(job, null, 'bad_output');
-      else finish(job, built, null);
+      const answerOk = ScanJobResponse.safeParse({
+        job_id: job.id,
+        status: 'done',
+        draft: built.draft,
+        warnings: built.warnings,
+      }).success;
+      if (!answerOk) finish(job, null, 'bad_output');
+      else finish(job, { draft: built.draft, warnings: built.warnings }, null);
     } catch (err) {
       const known = err instanceof ScanRuntimeError ? err : null;
       const reason: ScanFailureReason = timedOut ? 'timeout' : (known?.reason ?? 'internal');
@@ -364,8 +339,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       job.images = null;
       job.controller = null;
       running -= 1;
-      // The IP key pays the seconds the job held the GPU, whatever the outcome (M5 review, U2).
-      if (!hosted) gpu.charge(job.ipKey, (now() - startedAt) / 1000);
       pump();
     }
   }
@@ -387,7 +360,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   return {
     enabled: () => !closed && (options.enabled?.() ?? true),
 
-    provider: () => provider,
+    provider: () => options.provider,
 
     maxPhotos: () => maxPhotos,
 
@@ -416,11 +389,9 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       if (busy !== null) return busy;
       const q = quota.take(groupId);
       if (!q.allowed) return { ok: false, reason: 'quota', retryAfterSeconds: q.retryAfterSeconds };
-      if (hosted) {
-        // Checked above with the same count, in the same synchronous step.
-        photosPerIp.take(ipKey, images.length);
-        photosPerGroup.take(groupId, images.length);
-      }
+      // Checked above with the same count, in the same synchronous step.
+      photosPerIp.take(ipKey, images.length);
+      photosPerGroup.take(groupId, images.length);
       const job: Job = {
         id: randomBytes(16).toString('base64url'),
         groupId,

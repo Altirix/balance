@@ -22,10 +22,13 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [copy, setCopy] = useState<CopyState>('idle');
   const inputRef = useRef<HTMLInputElement>(null);
+  // The token that the rotation replaced. The new link shows only once the stored row has moved on.
+  const replaced = useRef<string | null>(null);
 
   async function rotate() {
     setStep('working');
     setError(null);
+    replaced.current = row?.token ?? null;
     try {
       const result = await rotateLink(groupId);
       if (result.kind === 'done') {
@@ -51,7 +54,8 @@ export function GroupLinkSection({ groupId }: { groupId: string }) {
   }
 
   // The link is built from IndexedDB at render time and never kept in component state.
-  const link = row === undefined ? null : buildGroupLink(groupId, row.token);
+  const link =
+    row === undefined || row.token === replaced.current ? null : buildGroupLink(groupId, row.token);
 
   return (
     <section aria-labelledby="group-link-title" className="stack">

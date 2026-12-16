@@ -1,16 +1,23 @@
-import type { OcrPage, ReceiptLayoutPage } from '@balance/core';
+import {
+  readReceiptLayout,
+  stackReceiptPages,
+  type OcrPage,
+  type ReceiptLayoutPage,
+} from '@balance/core';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
 import { t } from '../../../i18n';
 import { SCAN_STITCH_MIN_CODED_ROWS } from '../constants';
 import type { ScanFailure } from '../failure';
 import { draftFromLayout } from '../layout-draft';
-import { ReaderDownloadError, type downloadReader } from '../ocr/assets';
+import { ReaderDownloadError, type DownloadOptions } from '../ocr/assets';
 import { deviceReader } from '../ocr/device';
-import { draftFromPage, type DeviceReviewInfo, type DeviceStage } from '../ocr/run';
+import { draftFromPage, type DeviceReviewInfo } from '../ocr/page-draft';
+import type { DeviceStage } from '../ocr/run';
 import { joinedPlaces, type ScanPlaces } from '../places';
-import type { ReviewMerge } from '../review';
+import type { ReviewMerge, ReviewPieces } from '../review';
 import { readPhoto, type PageDeps, type PreparedPhoto } from './read-page';
 import type { PhotoRead, ScanPhoto } from './photos';
+import { joinPieces, placesOnParts } from './pieces';
 
 /*
  * Several photos of one receipt to one draft (04 Algorithms 3.10). The photos are read one at a
@@ -54,11 +61,21 @@ export interface StitchInput {
    * made when given; in memory only.
    */
   onPrepared?: (id: string, prepared: PreparedPhoto) => void;
+  /** Parts that follow one another with no overlap: the pages and strips of a PDF (13.6). */
+  pieces?: StitchPieces;
+}
+
+/**
+ * Parts of one PDF or one long screenshot: they are joined in order with no overlap search
+ * (`stackReceiptPages`), and the review names where they came from.
+ */
+export interface StitchPieces {
+  review: ReviewPieces;
 }
 
 export interface StitchDeps extends PageDeps {
   isCached?: () => Promise<boolean>;
-  download?: typeof downloadReader;
+  download?: (options: DownloadOptions) => Promise<void>;
   online?: () => boolean;
 }
 
@@ -86,6 +103,7 @@ const EMPTY_PAGE: ReceiptLayoutPage = {
 export function assembleStitch(
   photos: readonly { read: PhotoRead | null }[],
   currency: string,
+  pieces: StitchPieces | null = null,
 ): ({ kind: 'done' } & StitchDraft) | { kind: 'failed'; failure: ScanFailure } {
   const unreadable: ReviewMerge['unreadable'] = [];
   const readable: { ocr: OcrPage; layout: ReceiptLayoutPage; photo: number }[] = [];
@@ -105,6 +123,8 @@ export function assembleStitch(
       failure: first?.read?.kind === 'bad' ? first.read.failure : { kind: 'not_receipt' },
     };
   }
+
+  if (pieces !== null) return assemblePieces(readable, photos.length, unreadable, currency, pieces);
 
   const coded = readable.reduce((n, r) => n + r.layout.codedRows, 0);
   if (coded >= SCAN_STITCH_MIN_CODED_ROWS) {
@@ -143,12 +163,89 @@ export function assembleStitch(
     draft: read.draft,
     warnings: read.warnings,
     info: { ...read.info, suggestServer: false },
+    places: read.places,
     merge: {
       photos: photos.length,
       unreadable,
       messages: readable.length > 1 ? [t.scan.stitch.joinedNote] : [],
     },
   };
+}
+
+/**
+ * The draft of the parts of one PDF or one long screenshot (13.6): their lines are one page
+ * (`joinPieces`), read once by the layout reader and, with item codes, checked against the
+ * printed totals, else by the plain reader. No overlap search, no join note.
+ */
+function assemblePieces(
+  readable: readonly { ocr: OcrPage; photo: number }[],
+  count: number,
+  unreadable: ReviewMerge['unreadable'],
+  currency: string,
+  pieces: StitchPieces,
+): ({ kind: 'done' } & StitchDraft) | { kind: 'failed'; failure: ScanFailure } {
+  const joined = joinPieces(readable);
+  const merge: ReviewMerge = { photos: count, unreadable, messages: [], pieces: pieces.review };
+  const layout = readReceiptLayout(joined.page, { currency, locale: 'en' }, 0);
+  if (layout.codedRows >= SCAN_STITCH_MIN_CODED_ROWS) {
+    const made = draftFromLayout([layout], currency, stackReceiptPages);
+    if (made !== null) {
+      return {
+        kind: 'done',
+        draft: made.built.draft,
+        warnings: made.warnings,
+        info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, readerNotes: [] },
+        merge: { ...merge, messages: made.built.mergeWarnings.map((w) => w.message) },
+        places: placesOnParts(made.places, joined),
+      };
+    }
+  }
+  const read = draftFromPage(joined.page, currency);
+  if (read === null) return { kind: 'failed', failure: { kind: 'not_receipt' } };
+  return {
+    kind: 'done',
+    draft: read.draft,
+    warnings: read.warnings,
+    info: { ...read.info, suggestServer: false },
+    merge,
+    ...(read.places === undefined ? {} : { places: placesOnParts(read.places, joined) }),
+  };
+}
+
+/**
+ * Makes sure the reader of this device can read: it runs here, and its files are on the device
+ * (downloaded now when they are not). Null when it can, `cancelled`, or the failure to show. Shared
+ * by the single photo scan and the stitch. Never throws.
+ */
+export async function readerReady(
+  signal: AbortSignal,
+  deps: StitchDeps,
+  onDownload: (share: number) => void,
+): Promise<ScanFailure | 'cancelled' | null> {
+  const online = deps.online ?? (() => navigator.onLine);
+  const reader = deps.reader ?? deviceReader;
+  try {
+    if (deps.engine === undefined && (await reader.engine()) === null) {
+      return { kind: 'reader_unavailable' };
+    }
+    if (await (deps.isCached ?? (() => reader.isCached()))()) return null;
+  } catch {
+    // The reader module did not load (a chunk that failed to download).
+    if (signal.aborted) return 'cancelled';
+    return { kind: online() ? 'reader_download' : 'reader_offline' };
+  }
+  if (!online()) return { kind: 'reader_offline' };
+  onDownload(0);
+  try {
+    await (deps.download ?? ((o) => reader.download(o)))({ signal, onProgress: onDownload });
+  } catch (error) {
+    if (signal.aborted) return 'cancelled';
+    return {
+      kind:
+        !online() && error instanceof ReaderDownloadError ? 'reader_offline' : 'reader_download',
+    };
+  }
+  return signal.aborted ? 'cancelled' : null;
 }
 
 /**
@@ -166,27 +263,10 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
     if (todo.length > 0) {
       const first = photos.indexOf(todo[0] as ScanPhoto);
       const at = { index: first + 1, count };
-      const cached = await (deps.isCached ?? (() => deviceReader.isCached()))();
-      if (!cached) {
-        const online = (deps.online ?? (() => navigator.onLine))();
-        if (!online) return failed({ kind: 'reader_offline' });
-        input.onStage('download', 0, at);
-        try {
-          await (deps.download ?? ((o) => deviceReader.download(o)))({
-            signal,
-            onProgress: (share) => input.onStage('download', share, at),
-          });
-        } catch (error) {
-          if (signal.aborted) return { kind: 'cancelled' };
-          const offline = !(deps.online ?? (() => navigator.onLine))();
-          return failed({
-            kind:
-              offline && error instanceof ReaderDownloadError
-                ? 'reader_offline'
-                : 'reader_download',
-          });
-        }
-      }
+      const ready = await readerReady(signal, deps, (share) =>
+        input.onStage('download', share, at),
+      );
+      if (ready !== null) return ready === 'cancelled' ? { kind: 'cancelled' } : failed(ready);
       for (const photo of todo) {
         if (signal.aborted) return { kind: 'cancelled' };
         const index = photos.indexOf(photo as ScanPhoto);
@@ -198,6 +278,8 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
             index,
             signal,
             onStage: (stage, share) => input.onStage(stage, share, place),
+            // Unread parts of a PDF are its scanned pages.
+            ...(input.pieces?.review.kind === 'pdf' ? { flat: true } : {}),
             ...(input.onPrepared === undefined
               ? {}
               : { onPrepared: (p: PreparedPhoto) => input.onPrepared?.(photo.id, p) }),
@@ -207,8 +289,8 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
         if (out.kind === 'cancelled' || signal.aborted) return { kind: 'cancelled' };
         reads.set(photo.id, out);
         input.onRead?.(photo.id, out);
-        // A reader that cannot be had ends the run: the next photo would fail the same way.
-        if (out.kind === 'bad' && out.failure.kind === 'reader_download') {
+        // A reader that cannot run here ends the run: the next photo would fail the same way.
+        if (out.kind === 'bad' && out.failure.kind === 'reader_unavailable') {
           return failed(out.failure);
         }
       }
@@ -216,6 +298,7 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
     const done = assembleStitch(
       photos.map((p) => ({ read: p.read ?? reads.get(p.id) ?? null })),
       input.currency,
+      input.pieces ?? null,
     );
     return done;
   } catch {

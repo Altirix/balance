@@ -15,6 +15,7 @@ import { SCAN_FAILURE_KINDS, type ScanFailure } from '../src/features/scan/failu
 import { runOnDevice, type DeviceOutcome } from '../src/features/scan/ocr/run';
 import { runScan, type ScanOutcome } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
+import { loadReviewDraft } from '../src/features/scan/draft-store';
 import { en } from '../src/i18n/en';
 import { createCategory } from '../src/features/categories';
 import { fakePrepared } from './attachments-support';
@@ -110,6 +111,51 @@ async function openReview(draft = gbpDraft(), warnings: never[] = []) {
   return router;
 }
 
+describe('Back between add expense and scan (no loop)', () => {
+  it('goes up: list, add, scan, Back, Back lands on the list, and keeps what was typed', async () => {
+    const router = renderAt('/expenses');
+    await userEvent.click(await screen.findByRole('link', { name: /^Add (the first )?expense$/ }));
+    expect(router.state.location.pathname).toBe('/group/add');
+    await userEvent.type(await screen.findByLabelText(en.expenses.form.description), 'Taxi');
+    await userEvent.click(await screen.findByRole('link', { name: s.entry.button }));
+    expect(await screen.findByRole('heading', { level: 1, name: s.capture.title })).toBeVisible();
+
+    // Back on Scan pops to the same Add entry: the form still holds the description.
+    await userEvent.click(screen.getByRole('link', { name: s.capture.back }));
+    expect(router.state.location.pathname).toBe('/group/add');
+    expect(router.state.historyAction).toBe('POP');
+    expect(await screen.findByLabelText(en.expenses.form.description)).toHaveValue('Taxi');
+
+    // Back on Add goes up to the list it was opened from, not to Scan again.
+    await userEvent.click(screen.getByRole('link', { name: en.expenses.common.back }));
+    expect(router.state.location.pathname).toBe('/expenses');
+    expect(router.state.historyAction).toBe('POP');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.screens.expenses.title }),
+    ).toBeVisible();
+  });
+
+  it('from the group home, Add then Scan then Back twice lands on the group home', async () => {
+    const router = renderAt('/group');
+    await userEvent.click(
+      await screen.findByRole('link', { name: /^\+?\s?Add (the first )?expense$/ }),
+    );
+    await userEvent.click(await screen.findByRole('link', { name: s.entry.button }));
+    await userEvent.click(await screen.findByRole('link', { name: s.capture.back }));
+    await userEvent.click(await screen.findByRole('link', { name: en.expenses.common.back }));
+    expect(router.state.location.pathname).toBe('/group');
+  });
+
+  it('opened straight from a link (no trail), Back on Scan opens Add, and Back on Add the list', async () => {
+    const router = renderAt('/group/scan');
+    await userEvent.click(await screen.findByRole('link', { name: s.capture.back }));
+    expect(router.state.location.pathname).toBe('/group/add');
+    expect(router.state.historyAction).toBe('REPLACE');
+    await userEvent.click(await screen.findByRole('link', { name: en.expenses.common.back }));
+    expect(router.state.location.pathname).toBe('/expenses');
+  });
+});
+
 describe('the entry on the add expense screen', () => {
   it('shows "Scan receipt" when the server scans, and opens the scan screen', async () => {
     const router = renderAt('/group/add');
@@ -154,7 +200,8 @@ describe('capture and progress', () => {
     expect(camera).toHaveAttribute('accept', 'image/*');
     expect(camera).toHaveAttribute('capture', 'environment');
     const gallery = screen.getByTestId('scan-file-input');
-    expect(gallery).toHaveAttribute('accept', 'image/*');
+    // The gallery also takes a receipt PDF (13.6).
+    expect(gallery).toHaveAttribute('accept', 'image/*,application/pdf');
     expect(gallery).not.toHaveAttribute('capture');
     // With the server scan on, the member chooses. The device reader is the default.
     expect(await screen.findByRole('radio', { name: /^Read on this device/ })).toBeChecked();
@@ -336,7 +383,7 @@ describe('the reader on the device', () => {
         }),
     );
     const terminate = vi.spyOn(
-      (await import('../src/features/scan/ocr/device')).deviceEngine,
+      (await import('../src/features/scan/ocr/device')).deviceReader,
       'terminate',
     );
     renderAt('/group/scan');
@@ -369,10 +416,16 @@ describe('messages for every refusal and failure', () => {
     [{ kind: 'access' }, s.failure.access.body],
     [{ kind: 'reader_download' }, s.failure.reader_download.body],
     [{ kind: 'reader_offline' }, s.failure.reader_offline.body],
-    [{ kind: 'reader_memory' }, s.failure.reader_memory.body],
+    [{ kind: 'reader_unavailable' }, s.failure.reader_unavailable.body],
     [{ kind: 'reader_no_text' }, s.failure.reader_no_text.body],
     [{ kind: 'reader_timeout' }, s.failure.reader_timeout.body],
     [{ kind: 'unknown' }, s.failure.unknown.body],
+    [{ kind: 'pdf_too_large' }, s.failure.pdf_too_large.body],
+    [{ kind: 'pdf_too_many_pages' }, s.failure.pdf_too_many_pages.body],
+    [{ kind: 'pdf_locked' }, s.failure.pdf_locked.body],
+    [{ kind: 'pdf_damaged' }, s.failure.pdf_damaged.body],
+    [{ kind: 'pdf_empty' }, s.failure.pdf_empty.body],
+    [{ kind: 'pdf_mixed' }, s.failure.pdf_mixed.body],
   ];
 
   it('covers every failure kind', () => {
@@ -389,7 +442,11 @@ describe('messages for every refusal and failure', () => {
     expect(screen.getByRole('button', { name: s.failure.byHand })).toBeVisible();
     expect(screen.getByRole('button', { name: s.failure.back })).toBeVisible();
     const retry = screen.queryByRole('button', { name: s.failure.tryAgain });
-    if (['quota', 'offline', 'unavailable', 'reader_offline'].includes(failure.kind))
+    if (
+      ['quota', 'offline', 'unavailable', 'reader_offline', 'reader_unavailable'].includes(
+        failure.kind,
+      )
+    )
       expect(retry).toBeNull();
     else expect(retry).toBeVisible();
   });
@@ -437,6 +494,27 @@ describe('the review screen', () => {
     expect(screen.getAllByLabelText(r.itemQuantity)[0]).toHaveValue('2');
     expect(totalCheck()).toHaveTextContent(r.totalMatch('£8.40'));
     expect(screen.getByText(r.introScan)).toBeVisible();
+  });
+
+  it('offers the service charge choice once there is a service charge, and keeps it', async () => {
+    const ss = en.expenses.serviceSplit;
+    await openReview(gbpDraft({ service_minor: 60, total_minor: 900 }));
+    const group = screen.getByRole('radiogroup', { name: ss.legend });
+    expect(within(group).getByRole('radio', { name: ss.modes.proportional })).toBeChecked();
+    await userEvent.click(within(group).getByRole('radio', { name: ss.modes.member }));
+    // "One person" starts with the member using the app.
+    const who = screen.getByLabelText(ss.member);
+    expect(who).toHaveValue(world.ana);
+    await userEvent.selectOptions(who, 'Ben');
+    await waitFor(() =>
+      expect(loadReviewDraft(world.groupId)?.serviceSplit).toEqual({
+        mode: 'member',
+        member_id: world.ben,
+      }),
+    );
+    // Clearing the service charge hides the choice.
+    await userEvent.clear(screen.getByLabelText(r.service));
+    expect(screen.queryByRole('radiogroup', { name: ss.legend })).toBeNull();
   });
 
   it('offers the custom categories of the group next to the default ones', async () => {

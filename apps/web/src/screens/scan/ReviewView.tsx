@@ -13,6 +13,7 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { baseTotalOf } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
 import { formatAmount } from '../../features/expenses/format';
+import { DuplicateRuns, useDuplicateKeys } from './DuplicateRuns';
 import { selectableMembers } from '../../features/expenses/members';
 import { newPayersDraft, type PayersDraft } from '../../features/expenses/payers-draft';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
@@ -62,6 +63,8 @@ import {
 import { MoneyField, Notice, Switch } from '../expenses/fields';
 import { titleMessage } from '../expenses/messages';
 import { PayersField } from '../expenses/PayersField';
+import { ServiceSplitField } from '../expenses/ServiceSplitField';
+import { hasServiceCharge } from '../../features/expenses/service-split';
 import { RateSection } from '../expenses/RateSection';
 import { MergeSummary, ReaderNotes } from './MergeSummary';
 import { CompareSummary, LineMark, markButtonId, TotalsMark } from './CompareMarks';
@@ -230,6 +233,8 @@ export function ReviewView({
     [state, groupMemberIds],
   );
   const { check, computed, totals } = evaluation;
+  const duplicateKeys = useDuplicateKeys(state);
+  const reviewCtx = useMemo(() => ({ groupMemberIds }), [groupMemberIds]);
   const codes = taxCodesOf(state);
   const taxRowWarnings = evaluation.taxWarnings.filter((w) => w.code.startsWith('tax_'));
   const taxHasIssue = taxRowWarnings.length > 0 || Object.keys(evaluation.groupIssues).length > 0;
@@ -502,7 +507,9 @@ export function ReviewView({
           />
         ) : null}
         {compareEntry}
-        {(state.merge !== null || state.serverPhotos > 1) && photos === null ? (
+        {(state.merge !== null || state.serverPhotos > 1) &&
+        photos === null &&
+        state.merge?.pieces === undefined ? (
           <p className="field__hint" data-testid="scan-photos-gone">
             {t.scan.stitch.gone}
           </p>
@@ -554,6 +561,7 @@ export function ReviewView({
             {r.sectionItems}
           </h2>
           <p className="field__hint">{r.linesCurrency(currency)}</p>
+          <DuplicateRuns state={state} ctx={reviewCtx} onChange={onChange} />
           <ul className="scan-lines">
             {(marks?.ghosts[''] ?? []).map((g) => (
               <li
@@ -589,7 +597,11 @@ export function ReviewView({
                     className={peek === null ? 'scan-line' : 'scan-line line-peek-row'}
                     data-kind={line.kind}
                     data-mark={mark === undefined ? undefined : mark.resolved ? 'resolved' : 'open'}
+                    data-duplicate={duplicateKeys.has(line.key) ? 'copy' : undefined}
                   >
+                    {duplicateKeys.has(line.key) ? (
+                      <span className="scan-line__duplicate">{r.duplicates.mark}</span>
+                    ) : null}
                     <div className="scan-line__main">
                       {peek === null ? null : <LinePeek target={peek} />}
                       {isItem ? (
@@ -838,6 +850,18 @@ export function ReviewView({
             error={issueText(evaluation.fieldIssues.service, 'field')}
           />
           <Warnings items={state.warnings} place="service" currency={currency} />
+          {hasServiceCharge(state.service, currency) ? (
+            <ServiceSplitField
+              idPrefix="scan"
+              value={state.serviceSplit}
+              members={members}
+              fallbackMemberId={
+                members.some((m) => m.id === ctx.memberId) ? ctx.memberId : (members[0]?.id ?? '')
+              }
+              onChange={(serviceSplit) => set({ serviceSplit })}
+              error={evaluation.serviceSplitError ? t.expenses.serviceSplit.memberMissing : null}
+            />
+          ) : null}
           <MoneyField
             id={IDS.tip}
             label={r.tip}

@@ -24,6 +24,7 @@ import { amountError } from '../balances/amount-error';
 import { RateSection } from '../expenses/RateSection';
 import '../../styles/balances.css';
 import '../../styles/pay.css';
+import { navigateUp } from '../../features/navigation/up';
 
 /** Pay: choose a payment app for a suggested transfer, then "Mark as paid?" (F11, F12, D22). */
 export function Pay() {
@@ -190,7 +191,7 @@ function PayForm({ group, memberId, view, state }: PayFormProps) {
             : {}),
         },
       );
-      void navigate('/group');
+      navigateUp(navigate, '/group');
     } catch {
       setFailed(true);
       setConfirming(false);

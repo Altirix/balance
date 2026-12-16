@@ -1,4 +1,10 @@
-.member-list {
+/* Own class name: the members screen styles `.member-list` too, and its rules came later and
+   removed the space under this list. */
+.who__hint {
+  margin-bottom: var(--space-4);
+}
+
+.who__list {
   list-style: none;
   margin: 0 0 var(--space-3);
   padding: 0;

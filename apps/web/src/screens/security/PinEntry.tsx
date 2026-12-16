@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { isGroupPinFormat } from '@balance/schema';
 import type { SecurityOutcome } from '../../group/security';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { outcomeMessage } from './messages';
 import { PinField } from './PinField';
 import './pin-entry.css';
@@ -49,7 +50,7 @@ export function PinEntry({ body, submit, onUnlocked }: PinEntryProps) {
   return (
     <section aria-labelledby="screen-title" className="stack pin-entry">
       <div>
-        <h1 id="screen-title">{s.unlock.title}</h1>
+        <PageHeader title={s.unlock.title} />
         <p>{body}</p>
       </div>
       <form className="stack" onSubmit={(e) => void onSubmit(e)} noValidate>

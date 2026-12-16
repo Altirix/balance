@@ -75,6 +75,9 @@ function foreignExpense(amount: number, payer: string, ids: readonly string[], r
  * `pictures` (02 Architecture 13.5): 0 no receipt pictures (the old shape), 1 to 3 that many kept
  * pictures, with a position on each line but the last and a coupon box on the first. Positions
  * are display data: the shares above never read them.
+ * `fee` (04 Algorithms 3.16, I26): 0 no service (the old shape), 1 a service with no rule (in
+ * proportion), 2 a service split equally, 3 a service that `feePayer` pays alone. The fee payer
+ * may have no line, so the rule adds a share line for them.
  */
 function receiptExpense(
   itemsTotal: number,
@@ -85,6 +88,8 @@ function receiptExpense(
   rate: number | null,
   taxed: number,
   pictures = 0,
+  fee = 0,
+  feePayer = '',
 ) {
   const prices = allocate(
     itemsTotal,
@@ -116,7 +121,14 @@ function receiptExpense(
   const untyped = taxed === 2 ? 1 + (mask % 5) : 0;
   const tax = groupA + untyped;
   const included = taxed === 3;
-  const amount = itemsTotal + (included ? 0 : tax);
+  const service = fee === 0 ? 0 : 1 + ((mask * 37) % 500);
+  const amount = itemsTotal + (included ? 0 : tax) + service;
+  const rule =
+    fee === 2
+      ? { service_split: { mode: 'equal' as const } }
+      : fee === 3 && feePayer !== ''
+        ? { service_split: { mode: 'member' as const, member_id: feePayer } }
+        : {};
   const inputs = {
     items,
     discount: 0,
@@ -130,6 +142,7 @@ function receiptExpense(
             { code: 'Z', rate: '0', amount: 0 },
           ],
         }),
+    ...(service > 0 ? { service, ...rule } : {}),
     tip: 0,
     ...(pictures > 0
       ? {
@@ -425,6 +438,8 @@ export function runProgram(
               s.flag ? 2 : null,
               (s.a >> 2) % 4,
               (s.a >> 4) % 4,
+              (s.a >> 6) % 4,
+              pick(members, s.b + 1) ?? '',
             ),
           ),
         );

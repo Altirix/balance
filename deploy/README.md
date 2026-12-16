@@ -1,6 +1,8 @@
-# Balance deployment
+# Run a Balance server
 
-This guide runs Balance with Docker Compose, on any system with Docker and Compose v2. On NixOS, use the packages and the NixOS module in [Altirix/nix-packages](https://github.com/Altirix/nix-packages) instead. Its `balance/README.md` explains them.
+This is the operator guide: how to run Balance for your own groups. It starts with a quick start that ends with your first group. The reference follows.
+
+This guide uses Docker Compose, on any system with Docker and Compose v2. On NixOS, use the packages and the NixOS module in [Altirix/nix-packages](https://github.com/Altirix/nix-packages) instead. Its `balance/README.md` explains them. The [quick start on NixOS](#quick-start-on-nixos) below repeats the few commands you need first.
 
 The stack has one public service, Caddy, which serves the web app and sends `/v1` to the API. The API, the worker, PostgreSQL, and MinIO have no published port.
 
@@ -15,30 +17,29 @@ flowchart LR
   worker -->|"HTTPS, daily rates"| rates["Frankfurter"]
 ```
 
-| Section | For |
+| Part | Sections |
 |---|---|
-| [Status](#status) | What the project has and has not run |
-| [Start](#start) | The short path to a running stack |
-| [First deploy checklist](#first-deploy-checklist) | Step by step checks of a first deploy, with backups |
-| [Passwords](#passwords) to [Same origin only](#same-origin-only) | Reference for each part: images, worker, files, delete, operator tool, proxy, limits, receipt scan |
+| Get started | [Quick start](#quick-start), [Operator tool: create and manage groups](#operator-tool-create-and-manage-groups) |
+| Before you rely on it | [Status](#status), [First deploy checklist](#first-deploy-checklist), [Backups and updates](#backups-and-updates) |
+| The stack | [Stack reference](#stack-reference): services, ports, files, local runs |
+| Settings | [Passwords](#passwords), [The client IP and the proxy](#the-client-ip-and-the-proxy), [Same origin only](#same-origin-only) |
+| Receipt readers | [On-device reader files](#on-device-reader-files) (the default), [Receipt scan with the Claude API](#receipt-scan-with-the-claude-api-optional-hosted) |
+| Parts of the stack | [Images](#images), [Migrations](#migrations), [The attachment bucket and its user](#the-attachment-bucket-and-its-user), [Update the pinned images](#update-the-pinned-images), [Recurring bill worker](#recurring-bill-worker), [Attachment storage](#attachment-storage), [Live updates](#live-updates-server-sent-events) |
+| Limits and retention | [Limits](#limits), [Group delete and retention](#group-delete-and-retention) |
+| Troubleshooting | [Errors that a client can see](#errors-that-a-client-can-see-on-a-full-server), [Reasons that a scan fails](#reasons-that-a-scan-fails), [Failure details of the hosted provider](#failure-details-of-the-hosted-provider), [exit codes of the operator tool](#list-inspect-and-delete-groups) |
 
-## Status
+## Quick start
 
-The deploy files are checked but have not been run by the project. Please run the checklist once and report what fails.
+These steps start the stack with Docker Compose and make your first group. The project has not built these images or started this stack yet. Expect to fix small things on the first build. [Status](#status) lists what was run.
 
-| Part | State |
-|---|---|
-| Images (`deploy/Dockerfile`) | Not built yet. Every `COPY` path was checked against the file layout. |
-| Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check, MinIO init, or backup has run. |
-| Caddy config | Not loaded by Caddy yet. `caddy validate` has not run. |
-| Operator tool | Tested against an in-memory database only. |
-| Local receipt scan (`deploy/compose.scan.yaml`) | Not started yet. The scan code ran only against fake runtimes. |
-| Hosted receipt scan | Not called against the live Claude API yet. Its tests use a fake `fetch`. |
-| What may break | A pnpm install error, a missing file in an image, a health check, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
+**1. Get the code.** Run every later command from the repository root.
 
-## Start
+```bash
+git clone https://github.com/Altirix/balance.git
+cd balance
+```
 
-Run every command from the repository root. Copy each template to its real name:
+**2. Copy each settings template to its real name.**
 
 ```bash
 cp config/postgres.env.example config/postgres.env
@@ -49,7 +50,7 @@ cp config/worker.env.example config/worker.env
 cp config/web.env.example config/web.env
 ```
 
-Then edit them:
+**3. Set your domain and the passwords.** Make each password with `openssl rand -base64 24` (see [Passwords](#passwords)).
 
 | Setting | Where |
 |---|---|
@@ -57,22 +58,197 @@ Then edit them:
 | Database password | `POSTGRES_PASSWORD` in `postgres.env`, and the same password inside `DATABASE_URL` of `api.env`, `migrate.env`, and `worker.env` |
 | MinIO root password | `MINIO_ROOT_PASSWORD` in `minio.env` |
 | Bucket user | `MINIO_APP_USER` and `MINIO_APP_PASSWORD` in `minio.env`, and the same two values as `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY` in `api.env` and `worker.env`. Never put the MinIO root user there. |
+| Who may create groups | `GROUP_CREATION` in `api.env`: `open` (the default) or `operator`. See [Only the operator creates groups](#only-the-operator-creates-groups). |
 
-Build the images and start the stack:
+**4. Build the images and start the stack.**
 
 ```bash
 docker compose -f deploy/compose.yaml build
 docker compose -f deploy/compose.yaml up -d
 ```
 
-Check it:
+**5. Check it.** The long running services must read `healthy`. Wait up to two minutes.
 
 ```bash
 docker compose -f deploy/compose.yaml ps
 docker compose -f deploy/compose.yaml logs --no-log-pipe migrate api
 ```
 
-Stop it. The data stays in the volumes:
+**6. Create the first group.** Use your own group name, currency, member names, and site address:
+
+```bash
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups create --name "Flat 3" --currency GBP --member Ana --member Ben --base-url https://balance.example.org
+```
+
+The tool prints the join link once. Copy it and send it to the members. They open it and pick their name. The [user guide](../docs/guide/README.md) shows them the rest.
+
+With `GROUP_CREATION=open`, people can also create groups themselves on the start page of your site.
+
+For a careful first deploy, with a check after each step and a backup drill, follow the [First deploy checklist](#first-deploy-checklist).
+
+### Quick start on NixOS
+
+Import `nixosModules.balance` from [Altirix/nix-packages](https://github.com/Altirix/nix-packages). Its `balance/README.md` has the flake input, a minimal host configuration, and every `services.balance.*` option. The options you set first:
+
+| Option | Meaning |
+|---|---|
+| `services.balance.enable` | `true` |
+| `services.balance.domain` | The public host name, for example `balance.example.org`. Caddy gets a certificate for it. |
+| `services.balance.groupCreation` | `"open"` (the default) or `"operator"`. The same as `GROUP_CREATION`. |
+
+After `nixos-rebuild switch`, create the first group. `balance-admin` is on the system path. Run it with `sudo`: it starts a short unit as the service user, with the API's settings.
+
+```sh
+sudo balance-admin groups create --name "Flat 3" --currency GBP --member Ana --member Ben
+```
+
+## Operator tool: create and manage groups
+
+`balance-admin` is a command-line tool for the person who runs the server. There is no web admin page. It reads the same database settings as the API, never starts the HTTP server, opens one short connection, and exits. It adds convenience, not new access: the operator can already read the database (`docs/06-privacy.md`).
+
+| Where | How to run it |
+|---|---|
+| NixOS | `sudo balance-admin COMMAND`. The module puts it on the system path. It runs as the service user, with the API's settings and credentials. |
+| Docker Compose | `docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts COMMAND`. The `api` container already holds `DATABASE_URL`, `LIMITS_FILE`, and the object storage settings. Without a TTY, add `-T` after `exec`. |
+| A machine with Node and the repository | `pnpm --filter @balance/api admin COMMAND`, with the settings of the API in the environment. |
+
+`--help` prints every command and option. That text is the source of truth for this section.
+
+### Create a group
+
+On NixOS:
+
+```sh
+sudo balance-admin groups create --name "Flat 3" --currency GBP --member Ana --member Ben
+```
+
+With Docker Compose:
+
+```sh
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups create --name "Flat 3" --currency GBP --member Ana --member Ben --base-url https://balance.example.org
+```
+
+The tool prints the group ID and the join link:
+
+```text
+Created group GROUP_ID.
+Join link (shown once; only a hash of the token is stored, so it cannot be shown again):
+https://balance.example.org/g#t=TOKEN&g=GROUP_ID
+```
+
+| Option | Required | Meaning |
+|---|---|---|
+| `--name` | Yes | The group name. |
+| `--currency` | Yes | The group currency, as an ISO code such as `GBP` or `EUR`. It cannot change later. |
+| `--member` | Yes, one or more | One member name. Repeat it for each member. The first one is shown as the creator. |
+| `--base-url` | Unless `PUBLIC_BASE_URL` is set | The public address of your site, the one people type in the browser. `http` or `https`, with no path. The option wins over the setting. |
+| `--time-zone` | No | An IANA name such as `Europe/London`. The group uses it for its calendar. The default is `UTC`. |
+
+The link is shown once. The server stores only a hash of the token, so no tool can show the link again. Copy it before you close the terminal. If it is lost before anyone opened it, delete the group and create it again.
+
+`groups create` works in both group creation modes. The server caps still apply: at a cap it makes no group and exits with code 6.
+
+Set `PUBLIC_BASE_URL` in `config/api.env` to leave `--base-url` out. On NixOS, `services.balance.baseUrl` sets it for you, and it defaults to `https://` plus your domain, so `--base-url` is not needed there.
+
+### Hand out the join link
+
+| Step | Detail |
+|---|---|
+| Send it privately | Use a direct message to the members. Anyone with the link can open the group and add themselves. |
+| Members open it | On their phone, in the browser. The app asks "Who are you?" and they tap their name. A person who is not listed taps "I am not listed. Add me". |
+| Point them to the guide | The [user guide](../docs/guide/README.md) starts with a five step quick start. |
+| Guard it | A member can set a group PIN in "Settings and privacy". A new device must then enter it. |
+| A leaked link | A member taps "Get a new link" in "Settings and privacy". The old link stops working at once. The tool cannot do this. |
+
+### Only the operator creates groups
+
+| Mode | Who can create a group | Docker Compose, in `config/api.env` | NixOS |
+|---|---|---|---|
+| `open` (default) | Anyone who reaches the site, on its start page. The operator too, with `groups create`. | `GROUP_CREATION=open` | `services.balance.groupCreation = "open";` |
+| `operator` | Only the operator, with `balance-admin groups create`. | `GROUP_CREATION=operator` | `services.balance.groupCreation = "operator";` |
+
+The API reads the mode at start. With Compose, run `docker compose -f deploy/compose.yaml up -d api` after you edit `api.env`. On NixOS, `nixos-rebuild switch` restarts it.
+
+With `operator`:
+
+| Effect | Detail |
+|---|---|
+| `POST /v1/groups` | Answers `403 group_creation_closed` before it reads the token or spends a budget. Nothing is stored. |
+| The app | Reads `GET /v1/instance`. It hides "Create group" and "Restore from a file" and says: "New groups are created by the person who runs this server. Ask them for a link." An app that has not asked yet shows the form, and shows the same sentence when the server answers 403. |
+| Existing groups | Joining, syncing, pushing, exports, delete, and link rotation are unchanged. |
+| Restore from a file and the JSON import | Both make a new group with `POST /v1/groups`, so both are refused. The Splitwise import works inside an existing group and is not affected. To restore a file, set `GROUP_CREATION=open`, restart the API, let the member restore, then set it back. |
+| Your own groups | `balance-admin groups create` works in both modes. |
+
+### List, inspect, and delete groups
+
+On NixOS:
+
+```sh
+sudo balance-admin groups list
+sudo balance-admin groups list --sort activity --inactive-days 90
+sudo balance-admin groups show GROUP_ID
+sudo balance-admin groups delete GROUP_ID
+sudo balance-admin groups delete GROUP_ID --yes
+sudo balance-admin stats
+```
+
+With Docker Compose:
+
+```sh
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts --help
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --sort activity --inactive-days 90
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --json --limit 50
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups show GROUP_ID
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID --yes
+docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts stats
+```
+
+| Command | Result |
+|---|---|
+| `groups list` | One row per group: ID, name, created date, time of the newest event, members (active/archived), expenses, events, event bytes, file bytes, PIN set, state. `--sort created\|activity\|size\|events`, `--limit N`, `--inactive-days N`, `--json`. It reads in pages, so many groups need little memory. |
+| `groups show ID` | The same fields, member names, currencies, counts by event type, open import batches. It prints no expense text, amount, payment detail, or photo. `--events N` prints the last N events as stored JSON, with a warning that this is member data. `--json` prints JSON. |
+| `groups create` | Makes a group and prints its join link once. See [Create a group](#create-a-group). |
+| `groups delete ID --yes` | Deletes a group like a member delete: tombstone, 410 for every client, files and rows removed. Without `--yes` it prints what it would delete and exits with code 5. If the object store is down, the group is still marked deleted and the worker finishes the purge. |
+| `stats` | Groups by state, events and bytes against the instance caps, files and bytes against the file cap, groups created per month for 12 months. `--json` prints JSON. |
+
+What the tool cannot do:
+
+- It cannot make a join link for an existing group. The server keeps only a hash of the token. Send a new link with `groups create`, or ask a member to rotate the link in the app.
+- It never prints token hashes, grant hashes, PIN hashes, or the database URL.
+- "State" is `active`, `pending DATE`, or `deleting`. `pending DATE` means the retention warning period, with the planned date. `deleting` means marked deleted, purge not finished. A group whose purge ended has no row. `stats` counts its tombstone.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | OK |
+| 1 | Failed |
+| 2 | Usage error or invalid value |
+| 3 | Configuration error |
+| 4 | Group not found |
+| 5 | `--yes` missing |
+| 6 | Refused because the server is at a cap |
+
+**Tested so far.** The tool has tests against an in-memory database. It has not been run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres.
+
+## Status
+
+The deploy files are checked but have not been run by the project. Please run the checklist once and report what fails.
+
+| Part | State |
+|---|---|
+| Images (`deploy/Dockerfile`) | Not built yet. Every `COPY` path was checked against the file layout. |
+| Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check, MinIO init, or backup has run. |
+| Caddy config | Not loaded by Caddy yet. `caddy validate` has not run. |
+| Operator tool | Tested against an in-memory database here. Not run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres. |
+| Hosted receipt scan | Not called against the live Claude API yet. Its tests use a fake `fetch`. |
+| What may break | A pnpm install error, a missing file in an image, a health check, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
+
+## Stack reference
+
+The [quick start](#quick-start) copies the settings and starts the stack. This section holds the rest: how to stop it, local runs, the start order, the ports, and the files.
+
+To stop the stack, run this. The data stays in the volumes:
 
 ```bash
 docker compose -f deploy/compose.yaml down
@@ -108,7 +284,6 @@ docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_US
 | File | Purpose |
 |---|---|
 | `deploy/compose.yaml` | Services, networks, volumes, ports. No secrets. Has a check for placeholder passwords. |
-| `deploy/compose.scan.yaml` | Optional overlay: a vision runtime (Ollama) on your GPU for the receipt scan. |
 | `deploy/Dockerfile` | One file, three image targets: `api`, `worker`, `web`. |
 | `.dockerignore` | Keeps tests, docs, and `config/*.env` out of the build context. |
 | `config/Caddyfile` | Serves the web app. Sends `/v1` to the API. Sets cache rules. |
@@ -120,7 +295,6 @@ docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_US
 | `config/migrate.env.example` | The migration job: only `DATABASE_URL`. |
 | `config/worker.env.example` | Worker: tick, health file, exchange rates, clean up, retention. |
 | `config/web.env.example` | Caddy: the site address (your domain) and the API upstream. |
-| `config/scan.env.example` | Local receipt scan: runtime URL, model, timeout, queue. Only for the scan overlay. |
 | `config/*.env` | Your real settings, copied from the examples. Ignored by git. Never commit them. |
 
 ## First deploy checklist
@@ -138,14 +312,9 @@ Do these steps in order. Stop at the first step that fails, and fix it before yo
 | 7 | MinIO init | `minio-init` exited 0, and the API logs `object storage ready (s3)` |
 | 8 | Health checks through Caddy | `ok`, a JSON `status` of `ok`, and a CSP header |
 | 9 | Rate provider fetch | `rates backfilled` in the worker log, and rows in `fx_rates` |
-| 10 | Scan overlay: image tag and digest | `docker pull` works, and you hold a digest |
-| 11 | Scan overlay: start and pull the model | `ollama list` shows the model |
-| 12 | Scan overlay: close the network | `true` from `network inspect`, and `receipt scan is on` in the API log |
-| 13 | Backup and restore drill | The restored scratch database has the same event count |
+| 10 | Backup and restore drill | The restored scratch database has the same event count |
 
-Steps 10 to 12 are optional. Skip them when you do not use the local receipt scan.
-
-**Step 1: copy the env files and set real passwords.** Copy and edit them as in [Start](#start). Then search for placeholders:
+**Step 1: copy the env files and set real passwords.** Copy and edit them as in the [quick start](#quick-start). Then search for placeholders:
 
 ```bash
 grep -l 'change-me' config/postgres.env config/minio.env config/api.env config/migrate.env config/worker.env
@@ -227,59 +396,7 @@ docker compose -f deploy/compose.yaml logs --no-log-pipe worker
 docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*), max(date) from fx_rates"'
 ```
 
-**Step 10: scan overlay, image tag and digest.** The overlay names the tag `ollama/ollama:0.40.19`. If `docker pull` fails, pick a tag that exists and set `SCAN_RUNTIME_IMAGE` to it. Read the digest and keep it in the shell. Use the same value on every later compose command for the overlay.
-
-```bash
-docker pull ollama/ollama:0.40.19
-```
-
-```bash
-docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.40.19
-```
-
-```bash
-export SCAN_RUNTIME_IMAGE=ollama/ollama:0.40.19@sha256:<digest from the previous command>
-```
-
-**Step 11: scan overlay, start and pull the model.** The host needs an NVIDIA GPU and the NVIDIA Container Toolkit. The model name is `SCAN_MODEL` of `config/scan.env`. The pull needs outbound internet, so the `scan` network is not yet internal.
-
-```bash
-cp config/scan.env.example config/scan.env
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull qwen2.5vl:7b
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama list
-```
-
-**Step 12: scan overlay, close the network.** After the pull, restart with `SCAN_NETWORK_INTERNAL=true`. The runtime then has no route to the internet. Then check the API.
-
-```bash
-SCAN_NETWORK_INTERNAL=true docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
-```bash
-docker network inspect balance_scan --format '{{.Internal}}'
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml logs --no-log-pipe api
-```
-
-```bash
-curl -s https://your.domain.example/v1/scan/status
-```
-
-The status answer must read `"enabled":true`. Then run the evaluation (section "Choose a model") before you trust the model.
-
-**Step 13: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the MinIO volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository.
+**Step 10: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the MinIO volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository.
 
 ```bash
 docker compose -f deploy/compose.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$HOME/balance-drill.dump"
@@ -317,6 +434,39 @@ tar tzf "$HOME/balance-drill-minio.tgz" | head
 
 The volume `balance_caddydata` holds the certificates. Back it up the same way when you want to keep them. A real restore of the files needs a stopped stack and a fresh volume. This drill does not cover it.
 
+## Backups and updates
+
+### Backups
+
+Back up the database and the attachment files together. A database row without its file shows as "not found" in the app. A file without its row is never served.
+
+| What | In the Compose stack | How |
+|---|---|---|
+| Database | Volume `balance_pgdata`, service `postgres` | `pg_dump` in the `postgres` container. Step 10 of the [checklist](#first-deploy-checklist) has the command. |
+| Attachment files | Volume `balance_miniodata` | Archive the volume, as in step 10. With the `filesystem` driver, back up the folder `OBJECT_STORAGE_PATH`. |
+| Certificates | Volume `balance_caddydata` | Optional. Caddy gets new certificates on its own. |
+| Settings | `config/*.env`, `config/limits.json` | Keep a private copy. The env files hold passwords. |
+
+Run the backup on a schedule and keep the copies off the server. A deleted group stays in old backups until they expire.
+
+**Restore is not written yet.** The drill of step 10 restores the dump into a scratch database only. A full restore needs a stopped `api` and `worker`. Then load the dump into an empty database, and the files into a fresh volume. Try it on a spare machine before you need it.
+
+On NixOS, the "Backups" section of the module's README shows a backup with `services.postgresqlBackup` and restic.
+
+### Updates
+
+1. Take a database backup. Migrations only go forward.
+2. Get the new code with `git pull`.
+3. Build and start again. Compose runs `migrate` before the new `api` (see [Migrations](#migrations)).
+4. Check `ps` and the logs, as in step 5 of the [quick start](#quick-start).
+
+```bash
+docker compose -f deploy/compose.yaml build
+docker compose -f deploy/compose.yaml up -d
+```
+
+The base images are pinned by digest. [Update the pinned images](#update-the-pinned-images) says how to move them. On NixOS, follow "Upgrades and rollbacks" in the module's README.
+
 ## Passwords
 
 The example files hold placeholder passwords that start with `change-me`. Replace every one of them, also the password inside `DATABASE_URL`. A good way to make one:
@@ -330,7 +480,188 @@ Two checks stop a start with a placeholder:
 - The API refuses to start when `DATABASE_URL`, `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, or `OBJECT_STORAGE_SECRET_KEY` still holds one. `migrate` reads only `DATABASE_URL`, and checks that one. The error names the setting, never the value.
 - Compose runs a small `preflight` service first. If `postgres.env` or `minio.env` still holds a placeholder (`MINIO_APP_PASSWORD` too), it fails and Postgres and MinIO do not start.
 
-For local work only, the development settings of [Start](#start) accept the placeholders. Never use them on a server.
+For local work only, the development settings of the [stack reference](#stack-reference) accept the placeholders. Never use them on a server.
+
+## The client IP and the proxy
+
+The API limits requests for each client IP. Behind Caddy, every request reaches the API from Caddy's address. So the API must read the real client address from the `X-Forwarded-For` header that Caddy sets. If it does not, all users share one limit, and one stranger can use it up for everyone.
+
+You tell the API how many proxies sit in front of it with `TRUSTED_PROXY_HOPS` in `config/api.env`:
+
+| Setup | `TRUSTED_PROXY_HOPS` |
+|---|---|
+| Clients connect to the API directly | `0` |
+| Caddy from this repository, facing the internet (the default) | `1` |
+| A CDN or load balancer, then Caddy | `2` (and Caddy must trust that proxy) |
+
+How it works. Each proxy adds the address of the peer it saw. With N hops, the API takes the entry that is N places from the right end of the header. Entries further left can be written by the client, so they are never used. The shipped Caddyfile sets the header itself with `header_up X-Forwarded-For {remote_host}`, so a header sent by a client is thrown away.
+
+Rules that keep this safe:
+
+- The API must be reachable only through the proxy. Do not publish the API port (compose does not). If a client can reach the API directly, it can write any address in the header and dodge the per-IP limits.
+- A wrong number gives wrong limits. Too low: users get the address of a proxy and share limits. Too high: the API reads an entry that the client wrote.
+- If the header has fewer entries than the hop count, the API falls back to the socket address.
+
+The API refuses to start when `API_HOST` is not a loopback address (for example `0.0.0.0`) and `TRUSTED_PROXY_HOPS` is `0`, because that is the setup where a proxy is most likely forgotten. If clients really connect to the API directly, set `API_ACK_NO_PROXY=true` to say so.
+
+`TRUST_PROXY=true` still works as an old name for one hop. Prefer `TRUSTED_PROXY_HOPS`.
+
+## Same origin only
+
+The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.
+
+## On-device reader files
+
+The app reads receipts on the phone (D33). The build puts the reader files in `/ocr/` of the web root, in one folder per version: `/ocr/ppocrv4-en-1-ort1.31.1/` for PaddleOCR (about 21 MB). They are not in the service worker precache. A phone downloads them at its first scan.
+
+| Fact | Detail |
+|---|---|
+| Caddy | `handle /ocr/*` serves them with `Cache-Control: public, max-age=31536000, immutable`. Caddy sends `.mjs` as JavaScript and `.wasm` as `application/wasm`. Nothing to set. |
+| Transfer | The `encode` rule packs the 14.8 MB WebAssembly to about 3.8 MB. The first PaddleOCR download is about 10 MB on the wire. |
+| Headers | No new header. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. The reader runs one thread: `Cross-Origin-Embedder-Policy` is not sent. |
+| Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR. The app then says that it could not read the receipt on this device, and offers to enter the items by hand, or the server reader when it is on. There is no second reader. |
+| Old devices | A browser with no WebAssembly SIMD cannot run the reader. It downloads nothing, and the scan screen says so at once. |
+
+### PDF reader files
+
+The app reads receipt PDFs on the phone with pdf.js (Apache-2.0, see `apps/web/ocr-models/NOTICE.md`). The PDF never goes to the server.
+
+| Fact | Detail |
+|---|---|
+| Code | Two hashed files in `/assets/`: `pdfjs-<hash>.js` (about 445 kB, 134 kB gzip) and the worker `pdf.worker-<hash>.js` (about 1.2 MB). The app loads them only when someone picks a PDF. |
+| Data | `/pdfjs/6.5.438/` holds about 3 MB in about 200 files: `standard_fonts/` (`.pfb`, `.ttf`), `cmaps/` (`.bcmap`), `wasm/` (`.wasm`, `.js`), `iccs/` (`.icc`) and the `LICENSE`. A PDF fetches only the files it needs, often none. |
+| Caddy | `handle /pdfjs/*` serves the folder with `Cache-Control: public, max-age=31536000, immutable`. A missing file is a 404. `/assets/*` already has the same rule. |
+| Service worker | None of these files is in the precache. The service worker keeps each one in the cache `balance-pdfjs-6.5.438` after its first use, so a PDF opens offline once the reader has run. |
+| Headers | No new header. The CSP already allows same origin scripts, workers, fetches and `'wasm-unsafe-eval'`. |
+| Another server | Serve `/pdfjs/` as static files with the same cache header. Send `.js` as JavaScript and `.wasm` as `application/wasm`. Never answer a missing file there with `index.html`. |
+
+## Receipt scan with the Claude API (optional, hosted)
+
+The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional (decision D20). The one that ships uses the hosted Claude API of Anthropic. It is off by default. It reads up to 12 photos of one long receipt in one scan. Another provider is a code change: [Adding a receipt reader](../docs/developer-guide.md#8-adding-a-receipt-reader).
+
+**The receipt photos leave your server.** They go to Anthropic over HTTPS for each scan that a person starts with "Read on the server". A receipt can show personal data, such as a shop address, a date and time, and the last digits of a card. Tell the people of your groups before you turn it on, and read [docs/06-privacy.md](../docs/06-privacy.md). The on-device reader stays the default of the app (D33).
+
+```mermaid
+flowchart LR
+  app["App"] -->|"photos, HTTPS"| caddy["Caddy"]
+  caddy --> api["API (one process)"]
+  api -->|"photos, HTTPS"| claude["api.anthropic.com"]
+  claude -->|"items, tax, tip, total"| api
+  api -->|"draft after the poll"| app
+```
+
+| Fact | Detail |
+|---|---|
+| Status | **Not called against the live service yet.** The adapter ran only against a fake `fetch`. Run the live check below once before you rely on it. |
+| Network | The `api` container needs outbound HTTPS to `api.anthropic.com` (port 443). It has it through the `edge` network. If your host or firewall blocks outbound traffic, allow that one host. |
+| Off by default | No `SCAN_PROVIDER` means the scan is off. The scan routes answer `404` and `GET /v1/scan/status` says `{"enabled":false}`. The app hides the server choice. A scan key with no `SCAN_PROVIDER` stops the start. |
+| No GPU | It needs no GPU and no other service. |
+| The key | `ANTHROPIC_API_KEY` in `config/api.env`. The API reads it at start and sends it in one header to `api.anthropic.com` and nowhere else. It is never logged, never in an error, and never sent to an app. Never commit `config/api.env`. |
+| Fixed address | The provider address is fixed in the code. Only `API_ENV=development` may change it, for tests. Redirects are refused. |
+| Where jobs live | In the memory of the API process during the job only. Never in the database, object storage, or a log. A restart loses the jobs that run, and the app shows a failed scan. |
+| **One API process** | A job exists only in the process that took it. With two API processes, a poll can reach the other one and get `404`. Run one API process, or make the proxy send one client to one process (sticky routing by client IP or by the `Authorization` header). The scan has no shared queue. The shipped compose stack runs one `api` service. Do not scale it with `--scale api=2` while the scan is on. |
+| Cost | Each photo is billed by Anthropic. The photo budgets below cap the photos for each IP key and each group. The group quota and the active job caps still apply. |
+| Retries | A `429`, `5xx`, or `529` (overloaded) answer gets one more try after a short wait (at most 10 s). Any other error gets none. |
+
+### Turn it on
+
+Add these lines to `config/api.env` (the template has them, commented):
+
+```bash
+SCAN_PROVIDER=anthropic
+ANTHROPIC_API_KEY=your-key
+```
+
+Restart the stack:
+
+```bash
+docker compose -f deploy/compose.yaml up -d
+```
+
+The log shows `receipt scan is on (anthropic, model claude-haiku-5-5)`. The status route answers `"provider":"anthropic"` and `"max_photos":12`:
+
+```bash
+curl -s https://your.domain.example/v1/scan/status
+```
+
+To turn it off, remove `SCAN_PROVIDER` and the other scan keys from `config/api.env` and restart `api`.
+
+### Settings of the hosted provider
+
+| Where | Key | Default | Meaning |
+|---|---|---|---|
+| `config/api.env` | `SCAN_PROVIDER` | none | `anthropic`. Unset: the scan is off. Any other value stops the start, with the list of providers. |
+| `config/api.env` | `ANTHROPIC_API_KEY` | none | Required. At most 512 printable characters, no spaces. |
+| `config/api.env` | `SCAN_ANTHROPIC_MODEL` | `claude-haiku-5-5` | The model. |
+| `config/api.env` | `SCAN_ANTHROPIC_MAX_TOKENS` | `16000` | Most output tokens of one answer, 1024 to 32000. A cut answer fails as `response_too_large`. |
+| `config/api.env` | `SCAN_ANTHROPIC_TIMEOUT_SECONDS` | `60` | Most seconds of one request, each try. At most `SCAN_TIMEOUT_SECONDS`. |
+| `config/api.env` | `SCAN_ANTHROPIC_BASE_URL` | none | Tests only. Needs `API_ENV=development`. |
+| `config/api.env` | `SCAN_TIMEOUT_SECONDS` | `90` | Most seconds for one scan, both tries and the wait. Then the job is `failed` with `timeout`. |
+| `config/api.env` | `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH` | `1`, `8` | Scans that run at once, and scans that may wait. A new scan over the queue gets `503 scan_busy`. |
+| `config/api.env` | `SCAN_RESPONSE_FORMAT` | `json_schema` | `none` never asks the model for structured output. |
+| `config/limits.json` `scan` | `perGroupPerDay` | `20` | Scans for each group in a day. Over it: `429 scan_quota_exceeded`. In memory, resets on restart. |
+| `config/limits.json` `scan` | `perIp` | `20` in `3600` s | Scan requests for each client IP: `429 rate_limited`. |
+| `config/limits.json` `scan` | `maxActiveJobsPerIp`, `maxActiveJobsPerGroup` | `1`, `2` | Jobs that wait or run for each client IP key (IPv4 address, or IPv6 /56) and for each group: `429 rate_limited`. |
+| `config/limits.json` `scan` | `maxImageBytes`, `maxImageSide`, `maxImagePixels` | 2 MiB, 4096, 8,000,000 | Limits of each photo. Do not set `maxImageBytes` above 3,000,000. |
+| `config/limits.json` `scan` | `maxInFlight`, `maxInFlightPerIp`, `bodyDeadlineSeconds` | `4`, `1`, `20` | Image bodies read at once, and the body deadline. |
+| `config/limits.json` `scan` | `jobTtlSeconds`, `maxRetainedJobs` | `600`, `200` | A job is deleted this long after it was made, if no one read it. |
+| `config/limits.json` `scan` | `maxPhotos`, `maxTotalImageBytes` | `12`, 12,000,000 | Photos in one scan and their bytes together. `maxTotalImageBytes` is at most 20,000,000. |
+| `config/limits.json` `scan` | `apiImagesPerIp`, `apiImagesPerGroup` | `60`, `120` in `3600` s | Photos sent to the provider for each IP key and each group. Each must be at least `maxPhotos`, or the API refuses to start. |
+| `config/limits.json` `scan` | `maxImageSide` | `4096` | Must be at most 8000 for this provider. |
+
+The API refuses to start if a scan key is set with no `SCAN_PROVIDER`. Restart `api` after you edit either file. A `limits.json` from before 2026-12-07 may still hold `gpuSecondsPerIp`: remove it, or the API refuses to start (the key went with the local runtime). Caddy lets a scan upload be up to 21 MB (the largest `maxTotalImageBytes` plus the form). Every other `/v1` body keeps the 3 MB limit.
+
+### How the app sends several photos
+
+One photo is the raw image body. Several photos are one `multipart/form-data` body with one part named `photo` for each photo, top of the receipt first, each with its own `Content-Type` (`image/jpeg`, `image/png`, or `image/webp`). The API checks each photo as it checks one. More photos than the provider takes get `422 scan_too_many_photos`. `GET /v1/scan/status` gives `provider`, `max_photos`, and `max_total_image_bytes`.
+
+### Reasons that a scan fails
+
+The app polls the job and shows a fixed text for the reason. No text of the model or the provider reaches the app.
+
+| Reason | Meaning | What to check |
+|---|---|---|
+| `runtime_unavailable` | The API could not reach the provider, or it was busy. The scan is not counted for the group. | The detail word below. |
+| `runtime_error` | The provider answered with an error. | The detail word below. |
+| `timeout` | The scan ran past `SCAN_TIMEOUT_SECONDS`. | Raise the timeout. |
+| `bad_output` | The answer was not the expected JSON. | Usually a photo that is not a receipt. |
+| `response_too_large` | The answer was over 256 KiB, or cut at the token cap. | Scan fewer photos. |
+| `internal` | The API failed on its own. | The API log. |
+
+The API log has one line for each failed job with the reason, and sometimes a fixed detail word: `scan job failed: timeout` or `scan job failed: runtime_error (auth)`. It never holds an image, an answer, a provider message, or a key.
+
+### Failure details of the hosted provider
+
+The app sees the reason only. The API log adds a fixed detail word.
+
+| Reason (detail) | Meaning | What to check |
+|---|---|---|
+| `runtime_error` (`auth`) | The provider refused the key (401). | The key in `config/api.env`. |
+| `runtime_error` (`forbidden`) | The key may not use the model or the API (403). | The account and the model name. |
+| `runtime_error` (`request_refused`) | Any other 4xx, for example a photo the provider does not take. | The model name. The photo size limits. |
+| `runtime_unavailable` (`rate_limited`, `overloaded`, `server`) | 429, 529, or 5xx, also after the one retry, or a `retry-after` over 10 s. The scan is not counted for the group. | The rate limits and the status of the provider. |
+| `runtime_unavailable` (`network`) | No answer: DNS, TLS, or a blocked outbound route. | Outbound HTTPS from `api` to `api.anthropic.com`. |
+| `timeout` (`request_timeout`) | One request ran past `SCAN_ANTHROPIC_TIMEOUT_SECONDS`. | Raise it, up to `SCAN_TIMEOUT_SECONDS`. |
+| `bad_output` (`refusal`, `empty`, `stop_reason`) | The model refused, gave no text, or stopped for another reason. | Usually a photo that is not a receipt. |
+| `response_too_large` (`max_tokens`) | The answer was cut at `SCAN_ANTHROPIC_MAX_TOKENS`. | Raise it, or scan fewer photos. |
+
+### Live check and evaluation
+
+The unit tests never call the provider. One opt-in test sends a synthetic drawn receipt (no real receipt, no personal data), once as one photo and once as two overlapping photos. Each run is billed:
+
+```bash
+SCAN_LIVE_TEST=1 ANTHROPIC_API_KEY=your-key pnpm vitest run --project @balance/api apps/api/test/scan/anthropic-live.test.ts
+```
+
+To compare models on a folder of receipt images that each have a `name.expected.json` next to them (the format is in `tests/fixtures/receipts/images`), run `pnpm --filter @balance/eval eval -- --dir <folder> --models claude-haiku-5-5,claude-sonnet-5-5` with `ANTHROPIC_API_KEY` set. Each image is billed.
+
+To score the provider on your own receipt photos, put them in the git-ignored folder `tests/eval/local-receipts/costco-uk` (the default), in top-to-bottom name order. Then run the script below. It sends all photos as one scan and compares the draft with `packages/core/test/receipt/fixtures/uk-warehouse.truth.json`, with the same metrics as the on-device reader. With no key or no folder it prints a note and stops. It never copies the photos, but running it sends them to Anthropic:
+
+```bash
+ANTHROPIC_API_KEY=your-key pnpm --filter @balance/eval claude-receipts
+```
+
+Use `--dir` and `--truth` for another folder and truth file. Each photo must be at most 5 MB.
 
 ## Images
 
@@ -480,122 +811,43 @@ An object store that is down is logged as a code (`attachment clean up failed: S
 
 Back up the object store together with the database. A database row without its file shows as "not found" in the app. A file without its row is never served.
 
-## Group delete and retention
+## Live updates (Server-Sent Events)
 
-A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash (`docs/02-architecture.md`, section 10).
+Each open app holds one stream: `GET /v1/groups/{id}/stream` (D08). It sends only the new head seq of the group. The device then pulls the events. Details and a diagram are in `docs/02-architecture.md` section 8.6.
 
 ```mermaid
 flowchart LR
-  m["Member types the group name"] --> mark["Mark deleted and write tombstone"]
-  w["Worker: idle 24 months and warned 30 days"] --> mark
-  mark --> files["Delete objects"]
-  files --> rows["Delete rows"]
-  rows --> again["Delete objects again"]
-  again --> row["Delete group row"]
-  mark -.->|"from now on"| gone["Every request gets 410 group_deleted"]
+  dev["Devices"] -->|"stream, head seq only"| api["API process"]
+  dev -->|"pull events"| api
+  api -->|"one LISTEN connection"| pg[("Postgres")]
+  worker["Worker"] -->|"append with NOTIFY"| pg
+  api -->|"push with NOTIFY"| pg
 ```
 
-| Setting in the `retention` section of `config/limits.json` | Default | Meaning |
+| Setting in the `stream` section of `config/limits.json` | Default | Meaning |
 |---|---|---|
-| `enabled` | `true` | `false`: no inactive group is deleted and the API reports no date. Members can still delete a group. |
-| `inactiveMonths` | `24` | Months with no member activity before deletion. At least 3. |
-| `warningDays` | `30` | Days of warning. The worker deletes only when the warning was recorded at least this long ago. 7 to 365, shorter than `inactiveMonths`. |
-| `maxDeletesPerTick` | `20` | Most groups deleted in one tick (unfinished purges first). Most 1000. |
-| `maxClockSkewSeconds` | `300` | When the database clock and the worker clock differ by more, the job skips the tick and logs `clock_skew`. Most 86400. |
-
-| Setting in `config/worker.env` | Default | Meaning |
-|---|---|---|
-| `GROUP_RETENTION_ENABLED` | `true` | `false`: the worker runs no retention job. The job needs the `OBJECT_STORAGE_*` settings, also when `ATTACHMENT_GC_ENABLED=false`. |
+| `maxPerGroup` | `50` | Open streams for one group |
+| `maxPerIp` | `20` | Open streams for one client IP |
+| `maxPerInstance` | `2000` | Open streams for one API process |
+| `openPerIp` | `60` in `60` s | Stream opens for one client IP. Its own bucket: it never uses the pull budget. |
+| `heartbeatSeconds` | `25` | A comment line that keeps idle streams alive through proxies |
+| `recheckSeconds` | `30` | Each stream checks its token and PIN grant again this often |
+| `pollSeconds` | `2` | Head reads while the notice connection to Postgres is down |
+| `retrySeconds` | `3` | Retry hint sent to devices |
+| `busyRetrySeconds` | `30` | `Retry-After` of a `429` for a full cap |
+| `maxLifetimeSeconds` | `3600` | The API closes a stream after this long. The device opens a new one. |
 
 What to know:
 
 | Topic | Detail |
 |---|---|
-| Activity | An accepted event by a member, or "Keep group" in the app. Recurring posts by the worker and reads do not count. |
-| Warning | In the last `warningDays` the app shows "This group will be deleted on DATE unless someone adds an entry" with a "Keep group" button. |
-| Clock | All times are read from the database clock. A warning time in the future (the clock moved back) is reset to now. |
-| Crash or store failure | The group stays marked and answers `410`. The retention job finishes the purge on a later tick. With retention off, the rows and files stay until it runs. |
-| Tombstone | The table `deleted_groups` keeps the SHA-256 of the group ID and of the last token, for good. No name, no date. |
-| Logs | Codes and counts only, never group IDs or names. |
-| Backups | A deleted group stays in old backups until they expire. |
-
-## Operator tool
-
-`balance-admin` is a command-line tool for the person who runs the server. There is no web admin page. It reads the same database settings as the API, never starts the HTTP server, opens one short connection, and exits. It adds convenience, not new access: the operator can already read the database (`docs/06-privacy.md`).
-
-**Not run yet.** The tool has tests against an in-memory database. It has not been run in a container or against a real Postgres.
-
-Run it in the `api` container, which already holds `DATABASE_URL`, `LIMITS_FILE`, and the object storage settings:
-
-```sh
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts --help
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --sort activity --inactive-days 90
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups list --json --limit 50
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups show GROUP_ID
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts stats
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups create --name "Flat 12" --currency EUR --member Ana --member Ben --base-url https://balance.example.org
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID
-docker compose -f deploy/compose.yaml exec api node --import tsx src/admin/cli.ts groups delete GROUP_ID --yes
-```
-
-Without a TTY, add `-T` after `exec`. On a machine with Node and the repository, `pnpm --filter @balance/api admin groups list` does the same.
-
-| Command | Result |
-|---|---|
-| `groups list` | One row per group: ID, name, created date, time of the newest event, members (active/archived), expenses, events, event bytes, file bytes, PIN set, state. `--sort created\|activity\|size\|events`, `--limit N`, `--inactive-days N`, `--json`. It reads in pages, so many groups need little memory. |
-| `groups show ID` | The same fields, member names, currencies, counts by event type, open import batches. It prints no expense text, amount, payment detail, or photo. `--events N` prints the last N events as stored JSON, with a warning that this is member data. |
-| `groups create` | Makes a group and prints its join link once. It works with both values of `GROUP_CREATION`. `--base-url` is the public address of your site. `--member` is repeated, the first is the creator. `--time-zone` defaults to `UTC`. |
-| `groups delete ID --yes` | Deletes a group like a member delete: tombstone, 410 for every client, files and rows removed. Without `--yes` it prints what it would delete and exits with code 5. If the object store is down, the group is still marked deleted and the worker finishes the purge. |
-| `stats` | Groups by state, events and bytes against the instance caps, files and bytes against the file cap, groups created per month for 12 months. |
-
-What the tool cannot do:
-
-- It cannot make a join link for an existing group. The server keeps only a hash of the token. Send a new link with `groups create`, or ask a member to rotate the link in the app.
-- It never prints token hashes, grant hashes, PIN hashes, or the database URL.
-- "State" is `active`, `pending DATE` (in the retention warning period, with the planned date), or `deleting` (marked deleted, purge not finished). A group whose purge ended has no row. `stats` counts its tombstone.
-
-Exit codes: 0 ok, 1 failed, 2 usage or invalid value, 3 configuration, 4 group not found, 5 `--yes` missing, 6 refused because the server is at a cap.
-
-### Only the operator creates groups
-
-By default anyone can create a group in the app. To close that, set this in `config/api.env` and restart the API:
-
-```
-GROUP_CREATION=operator
-```
-
-| Effect | Detail |
-|---|---|
-| `POST /v1/groups` | Answers `403 group_creation_closed` before it reads the token or spends a budget. Nothing is stored. |
-| The app | Reads `GET /v1/instance`. It hides "Create group" and "Restore from a file" and says: "New groups are created by the person who runs this server. Ask them for a link." An app that has not asked yet shows the form, and shows the same sentence when the server answers 403. |
-| Existing groups | Joining, syncing, pushing, exports, delete, and link rotation are unchanged. |
-| Restore from a file and the JSON import | Both make a new group with `POST /v1/groups`, so both are refused. The Splitwise import works inside an existing group and is not affected. To restore a file, set `GROUP_CREATION=open`, restart the API, let the member restore, then set it back. |
-| Your own groups | `balance-admin groups create` works in both modes. |
-
-## The client IP and the proxy
-
-The API limits requests for each client IP. Behind Caddy, every request reaches the API from Caddy's address. So the API must read the real client address from the `X-Forwarded-For` header that Caddy sets. If it does not, all users share one limit, and one stranger can use it up for everyone.
-
-You tell the API how many proxies sit in front of it with `TRUSTED_PROXY_HOPS` in `config/api.env`:
-
-| Setup | `TRUSTED_PROXY_HOPS` |
-|---|---|
-| Clients connect to the API directly | `0` |
-| Caddy from this repository, facing the internet (the default) | `1` |
-| A CDN or load balancer, then Caddy | `2` (and Caddy must trust that proxy) |
-
-How it works. Each proxy adds the address of the peer it saw. With N hops, the API takes the entry that is N places from the right end of the header. Entries further left can be written by the client, so they are never used. The shipped Caddyfile sets the header itself with `header_up X-Forwarded-For {remote_host}`, so a header sent by a client is thrown away.
-
-Rules that keep this safe:
-
-- The API must be reachable only through the proxy. Do not publish the API port (compose does not). If a client can reach the API directly, it can write any address in the header and dodge the per-IP limits.
-- A wrong number gives wrong limits. Too low: users get the address of a proxy and share limits. Too high: the API reads an entry that the client wrote.
-- If the header has fewer entries than the hop count, the API falls back to the socket address.
-
-The API refuses to start when `API_HOST` is not a loopback address (for example `0.0.0.0`) and `TRUSTED_PROXY_HOPS` is `0`, because that is the setup where a proxy is most likely forgotten. If clients really connect to the API directly, set `API_ACK_NO_PROXY=true` to say so.
-
-`TRUST_PROXY=true` still works as an old name for one hop. Prefer `TRUSTED_PROXY_HOPS`.
+| Full cap | The API answers `429`. The device pulls every 60 s instead. Sync never stops. |
+| New link or PIN | Open streams of the group close at once. Those devices show "link no longer valid" or ask for the PIN. |
+| Database connections | Each API process uses one extra Postgres connection for `LISTEN`. If it drops, the API polls heads every `pollSeconds` and connects again. |
+| Caddy | The shipped Caddyfile flushes `/v1` at once (`flush_interval -1`) and does not compress the stream. Keep both if you change it. |
+| Another proxy or a CDN | It must not buffer `text/event-stream` and must allow a request to stay open for `maxLifetimeSeconds`. Many CDNs cut idle requests after 100 s. The heartbeat keeps the stream busy. |
+| Shutdown or reload | The API closes every stream. Devices reconnect after `retrySeconds`, with backoff if it keeps failing. |
+| Many people behind one IP | Raise `maxPerIp`. Each open app with a visible tab holds one stream. |
 
 ## Limits
 
@@ -643,322 +895,44 @@ A push is also checked again under the group row lock, so a request whose body a
 
 These timeouts cover receiving a request. They do not end a live update stream: a stream is a GET with no body. Streams end by their own rules below.
 
-## Live updates (Server-Sent Events)
+## Group delete and retention
 
-Each open app holds one stream: `GET /v1/groups/{id}/stream` (D08). It sends only the new head seq of the group. The device then pulls the events. Details and a diagram are in `docs/02-architecture.md` section 8.6.
+A member deletes a group in Settings (D27). The worker deletes a group with no member activity for a long time (O3). Both remove every row and every object under `<groupId>/`, in a fixed order that survives a crash (`docs/02-architecture.md`, section 10).
 
 ```mermaid
 flowchart LR
-  dev["Devices"] -->|"stream, head seq only"| api["API process"]
-  dev -->|"pull events"| api
-  api -->|"one LISTEN connection"| pg[("Postgres")]
-  worker["Worker"] -->|"append with NOTIFY"| pg
-  api -->|"push with NOTIFY"| pg
+  m["Member types the group name"] --> mark["Mark deleted and write tombstone"]
+  w["Worker: idle 24 months and warned 30 days"] --> mark
+  mark --> files["Delete objects"]
+  files --> rows["Delete rows"]
+  rows --> again["Delete objects again"]
+  again --> row["Delete group row"]
+  mark -.->|"from now on"| gone["Every request gets 410 group_deleted"]
 ```
 
-| Setting in the `stream` section of `config/limits.json` | Default | Meaning |
+| Setting in the `retention` section of `config/limits.json` | Default | Meaning |
 |---|---|---|
-| `maxPerGroup` | `50` | Open streams for one group |
-| `maxPerIp` | `20` | Open streams for one client IP |
-| `maxPerInstance` | `2000` | Open streams for one API process |
-| `openPerIp` | `60` in `60` s | Stream opens for one client IP. Its own bucket: it never uses the pull budget. |
-| `heartbeatSeconds` | `25` | A comment line that keeps idle streams alive through proxies |
-| `recheckSeconds` | `30` | Each stream checks its token and PIN grant again this often |
-| `pollSeconds` | `2` | Head reads while the notice connection to Postgres is down |
-| `retrySeconds` | `3` | Retry hint sent to devices |
-| `busyRetrySeconds` | `30` | `Retry-After` of a `429` for a full cap |
-| `maxLifetimeSeconds` | `3600` | The API closes a stream after this long. The device opens a new one. |
+| `enabled` | `true` | `false`: no inactive group is deleted and the API reports no date. Members can still delete a group. |
+| `inactiveMonths` | `24` | Months with no member activity before deletion. At least 3. |
+| `warningDays` | `30` | Days of warning. The worker deletes only when the warning was recorded at least this long ago. 7 to 365, shorter than `inactiveMonths`. |
+| `maxDeletesPerTick` | `20` | Most groups deleted in one tick (unfinished purges first). Most 1000. |
+| `maxClockSkewSeconds` | `300` | When the database clock and the worker clock differ by more, the job skips the tick and logs `clock_skew`. Most 86400. |
+
+| Setting in `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `GROUP_RETENTION_ENABLED` | `true` | `false`: the worker runs no retention job. The job needs the `OBJECT_STORAGE_*` settings, also when `ATTACHMENT_GC_ENABLED=false`. |
 
 What to know:
 
 | Topic | Detail |
 |---|---|
-| Full cap | The API answers `429`. The device pulls every 60 s instead. Sync never stops. |
-| New link or PIN | Open streams of the group close at once. Those devices show "link no longer valid" or ask for the PIN. |
-| Database connections | Each API process uses one extra Postgres connection for `LISTEN`. If it drops, the API polls heads every `pollSeconds` and connects again. |
-| Caddy | The shipped Caddyfile flushes `/v1` at once (`flush_interval -1`) and does not compress the stream. Keep both if you change it. |
-| Another proxy or a CDN | It must not buffer `text/event-stream` and must allow a request to stay open for `maxLifetimeSeconds`. Many CDNs cut idle requests after 100 s. The heartbeat keeps the stream busy. |
-| Shutdown or reload | The API closes every stream. Devices reconnect after `retrySeconds`, with backoff if it keeps failing. |
-| Many people behind one IP | Raise `maxPerIp`. Each open app with a visible tab holds one stream. |
-
-## Receipt scan (optional, your own GPU)
-
-The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional, and there are two kinds. This section covers the local one: a vision model on your own GPU (decision D20). The photo goes to the runtime and nowhere else. The hosted kind is in the [next section](#receipt-scan-with-the-claude-api-optional-hosted).
-
-```mermaid
-flowchart LR
-  app["App"] -->|"photo, HTTPS"| caddy["Caddy"]
-  caddy --> api["API (one process)"]
-  api -->|"photo, internal network"| rt["scan-runtime<br/>Ollama on your GPU"]
-  rt -->|"items, tax, tip, total"| api
-  api -->|"draft after the poll"| app
-```
-
-| Fact | Detail |
-|---|---|
-| Status | **Not run yet.** `docker compose config` parses the overlay. The scan code ran only against fake runtimes. |
-| Model | `config/scan.env.example` names `qwen2.5vl:7b` as a starting point for a consumer GPU. It was not chosen by a test. Run the evaluation below on your own receipts and change `SCAN_MODEL`. |
-| Off by default | No `SCAN_RUNTIME_URL` means the scan is off. The scan routes answer `404` and `GET /v1/scan/status` says `{"enabled":false}`. The app hides the button. |
-| Where jobs live | In the memory of the API process. Never in the database, object storage, or a log. A restart loses the jobs that run, and the app shows a failed scan. |
-| **One API process** | A job exists only in the process that took it. With two API processes, a poll can reach the other one and get `404`. Run one API process, or make the proxy send one client to one process (sticky routing by client IP or by the `Authorization` header). The scan has no shared queue. The shipped compose stack runs one `api` service. Do not scale it with `--scale api=2` while the scan is on. |
-| Network | The runtime has no auth and an open management API (pull, create, delete a model). It sits on its own `scan` network, which only `api` and `scan-runtime` join. Postgres, MinIO, the worker, and `migrate` cannot reach it. The runtime has `mem_limit` (`SCAN_MEM_LIMIT`, default 16g) and `pids_limit` (`SCAN_PIDS_LIMIT`, default 512). Not tuned on a real GPU. |
-| **Pin the image digest** | The overlay uses the version tag `ollama/ollama:0.40.19`, not `latest`, and no digest. **You must pin it**: `docker pull ollama/ollama:0.40.19`, then `docker inspect --format '{{index .RepoDigests 0}}' ollama/ollama:0.40.19`, then set `SCAN_RUNTIME_IMAGE=ollama/ollama:0.40.19@sha256:<digest>` for the compose command. |
-| Image size | The API takes at most 2 MiB a photo by default (`scan.maxImageBytes`). Do not set it above 3,000,000. By default this provider reads one photo a scan. See `SCAN_LOCAL_MAX_PHOTOS` below. |
-
-### Start the scan
-
-You need an NVIDIA GPU, the NVIDIA driver, and the NVIDIA Container Toolkit on the host. Check the driver:
-
-```bash
-nvidia-smi
-```
-
-Copy the template. It is already set to the overlay service and to the starting model:
-
-```bash
-cp config/scan.env.example config/scan.env
-```
-
-Start the stack with the overlay:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
-Pull the model into the volume `scanmodels`. Use the name from `SCAN_MODEL`. The runtime needs outbound internet for this step only:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull qwen2.5vl:7b
-```
-
-Then cut the route out: restart with the `scan` network internal, so the runtime has no way to the internet. Use the same `SCAN_RUNTIME_IMAGE` as before:
-
-```bash
-SCAN_NETWORK_INTERNAL=true docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
-To pull another model later, start again without that variable, pull, and set it again. Changing `internal` may make Compose recreate the network. The models stay in the volume `scanmodels`. This was not tested.
-
-Check that the model is there and that it runs on the GPU:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama list
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime nvidia-smi
-```
-
-Check that the API has the scan on. The log shows `receipt scan is on`, and the status route answers `enabled: true`:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml logs --no-log-pipe api
-```
-
-```bash
-curl -s https://your.domain.example/v1/scan/status
-```
-
-Turn the scan off again by starting the stack without the overlay:
-
-```bash
-docker compose -f deploy/compose.yaml up -d --remove-orphans
-```
-
-### Settings
-
-| Where | Key | Default | Meaning |
-|---|---|---|---|
-| `config/scan.env` | `SCAN_RUNTIME_URL` | none | Base URL of the OpenAI-compatible API, with `/v1`. The scan is on only when it is set. Only an operator can set it: no request can change it. |
-| `config/scan.env` | `SCAN_MODEL` | none | Model name. Required with the URL. |
-| `config/scan.env` | `SCAN_API_KEY` | none | Optional Bearer key for a runtime that checks one. Ollama needs none. |
-| `config/scan.env` | `SCAN_LOCAL_MAX_PHOTOS` | `1` | Photos of one receipt that the local runtime reads in one chat request (1 to 12, never more than `scan.maxPhotos`). **Untested on a real GPU.** Small local models often read one image best. Raise it only after you ran the evaluation below on your own long receipts with several photos and the result is better than with one. |
-| `config/scan.env` | `SCAN_TIMEOUT_SECONDS` | `90` | Most seconds for one scan. Then the job is `failed` with `timeout`. |
-| `config/scan.env` | `SCAN_CONCURRENCY` | `1` | Scans that run at once. One for one consumer GPU. |
-| `config/scan.env` | `SCAN_QUEUE_LENGTH` | `8` | Scans that may wait. A new scan over it gets `503 scan_busy`. |
-| `config/scan.env` | `SCAN_RESPONSE_FORMAT` | `json_schema` | `none` never asks the runtime for structured output. |
-| `config/limits.json` `scan` | `perGroupPerDay` | `20` | Scans for each group in a day. Over it: `429 scan_quota_exceeded`. In memory, resets on restart. |
-| `config/limits.json` `scan` | `perIp` | `20` in `3600` s | Scan requests for each client IP: `429 rate_limited`. |
-| `config/limits.json` `scan` | `maxActiveJobsPerIp`, `maxActiveJobsPerGroup` | `1`, `2` | Jobs that wait or run for each client IP key (IPv4 address, or IPv6 /56) and for each group: `429 rate_limited`. |
-| `config/limits.json` `scan` | `gpuSecondsPerIp` | `600` in `3600` s | Run time on the scan runtime for each client IP key: `429 rate_limited`. |
-| `config/limits.json` `scan` | `maxImageBytes`, `maxImageSide`, `maxImagePixels` | 2 MiB, 4096, 8,000,000 | Limits of each photo. |
-| `config/limits.json` `scan` | `maxPhotos`, `maxTotalImageBytes` | `12`, 12,000,000 | Photos in one scan, and their bytes together. The local runtime reads one photo unless `SCAN_LOCAL_MAX_PHOTOS` is raised. More photos than the provider takes: `422 scan_too_many_photos`. |
-| `config/limits.json` `scan` | `apiImagesPerIp`, `apiImagesPerGroup` | `60`, `120` in `3600` s | Hosted provider only: photos sent to the provider for each client IP key and for each group. One token a photo: `429 rate_limited`. |
-| `config/limits.json` `scan` | `maxInFlight`, `maxInFlightPerIp`, `bodyDeadlineSeconds` | `4`, `1`, `20` | Image bodies read at once, and the body deadline. |
-| `config/limits.json` `scan` | `jobTtlSeconds`, `maxRetainedJobs` | `600`, `200` | A job is deleted this long after it was made, if no one read it. |
-
-The API refuses to start if `SCAN_MODEL` or another local scan key is set with no `SCAN_RUNTIME_URL` and no `SCAN_PROVIDER`. Restart `api` after you edit either file.
-
-### Reasons that a scan fails
-
-The app polls the job and shows a fixed text for the reason. No text of the model or the runtime reaches the app.
-
-| Reason | Meaning | What to check |
-|---|---|---|
-| `runtime_unavailable` | The API could not reach the runtime. The scan is not counted for the group. | Is `scan-runtime` running? Is the URL right? |
-| `runtime_error` | The runtime answered with an error. | `docker compose logs scan-runtime`. Is the model pulled? Does the GPU have memory? |
-| `timeout` | The scan ran past `SCAN_TIMEOUT_SECONDS`. | The first scan loads the model and is slow. Raise the timeout or use a smaller model. |
-| `bad_output` | The answer was not the expected JSON. | Try another model, or run the evaluation. |
-| `response_too_large` | The runtime sent more than 256 KiB. | A model that does not stop. Try another model. |
-| `internal` | The API failed on its own. | The API log. |
-
-The API log has one line for each failed job with the reason, and sometimes a fixed detail word: `scan job failed: timeout` or `scan job failed: runtime_error (auth)`. It never holds an image, an answer, a provider message, or a key.
-
-### Choose a model: the evaluation
-
-`tests/eval` sends a folder of receipt images to the runtime and prints a table of how many items, taxes, tips, and totals each model got right. **It has not been run against a real model yet.** Its scoring has unit tests only.
-
-The runtime has no published port. For the run, publish it on the loopback of the host only. Save this as `deploy/compose.scan-eval.yaml` (do not commit it) and remove it afterwards:
-
-```yaml
-services:
-  scan-runtime:
-    ports:
-      - '127.0.0.1:11434:11434'
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml -f deploy/compose.scan-eval.yaml up -d scan-runtime
-```
-
-Pull each model that you want to compare:
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml exec scan-runtime ollama pull gemma3:12b
-```
-
-Put your receipt images in a folder. Each `name.jpg`, `name.png`, or `name.webp` needs a `name.expected.json` next to it. The format is in `tests/fixtures/receipts/images`. Then run, from the repository root on a machine with `pnpm install` done:
-
-```bash
-SCAN_RUNTIME_URL=http://127.0.0.1:11434/v1 pnpm --filter @balance/eval eval -- --dir tests/fixtures/receipts/images --models qwen2.5vl:7b,gemma3:12b
-```
-
-The three images in the fixtures are synthetic and tiny. They only show the format. Use your own receipts for a real choice, and never commit them. When you are done, set `SCAN_MODEL` in `config/scan.env`, then remove the temporary file:
-
-```bash
-rm deploy/compose.scan-eval.yaml
-```
-
-```bash
-docker compose -f deploy/compose.yaml -f deploy/compose.scan.yaml up -d
-```
-
-## Receipt scan with the Claude API (optional, hosted)
-
-Instead of your own GPU, the scan can use the hosted Claude API of Anthropic. It is off by default. It reads up to 12 photos of one long receipt in one scan.
-
-**The receipt photos leave your server.** They go to Anthropic over HTTPS for each scan that a person starts with "Read on the server". A receipt can show personal data, such as a shop address, a date and time, and the last digits of a card. Tell the people of your groups before you turn it on, and read [docs/06-privacy.md](../docs/06-privacy.md). The on-device reader stays the default of the app (D33).
-
-```mermaid
-flowchart LR
-  app["App"] -->|"photos, HTTPS"| caddy["Caddy"]
-  caddy --> api["API (one process)"]
-  api -->|"photos, HTTPS"| claude["api.anthropic.com"]
-  claude -->|"items, tax, tip, total"| api
-  api -->|"draft after the poll"| app
-```
-
-| Fact | Detail |
-|---|---|
-| Status | **Not called against the live service yet.** The adapter ran only against a fake `fetch`. Run the live check below once before you rely on it. |
-| Network | The `api` container needs outbound HTTPS to `api.anthropic.com` (port 443). It has it through the `edge` network. If your host or firewall blocks outbound traffic, allow that one host. |
-| No GPU | It needs no GPU, no `deploy/compose.scan.yaml` overlay, no `config/scan.env`, and no `scan` network. Start the stack without the overlay. |
-| One provider | Set the keys of one provider only. The API refuses to start with `SCAN_PROVIDER=anthropic` and a `SCAN_RUNTIME_URL`, or with any other key of the local runtime. |
-| The key | `ANTHROPIC_API_KEY` in `config/api.env`. The API reads it at start and sends it in one header to `api.anthropic.com` and nowhere else. It is never logged, never in an error, and never sent to an app. Never commit `config/api.env`. |
-| Fixed address | The provider address is fixed in the code. Only `API_ENV=development` may change it, for tests. Redirects are refused. |
-| What is kept | Nothing new. The photos and the answer are in the memory of the API process during the job only, as with the local runtime. |
-| Cost | Each photo is billed by Anthropic. The photo budgets below cap the photos for each IP key and each group. The group quota and the active job caps still apply. |
-| Retries | A `429`, `5xx`, or `529` (overloaded) answer gets one more try after a short wait (at most 10 s). Any other error gets none. |
-
-### Turn it on
-
-Add these lines to `config/api.env` (the template has them, commented):
-
-```bash
-SCAN_PROVIDER=anthropic
-ANTHROPIC_API_KEY=your-key
-```
-
-Restart the stack without the scan overlay:
-
-```bash
-docker compose -f deploy/compose.yaml up -d --remove-orphans
-```
-
-The log shows `receipt scan is on (anthropic, model claude-haiku-5-5)`. The status route answers `"provider":"anthropic"` and `"max_photos":12`:
-
-```bash
-curl -s https://your.domain.example/v1/scan/status
-```
-
-To turn it off, remove `SCAN_PROVIDER` and the other scan keys from `config/api.env` and restart `api`.
-
-### Settings of the hosted provider
-
-| Where | Key | Default | Meaning |
-|---|---|---|---|
-| `config/api.env` | `SCAN_PROVIDER` | none | `anthropic` for this provider. `ollama` for the local runtime. Unset: the local runtime when `SCAN_RUNTIME_URL` is set, else the scan is off. |
-| `config/api.env` | `ANTHROPIC_API_KEY` | none | Required. At most 512 printable characters, no spaces. |
-| `config/api.env` | `SCAN_ANTHROPIC_MODEL` | `claude-haiku-5-5` | The model. |
-| `config/api.env` | `SCAN_ANTHROPIC_MAX_TOKENS` | `16000` | Most output tokens of one answer, 1024 to 32000. A cut answer fails as `response_too_large`. |
-| `config/api.env` | `SCAN_ANTHROPIC_TIMEOUT_SECONDS` | `60` | Most seconds of one request, each try. At most `SCAN_TIMEOUT_SECONDS`. |
-| `config/api.env` | `SCAN_ANTHROPIC_BASE_URL` | none | Tests only. Needs `API_ENV=development`. |
-| `config/api.env` | `SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`, `SCAN_RESPONSE_FORMAT` | `90`, `1`, `8`, `json_schema` | As for the local runtime. The job time limit holds both tries and the wait. |
-| `config/limits.json` `scan` | `maxPhotos`, `maxTotalImageBytes` | `12`, 12,000,000 | Photos in one scan and their bytes together. `maxTotalImageBytes` is at most 20,000,000. |
-| `config/limits.json` `scan` | `apiImagesPerIp`, `apiImagesPerGroup` | `60`, `120` in `3600` s | Photos sent to the provider for each IP key and each group. Each must be at least `maxPhotos`, or the API refuses to start. |
-| `config/limits.json` `scan` | `maxImageSide` | `4096` | Must be at most 8000 for this provider. |
-
-`gpuSecondsPerIp` is not used by this provider. The photo budgets take its place. Caddy lets a scan upload be up to 21 MB (the largest `maxTotalImageBytes` plus the form). Every other `/v1` body keeps the 3 MB limit.
-
-### How the app sends several photos
-
-One photo is the raw image body. Several photos are one `multipart/form-data` body with one part named `photo` for each photo, top of the receipt first, each with its own `Content-Type` (`image/jpeg`, `image/png`, or `image/webp`). The API checks each photo as it checks one. The local runtime answers `422 scan_too_many_photos` to more photos than `SCAN_LOCAL_MAX_PHOTOS` (default 1). `GET /v1/scan/status` gives `provider`, `max_photos`, and `max_total_image_bytes`.
-
-### Failure details of the hosted provider
-
-The app sees the reason only. The API log adds a fixed detail word.
-
-| Reason (detail) | Meaning | What to check |
-|---|---|---|
-| `runtime_error` (`auth`) | The provider refused the key (401). | The key in `config/api.env`. |
-| `runtime_error` (`forbidden`) | The key may not use the model or the API (403). | The account and the model name. |
-| `runtime_error` (`request_refused`) | Any other 4xx, for example a photo the provider does not take. | The model name. The photo size limits. |
-| `runtime_unavailable` (`rate_limited`, `overloaded`, `server`) | 429, 529, or 5xx, also after the one retry, or a `retry-after` over 10 s. The scan is not counted for the group. | The rate limits and the status of the provider. |
-| `runtime_unavailable` (`network`) | No answer: DNS, TLS, or a blocked outbound route. | Outbound HTTPS from `api` to `api.anthropic.com`. |
-| `timeout` (`request_timeout`) | One request ran past `SCAN_ANTHROPIC_TIMEOUT_SECONDS`. | Raise it, up to `SCAN_TIMEOUT_SECONDS`. |
-| `bad_output` (`refusal`, `empty`, `stop_reason`) | The model refused, gave no text, or stopped for another reason. | Usually a photo that is not a receipt. |
-| `response_too_large` (`max_tokens`) | The answer was cut at `SCAN_ANTHROPIC_MAX_TOKENS`. | Raise it, or scan fewer photos. |
-
-### Live check and evaluation
-
-The unit tests never call the provider. One opt-in test sends a synthetic drawn receipt (no real receipt, no personal data), once as one photo and once as two overlapping photos. Each run is billed:
-
-```bash
-SCAN_LIVE_TEST=1 ANTHROPIC_API_KEY=your-key pnpm vitest run --project @balance/api apps/api/test/scan/anthropic-live.test.ts
-```
-
-To score the provider on your own receipt photos, put them in the git-ignored folder `tests/eval/local-receipts/costco-uk` (the default), in top-to-bottom name order. Then run the script below. It sends all photos as one scan and compares the draft with `packages/core/test/receipt/fixtures/uk-warehouse.truth.json`, with the same metrics as the on-device reader. With no key or no folder it prints a note and stops. It never copies the photos, but running it sends them to Anthropic:
-
-```bash
-ANTHROPIC_API_KEY=your-key pnpm --filter @balance/eval claude-receipts
-```
-
-Use `--dir` and `--truth` for another folder and truth file. Each photo must be at most 5 MB.
-
-## On-device reader files
-
-The app reads receipts on the phone (D33). The build puts the reader files in `/ocr/` of the web root, in one folder per version: `/ocr/ppocrv4-en-1-ort1.31.1/` for PaddleOCR (about 21 MB) and `/ocr/7.0.0/` for Tesseract (about 7 MB). They are not in the service worker precache. A phone downloads one set at its first scan.
-
-| Fact | Detail |
-|---|---|
-| Caddy | `handle /ocr/*` serves them with `Cache-Control: public, max-age=31536000, immutable`. Caddy sends `.mjs` as JavaScript and `.wasm` as `application/wasm`. Nothing to set. |
-| Transfer | The `encode` rule packs the 14.8 MB WebAssembly to about 3.8 MB. The first PaddleOCR download is about 10 MB on the wire. |
-| Headers | No new header. The CSP already allows `'wasm-unsafe-eval'` and same origin workers. The reader runs one thread: `Cross-Origin-Embedder-Policy` is not sent. |
-| Another server | Serve the same folder with the same types and cache header. A wrong `.wasm` or `.mjs` type stops PaddleOCR, and the app falls back to Tesseract. |
-
-## Same origin only
-
-The web app and the API must share one origin. The Caddyfile does this: it serves the app and sends `/v1` to the API. The CSP allows `connect-src 'self'`, and the API has no CORS setting. A setup with the API on another domain is not supported. The API refuses to start if `CORS_ALLOWED_ORIGINS` is set.
+| Activity | An accepted event by a member, or "Keep group" in the app. Recurring posts by the worker and reads do not count. |
+| Warning | In the last `warningDays` the app shows "This group will be deleted on DATE unless someone adds an entry" with a "Keep group" button. |
+| Clock | All times are read from the database clock. A warning time in the future (the clock moved back) is reset to now. |
+| Crash or store failure | The group stays marked and answers `410`. The retention job finishes the purge on a later tick. With retention off, the rows and files stay until it runs. |
+| Tombstone | The table `deleted_groups` keeps the SHA-256 of the group ID and of the last token, for good. No name, no date. |
+| Logs | Codes and counts only, never group IDs or names. |
+| Backups | A deleted group stays in old backups until they expire. |
 
 ## Errors that a client can see on a full server
 

@@ -5,27 +5,6 @@
   gap: var(--space-4);
 }
 
-.balances__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.balances__top-text {
-  min-width: 0;
-}
-
-.balances__share {
-  flex: none;
-  white-space: nowrap;
-}
-
-.balances__title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-lg);
-}
-
 .balances__section {
   display: grid;
   gap: var(--space-2);
@@ -237,19 +216,6 @@
 }
 
 /* Empty state */
-.empty-state {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-  padding: var(--space-5) 0;
-}
-
-.empty-state__title {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 700;
-}
-
 /* Payments: compact rows that open the payment. */
 .payment-row {
   display: grid;

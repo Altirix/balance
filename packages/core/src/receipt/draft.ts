@@ -10,6 +10,7 @@ import {
   type ItemId,
   type MemberId,
   type RateSource,
+  type ServiceSplit,
 } from '@balance/schema';
 import { convertExpenseLines } from '../fx/lines';
 import { FxError } from '../fx/errors';
@@ -17,7 +18,7 @@ import { isCurrencyCode } from '../money/currency';
 import { MONEY_MAX_ABS } from '../money/limits';
 import { validateExpenseInvariants } from '../projection/invariants';
 import { SplitError } from '../split/errors';
-import type { ItemSplitInputs } from '../split/item';
+import { serviceSplitInput, type ItemSplitInputs } from '../split/item';
 import { deriveReceiptShares } from './assign';
 import { ReceiptError } from './errors';
 import {
@@ -112,6 +113,11 @@ export interface ReceiptDraft {
   readonly tax: number;
   readonly tax_included: boolean;
   readonly service: number;
+  /**
+   * How the service charge is split (04 section 3.16, I26). Absent or null: in proportion to the
+   * items, as before. A scan never sets it; the member picks it on the review.
+   */
+  readonly service_split?: ServiceSplit | null;
   readonly tip: number;
   /** Total printed on the receipt, or null when unknown. */
   readonly statedTotal: number | null;
@@ -397,7 +403,8 @@ export function resolveReceiptTotal(
 }
 
 /**
- * The item split inputs of a draft. `service` is written only when above 0; `tax_code`, `coupon`,
+ * The item split inputs of a draft. `service` is written only when above 0, and `service_split`
+ * only with a service and a rule other than the default (`serviceSplitInput`); `tax_code`, `coupon`,
  * and `tax_groups` only when present, so a draft without tax data gives the same inputs as before.
  */
 export function receiptSplitInputs(draft: ReceiptDraft): ItemSplitInputs {
@@ -423,6 +430,7 @@ export function receiptSplitInputs(draft: ReceiptDraft): ItemSplitInputs {
           })),
         }),
     ...(draft.service > 0 ? { service: draft.service } : {}),
+    ...serviceSplitInput(draft.service, draft.service_split),
     tip: draft.tip,
   };
 }

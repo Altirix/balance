@@ -100,9 +100,12 @@ async function panTo(from: number, to: number) {
   }
 }
 
-async function openCamera() {
+async function openCamera(mode: 'sweep' | 'photos' = 'photos') {
   await userEvent.click(await screen.findByRole('button', { name: cap.camera }));
   expect(await screen.findByRole('heading', { level: 1, name: c.title })).toBeVisible();
+  // The camera opens on the sweep; most tests here are about single photos.
+  expect(screen.getByRole('radio', { name: c.modes.sweep })).toBeChecked();
+  if (mode === 'photos') await userEvent.click(screen.getByRole('radio', { name: c.modes.photos }));
 }
 
 const stitched = (photos: number): StitchOutcome => ({
@@ -118,7 +121,7 @@ describe('entry', () => {
     renderScan();
     expect(await screen.findByRole('button', { name: cap.camera })).toBeVisible();
     expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
-    expect(screen.getByRole('button', { name: cap.choose })).toBeVisible();
+    expect(screen.getByRole('button', { name: en.scan.pdf.choose })).toBeVisible();
     expect(screen.getByTestId('scan-camera-input')).toHaveAttribute('capture', 'environment');
   });
 
@@ -142,7 +145,7 @@ describe('entry', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(text);
       expect(screen.getByRole('heading', { level: 1, name: cap.title })).toBeVisible();
       expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
-      expect(screen.getByRole('button', { name: cap.choose })).toBeVisible();
+      expect(screen.getByRole('button', { name: en.scan.pdf.choose })).toBeVisible();
     },
   );
 });
@@ -164,7 +167,7 @@ describe('guided capture for the server scan', () => {
     renderScan();
     await userEvent.click(await screen.findByRole('radio', { name: /^Read on the server/ }));
     expect(screen.getByText(cap.cameraHintServer)).toBeVisible();
-    await userEvent.click(await screen.findByRole('button', { name: cap.camera }));
+    await openCamera();
     await waitFor(
       () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(1)),
       WAIT,
@@ -208,6 +211,8 @@ describe('guided capture', () => {
     await panTo(290, 290 + FRAME_HEIGHT - 20);
     await waitFor(() => expect(guidance()).toHaveTextContent(c.guidance.lost), WAIT);
     expect(guidance()).toHaveAttribute('role', 'status');
+    // The last photo shows, to find its bottom line again; no photo is taken blindly.
+    expect(screen.getByTestId('camera-last')).toHaveTextContent(c.lastPiece);
     expect(camera.stills).toBe(2);
 
     // Back up a little: photo 3.
@@ -310,7 +315,13 @@ describe('guided capture', () => {
 
   it('has labelled controls reachable by keyboard', async () => {
     renderScan();
-    await openCamera();
+    await openCamera('sweep');
+    expect(screen.getByRole('button', { name: c.sweep.start })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: c.details.toggle })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await userEvent.click(screen.getByRole('radio', { name: c.modes.photos }));
     for (const name of [c.shutter, c.done]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
@@ -318,6 +329,117 @@ describe('guided capture', () => {
     expect(screen.getByRole('button', { name: c.back })).toBeInTheDocument();
     await userEvent.tab();
     expect(document.activeElement?.tagName).toMatch(/BUTTON|INPUT|A/);
+  });
+});
+
+describe('sweep', () => {
+  it('records a sweep down the receipt and hands the chosen frames to the reader', async () => {
+    stitch.mockResolvedValue(stitched(3));
+    renderScan();
+    await openCamera('sweep');
+    await waitFor(() => expect(guidance()).toHaveTextContent(c.sweep.ready), WAIT);
+    await userEvent.click(screen.getByRole('button', { name: c.sweep.start }));
+    await waitFor(() => expect(guidance()).toHaveTextContent(c.sweep.going), WAIT);
+    // Down the whole receipt, steadily.
+    await panTo(0, 1600 - FRAME_HEIGHT);
+    expect(screen.getByTestId('camera-sweep-kept')).toHaveTextContent(/pieces? kept/);
+    await userEvent.click(screen.getByRole('button', { name: c.sweep.done }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: c.review.title }, WAIT),
+    ).toBeVisible();
+    const pieces = within(screen.getByTestId('camera-pieces')).getAllByRole('listitem');
+    // About a third in common between neighbours: 1180 rows of travel on 420-row pictures.
+    expect(pieces.length).toBeGreaterThanOrEqual(4);
+    expect(pieces.length).toBeLessThanOrEqual(7);
+    // Every held frame is let go; no still came from the photo button.
+    expect(camera.heldOpen).toBe(0);
+    expect(camera.stills).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: c.review.read }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: en.scan.review.heading }),
+    ).toBeVisible();
+    const photos = stitch.mock.calls[0]?.[0].photos ?? [];
+    expect(photos).toHaveLength(pieces.length);
+    expect(camera.heldStills).toBeGreaterThanOrEqual(pieces.length);
+  }, 60_000);
+
+  it('keeps the bottom of the receipt when the sweep ends by itself on the newest frame', async () => {
+    // A copy of a frame takes a moment, as on a phone: the sweep ends on the look that kept the
+    // bottom frame, before its copy is made.
+    camera.holdDelayMs = 30;
+    stitch.mockResolvedValue(stitched(3));
+    renderScan();
+    await openCamera('sweep');
+    await waitFor(() => expect(guidance()).toHaveTextContent(c.sweep.ready), WAIT);
+    await userEvent.click(screen.getByRole('button', { name: c.sweep.start }));
+    await panTo(0, 1600 - FRAME_HEIGHT);
+    // Held still at the bottom: the sweep ends by itself.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: c.review.title }, { timeout: 10_000 }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: c.review.read }));
+    await screen.findByRole('heading', { level: 1, name: en.scan.review.heading });
+    // The type of each still names its row: the pieces run down to the bottom.
+    const rows = (stitch.mock.calls[0]?.[0].photos ?? []).map((p) =>
+      Number(/row=(\d+)/.exec(p.file.type)?.[1]),
+    );
+    expect(rows).toEqual([...rows].sort((a, b) => a - b));
+    expect(rows[0]).toBeLessThanOrEqual(30);
+    expect(rows.at(-1)).toBe(1600 - FRAME_HEIGHT);
+    expect(camera.heldOpen).toBe(0);
+  }, 60_000);
+
+  it('goes to photos and says why when the phone looks too slowly', async () => {
+    camera.frameDelayMs = 400;
+    renderScan();
+    await openCamera('sweep');
+    await waitFor(() => expect(guidance()).toHaveTextContent(c.sweep.ready), WAIT);
+    await userEvent.click(screen.getByRole('button', { name: c.sweep.start }));
+    expect(await screen.findByText(c.sweep.slow, {}, { timeout: 8_000 })).toBeVisible();
+    expect(screen.getByRole('radio', { name: c.modes.photos })).toBeChecked();
+    expect(screen.getByRole('button', { name: c.shutter })).toBeVisible();
+    expect(camera.heldOpen).toBe(0);
+  }, 30_000);
+});
+
+describe('camera details', () => {
+  it('are off by default, show the live numbers, and copy a short text without pictures', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderScan();
+    await openCamera();
+    expect(screen.queryByTestId('camera-details')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: c.details.toggle }));
+    const panel = screen.getByTestId('camera-details');
+    await waitFor(() => expect(screen.getByTestId('camera-number-fps')).toBeVisible(), WAIT);
+    expect(within(panel).getByTestId('camera-number-stream')).toHaveTextContent('1080x1440');
+    expect(within(panel).getByTestId('camera-number-analysis')).toHaveTextContent('320x420');
+    expect(within(panel).getByTestId('camera-number-sharpBase')).toBeVisible();
+    await userEvent.click(within(panel).getByRole('button', { name: c.details.copy }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const text = (writeText.mock.calls[0] as unknown as [string])[0];
+    expect(text).toMatch(/^Receipt camera numbers\n/);
+    expect(text).toMatch(/sharpness: [\d.]+ to [\d.]+, mean/);
+    expect(text).toMatch(/stream: 1080x1440/);
+    expect(text).not.toMatch(/blob|data:|still|held at/);
+    expect(text.split('\n').length).toBeLessThan(30);
+    expect(
+      await within(panel).findByText(c.details.copied, { selector: '[role=status]' }),
+    ).toBeInTheDocument();
+  }, 20_000);
+
+  it('warns when the camera picture is small', async () => {
+    camera.streamWidth = 480;
+    camera.streamHeight = 640;
+    renderScan();
+    await openCamera();
+    expect(await screen.findByTestId('camera-lowres')).toHaveTextContent(c.lowResolution);
+  });
+
+  it('shows the ring on the way to the automatic photo', async () => {
+    renderScan();
+    await openCamera();
+    expect(await screen.findByTestId('camera-ring', {}, WAIT)).toBeInTheDocument();
   });
 });
 

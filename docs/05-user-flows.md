@@ -1,5 +1,7 @@
 # 05 User flows and wireframes
 
+> Part of the developer docs: the design reference for the screens. To learn how to use the app, read the [user guide](guide/README.md).
+
 This document follows [00-decisions.md](00-decisions.md). Feature IDs (F01 to F16), decision IDs (D01 to D34), and terms come from that file.
 
 ## 1. Personas
@@ -275,11 +277,11 @@ flowchart TD
   P -->|"Failed or timeout"| M["Member types items by hand"]
   E --> F["Item assignment: tap name, tap items"]
   M --> F
-  F --> G["Service shared in proportion"]
+  F --> G["Service shared as the receipt says"]
   G --> H["Save expense with receipt attached"]
 ```
 
-The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos go to the group's server. There the operator's own GPU reads them. Or the server sends them on to the Claude API of Anthropic, when the operator chose that. Before the member sends, the app says which one. With the hosted runtime it also says two things. Receipts can show personal details, such as part of a card number. Reading on the device keeps the photos on the phone. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
+The default reader runs on the device (D33). It needs no server and no connection once the reader files are on the device. The server scan (D20) is optional: when the operator turns it on, the member can choose it. Its photos go to the group's server, which sends them on to the Claude API of Anthropic. Before the member sends, the app says so. It also says two things. Receipts can show personal details, such as part of a card number. Reading on the device keeps the photos on the phone. A scan takes several seconds. The app shows progress. Any member can assign items for any member (D21).
 
 #### g1. Scan and review
 
@@ -290,11 +292,13 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Entry | "Scan receipt" on the Add expense screen. It always shows, also offline, because the default reader runs on the device. `GET /v1/scan/status` only decides if the server choice is offered. The answer is kept for the session. |
 | Choice | With the server scan off or not reachable: no choice, the photo is read on the device. With the server scan on: "Read on this device" (default, private, works offline once the reader is downloaded) and "Read on the server (better with hard receipts)". |
 | First use | The first time, the reader files come from the app's own origin: about 21 MB, or about 7 MB for the smaller reader of a weak device. The capture view says "Getting the reader ready, about N MB, once". The progress view shows the percent. Later scans use the copy on the device, also offline. Offline with no copy: the screen says so and offers "Enter the items by hand". |
-| Capture | "Take a photo" opens the camera. "Choose a photo" opens the gallery. "Enter the items by hand" opens the review with no lines filled. |
-| Scan with camera | Device path only. A live view with the paper outlined and one short instruction, also read out by screen readers. The first photo comes by itself when the picture is sharp, flat, and still. The member then moves down slowly. A photo comes each time about a third of the last one is still in view. "You moved too far. Go back up a little" shows when the overlap is lost. The shutter button always works, and auto capture can be turned off. "Done" ends it. |
+| Capture | "Take a photo" opens the camera. "Photo or PDF" opens the gallery or the files, with the hint "Got the receipt as a PDF from the shop's app? Pick the file." "Enter the items by hand" opens the review with no lines filled. |
+| PDF or screenshot | One PDF, always read on the device ([02 Architecture](02-architecture.md) section 13.6). The progress view shows while the pages are opened. The review says "PDF, 2 pages, 14 items" and "Read from the PDF's own text". A page that is only a picture is read like a photo, and the review says "This page was a picture, so it was read like a photo". No second reading is offered. The totals check and every edit work as for photos. The photos panel does not show. A long screenshot picked on its own is cut into parts and read the same way ("Screenshot, 8 items"). A PDF with photos, two PDFs, a PDF over 10 MB or 12 pages, a locked, damaged or empty PDF: a plain message with "Try again" and "Enter the items by hand". |
+| Scan with camera | Device path only. A live view with the paper outlined and one short instruction, also read out by screen readers. Two ways: "Sweep" (the default, for a long receipt) and "Photos". Sweep: the member taps "Start" and moves down without stopping. The sharpest picture of each part is kept. "A little slower" shows when the move is too fast or blurred, and "Keep going" when the camera lost track for a moment. "Done", moving off the receipt, or holding still at the end ends it. The fewest pictures that cover the receipt go on. A phone too slow to follow goes to Photos with a note. Photos: the first comes by itself within about 3 seconds of paper in view, the sharpest of the last moments if the hand is never still. A ring fills on the way. A photo comes each time about a third of the last one is still in view, with no wait for stillness. "Lost my place. Go back to the last line you see in the strip" shows with the last photo when the overlap is lost. No photo is taken while lost, except one after a few seconds, placed by reading. The shutter button always works, and auto capture can be turned off. A short vibration and flash mark each photo. "Details" shows the camera's numbers, and "Copy numbers" copies a short text of them. A small camera picture shows "hold the phone closer". |
 | Check the photos | After "Done": the photos joined one under another, as a preview only. Each photo has "Retake" and "Remove". "Add more photos" goes back to the camera. "Read the receipt" reads each photo, as with photos from the gallery. |
-| No camera | A browser that cannot open the camera, a refused permission, or a camera that fails gives a plain message. "Take a photo" and "Choose a photo" stay as before. |
-| Several photos | Device path only. A long receipt takes several photos. "Choose a photo" takes many at once. After the first photo, the review has "Add another photo" and a list of the photos in order, each with "Retake" and "Remove". The tip says: overlap each photo with the last by a few lines, any order works. Up to 12 photos. The server path takes as many photos as the server allows (`max_photos`): one by default for a local runtime, up to 12 for the hosted reader. The capture view says how many. |
+| No camera | A browser that cannot open the camera, a refused permission, or a camera that fails gives a plain message. "Take a photo" and "Photo or PDF" stay as before. |
+| Several photos | Device path only. A long receipt takes several photos. "Photo or PDF" takes many photos at once. After the first photo, the review has "Add another photo" and a list of the photos in order, each with "Retake" and "Remove". The tip says: overlap each photo with the last by a few lines, any order works. Up to 12 photos. The server path takes as many photos as the server allows (`max_photos`): up to 12 for the Claude API reader. The capture view says how many. |
+| Lines read twice | After a scan of several photos, from the camera or the gallery: a run of two or more lines that reads the same as an earlier run is marked "May be read twice". A card says which lines, with the printed total and item count now and without them. "Remove the duplicates" removes the copy in one tap. Nothing is removed without the tap. One item listed twice is not marked. |
 | Prepare | The app resizes the photo and removes EXIF and other metadata. For the server, within the limits that the status answer gives. For the device reader, the photo is also made grey and, if small, larger. |
 | Progress | A bar and the stage in words. Device: getting the reader ready (with percent), starting the reader, reading. Server: preparing, sending, waiting in line, reading (the app reads the job every 2 seconds). "Cancel" stops the run, ends the reader worker, and goes back to the camera view. A device run stops by itself after 2 minutes. |
 | Review | The draft as a list the member can edit. See the table below. |
@@ -310,6 +314,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | Warnings | Each warning of the scan is plain text with the words "From the scan" ("From the reader" on the device path). A warning about one line sits under that line and goes away when the member edits that field. The other warnings sit beside their field. |
 | Tax | An amount and the switch "Prices include tax". The switch starts from what the scan read. On: the tax is shown, not added. |
 | Service charge and tip | An amount each. Empty is 0. |
+| Split the service charge | Shows when the service charge is above 0. In proportion (the default), Equally, or One person. One person shows a list of members, which starts with you. |
 | Currency | The currency picker of the expense form. A foreign currency shows the rate section of the expense form (provider rate, or "Enter my own rate"). |
 | Total check | "Total on the receipt" and a live check. A match shows a tick. A gap shows the difference and two fixes: "Add an adjustment line" (one line with the difference, to assign like any item) or "Use the sum of the lines" (the printed total becomes the sum). Saving waits until the total matches. |
 | Expense fields | Description, date, category, and who paid (one person or several, as in the expense form). |
@@ -349,7 +354,7 @@ The scan screen is at `/group/scan`. The review screen is the last view of the s
 | 2 | Member picker | Selects the member who gets the tapped items. Any member can be selected. |
 | 3 | Item rows | Name and price of each line. |
 | 4 | Assign circles | Tap to assign. Several members share an item equally. |
-| 5 | Service row | Shared in proportion to assigned items (D21). |
+| 5 | Service row | Shared in proportion to assigned items (D21) by default. The receipt can split it equally between everyone with an item, or give it all to one person (04 Algorithms 3.16). |
 | 6 | Totals | Each member total. Sum equals the receipt total. |
 | 7 | Save | Saves the expense with item shares. |
 
@@ -406,7 +411,7 @@ The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored
 | Item rows | One large button for each line: name, price, and who is on it in words and initials. A line with no one has a dashed border and the words "No one yet". |
 | Tap a row | Adds the chosen member to the line, or removes them. Several members on one line share it equally. |
 | Shares button, or long press | Opens the shares of the line. Each member has a minus and a plus button. "Ana 2 of 3" means Ana had 2 of 3 beers. Weight 0 removes the member. |
-| Extras | Discount, tax, service charge, and tip of the receipt, shared in proportion to the items. |
+| Extras | Discount, tax, service charge, and tip of the receipt, shared in proportion to the items. When the service charge is split equally or by one person, its row says so. That choice is changed by editing the expense. |
 | Totals | Each member's total with the parts (items, discount, tax, service, tip), the part that no one has yet, and the receipt total. They update with each tap. |
 | Split the rest among everyone | Gives each line with no member to every member who was active on the expense date, with equal shares. |
 | Split the rest among some members | The same, with a choice of members. |
@@ -432,7 +437,7 @@ The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored
 |---|---|
 | Expenses list | Open receipts show the badge "Open receipt", also in the row name. The row opens the assign screen. |
 | Expense detail | The lines with who had what, the extras, the state line, each member's total so far (open receipts), and the button "Assign items". |
-| Add and edit expense | A receipt line can have a negative price. It is a discount line. Weights, quantity, and service charge of a saved receipt stay when it is edited. |
+| Add and edit expense | A receipt line can have a negative price. It is a discount line. Weights, quantity, service charge, and how the service charge is split stay when a saved receipt is edited. |
 
 ### h. Set up a recurring bill (F05)
 
@@ -633,6 +638,25 @@ All wireframes use sample data. Amounts add up on each screen.
 | Sync error | "Cannot sync. Retry" | Dark pill | Tap to retry. Data stays safe. |
 
 Every state has a text label. Colour is never the only signal.
+
+### Landing and entry screens
+
+| Part | Rule |
+|---|---|
+| App bar | The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
+| Landing | The mark on its tile, then one heading: "Split bills with friends and see who owes whom". Then one line on what the app does and five checked points: No account, No email, No ads, No tracking, Works offline. |
+| Actions | Open server: "Create group" and "Restore from a file". Closed server: the operator notice in their place. A device with a group also gets "Open" and the group name first. "Have a group link?" closes the page. |
+| Ready offline | After the first load the app says "Ready to use offline." On entry screens this is a small toast at the foot of the content column. It does not move the page and closes with one tap. |
+| Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
+
+### Back
+
+| Rule | Detail |
+|---|---|
+| Back is "up" | The back arrow goes to the parent of the screen, never to a deeper screen. |
+| Parent | Each screen has a fixed parent. A link that opens a screen from somewhere else passes its origin, and the origin is then the parent. Example: Add expense opened from Balances goes back to Balances. |
+| No loops | When the parent is the page right before this one, Back returns to it as it was, with the typed text still there. Otherwise Back replaces the screen with its parent. The history never grows Add, Scan, Add, Scan. |
+| After a reload | Back still goes up, to the origin when it is known, else to the fixed parent. |
 
 ### Empty states
 

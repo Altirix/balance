@@ -1,0 +1,222 @@
+# Developer guide
+
+This part of the documentation says how Balance is built. Start here, then read the reference documents.
+
+To use the app, read the [user guide](guide/README.md). To run a server, read the [operator guide](../deploy/README.md).
+
+| Section | Topic |
+|---|---|
+| 1 | The system on one screen |
+| 2 | Repository layout |
+| 3 | Run it locally |
+| 4 | Run the tests |
+| 5 | Where to start reading |
+| 6 | The reference documents |
+| 7 | Tech stack |
+| 8 | Adding a receipt reader |
+
+## 1. The system on one screen
+
+Every change is an event, and events are never edited or deleted. A new expense, an edit, a payment, a member leaving, and an undo are all events. Each event gets its own ID on the phone. Balances come from replaying the log, with the same code on the phone and on the server.
+
+```mermaid
+flowchart LR
+    subgraph phone["Phone (browser)"]
+        ui["Web app<br/>React"]
+        log[("Event log<br/>IndexedDB")]
+    end
+    ui -->|"new event"| log
+    log -->|"replay: balances, activity, undo"| ui
+    log <-->|"push and pull over HTTPS"| caddy["Caddy"]
+    caddy --> api["API<br/>Hono on Node"]
+    api --> pg[("Event log<br/>PostgreSQL")]
+    api --> files[("Photos<br/>S3 or folder")]
+    worker["Worker<br/>recurring bills, rates, clean up"] --> pg
+    api -->|"live update: new head"| caddy
+```
+
+That one log gives three features:
+
+| Feature | How the log gives it |
+|---|---|
+| Activity log with undo | The log is the history. Undo adds a new event that restores the earlier state. |
+| Offline sync | A phone keeps its events and sends them later. Sending the same event twice makes one copy. |
+| Correct history | Roster changes are dated events. A flatmate who leaves in May does not change the bills of March. |
+
+| Rule | Detail |
+|---|---|
+| No accounts | A group link holds a secret token. The server stores only its hash. |
+| One append path | Pushes from phones and posts by the worker go through the same transaction. |
+| No calls between processes | The API and the worker share the database. They never call each other. |
+| Pure core | `packages/core` has no I/O, no clock, and no random. Phone and server fold events with it. |
+| Own origin only | The browser talks to its own server. The content security policy enforces it. |
+
+[02 Architecture](02-architecture.md), section 1, has the full picture with every part.
+
+## 2. Repository layout
+
+The repository is a pnpm workspace.
+
+| Folder | What it holds |
+|---|---|
+| `packages/schema` | Zod schemas of events and requests, limits, IDs |
+| `packages/core` | Pure money and event logic: splits, balances, simplification, currency, recurring rules, import |
+| `apps/api` | HTTP API, event store, operator tool (`src/admin/cli.ts`) |
+| `apps/worker` | Tick loop: recurring bills, exchange rates, file clean up, retention |
+| `apps/web` | The web app (PWA): screens, local store, sync engine, receipt reader |
+| `tests/e2e` | Playwright tests that drive two browser phones |
+| `tests/eval` | Scan model evaluation for operators. Not part of the test run. |
+| `tests/fixtures` | Sample Splitwise and Settle Up files, sample receipts |
+| `tools/ci` | Privacy guards, request audit, layering and deploy checks |
+| `tools/docs` | The docs linter |
+| `config` | Example settings, `limits.json`, Caddy files |
+| `deploy` | Compose files, Dockerfile, operator guide |
+| `docs` | This documentation |
+
+Section 2 of [02 Architecture](02-architecture.md) gives the import rules between packages.
+
+## 3. Run it locally
+
+You need Node 22 or newer and pnpm 10. Install the dependencies:
+
+```bash
+pnpm install
+```
+
+The development API needs a PostgreSQL database (version 17 is used in the stack). It reads its settings from the environment, not from a file. The web dev server sends `/v1` requests to port 3000.
+
+Start the API in one terminal. Use your own database address:
+
+```bash
+API_ENV=development API_PORT=3000 \
+DATABASE_URL=postgres://balance:balance@localhost:5432/balance \
+OBJECT_STORAGE_DRIVER=memory LIMITS_FILE=../../config/limits.json \
+pnpm --filter @balance/api dev
+```
+
+Start the web app in a second terminal, then open the address it prints:
+
+```bash
+pnpm --filter @balance/web dev
+```
+
+`API_ENV=development` accepts the example passwords and the in-memory file store. Never use it on a server. `config/api.env.example` lists every setting.
+
+To retake the screenshots of the README and the user guide, run `pnpm screenshots`.
+
+## 4. Run the tests
+
+Run the unit tests. They include the privacy guards and the layering checks:
+
+```bash
+pnpm test
+```
+
+Run one package:
+
+```bash
+pnpm vitest run --project @balance/core
+```
+
+Run the end-to-end tests. They build the web app, start the API on an in-memory database, and drive two browser phones:
+
+```bash
+pnpm --filter @balance/e2e exec playwright test --trace off
+```
+
+Check the docs:
+
+```bash
+pnpm --filter @balance/tools-docs lint:docs
+```
+
+[CONTRIBUTING.md](../CONTRIBUTING.md) lists every check that CI runs.
+
+## 5. Where to start reading
+
+| To understand | Read | Then the code |
+|---|---|---|
+| The words and the rules | [00 Decisions](00-decisions.md), sections 2 and 4 | |
+| What each feature must do | [01 Features](01-features.md) | `apps/web/src/screens` |
+| How the parts fit | [02 Architecture](02-architecture.md), sections 1, 2, and 8 | `apps/api/src/main.ts`, `apps/worker/src/main.ts`, `apps/web/src/sync` |
+| The events | [03 Data model](03-data-model.md), sections 3 and 4 | `packages/schema/src/events` |
+| The money maths | [04 Algorithms](04-algorithms.md), sections 1, 2, and 5 | `packages/core/src/split`, `packages/core/src/balance` |
+| What the screens show | [05 User flows](05-user-flows.md) | `apps/web/src/i18n` holds every text |
+| What is stored | [06 Privacy](06-privacy.md) | `tools/ci/privacy-guards.config.json` |
+
+## 6. The reference documents
+
+| Document | Question it answers |
+|---|---|
+| [00 Decisions](00-decisions.md) | Which rules and choices does everything else follow? What does each term mean? |
+| [01 Features](01-features.md) | What can Balance do, and how do we know a feature works? |
+| [02 Architecture](02-architecture.md) | How is the system built, and how do the parts talk? |
+| [03 Data model](03-data-model.md) | Which events and tables hold the data? Which rules must stay true? |
+| [04 Algorithms](04-algorithms.md) | How do splits, rounding, currency, simplification, and import work? |
+| [05 User flows](05-user-flows.md) | What does each screen do? This is the design reference. The [user guide](guide/README.md) is for people who use the app. |
+| [06 Privacy](06-privacy.md) | What do we promise, and how do we enforce it? |
+| [Security reviews](reviews/README.md) | Which weaknesses did the reviews find, and are they fixed? |
+| [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
+
+## 7. Tech stack
+
+| Part | Built with |
+|---|---|
+| Language and repository | TypeScript in a pnpm workspace |
+| Web app | React and Vite, installable (PWA). Dexie (IndexedDB) is the store on the device. |
+| Receipt reader on the device | PaddleOCR on ONNX Runtime Web (WebAssembly). One reader, behind an interface (D35). |
+| API | Hono on Node |
+| Data | PostgreSQL with Drizzle for events. S3-compatible storage for photos. |
+| Worker | Recurring bills, exchange rates, clean up |
+| Web server | Caddy |
+| Tests | Vitest, fast-check, and Playwright |
+
+## 8. Adding a receipt reader
+
+Balance ships one reader on each side (D35): PaddleOCR on the device, and the Claude API on the server. Each side has one interface and one registry. A new reader is a module and one registry line. Nothing after the reader changes: the parsers, the review, money, events, and sync stay as they are.
+
+A new reader must read better than nothing. A poor reading looks done and hides errors. Measure it first, and say the numbers in the pull request.
+
+### 8.1 A device engine
+
+```mermaid
+flowchart LR
+    reg["readers.ts<br/>id to lazy import"] --> dev["device.ts<br/>createDeviceReader"]
+    dev -->|"createEngine(facts)"| eng["your OcrEngine"]
+    eng -->|"OcrPage"| core["parsers of core"]
+```
+
+| Step | What to do |
+|---|---|
+| 1. Module | Add `apps/web/src/features/scan/ocr/<id>-reader.ts`. Export `reader`, an `OcrReader` (`engine.ts`): `id`, `files(origin)` and `createEngine(facts)`. Copy the shape of `paddle-reader.ts`. |
+| 2. Engine | `createEngine` returns an `OcrEngine`, or null when the reader cannot run on this device (for example no WebAssembly SIMD, from `DeviceFacts`). Null shows "We could not read the receipt on this device", and nothing is downloaded. The engine has `id`, `reading` (the `ReceiptReadingOptions` of core it wants; `PADDLE_READING` is a start), `recognize(image, options)`, `terminate()` and `alive`. `recognize` gets the prepared picture as a PNG and returns an `OcrPage`: lines of text, each with a confidence from 0 to 100 and, when it has one, a box in the picture's pixels. It throws `OcrError`: `load` or `memory` when the reader cannot run here, `timeout`, `aborted` at once on an abort, `failed` for the rest. Run the work in a module worker of the app origin, and end it on `terminate`. |
+| 3. Registry | Add one line to `OCR_READERS` in `readers.ts`: `'<id>': () => import('./<id>-reader').then((m) => m.reader)`. The dynamic import keeps it out of the main bundle. |
+| 4. Choice | `SCAN_DEVICE_READER` in `features/scan/constants.ts` is the reader in use. Change it only when the new reader is better on the bake-off. |
+| 5. Files | `files(origin)` returns a `ReaderFileSet` (`assets.ts`): a cache name that starts with `balance-ocr-` and holds the version, and each file with its URL under `/ocr/<folder>/`, its size, and its SHA-256. The download checks each hash before `cache.put`, and removes the caches of other readers. |
+| 6. Build | Add the reader to `READER_SOURCES` in `apps/web/ocr-assets.ts`, so the build copies its files and stops on a wrong version or hash. Models made for the reader go in `apps/web/ocr-models/`. |
+| 7. Licences | Add a section to `apps/web/ocr-models/NOTICE.md` with each package, model, and licence, and copy the licence text next to it when it is new. |
+| 8. Service worker | Add a `CacheFirst` route for the new folder in `apps/web/pwa.config.ts`, same origin and `pathname.startsWith`, as the PaddleOCR route. Keep `ocr/**` out of the precache. |
+| 9. Privacy guard | `pnpm --filter @balance/web build`, then the privacy guard in `tools/ci` reads `apps/web/dist`. A URL in the new files fails it. If the library holds a dead default (a CDN path it never uses), name that prefix by file in `builtOutputScan.allowedPrefixes` of `tools/ci/privacy-guards.config.json`, with the reason. Never allow a host for all files. The CSP stays as it is: `'wasm-unsafe-eval'` and `worker-src 'self'`. |
+| 10. Measure | Add the engine to `tests/eval/src/ocr-bakeoff.ts` and run `pnpm --filter @balance/eval ocr-bakeoff` on the local receipt photos. Compare lines found and money fixes with `v4-en:soft`. Add the result to `tests/eval/results/ocr-bakeoff.md`. |
+| 11. Tests | A unit test like `apps/web/test/ocr-device.test.ts` ("a reader added through the registry"): register the module next to `OCR_READERS`, scan through `runOnDevice`, and check the draft. Check that `createEngine` gives null where the reader cannot run. |
+
+### 8.2 A server provider
+
+```mermaid
+flowchart LR
+    env["SCAN_PROVIDER"] --> reg["providers.ts<br/>registry"]
+    reg -->|"configure, limitIssues"| cfg["scan/config.ts"]
+    reg -->|"open(config)"| rd["ScanReader"]
+    rd -->|"read(images, options, signal)"| svc["scan/service.ts"]
+```
+
+| Step | What to do |
+|---|---|
+| 1. Module | Add `apps/api/src/scan/<id>.ts` that exports a `ScanProvider` (`scan/provider.ts`). Copy the shape of `anthropic.ts`. |
+| 2. Interface | `id` is the value of `SCAN_PROVIDER`. `envKeys` lists its own keys; a key of a provider that was not chosen stops the start. `configure(get, shared, issues)` reads and checks the keys and returns a `ScanConfig` with its own fields, or null with the problems in `issues`. No problem text may hold a key or any part of one. `limitIssues(limits)` adds its own checks of the `scan` limits. `open(config)` returns a `ScanReader`. |
+| 3. Reading | `ScanReader.read(images, { baseCurrency }, signal)` gets the photos of one receipt in order, top first, and returns `{ draft, warnings }`. The service checks it with `ScanJobResponse`. Throw `ScanRuntimeError` with a reason code (`runtime_unavailable` gives the group its scan back) and a fixed detail word, never provider text. Rethrow an abort of `signal`. A provider whose model writes the JSON of `scanModelJsonSchema` wraps its call in `readerFromAnswers`, which parses and builds the draft as the Claude API provider does, with `SCAN_SYSTEM_PROMPT`. |
+| 4. Safety | Use a fixed address, or one only the operator sets. Refuse redirects. Read the answer up to a cap (`readText`). Send the photos and the fixed instructions only, nothing of the request. Never log a photo, an answer, or a key. |
+| 5. Registry | Add the module to `PROVIDERS` in `scan/providers.ts`. `SCAN_PROVIDERS` and the error text of `SCAN_PROVIDER` follow from it. |
+| 6. Settings | Add its keys, commented, to `config/api.env.example`, and a settings table to `deploy/README.md`. The photo budgets `apiImagesPerIp` and `apiImagesPerGroup` apply to every provider. |
+| 7. Tests | A test with a fake server, as `apps/api/test/scan/anthropic.test.ts` does with a fake `fetch`: the request, each failure, and that no key or provider text reaches a log or an answer. A config test, and the registry test of `apps/api/test/scan/provider-registry.test.ts`: register the provider in a registry passed to `parseScanConfig`, then scan through the real routes. |
+| 8. Privacy | Add the provider to [06 Privacy](06-privacy.md): where the photos go, what the provider keeps, and a row in the risk table. If the photos leave the server, the app must say so before the member sends: the web app names `anthropic` in `ScanReceipt.tsx`, `CaptureView.tsx`, and `ProgressView.tsx`; add the new id there with its own words in `i18n/en.scan.ts`. Any other id gets the generic words, which say only that the server reads the photo. |

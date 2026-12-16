@@ -1,27 +1,23 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import type { OcrPage } from '@balance/core';
+import { PADDLE_READING, type OcrPage } from '@balance/core';
+import type { PreparedImage } from '../src/features/attachments/image';
+import { SCAN_DEVICE_READER } from '../src/features/scan/constants';
+import { fileSetBytes, type ReaderFileSet } from '../src/features/scan/ocr/assets';
 import { createDeviceReader } from '../src/features/scan/ocr/device';
-import { OcrError, type OcrEngine } from '../src/features/scan/ocr/engine';
-import { OCR_CACHE_NAME, OCR_FILES } from '../src/features/scan/ocr/constants';
-import { PADDLE_CACHE_NAME, PADDLE_FILES } from '../src/features/scan/ocr/paddle-constants';
-import { fileSetBytes, paddleFileSet, tesseractFileSet } from '../src/features/scan/ocr/assets';
-import type { ReaderPlan } from '../src/features/scan/readings';
+import type { DeviceFacts, OcrEngine, OcrReader } from '../src/features/scan/ocr/engine';
+import {
+  PADDLE_CACHE_NAME,
+  PADDLE_DET_LIMIT,
+  PADDLE_DET_LIMIT_LOW_MEMORY,
+} from '../src/features/scan/ocr/paddle-constants';
+import { paddleFileSet } from '../src/features/scan/ocr/paddle-engine';
+import { paddleDetLimit } from '../src/features/scan/ocr/paddle-reader';
+import { OCR_READERS } from '../src/features/scan/ocr/readers';
+import { runOnDevice } from '../src/features/scan/ocr/run';
 
 const ORIGIN = 'https://balance.example';
-const image = new Blob(['x'], { type: 'image/png' });
-const PAGE: OcrPage = { lines: [{ text: 'TEA 2.50', confidence: 90, bbox: null }] };
-
-function engine(kind: 'paddle' | 'tesseract', result: () => Promise<OcrPage>): OcrEngine {
-  return {
-    kind,
-    alive: false,
-    recognize: vi.fn(result),
-    terminate: vi.fn(() => Promise.resolve()),
-  };
-}
-
-const paddlePlan = (): ReaderPlan => ({ engine: 'paddle', readings: 1, detLimit: 1600 });
+const STRONG: DeviceFacts = { simd: true, hardwareConcurrency: 8, deviceMemory: 8 };
 
 /** Cache Storage with the given caches already full. */
 function cachesWith(full: string[]): CacheStorage {
@@ -36,136 +32,153 @@ function cachesWith(full: string[]): CacheStorage {
   } as unknown as CacheStorage;
 }
 
-describe('the reader of the device', () => {
-  it('reads with PaddleOCR when the plan says so', async () => {
-    const paddle = engine('paddle', () => Promise.resolve(PAGE));
-    const tesseract = engine('tesseract', () => Promise.resolve(PAGE));
-    const reader = createDeviceReader({ plan: paddlePlan, paddle, tesseract, origin: ORIGIN });
-    expect(reader.engine.kind).toBe('paddle');
-    await reader.engine.recognize(image, { signal: new AbortController().signal });
-    expect(paddle.recognize).toHaveBeenCalled();
-    expect(tesseract.recognize).not.toHaveBeenCalled();
+describe('the registry of device readers', () => {
+  it('has PaddleOCR as its only reader, and the device uses it by default', () => {
+    expect(Object.keys(OCR_READERS)).toEqual(['paddle']);
+    expect(SCAN_DEVICE_READER).toBe('paddle');
+  });
+
+  it('loads PaddleOCR through the registry like any other reader', async () => {
+    const reader = createDeviceReader({ origin: ORIGIN, facts: () => STRONG });
+    expect(reader.bytes()).toBe(0);
+    const { reader: module, engine } = await reader.load();
+    expect(module.id).toBe('paddle');
+    expect(engine?.id).toBe('paddle');
+    expect(engine?.reading).toEqual(PADDLE_READING);
     expect(reader.bytes()).toBe(fileSetBytes(paddleFileSet(ORIGIN)));
+    expect(paddleFileSet(ORIGIN).cacheName).toBe(PADDLE_CACHE_NAME);
   });
 
-  it.each(['load', 'memory'] as const)(
-    'falls back to Tesseract for the same photo and the rest of the page when PaddleOCR fails to %s',
-    async (code) => {
-      const paddle = engine('paddle', () => Promise.reject(new OcrError(code)));
-      const tesseract = engine('tesseract', () => Promise.resolve(PAGE));
-      const reader = createDeviceReader({ plan: paddlePlan, paddle, tesseract, origin: ORIGIN });
-      const page = await reader.engine.recognize(image, { signal: new AbortController().signal });
-      expect(page).toBe(PAGE);
-      expect(reader.kind()).toBe('tesseract');
-      expect(reader.engine.kind).toBe('tesseract');
-      await reader.engine.recognize(image, { signal: new AbortController().signal });
-      expect(paddle.recognize).toHaveBeenCalledTimes(1);
-      expect(tesseract.recognize).toHaveBeenCalledTimes(2);
-      expect(paddle.terminate).toHaveBeenCalled();
-    },
-  );
+  it('refuses a reader id that is not in the registry', async () => {
+    const reader = createDeviceReader({ id: 'missing', origin: ORIGIN });
+    await expect(reader.load()).rejects.toThrow(/missing/);
+  });
+});
 
-  it('does not fall back on a timeout, a cancel, or a bad picture', async () => {
-    for (const code of ['timeout', 'aborted', 'failed'] as const) {
-      const paddle = engine('paddle', () => Promise.reject(new OcrError(code)));
-      const tesseract = engine('tesseract', () => Promise.resolve(PAGE));
-      const reader = createDeviceReader({ plan: paddlePlan, paddle, tesseract, origin: ORIGIN });
-      await expect(
-        reader.engine.recognize(image, { signal: new AbortController().signal }),
-      ).rejects.toMatchObject({ code });
-      expect(reader.kind()).toBe('paddle');
-      expect(tesseract.recognize).not.toHaveBeenCalled();
+describe('the PaddleOCR plan of a device', () => {
+  it('reads at 1600 px, or at 1280 px with 4 GB of memory or less, and never smaller', () => {
+    expect(paddleDetLimit(STRONG)).toBe(PADDLE_DET_LIMIT);
+    expect(paddleDetLimit({ simd: true })).toBe(PADDLE_DET_LIMIT);
+    expect(paddleDetLimit({ simd: true, hardwareConcurrency: 2, deviceMemory: 8 })).toBe(
+      PADDLE_DET_LIMIT,
+    );
+    for (const memory of [4, 2, 1, 0.5]) {
+      expect(paddleDetLimit({ simd: true, deviceMemory: memory })).toBe(1_280);
     }
+    expect(PADDLE_DET_LIMIT_LOW_MEMORY).toBe(1_280);
   });
 
-  it('does not fall back when the scan was cancelled while PaddleOCR started', async () => {
-    const controller = new AbortController();
-    const paddle = engine('paddle', () => {
-      controller.abort();
-      return Promise.reject(new OcrError('load'));
-    });
-    const tesseract = engine('tesseract', () => Promise.resolve(PAGE));
-    const reader = createDeviceReader({ plan: paddlePlan, paddle, tesseract, origin: ORIGIN });
-    await expect(
-      reader.engine.recognize(image, { signal: controller.signal }),
-    ).rejects.toMatchObject({ code: 'load' });
-    expect(reader.kind()).toBe('paddle');
-    expect(tesseract.recognize).not.toHaveBeenCalled();
-
-    // A download cancelled midway is not a failed download either.
-    const stop = new AbortController();
-    const downloading = createDeviceReader({
-      plan: paddlePlan,
+  it('cannot run without WebAssembly SIMD: no engine, and nothing counts as on the device', async () => {
+    expect(paddleDetLimit({ ...STRONG, simd: false })).toBeNull();
+    const reader = createDeviceReader({
       origin: ORIGIN,
-      simd: true,
+      facts: () => ({ ...STRONG, simd: false }),
+      caches: cachesWith([PADDLE_CACHE_NAME]),
+    });
+    expect(await reader.engine()).toBeNull();
+    expect(await reader.isCached()).toBe(false);
+  });
+
+  it('a download cancelled midway is an aborted download', async () => {
+    const stop = new AbortController();
+    const reader = createDeviceReader({
+      origin: ORIGIN,
+      facts: () => STRONG,
       caches: cachesWith([]),
       fetch: (() => {
         stop.abort();
         return Promise.reject(new DOMException('Aborted', 'AbortError'));
       }) as unknown as typeof fetch,
     });
-    await expect(downloading.download({ signal: stop.signal })).rejects.toMatchObject({
+    await expect(reader.download({ signal: stop.signal })).rejects.toMatchObject({
       reason: 'aborted',
     });
-    expect(downloading.kind()).toBe('paddle');
   });
+});
 
-  it('offline before PaddleOCR was had, uses the Tesseract files that are on the device', async () => {
+/** The canvas steps of the page reader, with no browser: plain white pixels. */
+const pageDeps = {
+  prepare: (): Promise<PreparedImage> =>
+    Promise.resolve({
+      blob: new Blob(['x'], { type: 'image/webp' }),
+      width: 4,
+      height: 4,
+      bytes: 1,
+      mime: 'image/webp',
+      sha256: '0'.repeat(64),
+    }),
+  decode: () =>
+    Promise.resolve({
+      rgba: new Uint8ClampedArray(4 * 4 * 4).fill(255),
+      width: 4,
+      height: 4,
+      release: () => undefined,
+    }),
+  encode: () => Promise.resolve(new Blob(['x'])),
+  yieldToUi: () => Promise.resolve(),
+  online: () => true,
+};
+
+const scanInput = () => ({
+  file: new Blob(['x']),
+  currency: 'GBP',
+  signal: new AbortController().signal,
+  onStage: () => undefined,
+});
+
+/** A reader module as someone else would write it: its files, its engine, its page. */
+function fakeReaderModule(page: OcrPage, runs: boolean): OcrReader & { recognize: unknown } {
+  const recognize = vi.fn(() => Promise.resolve(page));
+  const engine: OcrEngine = {
+    id: 'fake',
+    reading: { ...PADDLE_READING, paperWidth: 1000 },
+    alive: false,
+    recognize,
+    terminate: () => Promise.resolve(),
+  };
+  const files = (): ReaderFileSet => ({ cacheName: 'balance-ocr-fake-1', files: [] });
+  return { id: 'fake', files, createEngine: () => (runs ? engine : null), recognize };
+}
+
+describe('a reader added through the registry', () => {
+  const PAGE: OcrPage = {
+    lines: [
+      { text: 'Latte 3.50', confidence: 96 },
+      { text: 'Croissant 2.75', confidence: 95 },
+      { text: 'TOTAL 6.25', confidence: 97 },
+    ],
+  };
+
+  it('reads a scan, with no change to any other code', async () => {
+    const module = fakeReaderModule(PAGE, true);
+    const readers = { ...OCR_READERS, fake: () => Promise.resolve(module) };
     const reader = createDeviceReader({
-      plan: paddlePlan,
+      readers,
+      id: 'fake',
       origin: ORIGIN,
-      simd: true,
-      online: () => false,
-      caches: cachesWith([OCR_CACHE_NAME]),
+      facts: () => STRONG,
+      caches: cachesWith(['balance-ocr-fake-1']),
     });
-    expect(await reader.isCached()).toBe(true);
-    expect(reader.kind()).toBe('tesseract');
-    // Online, the missing PaddleOCR files count as missing: they are downloaded.
-    const online = createDeviceReader({
-      plan: paddlePlan,
-      origin: ORIGIN,
-      online: () => true,
-      caches: cachesWith([OCR_CACHE_NAME]),
-    });
-    expect(await online.isCached()).toBe(false);
-    expect(online.kind()).toBe('paddle');
+    const out = await runOnDevice(scanInput(), { ...pageDeps, reader });
+    expect(module.recognize).toHaveBeenCalledTimes(1);
+    expect(out.kind).toBe('done');
+    if (out.kind !== 'done') return;
+    expect(out.draft.items.map((i) => i.line_minor)).toEqual([350, 275]);
+    expect(out.draft.total_minor).toBe(625);
   });
 
-  it('when the PaddleOCR files fail to download, gets the Tesseract files instead', async () => {
-    const fetched: string[] = [];
-    const fetcher = vi.fn((input: RequestInfo | URL) => {
-      const url = String(input);
-      fetched.push(url);
-      return Promise.reject(new TypeError('offline'));
-    });
+  it('that cannot run on this device gives the message, and no other reader is tried', async () => {
+    const module = fakeReaderModule(PAGE, false);
+    const paddle = vi.fn(OCR_READERS.paddle);
     const reader = createDeviceReader({
-      plan: paddlePlan,
+      readers: { paddle, fake: () => Promise.resolve(module) },
+      id: 'fake',
       origin: ORIGIN,
-      simd: true,
-      caches: cachesWith([]),
-      fetch: fetcher as unknown as typeof fetch,
+      facts: () => STRONG,
     });
-    await expect(reader.download({})).rejects.toMatchObject({ reason: 'network' });
-    expect(reader.kind()).toBe('tesseract');
-    expect(fetched[0]).toContain(PADDLE_FILES.runtime.file);
-    expect(fetched.at(-1)).toContain(OCR_FILES.loader.file);
-    expect(reader.bytes()).toBe(fileSetBytes(tesseractFileSet(ORIGIN, true)));
-
-    // With the Tesseract files on the device already, the fallback needs no download.
-    const cached = createDeviceReader({
-      plan: paddlePlan,
-      origin: ORIGIN,
-      simd: true,
-      caches: cachesWith([OCR_CACHE_NAME]),
-      fetch: (() => Promise.reject(new TypeError('offline'))) as unknown as typeof fetch,
-    });
-    await cached.download({});
-    expect(cached.kind()).toBe('tesseract');
-  });
-
-  it('keeps each reader in its own cache', () => {
-    expect(paddleFileSet(ORIGIN).cacheName).toBe(PADDLE_CACHE_NAME);
-    expect(tesseractFileSet(ORIGIN, true).cacheName).toBe(OCR_CACHE_NAME);
-    expect(PADDLE_CACHE_NAME).not.toBe(OCR_CACHE_NAME);
+    const out = await runOnDevice(scanInput(), { ...pageDeps, reader });
+    expect(out).toEqual({ kind: 'failed', failure: { kind: 'reader_unavailable' } });
+    expect(module.recognize).not.toHaveBeenCalled();
+    expect(paddle).not.toHaveBeenCalled();
   });
 });

@@ -27,6 +27,7 @@ import { amountError } from './amount-error';
 import { RateSection } from '../expenses/RateSection';
 import { PhotoSection } from '../attachments/PhotoSection';
 import '../../styles/balances.css';
+import { navigateUp } from '../../features/navigation/up';
 
 /** Settle up: pick or confirm who pays whom, set the amount (partial is fine), mark as paid. */
 export function SettleUp() {
@@ -34,7 +35,7 @@ export function SettleUp() {
   if (session.status !== 'ready') {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.balances.settle.title}</h1>
+        <PageHeader title={t.balances.settle.title} />
       </section>
     );
   }
@@ -47,7 +48,7 @@ function SettleBody({ group, memberId }: { group: GroupRow; memberId: string }) 
   if (!state || !view) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{t.balances.settle.title}</h1>
+        <PageHeader title={t.balances.settle.title} />
       </section>
     );
   }
@@ -146,7 +147,7 @@ function SettleForm({ group, memberId, view, state }: SettleFormProps) {
       // The payment is queued: its photos may upload now. It never waits for them.
       await releaseDrafts(getDb(), photoOwnerId);
       kickUploads(group.group_id);
-      void navigate('/group');
+      navigateUp(navigate, '/group');
     } catch {
       setFailed(true);
       setConfirming(false);

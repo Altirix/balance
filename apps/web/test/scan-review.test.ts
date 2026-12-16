@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ExpenseCreatedPayload } from '@balance/schema';
+import { ExpenseCreatedPayload, newId } from '@balance/schema';
 import { loadState } from '../src/group/local';
 import {
   clearReviewDraft,
@@ -301,6 +301,22 @@ describe('review draft storage', () => {
     expect(loadReviewDraft(g.groupId)).toBeNull();
   });
 
+  it('keeps the service charge choice, and reads an older draft as in proportion', () => {
+    const s = withTitle(reviewFromScan(gbpDraft({ service_minor: 60 }), [], defaults()));
+    saveReviewDraft(g.groupId, { ...s, serviceSplit: { mode: 'equal' } });
+    expect(loadReviewDraft(g.groupId)?.serviceSplit).toEqual({ mode: 'equal' });
+    const key = `balance:scan-review:${g.groupId}`;
+    const kept = JSON.parse(window.sessionStorage.getItem(key) ?? '{}') as {
+      state: Record<string, unknown>;
+    };
+    delete kept.state.serviceSplit;
+    window.sessionStorage.setItem(key, JSON.stringify(kept));
+    expect(loadReviewDraft(g.groupId)?.serviceSplit).toEqual({ mode: 'proportional' });
+    kept.state.serviceSplit = { mode: 'member' };
+    window.sessionStorage.setItem(key, JSON.stringify(kept));
+    expect(loadReviewDraft(g.groupId)?.serviceSplit).toEqual({ mode: 'proportional' });
+  });
+
   it('never stores an image', () => {
     saveReviewDraft(g.groupId, reviewFromScan(restaurantDraft(), [], defaults()));
     const raw = window.sessionStorage.getItem(`balance:scan-review:${g.groupId}`) ?? '';
@@ -364,6 +380,39 @@ describe('saveReceipt', () => {
     const record = (await loadState(g.groupId)).expenses[id];
     expect(record?.data.title).toBe('Dinner');
     expect(record?.deleted).toBe(false);
+  });
+
+  it('keeps the choice for the service charge (04 Algorithms 3.16)', async () => {
+    const state = withTitle({
+      ...reviewFromScan(gbpDraft({ service_minor: 60, total_minor: 900 }), [], defaults()),
+      serviceSplit: { mode: 'member', member_id: g.dan as never },
+    });
+    await saveReceipt({
+      state,
+      ...who(),
+      baseCurrency: 'GBP',
+      groupMemberIds: ctx().groupMemberIds,
+      rate: null,
+      photo: null,
+    });
+    const payload = ExpenseCreatedPayload.parse((await created()).payload);
+    if (payload.split.method !== 'item') throw new Error('item split expected');
+    expect(payload.split.inputs.service).toBe(60);
+    expect(payload.split.inputs.service_split).toEqual({ mode: 'member', member_id: g.dan });
+  });
+
+  it('refuses to save when the fee payer is not in the group', () => {
+    const state = withTitle({
+      ...reviewFromScan(gbpDraft({ service_minor: 60, total_minor: 900 }), [], defaults()),
+      serviceSplit: { mode: 'member', member_id: newId() as never },
+    });
+    const evaluation = evaluateReview(state, ctx());
+    expect(evaluation.serviceSplitError).toBe(true);
+    expect(evaluation.ready).toBe(false);
+    // With no service charge the choice is not used, so it blocks nothing.
+    const none = evaluateReview({ ...state, service: '', total: '8.40' }, ctx());
+    expect(none.serviceSplitError).toBe(false);
+    expect(none.ready).toBe(true);
   });
 
   it('keeps the receipt discount and service, and the tax included flag', async () => {

@@ -2,6 +2,7 @@ import { SECURITY_HEADERS_FILE } from '../harness/paths.ts';
 import { readCaddyHeaders } from '../harness/security-headers.ts';
 import { addExpense, openTab, pill, startFlat, syncByReload } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { courierPdf, pdfPart } from '../support/receipt-pdf.ts';
 
 test('a full session makes no third-party request, no CSP violation, and no token in a URL', async ({
   newDevice,
@@ -41,6 +42,32 @@ test('a full session makes no third-party request, no CSP violation, and no toke
   await openTab(b.page, 'Expenses');
   await expect(b.page.getByRole('link', { name: /^Walk, / })).toBeVisible();
   await expect(pill(a.page)).toHaveText('Synced');
+
+  // A receipt PDF (02 Architecture 13.6): pdf.js, its worker, and a standard font for the PDF's
+  // font that is not embedded all come from the app's origin, under the CSP, with no error.
+  await openTab(a.page, 'Expenses');
+  await a.page
+    .getByRole('link', { name: /^Add (the first )?expense$/ })
+    .first()
+    .click();
+  await a.page.getByRole('link', { name: 'Scan receipt' }).click();
+  const pdf = courierPdf([
+    ['Corner Cafe', ''],
+    ['Flat white', '3.20'],
+    ['Banana bread', '2.80'],
+    ['TOTAL', '6.00'],
+  ]);
+  await a.page.getByTestId('scan-file-input').setInputFiles([pdfPart('cafe.pdf', pdf)]);
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Check the receipt' })).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(a.page.getByTestId('scan-pdf-text')).toBeVisible();
+  await expect(a.page.getByLabel('Total on the receipt')).toHaveValue('6.00');
+  expect(watch.requests.some((url) => url.includes('/pdfjs/6.5.438/standard_fonts/'))).toBe(true);
+  expect(watch.requests.some((url) => /\/assets\/pdf\.worker-[\w-]+\.js$/.test(url))).toBe(true);
+  expect(watch.requests.some((url) => /\/assets\/pdfjs-[\w-]+\.js$/.test(url))).toBe(true);
+  // The PDF was read on the device: no scan request.
+  expect(watch.requests.some((url) => /\/v1\/groups\/[^/]+\/scan/.test(url))).toBe(false);
 
   // The run so far: real API calls happened, all on the app origin.
   const origin = new URL(appUrl).origin;

@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
-import type { ScanProvider } from '@balance/schema';
+import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/reader-state';
@@ -24,7 +24,7 @@ interface CaptureViewProps {
   /** True when the server scan is on and this device is online: then the member can choose. */
   serverAvailable: boolean;
   /** Who reads a photo on the server. `anthropic`: the photos go on to a third party. */
-  provider?: ScanProvider;
+  provider?: ScanProviderId | undefined;
   /** Photos of one receipt that the server reads in one scan. 1 or absent: one photo. */
   serverMaxPhotos?: number;
   mode: ScanMode;
@@ -43,7 +43,7 @@ interface CaptureViewProps {
 export function CaptureView({
   camera: cameraEntry,
   serverAvailable,
-  provider = 'ollama',
+  provider,
   serverMaxPhotos = 1,
   mode,
   onModeChange,
@@ -162,9 +162,13 @@ export function CaptureView({
               type="button"
               className="button button--secondary button--block"
               onClick={() => gallery.current?.click()}
+              data-testid="scan-choose"
             >
-              {c.choose}
+              {t.scan.pdf.choose}
             </button>
+            <p className="field__hint" data-testid="scan-pdf-hint">
+              {t.scan.pdf.chooseHint}
+            </p>
           </>
         )}
         {serverAvailable && onBothChange !== undefined ? (
@@ -191,7 +195,9 @@ export function CaptureView({
               ? c.readerReady
               : reader === 'missing'
                 ? c.readerDownload(readerDownloadMb())
-                : c.readerChecking}
+                : reader === 'unsupported'
+                  ? c.readerUnsupported
+                  : c.readerChecking}
           </p>
         ) : null}
         <input
@@ -207,7 +213,7 @@ export function CaptureView({
         <input
           ref={gallery}
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           multiple={several}
           hidden
           aria-label={several ? c.inputLabelMany : c.inputLabel}

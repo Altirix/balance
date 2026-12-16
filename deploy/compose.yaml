@@ -1,5 +1,4 @@
 # Balance self-host stack: database, object storage, API, recurring bill worker, and the web edge.
-# Later phases add the scan service.
 # All settings come from the env files in ../config. No secrets here.
 #
 # This file and deploy/Dockerfile were written on a machine with no Docker daemon. The images were
@@ -165,9 +164,9 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       target: api
-    # The optional hosted receipt scan (SCAN_PROVIDER=anthropic, ANTHROPIC_API_KEY, and the other
-    # SCAN_ANTHROPIC_* keys) is set in config/api.env too. It then needs outbound HTTPS to
-    # api.anthropic.com through the edge network, and no GPU, no scan overlay, no scan network.
+    # The optional server receipt reader (SCAN_PROVIDER=anthropic, ANTHROPIC_API_KEY, and the
+    # other SCAN_ANTHROPIC_* keys) is set in config/api.env too. It then needs outbound HTTPS to
+    # api.anthropic.com through the edge network. No other service is needed.
     env_file: ../config/api.env
     environment:
       LIMITS_FILE: /etc/balance/limits.json
@@ -275,8 +274,6 @@ services:
 networks:
   edge:
   backend:
-  # The optional scan overlay (compose.scan.yaml) adds a "scan" network that only api and
-  # scan-runtime join. Nothing else in this file may join it.
 
 volumes:
   pgdata:

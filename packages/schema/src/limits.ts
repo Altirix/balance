@@ -477,7 +477,7 @@ export const SCAN_MAX_WARNINGS = 1_000;
 export const SCAN_JOB_ID_LENGTH = 22;
 
 /**
- * Most bytes that the API reads from the response of the scan runtime. A receipt answer is a few
+ * Most bytes that the API reads from the response of the scan provider. A receipt answer is a few
  * kilobytes. A longer body is cancelled and the job fails.
  */
 export const SCAN_MAX_RESPONSE_BYTES = 262_144;
@@ -509,9 +509,6 @@ export const DEFAULT_SCAN_MAX_RETAINED_JOBS = 200;
 /** Jobs that wait or run for each client IP key, and for each group (M5 review, U2). */
 export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_IP = 1;
 export const DEFAULT_SCAN_MAX_ACTIVE_JOBS_PER_GROUP = 2;
-/** GPU seconds for each client IP key in one window (M5 review, U2). */
-export const DEFAULT_SCAN_GPU_SECONDS_PER_IP_MAX = 600;
-export const DEFAULT_SCAN_GPU_SECONDS_PER_IP_WINDOW_SECONDS = 3_600;
 
 /** Largest allowed values of the `scan` section, against a typing mistake. */
 export const MAX_SCAN_PER_GROUP_PER_DAY = 10_000;
@@ -521,13 +518,10 @@ export const MAX_SCAN_JOB_TTL_SECONDS = 3_600;
 export const MAX_SCAN_RETAINED_JOBS = 10_000;
 export const MAX_SCAN_ACTIVE_JOBS = 100;
 
-/** Most tokens that the scan asks the model to write. A receipt answer is far shorter. */
-export const SCAN_MAX_OUTPUT_TOKENS = 4_096;
-
 /**
  * Most photos of one receipt in one server scan job. The same number as the on-device stitch
- * (`SCAN_MAX_PHOTOS` in apps/web/src/features/scan/constants.ts). A provider may take fewer: the
- * local runtime takes one. `scan.maxPhotos` in config/limits.json may lower it.
+ * (`SCAN_MAX_PHOTOS` in apps/web/src/features/scan/constants.ts). A provider may take fewer.
+ * `scan.maxPhotos` in config/limits.json may lower it.
  */
 export const SCAN_MAX_PHOTOS = 12;
 
@@ -551,9 +545,9 @@ export const SCAN_HOSTED_MAX_IMAGE_SIDE = 8_000;
 export const DEFAULT_SCAN_MAX_TOTAL_IMAGE_BYTES = 12_000_000;
 
 /**
- * Photos sent to a hosted provider for each client IP key and for each group in one window
- * (`scan.apiImagesPerIp`, `scan.apiImagesPerGroup`). The hosted provider bills each photo, so the
- * GPU seconds budget does not fit it. A job takes one token for each of its photos.
+ * Photos sent to the scan provider for each client IP key and for each group in one window
+ * (`scan.apiImagesPerIp`, `scan.apiImagesPerGroup`). The provider bills each photo. A job takes
+ * one token for each of its photos.
  */
 export const DEFAULT_SCAN_API_IMAGES_PER_IP_MAX = 60;
 export const DEFAULT_SCAN_API_IMAGES_PER_GROUP_MAX = 120;

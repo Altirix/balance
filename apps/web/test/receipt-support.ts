@@ -4,7 +4,12 @@ import {
   type ReceiptDraft,
   type ReceiptScanInput,
 } from '@balance/core';
-import { categoryById, newId, type ExpenseCreatedPayload } from '@balance/schema';
+import {
+  categoryById,
+  newId,
+  type ExpenseCreatedPayload,
+  type ServiceSplit,
+} from '@balance/schema';
 import { addExpense } from '../src/features/expenses/actions';
 import { seedWithDan } from './expenses-support';
 
@@ -51,6 +56,8 @@ export function receiptPayload(options: {
   assigned?: Assignment;
   /** Keep negative scan lines as discount lines that members assign. */
   negativeLines?: 'discount' | 'lines';
+  /** How the service charge is split. Absent: in proportion. */
+  serviceSplit?: ServiceSplit;
 }): ReceiptPayload {
   const scan = options.scan ?? DINNER_SCAN;
   const base = receiptDraftFromScan(scan, {
@@ -60,6 +67,7 @@ export function receiptPayload(options: {
   const lineIds: LineIds = {};
   const draft: ReceiptDraft = {
     ...base,
+    ...(options.serviceSplit === undefined ? {} : { service_split: options.serviceSplit }),
     lines: base.lines.map((line, i) => {
       const name = scan.items[i]?.name ?? `Item ${i + 1}`;
       lineIds[name] = line.item_id;
@@ -97,13 +105,20 @@ export async function seedReceipt(
       Assignment | ((g: { ana: string; ben: string; chloe: string; dan: string }) => Assignment);
     date?: string;
     scan?: ReceiptScanInput;
+    /** How the service charge is split. A function gets the member IDs of the seeded group. */
+    serviceSplit?:
+      | ServiceSplit
+      | ((g: { ana: string; ben: string; chloe: string; dan: string }) => ServiceSplit);
   } = {},
 ) {
   const g = await seedWithDan();
-  const { assigned, ...rest } = options;
+  const { assigned, serviceSplit, ...rest } = options;
   const built = receiptPayload({
     payer: g.ana,
     ...rest,
+    ...(serviceSplit === undefined
+      ? {}
+      : { serviceSplit: typeof serviceSplit === 'function' ? serviceSplit(g) : serviceSplit }),
     ...(assigned === undefined
       ? {}
       : { assigned: typeof assigned === 'function' ? assigned(g) : assigned }),

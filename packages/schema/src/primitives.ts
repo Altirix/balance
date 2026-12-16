@@ -392,8 +392,27 @@ export function positionsNamePictures(inputs: {
 }
 
 /**
+ * How the service charge (the fee) of a receipt is split (04 Algorithms 3.16, I26):
+ * `proportional` in proportion to the item subtotals, `equal` in equal parts between the members
+ * with an item, `member` all of it to one member. Absent means `proportional`.
+ */
+export const ServiceSplitMode = z.enum(['proportional', 'equal', 'member']);
+/** Service split mode type. */
+export type ServiceSplitMode = z.infer<typeof ServiceSplitMode>;
+
+/** The service split of an item split: the mode, and the member who pays for `member`. */
+export const ServiceSplit = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal(ServiceSplitMode.enum.proportional) }),
+  z.strictObject({ mode: z.literal(ServiceSplitMode.enum.equal) }),
+  z.strictObject({ mode: z.literal(ServiceSplitMode.enum.member), member_id: MemberId }),
+]);
+/** Service split type. */
+export type ServiceSplit = z.infer<typeof ServiceSplit>;
+
+/**
  * Item split input: receipt lines plus receipt-level discount, tax, service charge, and tip
  * (04 section 3). `service` is optional, so events from before the service field existed stay valid; absent means 0.
+ * `service_split` (optional) says how the service is split (I26). Absent: in proportion, as before.
  * `tax` is the whole tax of the receipt. `tax_groups` (optional, at most
  * `MAX_RECEIPT_TAX_GROUPS`, each code once) says which part of it belongs to the lines of each tax
  * code. The rest is untyped tax, shared as before. Absent or empty: the receipt folds exactly as
@@ -413,6 +432,7 @@ export const ItemSplitInputs = z
       .refine(uniqueCodes, 'Duplicate tax code')
       .optional(),
     service: NonNegativeMinorAmount.optional(),
+    service_split: ServiceSplit.optional(),
     tip: NonNegativeMinorAmount,
     receipt_pictures: z
       .array(ReceiptPicture)

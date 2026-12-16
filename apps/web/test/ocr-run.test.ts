@@ -1,3 +1,4 @@
+import { PADDLE_READING } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OcrEngine } from '../src/features/scan/ocr/engine';
 import { OcrError } from '../src/features/scan/ocr/engine';
@@ -25,13 +26,31 @@ const LINES = [
 function engineOf(
   recognize: OcrEngine['recognize'],
 ): OcrEngine & { terminate: ReturnType<typeof vi.fn> } {
-  return { recognize, terminate: vi.fn(() => Promise.resolve()), alive: false };
+  return {
+    id: 'fake',
+    reading: PADDLE_READING,
+    recognize,
+    terminate: vi.fn(() => Promise.resolve()),
+    alive: false,
+  };
 }
+
+/** Plain white pixels: the canvas steps of the page reader with no browser. */
+const decode = () =>
+  Promise.resolve({
+    rgba: new Uint8ClampedArray(4 * 4 * 4).fill(255),
+    width: 4,
+    height: 4,
+    release: () => undefined,
+  });
+const encode = () => Promise.resolve(new Blob(['x']));
 
 function deps(overrides: Parameters<typeof runOnDevice>[1] = {}) {
   return {
     prepare: () => Promise.resolve(prepared()),
-    prepareForOcr: (b: Blob) => Promise.resolve(b),
+    decode,
+    encode,
+    yieldToUi: () => Promise.resolve(),
     isCached: () => Promise.resolve(true),
     online: () => true,
     engine: engineOf(() => Promise.resolve({ lines: LINES })),
@@ -141,8 +160,8 @@ describe('an on-device scan', () => {
 
   it.each([
     ['timeout', 'reader_timeout'],
-    ['memory', 'reader_memory'],
-    ['load', 'reader_download'],
+    ['memory', 'reader_unavailable'],
+    ['load', 'reader_unavailable'],
     ['failed', 'unknown'],
   ] as const)('engine error %s gives %s', async (code, kind) => {
     const out = await runOnDevice(

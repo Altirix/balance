@@ -98,6 +98,14 @@ http:// {
 		file_server
 	}
 
+	# The PDF library's fonts, character maps and decoders (02 Architecture 13.6) sit in a folder
+	# named by version too. A PDF that needs one fetches it. A missing file is a plain 404, never
+	# the app shell.
+	handle /pdfjs/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
 	handle {
 		# The group link page must never be cached. The link fragment stays on the device.
 		@group path /g /g/*

@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { upTarget } from '../features/navigation/up';
 import { t } from '../i18n';
 import { ChevronLeftIcon } from './icons';
 
@@ -8,9 +9,13 @@ interface PageHeaderProps {
   title: ReactNode;
   /** Id of the h1, for `aria-labelledby` on the screen section. Default `screen-title`. */
   titleId?: string;
-  /** Route of the screen this one came from. Omit it on a top-level screen: no back button. */
+  /**
+   * The fixed parent of this screen. Omit it on a top-level screen: no back button. Back is "up"
+   * (features/navigation/up.ts): to the origin a link passed, else to this parent; it pops the
+   * history when the parent is the entry below, and replaces this entry otherwise.
+   */
   backTo?: string;
-  /** Router state passed with the back link. */
+  /** Router state given to the parent when Back has to open it again (not a pop). */
   backState?: unknown;
   /** For a view that is not a route: a back button that calls this instead of a link. */
   onBack?: () => void;
@@ -41,14 +46,7 @@ export function PageHeader({
   return (
     <div className="page-header">
       {backTo !== undefined ? (
-        <Link
-          to={backTo}
-          state={backState}
-          className="icon-button icon-button--framed"
-          aria-label={backLabel}
-        >
-          <ChevronLeftIcon />
-        </Link>
+        <BackLink to={backTo} state={backState} label={backLabel} />
       ) : onBack !== undefined ? (
         <button
           type="button"
@@ -71,5 +69,33 @@ export function PageHeader({
         <div className="page-header__action">{action}</div>
       )}
     </div>
+  );
+}
+
+/**
+ * The back arrow of a screen with a parent route. Back is "up" (features/navigation/up.ts): to
+ * the origin a link passed, else to the parent; a pop when that is the entry below, else a
+ * replace. Router hooks live here, so a header with `onBack` also renders outside a router.
+ */
+function BackLink({ to, state, label }: { to: string; state: unknown; label: string }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const up = upTarget(location.state, to, state);
+  return (
+    <Link
+      to={up.to}
+      state={up.state}
+      replace
+      className="icon-button icon-button--framed"
+      aria-label={label}
+      onClick={(event) => {
+        // Read again at the tap: the trail may have moved since this header was drawn.
+        if (!upTarget(location.state, to, state).pop) return;
+        event.preventDefault();
+        void navigate(-1);
+      }}
+    >
+      <ChevronLeftIcon />
+    </Link>
   );
 }

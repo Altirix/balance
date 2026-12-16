@@ -24,7 +24,7 @@ import { announcedLength, readCapped } from '../http/capped-body';
 import { errorBody } from '../http/errors';
 import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
 import { scanIpKey } from '../scan/ip-key';
-import type { ScanImage } from '../scan/runtime';
+import type { ScanImage } from '../scan/provider';
 import type { ScanJobView, ScanRefusal, ScanService } from '../scan/service';
 import {
   clientIpKey,
@@ -191,7 +191,7 @@ async function photosOfForm(
  * - `GET /scan/status`: no auth. Says whether this server scans, so the app can hide the button.
  * - `POST /groups/:id/scan`: one photo as the raw body, or a multipart form of 1 to `maxPhotos()`
  *   photos of one receipt in order (parts named `photo`). Answers 202 with a job ID. More photos
- *   than the provider takes (the local runtime takes one) gets 422 `scan_too_many_photos`.
+ *   than the provider takes gets 422 `scan_too_many_photos`.
  * - `GET /groups/:id/scan/:jobId`: the job state. A finished job answers once.
  *
  * With no service (the scan is off) only the status route exists, and it says `enabled: false`.
@@ -221,19 +221,19 @@ export function scanRoutes(
   const { limits } = options;
 
   routes.get(SCAN_STATUS_PATH, rate.rates, (c) => {
-    const on = service?.enabled() === true;
-    const photos = service?.maxPhotos() ?? 1;
-    const body: ScanStatusResponse = on
-      ? {
-          enabled: true,
-          max_image_bytes: limits.maxImageBytes,
-          max_image_side: limits.maxImageSide,
-          scans_per_group_per_day: limits.perGroupPerDay,
-          provider: service?.provider() ?? 'ollama',
-          max_photos: photos,
-          max_total_image_bytes: totalImageBytes(limits, photos),
-        }
-      : { enabled: false };
+    let body: ScanStatusResponse = { enabled: false };
+    if (service?.enabled() === true) {
+      const photos = service.maxPhotos();
+      body = {
+        enabled: true,
+        max_image_bytes: limits.maxImageBytes,
+        max_image_side: limits.maxImageSide,
+        scans_per_group_per_day: limits.perGroupPerDay,
+        provider: service.provider(),
+        max_photos: photos,
+        max_total_image_bytes: totalImageBytes(limits, photos),
+      };
+    }
     return c.json(body);
   });
 

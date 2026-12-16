@@ -2,7 +2,7 @@ import { MAX_MINOR_AMOUNT, SCAN_MAX_ITEMS } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../../money/currency';
 import { ReceiptError } from '../errors';
 import { matchKeyword, prepareLocale, wordMatches, type PreparedLocale } from './analyze';
-import { parseAmountWord } from './amount';
+import { isRateWord, joinSplitDecimals, parseAmountWord } from './amount';
 import { cleanName } from './clean';
 import type { ReceiptLayoutWords } from './locale';
 import { localeTable } from './locale';
@@ -370,18 +370,24 @@ type LayoutRow =
   /** A total or payment label whose amount is on the next row. */
   | { readonly t: 'kwhead'; readonly kw: 'total' | 'excl' | 'tax' | 'payment' }
   | { readonly t: 'taxrow'; readonly group: LayoutTaxGroup }
-  | { readonly t: 'total'; readonly minor: number }
+  /**
+   * `split`: the amount with a short number right before it joined in front (`45 4.75` as
+   * 454.75), when the reader may have set a gap inside the number. Kept only when the totals
+   * confirm it.
+   */
+  | { readonly t: 'total'; readonly minor: number; readonly split: number | null }
   | { readonly t: 'excl'; readonly minor: number }
   | { readonly t: 'tax'; readonly minor: number }
-  | { readonly t: 'payment'; readonly minor: number }
-  | { readonly t: 'count'; readonly count: number }
+  | { readonly t: 'payment'; readonly minor: number; readonly split: number | null }
+  | { readonly t: 'count'; readonly count: number | null }
   | { readonly t: 'savings'; readonly minor: number; readonly coupons: number | null };
 
 /** Reads a percent word ("20.00%", "0%") as basis points. */
 function percentWord(word: string): number | null {
   const at = word.indexOf('%');
   if (at <= 0) return null;
-  const num = word.slice(0, at).replace(',', '.');
+  // The reader may print a zero as the letter O (`O%`, `2O%`).
+  const num = word.slice(0, at).replace(',', '.').replace(/[Oo]/g, '0');
   let whole = '';
   let frac = '';
   let dot = false;
@@ -395,6 +401,47 @@ function percentWord(word: string): number | null {
   if (whole === '' || whole.length > 3 || frac.length > 3) return null;
   const bp = Number(whole) * 100 + Number((frac + '00').slice(0, 2));
   return bp <= 10_000 ? bp : null;
+}
+
+/** True when every character is a digit or a decimal mark. */
+function numberish(word: string): boolean {
+  if (word === '') return false;
+  for (const ch of word) if (!isDigit(ch) && ch !== '.' && ch !== ',') return false;
+  return true;
+}
+
+/** A rate printed with a space before its sign (`0 %`, `20 %`) as one word (`0%`, `20%`). */
+function joinPercent(words: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const w of words) {
+    const last = out[out.length - 1];
+    if (w === '%' && last !== undefined && numberish(last)) out[out.length - 1] = `${last}%`;
+    else out.push(w);
+  }
+  return out;
+}
+
+/** Weight units of a weight row (`0.438 kg @ £15.99/kg`). */
+const WEIGHT_UNITS = ['kg', 'lb', 'g'];
+
+/**
+ * A weight row with no line amount of its own: a weight and a price per weight unit, under the
+ * item it belongs to (`0.438 kg @ £15.99/kg`). Its numbers are no line.
+ */
+function weightRow(words: readonly string[]): boolean {
+  let weight = false;
+  let at = false;
+  for (let i = 0; i < words.length; i += 1) {
+    const w = (words[i] ?? '').toLowerCase();
+    if (w === '@') at = true;
+    for (const unit of WEIGHT_UNITS) {
+      if (w.endsWith(`/${unit}`)) at = true;
+      const glued =
+        w.length > unit.length && w.endsWith(unit) && numberish(w.slice(0, -unit.length));
+      if (glued || (w === unit && numberish(words[i - 1] ?? ''))) weight = true;
+    }
+  }
+  return weight && at;
 }
 
 /** Minor units a printed tax may be off from the rate times the net and still fit. */
@@ -412,10 +459,11 @@ function near(a: number, values: readonly number[], slack: number): boolean {
 
 /** A tax table row: a code, a rate, and the amounts after it. */
 function taxRow(
-  words: readonly string[],
+  printed: readonly string[],
   exponent: number,
   marks: readonly string[],
 ): LayoutTaxGroup | null {
+  const words = joinPercent(printed);
   let pct = -1;
   let rate: number | null = null;
   for (let i = 0; i < words.length; i += 1) {
@@ -490,14 +538,18 @@ function countIn(words: readonly string[]): number | null {
 export function readLayoutRow(text: string, exponent: number, layout: PreparedLayout): LayoutRow {
   if (text.trim() === '') return { t: 'skip' };
   const marks = layout.base.table.decimalMarks;
-  const words = splitWords(text);
+  const words = joinSplitDecimals(splitWords(text), exponent);
   const folded = foldWords(text);
   if (hasPhrase(folded, layout.paymentBlock) || masked(text)) return { t: 'block' };
+  // A weight row under its item: the weight and the price per kilogram are no line (D7).
+  if (weightRow(words) && readPriceWord(words[words.length - 1] ?? '', exponent, marks) === null) {
+    return { t: 'skip' };
+  }
 
   // Count and savings rows first: their numbers are not item amounts.
   if (hasPhrase(folded, layout.itemCount)) {
-    const n = countIn(words);
-    return n === null ? { t: 'skip' } : { t: 'count', count: n };
+    // An unread number still marks the row, so the totals block reaches past it.
+    return { t: 'count', count: countIn(words) };
   }
   if (hasPhrase(folded, layout.savings)) {
     let amount: number | null = null;
@@ -598,27 +650,32 @@ export function readLayoutRow(text: string, exponent: number, layout: PreparedLa
     start -= 1;
   }
   const lineMinor = price.negative || negative ? -price.minor : price.minor;
-  const label = words.slice(0, start);
+  // D4: a VAT rate column right before the line amount is no count (`3 £1.20 20% £3.60`).
+  const end = start > 0 && isRateWord(words[start - 1] ?? '') ? start - 1 : start;
+  const label = words.slice(0, end);
   const labelText = label.join(' ');
   const labelFolded = unglue(foldWords(labelText), layout);
 
   // Keyword rows: total, total before tax, tax, payment.
   const kw = labelFolded.length > 0 ? matchKeyword(labelFolded, layout.base) : null;
   if (kw !== null && letterCount(labelText) >= 2) {
-    if (kw === 'payment') return { t: 'payment', minor: price.minor };
+    const split = splitTotal(words, start, exponent, marks);
+    if (kw === 'payment') return { t: 'payment', minor: price.minor, split };
     if (kw === 'subtotal') return { t: 'excl', minor: price.minor };
     if (kw === 'total') {
       if (labelFolded.some((w) => layout.exclWords.has(w)))
         return { t: 'excl', minor: price.minor };
-      return { t: 'total', minor: price.minor };
+      return { t: 'total', minor: price.minor, split };
     }
     if (kw === 'tax') return { t: 'tax', minor: price.minor };
     if (kw === 'info' || kw === 'noise') return { t: 'skip' };
   }
 
   // The item number form: [item number] [quantity] [unit price] amount [code].
-  const form = codedLabel(label, exponent, marks);
-  const { itemNumber, quantity, unit } = form;
+  const form = codedLabel(label, exponent, marks, lineMinor);
+  const { itemNumber, unit } = form;
+  // A discount row prints a percent, never a count (`DISCOUNT 50% -2.90`).
+  const quantity = lineMinor < 0 ? 1 : form.quantity;
   const nameLetters = letterCount(form.before.join(''));
   let alt: number | null = null;
   if (unit !== null && Math.abs(unit * quantity) <= MAX_MINOR_AMOUNT) {
@@ -672,6 +729,23 @@ export function readLayoutRow(text: string, exponent: number, layout: PreparedLa
   };
 }
 
+/**
+ * D11: the amount at `start` with the short whole number right before it joined in front (`45 4.75`
+ * as 454.75), or null. The reader can set a gap inside the number of a screenshot.
+ */
+function splitTotal(
+  words: readonly string[],
+  start: number,
+  exponent: number,
+  marks: readonly string[],
+): number | null {
+  const head = words[start - 1] ?? '';
+  const tail = words[start] ?? '';
+  if (!/^\d{1,3}$/.test(head) || !isDigit(tail[0])) return null;
+  const joined = readPriceWord(head + tail, exponent, marks);
+  return joined === null || joined.negative ? null : joined.minor;
+}
+
 /** The parts of the label of a coded row. */
 interface CodedLabel {
   readonly itemNumber: string | null;
@@ -699,12 +773,25 @@ function codedLabel(
   label: readonly string[],
   exponent: number,
   marks: readonly string[],
+  /** The line amount of the row, when it has one. */
+  line: number | null = null,
 ): CodedLabel {
   const words = label.map(trimWord);
   let numberAt = -1;
   let itemNumber: string | null = null;
   for (let i = 0; i < words.length && i < ITEM_NUMBER_REACH; i += 1) {
     const n = itemNumberWord(words[i] ?? '');
+    // D9: a short number (up to 3 digits) that ends a name right before the amount is part of
+    // the name (`Tomatoes 400`, `Item 100`). A longer one is a product code (`Grapes 0071234`).
+    if (
+      n !== null &&
+      n.length <= 3 &&
+      i > 0 &&
+      i === words.length - 1 &&
+      letterCount(words.slice(0, i).join('')) >= 3
+    ) {
+      break;
+    }
     if (n !== null) {
       itemNumber = n;
       numberAt = i;
@@ -730,12 +817,33 @@ function codedLabel(
     }
   }
   let unit: number | null = null;
+  let unitAt = -1;
   const from = Math.max(numberAt, quantityAtIndex) + 1;
   for (let i = words.length - 1; i >= from && i >= words.length - UNIT_REACH; i -= 1) {
     const p = readPriceWord(words[i] ?? '', exponent, marks);
     if (p !== null && !p.negative && p.code === null) {
       unit = p.minor;
+      unitAt = i;
       break;
+    }
+  }
+  // D4: a table row, `Bananas 2 0.50 [0%] 1.00`: a bare count right before the unit price. It
+  // wins over a count read earlier in the name (`Screws 4x40 2 3.45 6.90`) that does not give
+  // the line.
+  const unread =
+    !quantitySeen || (unit !== null && line !== null && quantity * unit !== Math.abs(line));
+  if (unread && unitAt > numberAt + 1 && line !== null) {
+    const count = Number(words[unitAt - 1] ?? '');
+    const word = words[unitAt - 1] ?? '';
+    const isCount = word.length >= 1 && word.length <= 2 && [...word].every((ch) => isDigit(ch));
+    if (isCount && count >= 1 && unit !== null && count * unit === Math.abs(line)) {
+      return {
+        itemNumber,
+        quantity: count,
+        quantitySeen: true,
+        unit,
+        before: label.slice(0, numberAt >= 0 ? numberAt : unitAt - 1),
+      };
     }
   }
   const nameEnd =
@@ -744,7 +852,7 @@ function codedLabel(
       : quantityAtIndex >= 0
         ? quantityAtIndex
         : unit !== null
-          ? words.length - 1
+          ? unitAt
           : words.length;
   return { itemNumber, quantity, quantitySeen, unit, before: label.slice(0, nameEnd) };
 }
@@ -815,6 +923,8 @@ export function readReceiptLayout(
   let hasEnd = false;
   let inTable = false;
   let codedRows = 0;
+  /** Lines with a tax code and no other sign of the coded form. */
+  const plainCoded: number[] = [];
   /** The last name row not yet used, and its row index. */
   let pendingName: {
     name: string;
@@ -824,6 +934,9 @@ export function readReceiptLayout(
   } | null = null;
   let lastItem = -1;
   let pendingKw: { kw: 'total' | 'excl' | 'tax' | 'payment'; row: number } | null = null;
+  /** The split readings (`45 4.75`) of the total and the payment that were kept. */
+  let totalSplit: number | null = null;
+  let paymentSplit: number | null = null;
 
   for (let r = 0; r < rows.length; r += 1) {
     const row = rows[r] as Row;
@@ -837,7 +950,10 @@ export function readReceiptLayout(
       read.line > 0
     ) {
       // R5: a total or payment label, and its amount on the next row.
-      read = { t: pendingKw.kw, minor: read.line };
+      read =
+        pendingKw.kw === 'total' || pendingKw.kw === 'payment'
+          ? { t: pendingKw.kw, minor: read.line, split: null }
+          : { t: pendingKw.kw, minor: read.line };
     }
     pendingKw = null;
     kinds[r] = read.t;
@@ -879,8 +995,10 @@ export function readReceiptLayout(
         hasEnd = true;
         closed = true;
         // The largest total, the last of equals: a card slip may repeat it.
-        if (totals.totalMinor === null || read.minor >= totals.totalMinor)
+        if (totals.totalMinor === null || read.minor >= totals.totalMinor) {
           totals.totalMinor = read.minor;
+          totalSplit = read.split;
+        }
         break;
       case 'excl':
         hasEnd = true;
@@ -897,9 +1015,13 @@ export function readReceiptLayout(
       case 'payment':
         hasEnd = true;
         closed = true;
-        if (read.minor > 0) totals.paymentMinor = read.minor;
+        if (read.minor > 0) {
+          totals.paymentMinor = read.minor;
+          paymentSplit = read.split;
+        }
         break;
       case 'count':
+        if (read.count === null) break;
         hasEnd = true;
         closed = true;
         totals.itemsSold = read.count;
@@ -913,6 +1035,7 @@ export function readReceiptLayout(
       case 'line': {
         if (closed || lines.length >= SCAN_MAX_ITEMS * 2) break;
         if (read.coded) codedRows += 1;
+        else if (read.code !== null && read.line > 0) plainCoded.push(lines.length);
         let name = read.name ?? '';
         const sourceLines = [...row.lines];
         let confidence = row.confidence;
@@ -948,7 +1071,37 @@ export function readReceiptLayout(
       }
     }
   }
+  // A "subtotal" equal to the total on a receipt with tax is a total with the tax in it (D4):
+  // it is no total before tax.
+  if (
+    totals.totalExclMinor !== null &&
+    totals.totalExclMinor === totals.totalMinor &&
+    (totals.taxMinor ?? 0) > 0
+  ) {
+    totals.totalExclMinor = null;
+  }
   totals = { ...totals, taxGroups: groups };
+  // A total read with a gap inside its number (`45 4.75`): the joined reading is kept when the
+  // printed parts confirm it, the total before tax plus the tax, or the gross of every group.
+  const confirmed = confirmedTotals(totals);
+  if (
+    totalSplit !== null &&
+    confirmed.includes(totalSplit) &&
+    !confirmed.includes(totals.totalMinor ?? -1)
+  )
+    totals.totalMinor = totalSplit;
+  if (
+    paymentSplit !== null &&
+    confirmed.includes(paymentSplit) &&
+    !confirmed.includes(totals.paymentMinor ?? -1)
+  )
+    totals.paymentMinor = paymentSplit;
+  // Lines with a tax code that the page's own tax table names fit this layout too, with no item
+  // number or quantity (`Milk 1.10 A` over a table `A 0% ...`): D8.
+  const tableCodes = new Set(groups.flatMap((g) => (g.code === null ? [] : [g.code])));
+  if (tableCodes.size > 0) {
+    for (const k of plainCoded) if (tableCodes.has(lines[k]?.taxCode ?? '')) codedRows += 1;
+  }
   return {
     lines,
     totals,
@@ -959,6 +1112,21 @@ export function readReceiptLayout(
   };
 }
 
+/** Totals with tax that the printed parts give: before tax plus tax, and the group grosses. */
+function confirmedTotals(totals: LayoutTotals): number[] {
+  const out: number[] = [];
+  const groups = totals.taxGroups;
+  const groupTax = groups.every((g) => g.taxMinor !== null)
+    ? groups.reduce((a, g) => a + (g.taxMinor ?? 0), 0)
+    : null;
+  const tax = totals.taxMinor ?? (groups.length > 0 ? groupTax : null);
+  if (totals.totalExclMinor !== null && tax !== null) out.push(totals.totalExclMinor + tax);
+  if (groups.length > 0 && groups.every((g) => g.grossMinor !== null)) {
+    out.push(groups.reduce((a, g) => a + (g.grossMinor ?? 0), 0));
+  }
+  return out;
+}
+
 /** The size of the picture of an OCR page, when it gives a usable one. */
 function pictureSize(input: OcrPage | string): { width: number; height: number } | null {
   if (typeof input !== 'object' || input === null) return null;
@@ -967,6 +1135,33 @@ function pictureSize(input: OcrPage | string): { width: number; height: number }
   return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
     ? { width, height }
     : null;
+}
+
+/** The height a row's OCR lines cover, in picture pixels. Null when no line has a box. */
+function rowSpan(
+  row: Row | undefined,
+  source: readonly { box: OcrBox | null }[],
+): { y0: number; y1: number } | null {
+  let span: { y0: number; y1: number } | null = null;
+  for (const i of row?.lines ?? []) {
+    const b = source[i]?.box ?? null;
+    if (b === null) continue;
+    span =
+      span === null
+        ? { y0: b.y0, y1: b.y1 }
+        : { y0: Math.min(span.y0, b.y0), y1: Math.max(span.y1, b.y1) };
+  }
+  return span;
+}
+
+/** Share of the taller height that two rows must share to be pieces of one printed line. */
+const SAME_LINE_SHARE = 0.8;
+
+/** True when two rows cover nearly the same height: one printed line read as two pieces. */
+function sameHeight(a: { y0: number; y1: number }, b: { y0: number; y1: number }): boolean {
+  const shared = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  const taller = Math.max(a.y1 - a.y0, b.y1 - b.y0);
+  return taller > 0 && shared >= taller * SAME_LINE_SHARE;
 }
 
 /** Rows that belong to the totals block when they come right under the total. */
@@ -997,8 +1192,29 @@ function totalsEndOf(
   if (size === null || total === null) return null;
   const first = totalRows.find((t) => t.minor === total);
   if (first === undefined) return null;
+  /** The rows from `from` on that are printed on the same height as row `from` (OCR pieces). */
+  const sameLine = (from: number): number => {
+    const top = rowSpan(rows[from], source);
+    let end = from;
+    while (top !== null && end + 1 < rows.length) {
+      const next = rowSpan(rows[end + 1], source);
+      if (next === null || !sameHeight(top, next)) break;
+      end += 1;
+    }
+    return end;
+  };
   let last = first.row;
-  while (last + 1 < rows.length && TOTALS_BLOCK.has(kinds[last + 1] as LayoutRow['t'])) last += 1;
+  // A printed line the reader cut into pieces gives several rows on one height (`TOTAL NUMBER
+  // ITEMS` and `R OF SOLD = 6`): it is in the block when one of its pieces is.
+  while (last + 1 < rows.length) {
+    const end = sameLine(last + 1);
+    let inBlock = false;
+    for (let r = last + 1; r <= end; r += 1) {
+      if (TOTALS_BLOCK.has(kinds[r] as LayoutRow['t'])) inBlock = true;
+    }
+    if (!inBlock) break;
+    last = end;
+  }
   let bottom: number | null = null;
   for (let r = first.row; r <= last; r += 1) {
     for (const i of rows[r]?.lines ?? []) {

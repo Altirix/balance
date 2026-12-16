@@ -20,6 +20,7 @@ import { confirmedEvent } from '../../group/confirmed-event';
 import { cleanMemberName, saveGroup } from '../../group/local';
 import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
 import { currencyOptions, defaultCurrency, timeZoneOptions } from './currencies';
 import { ShareStep } from './ShareStep';
 
@@ -168,7 +169,7 @@ export function CreateGroup() {
   if (closed) {
     return (
       <section aria-labelledby="screen-title" className="stack">
-        <h1 id="screen-title">{s.title}</h1>
+        <PageHeader title={s.title} />
         <p role="status" className="notice notice--info">
           {s.creationClosed}
         </p>
@@ -180,7 +181,7 @@ export function CreateGroup() {
   }
   return (
     <section aria-labelledby="screen-title">
-      <h1 id="screen-title">{s.title}</h1>
+      <PageHeader title={s.title} />
       <form className="stack" onSubmit={(e) => void onSubmit(e)} noValidate>
         <div className="field">
           <label className="field__label" htmlFor="group-name">

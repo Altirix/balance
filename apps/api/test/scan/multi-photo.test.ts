@@ -9,12 +9,10 @@ import {
   ScanJobCreatedResponse,
   ScanJobResponse,
   ScanStatusResponse,
-  type ScanProvider,
 } from '@balance/schema';
 import type { LimitsConfig } from '../../src/config';
 import { createAnthropicRuntime } from '../../src/scan/anthropic';
-import { createOpenAiRuntime } from '../../src/scan/runtime';
-import type { ScanImage, ScanRuntime } from '../../src/scan/runtime';
+import { readerFromAnswers, type ScanImage, type ScanRuntime } from '../../src/scan/provider';
 import { createScanService, type ScanService } from '../../src/scan/service';
 import { openTestDb, type TestDb } from '../db/helpers';
 import * as f from '../attachments/fixtures';
@@ -49,7 +47,7 @@ beforeEach(async () => {
 function recordingRuntime(maxPhotos?: number, answer: string = GOOD) {
   const calls: ScanImage[][] = [];
   const runtime: ScanRuntime = {
-    ...(maxPhotos === undefined ? {} : { maxPhotos }),
+    maxPhotos: maxPhotos ?? 1,
     async infer(images) {
       calls.push([...images]);
       return answer;
@@ -61,7 +59,7 @@ function recordingRuntime(maxPhotos?: number, answer: string = GOOD) {
 function build(
   runtime: ScanRuntime,
   o: {
-    provider?: ScanProvider;
+    provider?: string;
     scan?: Partial<LimitsConfig['scan']>;
     onFailure?: (reason: string, detail: string | null) => void;
   } = {},
@@ -71,8 +69,8 @@ function build(
     scan: { ...PERMISSIVE_TEST_LIMITS.scan, ...o.scan },
   };
   const service = createScanService({
-    runtime,
-    provider: o.provider,
+    reader: readerFromAnswers(runtime),
+    provider: o.provider ?? 'test',
     settings: { timeoutMs: 5_000, concurrency: 1, queueLength: 20 },
     limits: limits.scan,
     maxTrackedKeys: 1000,
@@ -168,9 +166,9 @@ describe('GET /v1/scan/status, provider and photos', () => {
     });
     const body = ScanStatusResponse.parse(await (await fewer.request('/v1/scan/status')).json());
     expect(body.enabled && body.max_photos).toBe(3);
-    const local = build(recordingRuntime().runtime);
-    const lb = ScanStatusResponse.parse(await (await local.request('/v1/scan/status')).json());
-    expect(lb).toMatchObject({ provider: 'ollama', max_photos: 1 });
+    const other = build(recordingRuntime().runtime, { provider: 'test' });
+    const ob = ScanStatusResponse.parse(await (await other.request('/v1/scan/status')).json());
+    expect(ob).toMatchObject({ provider: 'test', max_photos: 1 });
   });
 });
 
@@ -222,7 +220,7 @@ describe('multipart upload', () => {
     expect(calls[0]).toHaveLength(1);
   });
 
-  it('refuses several photos for the local runtime with a clear code, and takes one', async () => {
+  it('refuses several photos for a provider that reads one, with a clear code, and takes one', async () => {
     const { runtime, calls } = recordingRuntime();
     const app = build(runtime);
     const g = await createGroup(app);
@@ -235,57 +233,6 @@ describe('multipart upload', () => {
     expect((await finished(app, g, id)).status).toBe('done');
     expect(calls).toHaveLength(1);
     expect(calls[0]).toHaveLength(1);
-  });
-
-  it('sends several photos to the local runtime in one chat request when the operator opts in', async () => {
-    const bodies: Array<{ messages: Array<{ content: unknown }> }> = [];
-    const fetchFn = (async (_url: unknown, init?: RequestInit) => {
-      bodies.push(JSON.parse(String(init?.body)));
-      return new Response(JSON.stringify({ choices: [{ message: { content: GOOD } }] }), {
-        status: 200,
-      });
-    }) as typeof fetch;
-    const local = (maxPhotos?: number) =>
-      createOpenAiRuntime({
-        config: {
-          baseUrl: 'http://scan-runtime:11434/v1',
-          model: 'm',
-          apiKey: null,
-          responseFormat: 'json_schema',
-          ...(maxPhotos === undefined ? {} : { maxPhotos }),
-        },
-        fetch: fetchFn,
-      });
-
-    const app = build(local(3));
-    const status = ScanStatusResponse.parse(await (await app.request('/v1/scan/status')).json());
-    expect(status).toMatchObject({ provider: 'ollama', max_photos: 3 });
-    const g = await createGroup(app);
-    const res = await postForm(app, g, form(three()));
-    expect(res.status).toBe(202);
-    const id = ScanJobCreatedResponse.parse(await res.json()).job_id;
-    expect((await finished(app, g, id)).status).toBe('done');
-    expect(bodies).toHaveLength(1);
-    const content = bodies[0]?.messages[1]?.content as Array<{ image_url: { url: string } }>;
-    expect(content.map((p) => p.image_url.url.slice(0, 22))).toEqual([
-      'data:image/jpeg;base64',
-      'data:image/png;base64,',
-      'data:image/webp;base64',
-    ]);
-
-    // Over the operator's number: refused before any job, nothing sent to the runtime.
-    const four = await postForm(app, g, form([...three(), ...three().slice(0, 1)]));
-    expect(four.status).toBe(422);
-    expect(await code(four)).toBe('scan_too_many_photos');
-    expect(bodies).toHaveLength(1);
-
-    // The shared limit still caps it, and the default stays one photo.
-    const capped = build(local(3), { scan: { maxPhotos: 2 } });
-    const st = ScanStatusResponse.parse(await (await capped.request('/v1/scan/status')).json());
-    expect(st.enabled && st.max_photos).toBe(2);
-    const dflt = build(local());
-    const sd = ScanStatusResponse.parse(await (await dflt.request('/v1/scan/status')).json());
-    expect(sd.enabled && sd.max_photos).toBe(1);
   });
 
   it('checks each photo by magic bytes, metadata, and size in pixels', async () => {
@@ -427,37 +374,6 @@ describe('photo budgets of the hosted provider', () => {
     // Another group is not affected.
     const other = await createGroup(app);
     expect((await postRaw(app, other, png(), 'image/png', '198.51.100.25')).status).toBe(202);
-  });
-
-  it('does not use the GPU seconds budget for the hosted provider', async () => {
-    let clock = 0;
-    const runtime: ScanRuntime = {
-      maxPhotos: SCAN_MAX_PHOTOS,
-      async infer() {
-        clock += 5_000; // 5 s of work for each job: over a GPU budget of 1 s
-        return GOOD;
-      },
-    };
-    const limits: LimitsConfig = {
-      ...PERMISSIVE_TEST_LIMITS,
-      scan: { ...PERMISSIVE_TEST_LIMITS.scan, gpuSecondsPerIp: { max: 1, windowSeconds: 3600 } },
-    };
-    const service = createScanService({
-      runtime,
-      provider: 'anthropic',
-      settings: { timeoutMs: 5_000, concurrency: 1, queueLength: 20 },
-      limits: limits.scan,
-      maxTrackedKeys: 1000,
-      now: () => clock,
-    });
-    services.push(service);
-    const app = makeApp(t, limits, { scan: service });
-    const g = await createGroup(app);
-    for (let i = 0; i < 3; i += 1) {
-      const res = await postRaw(app, g, png());
-      expect(res.status).toBe(202);
-      await finished(app, g, ScanJobCreatedResponse.parse(await res.json()).job_id);
-    }
   });
 });
 

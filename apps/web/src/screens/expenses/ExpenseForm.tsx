@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { navigateUp, originState } from '../../features/navigation/up';
 import type { ExpenseRecord } from '@balance/core';
 import {
   IsoDate,
@@ -106,6 +107,29 @@ const FIELD_IDS = {
   rate: 'expense-rate',
 } as const;
 
+/**
+ * What was typed in Add expense when the member opened Scan receipt. Back from Scan pops to the
+ * same history entry (same location key), and the form opens with it again. A new visit to Add
+ * (another key) starts empty. Kept in memory only: a reload starts the form again.
+ */
+interface ParkedAdd {
+  key: string;
+  groupId: string;
+  draft: ExpenseDraft;
+  currency: string;
+  manual: string;
+  photoOwnerId: string;
+}
+
+let parkedAdd: ParkedAdd | null = null;
+
+/** The parked form of this entry, if any. Read once when the form opens. */
+function takeParked(key: string, groupId: string): ParkedAdd | null {
+  const parked = parkedAdd;
+  if (parked === null || parked.key !== key || parked.groupId !== groupId) return null;
+  return parked;
+}
+
 function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): ExpenseDraft {
   if (expense) return draftFromExpense(expense.data, expense.data.currency);
   const date = dateInZone(ctx.timeZone);
@@ -123,8 +147,14 @@ function initialDraft(ctx: ExpenseScreenContext, expense?: ExpenseRecord): Expen
 /** Add or edit expense (wireframe wf-add-expense). The split editor is a second view. */
 export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const f = t.expenses.form;
-  const [draft, setDraft] = useState<ExpenseDraft>(() => initialDraft(ctx, expense));
+  const [parked] = useState(() =>
+    expense === undefined ? takeParked(location.key, ctx.groupId) : null,
+  );
+  const [draft, setDraft] = useState<ExpenseDraft>(
+    () => parked?.draft ?? initialDraft(ctx, expense),
+  );
   const [view, setView] = useState<'form' | 'split'>('form');
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -132,20 +162,23 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
   // The version the form opened with. A later change from another device makes a conflict (D07).
   const baseVersion = useRef(expense?.version ?? 0);
   // A new expense has its ID from the start, so photos picked in the form can name their owner.
-  const [photoOwnerId] = useState(() => expense?.id ?? newId());
+  const [photoOwnerId] = useState(() => expense?.id ?? parked?.photoOwnerId ?? newId());
 
   const { state } = ctx;
   /** The group currency. `currency` below is the currency of this expense. */
   const baseCurrency = ctx.currency;
   const [currency, setCurrency] = useState(
-    () => expense?.data.currency ?? loadLastCurrency(ctx.groupId) ?? baseCurrency,
+    () =>
+      expense?.data.currency ?? parked?.currency ?? loadLastCurrency(ctx.groupId) ?? baseCurrency,
   );
   const foreign = currency !== baseCurrency;
   // The own rate: kept as text. A saved manual rate opens in the field.
   const [manual, setManual] = useState(() =>
-    expense?.data.rate_source === 'manual' && expense.data.currency !== baseCurrency
-      ? expense.data.rate
-      : '',
+    parked !== null
+      ? parked.manual
+      : expense?.data.rate_source === 'manual' && expense.data.currency !== baseCurrency
+        ? expense.data.rate
+        : '',
   );
   const [manualOpen, setManualOpen] = useState(false);
   const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
@@ -375,14 +408,15 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       if (expense) {
         await updateExpense(who, expense.id, baseVersion.current, payload);
         saveLastCurrency(ctx.groupId, currency);
-        void navigate(`/expenses/${expense.id}`, { replace: true });
+        navigateUp(navigate, `/expenses/${expense.id}`);
       } else {
         await addExpense(who, payload, getDb(), photoOwnerId);
+        parkedAdd = null;
         // The expense is queued: its photos may upload now. The expense never waits for them.
         await releaseDrafts(getDb(), photoOwnerId);
         kickUploads(ctx.groupId);
         saveLastCurrency(ctx.groupId, currency);
-        void navigate('/expenses', { replace: true });
+        navigateUp(navigate, '/expenses');
       }
     } catch {
       setFailed(true);
@@ -449,14 +483,25 @@ export function ExpenseForm({ ctx, expense }: ExpenseFormProps) {
       <PageHeader
         title={expense ? f.titleEdit : f.titleAdd}
         backLabel={t.expenses.common.back}
-        onBack={() => void navigate(-1)}
+        backTo={expense ? `/expenses/${expense.id}` : '/expenses'}
         action={
           expense ? undefined : (
             <>
               <Link
                 className="button button--secondary page-header__button"
                 to={SCAN_ROUTE}
+                state={originState(location)}
                 aria-describedby="scan-entry-hint"
+                onClick={() => {
+                  parkedAdd = {
+                    key: location.key,
+                    groupId: ctx.groupId,
+                    draft,
+                    currency,
+                    manual,
+                    photoOwnerId,
+                  };
+                }}
               >
                 {t.scan.entry.button}
               </Link>

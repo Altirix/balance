@@ -1,3 +1,5 @@
+import { serviceSplitOf } from '@balance/core';
+import type { ServiceSplit } from '@balance/schema';
 import { formatAmount, formatDeduction } from '../expenses/format';
 import type { ItemInputs } from './model';
 
@@ -76,4 +78,28 @@ export function extraRows(
     inputs.tip > 0 ? { label: labels.tip, text: formatAmount(inputs.tip, currency) } : null,
   ];
   return rows.filter((r): r is ExtraRow => r !== null);
+}
+
+/** Names of the service row under each rule of the service split (04 Algorithms 3.16). */
+export interface ServiceRowLabels {
+  rowEqual: string;
+  rowMember: (name: string) => string;
+}
+
+/**
+ * The name of the service row: `plain` in proportion, else a name that says the rule. Also tells
+ * whether the rule is not the default, so the screen can say that only the other extras follow
+ * the items.
+ */
+export function serviceRow(
+  inputs: { service_split?: ServiceSplit | undefined },
+  plain: string,
+  labels: ServiceRowLabels,
+  nameOf: (memberId: string) => string,
+): { label: string; ownRule: boolean } {
+  const rule = serviceSplitOf(inputs);
+  if (rule.mode === 'equal') return { label: labels.rowEqual, ownRule: true };
+  if (rule.mode === 'member')
+    return { label: labels.rowMember(nameOf(rule.member_id)), ownRule: true };
+  return { label: plain, ownRule: false };
 }

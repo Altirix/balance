@@ -23,7 +23,7 @@ export function DeletedView() {
   if (last === undefined || type === null) {
     return (
       <section aria-labelledby="screen-title">
-        <h1 id="screen-title">{d.notFoundTitle}</h1>
+        <PageHeader title={d.notFoundTitle} />
         <p>{d.notFoundBody}</p>
         <Link className="button" to="/activity">
           {d.back}

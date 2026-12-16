@@ -9,7 +9,7 @@ import {
 } from '@balance/schema';
 import { allocateBaseLines } from '../fx/lines';
 import { itemShareOutcome, type ItemShareOutcome } from '../split/compute';
-import type { ItemSplitInputs } from '../split/item';
+import { itemSplitMemberIds, type ItemSplitInputs } from '../split/item';
 import { ReceiptError } from './errors';
 
 type ItemLine = ItemSplitInputs['items'][number];
@@ -38,8 +38,9 @@ function deriveReceipt(
   data: Pick<ExpenseCreatedPayload, 'amount' | 'base_amount' | 'payers'>,
   split: ItemSplit,
 ): { shares: ExpenseCreatedPayload['shares']; outcome: ItemShareOutcome } {
-  const memberIds = split.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id));
-  const outcome = itemShareOutcome(data.amount, split.inputs, { memberIds });
+  const outcome = itemShareOutcome(data.amount, split.inputs, {
+    memberIds: itemSplitMemberIds(split.inputs),
+  });
   if (outcome.kind === 'invalid') throw outcome.error;
   if (outcome.kind === 'open') {
     const shares = data.payers.map((p) => ({

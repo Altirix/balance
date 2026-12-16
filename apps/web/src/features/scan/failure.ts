@@ -30,9 +30,21 @@ export type ScanFailure =
   | { kind: 'access' }
   | { kind: 'reader_download' }
   | { kind: 'reader_offline' }
-  | { kind: 'reader_memory' }
+  /** The reader cannot run on this device: no support, it did not load, or no memory. */
+  | { kind: 'reader_unavailable' }
   | { kind: 'reader_no_text' }
   | { kind: 'reader_timeout' }
+  /** A PDF over `PDF_MAX_BYTES`, or with more than `PDF_MAX_PAGES` pages. */
+  | { kind: 'pdf_too_large' }
+  | { kind: 'pdf_too_many_pages' }
+  /** A PDF that asks for a password or is encrypted. */
+  | { kind: 'pdf_locked' }
+  /** A PDF that the PDF library cannot open. */
+  | { kind: 'pdf_damaged' }
+  /** A PDF with no text and no picture to read. */
+  | { kind: 'pdf_empty' }
+  /** A PDF and photos, or two PDFs, picked for one scan. */
+  | { kind: 'pdf_mixed' }
   | { kind: 'unknown' };
 
 export type ScanFailureKind = ScanFailure['kind'];
@@ -54,9 +66,15 @@ export const SCAN_FAILURE_KINDS: readonly ScanFailureKind[] = [
   'access',
   'reader_download',
   'reader_offline',
-  'reader_memory',
+  'reader_unavailable',
   'reader_no_text',
   'reader_timeout',
+  'pdf_too_large',
+  'pdf_too_many_pages',
+  'pdf_locked',
+  'pdf_damaged',
+  'pdf_empty',
+  'pdf_mixed',
   'unknown',
 ];
 

@@ -1,27 +1,29 @@
 /**
  * Accuracy of the on-device receipt reader on real photos (D33). A script for a developer, not
- * part of the normal test run. It reads every photo of a folder with the same engine and files
- * as the app (tesseract.js and the English data in node_modules), parses each photo with the
- * coded layout reader of core, merges the photos, and compares with a ground truth file.
+ * part of the normal test run. It reads every photo of a folder with the app's reader (PaddleOCR
+ * PP-OCRv4, the float16 models of apps/web/ocr-models, run by onnxruntime-node with the reading
+ * code of core), parses each photo with the coded layout reader of core, merges the photos, and
+ * compares with a ground truth file.
  *
  *   pnpm --filter @balance/eval receipt-photos -- \
  *     --dir tests/eval/local-receipts/costco-uk \
  *     --truth packages/core/test/receipt/fixtures/uk-warehouse.truth.json \
- *     [--mode straight|legacy|grey|all] [--readings 1|2|3] [--psm 6] [--width 900]
- *     [--contrast off] [--crop off] [--dump out-folder]
+ *     [--mode soft|straight|legacy|grey|all] [--readings 1|2|3] [--det-limit 1600]
+ *     [--width 900] [--contrast off] [--crop off] [--dump out-folder]
  *
- * Modes: `straight` (default) is `prepareReceiptReadings` of core (the paper made straight,
- * black print on white), with `--readings` preparations per photo fused by `fuseReadings`;
- * `legacy` is `prepareReceiptImage` with `straighten: false` (crop, scale, contrast; `--width`,
- * `--contrast`, `--crop` apply); `grey` is the photo in grey only.
+ * Modes: `soft` (default) is the app's preparation (`PADDLE_READING`: the paper made straight,
+ * grey, no threshold); `straight` is `RECEIPT_READINGS` of core (black print on white), with
+ * `--readings` preparations per photo fused by `fuseReadings`; `legacy` is `prepareReceiptImage`
+ * with `straighten: false` (crop, scale, contrast; `--width`, `--contrast`, `--crop` apply);
+ * `grey` is the photo in grey only. Tesseract was removed from this script on 2026-12-07 (D35).
  *
  * The photos hold personal data and stay in the git-ignored tests/eval/local-receipts folder.
  * With no such folder the script prints a note and ends with code 0, so CI is not affected.
  *
  * The photo is decoded in one headless Chromium page (the browser applies the EXIF rotation as
- * the app's canvas does), then prepared by core, then read by tesseract.js in Node, one worker,
- * one photo at a time (the time per photo is the preparation, the OCR runs and the parse). Set
- * PLAYWRIGHT_BROWSERS_PATH to the installed browsers.
+ * the app's canvas does), then prepared by core, then read in Node, one photo at a time (the time
+ * per photo is the preparation, the OCR runs and the parse). Set PLAYWRIGHT_BROWSERS_PATH to the
+ * installed browsers.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -29,19 +31,22 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import {
+  PADDLE_READING,
   RECEIPT_READINGS,
   fuseReadings,
   greyFromRgba,
+  pictureFromGrey,
+  toOcrPage,
   layoutScanDraft,
   mergeReceiptPages,
   prepareReceiptImage,
   prepareReceiptReadings,
   readReceiptLayout,
   type GreyImage,
-  type OcrLine,
   type OcrPage,
   type ReceiptLayoutPage,
 } from '@balance/core';
+import { createReader, loadRuntime, MODELS } from './paddle-engine';
 import {
   formatChecks,
   formatRow,
@@ -52,6 +57,7 @@ import {
 } from './receipt-truth';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const EVAL_ROOT = join(ROOT, 'tests/eval');
 
 function option(args: readonly string[], name: string): string | undefined {
   const at = args.indexOf(name);
@@ -103,52 +109,6 @@ export function encodeGreyPng(image: GreyImage): Buffer {
     chunk('IDAT', deflateSync(raw)),
     chunk('IEND', new Uint8Array()),
   ]);
-}
-
-export interface Tesseract {
-  createWorker(
-    lang: string,
-    oem: number,
-    options: Record<string, unknown>,
-  ): Promise<{
-    setParameters(p: Record<string, string>): Promise<unknown>;
-    recognize(
-      image: Buffer,
-      options: Record<string, unknown>,
-      output: Record<string, boolean>,
-    ): Promise<{
-      data: {
-        blocks:
-          | {
-              paragraphs: {
-                lines: {
-                  text: string;
-                  confidence: number;
-                  bbox: { x0: number; y0: number; x1: number; y1: number };
-                }[];
-              }[];
-            }[]
-          | null;
-      };
-    }>;
-    terminate(): Promise<unknown>;
-  }>;
-}
-
-/** The OCR lines of a tesseract.js result (blocks output). */
-export function tesseractLines(
-  result: Awaited<ReturnType<Awaited<ReturnType<Tesseract['createWorker']>>['recognize']>>,
-): OcrLine[] {
-  const lines: OcrLine[] = [];
-  for (const block of result.data.blocks ?? []) {
-    for (const para of block.paragraphs) {
-      for (const line of para.lines) {
-        const text = line.text.replace(/\s+$/, '');
-        if (text !== '') lines.push({ text, confidence: line.confidence, bbox: { ...line.bbox } });
-      }
-    }
-  }
-  return lines;
 }
 
 export interface Browser {
@@ -216,12 +176,12 @@ async function main(): Promise<void> {
     option(args, '--truth') ??
       join(ROOT, 'packages/core/test/receipt/fixtures/uk-warehouse.truth.json'),
   );
-  const mode = option(args, '--mode') ?? 'straight';
+  const mode = option(args, '--mode') ?? 'soft';
   const readings = Math.max(
     1,
     Math.min(RECEIPT_READINGS.length, Number(option(args, '--readings') ?? 1)),
   );
-  const psm = option(args, '--psm') ?? '6';
+  const detLimit = option(args, '--det-limit');
   const dump = option(args, '--dump');
   const width = option(args, '--width');
   const contrast = option(args, '--contrast') !== 'off';
@@ -237,35 +197,26 @@ async function main(): Promise<void> {
     console.log(`skipped: no photos in ${dir}`);
     return;
   }
-  const tesseract = load<Tesseract>('apps/web', 'tesseract.js');
   const playwright = load<{ chromium: { launch(): Promise<Browser> } }>(
     'tests/e2e',
     '@playwright/test',
   );
-  if (tesseract === null || playwright === null) {
-    console.log('skipped: tesseract.js (apps/web) or Playwright (tests/e2e) is not installed');
+  const ort = loadRuntime('node', EVAL_ROOT);
+  const spec = MODELS.find((m) => m.id === 'v4-en-fp16');
+  const reader =
+    ort === null || spec === undefined ? null : await createReader(ort, spec, EVAL_ROOT);
+  if (reader === null || playwright === null) {
+    console.log(
+      'skipped: onnxruntime-node and the reader models (tests/eval) or Playwright (tests/e2e) are not installed',
+    );
     return;
   }
   const truth = JSON.parse(readFileSync(truthFile, 'utf8')) as ReceiptTruth;
-  const langPath = join(
-    dirname(createRequire(join(ROOT, 'apps/web/package.json')).resolve('@tesseract.js-data/eng')),
-    '4.0.0_best_int',
-  );
-  const worker = await tesseract.createWorker('eng', 1, {
-    langPath,
-    cacheMethod: 'none',
-    gzip: true,
-  });
-  // The app's settings (apps/web/src/features/scan/ocr/constants.ts).
-  await worker.setParameters({
-    tessedit_pageseg_mode: psm,
-    preserve_interword_spaces: '1',
-    user_defined_dpi: '300',
-  });
   const browser = await playwright.chromium.launch();
   const options = { currency: truth.currency, locale: 'en' as const };
-  const modes = mode === 'all' ? ['grey', 'legacy', 'straight'] : [mode];
+  const modes = mode === 'all' ? ['grey', 'legacy', 'straight', 'soft'] : [mode];
   const titles: Record<string, string> = {
+    soft: "the app's preparation (PADDLE_READING)",
     grey: 'grey only',
     legacy: 'legacy (crop, scale, contrast)',
     straight: `straightened, ${readings} reading${readings === 1 ? '' : 's'} a photo`,
@@ -274,17 +225,21 @@ async function main(): Promise<void> {
     const decoded = [];
     for (const file of files) decoded.push(await decode(browser, readFileSync(join(dir, file))));
     const recognize = async (image: GreyImage, tag: string): Promise<OcrPage> => {
-      const png = encodeGreyPng(image);
-      const lines = tesseractLines(await worker.recognize(png, {}, { blocks: true, text: false }));
+      const boxes = await reader.read(
+        pictureFromGrey(image),
+        detLimit === undefined ? {} : { detLimit: Number(detLimit) },
+      );
+      const lines = toOcrPage(boxes, 'rows').lines;
       if (dump !== undefined) {
+        // The pictures and the text hold receipt data: write them only outside the repository.
         mkdirSync(dump, { recursive: true });
-        writeFileSync(join(dump, `${tag}.png`), png);
+        writeFileSync(join(dump, `${tag}.png`), encodeGreyPng(image));
         writeFileSync(join(dump, `${tag}.txt`), lines.map((l) => l.text).join('\n'));
       }
       return { lines };
     };
     for (const m of modes) {
-      console.log(`\n== ${titles[m] ?? m}, psm ${psm}`);
+      console.log(`\n== ${titles[m] ?? m}`);
       const pages: ReceiptLayoutPage[] = [];
       const times: number[] = [];
       for (let i = 0; i < files.length; i += 1) {
@@ -301,6 +256,10 @@ async function main(): Promise<void> {
               ...(width === undefined ? {} : { paperWidth: Number(width) }),
             }).image,
           ];
+        } else if (m === 'soft') {
+          const reading =
+            width === undefined ? PADDLE_READING : { ...PADDLE_READING, paperWidth: Number(width) };
+          images = prepareReceiptReadings(photo.rgba, photo.width, photo.height, [reading]).images;
         } else {
           images = prepareReceiptReadings(
             photo.rgba,
@@ -352,7 +311,6 @@ async function main(): Promise<void> {
     }
   } finally {
     await browser.close();
-    await worker.terminate();
   }
 }
 

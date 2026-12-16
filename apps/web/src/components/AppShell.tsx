@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useGroupSession } from '../group/session';
+import { useRecordTrail } from '../features/navigation/up';
 import { t } from '../i18n';
 import { BottomNav } from './BottomNav';
+import { BrandMark } from './BrandMark';
 import { SyncPill } from './SyncPill';
 import { RetentionBanner } from '../features/retention/RetentionBanner';
 import { SyncNotices } from '../sync/SyncNotices';
@@ -13,12 +15,19 @@ interface AppShellProps {
   withNav: boolean;
 }
 
-/** Shared layout: skip link, header with sync pill, main landmark, optional bottom nav. */
+/**
+ * Shared layout: skip link, header with sync pill, main landmark, optional bottom nav.
+ * One content column: the header row, the banners and the main content share the same width
+ * and left edge (`.app-column`). Entry screens (no group yet) get the brand as a home link and a
+ * soft backdrop; group screens show the mark beside the group name.
+ */
 export function AppShell({ withNav }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const first = useRef(true);
   const session = useGroupSession();
+  // The history trail that Back uses to tell "pop" from "replace" (features/navigation/up.ts).
+  useRecordTrail();
   // Group screens show the group name; entry screens show the app name and no sync pill.
   const groupName =
     withNav && (session.status === 'ready' || session.status === 'no-member')
@@ -35,23 +44,36 @@ export function AppShell({ withNav }: AppShellProps) {
   }, [pathname]);
 
   return (
-    <div className="app-shell">
+    <div className={withNav ? 'app-shell' : 'app-shell app-shell--entry'}>
       <a className="skip-link" href="#main">
         {t.app.skipToContent}
       </a>
       <header className="app-header">
-        <div className="app-header__inner">
-          <p className="app-header__title">{groupName ?? t.app.name}</p>
+        <div className="app-header__inner app-column">
+          {groupName === null ? (
+            <NavLink to="/" end className="app-brand">
+              <BrandMark className="app-brand__mark" />
+              <span className="app-brand__name">{t.app.name}</span>
+            </NavLink>
+          ) : (
+            <p className="app-brand">
+              <BrandMark className="app-brand__mark" />
+              <span className="app-brand__name">{groupName}</span>
+            </p>
+          )}
           {withNav ? <SyncPill /> : null}
         </div>
       </header>
-      {/* Banners sit in the page flow above the content, so they never cover an action. */}
-      <SyncNotices />
-      <UpdateBanner />
-      {withNav ? <RetentionBanner /> : null}
+      {/* Banners sit in the page flow above the content, so they never cover an action. On entry
+          screens the "ready offline" line is a toast at the foot of the column instead. */}
+      <div className="app-notices app-column">
+        <SyncNotices />
+        <UpdateBanner />
+        {withNav ? <RetentionBanner /> : null}
+      </div>
       <main
         id="main"
-        className={withNav ? 'app-main' : 'app-main app-main--bare'}
+        className={withNav ? 'app-main app-column' : 'app-main app-main--bare app-column'}
         ref={mainRef}
         tabIndex={-1}
       >

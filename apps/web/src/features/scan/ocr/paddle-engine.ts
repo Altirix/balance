@@ -1,18 +1,43 @@
-import type { OcrPage } from '@balance/core';
-import { paddleUrls } from './assets';
+import { PADDLE_READING, type OcrPage } from '@balance/core';
+import type { ReaderFileSet } from './assets';
 import { OCR_IDLE_TERMINATE_MS, OCR_RUN_TIMEOUT_MS } from './constants';
 import { OcrError, type OcrEngine, type RecognizeOptions } from './engine';
 import {
+  PADDLE_BASE_PATH,
   PADDLE_CACHE_NAME,
   PADDLE_DET_LIMIT,
   PADDLE_FILES,
   PADDLE_MAX_THREADS,
 } from './paddle-constants';
-import type { PaddleFromWorker, PaddleSetup, PaddleToWorker } from './paddle-protocol';
+import type { PaddleFromWorker, PaddleSetup, PaddleToWorker, PaddleUrls } from './paddle-protocol';
+
+export function paddleUrls(origin: string): PaddleUrls {
+  const at = (file: string): string => new URL(`${PADDLE_BASE_PATH}/${file}`, origin).href;
+  return {
+    runtime: at(PADDLE_FILES.runtime.file),
+    wasm: at(PADDLE_FILES.wasm.file),
+    detector: at(PADDLE_FILES.detector.file),
+    recogniser: at(PADDLE_FILES.recogniser.file),
+  };
+}
+
+/** The PaddleOCR file set. */
+export function paddleFileSet(origin: string): ReaderFileSet {
+  const urls = paddleUrls(origin);
+  return {
+    cacheName: PADDLE_CACHE_NAME,
+    files: [
+      { url: urls.runtime, pin: PADDLE_FILES.runtime },
+      { url: urls.wasm, pin: PADDLE_FILES.wasm },
+      { url: urls.detector, pin: PADDLE_FILES.detector },
+      { url: urls.recogniser, pin: PADDLE_FILES.recogniser },
+    ],
+  };
+}
 
 /*
- * The PaddleOCR engine of the page (D33): the same interface as the Tesseract engine, with the
- * work in a module worker so the page stays responsive. One worker at a time: made at the first
+ * The PaddleOCR engine of the page (D33), with the work in a module worker so the page stays
+ * responsive. One worker at a time: made at the first
  * picture, its runtime and model sessions kept for the next photos, ended after a short idle time
  * so its memory goes back. A cancel or a timeout ends the worker at once. The picture never
  * leaves the device: the worker reads it from memory.
@@ -128,7 +153,10 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
   }
 
   return {
-    kind: 'paddle',
+    id: 'paddle',
+    // The straightened grey with no threshold: the threshold broke the print at the paper's edge,
+    // and this model was trained on grey photos (tests/eval/results/ocr-bakeoff.md).
+    reading: PADDLE_READING,
     get alive() {
       return worker !== null;
     },

@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { ocrAssets } from './ocr-assets.ts';
+import { pdfAssets } from './pdf-assets.ts';
 import { pwaOptions } from './pwa.config.ts';
 
 // `@balance/core` is a pure library (no registration at import time) but does not declare
@@ -12,12 +13,20 @@ const treeshake = {
 };
 
 export default defineConfig({
-  plugins: [react(), ocrAssets(), VitePWA(pwaOptions)],
+  plugins: [react(), ocrAssets(), pdfAssets(), VitePWA(pwaOptions)],
   build: {
     target: 'es2022',
     sourcemap: false,
     rollupOptions: {
       treeshake,
+      output: {
+        // pdf.js gets a name of its own, so the service worker leaves it out of the precache
+        // (`pwa.config.ts`): it is fetched at the first PDF and cached then.
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => id.includes('/pdfjs-dist/'))
+            ? 'assets/pdfjs-[hash].js'
+            : 'assets/[name]-[hash].js',
+      },
     },
   },
   // The PaddleOCR worker is a module worker: it loads ONNX Runtime with a dynamic import from the

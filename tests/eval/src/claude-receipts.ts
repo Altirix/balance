@@ -25,6 +25,7 @@ import {
   buildDraft,
   createAnthropicRuntime,
   parseModelOutput,
+  type AnthropicScanConfig,
   parseScanConfig,
   sniffScanImage,
   ScanRuntimeError,
@@ -110,7 +111,9 @@ async function main(): Promise<void> {
   }
 
   const truth = JSON.parse(readFileSync(truthFile, 'utf8')) as ReceiptTruth;
-  const runtime = createAnthropicRuntime({ config });
+  const runtime = createAnthropicRuntime({
+    config: config as AnthropicScanConfig,
+  });
   console.log(`model ${config.model}: ${files.length} photos as one job`);
   const started = Date.now();
   let answer: string;

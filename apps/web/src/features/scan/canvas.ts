@@ -23,3 +23,24 @@ export function releaseCanvas(canvas: HTMLCanvasElement | OffscreenCanvas): void
   canvas.width = 0;
   canvas.height = 0;
 }
+
+/** A PNG of RGBA pixels. Throws when the browser cannot make one. The canvas is let go. */
+export async function rgbaPng(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) throw new Error('no canvas');
+    const pixels = ctx.createImageData(width, height);
+    pixels.data.set(rgba);
+    ctx.putImageData(pixels, 0, 0);
+    return await canvasPng(canvas);
+  } finally {
+    releaseCanvas(canvas);
+  }
+}

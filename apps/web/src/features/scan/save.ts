@@ -1,7 +1,6 @@
 import {
   ReceiptError,
   buildReceiptExpense,
-  receiptDraftFromScan,
   type PagePoint,
   type StripPlacement,
 } from '@balance/core';
@@ -23,7 +22,7 @@ import type { ReadyRate } from '../expenses/rate-draft';
 import { clearReviewDraft } from './draft-store';
 import { cutStrip, joinStrips } from './keep-pictures-canvas';
 import { keptCount, planKeptPictures, storedPosition, type KeepPlan } from './keep-pictures';
-import { evaluateReview, type ReviewState } from './review';
+import { evaluateReview, reviewDraft, type ReviewState } from './review';
 
 /** Why a receipt was not saved. `invalid`: the review is not ready. `receipt`: core refused it. */
 export class ScanSaveError extends Error {
@@ -246,7 +245,7 @@ export async function saveReceipt(
   let payload: ExpenseCreatedPayload;
   let stripIds: string[] = [];
   try {
-    const draft = receiptDraftFromScan(evaluation.input, { newItemId: newId });
+    const draft = reviewDraft(evaluation.input, state);
     payload = buildReceiptExpense(draft, {
       title: state.title.trim(),
       expenseDate: state.date,

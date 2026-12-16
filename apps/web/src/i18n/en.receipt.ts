@@ -61,6 +61,8 @@ export const receipt = {
     shareShort: (weight: number, total: number) =>
       weight === 0 ? 'none' : `${weight} of ${total}`,
     extrasHeading: 'Extras, shared in proportion to the items',
+    extrasHeadingFee: 'Extras. Discount, tax, and tip are shared in proportion to the items.',
+    feeHint: 'To change how the service charge is split, edit the expense.',
     totalsHeading: 'Each member total',
     notAssigned: 'Not assigned yet',
     receiptTotal: 'Receipt total',

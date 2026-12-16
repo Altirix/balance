@@ -98,3 +98,42 @@ export type {
   ReceiptTextWarning,
   ReceiptTextWarningCode,
 } from './types';
+export {
+  PDF_COLUMN_GAP,
+  multiplyMatrix,
+  ocrPageFromTextItems,
+  pdfItemText,
+  pdfTextChars,
+  textRotation,
+  viewportMatrix,
+  type PdfMatrix,
+  type PdfTextItem,
+  type PdfTextPage,
+  type PdfTextPageOptions,
+} from './pdf-text';
+export { STACK_EDGE_SHARE, stackReceiptPages, type StackOptions } from './stack';
+export {
+  DIGITAL_NEAR_WHITE_SHARE,
+  DIGITAL_WHITE_SHARE,
+  blankStrips,
+  boxStrips,
+  digitalGrey,
+  gapStrips,
+  looksDigital,
+  tallStrips,
+  type TallStrip,
+  type TallStripOptions,
+} from './digital';
+export {
+  PDF_IMAGE_KIND,
+  PDF_PICTURE_MIN_SHARE,
+  PDF_TEXT_MIN_CHARS,
+  PDF_TEXT_MIN_DENSITY,
+  paginatedImage,
+  pdfImageRgba,
+  pdfPageKind,
+  pictureShare,
+  type PdfPageFacts,
+  type PdfPageKind,
+  type PdfPagePicture,
+} from './pdf-plan';
