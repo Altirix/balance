@@ -1152,6 +1152,23 @@
       ]
     },
     {
+      "id": "expenses-waiting",
+      "route": "/expenses",
+      "state": "offline, one expense waiting to sync",
+      "boards": {
+        "light": "ExpensesWaiting",
+        "dark": "ExpensesWaitingDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "Expenses" },
+        { "text": "Taxi home" },
+        {
+          "text": "1 not sent",
+          "drift": "The app says \"Offline, 1 waiting\" in grey; the board (from HeaderNotices) says \"1 not sent\" in red. Wording not picked yet."
+        }
+      ]
+    },
+    {
       "id": "expenses-search-open",
       "route": "/expenses",
       "state": "the search field has focus",
@@ -1908,7 +1925,7 @@
     {
       "id": "scan-scanned",
       "route": "/group/scan",
-      "state": "Scanned receipt typed by hand: Latte, Croissant ×3, Club Sandwich and a tax of 2.07",
+      "state": "Scanned receipt read from two drawn photos: Latte, Croissant ×3, Club Sandwich, a delivery fee and a tax of 2.07",
       "boards": {
         "light": "ScanItemsList",
         "dark": "ScanItemsListDark"
@@ -1918,12 +1935,8 @@
         { "role": "button", "name": "/^Add item/" },
         { "role": "button", "name": "/^Add tax, tip or charge/" },
         { "role": "button", "name": "Use these items" },
-        { "text": "/^Items £\\s22\\.77/" },
-        {
-          "role": "button",
-          "name": "/^See the photo/",
-          "drift": "Typed by hand: the Receipt card has no photo, compare or keep rows."
-        },
+        { "text": "/^Items £\\s25\\.76/" },
+        { "role": "button", "name": "/^See the photo/" },
         { "text": "Delivery fee", "drift": "Named fees come with the charge sheets (S3)." }
       ]
     },
@@ -1953,11 +1966,7 @@
       "elements": [
         { "role": "heading", "level": 1, "name": "Scanned receipt" },
         { "role": "button", "name": "Use these items" },
-        {
-          "role": "group",
-          "name": "All processed pictures joined in receipt order",
-          "drift": "Typed by hand: no photo, so no receipt column."
-        }
+        { "role": "group", "name": "All processed pictures joined in receipt order" }
       ]
     },
     {
@@ -1972,11 +1981,7 @@
       "elements": [
         { "role": "region", "name": "Item" },
         { "role": "button", "name": "Delete item" },
-        {
-          "role": "button",
-          "name": "Next place",
-          "drift": "Typed by hand: Croissant was read in one place."
-        }
+        { "role": "button", "name": "Next place" }
       ]
     },
     {
@@ -2035,11 +2040,7 @@
         { "role": "region", "name": "Item" },
         { "role": "region", "name": "Who had it" },
         { "role": "button", "name": "Done" },
-        {
-          "role": "group",
-          "name": "All processed pictures joined in receipt order",
-          "drift": "Typed by hand: no photo, so no receipt column."
-        }
+        { "role": "group", "name": "All processed pictures joined in receipt order" }
       ]
     },
     {
