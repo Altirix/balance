@@ -1,0 +1,33 @@
+import { z } from 'zod';
+import { BatchId, EventId } from '../ids';
+import { Sha256Hex } from '../primitives';
+import { ENTITY_TYPES, eventBody } from './common';
+
+/** Payload of `import.committed`. The event's `entity_id` is the batch ID. */
+export const ImportCommittedPayload = z.strictObject({
+  source: z.literal('splitwise'),
+  file_sha256: Sha256Hex,
+  event_count: z.int().min(1),
+});
+/** `import.committed` payload type. */
+export type ImportCommittedPayload = z.infer<typeof ImportCommittedPayload>;
+
+/** Payload of `entity.rolled_back` (D05). */
+export const EntityRolledBackPayload = z.strictObject({ target_event_id: EventId });
+/** `entity.rolled_back` payload type. */
+export type EntityRolledBackPayload = z.infer<typeof EntityRolledBackPayload>;
+
+/** Payload of `batch.rolled_back` (D30). */
+export const BatchRolledBackPayload = z.strictObject({ target_batch_id: BatchId });
+/** `batch.rolled_back` payload type. */
+export type BatchRolledBackPayload = z.infer<typeof BatchRolledBackPayload>;
+
+/** Entity types that `entity.rolled_back` can target: all except `batch`. */
+export const RollbackEntityType = z.enum(ENTITY_TYPES).exclude(['batch']);
+
+/** Event bodies for import and rollback events. */
+export const logEventBodies = [
+  eventBody('import.committed', z.literal('batch'), ImportCommittedPayload),
+  eventBody('entity.rolled_back', RollbackEntityType, EntityRolledBackPayload),
+  eventBody('batch.rolled_back', z.literal('batch'), BatchRolledBackPayload),
+] as const;

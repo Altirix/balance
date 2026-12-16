@@ -1,0 +1,154 @@
+import type { ExpenseCreatedPayload, MemberPeriod, Payer, Share, Split } from '@balance/schema';
+import { isCurrencyCode } from '../money/currency';
+import { PERCENT_SPLIT_TOTAL } from './constants';
+import type { InvariantViolation } from './errors';
+
+/** Options for expense checks that need group context. */
+export interface ExpenseInvariantOptions {
+  /** Group base currency. When it equals the expense currency, base amounts equal amounts (I12). */
+  readonly baseCurrency?: string;
+}
+
+function total(values: readonly number[]): bigint {
+  return values.reduce((acc, v) => acc + BigInt(v), 0n);
+}
+
+function sameSignOrZero(value: number, reference: number): boolean {
+  return value === 0 || value > 0 === reference > 0;
+}
+
+/** Checks I15 (percent sums to 100%, weights sum above 0) and the exact-split sum (I04). */
+export function validateSplitInvariants(split: Split, amount?: number): InvariantViolation[] {
+  const out: InvariantViolation[] = [];
+  switch (split.method) {
+    case 'percent': {
+      const sum = total(split.inputs.participants.map((p) => p.basis_points));
+      if (sum !== BigInt(PERCENT_SPLIT_TOTAL)) {
+        out.push({ invariant: 'I15', message: `percent inputs sum to ${sum}, not 10000` });
+      }
+      break;
+    }
+    case 'weight': {
+      const sum = total(split.inputs.participants.map((p) => p.thousandths));
+      if (sum <= 0n) out.push({ invariant: 'I15', message: 'weights sum to 0' });
+      break;
+    }
+    case 'exact': {
+      const sum = total(split.inputs.participants.map((p) => p.amount));
+      if (amount !== undefined && sum !== BigInt(amount)) {
+        out.push({ invariant: 'I04', message: `exact inputs sum to ${sum}, not ${amount}` });
+      }
+      break;
+    }
+    case 'item': {
+      if (amount !== undefined) {
+        const { items, discount, tax, tax_included, tip } = split.inputs;
+        const receipt =
+          total(items.map((i) => i.price)) - BigInt(discount) + BigInt(tax_included ? 0 : tax);
+        const sum = receipt + BigInt(tip);
+        const expected = BigInt(Math.abs(amount));
+        if (sum !== expected) {
+          out.push({ invariant: 'I14', message: `receipt total ${sum} is not ${expected}` });
+        }
+      }
+      break;
+    }
+    case 'equal':
+      break;
+  }
+  return out;
+}
+
+function checkLines(
+  label: string,
+  invariant: 'I04' | 'I05',
+  lines: readonly (Share | Payer)[],
+  expense: ExpenseCreatedPayload,
+  out: InvariantViolation[],
+): void {
+  const sum = total(lines.map((l) => l.amount));
+  if (sum !== BigInt(expense.amount)) {
+    out.push({ invariant, message: `${label} sum to ${sum}, not ${expense.amount}` });
+  }
+  const baseSum = total(lines.map((l) => l.base_amount));
+  if (baseSum !== BigInt(expense.base_amount)) {
+    out.push({
+      invariant,
+      message: `${label} base amounts sum to ${baseSum}, not ${expense.base_amount}`,
+    });
+  }
+  for (const line of lines) {
+    if (!sameSignOrZero(line.amount, expense.amount)) {
+      out.push({ invariant: 'I07', message: `${label} line of ${line.member_id} has wrong sign` });
+    }
+    if (!sameSignOrZero(line.base_amount, expense.amount)) {
+      out.push({ invariant: 'I07', message: `${label} base of ${line.member_id} has wrong sign` });
+    }
+  }
+}
+
+/**
+ * Checks the cross-field money rules of one expense: I04, I05, I07, I11, I12, I14, I15.
+ * Payer base amounts must also sum to the base amount, so balances sum to 0 (I17).
+ * Returns the violations; an empty list means valid.
+ */
+export function validateExpenseInvariants(
+  expense: ExpenseCreatedPayload,
+  options: ExpenseInvariantOptions = {},
+): InvariantViolation[] {
+  const out: InvariantViolation[] = [];
+  if (expense.amount === 0) out.push({ invariant: 'I07', message: 'amount is 0' });
+  if (!sameSignOrZero(expense.base_amount, expense.amount)) {
+    out.push({ invariant: 'I07', message: 'base amount has the wrong sign' });
+  }
+  if (!isCurrencyCode(expense.currency)) {
+    out.push({ invariant: 'I11', message: `unknown currency ${expense.currency}` });
+  }
+  checkLines('shares', 'I04', expense.shares, expense, out);
+  checkLines('payers', 'I05', expense.payers, expense, out);
+  if (expense.shares.every((s) => s.amount === 0)) {
+    out.push({ invariant: 'I04', message: 'no participant has a non-zero share' });
+  }
+  if (options.baseCurrency === expense.currency) {
+    const lines = [...expense.payers, ...expense.shares];
+    if (expense.base_amount !== expense.amount || lines.some((l) => l.base_amount !== l.amount)) {
+      out.push({ invariant: 'I12', message: 'base amounts differ from amounts in base currency' });
+    }
+  }
+  out.push(...validateSplitInvariants(expense.split, expense.amount));
+  return out;
+}
+
+/** Checks I10: each leave date is on or after its join date, and periods do not overlap. */
+export function validateMemberPeriods(periods: readonly MemberPeriod[]): InvariantViolation[] {
+  const out: InvariantViolation[] = [];
+  const sorted = [...periods].sort((a, b) => (a.join_date < b.join_date ? -1 : 1));
+  sorted.forEach((p, i) => {
+    if (p.leave_date !== null && p.leave_date < p.join_date) {
+      out.push({ invariant: 'I10', message: `leave ${p.leave_date} before join ${p.join_date}` });
+    }
+    const next = sorted[i + 1];
+    if (next !== undefined && (p.leave_date === null || p.leave_date >= next.join_date)) {
+      out.push({ invariant: 'I10', message: `period from ${p.join_date} overlaps the next one` });
+    }
+  });
+  return out;
+}
+
+/** Member IDs that a split names: participants or item assignees. */
+export function splitMemberIds(split: Split): string[] {
+  if (split.method === 'item') {
+    return split.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id));
+  }
+  return split.inputs.participants.map((p) => p.member_id);
+}
+
+/** Member IDs that an expense names in payers, shares, split, and items. */
+export function expenseMemberIds(expense: ExpenseCreatedPayload): string[] {
+  return [
+    ...expense.payers.map((p) => p.member_id),
+    ...expense.shares.map((s) => s.member_id),
+    ...splitMemberIds(expense.split),
+    ...expense.items.flatMap((i) => i.assignee_ids),
+  ];
+}

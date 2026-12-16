@@ -1,0 +1,202 @@
+import type {
+  AttachmentAddedPayload,
+  CategoryCreatedPayload,
+  EntityType,
+  EventBody,
+  EventType,
+  ExpenseCreatedPayload,
+  GroupCreatedPayload,
+  ImportCommittedPayload,
+  MemberAddedPayload,
+  MemberArchivedPayload,
+  PresetCreatedPayload,
+  RecurringCreatedPayload,
+  SettlementCreatedPayload,
+} from '@balance/schema';
+
+/**
+ * Envelope fields the projection reads, with server fields resolved.
+ * `seq` is null for a pending client event that the server has not confirmed.
+ */
+export interface AppliedEnvelope {
+  readonly id: string;
+  readonly group_id: string;
+  readonly entity_id: string;
+  readonly base_version: number;
+  readonly batch_id: string | null;
+  readonly seq: number | null;
+  readonly entity_version: number;
+  readonly conflict: boolean;
+}
+
+/** An event in the form the reducer applies: a stored event, or a stamped pending event. */
+export type AppliedEvent = EventBody & AppliedEnvelope;
+
+/** Applied event of one event type. */
+export type AppliedEventOf<T extends EventType> = Extract<AppliedEvent, { type: T }>;
+
+/** Fields every entity record has. They describe the last event that changed the entity. */
+export interface RecordMeta {
+  readonly id: string;
+  /** Entity version. It equals the `entity_version` of the last event that changed it. */
+  readonly version: number;
+  /** Seq of the last change. Null when the last change is a pending client event. */
+  readonly lastSeq: number | null;
+  readonly lastEventId: string;
+  /** True when the last change had the conflict flag (D07). */
+  readonly conflict: boolean;
+  /** Import batch that created the entity, or null. */
+  readonly batchId: string | null;
+}
+
+/** Group settings. Base currency never changes (O7). */
+export interface GroupRecord extends RecordMeta {
+  readonly data: GroupCreatedPayload;
+}
+
+/** Member with active periods. Never deleted, only archived (D14, I09). */
+export interface MemberRecord extends RecordMeta {
+  readonly data: MemberAddedPayload;
+  readonly archived: boolean;
+  readonly archiveReason: MemberArchivedPayload['reason'] | null;
+}
+
+/** Expense with payers, shares, and items. `deleted` is the tombstone. */
+export interface ExpenseRecord extends RecordMeta {
+  readonly data: ExpenseCreatedPayload;
+  readonly deleted: boolean;
+}
+
+/** Settlement between two members. `deleted` is the tombstone. */
+export interface SettlementRecord extends RecordMeta {
+  readonly data: SettlementCreatedPayload;
+  readonly deleted: boolean;
+}
+
+/** Saved split. `deleted` is the tombstone. */
+export interface PresetRecord extends RecordMeta {
+  readonly data: PresetCreatedPayload;
+  readonly deleted: boolean;
+}
+
+/** Recurring bill definition. Worker fields such as `next_due` are not part of the log. */
+export interface RecurringRecord extends RecordMeta {
+  readonly data: RecurringCreatedPayload;
+  readonly paused: boolean;
+  /** `resume_from` of the last `recurring.resumed`, or null. */
+  readonly resumeFrom: string | null;
+  readonly deleted: boolean;
+}
+
+/** Custom category. Archive only. */
+export interface CategoryRecord extends RecordMeta {
+  readonly data: CategoryCreatedPayload;
+  readonly archived: boolean;
+}
+
+/** Attachment metadata. `removed` is the tombstone; the object stays for rollback. */
+export interface AttachmentRecord extends RecordMeta {
+  readonly data: AttachmentAddedPayload;
+  readonly removed: boolean;
+}
+
+/** Reference to one entity. */
+export interface EntityRef {
+  readonly type: EntityType;
+  readonly id: string;
+}
+
+/** Committed import batch. */
+export interface BatchRecord extends RecordMeta {
+  readonly data: ImportCommittedPayload;
+  /** Seq of `import.committed`, or null while it is pending. */
+  readonly committedSeq: number | null;
+  /** Entities that the batch created, in log order. */
+  readonly entities: readonly EntityRef[];
+  readonly rolledBack: boolean;
+}
+
+/** Record type for each entity type. */
+export interface RecordByType {
+  readonly group: GroupRecord;
+  readonly member: MemberRecord;
+  readonly expense: ExpenseRecord;
+  readonly settlement: SettlementRecord;
+  readonly preset: PresetRecord;
+  readonly recurring: RecurringRecord;
+  readonly category: CategoryRecord;
+  readonly attachment: AttachmentRecord;
+  readonly batch: BatchRecord;
+}
+
+/** Any entity record. */
+export type EntityRecord = RecordByType[EntityType];
+
+/** One version of an entity, kept so that rollback and history can read it. */
+export interface Revision {
+  /** Type of the event that made this version. */
+  readonly eventType: EventType;
+  /** False when another entity's event made it (a `batch.rolled_back`). Not a rollback target. */
+  readonly direct: boolean;
+  /** Full record after the event. */
+  readonly record: EntityRecord;
+}
+
+/** An applied event with the conflict flag, for the conflict notice (D07). */
+export interface ConflictNotice {
+  readonly eventId: string;
+  readonly seq: number | null;
+  readonly entityType: EntityType;
+  readonly entityId: string;
+  /** Version that the event made. The superseded version is `version - 1` in the history. */
+  readonly version: number;
+}
+
+/** Read-only map from entity ID to record. */
+export type RecordMap<R> = Readonly<Record<string, R>>;
+
+/** Current group state: the projection of the log (D04). */
+export interface ProjectionState {
+  /** Group of the log. Null until the first event or when not given to `emptyState`. */
+  readonly groupId: string | null;
+  /** Highest confirmed seq applied. 0 for an empty state. */
+  readonly lastSeq: number;
+  readonly group: GroupRecord | null;
+  readonly members: RecordMap<MemberRecord>;
+  readonly expenses: RecordMap<ExpenseRecord>;
+  readonly settlements: RecordMap<SettlementRecord>;
+  readonly presets: RecordMap<PresetRecord>;
+  readonly recurring: RecordMap<RecurringRecord>;
+  readonly categories: RecordMap<CategoryRecord>;
+  readonly attachments: RecordMap<AttachmentRecord>;
+  readonly batches: RecordMap<BatchRecord>;
+  /** Every version of every entity, oldest first. */
+  readonly history: Readonly<Record<string, readonly Revision[]>>;
+  /** Batch events that wait for `import.committed`. The projection ignores them until then. */
+  readonly stagedBatches: Readonly<Record<string, readonly AppliedEvent[]>>;
+  /** Applied events with the conflict flag, in apply order. */
+  readonly conflicts: readonly ConflictNotice[];
+  /** IDs of pending client events layered on this state. Empty for a confirmed state. */
+  readonly pendingEventIds: readonly string[];
+}
+
+/** Returns the state before any event. Give `groupId` to reject events of other groups. */
+export function emptyState(groupId: string | null = null): ProjectionState {
+  return {
+    groupId,
+    lastSeq: 0,
+    group: null,
+    members: {},
+    expenses: {},
+    settlements: {},
+    presets: {},
+    recurring: {},
+    categories: {},
+    attachments: {},
+    batches: {},
+    history: {},
+    stagedBatches: {},
+    conflicts: [],
+    pendingEventIds: [],
+  };
+}
