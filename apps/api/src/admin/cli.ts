@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ClientEvent, CreateGroupRequest, isKnownTimeZone, newId } from '@balance/schema';
+import { firstGroupEvents } from '@balance/core';
+import { CreateGroupRequest, isKnownTimeZone, type ClientEvent } from '@balance/schema';
 import { z } from 'zod/mini';
 import { hashGroupToken, newGroupToken } from '../auth/token';
 import {
@@ -409,51 +410,6 @@ async function demoRemove(deps: CliDeps, args: string[]): Promise<number> {
 
 const OPERATOR_DEVICE_ID = 'operator-cli';
 
-/** Builds the first events like the web app does: `group.created`, then one `member.added` each. */
-function buildCreateEvents(input: {
-  name: string;
-  currency: string;
-  timeZone: string;
-  members: readonly string[];
-  now: Date;
-}): ClientEvent[] {
-  const groupId = newId();
-  const creatorId = newId();
-  const base = (entityId: string) => ({
-    id: newId(),
-    group_id: groupId,
-    entity_id: entityId,
-    base_version: 0,
-    author_kind: 'member' as const,
-    author_member_id: creatorId,
-    device_id: OPERATOR_DEVICE_ID,
-    batch_id: null,
-    client_ts: input.now.toISOString(),
-    schema_version: 1,
-  });
-  const joinDate = localDate(input.timeZone, input.now);
-  return [
-    ClientEvent.parse({
-      ...base(groupId),
-      type: 'group.created',
-      entity_type: 'group',
-      payload: { name: input.name, base_currency: input.currency, time_zone: input.timeZone },
-    }),
-    ...input.members.map((name, i) =>
-      ClientEvent.parse({
-        ...base(i === 0 ? creatorId : newId()),
-        type: 'member.added',
-        entity_type: 'member',
-        payload: {
-          name,
-          periods: [{ join_date: joinDate, leave_date: null }],
-          payment_handles: [],
-        },
-      }),
-    ),
-  ];
-}
-
 async function create(deps: CliDeps, args: string[]): Promise<number> {
   const { values } = parseArgs({
     args,
@@ -494,13 +450,15 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
   }
   let events: ClientEvent[];
   try {
-    events = buildCreateEvents({
+    // The same first events as the web app makes.
+    events = firstGroupEvents({
       name: values.name.trim(),
-      currency: values.currency.trim().toUpperCase(),
+      baseCurrency: values.currency.trim().toUpperCase(),
       timeZone: values['time-zone'] ?? 'UTC',
       members: values.member.map((m) => m.trim()),
+      deviceId: OPERATOR_DEVICE_ID,
       now: new Date(),
-    });
+    }).events;
     // The same request check as the public route.
     const parsed = CreateGroupRequest.safeParse({ events });
     if (!parsed.success) throw parsed.error;

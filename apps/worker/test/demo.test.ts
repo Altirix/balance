@@ -102,7 +102,7 @@ describe('demo job (D36)', () => {
       intervalMs: 60_000,
       now: () => NOW,
       log,
-      demo: job(),
+      jobs: [{ name: 'demo reset', ...job() }],
     });
     expect(await worker.tick()).not.toBeNull();
     expect(await readCurrentDemo(t.db)).not.toBeNull();

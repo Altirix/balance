@@ -17,7 +17,7 @@ import { createFrankfurterProvider } from './rates/frankfurter';
 import { createRateJob } from './rates/job';
 import { createResetJob } from './resets/job';
 import { createRetentionJob } from './retention/job';
-import { createWorker, heartbeatFile } from './worker';
+import { createWorker, heartbeatFile, type SideJob } from './worker';
 
 /** Database connections of the worker: it posts one bill at a time. */
 const WORKER_DB_CONNECTIONS = 2;
@@ -47,8 +47,48 @@ async function main(): Promise<void> {
   const gc = config.attachmentGc;
   const retention = limits.retention.enabled ? config.retention : null;
   const loader = createFoldingStateLoader();
+  const db = dbClient.db;
+  // The jobs beside the bills, each only when its setting is on.
+  const jobs: SideJob[] = [{ name: 'member reset', ...createResetJob({ db, loader, log }) }];
+  if (config.ratesEnabled) {
+    const provider = createFrankfurterProvider({
+      url: config.ratesProviderUrl,
+      referenceProvider: config.ratesReferenceProvider,
+      fallback: config.ratesFallback,
+      onFallbackError: (code) => log('warn', `rate fallback failed: ${code}`),
+    });
+    const rates = createRateJob({
+      db,
+      provider,
+      log,
+      backfillDays: config.ratesBackfillDays,
+      publishAt: config.ratesPublishAt,
+      maxDailyMoveFactor: limits.rateFetch.maxDailyMoveFactor,
+    });
+    jobs.push({ name: 'rate job', ...rates });
+  }
+  if (gc !== null) {
+    const attachments = createAttachmentGc({
+      db,
+      // Opened by the first run, not here: an unreachable store must not stop the bills.
+      storage: () => createObjectStorage(gc.objectStorage),
+      graceSeconds: gc.graceSeconds,
+      batchSize: gc.batchSize,
+      maxBatches: gc.maxBatches,
+      log,
+    });
+    jobs.push({ name: 'attachment clean up', ...attachments });
+  }
+  if (retention !== null) {
+    const storage = () => createObjectStorage(retention.objectStorage);
+    const job = createRetentionJob({ db, storage, settings: limits.retention, log });
+    jobs.push({ name: 'retention', ...job });
+  }
+  if (config.demoGroup) {
+    jobs.push({ name: 'demo reset', ...createDemoJob({ db, loader, limits, log }) });
+  }
   const worker = createWorker({
-    db: dbClient.db,
+    db,
     loader,
     quota: limits.quota,
     instance: createInstanceGuard({ quota: limits.quota }),
@@ -56,52 +96,7 @@ async function main(): Promise<void> {
     intervalMs: config.tickSeconds * 1000,
     now: () => new Date(),
     log,
-    resets: createResetJob({ db: dbClient.db, loader, log }),
-    ...(config.ratesEnabled
-      ? {
-          rates: createRateJob({
-            db: dbClient.db,
-            provider: createFrankfurterProvider({
-              url: config.ratesProviderUrl,
-              referenceProvider: config.ratesReferenceProvider,
-              fallback: config.ratesFallback,
-              onFallbackError: (code) => log('warn', `rate fallback failed: ${code}`),
-            }),
-            log,
-            backfillDays: config.ratesBackfillDays,
-            publishAt: config.ratesPublishAt,
-            maxDailyMoveFactor: limits.rateFetch.maxDailyMoveFactor,
-          }),
-        }
-      : {}),
-    ...(gc === null
-      ? {}
-      : {
-          attachments: createAttachmentGc({
-            db: dbClient.db,
-            // Opened by the first run, not here: an unreachable store must not stop the bills.
-            storage: () => createObjectStorage(gc.objectStorage),
-            graceSeconds: gc.graceSeconds,
-            batchSize: gc.batchSize,
-            maxBatches: gc.maxBatches,
-            log,
-          }),
-        }),
-    ...(retention === null
-      ? {}
-      : {
-          retention: createRetentionJob({
-            db: dbClient.db,
-            storage: () => createObjectStorage(retention.objectStorage),
-            settings: limits.retention,
-            log,
-          }),
-        }),
-    ...(config.demoGroup
-      ? {
-          demo: createDemoJob({ db: dbClient.db, loader, limits, log }),
-        }
-      : {}),
+    jobs,
     ...(config.healthFile === null ? {} : { onTick: heartbeatFile(config.healthFile) }),
   });
   worker.start();

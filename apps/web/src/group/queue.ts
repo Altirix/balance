@@ -1,10 +1,14 @@
-import { applyPending, type MemberRecord, type ProjectionState } from '@balance/core';
+import {
+  applyPending,
+  buildMemberAdded,
+  type MemberRecord,
+  type ProjectionState,
+} from '@balance/core';
+import { buildEnvelope } from './envelope';
 import { ClientEvent, newId, type MemberPeriod, type MemberUpdatedPayload } from '@balance/schema';
 import { getDeviceId } from '../db/identity';
 import { getDb, type BalanceDb } from '../db/schema';
 import { saveEvent } from '../features/expenses/save';
-import { buildEnvelope } from './envelope';
-import { buildMemberAdded } from './events';
 import { loadState } from './local';
 
 /** The event does not fit the group state, so it was not queued. */
@@ -61,7 +65,7 @@ export async function addMember(who: Who, name: string, joinDate: string): Promi
   const memberId = newId();
   const author = { groupId: who.groupId, authorMemberId: who.memberId };
   await queueEvent(who, (deviceId) =>
-    buildMemberAdded({ ...author, deviceId, memberId, name, joinDate }),
+    buildMemberAdded({ ...author, deviceId, memberId, name, joinDate, now: new Date() }),
   );
   return memberId;
 }

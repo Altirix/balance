@@ -1,6 +1,7 @@
 import { ClientEvent, newId, type PaymentHandle, type StoredEvent } from '@balance/schema';
 import { setActiveGroupId } from '../src/db/identity';
-import { buildCreateGroupEvents, EVENT_SCHEMA_VERSION } from '../src/group/events';
+import { EVENT_SCHEMA_VERSION } from '@balance/core';
+import { buildCreateGroupEvents } from '../src/group/events';
 import { saveGroup, toStoredEvent } from '../src/group/local';
 import { TOKEN } from './helpers';
 

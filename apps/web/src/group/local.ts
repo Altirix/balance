@@ -4,6 +4,7 @@ import {
   emptyState,
   type MemberRecord,
   type ProjectionState,
+  buildMemberAdded,
 } from '@balance/core';
 import {
   MemberAddedPayload,
@@ -23,7 +24,7 @@ import {
 import { saveEvent } from '../features/expenses/save';
 import { setPendingCount } from '../state/sync-status';
 import { CONFIRMED_STATE_CACHE_MAX_GROUPS } from './constants';
-import { buildMemberAdded, dateInZone, deviceTimeZone } from './events';
+import { dateInZone, deviceTimeZone } from './events';
 
 /**
  * The stored form of an event the server confirmed. Uses the entity version and server time the

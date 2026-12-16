@@ -1,6 +1,6 @@
 import { newId } from '@balance/schema';
 import { getDb } from '../src/db/schema';
-import { buildMemberAdded } from '../src/group/events';
+import { buildMemberAdded } from '@balance/core';
 import { toStoredEvent } from '../src/group/local';
 import { seedGroup } from './helpers';
 

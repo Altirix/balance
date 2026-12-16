@@ -3,7 +3,7 @@ import { newId, type StoredEvent } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getDb } from '../src/db/schema';
 import { CONFIRMED_STATE_CACHE_MAX_GROUPS } from '../src/group/constants';
-import { buildMemberAdded } from '../src/group/events';
+import { buildMemberAdded } from '@balance/core';
 import { loadConfirmedState, loadState, toStoredEvent } from '../src/group/local';
 import { resetAll, seedGroup } from './helpers';
 
