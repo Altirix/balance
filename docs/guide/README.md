@@ -25,10 +25,10 @@ That is all you need. The rest of this guide explains each step and the other fe
 | [4. Several payers and refunds](#4-several-payers-and-refunds) | When more than one person paid, or money came back |
 | [5. Scan a receipt](#5-scan-a-receipt) | Photos, a PDF or the camera, check the lines, compare two readers |
 | [6. Say who had what](#6-say-who-had-what) | Assign receipt items to people |
-| [7. Balances and settling up](#7-balances-and-settling-up) | Suggested payments, pay links, mark as paid |
+| [7. Balances and settling up](#7-balances-and-settling-up) | Your transfers, Settle up, pay links, mark as paid |
 | [8. Members](#8-members) | Add people, move out, move back in |
 | [9. Recurring bills](#9-recurring-bills) | Rent and other bills that repeat |
-| [10. Categories, summaries, and budgets](#10-categories-summaries-and-budgets) | Where the money goes |
+| [10. Categories, summaries, and budgets](#10-categories-summaries-and-budgets) | Where the money goes, monthly budgets |
 | [11. Currencies](#11-currencies) | Costs in another currency |
 | [12. Activity and undo](#12-activity-and-undo) | Who changed what, and how to undo it |
 | [13. Offline and syncing](#13-offline-and-syncing) | Using the app with no signal |
@@ -38,7 +38,7 @@ That is all you need. The rest of this guide explains each step and the other fe
 | [17. Install on your phone](#17-install-on-your-phone) | Open Balance like an app |
 | [Good to know](#good-to-know) | Privacy in plain words |
 
-The app has five tabs at the bottom: **Balances**, **Expenses**, **Activity**, **Summaries**, and **More**.
+The app has five tabs at the bottom: **Balances**, **Expenses**, **Activity**, **Summary**, and **More**.
 
 ## 1. Get into a group
 
@@ -48,7 +48,9 @@ You do not need an account, an email, or a password. The group link is the key.
 
 1. Open the link that a member sent you.
 2. The app shows "Who are you?". Tap your name in the list.
-3. If your name is not there, tap **"I am not listed. Add me"**. Type your name and tap **"Add me"**.
+3. If your name is not there, tap **"I'm not listed"**. Type your name and tap **"Add me"**.
+
+In a group of more than 12 people, type in **Find your name** above the list.
 
 Only this phone remembers who you are. To change it later, open **More**, then **"Settings and privacy"**, and tap **"Change"** under "This device".
 
@@ -56,7 +58,7 @@ If the app says "This link does not work", the link is wrong or was replaced. As
 
 ### Create a group
 
-The start page shows the Balance logo. If the server lets anyone make groups, it has a **"Create group"** button.
+The start page says "Split bills with friends". If the server lets anyone make groups, it has a **"Create group"** button. Once you have opened a group on this phone, the start page lists **Your groups**. Each shows what you owe or are owed. Tap one to open it. The round button at the top of the start page switches between the light and the dark look.
 
 1. Tap **"Create group"**.
 2. Enter the **Group name**, for example "Flat 12".
@@ -84,19 +86,21 @@ Tap **"Share link"** on the Balances tab, or on the Members screen. Send it only
 
 To add an expense:
 
-1. Tap **"Add expense"** on the Balances tab or the Expenses tab.
-2. Enter the **Amount**. Use a dot or a comma for decimals.
+1. Tap **"Add expense"** on the Balances tab, or **+** on the Expenses tab.
+2. Enter the **Amount** at the top. Use a dot or a comma for decimals. To change the currency, tap the small currency button under the amount.
 3. Enter a **Description**, for example "Groceries".
-4. Check **Paid by**, **Date**, and **Category**. The app picks a category from the description and marks it **Suggested**. To change it, tap **Category** and pick another one from the list.
-5. Tap **"Save expense"**.
+4. Check **Date**. It shows the day, such as "14 Dec". Tap it to open a calendar with **Today** and **Yesterday** quick picks. Days in the future cannot be picked.
+5. Check **Paid by**. It is you at first. Tap the name and amount to pick someone else. To add a second payer, see [Several payers](#4-several-payers-and-refunds).
+6. Check **Category**. The row of chips shows the categories the group used recently. The app picks one from the description and marks it **Suggested**. Tap another chip to change it, or tap **"More…"** to see every category, search them, or create a new one.
+7. Check the **Split** card, then tap **"Save expense"**. The line above the button sums it up, for example "€38.00 · split 4 ways · €9.50 each".
 
 By default, everyone who is a member on that date shares the cost equally. To change that, see [Choose how to split](#3-choose-how-to-split).
 
-To add a photo of the bill, tap the grey **+** tile at the end of the photos under **Photos** (or **"Take photo"** on a phone). Photos upload after you save. To remove one, tap the **x** on its corner and confirm; the activity log can bring it back.
+To add a photo of the bill, tap the grey **+** tile under **Photos** (or **"Take photo"** on a phone). Photos upload after you save. To remove one, tap the **x** on its corner and confirm; the activity log can bring it back.
 
-To change or remove an expense, open it from the **Expenses** tab. At the end of the page, tap **"Edit expense"** or **"Delete expense"**. Delete asks first. The activity log keeps the history.
+To see an expense, tap it on the **Expenses** tab. Tap **"Edit expense"** to change it. To delete it, tap the trash at the top of Edit expense, or **Delete** on the expense. A sheet shows whose balances change; tap **"Yes, delete it"**. You can undo it from Activity.
 
-To find an expense, type in **Search expenses** at the top of the Expenses tab. Every word must match.
+To find an expense, type in the search box at the top of the Expenses tab. Every word must match.
 
 | Type | Finds |
 |---|---|
@@ -109,42 +113,63 @@ To find an expense, type in **Search expenses** at the top of the Expenses tab. 
 
 A word that looks like an amount or a date is also found as text: `2026` finds "Flight 2026". Accents and capitals do not matter. The line under the box shows the count and the total, such as "7 expenses, £212.40". Search works offline. Opening an expense and going back keeps the search.
 
-On a long list you can also filter by category or by payer. **"Mine"** shows only the expenses you paid or have a share in. The filters and the search work together.
+Under the box, a row of chips adds filters. **"Mine"** shows only the expenses you paid or have a share in. **Date** opens a calendar, and **"+ Filter"** adds a category or a payer. The calendar picks a **Range**, one **Day**, or all days **After** or **Before** a day. Quick picks such as **This week** and **Last month** save taps. Days with expenses have a dot. The filters and the search work together.
+
+You can also type a filter. The row under the box shows them while you type:
+
+| Type | Finds |
+|---|---|
+| `@ana` | Expenses Ana is in, as a payer or in the split. |
+| `paid:ana` | Expenses Ana paid. |
+| `with:ana` | Expenses Ana has a share in. |
+| `owes:ana` | Expenses where Ana owes money. |
+| `in:food` | Expenses in that category, with its sub-categories. |
+| `after:1 dec`, `before:march` | Dates after or before a day. |
+| `>50` | Totals over 50. |
+| `taxi OR uber` | Either word. |
+| `-taxi` | Leaves out expenses with that word. |
+
+If a word looks like a filter, the app offers **"Filter instead?"**. One tap turns it into a chip.
 
 ## 3. Choose how to split
 
 <p align="center">
-  <img src="../img/screens/03-split-editor.png" width="240" alt="The split editor with shares">
+  <img src="../img/screens/03-split-editor.png" width="240" alt="The split card on Shares">
 </p>
 
-In the expense form, tap **"Edit"** next to **Split**. Pick a method at the top, then tap **"Apply split"**.
+The **Split** card on the expense form shows who shares the cost and what each person pays. Pick a tab at the top of the card:
 
-| Method | Use it when | What you enter |
+| Tab | Use it when | What you enter |
 |---|---|---|
-| **Equal** | Everyone pays the same | Tick who shares. Tap "Everyone" or "No one" to start. |
-| **Shares** | Some pay more, such as 60/40 or a couple as 2 | A number for each person. A share of 2 pays twice as much as 1. For 60/40, enter 60 and 40. |
-| **Exact** | You know each amount | An amount for each person. They must add up to the total. |
+| **Equal** | Everyone pays the same | Nothing. Each row shows the amount. |
+| **Shares** | Some pay more, such as 60/40 or a couple as 2 | Tap **−** or **+**, or type a number for each person. A share of 2 pays twice as much as 1. For 60/40, enter 60 and 40. The card shows each person's percent. |
+| **Exact** | You know each amount | An amount for each person. The card says how much is left or over, and Save waits until it adds up. |
+| **Items** | Each person had different things | Add each item and say who had it. See [Say who had what](#6-say-who-had-what). |
 
-Each person had different things? Scan the receipt, or tap **"Scan receipt"** and then **"Enter the items by hand"**. Then say who had each item. See [Say who had what](#6-say-who-had-what). A saved receipt opens on its own **Item** tab.
-
-The line at the bottom shows if the split adds up. It says, for example, "£46.00 of £48.00 split. £2.00 to go."
+To take someone out of the split, tap the **x** on their row. To put someone back, tap their name under **"Add a member:"**, or **"+ Everyone"**. In a big group, **"All N members…"** opens a list you can search.
 
 Cents that do not divide evenly go to some members, so the shares always add up to the total.
 
-### Save a split as a preset
+### Items
+
+On the **Items** tab, tap **"Add item"**, or **"Scan the receipt"**. **"Open items"** opens **Assign items**: type each item's name and price, then tap the people who had it. **"Tax, tip or charge"** adds tax, a tip, a service charge, or a discount. They are shared like the items, by item value. The tab says when every item has someone ("all assigned").
+
+### Presets
 
 A preset saves a split that you use often, such as "Rent 60/40".
 
-1. In the split editor, choose **Shares** and fill it in.
-2. Tap **"Save as preset"**, give it a name, and tap **"Save preset"**.
+1. Set up the split on the **Equal** or **Shares** tab.
+2. Tap **"Preset ▾"** at the top of the card, then **"+ Save this split as a preset…"**. Give it a name and tap **"Save preset"**.
 
-Next time, pick it under **Preset** in the expense form. To change or delete presets, open **More**, then **Presets**.
+Next time, tap **"Preset ▾"** and pick it. To change or delete presets, open **More**, then **Presets**.
 
 ## 4. Several payers and refunds
 
-**Who paid.** Under **Paid by**, the first field shows who paid. To change it, pick another name in that field.
+**Who paid.** The **Paid by** card shows who paid, for example "Marta €38.00 ▾". To change it, tap the row and pick another name.
 
-**Several people paid.** Under the payer there is an empty, greyed field, **"Add a person"**. Pick a name there to add them as a payer; a new empty field appears for the next one. The total is shared equally between the payers. If someone paid a different amount, type it in their amount field: the others share the rest. To share equally again, clear the amount. To take someone off, tap the **x** next to them. With one payer left, the expense is back to one payer who paid it all. The line under the payers says how much is paid, for example "£40.00 of £60.00 paid. £20.00 to go."
+**Several people paid.** Under **"Add a payer:"** in the card, tap a name to add them as a payer. In a big group, **"All N members…"** opens a list. The total is shared equally between the payers. If someone paid a different amount, type it in their amount field: the others share the rest. To share equally again, clear the amount. To take someone off, tap the **x** on their row. With one payer left, the expense is back to one payer who paid it all. The card says how much is paid, for example "£40.00 of £60.00 paid", and Save waits until it adds up.
+
+A payer who left the group before the expense date is marked in red, for example "Left 4 Dec". Remove them, or change the date.
 
 **Money back.** Money came back for an expense, for example a return or a cancelled booking? Open the expense and tap **"Refund"**. The amount is all that is left to refund; lower it for a partial refund. Pick the date, add a note if you like, and tap **"Save refund"**. The money goes back to the people who paid, in proportion. If someone else got it, tap **"Change who got it"**. The expense stays as it was. It shows **"Partly refunded: £20.00 of £60.00"** or **"Refunded"**, with its refunds under it. To change a refund, delete it and refund again. Deleting an expense also deletes its refunds; the confirm step says so.
 
@@ -281,26 +306,27 @@ Until every item has someone, the expense shows **"Open receipt"** and does not 
 ## 7. Balances and settling up
 
 <p align="center">
-  <img src="../img/screens/01-group-home.png" width="240" alt="Group balances and the suggested transfers">
+  <img src="../img/screens/01-group-home.png" width="240" alt="Your balance, your transfers, and the balance of each member">
+  <img src="../img/screens/04-settle-up.png" width="240" alt="Settle up with the balances after this payment">
   <img src="../img/screens/08-pay.png" width="240" alt="The Pay screen with a PayPal link and an IBAN">
 </p>
 
-The **Balances** tab shows **"Your balance"**, the balance of each member, and **"Suggested transfers"**. The suggested transfers are the fewest payments that settle the whole group.
+The **Balances** tab greets you and shows where you stand, for example "you owe the group −€238.75". Under it is the balance of each member. The card **"You pay"** or **"You get"** lists your own transfers, with a few transfers between others under them. Together they are the fewest payments that settle the whole group. Tap a member to see their transfers and payment details.
 
 ### Record a payment
 
-1. Tap **"Settle up"**.
-2. Check the **Payer** and the **Receiver**.
-3. Check the **Amount to pay**. Change it to pay only part.
-4. Tap **"Mark as paid"**, then **"Yes, record it"**.
+1. Tap **"Settle up ›"** in the head of your transfers card, or tap one of the transfers in it.
+2. Settle up shows one suggested transfer, for example "Marta pays Tiago", and says which one it is ("1 of 3"). To pick another, tap "1 of 3". **Choose a payment** lists the suggested transfers. Under **"Or record another payment"**, any member can pay any member with **From** and **To**. There you can also add a photo of the bank screenshot, or pick another currency. Tap **"Use this payment"**.
+3. Check the amount. To pay only part, tap it and type a smaller amount. **"After this payment"** shows the balances and the transfers left.
+4. Tap **"Mark as paid"**.
 
-The balances and the suggested transfers update at once. A part payment leaves a smaller transfer.
+The balances and the transfers update at once. A part payment leaves a smaller transfer. If the amount is more than is owed, the app asks first: **"Pay more than owed?"**.
 
 ### Pay with a link
 
 A member can save payment details: Monzo, Revolut, PayPal, Venmo, an IBAN, or other bank details.
 
-1. On **Balances**, tap the person you pay, for example Ana. Tap **"Pay Ana"**, which shows the amount.
+1. On **Balances**, tap the person you pay, for example Ana, then tap your transfer to Ana. When Ana has saved payment details, the **Pay** screen opens with the amount. Otherwise Settle up opens.
 2. Tap **"Pay with"** a provider, for example **"Pay with PayPal"**. Your payment app opens with the amount filled in. For an IBAN, tap **"Copy IBAN"**.
 3. Pay in your payment app, then come back.
 4. Tap **"Mark as paid"**, then **"Yes, mark as paid"**.
@@ -313,7 +339,7 @@ If someone changed the payment details of a person, the Pay screen warns you. Ch
 
 ### Change a payment
 
-Tap **"All payments"** on the Balances tab. Open a payment, then tap **"Edit"** or **"Delete"**.
+Scroll to **Payments** on the Balances tab and tap **"All payments"**. Open a payment, then tap **"Edit"** or **"Delete"**.
 
 ## 8. Members
 
@@ -349,19 +375,27 @@ To stop it for a while, tap **"Pause"**. Tap **"Resume"** to start it again. **"
 ## 10. Categories, summaries, and budgets
 
 <p align="center">
-  <img src="../img/screens/06-summaries.png" width="240" alt="Spending by category">
-  <img src="../img/screens/13-budget.png" width="240" alt="Monthly budget bars">
+  <img src="../img/screens/06-summaries.png" width="240" alt="Spending by category with budget bars">
+  <img src="../img/screens/13-budget.png" width="240" alt="The Categories page with the group budget">
 </p>
 
-**Categories.** Every group has default categories. To add your own, open **More**, then **Categories**, and tap **"Add category"**. Give it a **Name** and an optional **Icon**. A category you archive stays on old expenses.
+**Categories.** Open **More**, then **Categories**. The page has three parts: **Group budget**, **Your categories**, and **Built in**. Tap any category to open its page, with its spending this month, its budget, and its sub-categories. Built-in categories cannot be renamed, but you can give them a budget and sub-categories.
 
-**Sub-categories.** A category can have sub-categories, one level deep. **Utilities** comes with **Water**, **Electricity**, **Gas**, **Internet**, **Council tax**, and **Phone**. **Transport** comes with **Fuel**, **Public transport**, and **Parking**. To add your own, tap **"Add a sub-category"** under any category on the Categories screen. You can also choose a **Parent category** when you add or edit one. An expense still has one category. In the expense form, tap **Category** to open the list of categories. Each sub-category sits under its parent. Tap a category or a sub-category to pick it. Type in **Search categories** to find one by name. A category that has sub-categories cannot become one. When you archive a category, its sub-categories leave the lists too, and old expenses keep them.
+To add your own, tap **"New"** at the top. Give it a **Name** and pick an icon from the grid. Under **Inside**, keep **Top level**, or pick a parent to make it a sub-category. Tap **"Create category"**. A new top-level category gets its own colour; a sub-category uses its parent's colour. To change one of yours, open it and tap **"Edit"**. A group can have up to 30 categories of its own, sub-categories included.
+
+To delete one of yours, open it, tap **"Edit"**, then **"Delete"** and **"Delete category"**. Past expenses keep it. It moves to **Deleted** at the end of the Categories page, where **"Restore"** brings it back.
+
+**Sub-categories.** A category can have sub-categories, one level deep. **Utilities** comes with **Water**, **Electricity**, **Gas**, **Internet**, **Council tax**, and **Phone**. **Transport** comes with **Fuel**, **Public transport**, and **Parking**. An expense still has one category. In the expense form, tap **"More…"** under **Category** to see every category. Each sub-category sits under its parent. Type in **Search categories** to find one by name. With no match, tap **Create** to make it; the expense keeps what you typed. A category that has sub-categories cannot become one.
 
 **Suggested categories.** As you type a description, the app picks a category. First it uses what your group chose before for the same description. Then it uses a built-in list of words, such as "Tesco", "Thames Water", "petrol", or "Netflix". When the words could mean two categories, it picks none. Once you choose a category yourself, it stays. Editing an expense never changes its category.
 
-**Summaries.** The **Summaries** tab shows spending **By category**, **By month**, and **By member**. Pick a range at the top, such as **"This month"** or **"All time"**. A sub-category counts in its parent. Tap a category with **+** to see each sub-category. A line such as **"Other Utilities"** shows what was filed under the category itself. On the Expenses tab, filtering by a category also shows its sub-categories. The spreadsheet download has a **Sub-category** column after **Category**.
+**Summary.** The **Summary** tab shows what the group spent together. Below are spending **By category**, by day or by month, and **By member**. Pick a period at the top: **"This month"**, **"This year"**, **"All"**, or **"Custom"**. Custom has a **From** and a **To** date. A sub-category counts in its parent. Tap a category to see each sub-category. A line such as **"Other Utilities"** shows what was filed under the category itself.
 
-**Budgets.** On the Summaries tab, open **Budget** and tap **"Set a budget"**. Choose the whole group, a category, or a sub-category. Enter the **Amount per month**, and tap **"Save budget"**. A budget on a category covers its sub-categories. Choose **"This month"** or **"Last month"** to compare spending with the budget.
+**Go deeper.** In a year, tap a month to see its days. The day grid is coloured by how much was spent; tap a day to read it. Tap a week's total in the **Week** column to see that week day by day. Then tap a day to see its expenses. **"See in Expenses"** opens the same expenses on the Expenses tab. A trail at the top, such as "2026 › Jun › Mon 8", says where you are. Tap a part of it to go back up, or the **x** to return to the periods.
+
+On the Expenses tab, filtering by a category also shows its sub-categories. The spreadsheet download has a **Sub-category** column after **Category**.
+
+**Budgets.** A budget is a monthly limit. Open **More**, then **Categories**. For the whole group, tap **Whole group** under **Group budget**. For one category, open its page and tap **Monthly budget**. Enter the **Amount** and tap **"Save budget"**. A budget on a category covers its sub-categories. **"Remove"** takes it off. On the Summary tab, **By category** shows each budget as a bar, for example "€60.00 of €100" and "€40.00 left". The whole group comes first. The year view compares the year with 12 times the monthly budget.
 
 ## 11. Currencies
 
@@ -369,13 +403,13 @@ The group has one currency, chosen when the group was made. All balances show in
 
 To add a cost in another currency:
 
-1. In the expense form, tap **Currency** and pick the currency.
-2. The app shows the exchange rate of the expense date, and the amount in the group currency.
-3. To use your own rate, tap **"Enter my own rate"**.
+1. In the expense form, tap the currency button under the amount and pick the currency.
+2. The app shows the amount in the group currency and the exchange rate of the expense date. The rate reads from the group currency first, for example "1 EUR = 1.085 USD". Tap the rate to read it the other way round; the app remembers your choice.
+3. To use your own rate, tap **"Enter my own rate"**. **"Use the automatic rate"** goes back.
 
 Offline, the app uses the last rate saved on your phone and marks it **"Provisional"**. After sync, the real rate replaces it, and the app tells you if balances changed.
 
-You can also record a payment in another currency. In "Settle up", change the **Currency of the payment**.
+You can also record a payment in another currency. In Settle up, open **Choose a payment** and pick the currency next to **"Paid in another currency"**. The rate shows under the amount.
 
 ## 12. Activity and undo
 
@@ -383,11 +417,11 @@ You can also record a payment in another currency. In "Settle up", change the **
   <img src="../img/screens/05-activity.png" width="240" alt="The activity log with undo">
 </p>
 
-The **Activity** tab shows who changed what, and when. Filter it by **Expenses**, **Settlements**, or **Edits**.
+The **Activity** tab shows who changed what, and when. Filter it by **Expenses**, **Payments**, or **Edits**. **"Mine"** shows only your own changes. Your own entries say "You".
 
 To undo a change, tap **"Undo"** on the entry, then **"Undo this change"**. The undo is a new entry. The history is never erased, so you can undo an undo.
 
-If two people changed the same expense offline, the app shows both versions. Tap **"See both versions"**, then **"Keep this version"** on the one you want. No data is lost.
+If two people changed the same expense offline, the expense shows a notice, for example "Ana changed this after you". Tap **"See both versions"** to compare them side by side. Tap **"Keep shown"**, or **"Use mine"** to put your version back. No data is lost: both versions stay in Activity.
 
 ## 13. Offline and syncing
 

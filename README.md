@@ -11,10 +11,10 @@
 Split bills with a link. No sign up. No ads. Works offline.
 
 <p align="center">
-  <img src="docs/img/screens/01-group-home.png" width="190" alt="Group balances and the fewest transfers">
-  <img src="docs/img/screens/02-add-expense.png" width="190" alt="Add an expense">
-  <img src="docs/img/screens/03-split-editor.png" width="190" alt="The split editor with percents">
-  <img src="docs/img/screens/04-settle-up.png" width="190" alt="Settle up with a part payment">
+  <img src="docs/img/screens/01-group-home.png" width="190" alt="Your balance, your transfers, and the balance of each member">
+  <img src="docs/img/screens/02-add-expense.png" width="190" alt="Add an expense with the Paid by card and category chips">
+  <img src="docs/img/screens/03-split-editor.png" width="190" alt="The split card on Shares, with percents">
+  <img src="docs/img/screens/04-settle-up.png" width="190" alt="Settle up with the balances after this payment">
 </p>
 
 Balance is a web app for sharing costs with friends, family, and flatmates. You make a group, share one link, and everyone adds what they paid. Balance shows who owes whom, with the fewest payments. It installs on a phone like an app and keeps working with no signal.
@@ -27,7 +27,7 @@ Someone sent you a group link? Open it on your phone. Then:
 
 1. Tap your name on "Who are you?".
 2. Tap "Add expense", enter the amount and a description, and tap "Save expense".
-3. Open the Balances tab to see who owes whom.
+3. Open the Balances tab to see where you stand and who you pay.
 4. Tap "Settle up" when someone pays, then "Mark as paid".
 
 The [user guide](docs/guide/README.md) covers the rest: splits, receipt scans, recurring bills, currencies, offline use, and moving your data. [Privacy](docs/06-privacy.md) lists what is stored and who can read it.
@@ -88,7 +88,9 @@ The [documentation index](docs/README.md) lists every document in these three pa
 
 ### Splitting
 
-- **Flexible splits.** Split a cost equally, by exact amounts, by percent, by weight, or by item. Shares always add up to the total.
+- **Flexible splits.** The split card on the expense form has four tabs: Equal, Shares, Exact, and Items. Shares show each person's percent, so 60/40 is one tap away. Shares always add up to the total.
+- **Several payers.** Add a second payer with one tap. The total is shared between the payers, or type what each one paid.
+- **Presets.** Save a split such as 40/60 and pick it from "Preset ▾" on the split card.
 - **Receipt scan.** Take a photo of a receipt and check the items. Then tap names and items to say who had what. Everyone can pick their own lines on their own phone at the same time. Tax and tip are shared in proportion.
 - **Receipt PDFs and screenshots.** Got the receipt as a PDF from the shop's app? Pick the file. The app reads the PDF's own text on your phone, so the lines are exact. A long screenshot of a receipt works too.
 - **Guided receipt camera.** Scan a long receipt with the camera in the app. It outlines the paper and says when to hold still or move closer. It takes overlapping photos as you move down.
@@ -100,10 +102,12 @@ The [documentation index](docs/README.md) lists every document in these three pa
   <img src="docs/img/screens/09-expenses.png" width="200" alt="The expense list with currencies and your share">
 </p>
 
+- **Find any expense.** Search by words, amounts, and dates, or type filters such as `paid:ana`, `in:food`, or `>50`. A calendar picks a day, a range, or everything before or after a day.
+
 ### Settling
 
 - **Fewest transfers.** Balance works out the smallest number of payments that clears every debt. The count is exact for groups of up to 20 members.
-- **Part payments.** Record any amount, large or small. The balances and the remaining transfers update at once.
+- **Settle up in a few taps.** Settle up opens on your next suggested transfer. Change the amount for a part payment and see the balances after it before you save. Or let any member pay any member, add a photo of the bank screenshot, or record it in another currency.
 - **Pay links.** Tap Pay and your payment app opens with the amount filled in. PayPal, Monzo, Revolut, and Venmo are supported. IBAN and bank details have copy buttons. Balance never touches the money.
 
 <p align="center">
@@ -114,18 +118,18 @@ The [documentation index](docs/README.md) lists every document in these three pa
 
 - **Recurring bills.** Set rent or the internet once. It posts every week, month, or year. If the server was down, the missed runs post when it is back.
 - **Members come and go.** Give a member a last day, archive them, or let them move back in. Old bills and old balances stay as they were.
-- **Presets.** Save a split such as 40/60 and apply it in one tap.
-- **Summaries and budgets.** See where the money goes by category, by month, and by member. Add your own categories. Set a monthly budget for the group or for one category.
+- **Summary.** See where the money goes by category, by day, and by member, for this month, this year, all time, or your own dates. Tap a month to see its days, a week to see each day, and a day to see its expenses.
+- **Categories and budgets.** Each category has its own page with its spending and its sub-categories. Add your own categories with a line-art icon, and restore one you deleted. Set a monthly budget for the whole group or for one category, and Summary shows how much is left.
 
 <p align="center">
   <img src="docs/img/screens/12-recurring.png" width="200" alt="Recurring bills for a flat">
   <img src="docs/img/screens/06-summaries.png" width="200" alt="Spending by category">
-  <img src="docs/img/screens/13-budget.png" width="200" alt="Monthly budget bars for the group and one category">
+  <img src="docs/img/screens/13-budget.png" width="200" alt="The Categories page with the group budget">
 </p>
 
 ### Travel
 
-- **Many currencies.** Enter a cost in any currency. Balances stay in the group currency. The rate of the expense date is used, or one you set by hand. Offline, the last saved rate is used and marked as provisional until sync.
+- **Many currencies.** Enter a cost in any currency. Balances stay in the group currency. The rate of the expense date is used, or one you set by hand. Rates read from the group currency first, such as "1 EUR = 1.085 USD"; tap to flip them. Offline, the last saved rate is used and marked as provisional until sync.
 - **Receipt photos.** Attach photos as proof. Each photo is made smaller on your phone, and its location and other metadata are removed before it is sent.
 - **Offline and installable.** Install Balance from the browser to your home screen. It opens with no network. Other phones see your changes within seconds of a sync, with no reload.
 
@@ -135,7 +139,7 @@ The [documentation index](docs/README.md) lists every document in these three pa
 
 ### Trust
 
-- **Activity log and undo.** See who changed what, and when. Undo a change with one tap. The undo is a new entry, so the history is never rewritten. If two people edit the same thing offline, the log shows both.
+- **Activity log and undo.** See who changed what, and when, or only your own changes. Undo a change with one tap. The undo is a new entry, so the history is never rewritten. If two people edit the same thing offline, both versions are kept, and you can compare them side by side.
 - **Export and import.** Export a spreadsheet (CSV), a printable summary (PDF), or a full copy (JSON). The full copy restores to a new group. Bring in a Splitwise or Settle Up export, with a preview before anything is saved.
 
 <p align="center">
@@ -148,6 +152,7 @@ The [documentation index](docs/README.md) lists every document in these three pa
 - **Group link, no sign up.** A random 128-bit token in the link is the only key. The server stores only its hash, and the token never appears in a request address. Add a PIN to guard against a leaked link. Make a new link at any time to cut off the old one.
 - **Optional passkey account.** It locks your name and payment details, so only you can change them. No email and no password.
 - **No email, no analytics, no ads.** Daily use has no paywall. Delete a group whenever you like, and everything goes.
+- **Light and dark.** The app follows your phone's light or dark setting, and the start page has a switch.
 
 ### Good to know
 
