@@ -296,50 +296,16 @@ jobs:
           gh release create "$TAG" "$@" assets/*
           gh release view "$TAG" --json url --jq '"Release: " + .url' >> "$GITHUB_STEP_SUMMARY"
 
-  # After a release, the app pictures in docs/design/app (also used by the README and the user
-  # guide) are taken again from main with `pnpm design:docs` (e2e spec 49). When a picture
-  # changed, a pull request brings the new ones to main.
-  # The release itself is not changed: its tag stays on the commit that was checked. A pull
-  # request opened with this workflow's token starts no CI run; it changes pictures only.
+  # After a release, every design picture in docs/design (the app pictures used by the README and
+  # the user guide, and the shared parts) is taken again from main. When a picture changed, a pull
+  # request brings the new ones to main. The release itself is not changed: its tag stays on the
+  # commit that was checked.
   screenshots:
     needs: [version, release]
     if: ${{ needs.version.outputs.release == 'true' }}
-    runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
-    steps:
-      # The token stays in the checkout: the last step pushes the screenshots branch with it.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main # zizmor: ignore[artipacked]
-
-      - uses: ./.github/actions/setup
-
-      - name: Install Chromium for Playwright
-        run: pnpm --filter @balance/e2e exec playwright install --with-deps chromium
-
-      - name: Take the app pictures
-        run: pnpm design:docs
-
-      - name: Open a pull request when a picture changed
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if [ -z "$(git status --porcelain -- docs/design)" ]; then
-            echo "The app pictures are current." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          branch="app-pictures/$TAG"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c "$branch"
-          git add docs/design
-          git commit -m "App pictures after the $TAG release"
-          git push origin "$branch"
-          gh api "repos/$GITHUB_REPOSITORY/pulls" \
-            -f title="App pictures after the $TAG release" \
-            -f head="$branch" -f base=main \
-            -f body="The app pictures in docs/design (README, user guide, board vs app), taken again from main after the $TAG release (\`pnpm design:docs\`). Pictures only." \
-            --jq '"Screenshots pull request: " + .html_url' >> "$GITHUB_STEP_SUMMARY"
+    uses: ./.github/workflows/design-pictures.yml
+    with:
+      label: ${{ github.ref_name }}
