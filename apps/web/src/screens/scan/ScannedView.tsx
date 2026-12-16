@@ -130,6 +130,7 @@ export function ScannedView(props: ScannedViewProps) {
       <DeskFrame
         desk={desk}
         openId={openId}
+        side={desk.wide ? totalCheck : undefined}
         pane={
           viewer === null || viewer.kind === 'server'
             ? null
@@ -146,7 +147,7 @@ export function ScannedView(props: ScannedViewProps) {
           tones={tones}
           receipt={receipt}
           checks={checks}
-          totalCheck={totalCheck}
+          totalCheck={desk.wide ? undefined : totalCheck}
           flagsOf={slots.flagsOf}
           ghostsAfter={slots.ghostsAfter}
           readsOf={slots.readsOf}

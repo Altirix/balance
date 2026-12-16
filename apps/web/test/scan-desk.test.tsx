@@ -34,6 +34,19 @@ describe('DeskFrame', () => {
     expect(frame('a').querySelector('.scan-desk__item')).not.toHaveAttribute('hidden');
   });
 
+  it('puts what needs a look in the right column, over the open item', () => {
+    windowWide(true);
+    const desk = renderHook(() => useDesk('a')).result.current;
+    const { container } = render(
+      <DeskFrame desk={desk} openId="a" pane={null} side={<p>Total check</p>}>
+        <p>List</p>
+      </DeskFrame>,
+    );
+    const side = container.querySelector('.scan-desk__side');
+    expect(side?.firstElementChild).toHaveTextContent('Total check');
+    expect(side?.lastElementChild).toHaveClass('scan-desk__item');
+  });
+
   it('is just the head and the list on a phone', () => {
     windowWide(false);
     const phone = frame('a');

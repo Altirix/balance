@@ -66,7 +66,7 @@
   grid-column: 2;
 }
 
-.scan-desk__item {
+.scan-desk__side {
   grid-column: 3;
 }
 
@@ -121,7 +121,7 @@
   display: none;
 }
 
-.scan-desk__item,
+.scan-desk__side,
 .scan-desk > .receipt-pane {
   margin-top: var(--scan-desk-card-top);
 }
@@ -130,11 +130,19 @@
   max-height: var(--scan-desk-room);
 }
 
-.scan-desk__item {
+/* The right column: the total check when the items miss the printed total (beside the list,
+   not squeezed into the footer bar), then the open item. */
+.scan-desk__side {
   position: sticky;
   top: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
   max-height: var(--scan-desk-room);
   overflow-y: auto;
+}
+
+.scan-desk__side > .total-check {
+  margin: 0;
 }
 
 /* Every card label line is as tall as one with an action (24px), so --scan-desk-card-top holds
