@@ -472,6 +472,14 @@
       "max": 11,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "expenses-waiting.dark": {
+      "max": 8,
+      "why": "Pill wording: the app says \"Offline, 1 waiting\" in grey, the board \"1 not sent\" in red (HeaderNotices). Not picked yet."
+    },
+    "expenses-waiting.light": {
+      "max": 7,
+      "why": "Pill wording: the app says \"Offline, 1 waiting\" in grey, the board \"1 not sent\" in red (HeaderNotices). Not picked yet."
+    },
     "export.dark": {
       "max": 22,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
@@ -681,7 +689,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-desk-assign.dark": {
-      "max": 22,
+      "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-desk-assign.light": {
@@ -689,19 +697,19 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-desk-item.dark": {
-      "max": 29,
+      "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-desk-item.light": {
-      "max": 14,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-desk.dark": {
-      "max": 26,
+      "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-desk.light": {
-      "max": 11,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-form-kept.dark": {
@@ -737,12 +745,12 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-scanned.dark": {
-      "max": 24,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 32,
+      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture."
     },
     "scan-scanned.light": {
-      "max": 24,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 30,
+      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture."
     },
     "scan-who-add.dark": {
       "max": 29,

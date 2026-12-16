@@ -101,8 +101,15 @@ export interface DesignFixture {
   paymentDetails: Record<string, { kind: string; value: string }[]>;
   /** The file the "Import from another app" boards read (path from the repository root), and the rates typed for it. */
   importFile: { path: string; rates: Record<string, string> };
+  /** An expense added while the phone is offline, so the header shows it waiting to sync. */
+  offlineExpense: { title: string; amount: string; paidBy: string };
   /** A name not in the group, typed on "Who are you?" to add yourself. */
   newcomer: string;
+  /**
+   * Receipts drawn as photos (rows of left and right text) and read by the real on-device reader:
+   * `desk` for the desktop scan boards, `phone` (two overlapping photos) for the phone list.
+   */
+  receipts: Record<'desk' | 'phone', { photos: [string, string][][] }>;
   /** A group of one, for the empty and alone boards, on a phone of its own. */
   aloneGroup: { name: string; you: string };
 }
