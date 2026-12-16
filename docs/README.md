@@ -8,7 +8,7 @@ The documentation has three parts, in the order most people need them.
 | 2. Run it | The person who runs a Balance server | [Operator guide](../deploy/README.md) |
 | 3. Build on it | Developers: how Balance is built | [Developer guide](developer-guide.md) |
 
-## 1. The documents
+## The documents
 
 ### Use it
 
@@ -36,30 +36,10 @@ These documents describe how Balance is built. Read the [developer guide](develo
 | [02 Architecture](02-architecture.md) | How is the system built, and how do the parts talk? |
 | [03 Data model](03-data-model.md) | Which events and tables hold the data? Which rules must stay true? |
 | [04 Algorithms](04-algorithms.md) | How do splits, rounding, currency, simplification, and import work? |
-| [05 User flows](05-user-flows.md) | What does each screen do, flow by flow? This is the design reference for the screens. |
+| [05 User flows](05-user-flows.md) | What does each screen do, flow by flow? |
 | [06 Privacy](06-privacy.md) | What do we promise, and how do we enforce it? |
 | [Security reviews](reviews/README.md) | Which weaknesses did the reviews find, and are they fixed? |
 | [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
 
 The folder `img/` holds the wireframes of the flows (`img/wf-*.svg`) and the screenshots (`img/screens/`).
-New to the terms? The glossary is in [00 Decisions](00-decisions.md), section 2.
-
-## 2. Who reads what
-
-| You are | Read first | Then read |
-|---|---|---|
-| A person who got a group link | [User guide](guide/README.md), quick start | The parts of the user guide you need |
-| A person who asks "is my data safe?" | [User guide](guide/README.md#good-to-know), "Good to know" | [06 Privacy](06-privacy.md), [Security reviews](reviews/README.md) |
-| An operator who hosts Balance | [Operator guide](../deploy/README.md#quick-start), quick start | [06 Privacy](06-privacy.md), [Security reviews](reviews/README.md) |
-| A developer who joins the project | [Developer guide](developer-guide.md) | [00 Decisions](00-decisions.md), [02 Architecture](02-architecture.md), [03 Data model](03-data-model.md) |
-| A developer who changes money logic | [04 Algorithms](04-algorithms.md) | [03 Data model](03-data-model.md) |
-
-## 3. Rules for these documents
-
-| Rule | Detail |
-|---|---|
-| Source of truth | For behaviour, the code. For intent, [00 Decisions](00-decisions.md). When a document disagrees with either, fix the document. |
-| One owner per fact | Each fact lives in one document. Others link to it. |
-| Words on screen | The user guide quotes the app's own words. They live in `apps/web/src/i18n`. |
-| Style | Short plain sentences, active voice, tables before prose. No em dashes. |
-| Check | `pnpm --filter @balance/tools-docs lint:docs` checks sentence length, Mermaid diagrams, em dashes, and release wording. |
+New to the terms? The glossary is in [00 Decisions](00-decisions.md), section 1.

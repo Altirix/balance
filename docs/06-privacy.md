@@ -160,14 +160,14 @@ flowchart TD
 
 ## 6. Draft user-facing privacy statement
 
-> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. By default the photo is read on your device and sent nowhere. If this server offers "External LLM", the photo goes to our server. The operator chooses where it is read: on the operator's own hardware, or by the Claude API of Anthropic. In the second case the photo leaves our server. A receipt can show personal data, such as the last digits of a card. Our server does not keep the photo after the scan, unless you choose to keep the photos with the expense. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
+> Balance has no accounts. We do not ask for your email. We keep your group data on our server so all members see the same balances. Your group link is the key. Share it only with members. We run no ads, no analytics, and no third-party scripts. You can export your data at any time. You can delete your group at any time. Receipt scan is optional. By default the photo is read on your device and sent nowhere. If this server offers "External LLM", the photo goes to our server, which sends it to the Claude API of Anthropic to be read. A receipt can show personal data, such as the last digits of a card. Our server does not keep the photo after the scan, unless you choose to keep the photos with the expense. You always review the result before you save. We do not encrypt group data end to end yet. The server operator can read it.
 
 ## 7. Honest limits
 
-| Limit | What it means | Plan |
+| Limit | What it means | What limits the harm |
 |---|---|---|
-| No end-to-end encryption in v1 (O4) | The server operator can read group data. Recurring bills and scan need server access. | Review after v1. |
-| Server operator access | A self-hoster or host admin with database access can read events. | Self-host is possible. Licence per O1. |
+| No end-to-end encryption in v1 (O4) | The server operator can read group data. Recurring bills and scan need server access. | Each group can be exported and deleted by its members. |
+| Server operator access | A self-hoster or host admin with database access can read events. | Anyone can run their own server. |
 | IP addresses in rate-limit memory | The server sees IP addresses to limit abuse. They stay in memory for a short window. | The shipped Caddyfile keeps no access log. |
 | Link is the only key | Anyone who gets the link sees the group. A PIN is a guard, not encryption. | PIN and link rotation exist. |
 | A link holder can set a PIN | A holder of a leaked link with no PIN set can set a PIN and lock out members who have no grant. | Same trust as today: a holder can already change all data. The operator can clear `pin_hash`. |
@@ -181,7 +181,7 @@ flowchart TD
 | Backups | A deleted group can stay in backups until the backup cycle ends. | State the backup cycle in the hosting terms. |
 | Delete is for everyone | Any link holder can delete the group for all members. A leaked link with no PIN can do it too. | Set a PIN. Export often. The typed name stops mistakes, not attacks. |
 | Unsent changes are lost on delete | A device that was offline loses its pending changes when it learns of the delete. | The delete dialog counts the unsent changes of the deleting device and offers the export. |
-| Rollback keeps history | A rollback hides a change. It does not erase the event (D05). Only group delete erases. | Say this in the UI. |
+| Rollback keeps history | A rollback hides a change. It does not erase the event (D05). Only group delete erases. | Deleting the group erases every event. |
 | Device ID links events | One device ID ties together the events from one browser. | The ID is random. It holds no personal data. |
 | No proof of identity | Member selection and device IDs are claims from the device. A link holder can record an event in the name of any member. | Share the link with members only. The activity log shows each change. Rollback repairs it (D05). |
 | Third-party payment apps | Payment apps have their own privacy rules. | The link opens on the device. We receive nothing. |
