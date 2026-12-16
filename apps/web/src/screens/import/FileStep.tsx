@@ -1,6 +1,6 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
-import { Card, OpenRow, Row, Rows, SelectRow } from '../../components/Card';
+import { Card, FileRow, OpenRow, Rows, SelectRow } from '../../components/Card';
 import { useModal } from '../../components/useModal';
 import { MAX_IMPORT_FILE_BYTES } from '@balance/schema';
 import {
@@ -77,9 +77,7 @@ export function FileStep({ runner, onLoaded }: Props) {
     }
   }
 
-  async function onFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file === undefined) return;
+  async function onFile(file: File) {
     setError(null);
     if (file.size > MAX_IMPORT_FILE_BYTES) {
       setError(s.tooLarge(megabytes));
@@ -105,23 +103,15 @@ export function FileStep({ runner, onLoaded }: Props) {
     <>
       <Card id="import-step-title" title={<StepTitle>{s.title}</StepTitle>}>
         <Rows>
-          <Row
-            label={<label htmlFor="splitwise-file">{s.label}</label>}
+          <FileRow
+            id="splitwise-file"
+            label={s.label}
             sub={s.limit(megabytes)}
-            className="pick-row"
-          >
-            <span className="pick-row__value" aria-hidden="true">
-              {bytes?.name ?? s.choose} ›
-            </span>
-            <input
-              id="splitwise-file"
-              className="pick-row__input"
-              type="file"
-              accept={FILE_ACCEPT}
-              disabled={busy}
-              onChange={(e) => void onFile(e)}
-            />
-          </Row>
+            value={bytes?.name ?? s.choose}
+            accept={FILE_ACCEPT}
+            disabled={busy}
+            onFile={(file) => void onFile(file)}
+          />
           <SelectRow
             id="import-source"
             label={s.sourceLabel}

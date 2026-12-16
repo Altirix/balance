@@ -60,7 +60,7 @@ export function Export() {
         title={t.common.exportAndImport}
         backTo="/more/settings"
         backLabel={t.common.backToSettings}
-        className="export stack"
+        className="export-rows stack"
         text={s.loading}
       />
     );

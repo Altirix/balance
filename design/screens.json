@@ -1676,6 +1676,15 @@
       }
     },
     {
+      "id": "restore-preview",
+      "route": "/import",
+      "state": "a checked file, before the new group is made",
+      "boards": {
+        "light": "RestorePreview",
+        "dark": "RestorePreviewDark"
+      }
+    },
+    {
       "id": "scan-receipt",
       "route": "/group/scan",
       "boards": {

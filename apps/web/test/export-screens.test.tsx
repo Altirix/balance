@@ -237,11 +237,11 @@ describe('restore screen', () => {
     const { log } = richLog();
     renderAt('/import');
     expect(await screen.findByText(en.exportData.import.photosNote)).toBeVisible();
-    await userEvent.upload(screen.getByLabelText(s.import.fileLabel), fileOf(log));
+    await userEvent.upload(screen.getByLabelText(s.import.fileLabel, { exact: true }), fileOf(log));
     await expectHeading({ name: s.import.previewTitle });
-    const facts = document.querySelector('.export__facts') as HTMLElement;
+    const facts = screen.getByRole('region', { name: s.import.previewTitle });
     expect(within(facts).getByText('Rich flat 2026')).toBeVisible();
-    expect(within(facts).getByText(en.common.members).nextSibling).toHaveTextContent('3');
+    expect(within(facts).getByText(en.common.members).closest('li')).toHaveTextContent('3');
     expect(screen.getByText(s.import.previewPhotos(2))).toBeVisible();
     expect(screen.getByText(s.import.previewSystem(1))).toBeVisible();
     expect(screen.getByText(s.import.confirmHint)).toBeVisible();
@@ -252,7 +252,7 @@ describe('restore screen', () => {
   it('refuses a file that is not an export and a file that was changed', async () => {
     const { log } = richLog();
     renderAt('/import');
-    const input = await screen.findByLabelText(s.import.fileLabel);
+    const input = await screen.findByLabelText(s.import.fileLabel, { exact: true });
     await userEvent.upload(input, new File(['hello'], 'x.json', { type: 'application/json' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.import.errors.notJson);
 
@@ -275,7 +275,7 @@ describe('restore screen', () => {
     const file = new File(['{}'], 'big.json', { type: 'application/json' });
     const read = vi.spyOn(file, 'text');
     Object.defineProperty(file, 'size', { value: 64 * 1024 * 1024 + 1 });
-    await userEvent.upload(await screen.findByLabelText(s.import.fileLabel), file);
+    await userEvent.upload(await screen.findByLabelText(s.import.fileLabel, { exact: true }), file);
     expect(await screen.findByRole('alert')).toHaveTextContent(s.import.errors.tooLarge(64));
     expect(read).not.toHaveBeenCalled();
   });
@@ -286,7 +286,10 @@ describe('restore screen', () => {
     server.rejectWhen = (e) => (e.type === 'expense.created' ? 'RATE_UNAVAILABLE' : null);
     vi.stubGlobal('fetch', server.fetch);
     renderAt('/import');
-    await userEvent.upload(await screen.findByLabelText(s.import.fileLabel), fileOf(log));
+    await userEvent.upload(
+      await screen.findByLabelText(s.import.fileLabel, { exact: true }),
+      fileOf(log),
+    );
     await userEvent.click(await screen.findByRole('button', { name: s.import.confirm }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.import.refusedRates);
     expect(screen.queryByText(/The server refused/)).toBeNull();
@@ -297,7 +300,10 @@ describe('restore screen', () => {
     const server = new ImportServer();
     vi.stubGlobal('fetch', server.fetch);
     renderAt('/import');
-    await userEvent.upload(await screen.findByLabelText(s.import.fileLabel), fileOf(log));
+    await userEvent.upload(
+      await screen.findByLabelText(s.import.fileLabel, { exact: true }),
+      fileOf(log),
+    );
     await userEvent.click(await screen.findByRole('button', { name: s.import.confirm }));
     await expectHeading({ name: 'Group created' });
 
@@ -324,7 +330,10 @@ describe('restore screen', () => {
     server.failCreate = 500;
     vi.stubGlobal('fetch', server.fetch);
     renderAt('/import');
-    await userEvent.upload(await screen.findByLabelText(s.import.fileLabel), fileOf(log));
+    await userEvent.upload(
+      await screen.findByLabelText(s.import.fileLabel, { exact: true }),
+      fileOf(log),
+    );
     await userEvent.click(await screen.findByRole('button', { name: s.import.confirm }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.import.failedCreate);
     expect(await getDb().groups.count()).toBe(0);

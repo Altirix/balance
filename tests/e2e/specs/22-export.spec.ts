@@ -51,12 +51,12 @@ test('CSV download, then a JSON copy restores into a new group with the same bal
   // Restore on the same phone: a new group with a new link.
   await a.page.getByRole('link', { name: 'Restore a group' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Restore a group' })).toBeVisible();
-  await a.page.getByLabel('File to restore').setInputFiles({
+  await a.page.getByLabel('File', { exact: true }).setInputFiles({
     name: json.name,
     mimeType: 'application/json',
     buffer: Buffer.from(json.text, 'utf8'),
   });
-  await expect(a.page.getByRole('heading', { name: 'What the file holds' })).toBeVisible();
+  await expect(a.page.getByRole('heading', { name: 'In the file' })).toBeVisible();
   await a.page.getByRole('button', { name: 'Make a new group' }).click();
   await expect(a.page.getByRole('heading', { name: 'Group created' })).toBeVisible();
 
