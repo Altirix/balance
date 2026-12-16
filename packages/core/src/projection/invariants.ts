@@ -120,8 +120,8 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
 
 /**
  * Checks I24 (02 Architecture 13.5): at most `MAX_RECEIPT_PICTURES` receipt pictures, each
- * attachment once, and every line position names one of them with boxes inside the picture
- * (0 to `RECEIPT_BOX_SCALE`, with a size). The schema checks the same; the fold checks it again
+ * attachment once, and every line position (each place of `positions` too) names one of them
+ * with boxes inside the picture (0 to `RECEIPT_BOX_SCALE`, with a size). The schema checks the same; the fold checks it again
  * so a projection never holds a position that points nowhere. Positions never change money.
  */
 export function receiptPositionViolations(
@@ -142,12 +142,19 @@ export function receiptPositionViolations(
     b.x0 < b.x1 &&
     b.y0 < b.y1;
   for (const line of inputs.items) {
-    const p = line.position;
-    if (p === undefined) continue;
-    if (!Number.isSafeInteger(p.picture) || p.picture < 0 || p.picture >= pictures.length) {
-      out.push({ invariant: 'I24', message: `line ${line.item_id} names no receipt picture` });
-    } else if (!boxOk(p.box) || (p.coupon !== undefined && !boxOk(p.coupon))) {
-      out.push({ invariant: 'I24', message: `line ${line.item_id} has a box outside its picture` });
+    const places = [
+      ...(line.position === undefined ? [] : [line.position]),
+      ...(line.positions ?? []),
+    ];
+    for (const p of places) {
+      if (!Number.isSafeInteger(p.picture) || p.picture < 0 || p.picture >= pictures.length) {
+        out.push({ invariant: 'I24', message: `line ${line.item_id} names no receipt picture` });
+      } else if (!boxOk(p.box) || (p.coupon !== undefined && !boxOk(p.coupon))) {
+        out.push({
+          invariant: 'I24',
+          message: `line ${line.item_id} has a box outside its picture`,
+        });
+      }
     }
   }
   return out;

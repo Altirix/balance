@@ -6,13 +6,7 @@ import {
   type ItemPosition,
   type StripPlacement,
 } from '@balance/core';
-import {
-  CategoryId,
-  ExpenseCreatedPayload,
-  MemberId,
-  newId,
-  type ReceiptLinePosition,
-} from '@balance/schema';
+import { CategoryId, ExpenseCreatedPayload, MemberId, newId } from '@balance/schema';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { t } from '../../i18n';
 import { prepareImage, type PreparedImage } from '../attachments/image';
@@ -105,6 +99,9 @@ export interface SavePictureDeps {
   prepare?: (file: Blob) => Promise<PreparedImage>;
 }
 
+/** Where each item line of a save was read, by its ID and index: one entry per place. */
+type PlacesOf = (itemId: string, index: number) => readonly (ItemPosition | null)[];
+
 /** Where the review read each of its item lines, in order. */
 const reviewPositions = (state: ReviewState) =>
   state.lines.filter((l) => l.kind === 'item').map((l) => l.position ?? null);
@@ -159,20 +156,27 @@ function summaryOf(plan: KeepPlan | null, choices: KeepChoices, originals: numbe
 }
 
 /**
- * The payload with the positions of its lines and its receipt pictures. `positionOf` says where
- * each item line was read. Positions never change money: the payload is checked again.
+ * The payload with the positions of its lines and its receipt pictures. `placesOf` says where
+ * each item line was read: one place, or one for each part of a combined line. A line with
+ * several kept places stores all of them. Positions never change money: the payload is checked
+ * again.
  */
 function withPictures(
   payload: ExpenseCreatedPayload,
-  positionOf: (itemId: string, index: number) => ItemPosition | null,
+  placesOf: PlacesOf,
   plan: KeepPlan,
   strips: readonly KeptStrip[],
 ): ExpenseCreatedPayload {
   const split = payload.split;
   if (split.method !== 'item') return payload;
   const items = split.inputs.items.map((item, i) => {
-    const position: ReceiptLinePosition | null = storedPosition(positionOf(item.item_id, i), plan);
-    return position === null ? item : { ...item, position };
+    const places = placesOf(item.item_id, i).flatMap((place) => {
+      const stored = storedPosition(place, plan);
+      return stored === null ? [] : [stored];
+    });
+    const [position] = places;
+    if (position === undefined) return item;
+    return places.length === 1 ? { ...item, position } : { ...item, position, positions: places };
   });
   const candidate = {
     ...payload,
@@ -336,7 +340,7 @@ export async function saveReceipt(
   const kept = await keepPictures(payload, {
     choices: state,
     positions,
-    positionOf: (_id, i) => positions[i] ?? null,
+    placesOf: (_id, i) => [positions[i] ?? null],
     pictures: input.pictures ?? null,
     originals: input.originals ?? (input.photo === null ? [] : [input.photo]),
     deps,
@@ -382,7 +386,7 @@ async function keepPictures(
   input: {
     choices: KeepChoices;
     positions: readonly (ItemPosition | null)[];
-    positionOf: (itemId: string, index: number) => ItemPosition | null;
+    placesOf: PlacesOf;
     pictures: SavePictures | null;
     originals: readonly Blob[];
     deps: SavePictureDeps;
@@ -398,7 +402,7 @@ async function keepPictures(
     const prepared = await preparedStrips(plan, pictures, deps);
     if (prepared !== null) {
       strips = prepared.map((image) => ({ id: newId(), image }));
-      out = withPictures(payload, input.positionOf, plan, strips);
+      out = withPictures(payload, input.placesOf, plan, strips);
     }
   }
   return {
@@ -412,16 +416,16 @@ async function keepPictures(
   };
 }
 
-/** Where the review read the line of a form draft line, by the line (or its first place) ID. */
+/** Where the review read each form draft line: one place for each of its parts. */
 function formPositions(form: ScanHandOff, review: ReviewState) {
   const byKey = new Map(review.lines.map((l) => [l.key, l.position ?? null]));
   const byId = new Map(
-    form.draft.split.items.lines.map((line) => {
-      const first = partsOf(line)[0] ?? line;
-      return [line.id, byKey.get(form.lineKeys[first.id] ?? '') ?? null];
-    }),
+    form.draft.split.items.lines.map((line) => [
+      line.id,
+      partsOf(line).map((part) => byKey.get(form.lineKeys[part.id] ?? '') ?? null),
+    ]),
   );
-  return { positions: [...byId.values()], positionOf: (id: string) => byId.get(id) ?? null };
+  return { positions: [...byId.values()].flat(), placesOf: (id: string) => byId.get(id) ?? [] };
 }
 
 /** What the form's save keeps with the receipt card's switches (Scan into Items). */

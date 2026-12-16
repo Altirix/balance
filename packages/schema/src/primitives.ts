@@ -349,7 +349,10 @@ export type ReceiptPicture = z.infer<typeof ReceiptPicture>;
  * `tax_code` (optional) puts the line in the tax group with that code. `coupon` (optional,
  * display only) is a coupon printed under the line and already taken off `price`: the list price
  * is `price + coupon`. Old events have neither field. `position` (optional, display only) says
- * where a scanned line was read on a kept receipt picture; it never changes money.
+ * where a scanned line was read on a kept receipt picture; it never changes money. `positions`
+ * (optional, display only, at least 2) lists every place of an item printed on several places
+ * of the receipt and combined into one line, in receipt order; `position` is the first of them,
+ * for apps that show one. Old events have no `positions`.
  */
 export const ItemSplitLine = z.strictObject({
   item_id: ItemId,
@@ -358,6 +361,9 @@ export const ItemSplitLine = z.strictObject({
   tax_code: z.optional(TaxCode),
   coupon: z.optional(PositiveMinorAmount),
   position: z.optional(ReceiptLinePosition),
+  positions: z.optional(
+    z.array(ReceiptLinePosition).check(z.minLength(2), z.maxLength(MAX_RECEIPT_ITEMS)),
+  ),
   assignees: z
     .array(ItemAssignee)
     .check(
@@ -366,16 +372,33 @@ export const ItemSplitLine = z.strictObject({
     ),
 });
 
+/** A line position as stored: which kept receipt picture it names. */
+interface NamedPicture {
+  picture: number;
+}
+
+/** Every place of a stored line, in receipt order: `positions`, else `position`, else none. */
+export function linePlaces<P extends NamedPicture>(line: {
+  position?: P | undefined;
+  positions?: readonly P[] | undefined;
+}): readonly P[] {
+  return line.positions ?? (line.position === undefined ? [] : [line.position]);
+}
+
 /**
  * Check (structural cross-field, I24): every line position names a picture of `receipt_pictures`
  * (its index is below the length of the list; no list means no position).
  */
 export function positionsNamePictures(inputs: {
-  items: readonly { position?: { picture: number } | undefined }[];
+  items: readonly {
+    position?: NamedPicture | undefined;
+    positions?: readonly NamedPicture[] | undefined;
+  }[];
   receipt_pictures?: readonly unknown[] | undefined;
 }): boolean {
   const count = inputs.receipt_pictures?.length ?? 0;
-  return inputs.items.every((l) => l.position === undefined || l.position.picture < count);
+  const names = (p: NamedPicture | undefined) => p === undefined || p.picture < count;
+  return inputs.items.every((l) => names(l.position) && (l.positions ?? []).every(names));
 }
 
 /**

@@ -12,6 +12,7 @@ import {
 import { joinedPlaces } from '../src/features/scan/stitch/draft';
 import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
 import { buildExpensePayload } from '../src/features/expenses/expense-draft';
+import { combineWith } from '../src/features/scan/combine';
 import { scanDraftOf, type ScanHandOff } from '../src/features/scan/hand-off';
 import {
   keepScanPictures,
@@ -667,11 +668,35 @@ describe('the expense form keeping the photos of a scan', () => {
     const { split } = kept.payload;
     if (split.method !== 'item') throw new Error('not a receipt');
     expect(split.inputs.items.map((i) => i.position?.picture)).toEqual([0, 0]);
+    expect(split.inputs.items.every((i) => i.positions === undefined)).toBe(true);
     expect(kept.payload.amount).toBe(built.amount);
     const [picture] = split.inputs.receipt_pictures ?? [];
     await kept.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e1' }, getDb());
     const rows = await getDb().attachments.toArray();
     expect(rows.map((r) => [r.id, r.owner_id])).toEqual([[picture?.attachment_id, 'e1']]);
+  });
+
+  it('stores every place of a combined line, the first as its position', async () => {
+    const review = placedReview();
+    const base = scanDraftOf(review, { groupMemberIds: ids() });
+    const { items } = base.draft.split;
+    const [tea, cake] = items.lines;
+    if (tea === undefined || cake === undefined) throw new Error('two lines expected');
+    const combined = combineWith(items, tea.id, cake.id, 'GBP');
+    const split = { ...base.draft.split, items: combined };
+    const form = { ...base, draft: { ...base.draft, split } };
+    const kept = await keepScanPictures(
+      payloadOf(form),
+      form,
+      review,
+      { save: pictures(), originals: [] },
+      { cut: (image) => Promise.resolve(image), prepare: () => fakePrepared('strip', 900, 650) },
+    );
+    if (kept.payload.split.method !== 'item') throw new Error('not a receipt');
+    const [line] = kept.payload.split.inputs.items;
+    expect(line?.positions?.map((p) => p.picture)).toEqual([0, 0]);
+    expect(line?.positions?.[0]).toEqual(line?.position);
+    expect(line?.positions?.[1]?.box.y0).toBeGreaterThan(line?.position?.box.y0 ?? 0);
   });
 
   it('follows the switches on the form, and keeps nothing past the limit', async () => {

@@ -4,6 +4,7 @@ import {
   IsoDate,
   ItemSplitInputs,
   MAX_MINOR_AMOUNT,
+  linePlaces,
   MAX_RECEIPT_PICTURES,
   MAX_RECEIPT_PICTURE_TOP,
   MAX_RECEIPT_TAX_GROUPS,
@@ -136,6 +137,30 @@ describe('primitives', () => {
         items: [{ ...line, position: { picture: MAX_RECEIPT_PICTURES, box } }],
       };
       expect(ItemSplitInputs.safeParse(over).success).toBe(false);
+    });
+
+    it('takes every place of a combined line, each naming a picture, at least two', () => {
+      const receipt_pictures = [picture(0), picture(1)];
+      const lower = { ...box, y0: 5000, y1: 5600 };
+      const places = [
+        { picture: 0, box },
+        { picture: 1, box: lower },
+      ];
+      const placed = { ...line, position: places[0], positions: places };
+      expect(
+        ItemSplitInputs.safeParse({ ...base, items: [placed], receipt_pictures }).success,
+      ).toBe(true);
+      const one = { ...placed, positions: [places[0]] };
+      expect(ItemSplitInputs.safeParse({ ...base, items: [one], receipt_pictures }).success).toBe(
+        false,
+      );
+      const past = { ...placed, positions: [...places, { picture: 2, box }] };
+      expect(ItemSplitInputs.safeParse({ ...base, items: [past], receipt_pictures }).success).toBe(
+        false,
+      );
+      expect(linePlaces(placed)).toEqual(places);
+      expect(linePlaces({ position: places[0] })).toEqual([places[0]]);
+      expect(linePlaces({})).toEqual([]);
     });
 
     it('checks box bounds and size', () => {
