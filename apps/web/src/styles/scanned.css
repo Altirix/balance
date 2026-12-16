@@ -88,6 +88,20 @@
   margin: var(--space-1) 0 var(--space-2);
 }
 
+/* The adds (suggested lines, an item, an adjustment) are shared add rows with a +. */
+.total-check > .add-row {
+  border-top-color: var(--color-error-border);
+}
+
+.total-check__add {
+  display: grid;
+}
+
+.total-check__add small {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
 .total-check__fix {
   display: block;
   width: 100%;
