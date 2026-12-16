@@ -2,16 +2,8 @@ import { useEffect, useState } from 'react';
 import type { AccountResponse } from '@balance/schema';
 import { ActionRow, AddRow, Card, Row, RowGroup, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
-import {
-  CameraIcon,
-  CloseIcon,
-  KeyIcon,
-  LaptopIcon,
-  PhoneIcon,
-  QrCodeIcon,
-  SignOutIcon,
-  TrashIcon,
-} from '../../components/icons';
+import { CloseIcon, KeyIcon, PhoneIcon, SignOutIcon, TrashIcon } from '../../components/icons';
+import { CameraIcon, LaptopIcon, QrCodeIcon } from './icons';
 import {
   addPasskey,
   deleteAccount,
