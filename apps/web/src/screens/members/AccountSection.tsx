@@ -6,13 +6,13 @@ import { Link } from '../../app/router';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { LinkPill } from '../../components/LinkPill';
 import type { GroupRow } from '../../db/schema';
-import { signedIn } from '../../features/account/account';
 import {
   memberAccountView,
   runMemberAction,
   type MemberAction,
 } from '../../features/account/links';
 import { buildClaimLink } from '../../features/account/pending';
+import { signedIn } from '../../features/account/session';
 import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
 
