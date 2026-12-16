@@ -9,7 +9,7 @@ import type {
   ExpenseRecord,
   Revision,
 } from '../state';
-import { checkCategoryParent } from './category';
+import { checkCategoryParent } from './entities';
 import { current } from './common';
 import { checkExpense, checkRefundLinks } from './expense';
 

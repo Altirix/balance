@@ -54,65 +54,37 @@ export interface RecordMeta {
   readonly batchId: string | null;
 }
 
+/** A record of an entity: the meta fields, the last full state (`data`), and its flags. */
+type RecordOf<Data, Flags = unknown> = RecordMeta & { readonly data: Data } & Readonly<Flags>;
+type Tombstone = { deleted: boolean };
+
 /** Group settings. Base currency never changes (O7). */
-export interface GroupRecord extends RecordMeta {
-  readonly data: GroupCreatedPayload;
-}
-
+export type GroupRecord = RecordOf<GroupCreatedPayload>;
 /** Member with active periods. Never deleted, only archived (D14, I09). */
-export interface MemberRecord extends RecordMeta {
-  readonly data: MemberAddedPayload;
-  readonly archived: boolean;
-  readonly archiveReason: MemberArchivedPayload['reason'] | null;
-}
-
-/** Expense with payers, shares, and items. `deleted` is the tombstone. */
-export interface ExpenseRecord extends RecordMeta {
-  readonly data: ExpenseCreatedPayload;
-  readonly deleted: boolean;
-}
-
-/** Settlement between two members. `deleted` is the tombstone. */
-export interface SettlementRecord extends RecordMeta {
-  readonly data: SettlementCreatedPayload;
-  readonly deleted: boolean;
-}
-
-/** Saved split. `deleted` is the tombstone. */
-export interface PresetRecord extends RecordMeta {
-  readonly data: PresetCreatedPayload;
-  readonly deleted: boolean;
-}
-
-/** Recurring bill definition. Worker fields such as `next_due` are not part of the log. */
-export interface RecurringRecord extends RecordMeta {
-  readonly data: RecurringCreatedPayload;
-  readonly paused: boolean;
-  /** `resume_from` of the last `recurring.resumed`, or null. */
-  readonly resumeFrom: string | null;
-  readonly deleted: boolean;
-}
-
+export type MemberRecord = RecordOf<
+  MemberAddedPayload,
+  { archived: boolean; archiveReason: MemberArchivedPayload['reason'] | null }
+>;
+export type ExpenseRecord = RecordOf<ExpenseCreatedPayload, Tombstone>;
+export type SettlementRecord = RecordOf<SettlementCreatedPayload, Tombstone>;
+export type PresetRecord = RecordOf<PresetCreatedPayload, Tombstone>;
+/**
+ * Recurring bill definition. Worker fields such as `next_due` are not part of the log.
+ * `resumeFrom` is the `resume_from` of the last `recurring.resumed`, or null.
+ */
+export type RecurringRecord = RecordOf<
+  RecurringCreatedPayload,
+  { paused: boolean; resumeFrom: string | null; deleted: boolean }
+>;
 /** Custom category. Archive only. */
-export interface CategoryRecord extends RecordMeta {
-  readonly data: CategoryCreatedPayload;
-  readonly archived: boolean;
-}
-
+export type CategoryRecord = RecordOf<CategoryCreatedPayload, { archived: boolean }>;
 /**
  * Monthly budget of the group or of one category (F15-A4). The entity ID follows from the scope
  * (I22), so one scope has one record. `cleared` is the tombstone; `budget.set` brings it back.
  */
-export interface BudgetRecord extends RecordMeta {
-  readonly data: BudgetSetPayload;
-  readonly cleared: boolean;
-}
-
+export type BudgetRecord = RecordOf<BudgetSetPayload, { cleared: boolean }>;
 /** Attachment metadata. `removed` is the tombstone; the object stays for rollback. */
-export interface AttachmentRecord extends RecordMeta {
-  readonly data: AttachmentAddedPayload;
-  readonly removed: boolean;
-}
+export type AttachmentRecord = RecordOf<AttachmentAddedPayload, { removed: boolean }>;
 
 /** Reference to one entity. */
 export interface EntityRef {
