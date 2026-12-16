@@ -704,6 +704,15 @@ a.expense-row:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* Day heads inside a month (the look is .day-head in components.css). */
+.expense-day__head {
+  margin-top: var(--space-3);
+}
+
+.expense-day:first-of-type .expense-day__head {
+  margin-top: 0;
+}
+
 .detail-shares {
   padding: var(--space-2) var(--space-4);
 }

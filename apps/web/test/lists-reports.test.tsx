@@ -17,6 +17,7 @@ import {
   NO_FILTERS,
   PAGE_SIZE,
   filterRows,
+  dayLabel,
   groupByMonth,
   monthLabel,
 } from '../src/screens/expenses/list-model';
@@ -70,6 +71,31 @@ describe('expense list model', () => {
     expect(groups[1]).toMatchObject({ total: 26, count: 3 });
     expect(groups[1]?.rows).toHaveLength(1);
     expect(monthLabel('2025-12')).toBe('December 2025');
+  });
+
+  it('splits each month by day, with day totals over the whole day and gaps marked', () => {
+    const all = [
+      row({ id: 'a', date: '2026-12-08', baseAmount: 9640 }),
+      row({ id: 'b', date: '2026-12-08', baseAmount: 4780 }),
+      row({ id: 'c', date: '2026-12-07', baseAmount: 3250 }),
+      row({ id: 'd', date: '2026-12-04', baseAmount: 1090 }),
+      row({ id: 'e', date: '2026-12-04', baseAmount: -90 }),
+      row({ id: 'f', date: '2026-11-30', baseAmount: 1 }),
+    ];
+    const [dec, nov] = groupByMonth(all.slice(0, 4), all);
+    expect(dec?.days.map((d) => [d.date, d.total, d.gapBefore])).toEqual([
+      ['2026-12-08', 14420, false],
+      ['2026-12-07', 3250, false],
+      // Cut after one row by "Show more", but the total covers the whole day.
+      ['2026-12-04', 1000, true],
+    ]);
+    expect(dec?.days[0]?.rows.map((r) => r.id)).toEqual(['a', 'b']);
+    // The step from 4 Dec to 30 Nov is a new month, not a gap.
+    expect(nov).toBeUndefined();
+    const all2 = groupByMonth(all, all);
+    expect(all2[1]?.days[0]).toMatchObject({ date: '2026-11-30', gapBefore: false });
+    expect(dayLabel('2026-12-08')).toBe('Tue 8 Dec');
+    expect(dayLabel('nope')).toBe('nope');
   });
 
   it('filters by text, mine, category and payer', () => {
@@ -168,6 +194,43 @@ describe('expenses list screen', () => {
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: l.mine })).toBeNull();
     expect(document.querySelectorAll('.expense-month__head')).toHaveLength(3);
+    // One day head per day, and no date repeated on the rows.
+    expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
+    const meta = document.querySelector('.expense-row__meta')?.textContent ?? '';
+    expect(meta).not.toMatch(/\d/);
+  });
+
+  it('marks skipped days with a gap line, except while searching', async () => {
+    const g = await seedWithDan();
+    const ids = [g.ana, g.ben];
+    for (const [title, date] of [
+      ['Dinner', '2025-12-08'],
+      ['Taxi', '2025-12-07'],
+      ['Tram', '2025-12-04'],
+    ] as const) {
+      const draft = {
+        ...newExpenseDraft({ date, payerId: g.ben, participantIds: ids }),
+        title,
+        amount: '10.00',
+      };
+      await addExpense(
+        { groupId: g.groupId, memberId: g.ana },
+        buildExpensePayload(draft, { currency: 'GBP', groupMemberIds: [...ids, g.chloe, g.dan] }),
+      );
+    }
+    renderAt('/expenses');
+    await screen.findByRole('link', { name: /^Dinner/ });
+    const heads = [...document.querySelectorAll('.expense-day__head')].map((h) => h.textContent);
+    expect(heads).toEqual(['Mon 8 Dec£10.00', 'Sun 7 Dec£10.00', 'Thu 4 Dec£10.00']);
+    const gaps = document.querySelectorAll('.day-gap');
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]?.nextElementSibling?.textContent).toMatch(/^Thu 4 Dec/);
+
+    // "£10" finds all three, so the days and the gap between them are still there.
+    await userEvent.type(screen.getByRole('searchbox', { name: l.search }), '10');
+    await screen.findByText(l.resultLine(3, '£30.00'));
+    expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
+    expect(document.querySelectorAll('.day-gap')).toHaveLength(0);
   });
 
   it('shows one waiting banner and a mark on each waiting row instead of a text line', async () => {
@@ -254,8 +317,12 @@ describe('activity days', () => {
       'UTC',
       now,
     );
-    expect(groups.map((g) => g.label)).toEqual(['Today', 'Yesterday', '10 Nov']);
+    expect(groups.map((g) => g.label)).toEqual(['Today', 'Yesterday', 'Mon 10 Nov']);
     expect(groups.map((g) => g.entries.length)).toEqual([2, 1, 1]);
+    // 11 to 20 November had nothing, so a gap line sits above 10 November.
+    expect(groups.map((g) => g.gapBefore)).toEqual([false, false, true]);
+    const older = groupByDay([entry('e', '2024-11-10T08:00:00Z')], 'UTC', now);
+    expect(older[0]?.label).toBe('Sun 10 Nov 2024');
     // Same instants, one zone ahead: the 01:00 entry and the 23:00 one move to the next day.
     const shifted = groupByDay(
       [entry('b', '2025-11-22T01:00:00Z'), entry('c', '2025-11-21T23:00:00Z')],

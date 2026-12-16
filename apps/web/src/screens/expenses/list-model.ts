@@ -1,3 +1,4 @@
+import { daysBetween, formatDayHeading } from '../../group/format';
 import type { ExpenseRow } from '../../features/expenses/view';
 
 /** The filters need more rows than this before they show. */
@@ -51,10 +52,23 @@ export function rowsTotal(rows: readonly ExpenseRow[]): number {
   return total;
 }
 
+/** One day inside a month group: a head with the day's total, then its rows. */
+interface DayGroup {
+  /** "2026-12-07". */
+  date: string;
+  rows: ExpenseRow[];
+  /** Sum of the group-currency amounts of every row of the day in the source list. */
+  total: number;
+  /** True when one or more days with no expenses lie between this day and the newer one above. */
+  gapBefore: boolean;
+}
+
 export interface MonthGroup {
   /** "2026-12". */
   key: string;
   rows: ExpenseRow[];
+  /** The month's rows split by day, newest first. */
+  days: DayGroup[];
   /** Sum of the group-currency amounts of every row of the month in the source list. */
   total: number;
   /** Count of every row of the month in the source list. */
@@ -70,12 +84,14 @@ export function groupByMonth(
   all: readonly ExpenseRow[],
 ): MonthGroup[] {
   const totals = new Map<string, { total: number; count: number }>();
+  const dayTotals = new Map<string, number>();
   for (const r of all) {
     const key = r.date.slice(0, 7);
     const t = totals.get(key) ?? { total: 0, count: 0 };
     t.total += r.baseAmount;
     t.count += 1;
     totals.set(key, t);
+    dayTotals.set(r.date, (dayTotals.get(r.date) ?? 0) + r.baseAmount);
   }
   const groups: MonthGroup[] = [];
   for (const r of shown) {
@@ -83,12 +99,25 @@ export function groupByMonth(
     let g = groups[groups.length - 1];
     if (g?.key !== key) {
       const t = totals.get(key) ?? { total: 0, count: 0 };
-      g = { key, rows: [], total: t.total, count: t.count };
+      g = { key, rows: [], days: [], total: t.total, count: t.count };
       groups.push(g);
     }
     g.rows.push(r);
+    let d = g.days[g.days.length - 1];
+    if (d?.date !== r.date) {
+      // A gap only within a month: the month head already marks the step between months.
+      const gapBefore = d !== undefined && daysBetween(r.date, d.date) > 1;
+      d = { date: r.date, rows: [], total: dayTotals.get(r.date) ?? 0, gapBefore };
+      g.days.push(d);
+    }
+    d.rows.push(r);
   }
   return groups;
+}
+
+/** "Tue 8 Dec" for "2026-12-08". The month head above it shows the year. */
+export function dayLabel(date: string): string {
+  return formatDayHeading(date);
 }
 
 /** "December 2026" for "2026-12". The month has no zone, so it is formatted as UTC. */

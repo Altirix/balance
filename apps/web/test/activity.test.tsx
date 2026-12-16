@@ -491,7 +491,7 @@ describe('activity feed', () => {
     for (const [title, day] of [
       ['Today bill', 'Today'],
       ['Yesterday bill', 'Yesterday'],
-      ['Old bill', '30 Nov'],
+      ['Old bill', 'Sun 30 Nov'],
     ] as const) {
       const entry = within(list).getByText(`Ana added ${title}`).closest('li') as HTMLElement;
       const group = entry.closest('.activity-day') as HTMLElement;
