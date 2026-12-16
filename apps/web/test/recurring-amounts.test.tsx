@@ -113,6 +113,17 @@ describe('amount steps and varying bills in the form', () => {
     const varies = evaluateRecurring(draftOf(g, { amountMode: 'varies' }), ctxOf(g));
     expect(varies.payload?.varies).toBe(true);
     expect(draftFromRecurring(rentPayload(g, { varies: true }) as never).amountMode).toBe('varies');
+    expect(varies.payload).not.toHaveProperty('estimate_from');
+    const direct = draftOf(g, { amountMode: 'varies', estimateFrom: 'amount' });
+    expect(evaluateRecurring(direct, ctxOf(g)).payload).toMatchObject({
+      varies: true,
+      estimate_from: 'amount',
+    });
+    // Only a varying bill keeps the choice.
+    const same = evaluateRecurring({ ...direct, amountMode: 'same' }, ctxOf(g)).payload;
+    expect(same).not.toHaveProperty('estimate_from');
+    const saved = rentPayload(g, { varies: true, estimate_from: 'amount' });
+    expect(draftFromRecurring(saved as never).estimateFrom).toBe('amount');
     const stepped = draftFromRecurring({
       ...rentPayload(g),
       steps: [
@@ -176,6 +187,27 @@ describe('the Amount card of the bill editor', () => {
     expect(screen.getByLabelText(r.form.amountEstimate, { selector: 'input' })).toBeVisible();
     expect(screen.getByText(a.estimateFrom(2))).toBeVisible();
     expect(screen.getByText(a.estimateHint)).toBeVisible();
+  });
+
+  it('counts a set amount, such as a Direct Debit, when the estimate comes from it', async () => {
+    const g = await seedFlat();
+    const id = await varyingBill(g);
+    renderAt(`/more/recurring/${id}`);
+    await userEvent.click(await screen.findByRole('tab', { name: a.sources.amount }));
+    expect(screen.getByText(a.estimateSet)).toBeVisible();
+    expect(screen.getByText(a.estimateSetHint)).toBeVisible();
+    const hero = screen.getByLabelText(r.form.amountEstimate, { selector: 'input' });
+    await userEvent.clear(hero);
+    await userEvent.type(hero, '94.50');
+    const panel = screen.getByRole('tabpanel', { name: a.sources.amount });
+    expect(panel).toHaveTextContent('94.50');
+    await userEvent.click(screen.getByRole('button', { name: r.form.save }));
+    expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
+    const events = await outboxEvents();
+    expect(events.at(-1)).toMatchObject({
+      type: 'recurring.updated',
+      payload: { amount: 9450, varies: true, estimate_from: 'amount' },
+    });
   });
 });
 

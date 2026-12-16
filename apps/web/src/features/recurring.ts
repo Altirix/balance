@@ -66,6 +66,9 @@ const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
 /** How the amount of a bill moves (16 Dec): one amount, steps from dates, or varies each run. */
 export type AmountMode = 'same' | 'steps' | 'varies';
 
+/** Where the estimate of a varying bill comes from: its last real bills, or a set amount (a Direct Debit). */
+export type EstimateFrom = 'recent' | 'amount';
+
 /** One amount step of the form: from a date, a new amount. The payer and split stay the bill's. */
 export interface StepDraft {
   /** First run date of the step, `YYYY-MM-DD`. */
@@ -98,6 +101,8 @@ export interface RecurringDraft {
   amountMode: AmountMode;
   /** Amount steps, oldest first. Only saved in the `steps` mode. */
   steps: StepDraft[];
+  /** Only saved in the `varies` mode. */
+  estimateFrom: EstimateFrom;
 }
 
 /** A new bill: monthly from `date`, equal split among the given members. */
@@ -122,6 +127,7 @@ export function newRecurringDraft(input: {
     split: newSplitDraft(input.participantIds),
     amountMode: 'same',
     steps: [],
+    estimateFrom: 'recent',
   };
 }
 
@@ -145,6 +151,7 @@ export function draftFromRecurring(data: RecurringCreatedPayload): RecurringDraf
       from: step.from,
       amount: amountToInputText(step.amount, data.currency),
     })),
+    estimateFrom: data.estimate_from ?? 'recent',
   };
 }
 
@@ -262,6 +269,23 @@ function stepsOf(draft: RecurringDraft): { amounts: (number | null)[]; error: St
   return { amounts, error };
 }
 
+/** What the amount mode adds to the bill: its steps, or that it varies and where from. */
+function amountModeFields(
+  draft: RecurringDraft,
+  amounts: readonly (number | null)[],
+  terms: Pick<RecurringCreatedPayload, 'payer_member_id' | 'preset_id' | 'split'>,
+) {
+  if (draft.amountMode === 'steps' && draft.steps.length > 0) {
+    return {
+      steps: draft.steps.map((step, i) => ({ from: step.from, amount: amounts[i], ...terms })),
+    };
+  }
+  if (draft.amountMode !== 'varies') return {};
+  return draft.estimateFrom === 'amount'
+    ? { varies: true, estimate_from: 'amount' as const }
+    : { varies: true };
+}
+
 /** Check every field of the bill form. Money and splits come from core. */
 export function evaluateRecurring(
   draft: RecurringDraft,
@@ -312,16 +336,7 @@ export function evaluateRecurring(
       day_of_month: day === 'invalid' ? null : day,
       end_date: endText === '' ? null : endText,
       pro_rata: draft.proRata,
-      ...(draft.amountMode === 'steps' && draft.steps.length > 0
-        ? {
-            steps: draft.steps.map((step, i) => ({
-              from: step.from,
-              amount: steps.amounts[i],
-              ...terms,
-            })),
-          }
-        : {}),
-      ...(draft.amountMode === 'varies' ? { varies: true } : {}),
+      ...amountModeFields(draft, steps.amounts, terms),
     });
   } else if (draft.presetId === null && draft.proRata && draft.split.method === 'exact') {
     // Tell the person at once, before the other fields are complete.
@@ -606,11 +621,15 @@ export function billOfExpense(
   };
 }
 
-/** How many real bills the estimate of a run averages: up to 3 runs before its date. */
+/**
+ * How many real bills the estimate of a run averages: up to 3 runs before its date, or none when
+ * the bill counts a set amount.
+ */
 export function estimateBasis(state: ProjectionState, expense: ExpenseRecord): number {
   const id = expense.data.recurring_bill_id;
   const date = expense.data.occurrence_date;
   if (id === null || date === null) return 0;
+  if (state.recurring[id]?.data.estimate_from === 'amount') return 0;
   return Math.min(recentRunAmounts(state, id, date).length, ESTIMATE_RUNS);
 }
 
@@ -640,7 +659,10 @@ export function billSummary(
     if (firstRun === null || date < firstRun) firstRun = date;
   }
   return {
-    amount: varies ? estimateOf(recentRunAmounts(state, bill.id, today), amount) : amount,
+    amount:
+      varies && bill.data.estimate_from !== 'amount'
+        ? estimateOf(recentRunAmounts(state, bill.id, today), amount)
+        : amount,
     varies,
     runs,
     firstRun,

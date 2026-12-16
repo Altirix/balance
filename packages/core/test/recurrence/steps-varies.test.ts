@@ -127,6 +127,17 @@ describe('varying amount (16 Dec "Varies")', () => {
     expect(first).toMatchObject({ amount: 15000, estimate: true });
   });
 
+  it('posts a set amount as the estimate when the bill says so (Direct Debit)', () => {
+    const water = bill({ title: 'Water', amount: 945, varies: true, estimate_from: 'amount' });
+    const { payload } = buildOccurrenceExpense(
+      input({ bill: water, recentAmounts: [5246, 5193, 4841] }),
+    );
+    expect(payload).toMatchObject({ amount: 945, estimate: true });
+    // Only a varying bill picks where its estimate comes from.
+    const fixed = { ...bill(), estimate_from: 'amount' };
+    expect(RecurringCreatedPayload.safeParse(fixed).success).toBe(false);
+  });
+
   it('only a run of a recurring bill can be an estimate', () => {
     const { payload } = buildOccurrenceExpense(input({ bill: bill({ varies: true }) }));
     const manual = { ...payload, recurring_bill_id: null, occurrence_date: null };

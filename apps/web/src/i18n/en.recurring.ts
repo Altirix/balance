@@ -84,6 +84,11 @@ export const recurring = {
       estimateNone: 'The amount above, until a real bill is in',
       estimateHint:
         'Each run counts the estimate at once. Put in the real bill on the expense when it comes.',
+      sourcesLabel: 'Estimate from',
+      sources: { recent: 'Last bills', amount: 'Set amount' },
+      estimateSet: 'The amount above, such as a Direct Debit',
+      estimateSetHint:
+        'Each run counts the set amount at once. When the real bill comes, put it in on the runs it covers.',
       errors: {
         amount: 'Steps: enter an amount for each step.',
         before: 'Steps: each step starts after the first date.',

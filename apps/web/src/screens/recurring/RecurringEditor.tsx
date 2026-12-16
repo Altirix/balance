@@ -207,7 +207,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           today={today}
           state={state}
           stepsError={evaluation.stepsError}
-          estimate={billEstimate(state, bill, today, evaluation.total)}
+          estimate={billEstimate(state, bill, draft, evaluation.total, today)}
           onChange={patch}
         />
 
@@ -257,13 +257,18 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   );
 }
 
-/** What a varying bill counts for each run: the average of its last real bills, else its amount. */
+/**
+ * What a varying bill counts for each run: the average of its last real bills, else its amount;
+ * always its amount when the estimate comes from a set amount (a Direct Debit).
+ */
 function billEstimate(
   state: ProjectionState,
   bill: RecurringRecord | undefined,
-  today: string,
+  draft: RecurringDraft,
   total: number | null,
+  today: string,
 ): { amount: number | null; from: number } {
+  if (draft.estimateFrom === 'amount') return { amount: total, from: 0 };
   const recent = bill === undefined ? [] : recentRunAmounts(state, bill.id, today);
   const from = Math.min(recent.length, ESTIMATE_RUNS);
   if (from === 0) return { amount: total, from };

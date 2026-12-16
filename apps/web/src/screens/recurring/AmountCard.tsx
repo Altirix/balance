@@ -6,6 +6,7 @@ import { CloseIcon } from '../../components/icons';
 import { currencySymbol, formatAmount } from '../../features/currency/format';
 import {
   type AmountMode,
+  type EstimateFrom,
   currentStep,
   type RecurringDraft,
   sortSteps,
@@ -18,8 +19,13 @@ import { t } from '../../i18n';
 const FormDateSheet = lazy(() => import('../expenses/FormDateSheet'));
 
 const MODES: readonly AmountMode[] = ['same', 'steps', 'varies'];
+const SOURCES: readonly EstimateFrom[] = ['recent', 'amount'];
 
-export const AMOUNT_IDS = { rows: 'recurring-amount-rows', steps: 'recurring-steps' } as const;
+export const AMOUNT_IDS = {
+  rows: 'recurring-amount-rows',
+  steps: 'recurring-steps',
+  estimate: 'recurring-estimate',
+} as const;
 
 interface AmountCardProps {
   draft: RecurringDraft;
@@ -72,25 +78,65 @@ export function AmountCard({
             <StepRows draft={draft} today={today} state={state} onChange={onChange} />
           ) : null}
           {mode === 'varies' ? (
-            <Rows>
-              <Row
-                label={a.estimate}
-                sub={estimate.from === 0 ? a.estimateNone : a.estimateFrom(estimate.from)}
-              >
-                <span className="details-card__value">
-                  {estimate.amount === null ? '–' : formatAmount(estimate.amount, draft.currency)}
-                </span>
-              </Row>
-            </Rows>
+            <EstimateRows draft={draft} estimate={estimate} onChange={onChange} />
           ) : null}
         </div>
       </Card>
-      {mode === 'varies' ? <p className="card-hint">{a.estimateHint}</p> : null}
+      {mode === 'varies' ? (
+        <p className="card-hint">
+          {draft.estimateFrom === 'amount' ? a.estimateSetHint : a.estimateHint}
+        </p>
+      ) : null}
       <FieldProblems
         problems={problemsOf([
           { id: AMOUNT_IDS.steps, error: stepsError === null ? null : a.errors[stepsError] },
         ])}
       />
+    </>
+  );
+}
+
+/**
+ * Where the estimate of a varying bill comes from (16 Dec, Direct Debit bills): the last real bills,
+ * or a set amount each run (the Direct Debit) that the real bill later trues up.
+ */
+function EstimateRows(props: {
+  draft: RecurringDraft;
+  estimate: AmountCardProps['estimate'];
+  onChange: AmountCardProps['onChange'];
+}) {
+  const a = t.recurring.form.amount;
+  const { draft, estimate } = props;
+  const sub =
+    draft.estimateFrom === 'amount'
+      ? a.estimateSet
+      : estimate.from === 0
+        ? a.estimateNone
+        : a.estimateFrom(estimate.from);
+  return (
+    <>
+      <Tabs
+        label={a.sourcesLabel}
+        options={SOURCES}
+        value={draft.estimateFrom}
+        name={(s) => a.sources[s]}
+        tabId={(s) => `recurring-estimate-${s}`}
+        controls={AMOUNT_IDS.estimate}
+        onChange={(estimateFrom) => props.onChange({ estimateFrom })}
+      />
+      <div
+        id={AMOUNT_IDS.estimate}
+        role="tabpanel"
+        aria-labelledby={`recurring-estimate-${draft.estimateFrom}`}
+      >
+        <Rows>
+          <Row label={a.estimate} sub={sub}>
+            <span className="details-card__value">
+              {estimate.amount === null ? '–' : formatAmount(estimate.amount, draft.currency)}
+            </span>
+          </Row>
+        </Rows>
+      </div>
     </>
   );
 }
