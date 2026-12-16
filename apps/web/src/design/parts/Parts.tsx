@@ -733,10 +733,10 @@ const PARTS: Record<string, () => ReactNode> = {
 };
 
 /** The gallery: every part, or only `only` (`?part=<id>`, for one canvas board at a time). */
-export function Parts({ only }: { only?: string | null }) {
+export function Parts({ only, asset = false }: { only?: string | null; asset?: boolean }) {
   const shown = Object.entries(PARTS).filter(([id]) => only == null || id === only);
   return (
-    <main className="parts">
+    <main className={asset ? 'parts parts--assets' : 'parts'}>
       {shown.map(([id, Draw]) => (
         <Draw key={id} />
       ))}
