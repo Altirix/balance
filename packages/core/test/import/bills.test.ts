@@ -97,7 +97,7 @@ describe('repeat bills in an import', () => {
     for (let m = 1; m <= 6; m += 1) {
       lines.push(`Ana,30.00,GBP,Ana;Ben,Internet,📶,2025-0${String(m)}-21`);
     }
-    lines.push('Ben,10.00,GBP,Ana;Ben,Snacks,🍿,2025-12-01');
+    lines.push('Ben,10.00,GBP,Ana;Ben,Snacks,🍿,2026-01-15');
     const file = parseSettleUp(lines.join('\n'));
     const plan = planSettleUpImport(file, settleUpOptions(file));
     expect(plan.repeats[0]).toMatchObject({ endDate: '2025-06-21', nextRun: null });

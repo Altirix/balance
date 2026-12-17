@@ -261,8 +261,11 @@ export function nextRun(series: Pick<RepeatSeries, 'runs' | 'day'>): string | nu
   return runIn(m.year, m.month, series.day);
 }
 
-/** Days after its last run that a bill with no newer row counts as ended. */
-const ENDED_AFTER_DAYS = 45;
+/**
+ * Days after its last run that a bill with no newer row counts as ended: half a year, because
+ * people often stop typing a bill months before they stop using the app (the bill goes on).
+ */
+const ENDED_AFTER_DAYS = 183;
 
 /**
  * The last run of a bill that stopped before the file ends (an old supplier): no run comes after
