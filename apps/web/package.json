@@ -14,6 +14,7 @@
     "@balance/receipt-reader": "workspace:*",
     "@balance/schema": "workspace:*",
     "@simplewebauthn/browser": "14.2.0",
+    "fflate": "0.8.4",
     "onnxruntime-web": "1.31.1",
     "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",

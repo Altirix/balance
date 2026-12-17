@@ -76,9 +76,14 @@ describe('export file', () => {
     }
   });
 
-  it('refuses attachment modes other than metadata', () => {
+  it('takes metadata (a JSON file) and files (the JSON of a backup zip), and no other mode', () => {
+    for (const mode of ['metadata', 'files']) {
+      expect(ExportFile.safeParse({ ...file(), attachments: { mode, count: 0 } }).success).toBe(
+        true,
+      );
+    }
     expect(
-      ExportFile.safeParse({ ...file(), attachments: { mode: 'files', count: 0 } }).success,
+      ExportFile.safeParse({ ...file(), attachments: { mode: 'inline', count: 0 } }).success,
     ).toBe(false);
   });
 

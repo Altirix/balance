@@ -6,8 +6,10 @@ import {
   PRINT_PATH,
   PRINT_QUERY,
   buildBalancesCsv,
+  buildBackupZip,
   buildBudgetsCsv,
   buildExpensesCsv,
+  downloadBytes,
   downloadText,
   exportFileName,
   exportJsonText,
@@ -16,6 +18,7 @@ import { todayOf } from '../../group/events';
 import { RANGE_KEYS, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
 import { ActionRow, FieldRow, NavRow, PickRow, RowGroup } from '../../components/Card';
 import {
+  ArchiveIcon,
   CalendarIcon,
   DownloadIcon,
   FileIcon,
@@ -36,13 +39,17 @@ const s = t.exportData.screen;
 
 /**
  * Export screen (F13, card-reuse sheet 04): CSV downloads as rows, the summary for print as a
- * card with its period, the JSON full copy and restore, and the import from another app.
+ * card with its period, the full copy (ZIP with photos, or JSON) and restore, and the import from another app.
  */
 export function Export() {
   const ctx = useExpenseScreenContext();
   const [key, setKey] = useState<RangeKey>('all');
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [error, setError] = useState<string | null>(null);
+  // The backup zip: photos fetched so far while it is made, then how many could not be had.
+  const [zip, setZip] = useState<
+    { name: 'working'; done: number; total: number } | { name: 'done'; missing: number } | null
+  >(null);
   const groupId = ctx?.groupId;
   const waiting = useLiveQuery(
     async () => (groupId === undefined ? 0 : countWaiting(groupId)),
@@ -74,6 +81,23 @@ export function Export() {
         const text = await make();
         downloadText(text, exportFileName(groupName, kind, today, ext));
       } catch {
+        setError(s.failed);
+      }
+    })();
+  }
+
+  function runZip(groupId: string) {
+    setError(null);
+    setZip({ name: 'working', done: 0, total: 0 });
+    void (async () => {
+      try {
+        const backup = await buildBackupZip(groupId, {
+          onProgress: (done, total) => setZip({ name: 'working', done, total }),
+        });
+        downloadBytes(backup.bytes, exportFileName(groupName, 'backup', today, 'zip'));
+        setZip({ name: 'done', missing: backup.missing });
+      } catch {
+        setZip(null);
         setError(s.failed);
       }
     })();
@@ -175,6 +199,17 @@ export function Export() {
       <RowGroup id="export-json-title" heading={s.jsonTitle}>
         <li>
           <ActionRow
+            label={s.zipDownload}
+            sub={s.zipSub}
+            name={s.zipDownload}
+            Icon={ArchiveIcon}
+            End={DownloadIcon}
+            disabled={zip?.name === 'working'}
+            onClick={() => runZip(ctx.groupId)}
+          />
+        </li>
+        <li>
+          <ActionRow
             label={s.jsonDownload}
             sub={s.jsonPhotos}
             name={s.jsonDownload}
@@ -192,6 +227,16 @@ export function Export() {
           />
         </li>
       </RowGroup>
+      {zip?.name === 'working' && zip.total > 0 ? (
+        <p role="status" className="field__hint">
+          {s.zipWorking(zip.done, zip.total)}
+        </p>
+      ) : null}
+      {zip?.name === 'done' && zip.missing > 0 ? (
+        <p role="status" className="notice notice--info">
+          {s.zipMissing(zip.missing)}
+        </p>
+      ) : null}
       {waiting > 0 ? <p className="field__hint">{s.jsonWaiting(waiting)}</p> : null}
 
       <RowGroup id="export-other-title" heading={s.otherApps}>

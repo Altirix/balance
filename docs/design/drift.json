@@ -525,12 +525,12 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "export.dark": {
-      "max": 22,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 13,
+      "why": "Board redrawn from the app on the fixture (PR 181) and scores 0.4% locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
     },
     "export.light": {
-      "max": 22,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 13,
+      "why": "Board redrawn from the app on the fixture (PR 181) and scores 0.4% locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
     },
     "group-deleted.dark": {
       "max": 17,
@@ -745,12 +745,12 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "restore.dark": {
-      "max": 11,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 8,
+      "why": "Board redrawn from the app on the fixture (PR 181) and scores 0.4% locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
     },
     "restore.light": {
-      "max": 11,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 8,
+      "why": "Board redrawn from the app on the fixture (PR 181) and scores 0.4% locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
     },
     "scan-assign.dark": {
       "max": 22,

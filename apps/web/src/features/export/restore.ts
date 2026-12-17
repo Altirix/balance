@@ -5,15 +5,18 @@ import {
   EXPORT_VERSION,
   MAX_EXPORT_EVENTS,
   MAX_EXPORT_FILE_BYTES,
+  type AttachmentAddedPayload,
   type ClientEvent,
   type ExportEvent,
 } from '@balance/schema';
+import { livePhotoRecords } from './backup';
 import { keepCommittedBatches } from './json';
 
 /** Why a file was refused. The screen turns each code into a sentence. */
 export type ImportErrorCode =
   | 'too-large'
   | 'not-json'
+  | 'not-zip'
   | 'not-export'
   | 'newer-version'
   | 'too-many-events'
@@ -30,6 +33,20 @@ export interface ImportRefusal {
   readonly limit?: number;
 }
 
+/**
+ * A photo that the group still shows at the end of the log: added, not removed, and its expense
+ * or payment not deleted. A backup zip can hold its file. IDs are the ones of the file.
+ */
+export interface LivePhoto {
+  /** Attachment ID: the name of the file in the zip. */
+  readonly id: string;
+  /** ID of its last `attachment.added`, so a mapped ID is fixed for a retry. */
+  readonly eventId: string;
+  /** Author of that event, or the creator when it was the worker or an archived member. */
+  readonly authorMemberId: string;
+  readonly payload: AttachmentAddedPayload;
+}
+
 /** A file that passed every check. IDs are still the ones of the file. */
 export interface PreparedImport {
   readonly ok: true;
@@ -40,6 +57,8 @@ export interface PreparedImport {
   readonly create: readonly [ClientEvent, ClientEvent];
   /** All other events in log order, without photo events. */
   readonly replay: readonly ClientEvent[];
+  /** Photos that a backup zip can bring back, in log order. */
+  readonly photos: readonly LivePhoto[];
   readonly preview: ReturnType<typeof buildPreview>;
 }
 
@@ -212,9 +231,10 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     [...balances].every(([id, amount]) => listed.get(id) === amount);
   if (!sameBalances) return refuse('balances');
 
+  const photos = livePhotosOf(log, split.create, toClient, creatorId);
   const counts = {
     eventCount: log.length,
-    photoCount: log.filter((e) => e.type === 'attachment.added').length,
+    photoCount: photos.length,
     systemCount: kept.filter((e) => e.author_kind === 'system').length,
   };
   return {
@@ -222,8 +242,41 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     file,
     creatorId,
     ...split,
+    photos,
     preview: buildPreview(file, state, balances, counts),
   };
+}
+
+/**
+ * The photos that the group shows at the end of the log, from a second dry run with the photo
+ * events in it. Removes, rollbacks and deleted owners all count the way the app shows them.
+ */
+function livePhotosOf(
+  log: readonly ExportEvent[],
+  create: readonly ClientEvent[],
+  toClient: (e: ExportEvent) => ClientEvent,
+  creatorId: string,
+): LivePhoto[] {
+  const added = new Map<string, ExportEvent>();
+  for (const e of log) if (e.type === 'attachment.added') added.set(e.entity_id, e);
+  if (added.size === 0) return [];
+  const createIds = new Set(create.map((e) => e.id));
+  const rest = log.filter((e) => !createIds.has(e.id)).map(toClient);
+  const { state } = applyPending(emptyState(create[0]?.group_id ?? ''), [...create, ...rest]);
+  return livePhotoRecords(state).flatMap((record) => {
+    const event = added.get(record.id);
+    if (event === undefined) return [];
+    const author = event.author_member_id;
+    const active = author !== null && state.members[author]?.archived === false;
+    return [
+      {
+        id: record.id,
+        eventId: event.id,
+        authorMemberId: active ? author : creatorId,
+        payload: record.data,
+      },
+    ];
+  });
 }
 
 /** What the preview shows, from the dry run of the log. */
