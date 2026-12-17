@@ -1,6 +1,7 @@
 import {
   applyPending,
   closesOpenBatch,
+  joinDateFixes,
   type ImportPlan,
   type ProjectionState,
 } from '@balance/core';
@@ -9,6 +10,7 @@ import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb, type EventRow } from '../../db/schema';
 import { buildEnvelope } from '../../group/envelope';
 import { loadEvents, loadOutbox, loadState, refreshPendingCount } from '../../group/local';
+import { saveMember } from '../../group/queue';
 import {
   ImportError,
   queueOutbox,
@@ -190,8 +192,28 @@ export async function continueImport(
     if (seen.commit === 'refused') return finish('refused');
     if (seen.commit !== 'confirmed') return finish('stalled');
   }
+  await backdateMembers(job, db);
   await clearJob(job.groupId, db);
   return finish('done');
+}
+
+/**
+ * After the commit: members that the imported rows name before their first join date (existing
+ * members the file was mapped onto) get that join date moved back to their first imported row,
+ * so their own history does not show them as not active. A batch only creates entities (D30), so
+ * these are ordinary `member.period_changed` events that the next sync sends. Run again after a
+ * reload, it finds nothing left to move. A change the state refuses is skipped: the import stands.
+ */
+async function backdateMembers(job: ImportJob, db: BalanceDb): Promise<void> {
+  const memberId = job.commit.author_member_id;
+  if (memberId === null) return;
+  const state = await loadState(job.groupId, db);
+  for (const fix of joinDateFixes(state, job.batchId)) {
+    const member = state.members[fix.memberId];
+    if (member === undefined) continue;
+    const change = { type: 'member.period_changed' as const, payload: { periods: fix.periods } };
+    await saveMember({ groupId: job.groupId, memberId }, member, change, db).catch(() => {});
+  }
 }
 
 /**

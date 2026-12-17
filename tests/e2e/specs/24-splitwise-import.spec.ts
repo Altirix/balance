@@ -60,7 +60,13 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   await a.page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(a.page.getByRole('heading', { name: 'Import finished' })).toBeVisible();
   const log = await serverLog(apiUrl, link);
-  expect(log.at(-1)?.type).toBe('import.committed');
+  // The file's rows predate the flat, so the commit is followed only by the members' join
+  // dates moving back to their first imported row.
+  const commitAt = log.findLastIndex((e) => e.type === 'import.committed');
+  expect(commitAt).toBeGreaterThan(-1);
+  expect(new Set(log.slice(commitAt + 1).map((e) => e.type))).toEqual(
+    new Set(['member.period_changed']),
+  );
 
   const imported = { Ana: 13000, Ben: 5000, Chloe: -18000 };
   await openTab(a.page, 'Balances');

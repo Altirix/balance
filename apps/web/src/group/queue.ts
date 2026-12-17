@@ -46,17 +46,25 @@ export type MemberChange =
   | { type: 'member.restored'; payload: Record<string, never> };
 
 /** Queues a change of a member, on top of the version this device read. */
-export async function saveMember(who: Who, member: MemberRecord, change: MemberChange) {
-  await queueEvent(who, (deviceId) =>
-    ClientEvent.parse({
-      ...buildEnvelope(
-        { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-        member.id,
-        member.version,
-      ),
-      entity_type: 'member',
-      ...change,
-    }),
+export async function saveMember(
+  who: Who,
+  member: MemberRecord,
+  change: MemberChange,
+  db: BalanceDb = getDb(),
+) {
+  await queueEvent(
+    who,
+    (deviceId) =>
+      ClientEvent.parse({
+        ...buildEnvelope(
+          { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
+          member.id,
+          member.version,
+        ),
+        entity_type: 'member',
+        ...change,
+      }),
+    db,
   );
 }
 
