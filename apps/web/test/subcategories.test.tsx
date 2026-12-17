@@ -15,7 +15,7 @@ import {
 } from '../src/features/expenses/query';
 import { listExpenseRows } from '../src/features/expenses/view';
 import { en } from '../src/i18n/en';
-import { categoryRow, chosenCategory } from './category-row-support';
+import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { dateInZone } from '../src/group/events';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
@@ -82,7 +82,7 @@ describe('category picker with sub-categories', () => {
     renderAt('/group/add');
     await screen.findByLabelText(en.common.amount);
 
-    await userEvent.click(openFrom('Other'));
+    await openCategorySheet(openFrom('Other'));
     // The sheet loads on first use.
     await screen.findByRole('dialog', { name: en.common.category });
     // One list: each parent, then its sub-categories in a group named after it.
@@ -106,7 +106,7 @@ describe('category picker with sub-categories', () => {
     expect(chosen('Utilities › Electricity')).toHaveTextContent('Utilities › Electricity');
 
     // Open again: Electricity is ticked, its parent is not.
-    await userEvent.click(openFrom('Utilities › Electricity'));
+    await openCategorySheet(openFrom('Utilities › Electricity'));
     expect(within(list()).getByRole('option', { name: 'Electricity' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -135,7 +135,7 @@ describe('category picker with sub-categories', () => {
     const search = () => screen.getByRole('searchbox', { name: en.common.searchCategories });
 
     // A sub-category match shows its parent as context; Enter picks the match, not the parent.
-    await user.click(openFrom('Other'));
+    await openCategorySheet(openFrom('Other'), user);
     await user.type(search(), 'wat');
     expect(
       within(list())
@@ -147,7 +147,7 @@ describe('category picker with sub-categories', () => {
     expect(more()).toHaveFocus();
 
     // A parent match shows all its sub-categories.
-    await user.click(openFrom('Utilities › Water'));
+    await openCategorySheet(openFrom('Utilities › Water'), user);
     await user.type(search(), 'utilit');
     expect(subsOf('Utilities')).toHaveLength(6);
     expect(within(list()).getAllByRole('option')).toHaveLength(7);
@@ -158,11 +158,11 @@ describe('category picker with sub-categories', () => {
     expect(more()).toHaveFocus();
 
     // Arrow keys walk into the sub-categories too.
-    await user.click(openFrom('Utilities'));
+    await openCategorySheet(openFrom('Utilities'), user);
     await user.keyboard('{ArrowDown}{Enter}');
     expect(chosen('Utilities › Water')).toBeVisible();
 
-    await user.click(openFrom('Utilities › Water'));
+    await openCategorySheet(openFrom('Utilities › Water'), user);
     await user.click(within(list()).getByRole('option', { name: 'Food' }));
     expect(chosen('Food')).toBeVisible();
 
@@ -179,9 +179,9 @@ describe('category picker with sub-categories', () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
     await screen.findByLabelText(en.common.amount);
-    await userEvent.click(openFrom('Other'));
+    await openCategorySheet(openFrom('Other'));
     await userEvent.click(within(list()).getByRole('option', { name: 'Water' }));
-    await userEvent.click(openFrom('Utilities › Water'));
+    await openCategorySheet(openFrom('Utilities › Water'));
     await userEvent.click(within(list()).getByRole('option', { name: 'Utilities' }));
     await userEvent.type(screen.getByLabelText(en.common.amount), '10');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Meter');
@@ -204,7 +204,7 @@ describe('category picker with sub-categories', () => {
     });
     renderAt('/group/add');
     await screen.findByLabelText(en.common.amount);
-    await userEvent.click(openFrom('Other'));
+    await openCategorySheet(openFrom('Other'));
     expect(subsOf('Pets')).toEqual(['Vet']);
     await userEvent.click(within(list()).getByRole('option', { name: 'Vet' }));
     expect(chosen('Pets › Vet')).toBeVisible();
@@ -233,7 +233,7 @@ describe('category picker with sub-categories', () => {
           onChange={() => {}}
         />,
       );
-      await userEvent.click(
+      await openCategorySheet(
         screen.getByRole('button', { name: `${en.common.category}: ${path}, change` }),
       );
       return view;

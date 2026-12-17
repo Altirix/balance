@@ -17,7 +17,7 @@ import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
 import { en } from '../src/i18n/en';
-import { categoryRow, chosenCategory } from './category-row-support';
+import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { getSyncStatus } from '../src/state/sync-status';
 import { resetAll, expectHeading } from './helpers';
@@ -517,7 +517,7 @@ describe('category picker', () => {
     expect(sheet()).toBeNull();
     expect(screen.queryByRole('listbox')).toBeNull();
 
-    await userEvent.click(more());
+    await openCategorySheet(more());
     // The sheet loads on first use.
     expect(await screen.findByRole('dialog', { name: en.common.category })).toHaveAttribute(
       'aria-modal',
@@ -570,7 +570,7 @@ describe('category picker', () => {
     renderAt('/group/add');
     await userEvent.type(await amountField(), '12');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Kayak');
-    await userEvent.click(more());
+    await openCategorySheet(more());
     await userEvent.type(
       screen.getByRole('searchbox', { name: en.common.searchCategories }),
       'Boats',
@@ -588,7 +588,7 @@ describe('category picker', () => {
     expect(await amountField()).toHaveValue('12');
     expect(chosen('Other')).toBeVisible();
 
-    await userEvent.click(more());
+    await openCategorySheet(more());
     await userEvent.type(
       screen.getByRole('searchbox', { name: en.common.searchCategories }),
       'Boats{Enter}',
@@ -611,7 +611,7 @@ describe('category picker', () => {
     await seedWithDan();
     renderAt('/group/add');
     await amountField();
-    await userEvent.click(more());
+    await openCategorySheet(more());
     await userEvent.click(within(list()).getByRole('option', { name: 'Eating out' }));
     expect(sheet()).toBeNull();
     expect(document.documentElement).not.toHaveClass('modal-open');
@@ -631,7 +631,7 @@ describe('category picker', () => {
     renderAt('/group/add');
     await amountField();
     const user = userEvent.setup();
-    await user.click(more());
+    await openCategorySheet(more(), user);
     await user.type(screen.getByRole('searchbox', { name: en.common.searchCategories }), 'eat');
     expect(
       within(list())
@@ -645,7 +645,7 @@ describe('category picker', () => {
     expect(more()).toHaveFocus();
     expect(await outboxEvents()).toHaveLength(0);
 
-    await user.click(more());
+    await openCategorySheet(more(), user);
     await user.type(screen.getByRole('searchbox', { name: en.common.searchCategories }), 'zzz');
     expect(screen.getByText(pk.noneCalled('zzz'))).toBeVisible();
     expect(screen.getByRole('button', { name: pk.create('zzz') })).toBeVisible();
@@ -670,7 +670,7 @@ describe('category picker', () => {
     expect(more()).toHaveFocus();
 
     // Tab stays in the sheet.
-    await user.click(more());
+    await openCategorySheet(more(), user);
     await user.tab();
     await user.tab();
     await user.tab();
@@ -682,7 +682,7 @@ describe('category picker', () => {
     expect(more()).toHaveFocus();
 
     // The list opens on the chosen one; Home then Enter picks the first.
-    await user.click(more());
+    await openCategorySheet(more(), user);
     await user.keyboard('{Home}{Enter}');
     expect(sheet()).toBeNull();
     expect(chosen(DEFAULT_CATEGORIES[0]!.label)).toBeVisible();

@@ -197,7 +197,7 @@ describe('preset screens', () => {
 
     await userEvent.click(screen.getByRole('link', { name: p.edit('Rent now') }));
     await userEvent.click(await screen.findByRole('button', { name: p.remove('Rent now') }));
-    const sheet = screen.getByRole('alertdialog', { name: p.confirmTitle });
+    const sheet = await screen.findByRole('alertdialog', { name: p.confirmTitle });
     expect(sheet).toHaveTextContent(p.confirmBody);
     await userEvent.click(within(sheet).getByRole('button', { name: en.common.keepIt }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
