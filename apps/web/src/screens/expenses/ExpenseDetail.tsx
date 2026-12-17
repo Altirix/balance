@@ -303,7 +303,7 @@ function EstimateNotice(props: { state: ProjectionState; record: ExpenseRecord }
       <div className="notice__body">
         <p>{t.recurring.estimateNote(title, estimateBasis(props.state, record))}</p>
         <div className="notice__actions">
-          <Link className="button" to={`/expenses/${record.id}/edit`}>
+          <Link className="button" to={`/expenses/${record.id}/bill`}>
             {t.recurring.putRealBill}
           </Link>
         </div>

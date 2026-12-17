@@ -71,6 +71,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Scan](#scan) (14)
 - [Pay](#pay) (2)
 - [Refund](#refund) (1)
+- [Bill](#bill) (3)
 - [Deleted](#deleted) (1)
 - [Members](#members) (2)
 - [Presets](#presets) (1)
@@ -1267,6 +1268,38 @@ Route `/expenses/:expenseId/refund`
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/Refund.png" width="180" alt="Board Refund"></td><td><img src="app/light/mobile/refund.webp" width="180" alt="App, refund, light"></td><td>11.4%<br>accepted 14%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RefundDark.png" width="180" alt="Board RefundDark"></td><td><img src="app/dark/mobile/refund.webp" width="180" alt="App, refund, dark"></td><td>11.4%<br>accepted 14%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+## Bill
+
+### bill-check
+
+Route `/expenses/:expenseId/bill` · a bill PDF read, its lines add up, the estimate replaced
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BillCheck.png" width="180" alt="Board BillCheck"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckDark.png" width="180" alt="Board BillCheckDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
+### bill-check-differs
+
+Route `/expenses/:expenseId/bill` · a fixed line no longer adds up: Save off, Save anyway
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BillCheckDiffers.png" width="180" alt="Board BillCheckDiffers"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckDiffersDark.png" width="180" alt="Board BillCheckDiffersDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
+### bill-check-line
+
+Route `/expenses/:expenseId/bill` · fix a line sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BillCheckLine.png" width="180" alt="Board BillCheckLine"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckLineDark.png" width="180" alt="Board BillCheckLineDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ## Deleted

@@ -2212,6 +2212,33 @@
       }
     },
     {
+      "id": "bill-check",
+      "route": "/expenses/:expenseId/bill",
+      "state": "a bill PDF read, its lines add up, the estimate replaced",
+      "boards": {
+        "light": "BillCheck",
+        "dark": "BillCheckDark"
+      }
+    },
+    {
+      "id": "bill-check-differs",
+      "route": "/expenses/:expenseId/bill",
+      "state": "a fixed line no longer adds up: Save off, Save anyway",
+      "boards": {
+        "light": "BillCheckDiffers",
+        "dark": "BillCheckDiffersDark"
+      }
+    },
+    {
+      "id": "bill-check-line",
+      "route": "/expenses/:expenseId/bill",
+      "state": "fix a line sheet",
+      "boards": {
+        "light": "BillCheckLine",
+        "dark": "BillCheckLineDark"
+      }
+    },
+    {
       "id": "deleted-item",
       "route": "/activity/deleted/:entityId",
       "boards": {

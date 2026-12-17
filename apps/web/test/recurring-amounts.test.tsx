@@ -254,6 +254,9 @@ describe('bills and runs that vary', () => {
       r.repeatsLine('Rent', 'monthly', true),
     );
     await userEvent.click(screen.getByRole('link', { name: r.putRealBill }));
+    // It opens Check the bill (17 Dec); a bill with no PDF is typed in by hand from there.
+    expect(router.state.location.pathname).toMatch(/\/bill$/);
+    await userEvent.click(await screen.findByRole('link', { name: en.billCheck.typeInstead }));
     expect(router.state.location.pathname).toMatch(/\/edit$/);
     // The real amount ends the estimate; the run stays a run of the bill.
     const amount = await screen.findByLabelText(en.common.amount, { selector: 'input' });

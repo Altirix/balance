@@ -40,6 +40,9 @@ const GroupDeleted = lazyScreen(() =>
 const ExpenseDetail = lazyScreen(() =>
   import('../screens/expenses/ExpenseDetail').then((m) => ({ default: m.ExpenseDetail })),
 );
+const BillCheck = lazyScreen(() =>
+  import('../screens/expenses/BillCheck').then((m) => ({ default: m.BillCheck })),
+);
 const ExpenseRefund = lazyScreen(() =>
   import('../screens/expenses/ExpenseRefund').then((m) => ({ default: m.ExpenseRefund })),
 );
@@ -135,6 +138,7 @@ export const routes: RouteObject[] = [
           { path: '/expenses/:expenseId', element: <ExpenseDetail /> },
           { path: '/expenses/:expenseId/edit', element: <EditExpense /> },
           { path: '/expenses/:expenseId/refund', element: <ExpenseRefund /> },
+          { path: '/expenses/:expenseId/bill', element: <BillCheck /> },
           { path: '/activity', element: <Activity /> },
           { path: '/activity/deleted/:entityId', element: <DeletedView /> },
           { path: '/summaries', element: <Summaries /> },

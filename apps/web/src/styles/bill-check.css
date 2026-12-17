@@ -1,0 +1,14 @@
+/* Check the bill (17 Dec, board BillCheck): a supplier's bill put on the runs of a bill. */
+.bill-check__credit {
+  color: var(--color-success);
+}
+
+.bill-check__was {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.bill-check__actions {
+  display: flex;
+  gap: var(--space-2);
+}
