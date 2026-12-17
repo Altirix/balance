@@ -3340,6 +3340,115 @@
         }
       ],
       "state": "signed in, a typed device code"
+    },
+    {
+      "id": "account-sso-signed-out",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSsoSignedOut",
+        "dark": "AccountSsoSignedOutDark"
+      },
+      "elements": [
+        { "role": "heading", "name": "Use Kanidm" },
+        { "role": "button", "name": "Continue with Kanidm" },
+        { "role": "heading", "name": "No Kanidm? Lock your member" },
+        { "role": "button", "name": "Create account with a passkey" }
+      ],
+      "state": "signed out, Kanidm SSO and app passkeys (D57)"
+    },
+    {
+      "id": "account-sso-refused",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSsoRefused",
+        "dark": "AccountSsoRefusedDark"
+      },
+      "elements": [
+        { "text": "/^Kanidm did not sign you in/" },
+        { "role": "button", "name": "Continue with Kanidm" }
+      ],
+      "state": "back from Kanidm, not allowed (D57)"
+    },
+    {
+      "id": "account-sso-signed-in",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSsoSignedIn",
+        "dark": "AccountSsoSignedInDark"
+      },
+      "elements": [
+        { "role": "heading", "name": "Single sign-on" },
+        { "role": "button", "name": "Unlink Kanidm" },
+        { "role": "heading", "name": "Use Kanidm only" },
+        { "role": "button", "name": "Move to Kanidm only" }
+      ],
+      "state": "signed in, two passkeys, Kanidm linked (D57)"
+    },
+    {
+      "id": "account-sso-move",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSsoMove",
+        "dark": "AccountSsoMoveDark"
+      },
+      "elements": [
+        { "role": "button", "name": "Remove them" },
+        { "text": "2 passkeys and your recovery code" }
+      ],
+      "state": "move to Kanidm only, confirm (D57)"
+    },
+    {
+      "id": "account-sso-unlinked",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSsoUnlinked",
+        "dark": "AccountSsoUnlinkedDark"
+      },
+      "elements": [
+        { "role": "heading", "name": "Single sign-on" },
+        { "role": "button", "name": "Link Kanidm" }
+      ],
+      "state": "signed in, Kanidm not linked (D57)"
+    },
+    {
+      "id": "account-sso-only-signed-out",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSsoOnlySignedOut",
+        "dark": "AccountSsoOnlySignedOutDark"
+      },
+      "elements": [
+        { "role": "button", "name": "Continue with Kanidm" },
+        { "role": "heading", "name": "Account made before Kanidm?" },
+        { "role": "button", "name": "/^Sign in with a passkey/" }
+      ],
+      "state": "signed out, SSO_ONLY (D57)"
+    },
+    {
+      "id": "account-sso-only-signed-in",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSsoOnlySignedIn",
+        "dark": "AccountSsoOnlySignedInDark"
+      },
+      "elements": [
+        { "role": "heading", "name": "Single sign-on" },
+        { "role": "heading", "name": "This account" }
+      ],
+      "state": "signed in, SSO_ONLY, Kanidm only (D57)"
+    },
+    {
+      "id": "account-sso-link-only",
+      "route": "/account",
+      "boards": {
+        "light": "AccountSsoLinkOnly",
+        "dark": "AccountSsoLinkOnlyDark"
+      },
+      "elements": [
+        { "text": "/now signs in with Kanidm only/" },
+        { "role": "button", "name": "Link Kanidm" }
+      ],
+      "state": "SSO_ONLY, account made before SSO (D57)"
     }
   ],
   "gaps": []

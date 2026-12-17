@@ -18,6 +18,8 @@ import {
   CreateAccountRequest,
   DEVICE_CODE_WAITING,
   LAST_PASSKEY_CODE,
+  LAST_WAY_IN_CODE,
+  NO_SSO_CODE,
   NewRecoveryCodeRequest,
   PAIR_CODE_TTL_SECONDS,
   PASSKEY_CHALLENGE_TTL_SECONDS,
@@ -25,13 +27,19 @@ import {
   PasskeyLabel,
   RecoverAccountRequest,
   SignInRequest,
+  SSO_IN_USE_CODE,
+  SSO_ONLY_CODE,
+  SSO_UNAVAILABLE_CODE,
   StartDeviceCodeRequest,
   StartPairRequest,
   TOKEN_IN_USE_CODE,
   type AccountResponse,
   type PasskeyOptionsResponse,
 } from '@balance/schema';
+import type { SsoSetup } from '../accounts/sso/setup';
 import { accountAuth, type AccountAuthEnv } from '../auth/account-auth';
+import { hasRecovery, readSsoLink } from '../db/account-sso';
+import { ssoRoutes } from './account-sso';
 import { hashGroupToken as hash } from '../auth/token';
 import type { PasskeyConfig } from '../config';
 import {
@@ -79,6 +87,12 @@ const REFUSALS = {
   in_use: [409, TOKEN_IN_USE_CODE, 'Make a new code and try again.'],
   passkey_limit: [409, 'passkey_limit', 'This account has too many passkeys.'],
   last_passkey: [409, LAST_PASSKEY_CODE, 'An account keeps at least one passkey.'],
+  sso_only: [403, SSO_ONLY_CODE, 'Sign in through SSO.'],
+  last_way_in: [409, LAST_WAY_IN_CODE, 'An account keeps at least one way to sign in.'],
+  sso_in_use: [409, SSO_IN_USE_CODE, 'This SSO account is linked to another account.'],
+  sso_linked: [409, SSO_IN_USE_CODE, 'This account is linked to another SSO account.'],
+  no_sso: [409, NO_SSO_CODE, 'This account has no SSO link.'],
+  sso_unavailable: [503, SSO_UNAVAILABLE_CODE, 'The SSO provider cannot be reached.'],
 } as const;
 
 type Refusal = keyof typeof REFUSALS;
@@ -92,17 +106,24 @@ type Reply =
   | { refuse: Refusal | 'gone' }
   | { body: Record<string, unknown>; status?: 202 };
 
-/** Who may call a route: any IP within its account budget, the device-code poll budget, or a session. */
-type Gate = 'ip' | 'poll' | 'session';
+/**
+ * Who may call a route: any IP within its account budget, the device-code poll budget, a full
+ * session, or any session, a link-only one included (D57).
+ */
+type Gate = 'ip' | 'poll' | 'session' | 'anySession';
 
 interface Call<B> {
   body: B;
   accountId: string;
   sessionHash: Uint8Array;
+  /** The request, for the routes that set a cookie or read one (D57). */
+  c: Context;
 }
 
 export interface AccountRoutesOptions {
   passkey: PasskeyConfig;
+  /** SSO sign-in (D57), or null when it is off. */
+  sso?: SsoSetup | null;
   now?: () => Date;
 }
 
@@ -133,6 +154,32 @@ const registrationOptions = (
     authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
   });
 
+/** What the owner sees of an account, or null when it is gone. */
+async function accountBody(
+  db: Database,
+  accountId: string,
+  ssoOnly: boolean,
+): Promise<AccountResponse | null> {
+  const info = await readAccount(db, accountId);
+  if (info === null) return null;
+  const link = await readSsoLink(db, accountId);
+  return {
+    account_id: accountId,
+    created_on: info.createdOn,
+    passkeys: info.passkeys.map((p) => ({
+      id: p.id,
+      label: p.label,
+      created_on: p.createdOn,
+      last_used_on: p.lastUsedOn,
+    })),
+    sessions: info.sessions,
+    sso: link === null ? null : { linked_on: link.linkedOn, last_used_on: link.lastUsedOn },
+    recovery: await hasRecovery(db, accountId),
+    // On an SSO-only server, an account with no link opens the account screen only (D57).
+    link_only: ssoOnly && link === null,
+  };
+}
+
 /** The shared parts of the account routes: the clock, the route runner, the passkey checks. */
 function accountKit(
   db: Database,
@@ -140,6 +187,9 @@ function accountKit(
   options: AccountRoutesOptions,
 ) {
   const { origin, rpId } = options.passkey;
+  const sso = options.sso ?? null;
+  /** True on an SSO-only server: passkeys, recovery codes and device codes do not sign in. */
+  const ssoOnly = sso?.config.only === true;
   const now = () => options.now?.() ?? new Date();
   const today = () => utcDate(now());
   const later = (seconds: number) => new Date(now().getTime() + seconds * 1000);
@@ -147,7 +197,8 @@ function accountKit(
   const gates: Record<Gate, MiddlewareHandler<AccountAuthEnv>> = {
     ip: limits.account,
     poll: limits.devicePoll,
-    session: accountAuth(db, limits),
+    session: accountAuth(db, limits, { linkOnly: false, today }),
+    anySession: accountAuth(db, limits, { linkOnly: true, today }),
   };
 
   async function send(c: Context, reply: Reply): Promise<Response> {
@@ -157,20 +208,8 @@ function accountKit(
       const [status, code, message] = REFUSALS[reply.refuse === 'gone' ? 'code' : reply.refuse];
       return c.json(errorBody(code, message), status);
     }
-    const info = await readAccount(db, reply.account);
-    if (info === null) return send(c, { refuse: 'no_account' });
-    const body: AccountResponse = {
-      account_id: reply.account,
-      created_on: info.createdOn,
-      passkeys: info.passkeys.map((p) => ({
-        id: p.id,
-        label: p.label,
-        created_on: p.createdOn,
-        last_used_on: p.lastUsedOn,
-      })),
-      sessions: info.sessions,
-    };
-    return c.json(body);
+    const body = await accountBody(db, reply.account, ssoOnly);
+    return body === null ? send(c, { refuse: 'no_account' }) : c.json(body);
   }
 
   /** Adds one route: the gate, then the body (a fixed 400: bodies hold sessions and codes). */
@@ -183,8 +222,9 @@ function accountKit(
     routes.post(path, gates[gate], async (c) => {
       const body = schema.safeParse(await c.req.json().catch(() => undefined));
       if (!body.success) return send(c, { refuse: 'invalid' });
-      const signedIn = gate === 'session';
+      const signedIn = gate === 'session' || gate === 'anySession';
       const call = {
+        c,
         body: body.data,
         accountId: signedIn ? c.get('accountId') : '',
         sessionHash: signedIn ? c.get('sessionHash') : new Uint8Array(),
@@ -241,10 +281,19 @@ function accountKit(
     }
   }
 
+  /** Runs `run` unless the server signs in through SSO only. */
+  const closedWhenSsoOnly =
+    <B>(run: (call: Call<B>) => Promise<Reply>) =>
+    (call: Call<B>): Promise<Reply> =>
+      ssoOnly ? Promise.resolve({ refuse: 'sso_only' }) : run(call);
+
   return {
     db,
     routes,
     gates,
+    sso,
+    ssoOnly,
+    closedWhenSsoOnly,
     now,
     today,
     later,
@@ -258,27 +307,39 @@ function accountKit(
   };
 }
 
-type Kit = ReturnType<typeof accountKit>;
+export type Kit = ReturnType<typeof accountKit>;
 
 /** Routes of a device with no session yet: create, sign in, recover, pair. */
 function signInRoutes(kit: Kit): void {
   const { db, on, now, today, rpId, origin, offer, registration, registered } = kit;
+  const { ssoOnly, closedWhenSsoOnly: open } = kit;
   // A new account: the challenge ID is the ID the account gets, so the passkey carries it.
-  on('/accounts/options/create', 'ip', CreateOptionsRequest, async ({ body }) => {
-    const accountId = randomUUID();
-    const opts = await registration(body.name ?? DEFAULT_ACCOUNT_NAME, accountId);
-    return offer('register', opts, null, accountId);
-  });
+  // On an SSO-only server a new account comes through SSO only (D57).
+  on(
+    '/accounts/options/create',
+    'ip',
+    CreateOptionsRequest,
+    open(async ({ body }) => {
+      const accountId = randomUUID();
+      const opts = await registration(body.name ?? DEFAULT_ACCOUNT_NAME, accountId);
+      return offer('register', opts, null, accountId);
+    }),
+  );
 
-  on('/accounts', 'ip', CreateAccountRequest, async ({ body }) => {
-    const passkey = await registered(body, 'register', null);
-    if (passkey === null) return { refuse: 'passkey' };
-    const accountId = body.challenge_id;
-    const recoveryHash = hashRecovery(body.recovery_code);
-    const sessionHash = hash(body.session);
-    await createAccount(db, { accountId, recoveryHash, passkey, sessionHash, date: today() });
-    return { account: accountId };
-  });
+  on(
+    '/accounts',
+    'ip',
+    CreateAccountRequest,
+    open(async ({ body }) => {
+      const passkey = await registered(body, 'register', null);
+      if (passkey === null) return { refuse: 'passkey' };
+      const accountId = body.challenge_id;
+      const recoveryHash = hashRecovery(body.recovery_code);
+      const sessionHash = hash(body.session);
+      await createAccount(db, { accountId, recoveryHash, passkey, sessionHash, date: today() });
+      return { account: accountId };
+    }),
+  );
 
   // Discoverable passkeys: no list of credentials, so nothing about any account is shown.
   on('/accounts/options/sign-in', 'ip', z.unknown(), async () =>
@@ -294,6 +355,7 @@ function signInRoutes(kit: Kit): void {
     const answer = body.answer as unknown as AuthenticationResponseJSON;
     const key = typeof answer.id === 'string' ? await findPasskey(db, answer.id) : null;
     if (challenge === null || key === null) return { refuse: 'passkey' };
+    let verified: number;
     try {
       const result = await verifyAuthenticationResponse({
         response: answer,
@@ -309,12 +371,15 @@ function signInRoutes(kit: Kit): void {
         },
       });
       if (!result.verified) return { refuse: 'passkey' };
-      const counter = result.authenticationInfo.newCounter;
-      await storeSignIn(db, key, { counter, sessionHash: hash(body.session), date: today() });
-      return { account: key.accountId };
+      verified = result.authenticationInfo.newCounter;
     } catch {
       return { refuse: 'passkey' };
     }
+    // On an SSO-only server a linked account is refused here and an unlinked one gets a
+    // link-only session (D57).
+    const session = { counter: verified, sessionHash: hash(body.session), date: today() };
+    await storeSignIn(db, key, { ...session, ssoOnly });
+    return { account: key.accountId };
   });
 
   // A lost passkey: the recovery code signs this device in, is replaced, and other sessions end.
@@ -324,42 +389,59 @@ function signInRoutes(kit: Kit): void {
       newRecoveryHash: hashRecovery(body.new_recovery_code),
       sessionHash: hash(body.session),
       date: today(),
+      ssoOnly,
     });
     return accountId === null ? { refuse: 'code' } : { account: accountId };
   });
 
-  on('/accounts/pair', 'ip', ClaimPairRequest, async ({ body }) => {
-    const accountId = await claimPair(db, {
-      codeHashHex: hashPairCode(body.code),
-      sessionHash: hash(body.session),
-      date: today(),
-      now: now(),
-    });
-    return accountId === null ? { refuse: 'code' } : { account: accountId };
-  });
+  on(
+    '/accounts/pair',
+    'ip',
+    ClaimPairRequest,
+    open(async ({ body }) => {
+      const accountId = await claimPair(db, {
+        codeHashHex: hashPairCode(body.code),
+        sessionHash: hash(body.session),
+        date: today(),
+        now: now(),
+      });
+      return accountId === null ? { refuse: 'code' } : { account: accountId };
+    }),
+  );
 }
 
 /** Routes of a signed-in device. */
 function signedInRoutes(kit: Kit): void {
   const { db, routes, gates, on, send, now, today, later, offer, registration, registered } = kit;
-  routes.get('/accounts/me', gates.session, (c) => send(c, { account: c.get('accountId') }));
+  const open = kit.closedWhenSsoOnly;
+  routes.get('/accounts/me', gates.anySession, (c) => send(c, { account: c.get('accountId') }));
 
-  on('/accounts/me/options/passkey', 'session', z.unknown(), async ({ accountId }) => {
-    const info = await readAccount(db, accountId);
-    const known = info?.passkeys.map((p) => p.credentialId) ?? [];
-    return offer(
-      'add_passkey',
-      await registration(DEFAULT_ACCOUNT_NAME, accountId, known),
-      accountId,
-    );
-  });
+  on(
+    '/accounts/me/options/passkey',
+    'session',
+    z.unknown(),
+    open(async ({ accountId }) => {
+      const info = await readAccount(db, accountId);
+      const known = info?.passkeys.map((p) => p.credentialId) ?? [];
+      return offer(
+        'add_passkey',
+        await registration(DEFAULT_ACCOUNT_NAME, accountId, known),
+        accountId,
+      );
+    }),
+  );
 
-  on('/accounts/me/passkeys', 'session', AddPasskeyRequest, async ({ body, accountId }) => {
-    const passkey = await registered(body, 'add_passkey', accountId);
-    if (passkey === null) return { refuse: 'passkey' };
-    await changePasskeys(db, accountId, { add: passkey, date: today() });
-    return { account: accountId };
-  });
+  on(
+    '/accounts/me/passkeys',
+    'session',
+    AddPasskeyRequest,
+    open(async ({ body, accountId }) => {
+      const passkey = await registered(body, 'add_passkey', accountId);
+      if (passkey === null) return { refuse: 'passkey' };
+      await changePasskeys(db, accountId, { add: passkey, date: today() });
+      return { account: accountId };
+    }),
+  );
 
   routes.post('/accounts/me/passkeys/:passkeyId/remove', gates.session, async (c) => {
     const accountId = c.get('accountId');
@@ -376,29 +458,39 @@ function signedInRoutes(kit: Kit): void {
     }
   });
 
-  on('/accounts/me/recovery', 'session', NewRecoveryCodeRequest, async ({ body, accountId }) => {
-    await replaceRecovery(db, accountId, hashRecovery(body.recovery_code));
-    return { account: accountId };
-  });
+  on(
+    '/accounts/me/recovery',
+    'session',
+    NewRecoveryCodeRequest,
+    open(async ({ body, accountId }) => {
+      await replaceRecovery(db, accountId, hashRecovery(body.recovery_code));
+      return { account: accountId };
+    }),
+  );
 
-  on('/accounts/me/pair', 'session', StartPairRequest, async ({ body, accountId }) => {
-    const pair = {
-      id: randomUUID(),
-      kind: 'pair' as const,
-      secret: hashPairCode(body.code),
-      accountId,
-    };
-    await putChallenge(db, pair, later(PAIR_CODE_TTL_SECONDS), now());
-    return { body: { expires_in_seconds: PAIR_CODE_TTL_SECONDS } };
-  });
+  on(
+    '/accounts/me/pair',
+    'session',
+    StartPairRequest,
+    open(async ({ body, accountId }) => {
+      const pair = {
+        id: randomUUID(),
+        kind: 'pair' as const,
+        secret: hashPairCode(body.code),
+        accountId,
+      };
+      await putChallenge(db, pair, later(PAIR_CODE_TTL_SECONDS), now());
+      return { body: { expires_in_seconds: PAIR_CODE_TTL_SECONDS } };
+    }),
+  );
 
-  on('/accounts/me/sign-out', 'session', z.unknown(), async ({ sessionHash }) => {
+  on('/accounts/me/sign-out', 'anySession', z.unknown(), async ({ sessionHash }) => {
     await endSession(db, sessionHash);
     return { body: { signed_out: true } };
   });
 
   // Its members stay in their groups, unlinked; each group logs it and its devices look again.
-  on('/accounts/me/delete', 'session', z.unknown(), async ({ accountId }) => {
+  on('/accounts/me/delete', 'anySession', z.unknown(), async ({ accountId }) => {
     const date = today();
     const groups = new Set<string>();
     await deleteAccount(db, accountId, async (tx, { groupId, memberId }) => {
@@ -413,40 +505,56 @@ function signedInRoutes(kit: Kit): void {
 /** Device-code routes, the other way to add a device. */
 function deviceCodeRoutes(kit: Kit): void {
   const { db, on, now, today, later } = kit;
+  const open = kit.closedWhenSsoOnly;
   // Device codes: the new device offers a code and its secret's hash, a signed-in device approves
   // the code, and the new device collects a session with the secret it never sent before.
-  on('/accounts/device-code', 'ip', StartDeviceCodeRequest, async ({ body }) => {
-    const code = { codeHash: hash(body.code), secretHash: hash(body.secret), label: body.label };
-    await putDeviceCode(db, { ...code, expiresAt: later(PAIR_CODE_TTL_SECONDS) }, now());
-    return { body: { expires_in: PAIR_CODE_TTL_SECONDS } };
-  });
+  on(
+    '/accounts/device-code',
+    'ip',
+    StartDeviceCodeRequest,
+    open(async ({ body }) => {
+      const code = { codeHash: hash(body.code), secretHash: hash(body.secret), label: body.label };
+      await putDeviceCode(db, { ...code, expiresAt: later(PAIR_CODE_TTL_SECONDS) }, now());
+      return { body: { expires_in: PAIR_CODE_TTL_SECONDS } };
+    }),
+  );
 
-  on('/accounts/device-code/claim', 'poll', ClaimDeviceCodeRequest, async ({ body }) => {
-    const found = await claimDeviceCode(db, {
-      codeHash: hash(body.code),
-      secretHash: hash(body.secret),
-      sessionHash: hash(body.session),
-      date: today(),
-      now: now(),
-    });
-    if (found === 'waiting') return { body: { status: DEVICE_CODE_WAITING }, status: 202 };
-    if (found === 'wrong') return { refuse: 'code' };
-    return found === 'gone' ? { refuse: 'gone' } : { account: found.accountId };
-  });
+  on(
+    '/accounts/device-code/claim',
+    'poll',
+    ClaimDeviceCodeRequest,
+    open(async ({ body }) => {
+      const found = await claimDeviceCode(db, {
+        codeHash: hash(body.code),
+        secretHash: hash(body.secret),
+        sessionHash: hash(body.session),
+        date: today(),
+        now: now(),
+      });
+      if (found === 'waiting') return { body: { status: DEVICE_CODE_WAITING }, status: 202 };
+      if (found === 'wrong') return { refuse: 'code' };
+      return found === 'gone' ? { refuse: 'gone' } : { account: found.accountId };
+    }),
+  );
 
-  on('/accounts/me/device-code/peek', 'session', ApproveDeviceCodeRequest, async ({ body }) => {
-    const label = await peekDeviceCode(db, hash(body.code), now());
-    return label === null ? { refuse: 'code' } : { body: { label } };
-  });
+  on(
+    '/accounts/me/device-code/peek',
+    'session',
+    ApproveDeviceCodeRequest,
+    open(async ({ body }) => {
+      const label = await peekDeviceCode(db, hash(body.code), now());
+      return label === null ? { refuse: 'code' } : { body: { label } };
+    }),
+  );
 
   on(
     '/accounts/me/device-code/approve',
     'session',
     ApproveDeviceCodeRequest,
-    async ({ body, accountId }) => {
+    open(async ({ body, accountId }) => {
       const approved = await approveDeviceCode(db, hash(body.code), accountId, now());
       return approved ? { body: {} } : { refuse: 'code' };
-    },
+    }),
   );
 }
 
@@ -464,5 +572,6 @@ export function accountRoutes(
   signInRoutes(kit);
   signedInRoutes(kit);
   deviceCodeRoutes(kit);
+  if (kit.sso !== null) ssoRoutes(kit, kit.sso);
   return kit.routes;
 }

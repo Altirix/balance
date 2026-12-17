@@ -6,7 +6,9 @@ import { CameraIcon, QrCodeIcon } from './icons';
 import { claimPair, createAccount, recover, signIn } from '../../features/account/account';
 import { clearPair, pendingPair } from '../../features/account/pending';
 import { t } from '../../i18n';
+import { useSso } from '../../features/instance';
 import { useStep, type AccountView } from './parts';
+import { SsoStartCard } from './Sso';
 
 interface SignedOutProps {
   /** A new recovery code was made: show it once. */
@@ -27,6 +29,7 @@ export async function redeemPairCode(code: string): Promise<void> {
 export function SignedOut({ onCode, onView }: SignedOutProps) {
   const a = t.account;
   const pair = pendingPair.use();
+  const sso = useSso();
   const [label, setLabel] = useState<string>(t.common.thisDevice);
   const { busy, run, alert } = useStep(pair === null ? null : a.pair.expired);
 
@@ -61,29 +64,43 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
         </Card>
       )}
 
-      <form className="member-card" onSubmit={create} noValidate aria-labelledby="create-title">
-        <h2 id="create-title">{a.create.heading}</h2>
-        <p className="field__hint">{a.intro}</p>
-        <div className="field">
-          <label className="field__label" htmlFor="passkey-label">
-            {a.create.label}
-          </label>
-          <input
-            id="passkey-label"
-            className="input"
-            value={label}
-            maxLength={MAX_PASSKEY_LABEL_LENGTH}
-            autoComplete="off"
-            onChange={(e) => setLabel(e.target.value)}
-          />
-        </div>
-        <button type="submit" className="button" disabled={busy}>
-          {a.create.submit}
-        </button>
-      </form>
+      {sso === null ? null : <SsoStartCard sso={sso} busy={busy} run={run} />}
 
-      <RowGroup id="sign-in-title" heading={a.signIn.heading}>
-        {SIGN_IN_ROWS.map((row) => (
+      {sso?.only === true ? null : (
+        <form className="member-card" onSubmit={create} noValidate aria-labelledby="create-title">
+          <h2 id="create-title">
+            {sso === null ? a.create.heading : a.sso.createHeading(sso.name)}
+          </h2>
+          <p className="field__hint">{a.intro}</p>
+          <div className="field">
+            <label className="field__label" htmlFor="passkey-label">
+              {a.create.label}
+            </label>
+            <input
+              id="passkey-label"
+              className="input"
+              value={label}
+              maxLength={MAX_PASSKEY_LABEL_LENGTH}
+              autoComplete="off"
+              onChange={(e) => setLabel(e.target.value)}
+            />
+          </div>
+          <button
+            type="submit"
+            className={sso === null ? 'button' : 'button button--secondary'}
+            disabled={busy}
+          >
+            {a.create.submit}
+          </button>
+        </form>
+      )}
+
+      {/* On an SSO-only server, an account made before SSO signs in to link it (D57). */}
+      <RowGroup
+        id="sign-in-title"
+        heading={sso?.only === true ? a.sso.olderHeading(sso.name) : a.signIn.heading}
+      >
+        {SIGN_IN_ROWS.filter((row) => sso?.only !== true || ONLY_ROWS.has(row.view)).map((row) => (
           <li key={row.view}>
             <ActionRow
               Icon={row.Icon}
@@ -98,6 +115,9 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
     </>
   );
 }
+
+/** The ways in that still open an account made before SSO, on an SSO-only server (D57). */
+const ONLY_ROWS = new Set<string>(['home', 'recover']);
 
 /** The ways in with an account made elsewhere; `home` signs in with a passkey right here. */
 const SIGN_IN_ROWS = [

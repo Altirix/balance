@@ -26,6 +26,7 @@
     "@simplewebauthn/server": "14.2.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.0",
+    "openid-client": "6.9.1",
     "pg": "^8.23.1",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"

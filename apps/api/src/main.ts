@@ -1,6 +1,8 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { ConfigError, loadConfig, loadLimits } from './config';
+import { ssoSetup } from './accounts/sso/setup';
+import { applySsoOnly } from './db/account-sso';
 import { createDbClient } from './db/client';
 import { makeLog } from './log';
 import { logMigrationReport, migrationErrorLabel, runMigrations } from './db/migrate';
@@ -36,6 +38,20 @@ async function main(): Promise<void> {
   log('info', `group creation: ${config.groupCreation}`);
   log('info', `demo group: ${config.demoGroup ? 'on' : 'off'}`);
   log('info', `accounts: ${config.passkey === null ? 'off' : `on for ${config.passkey.rpId}`}`);
+  // SSO sign-in (D57). The provider is found on the first sign-in, so a provider that is down at
+  // start does not stop the API. Sessions follow SSO_ONLY: on, unlinked accounts open the account
+  // screen only; off, every session opens everything.
+  const sso =
+    config.sso === null || config.passkey === null
+      ? null
+      : ssoSetup(config.sso, config.passkey.origin);
+  const changed = await applySsoOnly(dbClient.db, sso?.config.only === true);
+  log(
+    'info',
+    sso === null
+      ? 'sso: off'
+      : `sso: on (${sso.config.name}${sso.config.only ? ', only way in' : ''}), ${changed} sessions changed`,
+  );
   // The object store for attachment files. For S3 this also makes the bucket when it is missing.
   const storage = await createObjectStorage(config.objectStorage);
   log('info', `object storage ready (${config.objectStorage.driver})`);
@@ -80,6 +96,7 @@ async function main(): Promise<void> {
     storage,
     scan,
     passkey: config.passkey,
+    sso,
     // The public demo group (D36): the route exists only with the switch on. The first visitor
     // makes the group; the worker resets it.
     ...(config.demoGroup ? { demo: { enabled: () => true } } : {}),

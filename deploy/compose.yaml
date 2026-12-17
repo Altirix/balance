@@ -169,7 +169,13 @@ services:
     # The optional server receipt reader (SCAN_PROVIDER=anthropic, ANTHROPIC_API_KEY, and the
     # other SCAN_ANTHROPIC_* keys) is set in config/api.env too. It then needs outbound HTTPS to
     # api.anthropic.com through the edge network. No other service is needed.
-    env_file: ../config/api.env
+    # SSO sign-in (D57) has its own optional file, config/sso.env (from config/sso.env.example).
+    # The API then calls the provider over HTTPS through the edge network. `required: false`
+    # needs Compose 2.24 or later.
+    env_file:
+      - ../config/api.env
+      - path: ../config/sso.env
+        required: false
     environment:
       LIMITS_FILE: /etc/balance/limits.json
     networks: [backend, edge]

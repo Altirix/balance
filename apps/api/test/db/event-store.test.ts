@@ -74,6 +74,8 @@ describe('migrations', () => {
       'account_device_codes',
       'account_passkeys',
       'account_sessions',
+      'account_sso_flows',
+      'account_sso_links',
       'accounts',
       'attachment_objects',
       'deleted_groups',

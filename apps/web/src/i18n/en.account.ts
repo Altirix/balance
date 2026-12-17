@@ -100,6 +100,61 @@ export const account = {
     done: (label: string) => `${label} is signed in.`,
     gone: 'This code ran out or was used. Ask the new device for a new one.',
   },
+  /** SSO sign-in (D57). `name` is the provider's name from the server (SSO_NAME). */
+  sso: {
+    heading: (name: string) => `Use ${name}`,
+    hint: 'Signs you in, or makes your account the first time.',
+    intro: (name: string) =>
+      `An account locks your member in each group. Then only you can change your name and payment details. This server signs you in with ${name}.`,
+    submit: (name: string) => `Continue with ${name}`,
+    createHeading: (name: string) => `No ${name}? Lock your member`,
+    olderHeading: (name: string) => `Account made before ${name}?`,
+    section: 'Single sign-on',
+    linked: (on: string, used: string) => `linked ${on} · last used ${used}`,
+    link: (name: string) => `Link ${name}`,
+    unlinkLabel: (name: string) => `Unlink ${name}`,
+    addPasskeyToo: 'Add an app passkey too',
+    linkOnly: (name: string) =>
+      `This server now signs in with ${name} only. Link it to keep your account. Until then your members stay locked, and no one else can change them.`,
+    move: {
+      heading: (name: string) => `Use ${name} only`,
+      hint: (name: string) =>
+        `Removes this account's app passkeys and recovery code. You then sign in with ${name} on every device.`,
+      submit: (name: string) => `Move to ${name} only`,
+      what: (passkeys: number, recovery: boolean) =>
+        [
+          passkeys === 0 ? null : passkeys === 1 ? '1 passkey' : `${passkeys} passkeys`,
+          recovery ? 'your recovery code' : null,
+        ]
+          .filter((part) => part !== null)
+          .join(' and '),
+      next: (name: string) =>
+        `Next time, sign in with ${name}. Devices signed in now stay signed in.`,
+      back: (name: string) =>
+        `If you lose your ${name} account, the person who runs ${name} gets you back in.`,
+      keep: 'Keep them',
+      yes: 'Remove them',
+      done: (name: string) => `You now sign in with ${name} only.`,
+    },
+    /** What `/account?sso=<result>` says when the browser comes back from the provider. */
+    results: {
+      signed_in: (name: string) => `Signed in with ${name}.`,
+      created: (name: string) => `Your account is ready. You sign in with ${name}.`,
+      linked: (name: string) => `${name} is linked. It signs you in from now on.`,
+      cancelled: (name: string) => `The sign-in at ${name} was stopped. Try again.`,
+      not_allowed: (name: string) =>
+        `${name} did not sign you in. Your account there is not allowed on this server. Ask the person who runs it.`,
+      in_use: (name: string) => `That ${name} account is linked to another Balance account.`,
+      already_linked: (name: string) => `This account is linked to another ${name} account.`,
+      expired: () => 'The sign-in took too long. Try again.',
+      unavailable: (name: string) => `${name} cannot be reached. Try again later.`,
+      failed: (name: string) => `${name} did not sign you in. Try again.`,
+    },
+    unlinked: (name: string) => `${name} is unlinked.`,
+    lastWayIn: 'Add a passkey first: an account keeps at least one way to sign in.',
+    only: 'This server signs in with single sign-on. Use that button instead.',
+    unavailable: 'Single sign-on cannot be reached. Try again later.',
+  },
   signOut: 'Sign out on this device',
   thisAccount: 'This account',
   remove: {

@@ -21,6 +21,13 @@ const demo = createStore<boolean>(false);
 /** True when the server offers accounts (D52), from the same answer. False while unknown. */
 const accounts = createStore<boolean>(false);
 
+/** SSO sign-in (D57): the provider's name and whether it is the only way in. Null: none. */
+export interface SsoInfo {
+  name: string;
+  only: boolean;
+}
+const sso = createStore<SsoInfo | null>(null);
+
 let loading: Promise<void> | null = null;
 
 /** Asks the server once for each page load. Never throws: no answer leaves the mode as it was. */
@@ -29,6 +36,7 @@ function loadGroupCreation(
     group_creation: GroupCreationMode;
     demo?: boolean;
     accounts?: boolean;
+    sso?: SsoInfo;
   }> = getInstance,
 ): Promise<void> {
   if (loading !== null) return loading;
@@ -37,6 +45,7 @@ function loadGroupCreation(
       mode.set(answer.group_creation);
       demo.set(answer.demo === true);
       accounts.set(answer.accounts === true);
+      sso.set(answer.accounts === true ? (answer.sso ?? null) : null);
     })
     .catch(() => {
       // Not kept: the next screen may ask again.
@@ -61,6 +70,7 @@ export function resetGroupCreation(): void {
   mode.set(null);
   demo.set(false);
   accounts.set(false);
+  sso.set(null);
   loading = null;
 }
 
@@ -100,4 +110,10 @@ export function useDemoAvailable(): boolean {
 export function useAccountsAvailable(): boolean {
   useGroupCreation();
   return accounts.use();
+}
+
+/** SSO sign-in of this server (D57), or null. Asks the server like `useGroupCreation`. */
+export function useSso(): SsoInfo | null {
+  useGroupCreation();
+  return sso.use();
 }
