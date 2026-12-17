@@ -13,7 +13,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-device-code.dark": {
-      "max": 33,
+      "max": 30,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-device-code.light": {
@@ -21,11 +21,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-recovery-code.dark": {
-      "max": 9,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-recovery-code.light": {
-      "max": 9,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-scan.dark": {
@@ -205,7 +205,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense.dark": {
-      "max": 15,
+      "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense.light": {
@@ -265,7 +265,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "category-budget.light": {
-      "max": 12,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "category-detail-yours.dark": {
@@ -620,14 +620,6 @@
       "max": 19,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "member-payment-pick.dark": {
-      "max": 5,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "member-payment-pick.light": {
-      "max": 5,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "member-payment-value.dark": {
       "max": 4,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
@@ -681,11 +673,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "pay-copy-sheet.dark": {
-      "max": 11,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "pay-copy-sheet.light": {
-      "max": 11,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "pay.dark": {
