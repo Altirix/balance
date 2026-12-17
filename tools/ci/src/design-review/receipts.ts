@@ -20,9 +20,12 @@ import {
  */
 export async function designReceipts(): Promise<string[]> {
   const receipts = fixtureReceipts(loadDesignFixture());
-  // The system's DejaVu Sans Mono, as the e2e specs draw their receipts: the reader reads these
+  // The system's DejaVu Sans Mono with no font hinting, as the e2e browser draws: the reader reads these
   // pictures as it reads theirs (the boards' pinned subset made it read "club Sandwich").
-  const browser = await chromium.launch(chromiumLaunchOptions());
+  const browser = await chromium.launch({
+    ...chromiumLaunchOptions(),
+    args: ['--font-render-hinting=none'],
+  });
   const index: Record<string, string> = {};
   try {
     const page = await browser.newPage();

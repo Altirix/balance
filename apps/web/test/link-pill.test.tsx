@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { LinkPill } from '../src/components/LinkPill';
-import { en } from '../src/i18n/en';
 
 const LINK = 'https://balance.example/g#t=secret&g=group-1';
 
@@ -27,7 +26,7 @@ describe('LinkPill', () => {
     const pill = screen.getByRole('button', { name: 'Copy group link' });
     expect(pill).toHaveTextContent(LINK);
     expect(pill.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent(en.app.linkTapToCopy);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     await user.click(pill);
     expect(writeText).toHaveBeenCalledWith(LINK);
     expect(screen.getByRole('status')).toHaveTextContent('Link copied.');

@@ -22,16 +22,16 @@ a{color:#c2b6e6}a:hover{color:#d3c9f1}
 <div style="width: 390px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; background: #141317; color: #ecebef; font-family: Inter, system-ui, sans-serif; font-size: 15px">
 <header style="margin: 12px 12px 0; height: 56px; box-sizing: border-box; padding: 0 5px 0 18px; display: flex; align-items: center; gap: 10px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 28px">
 <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #b3a5d9"></span>
-<span style="font-family: 'Maple Mono', monospace; font-weight: 500; font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Flat 12, Calle de la Montera 3ºB</span>
+<span style="font-family: 'Maple Mono', monospace; font-weight: 500; font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Flat 12, Callowhill Street, second floor back</span>
 <span role="status" style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #f08a73; display: flex; align-items: center; gap: 6px; padding: 0 10px; height: 28px; border-radius: 14px; background: #2e1c19; white-space: nowrap"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></svg>sync failed</span>
 <button type="button" aria-label="Share group link" style="width: 44px; height: 44px; border: 1px solid #2e2c35; border-radius: 22px; background: #25232a; color: #ecebef; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
 </header>
 
 <section style="padding: 28px 24px 0">
 <p style="margin: 0 0 10px; font-family: 'Maple Mono', monospace; font-size: 12px; letter-spacing: 0.08em; color: #a9a6b3">{{ meta }}</p>
-<h1 style="margin: 0; font-family: 'Maple Mono', monospace; font-weight: 400; font-size: 34px; line-height: 1.15">Hi, <em style="font-style: normal; color: #b3a5d9">Marta</em></h1>
+<h1 style="margin: 0; font-family: 'Maple Mono', monospace; font-weight: 400; font-size: 34px; line-height: 1.15">Hi, <em style="font-style: normal; color: #b3a5d9">Ana</em></h1>
 <p style="margin: 6px 0 0; font-family: 'Maple Mono', monospace; color: #a9a6b3; font-size: 14px">you owe the group</p>
-<p style="margin: 2px 0 0; font-family: 'Maple Mono', monospace; font-weight: 700; font-size: 40px; color: #f08a73; font-variant-numeric: tabular-nums">−€12,345.67</p>
+<p style="margin: 2px 0 0; font-family: 'Maple Mono', monospace; font-weight: 700; font-size: 40px; color: #f08a73; font-variant-numeric: tabular-nums">−£ 12,345.67</p>
 </section>
 
 
@@ -65,13 +65,12 @@ renderVals() {
 const owes = '#f08a73', owed = '#6fc795';
 return {
 members: [
-{ n: '01', name: 'Marta (you)', state: 'owes', amount: '−€12,345.67', color: owes, label: 'Marta (you), owes −€12,345.67' },
-{ n: '02', name: 'Maximilian von Hohenberg-Lindqvist', state: 'is owed', amount: '+€9,876.54', color: owed, label: 'Maximilian von Hohenberg-Lindqvist, is owed +€9,876.54' },
-{ n: '03', name: 'Ines', state: 'is owed', amount: '+€4,102.30', color: owed, label: 'Ines, is owed +€4,102.30' },
-{ n: '04', name: 'Jonas', state: 'owes', amount: '−€1,633.17', color: owes, label: 'Jonas, owes −€1,633.17' },
+{ n: '01', name: 'Ana (you)', state: 'owes', amount: '−£ 12,345.67', color: owes, label: 'Ana (you), owes −£ 12,345.67' },
+{ n: '02', name: 'Maximilian von Hohenberg-Lichtenstein', state: 'is owed', amount: '+£ 9,876.54', color: owed, label: 'Maximilian von Hohenberg-Lichtenstein, is owed +£ 9,876.54' },
+{ n: '03', name: 'Chloe', state: 'is owed', amount: '+£ 4,102.30', color: owed, label: 'Chloe, is owed +£ 4,102.30' },
+{ n: '04', name: 'Dan', state: 'owes', amount: '−£ 1,633.17', color: owes, label: 'Dan, owes −£ 1,633.17' },
 ],
-meta: '4 PEOPLE · EUR · SINCE 2024',
-meta: '4 PEOPLE · EUR · SINCE 2 JUN',
+meta: '4 PEOPLE · GBP · TODAY',
 };
 }
 }

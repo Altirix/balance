@@ -7,6 +7,7 @@ import {
   loadDesignFixture,
   receiptPictures,
   type DesignBill,
+  type DesignExpense,
   loadDesignMap,
   matcher,
   type DesignElement,
@@ -256,21 +257,17 @@ async function openWho(page: Page, item: string): Promise<Locator> {
   return who;
 }
 
-/** The detail of Groceries with two saved photos (board ExpenseDetailPhotos). */
+/**
+ * The detail of Groceries with its bill kept as two photos (board ExpenseDetailPhotos): the
+ * fixture's `groceries` receipt (docs/design/receipts).
+ */
 async function expenseWithPhotos(page: Page): Promise<void> {
   await openExpense(page, 'Groceries');
-  await page.evaluate(installImageFixtures);
+  const photos = receiptPictures('groceries', FIXTURE.receipts.groceries.photos.length);
   // Screens share one group, so the photos of an earlier screen may be there already.
   const saved = page.getByRole('button', { name: /^Open photo / });
-  for (let n = (await saved.count()) + 1; n <= 2; n++) {
-    const bytes = await page.evaluate(async () =>
-      Array.from(await window.imageFixtures.jpeg({ width: 600, height: 800, orientation: 1 })),
-    );
-    await page.getByTestId('photo-file-input').setInputFiles({
-      name: `receipt-${n}.jpg`,
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from(bytes),
-    });
+  for (let n = (await saved.count()) + 1; n <= photos.length; n++) {
+    await page.getByTestId('photo-file-input').setInputFiles(photos[n - 1] ?? '');
     await page.getByRole('button', { name: `Open photo ${n} of ${n}` }).waitFor();
   }
   // Saved photos: wait until both are sent, then back to the top of the screen.
@@ -285,7 +282,7 @@ async function reopenScan(page: Page): Promise<void> {
   await scanFromForm(page);
   const heading = page.getByRole('heading', {
     level: 1,
-    name: /^(Scanned receipt|New expense|Scan receipt)$/,
+    name: /^(Scanned receipt|New expense|Read a receipt)$/,
   });
   await expect(heading).toBeVisible();
   // The first time, the draft is typed by hand (the photo scan boards use a phone of their own).
@@ -712,10 +709,10 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
   'landing-returning-closed': async (page) => {
-    await operatorOnly(page);
+    const undo = await serverSays(page, { group_creation: 'operator' });
     await page.goto('/');
     await page.getByRole('heading', { level: 1 }).waitFor();
-    return () => page.unroute('**/v1/instance');
+    return undo;
   },
   'import-members': importMembers,
   'import-rates': importRates,
@@ -842,14 +839,11 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('heading', { level: 1, name: 'Groceries' }).waitFor();
   },
   more: async (page) => {
-    // Board More is drawn for a server with accounts on (D52): the instance answer says so, and
-    // the app is reloaded to read it.
-    await page.route('**/v1/instance', async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({ response, json: { ...(await response.json()), accounts: true } });
-    });
+    // Board More is drawn for a server with accounts on (D52); the screens after it are not.
+    const undo = await serverSays(page, { accounts: true });
     await page.goto('/group');
     await tab(page, 'More');
+    return undo;
   },
   'member-payment-pick': async (page) => {
     await tab(page, 'More');
@@ -893,6 +887,36 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'More');
     await page.getByRole('link', { name: 'Members' }).click();
     await page.getByRole('button', { name: 'Manage Ben' }).click();
+  },
+  'member-account': async (page) => {
+    // Board MemberAccount: a server with accounts on, where you (Ana) are linked and the admin,
+    // and Ben is not linked yet. The e2e server has accounts off, so the group's answer says so.
+    await tab(page, 'Balances');
+    const row = page.getByRole('link', { name: new RegExp(`^${FIXTURE.group.you} \\(you\\)`) });
+    const you = (await row.first().getAttribute('href'))?.split('/').pop() ?? '';
+    const undoServer = await serverSays(page, { accounts: true });
+    const groupUrl = '**/v1/groups/*';
+    await page.route(groupUrl, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const group = (await response.json()) as Record<string, unknown>;
+      await route.fulfill({
+        response,
+        json: {
+          ...group,
+          member_links: [{ member_id: you, linked_on: '2026-11-02' }],
+          acting_member_id: you,
+          admins: [you],
+        },
+      });
+    });
+    await page.goto('/more/members');
+    await page.getByRole('button', { name: 'Manage Ben' }).click();
+    await page.getByRole('heading', { name: 'Account' }).waitFor();
+    return async () => {
+      await page.unroute(groupUrl);
+      await undoServer();
+    };
   },
   categories: async (page) => {
     await openCategories(page);
@@ -980,6 +1004,23 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Create sub-category' }).click();
     await expect(page.getByRole('link', { name: /^Museums/ })).toBeVisible();
   },
+  'categories-limit': async (page) => {
+    // Sub-categories of one built-in category, added on its page until the group is at its limit
+    // of categories of its own (the heading then counts them: "Your categories · 30 of 30").
+    const { parent, names } = FIXTURE.categoryNames;
+    await openCategories(page);
+    const full = page.getByRole('heading', { name: /^Your categories · (\d+) of \1$/ });
+    for (const name of names) {
+      if ((await full.count()) > 0) break;
+      await page.getByRole('link', { name: new RegExp(`^${parent}`) }).click();
+      await page.getByRole('link', { name: `Add a sub-category to ${parent}` }).click();
+      await page.getByLabel('Sub-category', { exact: true }).fill(name);
+      await page.getByRole('button', { name: 'Create sub-category' }).click();
+      await page.getByText(`The category ${name} was added.`).waitFor();
+      await openCategories(page);
+    }
+    await expect(full, 'the fixture names enough categories to reach the limit').toBeVisible();
+  },
   'categories-deleted': async (page) => {
     await openCategories(page);
     await page.getByRole('link', { name: /^Surf/ }).click();
@@ -1044,6 +1085,8 @@ const LATE = [
   'scan-who-preset',
   // Adds an expense offline; it syncs once the picture is taken.
   'expenses-waiting',
+  // Adds sub-categories until the group is at its limit of categories of its own.
+  'categories-limit',
   // Deletes the fixture's expense: last of all.
   'deleted-item',
 ];
@@ -1101,15 +1144,18 @@ const FRESH_PHONE: Record<string, Reach> = {
 
 /** Screens of a device that has no group at all: the first visit, then a restore. */
 const NO_GROUP: Record<string, Reach> = {
+  // The Landing boards are drawn for a server that offers the demo group: "Try the demo" shows.
   landing: async (page) => {
+    const undo = await serverSays(page, { demo: true });
     await page.goto('/');
-    await page.getByRole('heading', { level: 1 }).waitFor();
+    await page.getByText('Try the demo').waitFor();
+    return undo;
   },
   'landing-closed': async (page) => {
-    await operatorOnly(page);
+    const undo = await serverSays(page, { demo: true, group_creation: 'operator' });
     await page.goto('/');
-    await page.getByRole('heading', { level: 1 }).waitFor();
-    return () => page.unroute('**/v1/instance');
+    await page.getByText('Try the demo').waitFor();
+    return undo;
   },
   'group-deleted': async (page) => {
     await page.goto('/deleted');
@@ -1128,13 +1174,28 @@ const NO_GROUP: Record<string, Reach> = {
     });
     await page.getByRole('heading', { name: 'In the file' }).waitFor();
   },
+  // Board OpenLink draws the wait and, under "If it fails", both failures. The app shows one of
+  // them at a time: this is the wait, held while the server's answer is kept back.
+  'open-link': async (page) => {
+    const groupUrl = '**/v1/groups/*';
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(groupUrl, async (route) => {
+      await held;
+      // The app may have given up on the request meanwhile.
+      await route.continue().catch(() => undefined);
+    });
+    await page.goto(groupLink);
+    await page.getByText('Opening the group').waitFor();
+    return async () => {
+      release();
+      await page.unroute(groupUrl);
+    };
+  },
 };
 
 /** A phone whose group has only its own member (the fixture's `aloneGroup`). */
 const ALONE: Record<string, Reach> = {
-  'balances-empty': async (page) => {
-    await tab(page, 'Balances');
-  },
   'expenses-empty': async (page) => {
     await tab(page, 'Expenses');
   },
@@ -1243,6 +1304,64 @@ async function openBill(page: Page, title: string): Promise<void> {
     .click();
   await page.getByRole('button', { name: 'Save recurring bill' }).waitFor();
 }
+
+/** Each expense of a list, typed in on Add expense from the Expenses tab. */
+async function addExpenses(page: Page, expenses: DesignExpense[]): Promise<void> {
+  await tab(page, 'Expenses');
+  for (const expense of expenses) await addExpense(page, expense);
+}
+
+/**
+ * The fixture's `balancesGroup` on a phone of its own, one state after the other: new and empty,
+ * you are owed, you are square, everyone is square.
+ */
+const BALANCES: Record<string, Reach> = {
+  'balances-empty': async (page) => {
+    await tab(page, 'Balances');
+  },
+  'balances-owed': async (page) => {
+    await addExpenses(page, FIXTURE.balancesGroup.owed);
+    await tab(page, 'Balances');
+  },
+  'balances-square': async (page) => {
+    await addExpenses(page, FIXTURE.balancesGroup.square);
+    await tab(page, 'Balances');
+  },
+  'balances-settled': async (page) => {
+    // Each payment from its "Others" line on Balances, which opens Settle up filled in.
+    for (const { from, to, amount } of FIXTURE.balancesGroup.settled) {
+      await tab(page, 'Balances');
+      await page.getByRole('link', { name: new RegExp(`^Others: ${from} → ${to} `) }).click();
+      await expect(page.getByLabel('Amount to pay')).toHaveValue(amount);
+      await page.getByRole('button', { name: 'Mark as paid' }).click();
+      await page.getByRole('heading', { level: 1, name: /^Hi, / }).waitFor();
+    }
+    await expect(pill(page)).toHaveText('Synced');
+  },
+};
+
+/** The fixture's `stressGroup`: long names, large amounts, and expenses the server refuses. */
+const STRESS: Record<string, Reach> = {
+  'balances-long-names': async (page) => {
+    await page.route('**/v1/groups/*/events', async (route) => {
+      if (route.request().method() === 'POST') return route.fulfill({ status: 503 });
+      return route.fallback();
+    });
+    await addExpenses(page, FIXTURE.stressGroup.expenses);
+    await tab(page, 'Balances');
+  },
+};
+
+/** A phone that opens the link of the fixture's `bigGroup` and searches for a name not in it. */
+const BIG_GROUP: Record<string, Reach> = {
+  'who-are-you-no-match': async (page) => {
+    await page.goto(bigGroupLink);
+    const search = page.getByRole('searchbox');
+    await search.fill(FIXTURE.bigGroup.search);
+    await page.getByText(/^No one called /).waitFor();
+    await search.blur();
+  },
+};
 
 /** Screens of the fixture's `billsGroup`: bills that change amount, and runs that count an estimate. */
 const BILLS: Record<string, Reach> = {
@@ -1398,17 +1517,29 @@ async function setPin(page: Page): Promise<() => Promise<void>> {
 
 /** The group link of the run, and its full copy (JSON), for the phones made later. */
 let groupLink = '';
+/** The link of the fixture's `bigGroup`, made on a phone of its own. */
+let bigGroupLink = '';
 let fullCopy = { name: '', text: '' };
 
-/** The server answers that only its operator makes groups. */
-async function operatorOnly(page: Page): Promise<void> {
-  await page.route('**/v1/instance', async (route) => {
+/**
+ * The e2e server runs with the demo group and accounts off, and lets anyone make a group. A board
+ * drawn for another setting gets the server's instance answer with that setting changed. The app
+ * reads the answer once per load, so the step it returns puts the real answer back and reloads.
+ */
+async function serverSays(
+  page: Page,
+  settings: { demo?: boolean; accounts?: boolean; group_creation?: 'operator' },
+): Promise<() => Promise<void>> {
+  const url = '**/v1/instance';
+  await page.route(url, async (route) => {
     const response = await route.fetch();
-    await route.fulfill({
-      response,
-      json: { ...(await response.json()), group_creation: 'operator' },
-    });
+    await route.fulfill({ response, json: { ...(await response.json()), ...settings } });
   });
+  return async () => {
+    await page.unroute(url);
+    await page.reload();
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+  };
 }
 
 /** The account an answered `/v1/accounts/...` route returns: two passkeys. */
@@ -1427,10 +1558,7 @@ const ACCOUNT = {
  * accounts off, so this device answers the account routes itself: no passkey is needed.
  */
 async function answerAccountRoutes(page: Page): Promise<void> {
-  await page.route('**/v1/instance', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), accounts: true } });
-  });
+  await serverSays(page, { accounts: true });
   await page.route('**/v1/accounts/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/device-code/claim')) {
@@ -1604,6 +1732,9 @@ function reachable(id: string): boolean {
     NO_GROUP,
     ALONE,
     BILLS,
+    BALANCES,
+    STRESS,
+    BIG_GROUP,
     PIN_PHONE,
     PHOTO_SCAN,
     DESK_SCAN,
@@ -1658,9 +1789,18 @@ test('the app shows what each design board shows', async ({
   });
   // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
+  // The long-names phone's server refuses its pushes (board Stress: changes wait unsent).
+  watch.allowConsole.push(
+    /^\[L\] Failed to load resource: the server responded with a status of 503/,
+  );
   const page = a.page;
   await openTab(page, 'Expenses');
   for (const expense of FIXTURE.expenses) await addExpense(page, expense);
+  // The full copy that the restore boards read: the fixture group as the boards draw it, before
+  // the screens below add members, expenses and photos.
+  await moreLink(page, 'Export and import');
+  fullCopy = await downloadFile(page, 'Download without photos');
+  groupLink = link.url;
 
   const late = LATE.map((id) => checked.find((s) => s.id === id)).filter((s) => s !== undefined);
   let grown = false;
@@ -1683,16 +1823,29 @@ test('the app shows what each design board shows', async ({
     });
   }
 
-  // The full copy that the restore boards read.
-  await moreLink(page, 'Export and import');
-  fullCopy = await downloadFile(page, 'Download without photos');
-  groupLink = link.url;
-
   // A device with no group (the first visit), one that opened the link but picked no name, and
   // one whose group has only its own member.
   const alone = async (device: Device) => {
     const { name, you } = FIXTURE.aloneGroup;
     await createGroup(device, { group: name, you, others: [] }, watch);
+  };
+  const group = async (device: Device, g: { name: string; you: string; others: string[] }) => {
+    await createGroup(device, { group: g.name, you: g.you, others: g.others }, watch);
+  };
+  // The big group is made on another phone; this one opens its link with no name picked yet.
+  const bigGroup = async () => {
+    const maker: Device = await newDevice('N');
+    bigGroupLink = (
+      await createGroup(
+        maker,
+        {
+          group: FIXTURE.bigGroup.name,
+          you: FIXTURE.bigGroup.you,
+          others: FIXTURE.bigGroup.others,
+        },
+        watch,
+      )
+    ).url;
   };
   const asAna = (device: Device) => joinAs(device, link, FIXTURE.group.you);
   let removePin: (() => Promise<void>) | undefined;
@@ -1703,6 +1856,9 @@ test('the app shows what each design board shows', async ({
     ['D', NO_GROUP, undefined],
     ['C', FRESH_PHONE, undefined],
     ['F', ALONE, alone],
+    ['K', BALANCES, (device: Device) => group(device, FIXTURE.balancesGroup)],
+    ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup)],
+    ['M', BIG_GROUP, bigGroup],
     ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick)],
     ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device))],
     ['I', DESK_SCAN, asAna],

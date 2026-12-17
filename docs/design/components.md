@@ -635,7 +635,6 @@ Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`.
 | `copied` | `string` | Status text after a copy, such as "Link copied." |
 | `copyFailed` | `string` | Status text when the clipboard refused, such as "Could not copy. ..." |
 | `hint?` | `string` | Optional hint under the pill before any copy (a warning to keep the link private). |
-| `tapHint?` | `string` | The status line before a copy; "Tap the link to copy it." by default. |
 
 ## Notices and errors
 

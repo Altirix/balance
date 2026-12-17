@@ -32,7 +32,6 @@ const home = {
   inviteTitle: 'Invite the others',
   inviteBody: 'Anyone with the link can join from their browser. No account needed.',
   copyLinkLabel: (link: string) => `Copy group link, ${link}`,
-  copyHint: 'Tap the link to copy it',
   shareMessage: (group: string) => `Join ${group} on Balance`,
   shareFailed: 'Could not share the link. Open More to copy it.',
   isOwed: 'is owed',

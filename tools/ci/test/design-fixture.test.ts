@@ -38,7 +38,7 @@ function joinedRows(photos: Row[][]): Row[] {
 describe('design fixture receipts', () => {
   const { receipts } = loadDesignFixture();
 
-  for (const name of ['desk', 'phone'] as const) {
+  for (const name of ['desk', 'phone', 'groceries'] as const) {
     const receipt = receipts[name];
     it(`${name}: the lines add up to the TOTAL line`, () => {
       const rows = joinedRows(receipt.photos);
@@ -71,4 +71,54 @@ describe('design fixture receipt pictures', () => {
       }
     });
   }
+});
+
+/** Pence each member is owed (+) or owes (−) after the expenses: paid minus share. */
+function balances(
+  members: string[],
+  expenses: { amount: string; paidBy: string; shares?: Record<string, string> }[],
+  payments: { from: string; to: string; amount: string }[] = [],
+): Record<string, number> {
+  const out = Object.fromEntries(members.map((m) => [m, 0]));
+  for (const { amount, paidBy, shares } of expenses) {
+    const total = pence(amount) ?? Number.NaN;
+    const weights = members.map((m) => Number(shares?.[m] ?? '1'));
+    const all = weights.reduce((a, b) => a + b, 0);
+    out[paidBy] = (out[paidBy] ?? 0) + total;
+    // The fixture's splits divide evenly, so no rounding is needed.
+    members.forEach((m, i) => (out[m] = (out[m] ?? 0) - (total * (weights[i] ?? 0)) / all));
+  }
+  for (const { from, to, amount } of payments) {
+    out[from] = (out[from] ?? 0) + (pence(amount) ?? Number.NaN);
+    out[to] = (out[to] ?? 0) - (pence(amount) ?? Number.NaN);
+  }
+  return out;
+}
+
+describe('design fixture groups', () => {
+  const { balancesGroup: g, stressGroup: stress } = loadDesignFixture();
+  const members = [g.you, ...g.others];
+
+  it('balancesGroup: owed leaves you owed and others both owing and owed', () => {
+    const b = balances(members, g.owed);
+    expect(b[g.you]).toBeGreaterThan(0);
+    expect(Object.values(b).some((x) => x < 0)).toBe(true);
+    expect(g.others.some((m) => (b[m] ?? 0) > 0)).toBe(true);
+  });
+
+  it('balancesGroup: square leaves you square and others not', () => {
+    const b = balances(members, [...g.owed, ...g.square]);
+    expect(b[g.you]).toBe(0);
+    expect(g.others.every((m) => b[m] !== 0)).toBe(true);
+  });
+
+  it('balancesGroup: the settled payments leave everyone square', () => {
+    const b = balances(members, [...g.owed, ...g.square], g.settled);
+    expect(Object.values(b).every((x) => x === 0)).toBe(true);
+  });
+
+  it('stressGroup: you owe a five-figure amount', () => {
+    const b = balances([stress.you, ...stress.others], stress.expenses);
+    expect(b[stress.you]).toBeLessThanOrEqual(-1_000_000);
+  });
 });
