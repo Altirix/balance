@@ -112,6 +112,7 @@ function RowMoney({
 }: {
   row: Pick<ExpenseRow, 'amount' | 'currency' | 'baseAmount' | 'baseCurrency' | 'provisional'> & {
     refunded?: ExpenseRow['refunded'];
+    estimate?: ExpenseRow['estimate'];
   };
 }) {
   const s = t.expenses.list;
