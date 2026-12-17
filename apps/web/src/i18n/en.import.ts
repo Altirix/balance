@@ -222,6 +222,7 @@ export const splitwise = {
   },
   undo: {
     actionLabel: (sentence: string) => `Undo import: ${sentence}`,
+    restoreActionLabel: (sentence: string) => `Undo restore: ${sentence}`,
     dialogTitle: 'Undo this import?',
     dialogBody:
       'Everything that this import added is removed from the group. The members it added are archived, not deleted.',

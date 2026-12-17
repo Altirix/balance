@@ -237,7 +237,7 @@ describe('undo of a backup restore', () => {
 
     const newest = model.entries[0];
     expect(newest?.sentence).toMatch(/^Ana restored a backup of \d+ expenses$/);
-    expect(newest?.undo).toEqual({ kind: 'batch', batchId: result.plan.batchId });
+    expect(newest?.undo).toEqual({ kind: 'batch', batchId: result.plan.batchId, restore: true });
     // The deletes of the restore are in that entry, not entries of their own.
     expect(model.entries.some((e) => e.sentence === 'Ana deleted Old shop')).toBe(false);
   });

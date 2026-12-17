@@ -503,7 +503,8 @@ function importFacts(items: readonly Item[]): string[] {
 function batchUndo(state: ProjectionState, batchId: string): EntryUndo | null {
   const batch = state.batches[batchId];
   if (batch === undefined) return null;
-  return batch.rolledBack ? { kind: 'done' } : { kind: 'batch', batchId };
+  if (batch.rolledBack) return { kind: 'done' };
+  return { kind: 'batch', batchId, restore: batch.data?.source === 'backup' };
 }
 
 /**
