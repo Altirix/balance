@@ -150,7 +150,6 @@ describe('summary screen', () => {
     expect(within(members).getByRole('row', { name: /Ben/ })).toHaveTextContent(
       'paid £ 30.00£ 65.00',
     );
-    expect(screen.getByText(s.shareNote)).toBeVisible();
   });
 
   it('switches to all time and lists every month in By month', async () => {

@@ -219,7 +219,6 @@ const eager = {
   syncNotices,
   app: {
     skipToContent: 'Skip to content',
-    linkTapToCopy: 'Tap the link to copy it.',
   },
   nav: {
     summaries: 'Summary',

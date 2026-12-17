@@ -145,7 +145,7 @@ function CopySheet(props: { item: PayItem; iban: string | undefined; onClose: ()
   const { handle } = props.item;
   const uid = useId();
   const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, false);
-  const [status, setStatus] = useState<string>(u.tapToCopy);
+  const [status, setStatus] = useState('');
   const lines = linesOf(props.item, props.iban);
   async function copy(text: string) {
     try {

@@ -194,6 +194,12 @@ interface WhoHeadProps {
 
 /** Eyebrow, "Who are you?" and the hint; from Settings also "‹ Settings" in the header. */
 function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
+  const hint = [
+    changing && me !== null ? s.youAreNow(me) : null,
+    count === null ? null : s.people(count),
+  ]
+    .filter((part) => part !== null)
+    .join(' ');
   return (
     <>
       {changing ? (
@@ -211,10 +217,7 @@ function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
           <em>{t.common.you}</em>
           {s.titleEnd}
         </h1>
-        <p className="who__hint">
-          {changing && me !== null ? s.youAreNow(me) : s.hint}
-          {count === null ? null : ` ${s.people(count)}`}
-        </p>
+        {hint === '' ? null : <p className="who__hint">{hint}</p>}
       </div>
     </>
   );
@@ -342,17 +345,13 @@ function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
         autoCapitalize="words"
         ref={ref}
         aria-invalid={problem ? true : undefined}
-        aria-describedby="add-me-note"
+        aria-describedby={problem ? 'add-me-note' : undefined}
       />
       {problem ? (
         <p id="add-me-note" role="alert" className="add-me__error">
           {problem}
         </p>
-      ) : (
-        <p id="add-me-note" className="add-me__hint">
-          {s.nameHint}
-        </p>
-      )}
+      ) : null}
       <div className="add-me__actions">
         <button
           type="button"

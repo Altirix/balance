@@ -46,7 +46,6 @@ export const summary = {
   allCategories: (n: number) => `All ${n} categories`,
   topCategories: 'Show the top 5',
   paid: (amount: string) => `paid ${amount}`,
-  shareNote: 'Share = what each person used.',
   customBackwards: 'The start date must be before the end date.',
   expenseCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
   emptyTitle: 'No spending in this range.',
