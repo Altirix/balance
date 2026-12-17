@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from '../../db/live';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import {
-  IMPORT_PATH,
   PRINT_PATH,
+  RESTORE_PATH,
   PRINT_QUERY,
   buildBalancesCsv,
   buildBackupZip,
@@ -16,7 +16,10 @@ import {
 } from '../../features/export';
 import { todayOf } from '../../group/events';
 import { RANGE_KEYS, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
-import { ActionRow, FieldRow, NavRow, PickRow, RowGroup } from '../../components/Card';
+import { ActionRow, FieldRow, InfoRow, NavRow, PickRow, RowGroup } from '../../components/Card';
+import { getDb } from '../../db/schema';
+import { useIsDemoGroup } from '../../features/demo';
+import { loadJob } from '../../features/import';
 import {
   ArchiveIcon,
   CalendarIcon,
@@ -38,8 +41,9 @@ import '../../styles/export.css';
 const s = t.exportData.screen;
 
 /**
- * Export screen (F13, card-reuse sheet 04): CSV downloads as rows, the summary for print as a
- * card with its period, the full copy (ZIP with photos, or JSON) and restore, and the import from another app.
+ * Your data (F13, card-reuse sheet 04): the backup (ZIP with photos, or JSON) and its restore, the
+ * import from another app, CSV downloads as rows, and the summary for print with its period.
+ * The demo group (D36) has no import: that row says why instead.
  */
 export function Export() {
   const ctx = useExpenseScreenContext();
@@ -57,6 +61,14 @@ export function Export() {
     0,
   );
 
+  // An import that did not finish goes on from the wizard (F13).
+  const unfinished = useLiveQuery(
+    async () => (groupId === undefined ? false : (await loadJob(groupId, getDb())) !== null),
+    [groupId],
+    false,
+  );
+  const demo = useIsDemoGroup();
+
   const today = ctx ? todayOf(ctx.state) : '';
   const range = useMemo(() => rangeFor(key, today, custom), [key, today, custom]);
   const backwards = isBackwards(range);
@@ -64,9 +76,8 @@ export function Export() {
   if (ctx === null) {
     return (
       <LoadingScreen
-        title={t.common.exportAndImport}
-        backTo="/more/settings"
-        backLabel={t.common.backToSettings}
+        title={t.common.yourData}
+        backTo="/more"
         className="export-rows stack"
         text={s.loading}
       />
@@ -131,17 +142,78 @@ export function Export() {
   ];
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
-      <PageHeader
-        title={t.common.exportAndImport}
-        backTo="/more/settings"
-        backLabel={t.common.backToSettings}
-      />
+      <PageHeader title={t.common.yourData} backTo="/more" />
       {error === null ? null : (
         <p role="alert" className="field__error">
           {error}
         </p>
       )}
 
+      <RowGroup id="export-json-title" heading={s.backupTitle}>
+        <li>
+          <ActionRow
+            label={s.zipDownload}
+            sub={s.zipSub}
+            name={s.zipDownload}
+            Icon={ArchiveIcon}
+            End={DownloadIcon}
+            disabled={zip?.name === 'working'}
+            onClick={() => runZip(ctx.groupId)}
+          />
+        </li>
+        <li>
+          <ActionRow
+            label={s.jsonDownload}
+            sub={s.jsonPhotos}
+            name={s.jsonDownload}
+            Icon={FileIcon}
+            End={DownloadIcon}
+            onClick={() => run(() => exportJsonText(ctx.groupId), 'copy', 'json')}
+          />
+        </li>
+        <li>
+          {demo ? (
+            <InfoRow
+              label={t.common.restoreABackup}
+              sub={t.demo.refused.restore}
+              Icon={RestoreIcon}
+            />
+          ) : (
+            <NavRow
+              to={RESTORE_PATH}
+              label={t.common.restoreABackup}
+              sub={s.restoreSub}
+              Icon={RestoreIcon}
+            />
+          )}
+        </li>
+      </RowGroup>
+      {zip?.name === 'working' && zip.total > 0 ? (
+        <p role="status" className="field__hint">
+          {s.zipWorking(zip.done, zip.total)}
+        </p>
+      ) : null}
+      {zip?.name === 'done' && zip.missing > 0 ? (
+        <p role="status" className="notice notice--info">
+          {s.zipMissing(zip.missing)}
+        </p>
+      ) : null}
+      {waiting > 0 ? <p className="field__hint">{s.jsonWaiting(waiting)}</p> : null}
+
+      <RowGroup id="export-import-title" heading={t.common.importFromAnotherApp}>
+        <li>
+          {demo ? (
+            <InfoRow label={s.importRow} sub={t.demo.refused.import} Icon={UploadIcon} />
+          ) : (
+            <NavRow
+              to={SPLITWISE_IMPORT_PATH}
+              label={unfinished ? t.splitwise.entry.continue : s.importRow}
+              sub={unfinished ? t.splitwise.entry.unfinished : s.importSub}
+              Icon={UploadIcon}
+            />
+          )}
+        </li>
+      </RowGroup>
       <RowGroup id="export-csv-title" heading={s.csvTitle}>
         {csv.map(({ kind, make, ...row }) => (
           <li key={kind}>
@@ -195,60 +267,6 @@ export function Export() {
         </li>
       </RowGroup>
       <FieldError>{backwards && t.summary.customBackwards}</FieldError>
-
-      <RowGroup id="export-json-title" heading={s.jsonTitle}>
-        <li>
-          <ActionRow
-            label={s.zipDownload}
-            sub={s.zipSub}
-            name={s.zipDownload}
-            Icon={ArchiveIcon}
-            End={DownloadIcon}
-            disabled={zip?.name === 'working'}
-            onClick={() => runZip(ctx.groupId)}
-          />
-        </li>
-        <li>
-          <ActionRow
-            label={s.jsonDownload}
-            sub={s.jsonPhotos}
-            name={s.jsonDownload}
-            Icon={FileIcon}
-            End={DownloadIcon}
-            onClick={() => run(() => exportJsonText(ctx.groupId), 'copy', 'json')}
-          />
-        </li>
-        <li>
-          <NavRow
-            to={IMPORT_PATH}
-            label={t.common.restoreAGroup}
-            sub={s.restoreSub}
-            Icon={RestoreIcon}
-          />
-        </li>
-      </RowGroup>
-      {zip?.name === 'working' && zip.total > 0 ? (
-        <p role="status" className="field__hint">
-          {s.zipWorking(zip.done, zip.total)}
-        </p>
-      ) : null}
-      {zip?.name === 'done' && zip.missing > 0 ? (
-        <p role="status" className="notice notice--info">
-          {s.zipMissing(zip.missing)}
-        </p>
-      ) : null}
-      {waiting > 0 ? <p className="field__hint">{s.jsonWaiting(waiting)}</p> : null}
-
-      <RowGroup id="export-other-title" heading={s.otherApps}>
-        <li>
-          <NavRow
-            to={SPLITWISE_IMPORT_PATH}
-            label={t.common.importFromAnotherApp}
-            sub={t.screens.more.importOtherSub}
-            Icon={UploadIcon}
-          />
-        </li>
-      </RowGroup>
     </section>
   );
 }

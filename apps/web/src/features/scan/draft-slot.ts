@@ -1,6 +1,7 @@
 import { SCAN_DRAFT_STORAGE_PREFIX, SCAN_DRAFT_VERSION } from './constants';
 import type { ScanHandOff } from './hand-off';
 import type { ReviewState } from './review';
+import { dropScanMemory } from './tab-memory';
 
 /*
  * The review of a scan waits in the session storage of the tab, so a reload or a step back does
@@ -37,7 +38,9 @@ export function saveReviewDraft(
   }
 }
 
+/** Removes the kept review, and the photos held in memory for it. */
 export function clearReviewDraft(groupId: string): void {
+  dropScanMemory(groupId);
   try {
     storage()?.removeItem(keyOf(groupId));
   } catch {

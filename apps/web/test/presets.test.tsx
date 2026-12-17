@@ -12,7 +12,7 @@ import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { pickFormDate } from './date-sheet-support';
-import { resetAll, expectHeading } from './helpers';
+import { resetAll, expectHeading, chooseOption } from './helpers';
 
 afterEach(resetAll);
 
@@ -304,7 +304,7 @@ describe('preset in the expense form', () => {
     await setDate('2025-11-20');
     // The default split leaves Chloe out, so there is no warning yet.
     expect(screen.queryByText(/not active on 20 Nov/)).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText(en.common.paidBy), 'Chloe');
+    await chooseOption(screen.getByLabelText(en.common.paidBy), 'Chloe');
     expect(screen.getByText(/^Chloe is not active on 20 Nov.*You can still save/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));

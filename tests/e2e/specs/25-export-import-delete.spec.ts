@@ -16,6 +16,7 @@ import {
   shownLink,
   startFlat,
   syncByReload,
+  chooseOption,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -87,14 +88,14 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   ).toBe(true);
 
   // Import a Splitwise file and undo it: the balances come back to the source balances.
-  await a.page.getByRole('link', { name: 'Import from another app' }).click();
+  await a.page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
   await a.page.getByLabel('File', { exact: true }).setInputFiles({
     name: 'payments.csv',
     mimeType: 'text/csv',
     buffer: await readFile(SPLITWISE),
   });
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
-  await a.page.getByLabel('Match for Cleo').selectOption({ label: 'Chloe' });
+  await chooseOption(a.page.getByLabel('Match for Cleo'), 'Chloe');
   await a.page.getByRole('button', { name: 'Next' }).click();
   // The repeat bills step: nothing in this file comes back each month.
   await expect(a.page.getByRole('heading', { name: 'Repeat bills' })).toBeVisible();
@@ -122,7 +123,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   // Restore the JSON copy into a new group on a third phone.
   const c = await newDevice('C');
   await c.page.goto('/');
-  await c.page.getByRole('link', { name: 'Restore from a file' }).click();
+  await c.page.getByRole('link', { name: 'Restore a backup' }).click();
   await c.page.getByLabel('File', { exact: true }).setInputFiles({
     name: json.name,
     mimeType: 'application/json',
@@ -144,7 +145,6 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
 
   // A deletes the source group. B, online in it, lands on the deleted screen.
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
   await a.page.getByRole('button', { name: /^Delete group/ }).click();
   const confirm = a.page.getByRole('alertdialog');
   await confirm.getByLabel('Group name').fill('Flat 12');

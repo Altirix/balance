@@ -17,6 +17,7 @@ import {
 import { t } from '../../i18n';
 import { absentLine } from './absent';
 import { AddChips } from './AddChips';
+import { Dropdown } from '../../components/Dropdown';
 import { payersProblem } from './messages';
 import { Card } from '../../components/Card';
 import '../../styles/payers-card.css';
@@ -269,7 +270,7 @@ function PaidProblem(
 
 /**
  * The one payer (G122): their name and the whole amount, muted while there is none, and a ▾. The
- * row is a picker: a native select over it changes who paid.
+ * row is a picker: the app's dropdown over it changes who paid.
  */
 function OnePayer(props: PayersCardProps & { id: string; order: readonly string[] }) {
   const { value, members, id, currency } = props;
@@ -293,21 +294,17 @@ function OnePayer(props: PayersCardProps & { id: string; order: readonly string[
       <span className="payer-one__caret" aria-hidden="true">
         ▾
       </span>
-      <select
+      <Dropdown
         id={props.pickerId}
         className="payer-one__select"
-        aria-label={t.common.paidBy}
-        aria-invalid={props.error ? true : undefined}
-        aria-describedby={props.error ? errorId : undefined}
+        label={t.common.paidBy}
+        invalid={Boolean(props.error)}
+        describedBy={props.error ? errorId : undefined}
         value={id}
-        onChange={(e) => props.onChange(replacePayer(value, id, e.target.value, props.order))}
-      >
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
+        options={options.map((o) => o.id)}
+        name={(o) => options.find((m) => m.id === o)?.name ?? ''}
+        onChange={(next) => props.onChange(replacePayer(value, id, next, props.order))}
+      />
       {props.error ? (
         <p id={errorId} className="field__error payer-one__error">
           {props.error}

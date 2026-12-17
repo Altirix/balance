@@ -295,7 +295,7 @@ export function UploadIcon({ className }: IconProps) {
   );
 }
 
-/** Settings and privacy: a shield. */
+/** Single sign-on: a shield (the provider row and button on the account screen). */
 export function ShieldIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

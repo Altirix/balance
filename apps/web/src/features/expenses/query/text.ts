@@ -148,7 +148,13 @@ function filtersSentence(terms: readonly QueryNode[], ctx: QueryContext): string
   const p = t.search.empty.phrase;
   const [category, ...more] = text('category');
   if (more.length > 0) return null;
-  const noun = category ?? (text('refunds').length > 0 ? p.refunds : p.expenses);
+  const noun =
+    category ??
+    (text('payments').length > 0
+      ? p.payments
+      : text('refunds').length > 0
+        ? p.refunds
+        : p.expenses);
   return [text('recurring').length > 0 ? p.recurring : null, noun, ...text('rest')]
     .filter((word) => word !== null)
     .join(' ');

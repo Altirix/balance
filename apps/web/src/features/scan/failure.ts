@@ -86,6 +86,10 @@ const IMAGE_FAILURES = {
   'encode-failed': 'not_image',
   'metadata-left': 'not_image',
   unsupported: 'unknown',
+  'pdf-too-large': 'too_large',
+  'pdf-active': 'not_image',
+  'pdf-locked': 'not_image',
+  'pdf-damaged': 'not_image',
 } as const satisfies Record<ImageError['code'], ScanFailureKind>;
 
 /** By the error code of a refused call (`other` for any other code). */

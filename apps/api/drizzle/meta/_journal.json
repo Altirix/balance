@@ -96,8 +96,15 @@
     {
       "idx": 13,
       "version": "7",
-      "when": 1797535037261,
-      "tag": "0013_sso",
+      "when": 1797531789021,
+      "tag": "0013_receipt_picture_size",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797539149480,
+      "tag": "0014_sso",
       "breakpoints": true
     }
   ]

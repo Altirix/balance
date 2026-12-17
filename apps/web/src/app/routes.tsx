@@ -1,4 +1,5 @@
 import type { RouteObject } from './router';
+import { Navigate } from './router';
 import { AppShell } from '../components/AppShell';
 import { CrashScreen } from './ErrorBoundary';
 import { RequireMember } from './guards';
@@ -62,9 +63,6 @@ const Recurring = lazyScreen(() =>
 const RecurringEditor = lazyScreen(() =>
   import('../screens/recurring').then((m) => ({ default: m.RecurringEditor })),
 );
-const Settings = lazyScreen(() =>
-  import('../screens/settings/Settings').then((m) => ({ default: m.Settings })),
-);
 const Summaries = lazyScreen(() =>
   import('../screens/summary').then((m) => ({ default: m.Summary })),
 );
@@ -79,6 +77,9 @@ const JsonImport = lazyScreen(() =>
 );
 const PrintView = lazyScreen(() =>
   import('../screens/export/PrintView').then((m) => ({ default: m.PrintView })),
+);
+const RestoreInto = lazyScreen(() =>
+  import('../screens/export/RestoreInto').then((m) => ({ default: m.RestoreInto })),
 );
 const ReceiptAssign = lazyScreen(() =>
   import('../screens/receipt-assign').then((m) => ({ default: m.ReceiptAssign })),
@@ -151,9 +152,11 @@ export const routes: RouteObject[] = [
           { path: '/more/presets/:presetId', element: <PresetEditor /> },
           { path: '/more/recurring', element: <Recurring /> },
           { path: '/more/recurring/:billId', element: <RecurringEditor /> },
-          { path: '/more/settings', element: <Settings /> },
+          // Settings moved onto More: old links land there.
+          { path: '/more/settings', element: <Navigate to="/more" replace /> },
           { path: '/more/export', element: <Export /> },
           { path: '/more/export/print', element: <PrintView /> },
+          { path: '/more/restore', element: <RestoreInto /> },
           { path: '/more/import', element: <SplitwiseImport /> },
         ],
       },

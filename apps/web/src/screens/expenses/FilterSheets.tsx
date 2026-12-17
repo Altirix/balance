@@ -180,9 +180,7 @@ function memberOptions(state: ProjectionState, ctx: QueryContext): Option[] {
       id: m.id,
       name: mine ? t.search.sheet.me(m.name) : m.name,
       short: mine ? t.search.chips.me : m.name,
-      lead: (
-        <MemberAvatar name={m.name} index={tones.get(m.id) ?? 0} className="filter-sheet__avatar" />
-      ),
+      lead: <MemberAvatar name={m.name} index={tones.get(m.id) ?? 0} size="row" />,
     };
   });
 }

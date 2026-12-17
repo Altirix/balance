@@ -94,6 +94,7 @@ const MERGE_ONLY = new Set<ReceiptLayoutWarning['code']>([
   'seam_line_kept',
   'seam_line_dropped',
   'seam_line_split',
+  'line_not_item',
   'line_amount_repaired',
   'totals_inconsistent',
   'payment_mismatch',
@@ -340,6 +341,28 @@ function totalOnly(built: DraftItems, totals: LayoutTotals, extras: Extras): voi
 }
 
 /**
+ * B1: a bill paid from credit on the account. When the balance before the bill, the bill's total
+ * and the balance after it add up, the credit that paid the bill is a discount of the whole bill
+ * and the total is what was left to pay: a bill of £25.00 on an account £49.88 in credit is £0.00
+ * to pay, leaving £24.88 of credit. The sign of the opening balance is told by the sums alone
+ * (suppliers print a credit with or without a minus). Totals that do not add up are kept as read.
+ */
+function withAccountCredit(totals: LayoutTotals): LayoutTotals {
+  const { totalMinor: total, openingBalanceMinor: open, closingBalanceMinor: close } = totals;
+  if (total === null || open === null || close === null || total <= 0) return totals;
+  const credit = Math.abs(open);
+  // The opening balance was a debt (charges added to it): no credit paid this bill.
+  if (credit + total === close || credit - total !== -close) return totals;
+  const used = Math.min(total, credit);
+  if (used <= 0) return totals;
+  return {
+    ...totals,
+    totalMinor: total - used,
+    discountMinor: (totals.discountMinor ?? 0) + used,
+  };
+}
+
+/**
  * Maps a coded layout reading to a scan draft. Items carry the printed list price, their tax
  * code, and the coupons printed under them (`attachCoupon`; a coupon that does not fit goes to the
  * receipt discount). The tax table gives the groups; the sums tell whether prices include the
@@ -352,7 +375,7 @@ export function layoutScanDraft(
   options: LayoutScanDraftOptions,
 ): LayoutScanDraft {
   const built = new DraftItems(reading.lines);
-  const { totals } = reading;
+  const totals = withAccountCredit(reading.totals);
   const extras = extrasOf(totals, built.discount);
   if (built.items.length === 0) totalOnly(built, totals, extras);
   const { items, itemLines, warnings } = built;
@@ -426,18 +449,27 @@ export function layoutScanDraft(
   };
 }
 
+/** Fewer letters than this in an item name and the item is checked as one with no name. */
+const NAME_MIN_LETTERS = 3;
+
 /** The items to check and the mean confidence of the lines read. */
 function confidenceOf(
   lines: readonly LayoutLine[],
   itemLines: readonly (readonly number[])[],
   draft: ScanDraft,
 ): Pick<LayoutScanDraft, 'check_items' | 'mean_confidence'> {
+  // Low OCR confidence, letters read as digits, or a second reading of the amount that the
+  // printed numbers did not settle (`3.49 3.99` on a line of one).
   const doubt = (line: LayoutLine | undefined): boolean =>
     line !== undefined &&
     ((line.confidence !== null && line.confidence < SCAN_TEXT_LOW_CONFIDENCE) ||
-      line.corrected === true);
+      line.corrected === true ||
+      (line.altLineMinor !== null && line.altLineMinor !== line.lineMinor));
+  // A name of fewer than three letters is no name (`mc`, a stray `I`).
+  const nameless = (name: string | undefined): boolean =>
+    (name ?? '').replace(/[^\p{L}]/gu, '').length < NAME_MIN_LETTERS;
   const checkItems = itemLines.flatMap((indexes, i) =>
-    draft.items[i]?.name === '' || indexes.some((k) => doubt(lines[k])) ? [i] : [],
+    nameless(draft.items[i]?.name) || indexes.some((k) => doubt(lines[k])) ? [i] : [],
   );
   const known = lines.flatMap((l) => (l.confidence === null ? [] : [l.confidence]));
   const mean =

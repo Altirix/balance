@@ -278,7 +278,11 @@ function constantsIn(dir: string, found = new Map<string, string>()): Map<string
 export function appRoutes(source = readFileSync(ROUTES_FILE, 'utf8')): string[] {
   let constants: Map<string, string> | undefined;
   const routes: string[] = [];
-  for (const m of source.matchAll(/\bpath:\s*(?:'([^']*)'|([A-Z_][A-Z0-9_]*))/g)) {
+  for (const m of source.matchAll(
+    /\bpath:\s*(?:'([^']*)'|([A-Z_][A-Z0-9_]*))(,\s*element:\s*<Navigate\b)?/g,
+  )) {
+    // A redirect shows no screen of its own: the route it goes to has the board.
+    if (m[3] !== undefined) continue;
     if (m[1] !== undefined) {
       routes.push(m[1]);
       continue;

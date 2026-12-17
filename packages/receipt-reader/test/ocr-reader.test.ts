@@ -229,6 +229,16 @@ describe('the adapter to the layout reader', () => {
     expect(toOcrPage(boxes, 'segments').lines).toHaveLength(5);
   });
 
+  it('is as sure of a row as of its name and amounts, not of a blurred quantity mark', () => {
+    const row = (quantity: number, amount: number): ReadBox[] => [
+      seg('539496', flat(20, 140, 120, 30)),
+      seg('1x', flat(220, 140, 50, 30), quantity),
+      seg('8.99', flat(400, 140, 80, 30), amount),
+    ];
+    expect(toOcrPage(row(0.13, 0.95)).lines[0]?.confidence).toBeCloseTo(95);
+    expect(toOcrPage(row(0.95, 0.3)).lines[0]?.confidence).toBeCloseTo(30);
+  });
+
   it('reads as an item line with the layout reader of core', () => {
     const layout = readReceiptLayout(toOcrPage(boxes, 'rows'), { currency: 'GBP', locale: 'en' });
     expect(layout.lines).toHaveLength(1);

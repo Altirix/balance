@@ -4,6 +4,7 @@ import { en } from '../src/i18n/en';
 import {
   ImageError,
   MAX_IMAGE_SIDE,
+  fitPicture,
   fitWithin,
   imageErrorMessage,
   readHeader,
@@ -91,13 +92,24 @@ describe('limits agree with the schema', () => {
     bytes: 1000,
     sha256: 'a'.repeat(64),
   };
-  it('uses the schema side limit and byte limit', () => {
-    expect(
-      AttachmentAddedPayload.safeParse({ ...base, width: MAX_IMAGE_SIDE, height: 1 }).success,
-    ).toBe(true);
-    expect(
-      AttachmentAddedPayload.safeParse({ ...base, width: MAX_IMAGE_SIDE + 1, height: 1 }).success,
-    ).toBe(false);
+  it('stores every photo size the pipeline makes', () => {
+    const photo = fitWithin({ width: 4000, height: 3000 }, MAX_IMAGE_SIDE);
+    expect(AttachmentAddedPayload.safeParse({ ...base, ...photo }).success).toBe(true);
+  });
+
+  it('stores every receipt picture size the pipeline makes, however long the receipt', () => {
+    for (const size of [
+      { width: 1600, height: 1600 },
+      { width: 1600, height: 9000 },
+      { width: 1200, height: 30_000 },
+      { width: 900, height: 2000 },
+    ]) {
+      const fitted = fitPicture(size);
+      expect(AttachmentAddedPayload.safeParse({ ...base, ...fitted }).success).toBe(true);
+      // The shape is kept, and a picture already inside the limits is not scaled.
+      expect(fitted.height / fitted.width).toBeCloseTo(size.height / size.width, 1);
+    }
+    expect(fitPicture({ width: 900, height: 2000 })).toEqual({ width: 900, height: 2000 });
   });
 });
 

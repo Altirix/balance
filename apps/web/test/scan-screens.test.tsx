@@ -614,6 +614,11 @@ describe('the Scanned receipt screen', () => {
       'aria-selected',
       'true',
     );
+    // The amount is there; what waits is who had the items.
+    const save = screen.getByRole('button', { name: en.expenses.form.save });
+    expect(save.previousElementSibling?.textContent?.replace(/\s+/g, ' ')).toBe(
+      en.sheets.items.footerFree('£ 8.40', 2),
+    );
     await user.type(screen.getByLabelText(en.common.description), 'Cafe');
     // Who had what is chosen in Assign items: everything to Ana.
     await user.click(screen.getByRole('button', { name: new RegExp(en.sheets.items.open) }));

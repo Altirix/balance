@@ -11,6 +11,7 @@ import {
 import {
   clearAll,
   expectScanned,
+  openScannedItem,
   saveScanned,
   scannedFooter,
   scannedLines,
@@ -335,3 +336,58 @@ function appReceiptHtml(): string {
     <div class="gap"></div><div class="gap"></div><div class="gap"></div><div class="gap"></div>
   </body></html>`;
 }
+
+test('on a wide window the charge menu of a scanned PDF opens and adds a tip', async ({
+  newDevice,
+  watch,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { a } = await startFlat(newDevice, watch);
+  await openScan(a.page);
+  await a.page.setViewportSize({ width: 1440, height: 900 });
+  const pdf = await htmlPdf(browser, tillHtml(TILL), {
+    width: '302px',
+    height: `${TILL_HEIGHT}px`,
+  });
+  await pick(a.page, [pdfPart('grocer.pdf', pdf)]);
+  await reviewOpen(a.page);
+  // The menu opens above its row, outside the Charges card: a click reaches its entries.
+  await a.page.getByRole('button', { name: 'Add tax, tip or charge' }).click();
+  await a.page.getByRole('button', { name: 'Tip', exact: true }).click();
+  await a.page.getByLabel('Tip amount').fill('1.00');
+  await expect(scannedFooter(a.page)).toContainText('£\u202f9.20');
+});
+
+test('a mouse drag on the cut-out of an item read in several places shows the next place', async ({
+  newDevice,
+  watch,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { a } = await startFlat(newDevice, watch);
+  await openScan(a.page);
+  const rows: TillRow[] = [
+    ['CORNER SHOP', ''],
+    ['', ''],
+    ['Sourdough loaf', '£2.60'],
+    ['Oat drink 1L', '£1.45'],
+    ['Sourdough loaf', '£2.60'],
+    ['', ''],
+    ['TOTAL', '£6.65'],
+  ];
+  const height = TILL_TOP * 2 + TILL_ROW * rows.length;
+  const pdf = await htmlPdf(browser, tillHtml(rows), { width: '302px', height: `${height}px` });
+  await pick(a.page, [pdfPart('shop.pdf', pdf)]);
+  await reviewOpen(a.page);
+  const sheet = await openScannedItem(a.page, 'Sourdough loaf ×2');
+  await expect(sheet.getByText('1 of 2 on the receipt · swipe')).toBeVisible();
+  const peek = (await sheet.getByRole('figure').boundingBox())!;
+  const y = peek.y + peek.height / 2;
+  await a.page.mouse.move(peek.x + peek.width * 0.8, y);
+  await a.page.mouse.down();
+  await a.page.mouse.move(peek.x + peek.width * 0.5, y, { steps: 5 });
+  await a.page.mouse.move(peek.x + peek.width * 0.2, y, { steps: 5 });
+  await a.page.mouse.up();
+  await expect(sheet.getByText('2 of 2 on the receipt · swipe')).toBeVisible();
+});
