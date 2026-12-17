@@ -47,7 +47,6 @@ test('the demo group: off by default; on, a phone opens it, adds an expense, and
 
   // Refused actions are not offered, with the reason.
   await openTab(phone.page, 'More');
-  await phone.page.getByRole('link', { name: 'Settings and privacy' }).click();
   await expect(
     phone.page.getByText('The demo group has no PIN, and its link cannot be changed.').first(),
   ).toBeVisible();

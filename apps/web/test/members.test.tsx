@@ -355,17 +355,14 @@ describe('Who are you with a big group', () => {
     expect(screen.getByLabelText(en.common.yourName)).toHaveValue('Rui');
   });
 
-  it('from Settings: marks this device, says who you are, and goes back to Settings', async () => {
+  it('from More: marks this device, says who you are, and goes back to More', async () => {
     await seedBalancesGroup({ names: names.slice(0, 3) });
     renderWho();
     const list = await screen.findByRole('list', { name: en.common.members });
     expect(screen.getByText(w.changeEyebrow)).toBeVisible();
     expect(screen.getByText(w.footChange)).toBeVisible();
     expect(within(list).getAllByText(en.common.thisDevice)).toHaveLength(1);
-    expect(screen.getByRole('link', { name: en.common.settings })).toHaveAttribute(
-      'href',
-      '/more/settings',
-    );
+    expect(screen.getByRole('link', { name: en.common.moreText })).toHaveAttribute('href', '/more');
   });
 
   it('has no filter for a small group', async () => {

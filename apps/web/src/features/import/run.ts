@@ -9,15 +9,15 @@ import { ClientEvent } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb, type EventRow } from '../../db/schema';
 import { buildEnvelope } from '../../group/envelope';
-import { loadEvents, loadOutbox, loadState, refreshPendingCount } from '../../group/local';
 import { saveMember } from '../../group/queue';
 import {
-  ImportError,
+  loadEvents,
+  loadOutbox,
+  loadState,
   queueOutbox,
-  sendDeps,
-  syncOutbox,
-  type ImportDeps,
-} from '../export/run-import';
+  refreshPendingCount,
+} from '../../group/local';
+import { ImportError, sendDeps, syncOutbox, type ImportDeps } from '../export/run-import';
 import { saveEvent } from '../expenses/save';
 import {
   checkImportCapacity,

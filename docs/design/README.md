@@ -67,7 +67,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Open](#open) (1)
 - [Unlock](#unlock) (1)
 - [Group](#group) (1)
-- [Restore](#restore) (2)
+- [Restore](#restore) (7)
 - [Scan](#scan) (14)
 - [Pay](#pay) (2)
 - [Refund](#refund) (1)
@@ -79,7 +79,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Categories](#categories) (4)
 - [Category](#category) (5)
 - [Recurring](#recurring) (6)
-- [Settings](#settings) (7)
+- [Settings](#settings) (6)
 - [Export](#export) (1)
 - [Print](#print) (1)
 - [Import](#import) (6)
@@ -1056,7 +1056,7 @@ Route `/who` · search found no one (more than 12 members)
 
 ### who-are-you-from-settings
 
-Route `/who` · opened from Settings to switch
+Route `/who` · opened from More to switch
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1116,7 +1116,7 @@ Route `/deleted`
 
 ### restore
 
-Route `/import`
+Route `/import` · from the start page: makes a new group
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1132,6 +1132,56 @@ Route `/import` · a checked file, before the new group is made
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/RestorePreview.png" width="320" alt="Board RestorePreview"></td><td><img src="app/light/mobile/restore-preview.webp" width="320" alt="App, restore-preview, light"></td><td>2.8%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RestorePreviewDark.png" width="320" alt="Board RestorePreviewDark"></td><td><img src="app/dark/mobile/restore-preview.webp" width="320" alt="App, restore-preview, dark"></td><td>3.2%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+### restore-into
+
+Route `/more/restore` · Your data › Restore a backup: pick a file
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreInto.png" width="320" alt="Board RestoreInto"></td><td><img src="app/light/mobile/restore-into.webp" width="320" alt="App, restore-into, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoDark.png" width="320" alt="Board RestoreIntoDark"></td><td><img src="app/dark/mobile/restore-into.webp" width="320" alt="App, restore-into, dark"></td><td></td></tr>
+</table>
+
+### restore-into-check
+
+Route `/more/restore` · step 1: what the file holds and what it replaces here
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoCheck.png" width="320" alt="Board RestoreIntoCheck"></td><td><img src="app/light/mobile/restore-into-check.webp" width="320" alt="App, restore-into-check, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoCheckDark.png" width="320" alt="Board RestoreIntoCheckDark"></td><td><img src="app/dark/mobile/restore-into-check.webp" width="320" alt="App, restore-into-check, dark"></td><td></td></tr>
+</table>
+
+### restore-into-members
+
+Route `/more/restore` · step 2: match the members
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoMembers.png" width="320" alt="Board RestoreIntoMembers"></td><td><img src="app/light/mobile/restore-into-members.webp" width="320" alt="App, restore-into-members, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoMembersDark.png" width="320" alt="Board RestoreIntoMembersDark"></td><td><img src="app/dark/mobile/restore-into-members.webp" width="320" alt="App, restore-into-members, dark"></td><td></td></tr>
+</table>
+
+### restore-into-confirm
+
+Route `/more/restore` · the red confirm sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoConfirm.png" width="320" alt="Board RestoreIntoConfirm"></td><td><img src="app/light/mobile/restore-into-confirm.webp" width="320" alt="App, restore-into-confirm, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoConfirmDark.png" width="320" alt="Board RestoreIntoConfirmDark"></td><td><img src="app/dark/mobile/restore-into-confirm.webp" width="320" alt="App, restore-into-confirm, dark"></td><td></td></tr>
+</table>
+
+### restore-into-done
+
+Route `/more/restore` · the restore went out
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoDone.png" width="320" alt="Board RestoreIntoDone"></td><td><img src="app/light/mobile/restore-into-done.webp" width="320" alt="App, restore-into-done, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoDoneDark.png" width="320" alt="Board RestoreIntoDoneDark"></td><td><img src="app/dark/mobile/restore-into-done.webp" width="320" alt="App, restore-into-done, dark"></td><td></td></tr>
 </table>
 
 ## Scan
@@ -1558,19 +1608,9 @@ Route `/more/recurring/:billId` · a bill whose amount varies, estimate from a s
 
 ## Settings
 
-### settings
-
-Route `/more/settings`
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Settings.png" width="320" alt="Board Settings"></td><td><img src="app/light/mobile/settings.webp" width="320" alt="App, settings, light"></td><td>2.7%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsDark.png" width="320" alt="Board SettingsDark"></td><td><img src="app/dark/mobile/settings.webp" width="320" alt="App, settings, dark"></td><td>2.5%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-</table>
-
 ### settings-pin
 
-Route `/more/settings` · the Group PIN row: the PIN sheet, no PIN yet
+Route `/more` · the Group PIN row on More: the PIN sheet, no PIN yet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1580,7 +1620,7 @@ Route `/more/settings` · the Group PIN row: the PIN sheet, no PIN yet
 
 ### settings-link
 
-Route `/more/settings` · the Group link row: the new link sheet
+Route `/more` · the Group link row on More: the new link sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1590,7 +1630,7 @@ Route `/more/settings` · the Group link row: the new link sheet
 
 ### settings-leave
 
-Route `/more/settings` · the Leave row: the leave confirm sheet
+Route `/more` · the Leave row on More: the leave confirm sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1600,7 +1640,7 @@ Route `/more/settings` · the Leave row: the leave confirm sheet
 
 ### settings-delete
 
-Route `/more/settings` · the Delete row: the delete confirm sheet
+Route `/more` · the Delete row on More: the delete confirm sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1610,7 +1650,7 @@ Route `/more/settings` · the Delete row: the delete confirm sheet
 
 ### settings-pin-set
 
-Route `/more/settings` · the Group PIN row with a PIN: change it
+Route `/more` · the Group PIN row on More with a PIN: change it
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1620,7 +1660,7 @@ Route `/more/settings` · the Group PIN row with a PIN: change it
 
 ### settings-pin-remove
 
-Route `/more/settings` · the Group PIN row with a PIN: remove it
+Route `/more` · the Group PIN row on More with a PIN: remove it
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
