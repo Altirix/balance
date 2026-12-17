@@ -1173,6 +1173,38 @@ function countBeforeUnit(
 }
 
 /**
+ * D12: an invoice table row, `Home Broadband 1 £20.83 £4.17 £25.00` (quantity, price ex VAT, VAT,
+ * price): two or more prices right before the line amount, maybe a bare count before them. The
+ * name ends before the columns. A column is the unit price only when the count times it gives the
+ * line; a net or tax column is not. Null when fewer than two prices end the label.
+ */
+function priceColumns(
+  words: readonly string[],
+  lastAt: number,
+  line: number,
+  exponent: number,
+  marks: readonly string[],
+): { quantity: number; quantitySeen: boolean; unit: number | null; nameEnd: number } | null {
+  const prices: number[] = [];
+  let start = lastAt;
+  while (start >= 0) {
+    const p = readPriceWord(words[start] ?? '', exponent, marks);
+    if (p === null || p.negative || p.code !== null) break;
+    prices.push(p.minor);
+    start -= 1;
+  }
+  if (prices.length < 2) return null;
+  const word = words[start] ?? '';
+  const isCount = word.length >= 1 && word.length <= 2 && [...word].every((ch) => isDigit(ch));
+  const count = isCount && Number(word) >= 1 ? Number(word) : null;
+  const nameEnd = count === null ? start + 1 : start;
+  if (letterCount(words.slice(0, nameEnd).join('')) < 2) return null;
+  const quantity = count ?? 1;
+  const unit = prices.find((p) => p * quantity === Math.abs(line)) ?? null;
+  return { quantity, quantitySeen: count !== null, unit, nameEnd };
+}
+
+/**
  * Reads `[item number] [quantity] [unit price]` in the label of a row, with OCR noise between
  * the parts. The item number is one of the first words; the unit price is the last price word.
  */
@@ -1203,6 +1235,11 @@ function codedLabel(
         before: label.slice(0, numberAt >= 0 ? numberAt : unitAt - 1),
       };
     }
+  }
+  if (numberAt < 0 && !q.seen && line !== null && unit !== null) {
+    const columns = priceColumns(words, unitAt, line, exponent, marks);
+    if (columns !== null)
+      return { itemNumber, ...columns, before: label.slice(0, columns.nameEnd) };
   }
   let nameEnd = words.length;
   if (numberAt >= 0) nameEnd = numberAt;
