@@ -106,7 +106,7 @@ pnpm --filter @balance/web dev
 
 `API_ENV=development` accepts the example passwords and the in-memory file store. Never use it on a server. `config/api.env.example` lists every setting.
 
-The README and the user guide show the app pictures in `docs/design/app`. To retake them, run `pnpm design:docs` (e2e spec 49 on the shared fixture `docs/design/fixture.json`). In CI, run the Design pictures workflow by hand.
+The README and the user guide show the app pictures in `docs/design/app`. To retake them, run `pnpm design:docs` (e2e spec 49 on the shared fixture `docs/design/fixture.json`). In CI, run the Design pictures workflow by hand. The design boards live in `docs/design/canvas`, and `pnpm design:boards` draws their pictures (see `docs/design/design-map.md`).
 
 ## 4. Run the tests
 
@@ -500,7 +500,7 @@ Each file also has a signed build provenance attestation. `gh attestation verify
 
 After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
 
-After the release, the `screenshots` job runs the Design pictures workflow (`.github/workflows/design-pictures.yml`) on `main`: it takes every picture in `docs/design` again (`pnpm design:docs` and `pnpm design:parts`), uploads them as the `design-pictures` artifact and, when a picture changed, opens a pull request named "Design pictures after vX". Run that workflow by hand (Actions, Design pictures, Run workflow) to retake the pictures from any branch for review. Opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
+After the release, the `screenshots` job runs the Design pictures workflow (`.github/workflows/design-pictures.yml`) on `main`: it takes every picture in `docs/design` again (`pnpm design:docs`, `pnpm design:parts` and `pnpm design:boards`), uploads them as the `design-pictures` artifact and, when a picture changed, opens a pull request named "Design pictures after vX". Run that workflow by hand (Actions, Design pictures, Run workflow) to retake the pictures from any branch for review. Opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
 
 When a check fails, no release is made. Fix it on `main`, then push a new tag with the next patch version. Do not move a pushed tag.
 
