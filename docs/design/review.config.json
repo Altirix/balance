@@ -45,6 +45,7 @@
   },
   "boards": {
     "canvasDir": "docs/design/canvas",
+    "fonts": "tools/ci/board-fonts/fonts.conf",
     "staleAbove": 0,
     "ownSize": [
       "Part*",

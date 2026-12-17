@@ -21,6 +21,7 @@ const windows = { phone: { width: 390, height: 900 }, desktop: { width: 1280, he
 
 const config = (extra: Partial<BoardsConfig> = {}): BoardsConfig => ({
   canvasDir: 'canvas',
+  fonts: 'fonts.conf',
   staleAbove: 0,
   ownSize: [],
   noDark: {},

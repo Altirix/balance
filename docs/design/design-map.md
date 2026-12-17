@@ -61,7 +61,7 @@ pnpm design:boards --boards Main,BalancesDark
 pnpm design:boards --check            # what CI runs: fails on a stale picture or a wrong size
 ```
 
-A board is the phone window (390 by 900) or the desktop window (1280 by 1080) of `fixture.json`, unless it is listed under `ownSize` in `review.config.json` (shared parts, tokens, and the long full-page boards). Fonts and pictures come from `canvas/assets` and the app's Inter files, never the network, so every machine draws the same picture.
+A board is the phone window (390 by 900) or the desktop window (1280 by 1080) of `fixture.json`, unless it is listed under `ownSize` in `review.config.json` (shared parts, tokens, and the long full-page boards). Fonts and pictures come from `canvas/assets` and the app's Inter files, never the network, and Chromium sees only the system fonts in `tools/ci/board-fonts`, so every machine draws the same picture. A committed picture counts as stale when its drift score against a new drawing is above `staleAbove`.
 
 After the pull request merges, the canvas is published again from main: the changed `.dc.html` files and `canvas.json`, with the canvas's own paths `project/<file>`. A change made on the canvas directly is copied back into `canvas/` in a pull request, or it is lost at the next publish.
 

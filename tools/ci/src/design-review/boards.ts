@@ -23,6 +23,8 @@ import { readIfThere } from './docs.js';
 export interface BoardsConfig {
   /** The canvas files: `boards/<Board>.dc.html`, `canvas.json`, `assets/<blob id>.<ext>`. */
   canvasDir: string;
+  /** The fontconfig file Chromium draws with: the only system fonts it sees (tools/ci/board-fonts). */
+  fonts: string;
   /**
    * Drift score (percent of cells, the `drift` measure) above which a committed picture counts as
    * stale. The measure forgives anti-aliasing and 1-pixel shifts, so machines that draw text
@@ -360,7 +362,10 @@ export async function designBoards(
       return size === undefined ? [] : [{ name, source, size }];
     });
   const lines: string[] = [];
-  const browser = await chromium.launch(chromiumLaunchOptions());
+  const browser = await chromium.launch({
+    ...chromiumLaunchOptions(),
+    env: { ...process.env, FONTCONFIG_FILE: fromRoot(boards.fonts) },
+  });
   try {
     const page = await (await browser.newContext({ deviceScaleFactor: 1 })).newPage();
     await serveFromRepo(page, join(canvasDir, 'assets'));
