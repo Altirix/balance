@@ -83,6 +83,9 @@ export const sheets = {
     notAssigned: (n: number) => `${n} not assigned`,
     footerEmpty: (amount: string) => `${amount} · add items to split it`,
     footerEmptyNoAmount: 'Add items to split it',
+    /** Items that no one had yet (board ScanItemsForm): "£25.00 · 1 item not assigned". */
+    footerFree: (amount: string, n: number) =>
+      `${amount} · ${n === 1 ? '1 item' : `${n} items`} not assigned`,
     left: (gap: string) => `left to add ${gap}`,
     over: (gap: string) => `over by ${gap}`,
     leftLabel: 'left to add',

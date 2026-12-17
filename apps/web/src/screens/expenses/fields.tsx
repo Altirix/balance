@@ -159,12 +159,3 @@ export function SwitchRow({ id, label, sub, checked, onChange }: SwitchRowProps)
     </Row>
   );
 }
-
-/** Round letter for a member. Decorative: the name is always next to it. */
-export function Avatar({ letter }: { letter: string }) {
-  return (
-    <span className="avatar" aria-hidden="true">
-      {letter}
-    </span>
-  );
-}
