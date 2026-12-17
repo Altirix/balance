@@ -33,25 +33,15 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Format check
-        run: pnpm format:check
-
-      - name: Lint
-        run: pnpm lint
-
-      # Unused files and dependencies fail; unused exports are listed as warnings.
-      - name: Dead code
-        run: pnpm knip
-
-      - name: Duplication
-        run: pnpm duplication
-
-      # Run-time import cycles and the layer rules on the resolved module graph.
-      - name: Module graph
-        run: pnpm depcruise
-
-      - name: Typecheck
-        run: pnpm typecheck
+      # Side by side on the runner's 4 cores (one group each in the log): lint and typecheck take
+      # about 40 seconds each, one after the other they took over 100. Dead code: unused files and
+      # dependencies fail, unused exports are warnings. Module graph: run-time import cycles and
+      # the layer rules on the resolved module graph.
+      - name: Format, lint, dead code, duplication, module graph, typecheck
+        run: >-
+          tools/ci/parallel.sh 'Format check=pnpm format:check' 'Lint=pnpm lint'
+          'Dead code=pnpm knip' 'Duplication=pnpm duplication' 'Module graph=pnpm depcruise'
+          'Typecheck=pnpm typecheck'
 
       # A schema change with no migration would reach a server as a missing column.
       - name: Migrations match the schema
