@@ -60,6 +60,8 @@ interface PaddleWorkerDeps {
   /** The picture as grey pixels. */
   decode?: (image: Blob) => Promise<OcrPicture>;
   digest?: (bytes: ArrayBuffer) => Promise<string>;
+  /** The worker's own origin: every reader file must come from it. */
+  origin?: string;
 }
 
 /** A reader file that would not load, or not the pinned bytes. */
@@ -129,10 +131,22 @@ export function createPaddleWorker(
   const readFile = deps.readFile ?? readFileDefault;
   const decode = deps.decode ?? decodeDefault;
   const digest = deps.digest ?? sha256Hex;
+  const origin = deps.origin ?? globalThis.location.origin;
   let started: Promise<Started> | null = null;
 
+  /**
+   * A file URL of the setup, once it is known to be of the worker's own origin. The page is the
+   * only sender, but the worker does not take that on trust: a URL elsewhere is never fetched or
+   * imported.
+   */
+  const ownUrl = (setup: PaddleSetup, key: keyof PaddleSetup['urls']): string => {
+    const url = setup.urls[key];
+    if (new URL(url, origin).origin !== origin) throw new PaddleLoadError(`origin ${key}`);
+    return url;
+  };
+
   const pinned = async (setup: PaddleSetup, key: keyof PaddleSetup['urls']) => {
-    const bytes = await readFile(setup.urls[key], setup.cacheName);
+    const bytes = await readFile(ownUrl(setup, key), setup.cacheName);
     if ((await digest(bytes)) !== setup.sha256[key]) {
       throw new PaddleLoadError(`integrity ${setup.urls[key]}`);
     }
@@ -143,7 +157,7 @@ export function createPaddleWorker(
     // The runtime file is checked before it runs: its bytes come from the cache, and the module
     // is then loaded from the same URL (the service worker or the HTTP cache answers it).
     await pinned(setup, 'runtime');
-    const ort = await importRuntime(setup.urls.runtime);
+    const ort = await importRuntime(ownUrl(setup, 'runtime'));
     const [wasm, det, rec] = await Promise.all([
       pinned(setup, 'wasm'),
       pinned(setup, 'detector'),

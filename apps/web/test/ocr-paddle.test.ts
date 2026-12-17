@@ -230,6 +230,7 @@ describe('the PaddleOCR worker', () => {
     const posted: PaddleFromWorker[] = [];
     const imported: string[] = [];
     const worker = createPaddleWorker((m) => posted.push(m), {
+      origin: ORIGIN,
       importRuntime: (url) => {
         imported.push(url);
         return Promise.resolve(fake.ort);
@@ -284,6 +285,32 @@ describe('the PaddleOCR worker', () => {
     const again = start();
     await again.worker.handle(read(2));
     expect(again.posted.at(-1)).toMatchObject({ type: 'done', id: 2 });
+  });
+
+  it('never fetches or imports a reader file from another origin', async () => {
+    const { worker, posted, imported } = start();
+    const message = read(1);
+    await worker.handle({
+      ...message,
+      setup: {
+        ...message.setup,
+        urls: { ...message.setup.urls, detector: 'https://elsewhere.test/d' },
+      },
+    });
+    expect(posted.at(-1)).toMatchObject({
+      type: 'error',
+      id: 1,
+      code: 'load',
+      message: 'paddle load: origin detector',
+    });
+    const runtimeAway = start();
+    await runtimeAway.worker.handle({
+      ...message,
+      setup: { ...message.setup, urls: { ...message.setup.urls, runtime: '//elsewhere.test/r' } },
+    });
+    expect(runtimeAway.imported).toEqual([]);
+    expect(runtimeAway.posted.at(-1)).toMatchObject({ type: 'error', code: 'load' });
+    expect(imported).toEqual(['u/r']);
   });
 
   it('names memory errors by their text, start failures load, the rest failed', () => {

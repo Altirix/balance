@@ -38,6 +38,13 @@ function decodeXml(text: string): string {
     .replace(/&amp;/g, '&');
 }
 
+/** The text without its closing slashes. A loop, not `/\/+$/`: that pattern backtracks on long runs of slashes. */
+function trimTrailingSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '/') end -= 1;
+  return text.slice(0, end);
+}
+
 /**
  * S3 compatible object storage over `fetch`, signed with SigV4 (`sigv4.ts`). Works with MinIO
  * and AWS S3 in path style. No dependency. Errors carry the HTTP status only, never a URL, a key,
@@ -47,7 +54,7 @@ export function createS3Storage(options: S3Options): S3Storage {
   const doFetch = options.fetch ?? fetch;
   const now = options.now ?? (() => new Date());
   const timeoutMs = options.timeoutMs ?? 30_000;
-  const base = options.endpoint.replace(/\/+$/, '');
+  const base = trimTrailingSlashes(options.endpoint);
 
   /**
    * Sends one signed request. The timeout covers the time until the response headers arrive.
