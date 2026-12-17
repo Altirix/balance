@@ -24,7 +24,16 @@ export type RowKeyword =
   /** A sum of the discounts above. Ignored when a discount row was already read. */
   | 'discount_summary'
   /** A total. The parser keeps the largest one, the last of equals. */
-  | 'total';
+  | 'total'
+  /**
+   * A note about the line above, never an item or part of a name: the end date of an offer on a
+   * bill ("Offer end date: 29th August 2027").
+   */
+  | 'note'
+  /** The account balance before this bill ("Balance brought forward -£49.88"). Not a payment. */
+  | 'balance_open'
+  /** The account balance after this bill ("Balance Credit £24.88"). Not a payment. */
+  | 'balance_close';
 
 /** One rule: the first rule (in table order) with a matching phrase sets the row kind. */
 interface KeywordRule {

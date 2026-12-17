@@ -417,6 +417,12 @@ type LayoutRow =
   | { readonly t: 'tax'; readonly minor: number; readonly included?: boolean }
   | { readonly t: 'payment'; readonly minor: number; readonly split: number | null }
   | { readonly t: 'count'; readonly count: number | null }
+  /**
+   * B1: an account balance of a bill, before (`open`) or after (`close`) this bill. `minor` is
+   * signed: what the account owes, so a credit is negative (`Credit £24.88` is -2488). The sign
+   * of an opening balance is printed differently by each supplier, so it is kept as printed.
+   */
+  | { readonly t: 'balance'; readonly which: 'open' | 'close'; readonly minor: number }
   | { readonly t: 'savings'; readonly minor: number; readonly coupons: number | null };
 
 /** Reads a percent word ("20.00%", "0%") as basis points. */
@@ -717,6 +723,7 @@ function readNoAmount(
   if (letterCount(text) < 3) return { t: 'skip' };
   const kw = matchKeyword(folded, layout.base);
   if (kw === 'suggest') return { t: 'suggest' };
+  if (kw === 'note' || kw === 'balance_open' || kw === 'balance_close') return { t: 'skip' };
   if (kw === 'payment' || kw === 'tip' || kw === 'service' || kw === 'discount') {
     return { t: 'kwhead', kw };
   }
@@ -766,8 +773,17 @@ function readKeywordRow(
     }
     case 'suggest':
       return { t: 'suggest' };
+    case 'balance_open':
+    case 'balance_close': {
+      const negative = tail.price.negative || tail.negative;
+      // `Credit £24.88` or `£24.88 CR`, anywhere on the row.
+      const credit = letterWords(words.join(' ')).some((w) => w === 'credit' || w === 'cr');
+      const owed = negative || (kw === 'balance_close' && credit) ? -minor : minor;
+      return { t: 'balance', which: kw === 'balance_open' ? 'open' : 'close', minor: owed };
+    }
     case 'info':
     case 'noise':
+    case 'note':
       return { t: 'skip' };
     default:
       return null;
@@ -1390,8 +1406,16 @@ class LayoutWalker {
         this.flushNames();
         return true;
       case 'colhead':
+        // B3: rows right above a column header are headings of the table (`Talk`), never names.
         this.header = true;
+        this.pendingNames = [];
+        return true;
+      case 'balance':
+        this.hasEnd = true;
+        this.closeAfterLines();
         this.flushNames();
+        if (read.which === 'open') this.totals.openingBalanceMinor = read.minor;
+        else this.totals.closingBalanceMinor = read.minor;
         return true;
       case 'suggest':
         this.inSuggest = true;
@@ -1790,6 +1814,26 @@ function extraTotals(
   return { tipMinor: sum('tip'), serviceMinor: sum('service'), discountMinor: sum('discount') };
 }
 
+/**
+ * B2: a row that prints a price before and after its discounts (`£49.00 £25.00`, the first struck
+ * through), with the discount rows under it. When the discounts add up to the gap, the row's line
+ * is the price before them and the discount rows take it down: both amounts are explained, so
+ * neither is a second reading to choose from.
+ */
+function withWasPrices(lines: readonly LayoutLine[]): LayoutLine[] {
+  const out = [...lines];
+  out.forEach((line, i) => {
+    const was = line.altLineMinor;
+    if (was === null || line.lineMinor <= 0 || was <= line.lineMinor) return;
+    let off = 0;
+    for (let k = i + 1; k < out.length && (out[k] as LayoutLine).lineMinor < 0; k += 1) {
+      off -= (out[k] as LayoutLine).lineMinor;
+    }
+    if (off === was - line.lineMinor) out[i] = { ...line, lineMinor: was, altLineMinor: null };
+  });
+  return out;
+}
+
 /** The joined box of OCR lines, normalised to the picture, or null. */
 function joinedBox(
   indexes: readonly number[],
@@ -1841,7 +1885,8 @@ export function readReceiptLayout(
     return box === null ? null : { page, box };
   };
   const walker = new LayoutWalker(rows, exponent, layout, page, placeOf).walk();
-  const { lines, groups } = walker;
+  const { groups } = walker;
+  const lines = withWasPrices(walker.lines);
   let totals = walker.totals;
   // A "subtotal" equal to the total on a receipt with tax is a total with the tax in it (D4):
   // it is no total before tax.
