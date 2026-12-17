@@ -38,7 +38,10 @@ interface MemberDetailProps {
   group: GroupRow;
   /** Linked members of the group (D52). */
   links: MemberLinksResponse;
+  /** A date change picked earlier, kept when coming back from its review. */
+  change?: PeriodChange;
   onBack: () => void;
+  /** Save with a date change: on to its review step, which saves it. */
   onReview: (change: PeriodChange) => void;
   /** Archived or restored: back to the list with this message. */
   onDone: (message: string) => void;
@@ -57,6 +60,8 @@ export function MemberDetail(props: MemberDetailProps) {
   const open = !member.archived;
   const toast = useToast();
   const named = useNameDraft(ctx, member);
+  // A picked date waits for Save, like the name, so one footer saves the whole card.
+  const [change, setChange] = useState<PeriodChange | null>(props.change ?? null);
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
@@ -65,7 +70,7 @@ export function MemberDetail(props: MemberDetailProps) {
         onBack={props.onBack}
         backLabel={t.members.detail.back}
       />
-      <DetailsCard {...props} locked={locked} named={named} />
+      <DetailsCard {...props} locked={locked} named={named} picked={change} onPick={setChange} />
       {accounts && open ? (
         <AccountSection group={props.group} member={member} links={links} self={self} />
       ) : null}
@@ -83,8 +88,18 @@ export function MemberDetail(props: MemberDetailProps) {
       ) : (
         <RestoreCard ctx={ctx} member={member} onDone={onDone} />
       )}
-      {locked ? null : <SaveName ctx={ctx} member={member} draft={named} onSaved={toast.show} />}
+      {/* Before the footer: the screen ends in it, so it pins to the bottom. */}
       <Toast message={toast.message} onDone={toast.clear} />
+      {locked ? null : (
+        <SaveChanges
+          ctx={ctx}
+          member={member}
+          draft={named}
+          change={change}
+          onReview={props.onReview}
+          onSaved={toast.show}
+        />
+      )}
     </section>
   );
 }
@@ -97,8 +112,15 @@ function DetailsCard({
   member,
   locked,
   named,
-  onReview,
-}: MemberDetailProps & { locked: boolean; named: NameDraft }) {
+  picked,
+  onPick,
+}: MemberDetailProps & {
+  locked: boolean;
+  named: NameDraft;
+  /** The date change waiting for Save. */
+  picked: PeriodChange | null;
+  onPick: (change: PeriodChange) => void;
+}) {
   const d = t.members.detail;
   const today = dateInZone(ctx.timeZone);
   const { periods } = member.data;
@@ -110,7 +132,7 @@ function DetailsCard({
     // Last day errors show on its row, whether it moves out or changes the day.
     const row = kind === 'rejoin' ? 'rejoin' : 'last';
     try {
-      onReview(planPeriods(member, kind, date));
+      onPick(planPeriods(member, kind, date));
       setErrors({});
     } catch (caught) {
       setErrors({ [row]: rosterMessage(caught) });
@@ -151,10 +173,13 @@ function DetailsCard({
               id="leave-date"
               label={d.leaveLabel}
               sub={d.leaveSub}
-              date={lastDay ?? ''}
+              date={
+                picked !== null && picked.kind !== 'rejoin' ? (picked.date ?? '') : (lastDay ?? '')
+              }
               error={errors.last ?? null}
               none={
-                lastDay === null
+                lastDay === null ||
+                (picked !== null && picked.kind !== 'rejoin' && picked.date === null)
                   ? undefined
                   : { label: d.removeLeave, onUse: () => review('editLeave', null) }
               }
@@ -167,7 +192,7 @@ function DetailsCard({
               id="rejoin-date"
               label={d.rejoinLabel}
               sub={d.rejoinSub}
-              date=""
+              date={picked?.kind === 'rejoin' ? (picked.date ?? '') : ''}
               error={errors.rejoin ?? null}
               onDate={(day) => review('rejoin', day)}
             />
@@ -239,18 +264,23 @@ function NameRow({
 }
 
 /**
- * The form footer of a changed name (Shared parts "Sticky form footer"): Save, and a failed save as
- * the red line above it. A saved name is a toast.
+ * The form footer (Shared parts "Sticky form footer"), shown once the name or a date changed:
+ * Save stores the name, then a date change goes on to its review step, which saves it. A failed
+ * save is the red line above it; a saved name is a toast.
  */
-function SaveName({
+function SaveChanges({
   ctx,
   member,
   draft,
+  change,
+  onReview,
   onSaved,
 }: {
   ctx: ExpenseScreenContext;
   member: MemberRecord;
   draft: NameDraft;
+  change: PeriodChange | null;
+  onReview: (change: PeriodChange) => void;
   onSaved: (message: string) => void;
 }) {
   const d = t.members.detail;
@@ -258,27 +288,31 @@ function SaveName({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  async function rename() {
+  async function save() {
     setFailed(false);
-    if (check.error !== null) {
+    if (changed && check.error !== null) {
       document.getElementById('rename-field')?.focus();
       return;
     }
-    const clean = normalizeLabel(name);
-    setBusy(true);
-    try {
-      const payload = { name: clean, payment_handles: member.data.payment_handles };
-      await saveMember(ctx, member, { type: 'member.updated', payload });
-      setName(clean);
-      onSaved(d.renamed(clean));
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
+    if (changed) {
+      const clean = normalizeLabel(name);
+      setBusy(true);
+      try {
+        const payload = { name: clean, payment_handles: member.data.payment_handles };
+        await saveMember(ctx, member, { type: 'member.updated', payload });
+        setName(clean);
+        if (change === null) onSaved(d.renamed(clean));
+      } catch {
+        setFailed(true);
+        return;
+      } finally {
+        setBusy(false);
+      }
     }
+    if (change !== null) onReview(change);
   }
 
-  if (!changed) return null;
+  if (!changed && change === null) return null;
   return (
     <div className="form-actions">
       {failed ? (
@@ -290,9 +324,9 @@ function SaveName({
         type="button"
         className="button button--block"
         disabled={busy}
-        onClick={() => void rename()}
+        onClick={() => void save()}
       >
-        {d.saveName}
+        {t.common.save}
       </button>
     </div>
   );

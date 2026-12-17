@@ -35,6 +35,11 @@ html:has(.form-actions) {
   background: var(--color-surface);
 }
 
+/* On desktop there is no tab bar under it either: the same room below its button. */
+.app-shell--wide .form-actions {
+  padding-bottom: var(--space-3);
+}
+
 html:has(.app-shell--sheet .form-actions) {
   scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
 }
@@ -58,31 +63,55 @@ html:has(.app-shell--sheet .form-actions) {
   text-align: center;
 }
 
-/* A form shorter than its screen still ends in the footer at the bottom edge (full-screen sheets
-   and the desktop modal panel): the screen and its form fill the height, and the space left over
-   goes above the footer. The form keeps the stack's one column and gap. */
-.app-shell--sheet .app-main:has(> * > form > .form-actions) {
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 0;
+/* A screen that ends in the footer fills the window, so the footer sits at the bottom edge (above
+   the tab bar on a phone) when the screen is short, and has no gap under it at the end of a long
+   one. The screen, and its form when the footer is the form's, turn into one flex column with the
+   stack's gap; the space left over goes above the footer. The desktop modal panel's screen fills
+   the panel the same way. */
+.app-main:has(
+  > * > .form-actions:last-child,
+  > * > form:last-child > .form-actions:last-child,
+  > .app-desk > .app-desk__main > * > .form-actions:last-child
+) {
+  padding-bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
 }
 
-:is(.app-shell--sheet .app-main, .desk-panel--modal) > :has(> form > .form-actions) {
-  display: flex;
+:is(.app-main, .app-desk__main)
+  > :has(> .form-actions:last-child, > form:last-child > .form-actions:last-child) {
+  min-height: calc(
+    100dvh - var(--size-header-space) - env(safe-area-inset-top) - var(--space-6) -
+      var(--size-nav-space) - env(safe-area-inset-bottom)
+  );
+}
+
+.desk-panel--modal > :has(> form > .form-actions) {
   flex: 1;
-  flex-direction: column;
 }
 
-:is(.app-shell--sheet .app-main, .desk-panel--modal) > * > form:has(> .form-actions) {
+/* A screen kept mounted while hidden (Settle up's pick step) stays hidden. */
+:is(.app-main, .app-desk__main, .desk-panel--modal)
+  > :not([hidden]):has(> .form-actions:last-child, > form:last-child > .form-actions:last-child),
+:is(.app-main, .app-desk__main, .desk-panel--modal)
+  > *
+  > form:not([hidden]):last-child:has(> .form-actions:last-child) {
   display: flex;
-  flex: 1;
   flex-direction: column;
 }
 
-:is(.app-shell--sheet .app-main, .desk-panel--modal) > * > form:has(> .form-actions) > * {
+:is(.app-main, .app-desk__main, .desk-panel--modal)
+  > *
+  > form:last-child:has(> .form-actions:last-child) {
+  flex: 1;
+}
+
+:is(.app-main, .app-desk__main, .desk-panel--modal) > :has(> .form-actions:last-child) > *,
+:is(.app-main, .app-desk__main, .desk-panel--modal)
+  > *
+  > form:last-child:has(> .form-actions:last-child)
+  > * {
   min-width: 0;
 }
 
-:is(.app-shell--sheet .app-main, .desk-panel--modal) > * > form > .form-actions {
+:is(.app-main, .app-desk__main, .desk-panel--modal) .form-actions {
   margin-top: auto;
 }

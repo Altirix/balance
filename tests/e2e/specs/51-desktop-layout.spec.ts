@@ -163,3 +163,55 @@ test('an item open beside the receipt on a wide window closes with Done', async 
   // The change was kept: the line is in the list.
   await expect(page.getByText('Tea', { exact: true })).toBeVisible();
 });
+
+test('the header tabs stay in the same place on every tab of a wide window', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/group');
+  const tabs = page.getByRole('navigation', { name: 'Group' });
+  const places = new Set<number>();
+  // Balances and Expenses have an action in the header (share, add); the others have none.
+  for (const tab of ['Balances', 'Expenses', 'Activity', 'Summary', 'More']) {
+    await tabs.getByRole('link', { name: tab }).click();
+    await expect(tabs.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page');
+    const box = await tabs.boundingBox();
+    places.add(Math.round(box?.x ?? -1));
+  }
+  expect(places.size).toBe(1);
+});
+
+test('a form footer ends at the bottom edge, with no space under it, on a short screen', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  const footerEdge = () =>
+    page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      const footer = document.querySelector('.form-actions')?.getBoundingClientRect();
+      const nav = document.querySelector('.bottom-nav')?.getBoundingClientRect();
+      // Under the footer: the tab bar's gap on a phone, the window's edge on desktop.
+      return (nav?.top ?? innerHeight) - (footer?.bottom ?? 0);
+    });
+
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 900 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto('/more/members');
+    await page.getByRole('button', { name: 'Manage Ben' }).click();
+    await page.getByLabel('Name').fill('Benny');
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+    const gap = await footerEdge();
+    expect(gap, `space under the footer at ${size.width}px`).toBeGreaterThanOrEqual(0);
+    expect(gap, `space under the footer at ${size.width}px`).toBeLessThanOrEqual(24);
+  }
+});

@@ -1099,6 +1099,7 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Members' }).click();
     await page.getByRole('button', { name: 'Manage Dan' }).click();
     await pickFormDate(page, daysAgo(10), 'Last day');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: 'Save change' }).click();
     await page.getByText('The active days of Dan were saved.').waitFor();
     await openEdit(page, 'Taxi');
