@@ -1,24 +1,34 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
-import { ExpenseCreatedPayload } from '@balance/schema';
+import { ExpenseCreatedPayload, SCAN_BUSY_CODE, SCAN_QUOTA_CODE } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { getScanStatus } from '../src/api/scan';
 import { ApiError } from '../src/api/client';
-import { uploadAttachment } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
-import { prepareImage } from '../src/features/attachments/image';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
+import { SCAN_POLL_INTERVAL_MS } from '../src/features/scan/constants';
 import { SCAN_FAILURE_KINDS, type ScanFailure } from '../src/features/scan/failure';
-import { runOnePhoto, type StitchOutcome } from '../src/features/scan/stitch/run';
-import { runScan, type ScanOutcome } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { loadScanForm } from '../src/features/scan/draft-store';
 import { en } from '../src/i18n/en';
+import { FailureView } from '../src/screens/scan/FailureView';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
+import {
+  browserCaches,
+  deviceOcr,
+  installBrowserPictures,
+  ONE_PHOTO,
+  receiptPage,
+  scanServer,
+  serveReaderFiles,
+  serverAnswers,
+  TEA_ROOM,
+  useScanClock,
+} from './scan-edges';
+import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
 import { gbpDraft, restaurantDraft } from './scan-support';
 import {
   closeItem,
@@ -29,45 +39,31 @@ import {
   itemsCard,
   openItem,
   sc,
+  totalCheckSentence,
   useItems,
 } from './scanned-support';
 
-vi.mock('../src/api/scan', () => ({
-  getScanStatus: vi.fn(),
-  startScan: vi.fn(),
-  readScanJob: vi.fn(),
-}));
+/*
+ * The scan screen from the entry on Add expense to a saved expense. Only the edges are fakes:
+ * the scan server, the OCR engine of the device, the image pipeline, the canvas, and the upload
+ * of a kept photo. The runs, the reader's layout, the review and the form are the real app.
+ */
+
+vi.mock('../src/api/scan', () => import('./scan-edges').then((m) => m.scanApi));
+vi.mock('../src/features/scan/ocr/paddle-engine', () =>
+  import('./scan-edges').then((m) => m.paddleModule),
+);
 vi.mock('../src/api/attachments', () => ({
-  uploadAttachment: vi.fn(),
+  uploadAttachment: vi.fn(() => Promise.resolve()),
   downloadAttachment: vi.fn(),
 }));
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
-  prepareImage: vi.fn(),
-}));
-vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
-  runOnePhoto: vi.fn(),
-}));
-vi.mock('../src/features/scan/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/run')>()),
-  runScan: vi.fn(),
+  prepareImage: (await import('./scan-edges')).fakePrepare,
 }));
 
 const s = en.scan;
 const r = s.review;
-const status = vi.mocked(getScanStatus);
-const scan = vi.mocked(runScan);
-const device = vi.mocked(runOnePhoto);
-const prepare = vi.mocked(prepareImage);
-const upload = vi.mocked(uploadAttachment);
-
-const ENABLED = {
-  enabled: true as const,
-  max_image_bytes: 2_097_152,
-  max_image_side: 4096,
-  scans_per_group_per_day: 20,
-};
 
 let world: Awaited<ReturnType<typeof seedWithDan>>;
 
@@ -76,15 +72,17 @@ beforeEach(async () => {
   resetScanStatus();
   window.localStorage.clear();
   window.sessionStorage.clear();
-  status.mockReset().mockResolvedValue(ENABLED);
-  scan.mockReset();
-  device.mockReset();
-  prepare.mockReset();
-  upload.mockReset().mockResolvedValue(undefined);
+  scanServer.reset(ONE_PHOTO);
+  deviceOcr.reset();
+  installBrowserPictures();
+  useScanClock();
   URL.createObjectURL = vi.fn(() => 'blob:test/1');
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   cancelUploadRetry(world.groupId);
   await resetAll();
 });
@@ -95,32 +93,24 @@ function renderAt(path: string) {
   return router;
 }
 
-const photo = () => new File(['x'], 'receipt.jpg', { type: 'image/jpeg' });
-
-/** Makes the next scan end with this outcome. */
-function scanEnds(outcome: ScanOutcome) {
-  scan.mockResolvedValue(outcome);
-}
-const failedWith = (failure: ScanFailure): ScanOutcome => ({ kind: 'failed', failure });
-
-/** Picks a photo. The default is the server path (the radio shows when the server scans). */
-async function pickPhoto(file = photo(), via: 'server' | 'device' = 'server') {
-  const input = await screen.findByTestId('scan-file-input');
-  if (via === 'server') {
-    // External LLM only: turn it on, then turn on-device OCR off.
-    await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
-    await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
-  }
-  await userEvent.upload(input, file);
+/** Picks a photo for the server (the radio shows when the server scans). */
+async function pickForServer(file = photo()) {
+  await readOnServerOnly();
+  await choosePhotos(file);
 }
 
+/** The Scanned receipt of a server reading of this draft. */
 async function openReview(draft = gbpDraft(), warnings: never[] = []) {
-  scanEnds({ kind: 'done', draft, warnings });
+  scanServer.reads(draft, warnings);
   const router = renderAt('/group/scan');
-  await pickPhoto();
+  await pickForServer();
+  await serverAnswers();
   await expectScanned();
   return router;
 }
+
+/** Lets the app's wait before its next read of the job pass. */
+const nextPoll = () => act(() => vi.advanceTimersByTimeAsync(SCAN_POLL_INTERVAL_MS));
 
 describe('Back between add expense and scan (no loop)', () => {
   it('goes up: list, add, scan, Back, Back lands on the list, and keeps what was typed', async () => {
@@ -176,21 +166,17 @@ describe('the entry on the add expense screen', () => {
   });
 
   it('shows the button, with no error, when the server scan is off', async () => {
-    status.mockResolvedValue({ enabled: false });
+    scanServer.reset({ enabled: false });
     renderAt('/group/add');
     expect(await screen.findByRole('link', { name: en.common.scanReceipt })).toBeVisible();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows the button while offline, because the reader works on the device', async () => {
-    const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
-    try {
-      renderAt('/group/add');
-      expect(await screen.findByRole('link', { name: en.common.scanReceipt })).toBeVisible();
-      expect(status).not.toHaveBeenCalled();
-    } finally {
-      onLine.mockRestore();
-    }
+  it('shows the button while offline, and asks the server nothing', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    renderAt('/group/add');
+    expect(await screen.findByRole('link', { name: en.common.scanReceipt })).toBeVisible();
+    expect(scanServer.statusReads).toBe(0);
   });
 
   it('is not on the edit screen', async () => {
@@ -205,6 +191,7 @@ describe('the entry on the add expense screen', () => {
 describe('capture and progress', () => {
   it('has a camera input and a gallery input for images', async () => {
     renderAt('/group/scan');
+    // Both inputs are hidden behind their buttons and share one name, so their test IDs find them.
     const camera = await screen.findByTestId('scan-camera-input');
     expect(camera).toHaveAttribute('accept', 'image/*');
     expect(camera).toHaveAttribute('capture', 'environment');
@@ -213,7 +200,7 @@ describe('capture and progress', () => {
     expect(gallery).toHaveAttribute('accept', 'image/*,application/pdf');
     expect(gallery).not.toHaveAttribute('capture');
     // With the server scan on, the member chooses. The device reader is the default.
-    expect(await screen.findByRole('button', { name: 'On-device OCR' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: en.common.onDeviceOcr })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -222,104 +209,76 @@ describe('capture and progress', () => {
 
   it('asks the server status once for the session', async () => {
     const first = renderAt('/group/scan');
-    await screen.findByRole('button', { name: 'External LLM' });
+    await screen.findByRole('button', { name: en.common.externalLlm });
     await first.navigate('/group/add');
     await first.navigate('/group/scan');
-    await screen.findByRole('button', { name: 'External LLM' });
-    expect(status).toHaveBeenCalledTimes(1);
+    await screen.findByRole('button', { name: en.common.externalLlm });
+    expect(scanServer.statusReads).toBe(1);
   });
 
-  it('runs the scan with the limits of the server and shows each stage', async () => {
-    let finish: (o: ScanOutcome) => void = () => undefined;
-    scan.mockImplementation(
-      (input) =>
-        new Promise((resolve) => {
-          finish = resolve;
-          input.onStage('preparing');
-          setTimeout(() => input.onStage('uploading'), 0);
-          setTimeout(() => input.onStage('queued'), 5);
-          setTimeout(() => input.onStage('running'), 10);
-        }),
-    );
+  it('sends the photo to the server, shows each stage, then the reading', async () => {
+    scanServer.holds();
     renderAt('/group/scan');
-    const file = photo();
-    await pickPhoto(file);
+    await pickForServer();
     await expectHeading({ name: s.progress.title });
-    await waitFor(() => expect(screen.getByText(s.progress.running)).toBeVisible());
-    expect(scan).toHaveBeenCalledWith(
-      expect.objectContaining({ groupId: world.groupId, files: [file], limits: ENABLED }),
-    );
     expect(screen.getByRole('progressbar', { name: s.progress.label })).toBeInTheDocument();
-    finish({ kind: 'done', draft: gbpDraft(), warnings: [] });
+
+    await nextPoll();
+
+    expect(await screen.findByText(s.progress.running)).toBeVisible();
+    expect(scanServer.received).toEqual([{ photos: ['receipt.jpg'], ocr: null }]);
+    scanServer.release(gbpDraft());
+    await serverAnswers();
     await expectScanned();
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
   });
 
-  it('cancels: the poll is aborted and the capture view returns', async () => {
-    let signal: AbortSignal | undefined;
-    scan.mockImplementation(
-      (input) =>
-        new Promise((resolve) => {
-          signal = input.signal;
-          input.signal.addEventListener('abort', () => resolve({ kind: 'cancelled' }));
-        }),
-    );
+  it('cancels: back to the capture view, and the reading that comes later is not shown', async () => {
+    scanServer.holds();
     renderAt('/group/scan');
-    await pickPhoto();
+    await pickForServer();
+
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
-    expect(signal?.aborted).toBe(true);
+
     await expectHeading({ name: en.common.scanReceipt });
+    scanServer.release(gbpDraft());
+    await nextPoll();
+    await nextPoll();
+    expect(screen.queryByRole('heading', { level: 1, name: sc.title })).toBeNull();
   });
 
-  it('offers no choice when the server scan is off, and reads on the device', async () => {
-    status.mockResolvedValue({ enabled: false });
+  it('offers no choice when the server scan is off, and gets the reader ready', async () => {
+    scanServer.reset({ enabled: false });
+    browserCaches.clear();
     renderAt('/group/scan');
-    expect(await screen.findByTestId('scan-file-input')).toBeInTheDocument();
-    expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.getByText(s.capture.modeDeviceHint)).toBeVisible();
-    await waitFor(() =>
-      expect(screen.getByTestId('scan-reader-state')).toHaveTextContent(
-        /^Getting the reader ready, about \d+ MB, once\.$/,
-      ),
-    );
+    expect(await screen.findByText(s.capture.modeDeviceHint)).toBeVisible();
+    expect(screen.queryByRole('button', { name: en.common.externalLlm })).toBeNull();
+    expect(
+      await screen.findByText(/^Getting the reader ready, about \d+ MB, once\.$/),
+    ).toBeVisible();
     expect(screen.getByRole('button', { name: s.capture.byHand })).toBeVisible();
   });
 
   it('offline with no reader on the device: says so and offers hand entry', async () => {
-    const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
-    try {
-      renderAt('/group/scan');
-      expect(await screen.findByText(s.capture.readerOffline)).toBeVisible();
-      expect(screen.queryByRole('button', { name: s.capture.take })).toBeNull();
-      await userEvent.click(screen.getByRole('button', { name: s.capture.byHand }));
-      await expectScanned();
-    } finally {
-      onLine.mockRestore();
-    }
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    browserCaches.clear();
+    renderAt('/group/scan');
+    expect(await screen.findByText(s.capture.readerOffline)).toBeVisible();
+    expect(screen.queryByRole('button', { name: s.capture.take })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: s.capture.byHand }));
+    await expectScanned();
   });
 });
 
 describe('the reader on the device', () => {
-  const lines = (
-    info: Partial<import('../src/features/scan/stitch/draft').DeviceReviewInfo> = {},
-  ) =>
-    ({
-      kind: 'done',
-      draft: gbpDraft(),
-      warnings: [],
-      info: { checkItems: [], checkLines: [], notes: [], suggestServer: false, ...info },
-    }) satisfies StitchOutcome;
-
-  it('is the default: shows download progress, then the review with the path named', async () => {
-    let finish: (o: StitchOutcome) => void = () => undefined;
-    device.mockImplementation(
-      (input) =>
-        new Promise((resolve) => {
-          finish = resolve;
-          input.onStage('download', 0.4);
-        }),
-    );
+  it('is the default: gets the reader once with progress, then shows the reading', async () => {
+    browserCaches.clear();
+    const files = serveReaderFiles(0.4);
+    deviceOcr.reads(TEA_ROOM);
     renderAt('/group/scan');
-    await pickPhoto(photo(), 'device');
+
+    await choosePhotos(photo());
+
     expect(
       await screen.findByText(/Getting the reader ready, about \d+ MB, once \(40%\)/),
     ).toBeVisible();
@@ -327,90 +286,76 @@ describe('the reader on the device', () => {
       'value',
       '40',
     );
-    expect(scan).not.toHaveBeenCalled();
-    expect(device).toHaveBeenCalledWith(expect.objectContaining({ currency: 'GBP' }));
-    finish(lines());
+    files.finish();
     await expectScanned();
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
     expect(screen.getByRole('region', { name: `${sc.receipt} · ${sc.readDevice}` })).toBeVisible();
-    expect(status).toHaveBeenCalled();
+    expect(scanServer.received).toEqual([]);
   });
 
-  it('shows "Check these lines" and the notes of the parser, as plain text', async () => {
-    device.mockResolvedValue(
-      lines({
-        checkItems: [1],
-        checkLines: ['Cake 2.0O', '<b>x</b>'],
-        notes: ['subtotal_mismatch', 'low_confidence'],
-      }),
+  it('shows "Check these lines" and the notes of the reader, as plain text', async () => {
+    deviceOcr.reads(
+      receiptPage('Tea', '2 @ 2.50 5.00', 'Cake 2.0O', '<b>x</b> 1.00', 'Total 8.40'),
     );
     renderAt('/group/scan');
-    await pickPhoto(photo(), 'device');
-    const panel = await screen.findByTestId('scan-check');
-    expect(within(panel).getByRole('heading', { name: r.checkTitle })).toBeVisible();
+
+    await choosePhotos(photo());
+
+    const panel = await screen.findByRole('region', { name: r.checkTitle });
     expect(panel).toHaveTextContent('Cake 2.0O');
-    expect(panel).toHaveTextContent('<b>x</b>');
-    expect(panel).toHaveTextContent(s.deviceNotes.subtotal_mismatch);
-    expect(panel.querySelector('b')).toBeNull();
+    expect(panel).toHaveTextContent(s.deviceNotes.low_confidence);
+    expect(itemRowNames()).toContain('<b>x</b> 1.00');
+    expect(document.querySelector('b')).toBeNull();
   });
 
-  it('offers the external LLM when the reader needs help, and the tap opens the compare', async () => {
-    device.mockResolvedValue(lines({ suggestServer: true }));
-    scanEnds({ kind: 'done', draft: gbpDraft(), warnings: [] });
+  it('offers the external LLM when the lines do not add up, and the tap opens the compare', async () => {
+    scanServer.reset({ ...ONE_PHOTO, reads_ocr: true });
+    deviceOcr.reads(receiptPage('Tea 5.00', 'Cake 2.00', 'Total 9.00'));
+    scanServer.reads(gbpDraft());
     renderAt('/group/scan');
-    const file = photo();
-    await pickPhoto(file, 'device');
-    const offer = await screen.findByTestId('scan-server-offer');
+    await choosePhotos(photo());
     // Where the photos go, and that the text read here goes with them.
-    expect(within(offer).getByTestId('scan-try-server-hint')).toHaveTextContent(
-      /the text this phone read/,
-    );
-    await userEvent.click(within(offer).getByRole('button', { name: r.tryServer }));
-    await waitFor(() =>
-      expect(scan).toHaveBeenCalledWith(expect.objectContaining({ files: [file] })),
-    );
+    expect(await screen.findByText(/the text this phone read/)).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: r.tryServer }));
+    await serverAnswers();
+
     // The tap was the consent: the two readings open side by side with no second ask.
-    expect(await screen.findByTestId('compare-view')).toBeVisible();
-    expect(screen.queryByTestId('compare-consent')).toBeNull();
+    expect(await screen.findByRole('region', { name: s.compare.view.title })).toBeVisible();
+    expect(screen.queryByRole('button', { name: s.compare.consent.send })).toBeNull();
+    expect(scanServer.received).toEqual([
+      { photos: ['receipt.jpg'], ocr: ['Tea 5.00', 'Cake 2.00', 'Total 9.00'] },
+    ]);
   });
 
   it('does not offer the server when the operator has the scan off', async () => {
-    status.mockResolvedValue({ enabled: false });
-    device.mockResolvedValue(lines({ suggestServer: true }));
+    scanServer.reset({ enabled: false });
+    deviceOcr.reads(receiptPage('Tea 5.00', 'Cake 2.00', 'Total 9.00'));
     renderAt('/group/scan');
-    await pickPhoto(photo(), 'device');
+    await choosePhotos(photo());
     await expectScanned();
     expect(screen.queryByRole('button', { name: r.tryServer })).toBeNull();
   });
 
-  it('a failure offers "Try the server instead" when the server scan is on', async () => {
-    device.mockResolvedValue({ kind: 'failed', failure: { kind: 'reader_no_text' } });
+  it('a photo with no text offers "Try the server instead" when the server scan is on', async () => {
+    deviceOcr.reads(receiptPage());
     renderAt('/group/scan');
-    await pickPhoto(photo(), 'device');
+    await choosePhotos(photo());
     expect(await screen.findByRole('alert')).toHaveTextContent(s.failure.reader_no_text.body);
     expect(screen.getByRole('button', { name: s.failure.tryServer })).toBeVisible();
     // Where the photo goes, said once at the choice, with no reassurance.
-    expect(screen.getByTestId('scan-server-hint')).toHaveTextContent(s.failure.tryServerHint);
+    expect(screen.getByText(s.failure.tryServerHint)).toBeVisible();
   });
 
-  it('cancel aborts the run and ends the worker', async () => {
-    let signal: AbortSignal | undefined;
-    device.mockImplementation(
-      (input) =>
-        new Promise((resolve) => {
-          signal = input.signal;
-          input.signal.addEventListener('abort', () => resolve({ kind: 'cancelled' }));
-        }),
-    );
-    const terminate = vi.spyOn(
-      (await import('../src/features/scan/ocr/device')).deviceReader,
-      'terminate',
-    );
+  it('cancel stops the reading, ends the worker, and goes back to the capture view', async () => {
+    deviceOcr.holds();
     renderAt('/group/scan');
-    await pickPhoto(photo(), 'device');
+    await choosePhotos(photo());
+
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
-    expect(signal?.aborted).toBe(true);
-    expect(terminate).toHaveBeenCalled();
+
     await expectHeading({ name: en.common.scanReceipt });
+    await waitFor(() => expect(deviceOcr.terminated).toBeGreaterThan(0));
   });
 });
 
@@ -451,29 +396,42 @@ describe('messages for every refusal and failure', () => {
     expect(new Set(failures.map(([f]) => f.kind))).toEqual(new Set(SCAN_FAILURE_KINDS));
   });
 
-  it.each(failures)('shows %j with a way forward', async (failure, text) => {
-    scanEnds(failedWith(failure));
-    renderAt('/group/scan');
-    await pickPhoto();
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(text);
-    expect(alert).toHaveAttribute('data-failure', failure.kind);
+  // Each message, straight from the failure view: the causes are tested where they arise.
+  it.each(failures)('shows %j with a way forward', (failure, text) => {
+    render(
+      <FailureView failure={failure} onTryAgain={vi.fn()} onByHand={vi.fn()} onBack={vi.fn()} />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
     expect(screen.getByRole('button', { name: s.failure.byHand })).toBeVisible();
     expect(screen.getByRole('button', { name: s.failure.back })).toBeVisible();
     const retry = screen.queryByRole('button', { name: s.failure.tryAgain });
-    if (
-      ['quota', 'offline', 'unavailable', 'reader_offline', 'reader_unavailable'].includes(
-        failure.kind,
-      )
-    )
-      expect(retry).toBeNull();
+    const final = ['quota', 'offline', 'unavailable', 'reader_offline', 'reader_unavailable'];
+    if (final.includes(failure.kind)) expect(retry).toBeNull();
     else expect(retry).toBeVisible();
   });
 
-  it('"Enter the items by hand" opens Scanned receipt on one empty item', async () => {
-    scanEnds(failedWith({ kind: 'timeout' }));
+  it('says how long to wait when the server refuses for its daily quota', async () => {
+    scanServer.refuses(new ApiError('http', 429, SCAN_QUOTA_CODE, 7200));
     renderAt('/group/scan');
-    await pickPhoto();
+    await pickForServer();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This group has used its 20 scans for today. You can scan again in about 2 hours.',
+    );
+  });
+
+  it('says when the server gave up on the receipt', async () => {
+    scanServer.fails('timeout');
+    renderAt('/group/scan');
+    await pickForServer();
+    await serverAnswers();
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.failure.timeout.body);
+  });
+
+  it('"Enter the items by hand" opens Scanned receipt on one empty item', async () => {
+    scanServer.fails('timeout');
+    renderAt('/group/scan');
+    await pickForServer();
+    await serverAnswers();
     await userEvent.click(await screen.findByRole('button', { name: s.failure.byHand }));
     await expectScanned();
     expect(itemSheet().getByRole('textbox', { name: en.sheets.item.name })).toHaveValue('');
@@ -482,15 +440,15 @@ describe('messages for every refusal and failure', () => {
   });
 
   it('"Try again" goes back to the capture view', async () => {
-    scanEnds(failedWith({ kind: 'busy', retryAfterSeconds: 5 }));
+    scanServer.refuses(new ApiError('http', 503, SCAN_BUSY_CODE, 5));
     renderAt('/group/scan');
-    await pickPhoto();
+    await pickForServer();
     await userEvent.click(await screen.findByRole('button', { name: s.failure.tryAgain }));
     await expectHeading({ name: en.common.scanReceipt });
   });
 
   it('opens hand entry when the status of the server cannot be read', async () => {
-    status.mockRejectedValue(new ApiError('network', 0, 'network'));
+    scanServer.reset(new ApiError('network', 0, 'network'));
     renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: s.capture.byHand }));
     await expectScanned();
@@ -498,7 +456,6 @@ describe('messages for every refusal and failure', () => {
 });
 
 describe('the Scanned receipt screen', () => {
-  const totalCard = () => document.querySelector<HTMLElement>('.total-check');
   const tc = sc.totalCheck;
 
   it('shows the items, the charges, and the sums against the printed total', async () => {
@@ -509,7 +466,7 @@ describe('the Scanned receipt screen', () => {
     expect(screen.getByRole('region', { name: sc.charges })).toHaveTextContent('1.40');
     expect(footerText()).toBe(`${sc.footer} £ 8.40 · ${sc.footerTotal} £ 8.40`);
     expect(screen.getByRole('region', { name: `${sc.receipt} · ${sc.readServer}` })).toBeVisible();
-    expect(totalCard()).toBeNull();
+    expect(totalCheckSentence()).toBeNull();
   });
 
   it('keeps the service charge of the receipt in the Charges card', async () => {
@@ -535,7 +492,7 @@ describe('the Scanned receipt screen', () => {
     await user.type(sheet.getByRole('textbox', { name: en.sheets.item.name }), 'Green tea');
     await closeItem(user);
     expect(itemRowNames()[0]).toBe('Green tea ×2 6.00');
-    expect(totalCard()).toHaveTextContent(tc.more('£ 1.00'));
+    expect(totalCheckSentence()).toBe(tc.more('£ 1.00'));
   });
 
   it('adds an item, and deletes one', async () => {
@@ -546,11 +503,11 @@ describe('the Scanned receipt screen', () => {
     await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.total }), '1.00');
     await closeItem(user);
     expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00', 'Water 1.00']);
-    expect(totalCard()).toHaveTextContent(tc.more('£ 1.00'));
+    expect(totalCheckSentence()).toBe(tc.more('£ 1.00'));
     await openItem('Water', user);
     await user.click(itemSheet().getByRole('button', { name: en.sheets.item.delete }));
     expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
-    expect(totalCard()).toBeNull();
+    expect(totalCheckSentence()).toBeNull();
   });
 
   it('drops a new item closed with nothing typed', async () => {
@@ -563,10 +520,10 @@ describe('the Scanned receipt screen', () => {
 
   it('"Add an adjustment line" fixes a mismatch with one new line', async () => {
     await openReview(gbpDraft({ total_minor: 1000 }));
-    expect(totalCard()).toHaveTextContent(tc.less('£ 1.60'));
+    expect(totalCheckSentence()).toBe(tc.less('£ 1.60'));
     await userEvent.click(screen.getByRole('button', { name: /^Add an adjustment line/ }));
     expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00', `${r.adjustmentName} 1.60`]);
-    expect(totalCard()).toBeNull();
+    expect(totalCheckSentence()).toBeNull();
   });
 
   it('"Add an item of" adds an unnamed line for the gap and opens it to name', async () => {
@@ -575,14 +532,14 @@ describe('the Scanned receipt screen', () => {
     expect(itemRowNames()).toHaveLength(3);
     expect(itemRowNames()[2]).toMatch(/1\.60$/);
     expect(screen.getByRole('dialog', { name: 'Item' })).toBeVisible();
-    expect(totalCard()).toBeNull();
+    expect(totalCheckSentence()).toBeNull();
   });
 
   it('"Use the sum of the lines" sets the printed total to the sum', async () => {
     await openReview(gbpDraft({ total_minor: 1000 }));
     await userEvent.click(screen.getByRole('button', { name: tc.useSum }));
     expect(itemRowNames()).toHaveLength(2);
-    expect(totalCard()).toBeNull();
+    expect(totalCheckSentence()).toBeNull();
     expect(footerText()).toBe(`${sc.footer} £ 8.40`);
   });
 
@@ -634,7 +591,6 @@ describe('the Scanned receipt screen', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     // No attachment: the photo is not kept unless the member asks.
     expect(await getDb().attachments.count()).toBe(0);
-    expect(upload).not.toHaveBeenCalled();
     // The scan is over: what it kept for a reload is gone.
     expect(loadScanForm(world.groupId)).toBeNull();
   });
@@ -663,7 +619,6 @@ describe('the Scanned receipt screen', () => {
   });
 
   it('opens the one empty item of a receipt typed by hand', async () => {
-    scanEnds(failedWith({ kind: 'offline' }));
     renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: s.capture.byHand }));
     await expectScanned();
@@ -693,10 +648,11 @@ describe('the Scanned receipt screen', () => {
   });
 
   it('keeps the form after a reload once the items are used', async () => {
-    scanEnds({ kind: 'done', draft: gbpDraft(), warnings: [] });
+    scanServer.reads(gbpDraft());
     const first = renderAt('/group/add');
     await userEvent.click(await screen.findByRole('link', { name: en.common.scanReceipt }));
-    await pickPhoto();
+    await pickForServer();
+    await serverAnswers();
     await expectScanned();
     await useItems();
     await userEvent.type(screen.getByLabelText(en.common.description), 'Cafe');
