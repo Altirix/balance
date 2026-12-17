@@ -3,9 +3,10 @@ import {
   BACKUP_FILE_EXTENSIONS,
   BACKUP_FILES_DIR,
   BACKUP_JSON_NAME,
-  MAX_ATTACHMENT_BYTES,
   MAX_BACKUP_FILE_BYTES,
   MAX_EXPORT_FILE_BYTES,
+  maxAttachmentBytes,
+  type AttachmentMime,
   type AttachmentAddedPayload,
 } from '@balance/schema';
 import { downloadAttachment, type DownloadFn } from '../../api/attachments';
@@ -40,6 +41,18 @@ const PHOTO_NAME = new RegExp(
     BACKUP_FILE_EXTENSIONS,
   ).join('|')})$`,
 );
+
+/** Type of each file extension in the zip. */
+const MIME_OF_EXTENSION = new Map<string, AttachmentMime>(
+  Object.entries(BACKUP_FILE_EXTENSIONS).map(([mime, ext]) => [ext, mime as AttachmentMime]),
+);
+
+/** Largest size of a photo or PDF file of the zip, by its name, or null for any other entry. */
+function fileLimit(name: string): number | null {
+  const ext = PHOTO_NAME.exec(name)?.[2];
+  const mime = ext === undefined ? undefined : MIME_OF_EXTENSION.get(ext);
+  return mime === undefined ? null : maxAttachmentBytes(mime);
+}
 
 /** True when the first bytes are those of a zip file. */
 export function looksLikeZip(head: Uint8Array): boolean {
@@ -153,7 +166,7 @@ export async function readBackupZip(bytes: Uint8Array): Promise<BackupContents |
       filter: ({ name, originalSize }) =>
         name === BACKUP_JSON_NAME
           ? originalSize <= MAX_EXPORT_FILE_BYTES
-          : PHOTO_NAME.test(name) && originalSize <= MAX_ATTACHMENT_BYTES,
+          : originalSize <= (fileLimit(name) ?? -1),
     });
   } catch {
     return { ok: false, code: 'not-zip' };

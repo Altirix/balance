@@ -338,6 +338,41 @@ describe('restore from a backup zip', () => {
     expect(remote.log.filter((e) => e.type === 'attachment.added')).toHaveLength(3);
   });
 
+  it('waits out rate limits until every photo is up', async () => {
+    const { log, kept } = await flatWithPhotos();
+    const backup = await backupOf(log, kept);
+    await resetAll();
+    const read = await readBackupZip(backup.bytes);
+    if (!read.ok) throw new Error(read.code);
+    const p = prepared(read.jsonText, read.jsonBytes);
+    const { blobs } = await matchBackupPhotos(p.photos, read.files);
+    const plan = planImport(p, newId());
+    const server = new ImportServer();
+    vi.stubGlobal('fetch', server.fetch);
+    await runImport(plan, newGroupToken());
+
+    // A server that takes one file a minute: every other try in the minute is refused with 429.
+    let clock = Date.now();
+    let freeAt = clock;
+    const upload = vi.fn(async () => {
+      if (clock < freeAt) {
+        throw new ApiError('http', 429, 'rate_limited', Math.ceil((freeAt - clock) / 1000));
+      }
+      freeAt = clock + 60_000;
+    });
+    const wait = async (ms: number) => {
+      clock += ms;
+    };
+    const tally = await restorePhotos(plan, blobs, () => {}, {
+      upload,
+      wait,
+      now: () => clock,
+    });
+    expect(tally).toEqual({ restored: 3, refused: 0, waiting: 0 });
+    const added = server.groups.get(plan.groupId)!.log.filter((e) => e.type === 'attachment.added');
+    expect(added).toHaveLength(3);
+  });
+
   it('keeps a photo queued when the upload cannot go out now, and counts a refused one', async () => {
     const { log, kept } = await flatWithPhotos();
     const backup = await backupOf(log, kept);

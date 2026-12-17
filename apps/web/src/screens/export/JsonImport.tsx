@@ -53,7 +53,27 @@ type Phase =
       code: string | null;
     }
   | { name: 'create-failed'; prepared: PreparedImport }
-  | { name: 'done'; groupName: string; link: string };
+  | { name: 'done'; groupName: string; link: string; photoNote: string | null };
+
+/**
+ * Sends the photos of a backup ZIP after the history. Photos the run cannot send stay queued,
+ * and the app sends them later on its own. Returns a sentence for photos that did not all reach
+ * the server, or null when they did or the file had none.
+ */
+async function sendPhotos(
+  plan: ImportPlan,
+  photos: BackupPhotos,
+  onProgress: (sent: number, total: number) => void,
+): Promise<string | null> {
+  if (photos === null) return null;
+  const tally = await restorePhotos(plan, photos.blobs, onProgress);
+  const s = t.exportData.import;
+  const parts = [
+    tally.waiting > 0 ? s.photosWaiting(tally.waiting) : null,
+    tally.refused > 0 ? s.photosRefused(tally.refused) : null,
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? null : parts.join(' ');
+}
 
 /** Sentence for a refused file. */
 function refusalText(refusal: ImportRefusal): string {
@@ -155,16 +175,14 @@ export function JsonImport() {
         });
         return;
       }
-      if (photos !== null) {
-        // Photos the run cannot send stay queued, and the app sends them later on its own.
-        await restorePhotos(plan, photos.blobs, (sent, all) =>
-          show({ sent, total: all, creating: false, photos: true }),
-        );
-      }
+      const photoNote = await sendPhotos(plan, photos, (sent, all) =>
+        show({ sent, total: all, creating: false, photos: true }),
+      );
       setPhase({
         name: 'done',
         groupName: prepared.preview.groupName,
         link: buildGroupLink(plan.groupId, token),
+        photoNote,
       });
     } catch (caught) {
       if (caught instanceof ImportError && caught.stage === 'create') {
@@ -182,6 +200,7 @@ export function JsonImport() {
       <ShareStep
         groupName={phase.groupName}
         link={phase.link}
+        notice={phase.photoNote}
         onContinue={() => void navigate('/who')}
       />
     );

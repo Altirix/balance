@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import {
+  ATTACHMENT_ACTIVE_CONTENT_CODE,
   ATTACHMENT_CONFLICT_CODE,
   ATTACHMENT_DIMENSIONS_CODE,
   ATTACHMENT_HASH_MISMATCH_CODE,
@@ -9,17 +10,19 @@ import {
   ATTACHMENT_SHA256_HEADER,
   ATTACHMENT_TIMEOUT_CODE,
   ATTACHMENT_TOO_LARGE_CODE,
-  MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENT_SIDE,
+  PDF_MIME,
   STORAGE_UNAVAILABLE_CODE,
   Sha256Hex,
   UNSUPPORTED_MEDIA_TYPE_CODE,
   UuidV7,
   formatOfMime,
   mimeOf,
+  maxAttachmentBytes,
   readImageFile,
+  readPdfFile,
+  type AttachmentMime,
   type AttachmentUploadResponse,
-  type ImageFile,
   type ImageFormat,
 } from '@balance/schema';
 import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
@@ -53,8 +56,23 @@ export const ATTACHMENT_PATH = '/groups/:id/attachments/:attachmentId';
  */
 const ATTACHMENT_CSP = "default-src 'none'; sandbox";
 
+/** What an upload or a stored row is: a photo format, or a PDF. */
+type FileFormat = ImageFormat | 'pdf';
+
+/** The format that a MIME type names, or null. Only the exact accepted types. */
+function formatOf(mime: string): FileFormat | null {
+  return mime === PDF_MIME ? 'pdf' : formatOfMime(mime);
+}
+
+const mimeOfFormat = (format: FileFormat): AttachmentMime =>
+  format === 'pdf' ? PDF_MIME : mimeOf(format);
+
 /** Fixed file name of a download. The name never comes from a request. */
-const FILE_NAME: Record<ImageFormat, string> = { webp: 'attachment.webp', jpeg: 'attachment.jpg' };
+const FILE_NAME: Record<FileFormat, string> = {
+  webp: 'attachment.webp',
+  jpeg: 'attachment.jpg',
+  pdf: 'attachment.pdf',
+};
 
 /** Dependencies of the attachment routes that are not rate budgets. */
 export interface AttachmentRoutesOptions {
@@ -72,24 +90,48 @@ const hexToBytes = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, 
 
 const NOT_VALID_IMAGE = 'The file is not a valid image of the declared type.';
 
+type Checked =
+  | { ok: true; format: FileFormat; width: number | null; height: number | null }
+  | { ok: false; code: string; text: string };
+
+const SHA_MISMATCH = {
+  ok: false,
+  code: ATTACHMENT_HASH_MISMATCH_CODE,
+  text: 'The SHA-256 of the file is not the declared one.',
+} as const;
+
+/**
+ * Checks the bytes of a PDF: the header, its SHA-256, the end marker, and no active content
+ * (`readPdfFile`). A PDF has no picture size.
+ */
+function checkPdf(bytes: Uint8Array, declaredSha: string): Checked {
+  const report = readPdfFile(bytes);
+  if (!report.header) {
+    return { ok: false, code: ATTACHMENT_INVALID_CODE, text: 'The file is not a valid PDF.' };
+  }
+  if (sha256Of(bytes) !== declaredSha) return SHA_MISMATCH;
+  if (!report.ended) {
+    return { ok: false, code: ATTACHMENT_INVALID_CODE, text: 'The PDF is cut off.' };
+  }
+  if (report.active.length > 0) {
+    const text = 'The PDF holds scripts, actions or embedded files.';
+    return { ok: false, code: ATTACHMENT_ACTIVE_CONTENT_CODE, text };
+  }
+  return { ok: true, format: 'pdf', width: null, height: null };
+}
+
 /**
  * Checks the bytes of an upload: its type, its SHA-256, no metadata, a well formed picture of an
- * allowed size. The format and report of a good file, or the code and text of the refusal (422).
+ * allowed size, or a clean PDF. The format and size of a good file, or the code and text of the
+ * refusal (422).
  */
-function checkUpload(
-  bytes: Uint8Array,
-  declared: ImageFormat,
-  declaredSha: string,
-):
-  { ok: true; format: ImageFormat; report: ImageFile } | { ok: false; code: string; text: string } {
+function checkUpload(bytes: Uint8Array, declared: FileFormat, declaredSha: string): Checked {
+  if (declared === 'pdf') return checkPdf(bytes, declaredSha);
   const report = readImageFile(bytes);
   if (report === null || report.format !== declared) {
     return { ok: false, code: ATTACHMENT_INVALID_CODE, text: NOT_VALID_IMAGE };
   }
-  if (sha256Of(bytes) !== declaredSha) {
-    const text = 'The SHA-256 of the file is not the declared one.';
-    return { ok: false, code: ATTACHMENT_HASH_MISMATCH_CODE, text };
-  }
+  if (sha256Of(bytes) !== declaredSha) return SHA_MISMATCH;
   if (report.metadata.length > 0) {
     const text =
       'The file holds more than picture data (for example EXIF, XMP, or an ICC profile).';
@@ -102,7 +144,7 @@ function checkUpload(
     const text = `A side of the image is over ${MAX_ATTACHMENT_SIDE} pixels.`;
     return { ok: false, code: ATTACHMENT_DIMENSIONS_CODE, text };
   }
-  return { ok: true, format: report.format, report };
+  return { ok: true, format: report.format, width: report.width, height: report.height };
 }
 
 /**
@@ -111,7 +153,7 @@ function checkUpload(
  * `GET` of the same path streams it back.
  *
  * Upload rules, in order: group (auth, PIN grant, path ID), attachment ID, `Content-Type`
- * (`image/webp` or `image/jpeg`), `X-Attachment-Sha256` header, a body slot of the process and
+ * (`image/webp`, `image/jpeg` or `application/pdf`), `X-Attachment-Sha256` header, a body slot of the process and
  * of the client IP (else 429 with no body read, S1), size and the body deadline (while
  * streaming, never trusting `Content-Length`; late gives 408), magic bytes equal to the type, SHA-256 equal to the header, only
  * picture data in the file (no EXIF, XMP, ICC, comment), declared size at most 1600 on a side.
@@ -151,15 +193,16 @@ export function attachmentRoutes(
 
     // The type from the header. It is checked again against the magic bytes below.
     const type = (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
-    const declared = formatOfMime(type);
+    const declared = formatOf(type);
     if (declared === null) {
       return reject(
         c,
         UNSUPPORTED_MEDIA_TYPE_CODE,
-        'Only image/webp and image/jpeg are accepted.',
+        'Only image/webp, image/jpeg and application/pdf are accepted.',
         415,
       );
     }
+    const maxBytes = maxAttachmentBytes(mimeOfFormat(declared));
     const sha = Sha256Hex.safeParse(c.req.header(ATTACHMENT_SHA256_HEADER));
     if (!sha.success) {
       return reject(
@@ -172,7 +215,7 @@ export function attachmentRoutes(
 
     // A cheap early refusal. It is not the control: the stream below enforces the size.
     const announced = announcedLength(c.req.header('content-length'));
-    if (announced !== null && announced > MAX_ATTACHMENT_BYTES) {
+    if (announced !== null && announced > maxBytes) {
       return reject(c, ATTACHMENT_TOO_LARGE_CODE, 'The file is too large.', 413);
     }
 
@@ -210,13 +253,13 @@ export function attachmentRoutes(
     c: Context<GroupAuthEnv>,
     groupId: string,
     attachmentId: string,
-    declared: ImageFormat,
+    declared: FileFormat,
     declaredSha: string,
     announced: number | null,
   ): Promise<Response> {
     const read = await readCapped(
       c.req.raw.body,
-      MAX_ATTACHMENT_BYTES,
+      maxAttachmentBytes(mimeOfFormat(declared)),
       upload.bodyDeadlineSeconds * 1000,
       announced,
     );
@@ -230,10 +273,10 @@ export function attachmentRoutes(
 
     const checked = checkUpload(bytes, declared, declaredSha);
     if (!checked.ok) return reject(c, checked.code, checked.text, 422);
-    const { format, report } = checked;
+    const { format } = checked;
 
     const key = objectKey(groupId, attachmentId);
-    const mime = mimeOf(format);
+    const mime = mimeOfFormat(format);
     const { tokenHash, grantHash } = c.get('credentials');
     const file = {
       groupId,
@@ -241,8 +284,8 @@ export function attachmentRoutes(
       bytes: bytes.length,
       sha256: hexToBytes(declaredSha),
       mime,
-      width: report.width,
-      height: report.height,
+      width: checked.width,
+      height: checked.height,
     };
 
     const before = inflight.get(key);
@@ -289,8 +332,8 @@ export function attachmentRoutes(
       attachment_id: attachmentId,
       mime,
       bytes: bytes.length,
-      width: report.width,
-      height: report.height,
+      width: checked.width,
+      height: checked.height,
       sha256: declaredSha,
     };
     return c.json(body, status);
@@ -305,7 +348,7 @@ export function attachmentRoutes(
     // The lookup uses the group of the token, never a group from the URL. A file of another
     // group has another key and another row, so it cannot be reached by guessing.
     const meta = await findAttachment(db, group.id, attachmentId);
-    const format = meta === null ? null : formatOfMime(meta.mime);
+    const format = meta === null ? null : formatOf(meta.mime);
     if (meta === null || format === null)
       return reject(c, 'not_found', 'Attachment not found.', 404);
     let stored;
@@ -324,9 +367,10 @@ export function attachmentRoutes(
     }
     if (stored === null) return reject(c, 'not_found', 'Attachment not found.', 404);
     const headers = new Headers({
-      'Content-Type': mimeOf(format),
+      'Content-Type': mimeOfFormat(format),
       'X-Content-Type-Options': 'nosniff',
-      'Content-Disposition': `inline; filename="${FILE_NAME[format]}"`,
+      // A PDF is never shown by the browser from this origin: the app draws it with PDF.js.
+      'Content-Disposition': `${format === 'pdf' ? 'attachment' : 'inline'}; filename="${FILE_NAME[format]}"`,
       // No HTTP cache (S6): "Leave group" cannot clear it. The app keeps its own copy.
       'Cache-Control': 'no-store',
       'Content-Security-Policy': ATTACHMENT_CSP,
