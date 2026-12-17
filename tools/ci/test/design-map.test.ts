@@ -21,7 +21,7 @@ describe('design map', () => {
 
   it('reads literal paths and route constants from the router', () => {
     const routes = appRoutes(`[{ path: '/a' }, { path: ASSIGN_ROUTE_PATTERN }, { path: '*' }]`);
-    expect(routes).toEqual(['/a', '/group/expenses/:expenseId/assign', '*']);
+    expect(routes).toEqual(['/a', '/expenses/:expenseId/assign', '*']);
   });
 
   it('fails a route with neither a board nor a gap, and asks for the board first', () => {

@@ -970,7 +970,7 @@ Route `/more/members` · a member opened, on a server with accounts: you are lin
 
 ### assign-items
 
-Route `/group/expenses/:expenseId/assign` · a saved receipt given out again: two items with no one yet
+Route `/expenses/:expenseId/assign` · a saved receipt given out again: two items with no one yet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -980,7 +980,7 @@ Route `/group/expenses/:expenseId/assign` · a saved receipt given out again: tw
 
 ### assign-items-shares
 
-Route `/group/expenses/:expenseId/assign` · uneven shares for one item
+Route `/expenses/:expenseId/assign` · uneven shares for one item
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>

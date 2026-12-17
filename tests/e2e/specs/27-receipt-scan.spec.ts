@@ -128,7 +128,7 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
   await expect(a.page.getByText(/4 items to assign/)).toBeVisible();
   await a.page.getByRole('link', { name: /^Pizza night, / }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
-  expect(new URL(a.page.url()).pathname).toMatch(/^\/group\/expenses\/[^/]+\/assign$/);
+  expect(new URL(a.page.url()).pathname).toMatch(/^\/expenses\/[^/]+\/assign$/);
   await expect(pill(a.page)).toHaveText('Synced');
 
   // Phone B gets the open receipt from the log. The list opens an open receipt on its assign screen.

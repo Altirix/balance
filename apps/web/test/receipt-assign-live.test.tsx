@@ -69,7 +69,7 @@ afterEach(() => {
 
 function renderAssign() {
   const router = createMemoryRouter(routes, {
-    initialEntries: [`/group/expenses/${expenseId}/assign`],
+    initialEntries: [`/expenses/${expenseId}/assign`],
   });
   render(<App router={router} />);
 }

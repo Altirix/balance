@@ -419,7 +419,7 @@ After "Use this result", Scanned receipt itself shows where the readers disagree
 
 #### g2. Assign items
 
-The assign screen is at `/group/expenses/:expenseId/assign`. A receipt is stored as an expense before every line has a member (open receipt, D21). Any member opens the screen and taps. There is no Save button on this screen: each tap is saved on the device at once.
+The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an expense before every line has a member (open receipt, D21). Any member opens the screen and taps. There is no Save button on this screen: each tap is saved on the device at once.
 
 | Part | What the member sees and does |
 |---|---|

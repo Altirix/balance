@@ -14,7 +14,7 @@ export const LONG_PRESS_MS = 500;
 export const WEIGHT_UI_MAX = 99;
 
 /** Route of the assign screen. Replace `:expenseId`. */
-export const ASSIGN_ROUTE_PATTERN = '/group/expenses/:expenseId/assign';
+export const ASSIGN_ROUTE_PATTERN = '/expenses/:expenseId/assign';
 
 /** Path of the assign screen of one expense. */
 export function assignPath(expenseId: string): string {

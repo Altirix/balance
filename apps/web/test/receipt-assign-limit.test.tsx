@@ -123,7 +123,7 @@ describe('assign screen and right to left names', () => {
       },
     });
     const router = createMemoryRouter(routes, {
-      initialEntries: [`/group/expenses/${g.expenseId}/assign`],
+      initialEntries: [`/expenses/${g.expenseId}/assign`],
     });
     render(<App router={router} />);
     expect(

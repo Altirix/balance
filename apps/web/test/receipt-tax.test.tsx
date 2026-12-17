@@ -43,7 +43,7 @@ const line = (name: string, nth = 0) =>
 describe('assign screen with tax codes (Costco UK)', () => {
   it('shows what the taker pays, the tax part on the code chip, and the coupon', async () => {
     const g = await seedCostco(anaA_benZ(false));
-    renderAt(`/group/expenses/${g.expenseId}/assign`);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     await screen.findByRole('button', { name: /^PURINA ONE 7.5KG, / });
     // 24.99 before VAT plus 4.99 VAT.
     expect(line('PURINA ONE 7.5KG')).toHaveAccessibleName(
@@ -68,7 +68,7 @@ describe('assign screen with tax codes (Costco UK)', () => {
 
   it('shows net, tax, and total for each member, and a member of Z lines pays no tax', async () => {
     const g = await seedCostco(anaA_benZ(false));
-    renderAt(`/group/expenses/${g.expenseId}/assign`);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     await screen.findByRole('button', { name: /^PURINA ONE 7.5KG, / });
     const totals = screen.getByRole('region', { name: s.totalsHeading });
     const ana = within(totals).getByText('Ana').closest('li') as HTMLElement;
@@ -85,7 +85,7 @@ describe('assign screen with tax codes (Costco UK)', () => {
 
   it('shows net and tax of the part that no one has yet', async () => {
     const g = await seedCostco(anaA_benZ(true));
-    renderAt(`/group/expenses/${g.expenseId}/assign`);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     await screen.findByRole('button', { name: /^PURINA ONE 7.5KG, / });
     const totals = screen.getByRole('region', { name: s.totalsHeading });
     const open = within(totals).getByText(en.common.notAssignedYet).closest('li') as HTMLElement;
@@ -120,7 +120,7 @@ describe('assign screen with tax codes (Costco UK)', () => {
   it('a receipt with no tax codes shows the plain price as before', async () => {
     const { seedReceipt } = await import('./receipt-support');
     const g = await seedReceipt();
-    renderAt(`/group/expenses/${g.expenseId}/assign`);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     expect(
       await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' }),
     ).toBeVisible();

@@ -33,7 +33,7 @@ function withTapWindow(list: readonly RouteObject[], ms: number): RouteObject[] 
 function renderAssign(expenseId: string, tapWindowMs?: number) {
   const list = tapWindowMs === undefined ? routes : withTapWindow(routes, tapWindowMs);
   const router = createMemoryRouter(list, {
-    initialEntries: [`/group/expenses/${expenseId}/assign`],
+    initialEntries: [`/expenses/${expenseId}/assign`],
   });
   const view = render(<App router={router} />);
   return Object.assign(router, { unmount: view.unmount });

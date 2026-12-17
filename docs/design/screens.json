@@ -1098,7 +1098,7 @@
     },
     {
       "id": "assign-items",
-      "route": "/group/expenses/:expenseId/assign",
+      "route": "/expenses/:expenseId/assign",
       "state": "a saved receipt given out again: two items with no one yet",
       "boards": {
         "light": "Scan",
@@ -1107,7 +1107,7 @@
     },
     {
       "id": "assign-items-shares",
-      "route": "/group/expenses/:expenseId/assign",
+      "route": "/expenses/:expenseId/assign",
       "state": "uneven shares for one item",
       "boards": {
         "light": "ScanShares",
