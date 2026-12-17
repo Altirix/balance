@@ -1,4 +1,5 @@
 import '../../styles/activity.css';
+import '../../styles/expenses.css';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { t } from '../../i18n';
 import { DayGap } from '../../components/DayGap';

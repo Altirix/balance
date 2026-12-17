@@ -38,7 +38,15 @@ import {
   type LineContext,
 } from './lines';
 import { memberName } from '../expenses/members';
-import type { ActivityEntry, ActivityModel, ActivityTarget, EntryUndo, FilterKey } from './types';
+import { categoryVisual } from '../categories/visual';
+import type {
+  ActivityEntry,
+  ActivityModel,
+  ActivityTarget,
+  EntryTile,
+  EntryUndo,
+  FilterKey,
+} from './types';
 
 const a = t.activity;
 const s = a.sentences;
@@ -151,25 +159,35 @@ function restoredDate(targetId: string, feed: Feed): string | null {
 }
 
 /**
- * A new payment: its amount and payee, and the payer when someone else recorded it (gap 71).
+ * A new payment: its payee, and the payer when someone else recorded it (gap 71). The amount
+ * sits at the row's end, as on the Expenses list.
  */
 function paymentMeta(w: Words<'settlement.created'>, record: EntityRecord): string[] {
   const { state } = w.feed.ctx;
   const p = (record as RecordByType['settlement']).data;
-  const amount = amountOf('settlement', record, w.feed.ctx);
   const payee = memberName(state, p.to_member_id);
-  if (p.from_member_id === w.event.author_member_id) return [a.meta.to(amount, payee)];
-  return [a.meta.fromTo(amount, memberName(state, p.from_member_id), payee)];
+  if (p.from_member_id === w.event.author_member_id) return [a.meta.to(payee)];
+  return [a.meta.fromTo(memberName(state, p.from_member_id), payee)];
 }
 
-/** A new expense: its amount, and how many share it when that is not every active member. */
+/**
+ * A new expense: how many share it when that is not every active member. The amount sits at the
+ * row's end, as on the Expenses list.
+ */
 function expenseMeta(w: Words<'expense.created'>, record: EntityRecord): string[] {
   const { state } = w.feed.ctx;
-  const amount = amountOf('expense', record, w.feed.ctx);
-  if (w.event.author_kind === 'system') return [amount, a.meta.recurring];
+  if (w.event.author_kind === 'system') return [a.meta.recurring];
   const sharing = (record as ExpenseRecord).data.shares.filter((x) => x.amount !== 0).length;
   const active = Object.values(state.members).filter((m) => !m.archived).length;
-  return sharing > 0 && sharing !== active ? [amount, a.meta.splitWays(sharing)] : [amount];
+  return sharing > 0 && sharing !== active ? [a.meta.splitWays(sharing)] : [];
+}
+
+/** The tile of an entry about one expense (its category) or one payment. */
+function tileOf(type: EntityType | null, record: EntityRecord | undefined, ctx: LineContext) {
+  if (type === 'settlement') return { kind: 'payment' } satisfies EntryTile;
+  if (type !== 'expense' || record === undefined) return null;
+  const visual = categoryVisual(ctx.state, (record as ExpenseRecord).data.category_id);
+  return { kind: 'category', visual } satisfies EntryTile;
 }
 
 /** Every event type and how its entry reads. */
@@ -429,6 +447,7 @@ function entryOf(items: readonly Item[], author: string, meId: string | undefine
     deviceId: first.device_id,
     pending: items.some((i) => i.pending),
     amount: null,
+    tile: null,
     lines: [],
     conflict: null,
     filters: [...new Set(items.flatMap((i) => filtersOf(i.event, meId)))],
@@ -470,6 +489,7 @@ function single(item: Item, feed: Feed): ActivityEntry {
       kind.amount && type !== null && after !== undefined
         ? amountOf(type, after, ctx) || null
         : null,
+    tile: tileOf(type, after, ctx),
     lines: lines.map(lineText),
     conflict: !item.pending && e.conflict === true ? conflictOf(e, located, ctx) : null,
     target: targetOf(e, ctx.state),

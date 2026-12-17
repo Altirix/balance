@@ -70,9 +70,7 @@ describe('activity filters and imports', () => {
 
     const imported = entriesIn(model, 'settlements').find((e) => e.sentence.includes('imported'));
 
-    expect(imported?.meta).toEqual([
-      expect.stringMatching(/400\.00 from Ben to Ana$/),
-      'dated 30 Nov 2025',
-    ]);
+    expect(imported?.meta).toEqual(['Ben to Ana', 'dated 30 Nov 2025']);
+    expect(imported?.amount).toMatch(/400\.00$/);
   });
 });

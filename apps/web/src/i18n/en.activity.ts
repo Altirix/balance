@@ -19,8 +19,8 @@ export const activity = {
   you: YOU,
   /** Short facts on a row, before the time. */
   meta: {
-    to: (amount: string, payee: string) => `${amount} to ${payee}`,
-    fromTo: (amount: string, payer: string, payee: string) => `${amount} from ${payer} to ${payee}`,
+    to: (payee: string) => `to ${payee}`,
+    fromTo: (payer: string, payee: string) => `${payer} to ${payee}`,
     splitWays: (n: number) => `split ${n} ways`,
     recurring: 'recurring bill',
     /** The own date of an imported item ("dated 3 Mar 2024"). */

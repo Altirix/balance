@@ -1,3 +1,4 @@
+import type { CategoryVisual } from '../categories/visual';
 import type { ProjectionState, RollbackTarget } from '@balance/core';
 
 /** Filter chips of the Activity screen (wireframe element 1). */
@@ -69,6 +70,11 @@ export interface ActivityEntry {
    * entries that are not about one expense or payment.
    */
   amount: string | null;
+  /**
+   * The tile the row leads with, as on the Expenses list: the expense's category or the payment
+   * mark. Null for entries about anything else, which show the author's avatar.
+   */
+  tile: EntryTile | null;
   /** Short facts or the field diff, all lines. */
   lines: readonly string[];
   /** Present when the server flagged a conflict (D07). */
@@ -88,3 +94,6 @@ export interface ActivityModel {
   state: ProjectionState;
   timeZone: string;
 }
+
+/** The leading tile of an entry about one expense or payment (board Activity). */
+export type EntryTile = { kind: 'category'; visual: CategoryVisual } | { kind: 'payment' };
