@@ -26,8 +26,8 @@ interface AmountHeroProps {
    * line (Member: "Member since 15 Dec · is owed overall"), or the screen's title (Expense detail).
    */
   labelKind?: 'caps' | 'line' | { title: string };
-  /** Red for owes, green for owed; plain otherwise. */
-  tone?: 'owes' | 'owed' | 'settled';
+  /** Red for owes, green for owed, muted with the title struck through for a deleted item. */
+  tone?: 'owes' | 'owed' | 'settled' | 'deleted';
   /** The muted line under the amount. */
   sub?: ReactNode;
   /** The amount, usually `<Money />`; none while there is nothing to show yet. */

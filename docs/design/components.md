@@ -61,7 +61,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `SectionLabel`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 7 files: screens/attachments, screens/balances, screens/categories (4), screens/expenses.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 8 files: screens/attachments, screens/balances, screens/categories (4), screens/expenses (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -574,7 +574,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | --- | --- | --- |
 | `label` | `ReactNode` |  |
 | `labelKind?` | `'caps' \| 'line' \| { title: string }` | How the line above the amount reads: mono caps ("YOU OWE THE GROUP", the default), a plain line (Member: "Member since 15 Dec · is owed overall"), or the screen's title (Expense detail). |
-| `tone?` | `'owes' \| 'owed' \| 'settled'` | Red for owes, green for owed; plain otherwise. |
+| `tone?` | `'owes' \| 'owed' \| 'settled' \| 'deleted'` | Red for owes, green for owed, muted with the title struck through for a deleted item. |
 | `sub?` | `ReactNode` | The muted line under the amount. |
 | `children?` | `ReactNode` | The amount, usually `<Money />`; none while there is nothing to show yet. |
 
@@ -684,9 +684,9 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.field
 
 <a id="part-empty"></a>
 
-A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card).
+A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned.
 
-Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`.
+Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`, `.status-page`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/empty.light.webp" width="300" alt="Empty state, light"></td><td><img src="parts/empty.dark.webp" width="300" alt="Empty state, dark"></td></tr></table>
@@ -705,6 +705,18 @@ Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`.
 | `title` | `string` |  |
 | `text?` | `string` | One line under the title: what is missing or what is wrong. |
 | `action?` | `ReactNode` | One action, drawn as a secondary button (sweep 03). |
+
+### `StatusPage`
+
+[components/StatusPage.tsx](../../apps/web/src/components/StatusPage.tsx). 2 files: screens/index.tsx, screens/settings.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `mark` | `{ icon: ReactNode } \| { code: string }` | A line icon from components/icons on a grey tile, or a short code such as "404". |
+| `title` | `string` |  |
+| `text` | `ReactNode` | One line under the title: what happened. |
+| `action` | `ReactNode` | The way on: one full-width primary button. |
+| `titleId?` | `string` |  |
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
@@ -727,7 +739,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 46 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (3), screens/import, screens/index.tsx, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/settings (2).
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 44 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (3), screens/import, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |

@@ -2271,8 +2271,7 @@
         { "text": "Deleted, read only." },
         {
           "role": "button",
-          "name": "/Restore/",
-          "drift": "The app's deleted view is plain text so far: no Restore button, no cards, \"Today 18:30\"."
+          "name": "/Restore/"
         }
       ]
     },

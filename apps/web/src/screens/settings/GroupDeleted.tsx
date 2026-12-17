@@ -11,7 +11,8 @@ import {
 } from '../../group/deleted';
 import { dateInZone, deviceTimeZone } from '../../group/events';
 import { t } from '../../i18n';
-import { PageHeader } from '../../components/PageHeader';
+import { StatusPage } from '../../components/StatusPage';
+import { TrashIcon } from '../../components/icons';
 import { FieldError } from '../../components/Notice';
 
 const s = t.groupDelete.deleted;
@@ -37,15 +38,16 @@ function Notice() {
     void navigate('/', { replace: true });
   }
   return (
-    <section aria-labelledby="screen-title" className="stack">
-      <PageHeader title={demo ? t.demo.reset.title : s.title} />
-      <p>{demo ? t.demo.reset.body : s.body}</p>
-      <p>
+    <StatusPage
+      mark={{ icon: <TrashIcon /> }}
+      title={demo ? t.demo.reset.title : s.title}
+      text={<p>{demo ? t.demo.reset.body : s.body}</p>}
+      action={
         <button type="button" className="button" onClick={() => void done()}>
           {t.common.ok}
         </button>
-      </p>
-    </section>
+      }
+    />
   );
 }
 
@@ -76,33 +78,40 @@ function Held({ group }: { group: GroupRow }) {
   }
 
   return (
-    <section aria-labelledby="screen-title" className="stack">
-      <PageHeader title={s.title} />
-      <p>{s.heldBody}</p>
-      {unsent === undefined ? null : (
-        <p role="status" className="notice">
-          {s.heldUnsent(unsent)} {s.heldAdvice}
-        </p>
-      )}
-      <FieldError>{state === 'failed' && s.exportFailed}</FieldError>
-      {state === 'exported' ? (
-        <p role="status" className="field__hint">
-          {s.exported}
-        </p>
-      ) : null}
-      <div className="button-row">
-        <button type="button" className="button" onClick={() => void exportCopy()}>
-          {s.exportCopy}
-        </button>
-        <button
-          type="button"
-          className="button button--secondary"
-          disabled={busy}
-          onClick={() => void remove()}
-        >
-          {s.remove}
-        </button>
-      </div>
-    </section>
+    <StatusPage
+      mark={{ icon: <TrashIcon /> }}
+      title={s.title}
+      text={
+        <>
+          <p>{s.heldBody}</p>
+          {unsent === undefined ? null : (
+            <p role="status" className="notice">
+              {s.heldUnsent(unsent)} {s.heldAdvice}
+            </p>
+          )}
+          <FieldError>{state === 'failed' && s.exportFailed}</FieldError>
+          {state === 'exported' ? (
+            <p role="status" className="field__hint">
+              {s.exported}
+            </p>
+          ) : null}
+        </>
+      }
+      action={
+        <div className="status-page__actions">
+          <button type="button" className="button" onClick={() => void exportCopy()}>
+            {s.exportCopy}
+          </button>
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={busy}
+            onClick={() => void remove()}
+          >
+            {s.remove}
+          </button>
+        </div>
+      }
+    />
   );
 }
