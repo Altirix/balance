@@ -335,6 +335,8 @@ describe('guided capture', () => {
   });
 });
 
+// The sweeps run about 4 s of camera time with the real guidance on every frame: slow under
+// coverage, so they get a longer budget.
 describe('sweep', () => {
   /** The receipt the fake camera shows is 1600 rows tall. */
   const BOTTOM = 1600 - FRAME_HEIGHT;
@@ -363,7 +365,7 @@ describe('sweep', () => {
     expect(camera.stills).toBe(0);
     tap(screen.getByRole('button', { name: c.review.read }));
     await until(() => expect(deviceOcr.pictures).toBe(rows.length));
-  });
+  }, 60_000);
 
   it('keeps the bottom of the receipt when the sweep ends by itself on the newest frame', async () => {
     // A copy of a frame takes a moment, as on a phone: the sweep ends on the look that kept the
@@ -379,7 +381,7 @@ describe('sweep', () => {
     expect(rows[0]).toBeLessThanOrEqual(30);
     expect(rows.at(-1)).toBe(BOTTOM);
     expect(camera.heldOpen).toBe(0);
-  });
+  }, 60_000);
 
   it('goes to photos and says why when the phone looks too slowly', async () => {
     camera.frameDelayMs = 400;

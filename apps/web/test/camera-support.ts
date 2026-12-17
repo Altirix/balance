@@ -208,7 +208,7 @@ export async function tick(ms: number): Promise<void> {
 }
 
 /** One look of the camera at the screen's pace. */
-const LOOK_MS = 10;
+const LOOK_MS = 50;
 
 /**
  * Lets camera time pass, a look at a time, until `check` holds; then once more to throw its
