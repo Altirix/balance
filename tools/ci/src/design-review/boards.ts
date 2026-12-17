@@ -23,6 +23,11 @@ import { readIfThere } from './docs.js';
 export interface BoardsConfig {
   /** The canvas files: `boards/<Board>.dc.html`, `canvas.json`, `assets/<blob id>.<ext>`. */
   canvasDir: string;
+  /**
+   * The Chromium version the pictures are drawn with (Playwright's own build, as in CI). Another
+   * build draws text a little differently, so `--check` refuses to compare with one.
+   */
+  chromium: string;
   /** The fontconfig file Chromium draws with: the only system fonts it sees (tools/ci/board-fonts). */
   fonts: string;
   /**
@@ -366,6 +371,14 @@ export async function designBoards(
     ...chromiumLaunchOptions(),
     env: { ...process.env, FONTCONFIG_FILE: fromRoot(boards.fonts) },
   });
+  if (browser.version() !== boards.chromium) {
+    const why = `Chromium ${browser.version()} draws these pictures, not ${boards.chromium} (boards.chromium, Playwright's own build): install it (pnpm --filter @balance/tools-ci exec playwright install chromium) or point BALANCE_CHROMIUM at it, or update boards.chromium and redraw after a Playwright upgrade`;
+    if (options.check) {
+      await browser.close();
+      return { lines: [why], ok: false };
+    }
+    lines.push(`warning: ${why}`);
+  }
   try {
     const page = await (await browser.newContext({ deviceScaleFactor: 1 })).newPage();
     await serveFromRepo(page, join(canvasDir, 'assets'));

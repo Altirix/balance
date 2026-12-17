@@ -46,6 +46,7 @@
   "boards": {
     "canvasDir": "docs/design/canvas",
     "fonts": "tools/ci/board-fonts/fonts.conf",
+    "chromium": "159.0.8154.6",
     "staleAbove": 0,
     "ownSize": [
       "Part*",
