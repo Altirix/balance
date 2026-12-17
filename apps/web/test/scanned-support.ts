@@ -126,3 +126,15 @@ export async function removePhotoN(n: number, user = userEvent.setup()): Promise
   const sheet = await openPhotos(n, user);
   await user.click(sheet.getByRole('button', { name: en.attachments.viewer.remove }));
 }
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The sentence of the red total card (board ScanItemsFlags), such as "£ 1.00 more than the
+ * receipt.", with spaces made plain. Null when the items add up to the printed total.
+ */
+export function totalCheckSentence(): string | null {
+  const ends = [sc.totalCheck.more(''), sc.totalCheck.less('')].map((e) => escape(e.trim()));
+  const found = screen.queryByText(new RegExp(`(${ends.join('|')})`));
+  return found === null ? null : (found.textContent ?? '').replace(/\s+/g, ' ').trim();
+}

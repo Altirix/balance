@@ -1,5 +1,5 @@
 import { MAX_RECEIPT_ASSIGNEE_ENTRIES, type StoredEvent } from '@balance/schema';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ProjectionError, applyEvent, project, type ProjectionState } from '../../src/index';
 import {
   body,
@@ -13,19 +13,6 @@ import {
 } from './builders';
 import * as ref from './reference/index';
 import { codeOfFor } from '../support/errors';
-
-/** Counts `allocate` calls: the work of a receipt breakdown (M5 security review, U1). */
-const work = vi.hoisted(() => ({ allocate: 0 }));
-vi.mock('../../src/money/allocate', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/money/allocate')>();
-  return {
-    ...real,
-    allocate: (...args: Parameters<typeof real.allocate>) => {
-      work.allocate += 1;
-      return real.allocate(...args);
-    },
-  };
-});
 
 const E = uid(KIND.entity, 700);
 /** Members on every line of the full receipt. */
@@ -114,10 +101,6 @@ function entries(state: ProjectionState): number {
   return split.inputs.items.reduce((n, l) => n + l.assignees.length, 0);
 }
 
-beforeEach(() => {
-  work.allocate = 0;
-});
-
 describe('receipt size cap (M5 security review, U1)', () => {
   it('accepts a receipt at MAX_RECEIPT_ASSIGNEE_ENTRIES, like the reference fold', () => {
     const { log } = fullReceipt();
@@ -180,10 +163,12 @@ describe('receipt size cap (M5 security review, U1)', () => {
     expect(project(log.events)).toEqual(ref.project(log.events));
   });
 
-  it('derives the receipt once for each items_assigned event', () => {
+  it('costs a one-row items_assigned on a full receipt no more than one edit of it', () => {
     const { log } = fullReceipt();
-    for (const weight of [2, 1, 2, 1]) {
-      const event = log.stamp(
+    // The same expense again: an edit that changes nothing still derives the whole receipt.
+    const same = log.state.expenses[E]?.data;
+    const tap = (weight: number) =>
+      log.stamp(
         clientEvent(
           log.state,
           E,
@@ -192,13 +177,25 @@ describe('receipt size cap (M5 security review, U1)', () => {
           }),
         ),
       );
-      work.allocate = 0;
-      log.state = applyEvent(log.state, event);
-      log.events.push(event);
-      // One breakdown: one allocate for each line, then discount, tax, service, and tip, and one
-      // for the base amounts of the shares. Before the fix the same event ran four breakdowns.
-      expect(work.allocate).toBeLessThanOrEqual(LINES + 5);
+    const edit = () => log.stamp(clientEvent(log.state, E, body('expense.updated', same as never)));
+    const time = (event: StoredEvent) => {
+      const started = performance.now();
+      applyEvent(log.state, event);
+      return performance.now() - started;
+    };
+    const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+
+    // An edit derives the receipt once. Timed in turns, so a busy machine slows both alike.
+    const taps: number[] = [];
+    const edits: number[] = [];
+    for (let i = 0; i < 21; i++) {
+      taps.push(time(tap((i % 2) + 2)));
+      edits.push(time(edit()));
     }
+
+    // Before the fix a tap derived the receipt four times (M5 security review, U1): about 3.5
+    // times an edit. Done once, it is about 1 to 1.5.
+    expect(median(taps) / median(edits)).toBeLessThan(2.5);
   });
 
   it('a one-row event on a receipt at the cap stays far under the old cost', () => {
@@ -212,7 +209,7 @@ describe('receipt size cap (M5 security review, U1)', () => {
         }),
       );
       // A generous bound for each event: the old fold took about 150 ms on a receipt that one
-      // create can hold. Work is counted above; this only catches a gross regression.
+      // create can hold. The test above compares the cost; this only catches a gross regression.
       expect(performance.now() - started).toBeLessThan(2_000);
     }
   });

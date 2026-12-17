@@ -1,7 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BillReading } from '@balance/receipt-reader';
 import { App } from '../src/app/App';
 import { createMemoryRouter } from '../src/app/router';
 import { routes } from '../src/app/routes';
@@ -14,18 +13,36 @@ import { postRun, saveBill, seedFlat, type Flat } from './recurring-support';
 
 /*
  * Check the bill (17 Dec): a supplier's bill read from a PDF and put on the runs of a varying
- * bill. The PDF reader itself is tested in the receipt reader; here it gives a made-up reading.
+ * bill. Every name, date and amount is made up.
  */
 
-const reading = vi.hoisted(() => ({ current: null as BillReading | null }));
-vi.mock('../src/features/bill-check/read', () => ({
-  readBillFile: () =>
-    Promise.resolve(
-      reading.current === null
-        ? { kind: 'failed', reason: 'no_text' }
-        : { kind: 'ok', reading: reading.current },
-    ),
-}));
+// The PDF library (pdf.js) is the edge: it gives the text layer of a made-up bill, one item a
+// line. Reading the rows and the bill is the real code.
+const pdf = vi.hoisted(() => ({ lines: [] as string[] }));
+vi.mock('../src/features/scan/pdf/lib', async () => {
+  const { viewportMatrix } = await import('@balance/receipt-reader');
+  const A4 = { width: 595, height: 842 };
+  const doc = () => ({
+    pageCount: 1,
+    page: () =>
+      Promise.resolve({
+        facts: { chars: 1, width: A4.width, height: A4.height, pictures: [] },
+        items: pdf.lines.map((str, i) => ({
+          str,
+          transform: [9, 0, 0, 9, 40, A4.height - 60 - i * 14],
+          width: str.length * 9 * 0.6,
+          height: 9,
+        })),
+        rotate: 0,
+        viewport: (scale: number, rotation: number) =>
+          viewportMatrix([0, 0, A4.width, A4.height], scale, rotation),
+      }),
+    render: () => Promise.reject(new Error('not drawn')),
+    picture: () => Promise.resolve(null),
+    close: () => Promise.resolve(),
+  });
+  return { browserPdf: { open: () => Promise.resolve(doc()), encode: () => Promise.reject() } };
+});
 
 const s = en.billCheck;
 
@@ -36,7 +53,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  reading.current = null;
+  pdf.lines = [];
   await resetAll();
 });
 
@@ -57,32 +74,20 @@ async function estimateRun(g: Flat): Promise<{ billId: string; runId: string }> 
 }
 
 /** A bill of 15 Dec for the month before it, with a credit for the month before that. */
-function billOfDecember(): BillReading {
-  return {
-    period: { from: '2026-11-15', to: '2026-12-14' },
-    lines: [
-      {
-        kind: 'charge',
-        amount: 95000,
-        from: '2026-11-15',
-        to: '2026-12-14',
-        label: 'Rent',
-        source: 1,
-      },
-      {
-        kind: 'credit',
-        amount: 3000,
-        from: '2026-10-15',
-        to: '2026-11-14',
-        label: 'Refund of a fee',
-        source: 2,
-      },
-    ],
-    payments: [{ on: '2026-12-01', amount: 92000 }],
-    total: 92000,
-    check: 'adds-up',
-  };
-}
+const BILL_OF_DECEMBER = [
+  'Your flat account',
+  '15th Nov. 2026 - 14th Dec. 2026',
+  'On 15th Nov. 2026 your previous balance was   £0.00',
+  '1. We have charged you',
+  'Rent   15th Nov. 2026 - 14th Dec. 2026   - £950.00',
+  '2. We have credited you',
+  'Refund of a fee',
+  '(15th Oct. 2026 - 14th Nov. 2026)',
+  '20th Nov. 2026   + £30.00',
+  '3. You have paid',
+  'Direct Debit collection - 1st Dec. 2026   + £920.00',
+  'On 14th Dec. 2026 your new balance is   £0.00',
+];
 
 async function openWithBill(runId: string) {
   const router = createMemoryRouter(routes, { initialEntries: [`/expenses/${runId}/bill`] });
@@ -96,13 +101,13 @@ describe('Check the bill', () => {
   it('replaces the estimate, spreads a credit onto the month it is for, and saves the runs', async () => {
     const g = await seedFlat();
     const { runId } = await estimateRun(g);
-    reading.current = billOfDecember();
+    pdf.lines = BILL_OF_DECEMBER;
     const router = await openWithBill(runId);
     expect(await screen.findByText(s.addsUp('£ 920.00'))).toBeVisible();
     const changes = screen.getByRole('region', { name: new RegExp(s.changesTitle, 'i') });
     expect(within(changes).getByText(s.replaces)).toBeVisible();
     expect(within(changes).getByText(s.change('-£ 30.00'))).toBeVisible();
-    expect(screen.getByText('£ 920.00', { selector: '.split-line__amount' })).toBeVisible();
+    expect(screen.getByText('£ 920.00')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: s.save(2) }));
     await vi.waitFor(async () => {
       const updates = (await outboxEvents()).filter((e) => e.type === 'expense.updated');
@@ -117,7 +122,7 @@ describe('Check the bill', () => {
   it('holds Save while a fixed line no longer adds up, unless Save anyway', async () => {
     const g = await seedFlat();
     const { runId } = await estimateRun(g);
-    reading.current = billOfDecember();
+    pdf.lines = BILL_OF_DECEMBER;
     await openWithBill(runId);
     await userEvent.click(await screen.findByRole('button', { name: /Rent/ }));
     const amount = await screen.findByLabelText(s.line.amount, { selector: 'input' });

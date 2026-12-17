@@ -1,17 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import type { ScanDraft } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
-import { getScanStatus } from '../src/api/scan';
-import { runScan } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { costcoDraft } from './costco-support';
 import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
+import { scanServer, serverAnswers, useScanClock } from './scan-edges';
+import { choosePhotos, photo, readOnServerOnly, renderScan } from './scan-screen-support';
 import {
   closeItem,
   expectScanned,
@@ -19,47 +16,41 @@ import {
   itemRowNames,
   openItem,
   sc,
+  totalCheckSentence,
 } from './scanned-support';
 
-vi.mock('../src/api/scan', () => ({
-  getScanStatus: vi.fn(),
-  startScan: vi.fn(),
-  readScanJob: vi.fn(),
-}));
-vi.mock('../src/features/scan/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/run')>()),
-  runScan: vi.fn(),
-}));
+/*
+ * A receipt with tax codes, read by the scan server. Only the edges are fakes: the server
+ * (`api/scan`) and the image pipeline.
+ */
 
-const status = vi.mocked(getScanStatus);
-const scan = vi.mocked(runScan);
+vi.mock('../src/api/scan', () => import('./scan-edges').then((m) => m.scanApi));
+vi.mock('../src/features/attachments/image', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
+  prepareImage: (await import('./scan-edges')).fakePrepare,
+}));
 
 beforeEach(async () => {
   await seedWithDan();
   resetScanStatus();
+  scanServer.reset();
+  useScanClock();
   window.localStorage.clear();
   window.sessionStorage.clear();
-  status.mockReset().mockResolvedValue({
-    enabled: true,
-    max_image_bytes: 2_097_152,
-    max_image_side: 4096,
-    scans_per_group_per_day: 20,
-  });
-  scan.mockReset();
   URL.createObjectURL = vi.fn(() => 'blob:test/1');
   URL.revokeObjectURL = vi.fn();
 });
-afterEach(resetAll);
+afterEach(async () => {
+  vi.useRealTimers();
+  await resetAll();
+});
 
 async function openReview(draft: ScanDraft) {
-  scan.mockResolvedValue({ kind: 'done', draft, warnings: [] });
-  const router = createMemoryRouter(routes, { initialEntries: ['/group/scan'] });
-  render(<App router={router} />);
-  const input = await screen.findByTestId('scan-file-input');
-  // External LLM only: turn it on, then turn on-device OCR off.
-  await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
-  await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
-  await userEvent.upload(input, new File(['x'], 'receipt.jpg', { type: 'image/jpeg' }));
+  scanServer.reads(draft);
+  renderScan();
+  await readOnServerOnly();
+  await choosePhotos(photo());
+  await serverAnswers();
   await expectScanned();
 }
 
@@ -73,7 +64,7 @@ describe('Scanned receipt with tax codes (Costco UK)', () => {
     expect(itemRowNames()).toHaveLength(39);
     expect(itemRowNames()).toContain('PITD MEDJOOL DATE ×2 8.98');
     expect(footerText()).toBe(`${sc.footer} £ 454.75 · ${sc.footerTotal} £ 454.75`);
-    expect(document.querySelector('.total-check')).toBeNull();
+    expect(totalCheckSentence()).toBeNull();
   });
 
   it('shows the code of an item, its coupon, and its rate in the item sheet', async () => {
