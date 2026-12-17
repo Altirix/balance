@@ -9,6 +9,8 @@ import {
   suggestBackupChoices,
   type PreparedImport,
 } from '../src/features/export';
+import { batchRollbackEvents, prepareBatchRollback } from '../src/features/activity/rollback';
+import { buildActivity, type LooseEvent } from '../src/features/activity/build';
 import { FakeServer } from './sync/fake-server';
 import { LogMaker, richLog } from './export-support';
 
@@ -170,5 +172,64 @@ describe('restore a backup into this group', () => {
       ok: false,
       code: 'currency',
     });
+  });
+});
+
+describe('undo of a backup restore', () => {
+  it('takes the backup out and brings this group data back, with the balances it had', () => {
+    // Arrange: restore a backup into the group, as the server holds it.
+    const backup = backupOf(richLog().log);
+    const { log, ana } = targetGroup();
+    const was = byName(log.state);
+    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
+    const result = planReplace(backup, log.state, choices, who, SHA);
+    if (!result.ok) throw new Error(result.code);
+    const { plan } = result;
+    const server = send(log, [...plan.before, ...plan.batch, ...plan.after]);
+
+    // Act
+    const prepared = prepareBatchRollback(server.state, plan.batchId, 'Europe/London');
+    if (prepared === null) throw new Error('no undo');
+    const author = { groupId: log.groupId, deviceId: 'device-of-ana', authorMemberId: ana };
+    for (const r of server.pushDirect(batchRollbackEvents(author, prepared))) {
+      expect(r.status, r.id).toBe('inserted');
+    }
+
+    // Assert
+    const state = server.state;
+    expect(prepared).toMatchObject({ restore: true, backExpenses: 1, backPayments: 1 });
+    const now = byName(state);
+    for (const [name, amount] of was) expect(now.get(name) ?? 0, String(name)).toBe(amount);
+    const live = <T extends { deleted: boolean }>(records: Record<string, T>) =>
+      Object.values(records).filter((r) => !r.deleted);
+    expect(live(state.expenses).map((e) => e.data.title)).toEqual(['Old shop']);
+    expect(live(state.presets).map((p) => p.data.name)).toEqual(['Halves']);
+    const plants = Object.values(state.categories).find((c) => c.data.name === 'Plants');
+    expect(plants?.archived).toBe(false);
+    const chloe = Object.values(state.members).find((m) => m.data.name === 'Chloe');
+    expect(chloe?.archived).toBe(true);
+  });
+
+  it('shows the whole restore as one Activity entry, with its undo', () => {
+    const backup = backupOf(richLog().log);
+    const { log, ana } = targetGroup();
+    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
+    const result = planReplace(backup, log.state, choices, who, SHA);
+    if (!result.ok) throw new Error(result.code);
+    const server = send(log, [...result.plan.before, ...result.plan.batch, ...result.plan.after]);
+
+    const model = buildActivity({
+      groupId: log.groupId,
+      events: server.log as unknown as LooseEvent[],
+      outbox: [],
+    });
+
+    const newest = model.entries[0];
+    expect(newest?.sentence).toMatch(/^Ana restored a backup of \d+ expenses$/);
+    expect(newest?.undo).toEqual({ kind: 'batch', batchId: result.plan.batchId });
+    // The deletes of the restore are in that entry, not entries of their own.
+    expect(model.entries.some((e) => e.sentence === 'Ana deleted Old shop')).toBe(false);
   });
 });

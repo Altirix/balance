@@ -16,8 +16,9 @@ export const ImportCommittedPayload = z.strictObject({
   file_sha256: Sha256Hex,
   event_count: z.int().check(z.gte(1)),
   /**
-   * A backup restore only: the events outside the batch that replaced the group's own data
-   * (deletes, archives, period changes, budgets). "Undo" in Activity rolls each one back too.
+   * A backup restore only: the events it sends outside the batch (deletes and archives of the
+   * group's own data, member periods, budgets, archives of restored entries). Activity shows
+   * them in the restore's entry; its "Undo" rolls back those on entities the batch did not create.
    */
   replaced: z.optional(z.array(EventId).check(z.maxLength(MAX_IMPORT_BATCH_EVENTS))),
 });

@@ -233,5 +233,15 @@ export const splitwise = {
     historyNote: 'This adds a new entry to the log. History is never erased.',
     cancel: 'Keep the import',
     failed: 'Could not undo this import. Reload and try again.',
+    restoreTitle: 'Undo this restore?',
+    restoreBody:
+      "What the backup added is removed, and the group's own data that it replaced comes back. Members the backup added are archived, not deleted.",
+    restoreCounts: 'What changes',
+    expensesRemoved: 'Backup expenses removed',
+    paymentsRemoved: 'Backup payments removed',
+    expensesBack: 'Expenses back',
+    paymentsBack: 'Payments back',
+    restoreConfirm: 'Undo restore',
+    restoreCancel: 'Keep the restore',
   },
 } as const;

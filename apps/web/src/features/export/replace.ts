@@ -171,7 +171,8 @@ const samePeriods = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.strin
  * payments, own categories, presets and recurring bills are deleted (archived for categories)
  * with the normal events, so each can be undone. The backup's live entries then come in one
  * import batch of create events, written by the member who restores (D29), and `import.committed`
- * lists the events that replaced this group's data, so "Undo" in Activity brings them back too.
+ * lists every event the restore sends outside the batch, so Activity shows the restore as one
+ * entry and its "Undo" brings this group's data back too.
  * Members of the backup are matched by `choices`; members of this group who are not in the
  * backup stay. Nothing is written here: the plan is checked with a dry run on `current`.
  */
@@ -340,14 +341,13 @@ export function planReplace(
       );
     }
   }
-  const budgetEvents: ClientEvent[] = [];
   const kept = new Set<string>();
   for (const b of Object.values(backup.budgets).filter((b) => !b.cleared)) {
     const categoryId = b.data.category_id === null ? null : toHere(b.data.category_id);
     const id = budgetIdFor(current, categoryId);
     kept.add(id);
     const mine = current.budgets[id];
-    budgetEvents.push(
+    after.push(
       event(
         'budget',
         id,
@@ -358,12 +358,15 @@ export function planReplace(
     );
   }
   for (const b of Object.values(current.budgets).filter((b) => !b.cleared && !kept.has(b.id))) {
-    budgetEvents.push(event('budget', b.id, 'budget.cleared', {}, b.version));
+    after.push(event('budget', b.id, 'budget.cleared', {}, b.version));
   }
-  after.push(...budgetEvents);
 
-  if (batch.length + 1 > MAX_IMPORT_BATCH_EVENTS) return { ok: false, code: 'too-large' };
-  const replacedIds = [...before, ...budgetEvents].map((e) => e.id);
+  // Every event outside the batch: Activity shows them in the restore's entry, and its undo
+  // rolls back the ones on entries the batch did not create.
+  const replacedIds = [...before, ...after].map((e) => e.id);
+  if (Math.max(batch.length + 1, replacedIds.length) > MAX_IMPORT_BATCH_EVENTS) {
+    return { ok: false, code: 'too-large' };
+  }
   batch.push(
     event(
       'batch',
