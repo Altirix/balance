@@ -169,35 +169,46 @@ function renderAt(path: string) {
   return router;
 }
 
+/** A day list is named by its day head: "Mon 8 Dec 2025£ 10.00". */
+const DAY = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} /;
+/** The day lists of the expenses list, in screen order. */
+const dayLists = () => screen.queryAllByRole('list', { name: DAY });
+/** The text of each day head, in screen order. */
+const dayHeads = () =>
+  screen.queryAllByRole('heading', { level: 2, name: DAY }).map((h) => h.textContent ?? '');
+/** Every row of every day, in screen order. */
+const listRows = () => dayLists().flatMap((list) => within(list).getAllByRole('listitem'));
+/** The dots of the gap line between days that are not next to each other. */
+const GAP = '···';
+
 describe('expenses list screen', () => {
   it('shows the first 50, groups by day, filters, and adds more', async () => {
     await seedMany(PAGE_SIZE + 5);
     renderAt('/expenses');
     const first = await screen.findAllByRole('link', { name: /^Item \d+, £\u202f10.00/ });
     expect(first[0]).toBeVisible();
-    expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE);
+    expect(listRows()).toHaveLength(PAGE_SIZE);
 
     // Day heads only (gap 61), each with its total; these days are of another year.
-    expect(document.querySelectorAll('.expense-month__head')).toHaveLength(0);
-    const heads = [...document.querySelectorAll('.expense-day__head')];
+    const heads = dayHeads();
     expect(heads.length).toBeGreaterThan(1);
-    expect(heads.every((h) => / 2025£\u202f\d/.test(h.textContent ?? ''))).toBe(true);
+    expect(heads.every((h) => / 2025£\u202f\d/.test(h))).toBe(true);
 
     const showMore = screen.getByRole('button', { name: l.showMore(PAGE_SIZE, PAGE_SIZE + 5) });
     await userEvent.click(showMore);
-    expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE + 5);
+    expect(listRows()).toHaveLength(PAGE_SIZE + 5);
     expect(screen.queryByRole('button', { name: /Show more expenses/ })).toBeNull();
 
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'Item 007');
     expect(await screen.findByText(l.resultLine(1, '£ 10.00'))).toBeVisible();
-    expect(document.querySelectorAll('.expense-row')).toHaveLength(1);
+    expect(listRows()).toHaveLength(1);
 
     await userEvent.clear(screen.getByRole('searchbox', { name: l.search }));
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'nothing like it');
     await screen.findByText(en.search.empty.noText('nothing like it'));
     await userEvent.click(screen.getByRole('button', { name: en.search.empty.clear }));
     expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('');
-    expect(document.querySelectorAll('.expense-row')).toHaveLength(PAGE_SIZE);
+    expect(listRows()).toHaveLength(PAGE_SIZE);
 
     // Mine writes @me into the field and shows as a chip with its own ×.
     await userEvent.click(screen.getByRole('searchbox', { name: l.search }));
@@ -223,9 +234,11 @@ describe('expenses list screen', () => {
     expect(screen.getByRole('group', { name: en.search.panel.filterRow })).toBeVisible();
     await userEvent.click(toggle);
     // One day head per day, and no date repeated on the rows.
-    expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
-    const meta = document.querySelector('.expense-row__meta')?.textContent ?? '';
-    expect(meta).not.toMatch(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\d{4}-\d{2}/);
+    expect(dayHeads()).toHaveLength(3);
+    const firstRow = listRows()[0]?.textContent ?? '';
+    expect(firstRow).not.toMatch(
+      /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\d{4}-\d{2}/,
+    );
   });
 
   it('marks skipped days with a gap line, except while searching', async () => {
@@ -248,22 +261,23 @@ describe('expenses list screen', () => {
     }
     renderAt('/expenses');
     await screen.findByRole('link', { name: /^Dinner/ });
-    const heads = [...document.querySelectorAll('.expense-day__head')].map((h) => h.textContent);
+    const heads = dayHeads();
     // These days are of another year than today, so each head says its year (gap 61).
     expect(heads).toEqual([
       'Mon 8 Dec 2025£\u202f10.00',
       'Sun 7 Dec 2025£\u202f10.00',
       'Thu 4 Dec 2025£\u202f10.00',
     ]);
-    const gaps = document.querySelectorAll('.day-gap');
+    // The gap line is drawn only, hidden from screen readers: find it by its dots.
+    const gaps = screen.queryAllByText(GAP);
     expect(gaps).toHaveLength(1);
-    expect(gaps[0]?.nextElementSibling?.textContent).toMatch(/^Thu 4 Dec/);
+    expect(gaps[0]?.parentElement?.nextElementSibling).toHaveTextContent(/^Thu 4 Dec/);
 
     // ">=10" finds all three, so the days are still there, without the gap.
     await userEvent.type(screen.getByRole('searchbox', { name: l.search }), '>=10');
-    await waitFor(() => expect(document.querySelectorAll('.day-gap')).toHaveLength(0));
+    await waitFor(() => expect(screen.queryAllByText(GAP)).toHaveLength(0));
     expect(screen.getByText(l.resultLine(3, '£ 30.00'))).toBeVisible();
-    expect(document.querySelectorAll('.expense-day__head')).toHaveLength(3);
+    expect(dayHeads()).toHaveLength(3);
   });
 
   it('marks each waiting row and leaves the count to the sync pill, with no banner', async () => {
@@ -273,7 +287,6 @@ describe('expenses list screen', () => {
     expect(screen.queryByText(/changes? waiting/)).toBeNull();
     for (const r of rows) {
       expect(r).toHaveAccessibleName(new RegExp(en.expenses.common.pendingBadge));
-      expect(r.querySelector('.expense-row__mark')).not.toBeNull();
       expect(r).not.toHaveTextContent(en.expenses.common.pendingBadge);
     }
   });

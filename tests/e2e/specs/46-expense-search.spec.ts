@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { addExpense, createGroup, expenseRow, goOffline, openTab } from '../support/app.ts';
+import {
+  addExpense,
+  createGroup,
+  expenseCount,
+  expenseRow,
+  expenseRows,
+  goOffline,
+  openTab,
+} from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 /** Types into the search field of the Expenses list. */
@@ -18,9 +26,9 @@ test('searches the expense list by words, amounts and dates', async ({ newDevice
   await addExpense(a.page, { title: 'Taxi home', amount: '12,50', paidBy: 'Ben' });
   await addExpense(a.page, { title: 'Groceries', amount: '42.10' });
   await openTab(a.page, 'Expenses');
-  const rows = a.page.locator('.expense-row');
+  const rows = expenseRows(a.page);
   await expect(rows).toHaveCount(3);
-  const status = a.page.locator('.expense-list__count');
+  const status = expenseCount(a.page);
 
   await expect(status).toHaveText('3 expenses, £ 90.60');
   await search(a.page, 'TAXI');

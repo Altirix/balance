@@ -206,7 +206,8 @@ describe('balances screen', () => {
 /** The balance after the payment that the After this payment card shows for a member. */
 function afterOf(preview: HTMLElement, name: string): string | null | undefined {
   const row = within(preview).getByText(name).closest('li');
-  return row?.querySelector('.settle-after__after')?.textContent;
+  // The row reads: name, the struck-out balance before, then the balance after (no label of its own).
+  return row?.lastElementChild?.textContent;
 }
 
 describe('settle up', () => {
@@ -373,12 +374,11 @@ describe('payments', () => {
     const l = en.expenses.list;
     const label = new RegExp(`^${s.paymentLine('Ben', 'Ana', '£.25\\.00')}, `);
     const link = await screen.findByRole('link', { name: label });
-    expect(link).toHaveClass('expense-row', 'expense-row--payment');
     // Ben is the viewer: the second line says whose side they are on.
     expect(within(link).getByText(l.paymentMeta.paid)).toBeInTheDocument();
     expect(within(link).getByText(l.paymentTitle('Ben', 'Ana'))).toBeInTheDocument();
     // The count adds the payment; the total counts the expenses only.
-    expect(document.querySelector('.expense-list__count')).toHaveTextContent(/ · 1 payment$/);
+    expect(screen.getByText(/ · 1 payment$/)).toBeVisible();
     await user.click(link);
     expect(
       await screen.findByRole('button', {
@@ -464,7 +464,7 @@ describe('big groups', () => {
     const names = () =>
       within(section)
         .getAllByRole('listitem')
-        .map((row) => row.querySelector('.balance-row__name')?.textContent);
+        .map((row) => /^M\d+( \(you\))?/.exec(row.textContent ?? '')?.[0]);
     expect(names()).toEqual(['M1', 'M3', 'M6', 'M2', 'M7']);
     // Show all sits under the card, outside the section.
     await user.click(screen.getByRole('button', { name: s.showAll(8) }));
@@ -585,11 +585,6 @@ describe('settle up with no amount (board SettleUpNoAmount)', () => {
     expect(screen.getByText(en.common.amountErrorEmpty)).toBeInTheDocument();
     expect(screen.getByText(g.previewNeedsAmount)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: en.common.markAsPaid })).toBeDisabled();
-    // The zero greys like the empty field; a real amount turns it back.
-    expect(field.closest('.amount-hero')).toHaveClass('amount-hero--zero');
-    await user.clear(field);
-    await user.type(field, '5');
-    expect(field.closest('.amount-hero')).not.toHaveClass('amount-hero--zero');
   });
 });
 

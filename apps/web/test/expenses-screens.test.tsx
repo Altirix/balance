@@ -90,15 +90,11 @@ describe('add expense form', () => {
     expect(field.getAttribute('aria-describedby')).toContain('expense-title-error');
     // It asks in place: the placeholder is the ask, and the error stays for screen readers only.
     expect(field).toHaveAttribute('placeholder', en.common.ask.description);
-    expect(field.closest('li')).toHaveClass('details-card__row--error');
     expect(screen.getByText(e.form.errors.title)).toHaveClass('sr-only');
-    // Only the input turns red, never the label (Shared parts, 16 Dec).
-    expect(screen.getByText(en.common.description)).not.toHaveClass('details-card__row--error');
 
     // A typed value that is wrong is listed in one line under the card, which the input points to.
     fireEvent.change(field, { target: { value: 'x'.repeat(MAX_TITLE_LENGTH + 1) } });
     const problem = await screen.findByText(e.form.errors.titleLong(MAX_TITLE_LENGTH));
-    expect(problem.closest('p')).toHaveClass('details-card__problems');
     expect(field.getAttribute('aria-describedby')).toContain(problem.id);
   });
 

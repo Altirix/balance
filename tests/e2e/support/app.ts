@@ -395,6 +395,21 @@ export function activityEntry(page: Page, sentence: string | RegExp): Locator {
 }
 
 /** The link of one expense in the Expenses list (name: "Title, amount, date"). */
+/**
+ * Every row of the Expenses list, in page order. Each day is a list named by its day head
+ * ("Mon 8 Dec 2025£ 10.00"), so the rows are the links in those lists.
+ */
+export function expenseRows(page: Page): Locator {
+  return page
+    .getByRole('list', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} / })
+    .getByRole('link');
+}
+
+/** The count line above the Expenses list: "3 expenses, £ 90.60". */
+export function expenseCount(page: Page): Locator {
+  return page.getByRole('status').filter({ hasText: /^\d+ expenses?, / });
+}
+
 export function expenseRow(page: Page, title: string): Locator {
   return page.getByRole('link', { name: new RegExp(`^${escapeRegExp(title)}, `) });
 }
