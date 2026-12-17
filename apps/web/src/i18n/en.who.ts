@@ -7,9 +7,8 @@ export const whoAreYou = {
   titleEnd: '?',
   opened: (group: string) => `You opened the group ${group}`,
   changeEyebrow: 'Change who you are',
-  hint: 'Tap your name. This device remembers it.',
   people: (n: number) => `${n} people in this group.`,
-  youAreNow: (name: string) => `You are ${name} on this device. Tap another name to switch.`,
+  youAreNow: (name: string) => `You are ${name} on this device.`,
   memberSince: (date: string) => `Member since ${date}`,
   lockedHint: 'Linked to an account. Sign in to use it.',
   memberLocked: (name: string) => `${name}, linked to an account`,
@@ -23,7 +22,6 @@ export const whoAreYou = {
   addNamedSub: 'Not in the list? Add yourself',
   addNamedLabel: (name: string) => `Add ${name} to the group`,
   addTitle: 'Add me to the group',
-  nameHint: 'This is how the group will see you.',
   add: 'Add me',
   nameTaken: (name: string, withArticle: string) =>
     `There is already ${withArticle} in this group. If that is you, tap ${name} above. ` +

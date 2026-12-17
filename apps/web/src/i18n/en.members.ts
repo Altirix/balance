@@ -69,7 +69,6 @@ export const members = {
     copyAll: 'Copy all details',
     copyRow: (label: string) => `Copy the ${label.toLowerCase()}`,
     copied: 'Copied.',
-    tapToCopy: 'Tap a line to copy it.',
     copyFailed: 'Could not copy. Select the text and copy it.',
   },
   loading: 'Loading members.',
