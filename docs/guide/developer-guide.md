@@ -148,6 +148,8 @@ pnpm --filter @balance/tools-docs lint:docs
 
 [CONTRIBUTING.md](../../CONTRIBUTING.md) lists every check that CI runs.
 
+Read the [testing rules](testing-rules.md) before you write or review a test. They end with a checklist for a sweep of the suite.
+
 ## 5. Where to start reading
 
 | To understand | Read | Then the code |
@@ -163,6 +165,7 @@ pnpm --filter @balance/tools-docs lint:docs
 | Document | Question it answers |
 |---|---|
 | [Contributing](../../CONTRIBUTING.md) | What does a change need before review? |
+| [Testing rules](testing-rules.md) | What makes a good test, and how do I check one? |
 
 ## 7. Tech stack
 
