@@ -24,7 +24,10 @@ beforeEach(async () => {
   app = makeApp(t, PERMISSIVE_TEST_LIMITS, { storage });
 });
 
-async function upload(g: Group, bytes = f.webp(800, 600, Math.floor(Math.random() * 1000) * 2)) {
+/** Each upload gets other bytes, so no two pictures are the same file. */
+let variant = 0;
+
+async function upload(g: Group, bytes = f.webp(800, 600, (variant += 2))) {
   const id = newId();
   const res = await app.request(`/v1/groups/${g.id}/attachments/${id}`, {
     method: 'PUT',

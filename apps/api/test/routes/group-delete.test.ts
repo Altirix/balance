@@ -106,9 +106,12 @@ async function expectCode(res: Response, status: number, code: string): Promise<
   expect(body.error.code).toBe(code);
 }
 
+/** Each upload gets other bytes, so no two pictures are the same file. */
+let variant = 0;
+
 async function upload(g: Group, c: Creds = g) {
   const id = newId();
-  const bytes = f.webp(800, 600, Math.floor(Math.random() * 1000) * 2);
+  const bytes = f.webp(800, 600, (variant += 2));
   const res = await app.request(`/v1/groups/${g.id}/attachments/${id}`, {
     method: 'PUT',
     headers: {

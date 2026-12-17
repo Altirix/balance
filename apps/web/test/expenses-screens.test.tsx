@@ -11,7 +11,7 @@ import {
   SEED_CATEGORIES,
   categoryById,
 } from '@balance/schema';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
@@ -24,7 +24,10 @@ import { resetAll, expectHeading } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { findHeroAmount } from './hero-support';
 
-afterEach(resetAll);
+afterEach(async () => {
+  vi.useRealTimers();
+  await resetAll();
+});
 
 const e = en.expenses;
 
@@ -216,18 +219,25 @@ describe('add expense form', () => {
     expect(event.payload.shares.map((s) => s.amount)).toEqual([-300, -300, -300, -300]);
   });
 
-  it('the Date sheet greys later days and days before the schema range', async () => {
+  it('counts days from 2000-01-01 to today as pickable, and no others', () => {
     expect(isPickableDay('1999-12-31', '2026-06-10')).toBe(false);
     expect(isPickableDay('2000-01-01', '2026-06-10')).toBe(true);
+    expect(isPickableDay('2026-06-10', '2026-06-10')).toBe(true);
     expect(isPickableDay('2026-06-11', '2026-06-10')).toBe(false);
+  });
+
+  it('the Date sheet offers today as the day to use', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-10T12:00:00Z'));
     await seedWithDan();
     renderAt('/group/add');
+
     fireEvent.click(await screen.findByLabelText(en.common.date));
+
     const sheet = await screen.findByRole('dialog', { name: en.common.date });
-    const today = new Date().toISOString().slice(0, 10);
-    expect(within(sheet).getByRole('button', { name: longDay(today) })).toBeEnabled();
+    expect(within(sheet).getByRole('button', { name: longDay('2026-06-10') })).toBeEnabled();
     expect(within(sheet).getByRole('button', { name: /^Use / })).toHaveTextContent(
-      `Use ${longDay(today)}`,
+      `Use ${longDay('2026-06-10')}`,
     );
   });
 

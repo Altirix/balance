@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HEAD_NOTIFY_CHANNEL, parseHeadNotice } from '@balance/api';
 import { createBill, openTestDb, seedGroup, tickAt, tickDeps, type TestDb } from './helpers';
 
@@ -15,29 +15,46 @@ async function listen(): Promise<{ notices: string[]; stop: () => Promise<void> 
   return { notices, stop };
 }
 
-const settle = () => new Promise((r) => setTimeout(r, 50));
+const MARK = 'test-mark';
+
+/**
+ * Sends a mark on the channel and waits for it. Postgres delivers notices in order, so every
+ * notice sent before the mark is in `notices` once the mark is (no wait on the clock).
+ */
+async function delivered(notices: string[]): Promise<string[]> {
+  await t.client.query(`SELECT pg_notify('${HEAD_NOTIFY_CHANNEL}', '${MARK}')`);
+  await vi.waitFor(() => expect(notices).toContain(MARK));
+  return notices.filter((n) => n !== MARK);
+}
 
 describe('head notices from the worker', () => {
-  it('a tick that posts runs sends one notice with the group ID and the new head seq only', async () => {
+  it('a tick that posts runs sends notices with the group ID and the new head seq only', async () => {
+    const g = await seedGroup(t.db);
+    await createBill(t.db, g, { anchor: '2027-01-15' });
+    const { notices, stop } = await listen();
+
+    const report = await tickAt(tickDeps(t.db), '2027-03-20T12:00:00Z');
+    const sent = await delivered(notices);
+
+    expect(report.posted).toBe(3);
+    // Seed: group and three members (1 to 4), the bill (5), then three posted runs.
+    expect(sent.at(-1)).toBe(`${g.groupId}:8`);
+    expect(sent.map((n) => parseHeadNotice(n)?.groupId)).toEqual(sent.map(() => g.groupId));
+    await stop();
+  });
+
+  it('a tick with nothing due sends no notice', async () => {
     const g = await seedGroup(t.db);
     await createBill(t.db, g, { anchor: '2027-01-15' });
     const deps = tickDeps(t.db);
+    await tickAt(deps, '2027-03-20T12:00:00Z');
     const { notices, stop } = await listen();
 
-    const report = await tickAt(deps, '2027-03-20T12:00:00Z');
-    expect(report.posted).toBe(3);
-    await settle();
-    // Seed: group and three members (1 to 4), the bill (5), then three posted runs.
-    const last = notices.at(-1);
-    expect(parseHeadNotice(last)).toEqual({ groupId: g.groupId, seq: 8 });
-    expect(last).toBe(`${g.groupId}:8`);
-    for (const n of notices) expect(parseHeadNotice(n)?.groupId).toBe(g.groupId);
+    const report = await tickAt(deps, '2027-03-21T12:00:00Z');
+    const sent = await delivered(notices);
 
-    // A tick with nothing due sends nothing.
-    notices.length = 0;
-    expect((await tickAt(deps, '2027-03-21T12:00:00Z')).posted).toBe(0);
-    await settle();
-    expect(notices).toEqual([]);
+    expect(report.posted).toBe(0);
+    expect(sent).toEqual([]);
     await stop();
   });
 });

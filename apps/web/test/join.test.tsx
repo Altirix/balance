@@ -64,12 +64,15 @@ async function openLink(fragment = `t=${TOKEN}&g=${log.groupId}`) {
 
 beforeEach(resetAll);
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   return resetAll();
 });
 
 describe('join by link', () => {
   it('pulls the log and lists active members with their join dates', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
     const fetchMock = mockServer();
     await openLink();
     expect(window.location.href).not.toContain(TOKEN);
@@ -78,7 +81,7 @@ describe('join by link', () => {
     await expectHeading({ level: 1, name: en.common.whoAreYou });
     expect(screen.getByText(s.opened('Flat 12'))).toBeVisible();
     const list = await screen.findByRole('list', { name: en.common.members });
-    const since = formatShortDate('2025-09-01', new Date().toISOString().slice(0, 10));
+    const since = formatShortDate('2025-09-01', '2026-12-15');
     const buttons = within(list).getAllByRole('button');
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
       s.memberLabel('Ana', since),

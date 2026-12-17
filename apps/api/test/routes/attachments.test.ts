@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import {
   ATTACHMENT_SHA256_HEADER,
@@ -41,6 +41,10 @@ function build(
 ): Hono {
   return makeApp(t, limits, { storage: store });
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(async () => {
   t = await openTestDb();
@@ -831,11 +835,15 @@ describe('upload memory: body slots and deadline (S1)', () => {
     const g = await createGroup(a);
     const file = f.webp();
     const slow = stalled(file.slice(0, 10), file.slice(10));
-    const started = Date.now();
-    const res = await putFrom(a, g, newId(), file, '198.51.100.30', slow.body);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const answer = putFrom(a, g, newId(), file, '198.51.100.30', slow.body);
+    await vi.advanceTimersByTimeAsync(1_000);
+    const res = await answer;
+
+    vi.useRealTimers();
     expect(res.status).toBe(408);
     expect(await code(res)).toBe('attachment_timeout');
-    expect(Date.now() - started).toBeLessThan(5_000);
     expect(await rows(g.id)).toEqual([]);
     expect(storage.keys()).toEqual([]);
     expect((await put(a, g, newId(), file)).status).toBe(201);

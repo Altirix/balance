@@ -607,19 +607,31 @@ describe('secrets', () => {
 });
 
 /** A push whose body waits until `release` is called. Its headers pass auth at once. */
+/**
+ * A push whose body waits for `release()`. `reading` settles when the route asks for the body,
+ * that is, once the push has passed auth (highWaterMark 0: the stream reads nothing ahead).
+ */
 function stalledPush(a: Hono, g: Group, c: Creds, name: string) {
   let release!: () => void;
+  let markReading!: () => void;
   const gate = new Promise<void>((r) => {
     release = r;
   });
-  const payload = new TextEncoder().encode(JSON.stringify({ events: [oneMember(g, name)] }));
-  const body = new ReadableStream<Uint8Array>({
-    async pull(ctrl) {
-      await gate;
-      ctrl.enqueue(payload);
-      ctrl.close();
-    },
+  const reading = new Promise<void>((r) => {
+    markReading = r;
   });
+  const payload = new TextEncoder().encode(JSON.stringify({ events: [oneMember(g, name)] }));
+  const body = new ReadableStream<Uint8Array>(
+    {
+      async pull(ctrl) {
+        markReading();
+        await gate;
+        ctrl.enqueue(payload);
+        ctrl.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
   const init = {
     method: 'POST',
     headers: { ...headers(c), 'content-length': String(payload.length) },
@@ -627,7 +639,7 @@ function stalledPush(a: Hono, g: Group, c: Creds, name: string) {
     duplex: 'half',
   } as RequestInit;
   const pending = a.request(`/v1/groups/${g.id}/events`, init, socket('203.0.113.9'));
-  return { pending, release };
+  return { pending, reading, release };
 }
 
 describe('PIN review', () => {
@@ -707,7 +719,7 @@ describe('PIN review', () => {
   it('R2: a push that passed auth before a rotation stores nothing after it', async () => {
     const g = await createGroup(app);
     const stalled = stalledPush(app, g, { token: g.token }, 'Mallory');
-    await new Promise((r) => setTimeout(r, 50));
+    await stalled.reading;
     const newToken = newGroupToken();
     expect((await rotate(app, g, { token: g.token }, newToken, newGroupToken())).status).toBe(200);
     stalled.release();
@@ -720,7 +732,7 @@ describe('PIN review', () => {
     const { g, grantA } = await groupWithPin();
     const a = { token: g.token, grant: grantA };
     const stalled = stalledPush(app, g, a, 'Mallory');
-    await new Promise((r) => setTimeout(r, 50));
+    await stalled.reading;
     const grantA2 = newGroupToken();
     const changed = await setPin(app, g, a, { current_pin: PIN, new_pin: PIN2, grant: grantA2 });
     expect(changed.status).toBe(200);
@@ -733,7 +745,7 @@ describe('PIN review', () => {
   it('R2: a push that passed auth before a PIN was first set stores nothing after it', async () => {
     const g = await createGroup(app);
     const stalled = stalledPush(app, g, { token: g.token }, 'Mallory');
-    await new Promise((r) => setTimeout(r, 50));
+    await stalled.reading;
     const grantA = newGroupToken();
     const res = await setPin(
       app,

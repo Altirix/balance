@@ -53,6 +53,7 @@ const services: ScanService[] = [];
 afterEach(async () => {
   for (const s of services.splice(0)) s.close();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 beforeEach(async () => {
@@ -73,17 +74,61 @@ function fixedRuntime(answer: string | (() => string) = GOOD) {
 }
 
 /** A runtime that waits until the test lets it go. */
+/** A runtime that holds every job until `open()`. `started` settles once the first job runs. */
 function gatedRuntime() {
   let open!: () => void;
+  let markStarted!: () => void;
   const gate = new Promise<void>((ok) => (open = ok));
+  const started = new Promise<void>((ok) => (markStarted = ok));
   const runtime: TestRuntime = {
     maxPhotos: 1,
     async infer() {
+      markStarted();
       await gate;
       return GOOD;
     },
   };
-  return { runtime, open };
+  return { runtime, open, started };
+}
+
+/** Polls `ready` on each turn of the event loop, at most 1,000 times (no wall-clock wait). */
+async function until(ready: () => boolean): Promise<void> {
+  for (let i = 0; i < 1_000; i += 1) {
+    if (ready()) return;
+    await new Promise((ok) => setImmediate(ok));
+  }
+  throw new Error('condition not met');
+}
+
+/** A body that never ends, and says whether the route ever asked for a byte of it. */
+function unreadBody() {
+  let pulled = false;
+  // highWaterMark 0: the stream asks for bytes only when the route reads.
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull: () => {
+        pulled = true;
+        return new Promise<void>(() => undefined);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return { body, pulled: () => pulled };
+}
+
+/** A body that sends four bytes and then waits for `finish()`; `reading` settles at the first read. */
+function heldBody() {
+  let finish!: () => void;
+  let markReading!: () => void;
+  const reading = new Promise<void>((ok) => (markReading = ok));
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(png().slice(0, 4));
+      finish = () => controller.close();
+    },
+    pull: () => markReading(),
+  });
+  return { body, reading, finish: () => finish() };
 }
 
 interface Built {
@@ -579,11 +624,14 @@ describe('image checks', () => {
         controller.enqueue(png().slice(0, 10));
       },
     });
-    const started = Date.now();
-    const res = await post(app, g, png(), { body: stalled });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const answer = post(app, g, png(), { body: stalled });
+    await vi.advanceTimersByTimeAsync(1_000);
+    const res = await answer;
+
     expect(res.status).toBe(408);
     expect(await code(res)).toBe('scan_image_timeout');
-    expect(Date.now() - started).toBeLessThan(4_000);
   });
 
   it('refuses a file that is a valid picture but arrives with metadata in a jpeg', async () => {
@@ -604,27 +652,17 @@ describe('budget', () => {
       scan: { maxInFlight: 1, maxInFlightPerIp: 1, busyRetrySeconds: 9, bodyDeadlineSeconds: 5 },
     });
     const g = await createGroup(app);
-    let finish!: () => void;
-    const held = post(app, g, png(), {
-      body: new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(png().slice(0, 4));
-          finish = () => controller.close();
-        },
-      }),
-    });
-    await new Promise((ok) => setTimeout(ok, 30));
-    // A body that never ends: if the route waited for it, this call would take the 5 second
-    // deadline. It answers at once instead, so the body was not read.
-    const started = Date.now();
-    const second = await post(app, g, png(), {
-      ip: '198.51.100.99',
-      body: new ReadableStream<Uint8Array>({ start: () => undefined }),
-    });
+    const first = heldBody();
+    const held = post(app, g, png(), { body: first.body });
+    await first.reading;
+    const unread = unreadBody();
+
+    const second = await post(app, g, png(), { ip: '198.51.100.99', body: unread.body });
+
     expect(second.status).toBe(429);
     expect(second.headers.get('retry-after')).toBe('9');
-    expect(Date.now() - started).toBeLessThan(1_000);
-    finish();
+    expect(unread.pulled()).toBe(false);
+    first.finish();
     expect((await held).status).toBe(422); // cut off after four bytes
     // The slot is free again.
     expect((await post(app, g, png())).status).toBe(202);
@@ -635,19 +673,16 @@ describe('budget', () => {
       scan: { maxInFlight: 10, maxInFlightPerIp: 1, bodyDeadlineSeconds: 5 },
     });
     const g = await createGroup(app);
-    let finish!: () => void;
-    const held = post(app, g, png(), {
-      body: new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(png().slice(0, 4));
-          finish = () => controller.close();
-        },
-      }),
-    });
-    await new Promise((ok) => setTimeout(ok, 30));
-    expect((await post(app, g, png())).status).toBe(429);
-    expect((await post(app, g, png(), { ip: '198.51.100.50' })).status).toBe(202);
-    finish();
+    const first = heldBody();
+    const held = post(app, g, png(), { body: first.body });
+    await first.reading;
+
+    const sameIp = await post(app, g, png());
+    const otherIp = await post(app, g, png(), { ip: '198.51.100.50' });
+
+    expect(sameIp.status).toBe(429);
+    expect(otherIp.status).toBe(202);
+    first.finish();
     await held;
   });
 
@@ -698,12 +733,12 @@ describe('budget', () => {
   });
 
   it('shows queued, then running, to the poll', async () => {
-    const { runtime, open } = gatedRuntime();
+    const { runtime, open, started } = gatedRuntime();
     const { app } = build(runtime, { queueLength: 2 });
     const g = await createGroup(app);
     const first = await start(app, g);
     const second = await start(app, g);
-    await new Promise((ok) => setTimeout(ok, 20));
+    await started;
     expect(((await (await getJob(app, g, first)).json()) as { status: string }).status).toBe(
       'running',
     );
@@ -726,15 +761,14 @@ describe('fair share (M5 review, U2)', () => {
     const a = await createGroup(app, '198.51.100.1');
     const b = await createGroup(app, '198.51.100.2');
     await start(app, a);
-    // A body that never ends: the answer comes at once, so the body was not read.
-    const started = Date.now();
-    const second = await post(app, b, png(), {
-      body: new ReadableStream<Uint8Array>({ start: () => undefined }),
-    });
+    const unread = unreadBody();
+
+    const second = await post(app, b, png(), { body: unread.body });
+
     expect(second.status).toBe(429);
     expect(await code(second)).toBe('rate_limited');
     expect(Number(second.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
-    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(unread.pulled()).toBe(false);
     // Another IP key is not touched.
     await start(app, b, { ip: '198.51.100.70' });
     open();
@@ -1048,14 +1082,14 @@ describe('hostile receipts', () => {
 
 describe('no data stays', () => {
   it('drops the image when the inference ends and the job at its first read', async () => {
-    const { runtime, open } = gatedRuntime();
+    const { runtime, open, started } = gatedRuntime();
     const { app, service } = build(runtime);
     const g = await createGroup(app);
     const id = await start(app, g);
-    await new Promise((ok) => setTimeout(ok, 20));
+    await started;
     expect(service.stats()).toMatchObject({ jobs: 1, running: 1, images: 1, results: 0 });
     open();
-    await new Promise((ok) => setTimeout(ok, 20));
+    await until(() => service.stats().results === 1);
     // Finished, not yet read: the image is gone, the draft waits.
     expect(service.stats()).toMatchObject({ jobs: 1, running: 0, images: 0, results: 1 });
     expect((await getJob(app, g, id)).status).toBe(200);
@@ -1071,8 +1105,7 @@ describe('no data stays', () => {
     });
     const g = await createGroup(app);
     const id = await start(app, g);
-    await new Promise((ok) => setTimeout(ok, 30));
-    expect(service.stats().results).toBe(1);
+    await until(() => service.stats().results === 1);
     now += 121_000;
     const res = await getJob(app, g, id);
     expect(res.status).toBe(404);

@@ -548,7 +548,6 @@ describe('many groups', () => {
         return t.db.execute(q);
       }) as typeof t.db.execute,
     };
-    const started = Date.now();
     let n = 0;
     for await (const g of listGroups(counting, {
       sort: 'size',
@@ -562,7 +561,6 @@ describe('many groups', () => {
     expect(n).toBe(450);
     // Three pages, each one page query and two count queries. Never one query for each group.
     expect(queries).toBeLessThanOrEqual(9);
-    expect(Date.now() - started).toBeLessThan(10_000);
     const stats = JSON.parse((await run(['stats', '--json'])).out) as {
       groups: { active: number };
     };
