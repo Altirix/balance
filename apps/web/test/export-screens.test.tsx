@@ -241,7 +241,7 @@ describe('restore screen', () => {
     const facts = screen.getByRole('region', { name: s.import.previewTitle });
     expect(within(facts).getByText('Rich flat 2026')).toBeVisible();
     expect(within(facts).getByText(en.common.members).closest('li')).toHaveTextContent('3');
-    expect(screen.getByText(s.import.previewPhotos(2))).toBeVisible();
+    expect(screen.getByText(s.import.previewPhotos(1))).toBeVisible();
     expect(screen.getByText(s.import.previewSystem(1))).toBeVisible();
     expect(screen.getByText(s.import.confirmHint)).toBeVisible();
     expect(await getDb().groups.count()).toBe(0);

@@ -401,6 +401,13 @@ export const MAX_DEMO_RESET_HOURS = 168;
 export const MAX_EXPORT_FILE_BYTES = 64 * 1024 * 1024;
 
 /**
+ * Largest backup zip (F13) that the client reads for a restore: 512 MiB. It holds the JSON export
+ * and the photo files, each at most `MAX_ATTACHMENT_BYTES`. The client checks the size before it
+ * reads the file, and the size each entry declares before it unpacks one.
+ */
+export const MAX_BACKUP_FILE_BYTES = 512 * 1024 * 1024;
+
+/**
  * Largest number of events in a JSON export file. Same value as `quota.maxEventsPerGroup`
  * in config/limits.json, so a file never holds more events than a group may store.
  */

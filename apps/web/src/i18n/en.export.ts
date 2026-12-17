@@ -67,9 +67,16 @@ export const exportData = {
     periodSub: 'This month, last month, this year, all or custom',
     pdfOpen: 'Open the summary',
     pdfOpenSub: 'Choose Save as PDF there',
-    jsonTitle: 'Full copy (JSON)',
-    jsonDownload: 'Download full copy',
-    jsonPhotos: 'Photos stay out: only their details',
+    jsonTitle: 'Full copy',
+    zipDownload: 'Download with photos',
+    zipSub: 'ZIP: the history and every photo',
+    zipWorking: (done: number, total: number) => `Getting the photos: ${done} of ${total}.`,
+    zipMissing: (n: number) =>
+      n === 1
+        ? '1 photo is not in the file. It is not on this device and the server did not send it.'
+        : `${n} photos are not in the file. They are not on this device and the server did not send them.`,
+    jsonDownload: 'Download without photos',
+    jsonPhotos: 'JSON: photo details only',
     jsonWaiting: (n: number) =>
       n === 1
         ? '1 change has not reached the server yet. It is in the file.'
@@ -81,13 +88,13 @@ export const exportData = {
   },
   import: {
     intro:
-      'Pick a JSON file that Balance exported. It makes a new group with a new group link. The old group does not change.',
+      'Pick a ZIP or JSON file that Balance exported. It makes a new group with a new group link. The old group does not change.',
     fileTitle: 'The file',
     fileLabel: 'File',
     fileSub: 'Exported by Balance',
-    choose: 'Choose a JSON',
+    choose: 'Choose a file',
     photosNote:
-      'Photos are not restored. The file keeps only their details, so photos show as missing.',
+      'A ZIP brings the photos back. A JSON file keeps only their details, so photos show as missing.',
     checking: 'Checking the file.',
     previewTitle: 'In the file',
     previewPeriod: (from: string, to: string) => `${from} – ${to}`,
@@ -99,9 +106,16 @@ export const exportData = {
         : `${n} entries were made by bills that post by themselves. They will show the first member as the author.`,
     previewPhotos: (n: number) =>
       n === 1 ? '1 photo will not be restored.' : `${n} photos will not be restored.`,
+    previewPhotosBack: (n: number) =>
+      n === 1 ? '1 photo will be restored.' : `${n} photos will be restored.`,
+    previewPhotosMissing: (n: number) =>
+      n === 1
+        ? '1 photo is not in the file and will not be restored.'
+        : `${n} photos are not in the file and will not be restored.`,
     confirm: 'Make a new group',
     confirmHint: 'Nothing is saved before you tap this button.',
     working: (done: number, total: number) => `Sending the history: ${done} of ${total}.`,
+    workingPhotos: (done: number, total: number) => `Sending the photos: ${done} of ${total}.`,
     creating: 'Making the new group.',
     stalled:
       'The history is not complete yet. The new group is on this device. Check your connection and try again.',
@@ -118,6 +132,7 @@ export const exportData = {
     errors: {
       tooLarge: (mb: number) => `The file is too large. The limit is ${mb} MB.`,
       notJson: 'This is not a JSON file.',
+      notZip: 'This ZIP file is damaged or is not a Balance backup.',
       notExport: 'This is not a Balance export file.',
       newerVersion:
         'This file comes from a newer version of Balance. Update the app and try again.',

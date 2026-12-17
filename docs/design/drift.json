@@ -524,14 +524,6 @@
       "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "export.dark": {
-      "max": 22,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "export.light": {
-      "max": 22,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "group-deleted.dark": {
       "max": 17,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
@@ -750,14 +742,6 @@
     },
     "restore-preview.light": {
       "max": 17,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "restore.dark": {
-      "max": 11,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "restore.light": {
-      "max": 11,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-assign.dark": {

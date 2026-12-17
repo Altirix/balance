@@ -486,8 +486,9 @@ Open **More**, then **"Export and import"**. Every file is made on your phone.
 |---|---|
 | A spreadsheet | **"Download expenses and payments"**, **"Download balances"**, or **"Download budgets"** (CSV) |
 | A printable summary | **"Open the summary"**, then **"Print or save as PDF"** |
-| A full copy | **"Download full copy"** (JSON). It has the whole history, but no photos and no group link. |
-| To restore a full copy | **"Restore a group"**. It makes a new group with a new link. Photos are not restored. |
+| A full copy with photos | **"Download with photos"** (ZIP). It has the whole history and every photo, but no group link. |
+| A full copy without photos | **"Download without photos"** (JSON). It has the whole history, but only the details of the photos. |
+| To restore a full copy | **"Restore a group"**. It makes a new group with a new link. A ZIP brings the photos back. A JSON file does not. |
 
 Restore makes a new group. On a server where only its operator creates groups, ask that person first.
 
