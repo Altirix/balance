@@ -170,13 +170,17 @@ function claimRuns(rows: readonly RepeatRow[], day: number, slackDays: number) {
     else if (near.length > 0) extra.push(row.index);
     else late.push(row);
   }
-  // Pass 2: other rows were mostly typed in late (often several at once), so they take the
-  // nearest free run before them, or else the nearest free run after.
+  // Pass 2: a row off its run day takes the nearest free run. Rows typed in together on one date
+  // were typed in late, so they take the nearest free runs before that date first.
   for (const row of late) {
     const free = slotsOf(row).filter(
       (o) => !taken.has(o.occurrence) && Math.abs(o.offset) <= MAX_CLAIM_DAYS,
     );
-    const pick = free.filter((o) => o.offset <= 0).at(-1) ?? free.find((o) => o.offset > 0);
+    const batch = (perDate.get(row.date) ?? 0) > 1;
+    const nearest = [...free].sort(
+      (x, y) => Math.abs(x.offset) - Math.abs(y.offset) || x.offset - y.offset,
+    )[0];
+    const pick = batch ? (free.filter((o) => o.offset <= 0).at(-1) ?? nearest) : nearest;
     if (pick === undefined) extra.push(row.index);
     else claim(row, pick.occurrence);
   }
