@@ -750,6 +750,8 @@ function readKeywordRow(
       if (label.folded.some((w) => layout.exclWords.has(w))) return { t: 'excl', minor };
       return { t: 'total', minor, split: split() };
     case 'tax':
+      // `TOTAL EXC VAT`, `VAT EXCL`: the total before tax, never the tax (as with no amount).
+      if (label.folded.some((w) => layout.exclWords.has(w))) return { t: 'excl', minor };
       return {
         t: 'tax',
         minor,

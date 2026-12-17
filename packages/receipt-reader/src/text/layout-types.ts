@@ -131,6 +131,8 @@ type ReceiptLayoutWarningCode =
   | 'seam_line_dropped'
   /** A line read once where two photos meet is listed twice: the printed numbers need it. */
   | 'seam_line_split'
+  /** A price with no name, or the total read again as a line, was left out by the numbers. */
+  | 'line_not_item'
   /** The count of items differs from the printed count. */
   | 'items_sold_mismatch'
   /** The lines do not add up to the printed total. */
