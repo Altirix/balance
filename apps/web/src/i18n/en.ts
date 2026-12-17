@@ -219,7 +219,6 @@ const eager = {
   syncNotices,
   app: {
     skipToContent: 'Skip to content',
-    linkTapToCopy: 'Tap the link to copy it.',
   },
   nav: {
     summaries: 'Summary',
@@ -328,7 +327,10 @@ const eager = {
       leaveSub: 'The group stays for the others',
       deleteSub: 'For every member. Cannot be undone',
     },
-    notFound: { title: 'Page not found', body: 'This page does not exist.' },
+    notFound: {
+      title: 'Page not found',
+      body: 'This page does not exist. The link may be old or typed wrong.',
+    },
   },
 } as const;
 

@@ -79,9 +79,184 @@
     "name": "Flat 12",
     "you": "Ana"
   },
+  "balancesGroup": {
+    "$comment": "A new group on a phone of its own for the Balances states (boards NewGroup, BalancesOwed, BalancesSquare, Settled): empty first, then `owed` leaves you owed with one transfer to you and two between others, `square` evens you out, and the `settled` payments (from Ana's phone, through Settle up) leave everyone square.",
+    "name": "Flat 12",
+    "you": "Ana",
+    "others": [
+      "Ben",
+      "Chloe",
+      "Dan"
+    ],
+    "owed": [
+      {
+        "title": "Weekly shop",
+        "amount": "240.00",
+        "paidBy": "Ana"
+      },
+      {
+        "title": "Concert tickets",
+        "amount": "180.00",
+        "paidBy": "Chloe",
+        "shares": {
+          "Ana": "1",
+          "Ben": "0",
+          "Chloe": "0",
+          "Dan": "2"
+        }
+      }
+    ],
+    "square": [
+      {
+        "title": "Train tickets",
+        "amount": "120.00",
+        "paidBy": "Ben",
+        "shares": {
+          "Ana": "1",
+          "Ben": "0",
+          "Chloe": "0",
+          "Dan": "0"
+        }
+      }
+    ],
+    "settled": [
+      {
+        "from": "Dan",
+        "to": "Chloe",
+        "amount": "120.00"
+      },
+      {
+        "from": "Dan",
+        "to": "Ben",
+        "amount": "60.00"
+      }
+    ]
+  },
+  "stressGroup": {
+    "$comment": "Long names and large amounts (board Stress), on a phone of its own whose pushes the server refuses, so its expenses wait unsent.",
+    "name": "Flat 12, Callowhill Street, second floor back",
+    "you": "Ana",
+    "others": [
+      "Maximilian von Hohenberg-Lichtenstein",
+      "Chloe",
+      "Dan"
+    ],
+    "expenses": [
+      {
+        "title": "Deposit",
+        "amount": "9876.54",
+        "paidBy": "Maximilian von Hohenberg-Lichtenstein",
+        "shares": {
+          "Ana": "1",
+          "Maximilian von Hohenberg-Lichtenstein": "0",
+          "Chloe": "0",
+          "Dan": "0"
+        }
+      },
+      {
+        "title": "Furniture",
+        "amount": "2469.13",
+        "paidBy": "Chloe",
+        "shares": {
+          "Ana": "1",
+          "Maximilian von Hohenberg-Lichtenstein": "0",
+          "Chloe": "0",
+          "Dan": "0"
+        }
+      },
+      {
+        "title": "Boiler",
+        "amount": "1633.17",
+        "paidBy": "Chloe",
+        "shares": {
+          "Ana": "0",
+          "Maximilian von Hohenberg-Lichtenstein": "0",
+          "Chloe": "0",
+          "Dan": "1"
+        }
+      }
+    ]
+  },
+  "bigGroup": {
+    "$comment": "More than 12 members, so Who are you? shows its search (board JoinNoMatch): a phone opens the link and searches for the newcomer, who is not in the group.",
+    "name": "Climbing club",
+    "you": "Ana",
+    "others": [
+      "Ben",
+      "Chloe",
+      "Dan",
+      "Eve",
+      "Finn",
+      "Grace",
+      "Hugo",
+      "Isla",
+      "Jack",
+      "Kiri",
+      "Leo",
+      "Mia",
+      "Noah"
+    ],
+    "search": "rui"
+  },
+  "categoryNames": {
+    "$comment": "Sub-categories of Entertainment added to the fixture group until it is at its limit of its own (board CategoriesLimit).",
+    "parent": "Entertainment",
+    "names": [
+      "Bowling",
+      "Cinema",
+      "Climbing",
+      "Comedy",
+      "Concerts",
+      "Darts",
+      "Escape rooms",
+      "Festivals",
+      "Football",
+      "Gigs",
+      "Golf",
+      "Gym",
+      "Karaoke",
+      "Mini golf",
+      "Museums visits",
+      "Opera",
+      "Paintball",
+      "Pottery",
+      "Pub quiz",
+      "Quiz nights",
+      "Ballet",
+      "Board games",
+      "Book club",
+      "Cards",
+      "Chess",
+      "Cycling",
+      "Dance class",
+      "Drawing class",
+      "Exhibitions",
+      "Fishing",
+      "Gallery",
+      "Gaming",
+      "Hiking",
+      "Ice skating",
+      "Kayaking",
+      "Laser tag",
+      "Live music",
+      "Magic show",
+      "Musicals",
+      "Park run",
+      "Poker",
+      "Rowing",
+      "Running",
+      "Sailing",
+      "Skiing",
+      "Snooker",
+      "Spa",
+      "Swimming",
+      "Tennis",
+      "Theatre"
+    ]
+  },
   "newcomer": "Rui",
   "receipts": {
-    "$comment": "Receipts drawn as photos and read by the real on-device reader: `desk` for the desktop scan boards (ScanItemsDesk*), `phone` (two overlapping photos) for ScanItemsList.",
+    "$comment": "Receipts drawn as photos and read by the real on-device reader: `desk` for the desktop scan boards (ScanItemsDesk*), `phone` (two overlapping photos) for ScanItemsList. `groceries` (two overlapping photos) is the bill kept with the Groceries expense (ExpenseDetailPhotos, ExpensePhotos and the bill PDF boards).",
     "desk": {
       "photos": [
         [
@@ -256,6 +431,98 @@
           [
             "TOTAL",
             "25.76"
+          ]
+        ]
+      ]
+    },
+    "groceries": {
+      "photos": [
+        [
+          [
+            "CORNER SHOP",
+            ""
+          ],
+          [
+            "",
+            ""
+          ],
+          [
+            "Milk",
+            "1.45"
+          ],
+          [
+            "Bread",
+            "1.60"
+          ],
+          [
+            "Eggs x12",
+            "3.85"
+          ],
+          [
+            "Chicken",
+            "7.50"
+          ],
+          [
+            "Rice 2kg",
+            "3.20"
+          ],
+          [
+            "Tomatoes",
+            "2.10"
+          ],
+          [
+            "Pasta",
+            "1.25"
+          ]
+        ],
+        [
+          [
+            "Pasta",
+            "1.25"
+          ],
+          [
+            "Cheddar",
+            "4.30"
+          ],
+          [
+            "Olive oil",
+            "6.95"
+          ],
+          [
+            "Coffee",
+            "5.40"
+          ],
+          [
+            "Apples",
+            "2.80"
+          ],
+          [
+            "Washing up",
+            "1.95"
+          ],
+          [
+            "Bin bags",
+            "3.15"
+          ],
+          [
+            "Yoghurt",
+            "2.40"
+          ],
+          [
+            "Bananas",
+            "1.10"
+          ],
+          [
+            "Butter",
+            "3.00"
+          ],
+          [
+            "",
+            ""
+          ],
+          [
+            "TOTAL",
+            "52.00"
           ]
         ]
       ]

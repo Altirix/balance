@@ -37,6 +37,7 @@ const SHEET_PATHS = [
   '/expenses/:expenseId',
   '/expenses/:expenseId/edit',
   '/group/settle',
+  '/activity/deleted/:entityId',
 ] as const;
 
 export function isSheetPath(pathname: string): boolean {

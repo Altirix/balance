@@ -1,5 +1,4 @@
 import { useId, useRef, useState } from 'react';
-import { t } from '../i18n';
 import { CopyIcon } from './icons';
 
 interface LinkPillProps {
@@ -15,15 +14,13 @@ interface LinkPillProps {
   copyFailed: string;
   /** Optional hint under the pill before any copy (a warning to keep the link private). */
   hint?: string;
-  /** The status line before a copy; "Tap the link to copy it." by default. */
-  tapHint?: string;
 }
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
 /**
  * A link (or any short text, such as an IBAN) that copies itself: the whole pill is one button with the link text and a copy icon.
- * A status line under it says "Link copied". When the clipboard refuses, the pill turns into a
+ * A status line under it, empty until a tap (the pill shows it copies), says "Link copied". When the clipboard refuses, the pill turns into a
  * read-only field with the link selected, so the member can copy it by hand.
  */
 export function LinkPill(props: LinkPillProps) {
@@ -80,11 +77,7 @@ export function LinkPill(props: LinkPillProps) {
       )}
       {hint === undefined ? null : <p className="field__hint">{hint}</p>}
       <p role="status" className="field__hint">
-        {copy === 'copied'
-          ? copied
-          : copy === 'failed'
-            ? copyFailed
-            : (props.tapHint ?? t.app.linkTapToCopy)}
+        {copy === 'copied' ? copied : copy === 'failed' ? copyFailed : null}
       </p>
     </div>
   );

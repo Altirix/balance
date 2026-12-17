@@ -286,8 +286,7 @@
       "boards": {
         "light": "BalancesOwed",
         "dark": "BalancesOwedDark"
-      },
-      "uncaptured": "Needs a group where everyone owes you; the board is a template (Lisbon trip data) to redraw from the fixture first."
+      }
     },
     {
       "id": "balances-square",
@@ -296,8 +295,7 @@
       "boards": {
         "light": "BalancesSquare",
         "dark": "BalancesSquareDark"
-      },
-      "uncaptured": "Needs a group where you are square and others are not; the board is a template (Lisbon trip data) to redraw from the fixture first."
+      }
     },
     {
       "id": "balances-empty",
@@ -315,8 +313,7 @@
       "boards": {
         "light": "Settled",
         "dark": "SettledDark"
-      },
-      "uncaptured": "Needs a group where everyone is square; the board is a template (Lisbon trip data) to redraw from the fixture first."
+      }
     },
     {
       "id": "balances-long-names",
@@ -325,8 +322,7 @@
       "boards": {
         "light": "Stress",
         "dark": "StressDark"
-      },
-      "uncaptured": "Needs a group with long names and large amounts; the board is a template to redraw from the fixture first."
+      }
     },
     {
       "id": "add-expense",
@@ -1841,8 +1837,7 @@
       "boards": {
         "light": "JoinNoMatch",
         "dark": "JoinNoMatchDark"
-      },
-      "uncaptured": "Needs more than 12 members, so the search shows."
+      }
     },
     {
       "id": "who-are-you-from-settings",
@@ -1874,11 +1869,11 @@
     {
       "id": "open-link",
       "route": "/g",
+      "state": "the wait while the group is fetched; the board also draws both failures, which the app shows one at a time",
       "boards": {
         "light": "OpenLink",
         "dark": "OpenLinkDark"
-      },
-      "uncaptured": "The board draws the loading and the failed state together; the app shows one at a time."
+      }
     },
     {
       "id": "unlock",
@@ -2271,8 +2266,7 @@
         { "text": "Deleted, read only." },
         {
           "role": "button",
-          "name": "/Restore/",
-          "drift": "The app's deleted view is plain text so far: no Restore button, no cards, \"Today 18:30\"."
+          "name": "/Restore/"
         }
       ]
     },
@@ -2400,12 +2394,11 @@
     {
       "id": "member-account",
       "route": "/more/members",
-      "state": "a member opened, server with accounts (the e2e server has accounts off, so not checked here; unit tests cover it)",
+      "state": "a member opened, on a server with accounts: you are linked and the admin, Ben is not linked",
       "boards": {
         "light": "MemberAccount",
         "dark": "MemberAccountDark"
-      },
-      "uncaptured": "The e2e server runs with accounts off; unit tests cover the screen."
+      }
     },
     {
       "id": "members-alone",
@@ -2650,12 +2643,11 @@
     {
       "id": "categories-limit",
       "route": "/more/categories",
-      "state": "50 of your own (gap 104); checked by unit tests, too many to make here",
+      "state": "at the limit of categories of your own (gap 104)",
       "boards": {
         "light": "CategoriesLimit",
         "dark": "CategoriesLimitDark"
-      },
-      "uncaptured": "Needs 50 categories of your own; unit tests cover the limit."
+      }
     },
     {
       "id": "recurring",
