@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Google Chrome that the GitHub Ubuntu runner image ships, for checks that need a browser but no
+  # pinned build. Pictures (boards, e2e) still use Playwright's own Chromium.
+  RUNNER_CHROME: /usr/bin/google-chrome
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -73,11 +78,12 @@ jobs:
           pnpm --filter @balance/web exec vite build --sourcemap --outDir "$RUNNER_TEMP/web-map" --emptyOutDir
           pnpm --filter @balance/tools-ci chunk-sources --dir "$RUNNER_TEMP/web-map/assets"
 
-      - name: Install Chromium for the request audit
-        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
-
+      # The runner's own Google Chrome: the audit only lists the requests a page makes, so it needs
+      # no pinned build, and the job skips the Playwright download (BALANCE_CHROMIUM, tools/ci/src/chromium.ts).
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
+        env:
+          BALANCE_CHROMIUM: ${{ env.RUNNER_CHROME }}
 
       # On a pull request, only when it changes the boards or what draws them. Always on main and
       # at release.
@@ -96,6 +102,11 @@ jobs:
 
       # The board pictures in docs/design/boards are drawn from their sources in docs/design/canvas
       # (design-map.md). On failure: pnpm design:boards, or the Design pictures workflow.
+      # The boards are pictures, so they are drawn with Playwright's pinned Chromium and its fonts.
+      - name: Install Chromium for the board pictures
+        if: ${{ steps.boards-changed.outputs.run == 'true' }}
+        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
+
       - name: Design boards match their pictures
         if: ${{ steps.boards-changed.outputs.run == 'true' }}
         run: pnpm design:boards --check
@@ -178,7 +189,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm --filter @balance/tools-docs lint:docs
         env:
-          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+          PUPPETEER_EXECUTABLE_PATH: ${{ env.RUNNER_CHROME }}
 
       # The report is attached to each release.
       - name: Licences of the production dependencies
@@ -208,9 +219,6 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Install Chromium for browser tests
-        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
-
       # --retry 2: a test that passes only on a retry is listed as flaky by the coverage job.
       # --sequence.shuffle: files and tests run in a new order on each run, so a test that leans on
       # another one fails (TR8). Replay the order locally with --sequence.seed=<the run ID>.
@@ -221,6 +229,10 @@ jobs:
           --sequence.shuffle --sequence.seed=${{ github.run_id }}
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
+        env:
+          # Only the request audit tests open a browser: the runner's own Chrome saves the
+          # Playwright download and its apt packages, about 45 seconds a half.
+          BALANCE_CHROMIUM: ${{ env.RUNNER_CHROME }}
 
       - name: Upload the blob report
         if: ${{ !cancelled() }}

@@ -102,6 +102,10 @@ describe('failure messages', () => {
       'output-too-large': 'too_large',
       'metadata-left': 'not_image',
       unsupported: 'unknown',
+      'pdf-too-large': 'too_large',
+      'pdf-active': 'not_image',
+      'pdf-locked': 'not_image',
+      'pdf-damaged': 'not_image',
     };
     for (const [code, kind] of Object.entries(codes)) {
       expect(failureFromImageError(new ImageError(code as ImageErrorCode)).kind).toBe(kind);
