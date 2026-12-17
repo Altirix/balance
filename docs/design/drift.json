@@ -60,6 +60,70 @@
       "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "account-sso-link-only.dark": {
+      "max": 9,
+      "why": "Dark scored on main runs only: set from the light score (+2) until a main run gives its own."
+    },
+    "account-sso-link-only.light": {
+      "max": 7,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "account-sso-move.dark": {
+      "max": 10,
+      "why": "Dark scored on main runs only: set from the light score (+2) until a main run gives its own."
+    },
+    "account-sso-move.light": {
+      "max": 8,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "account-sso-only-signed-in.dark": {
+      "max": 7,
+      "why": "Dark scored on main runs only: set from the light score (+2) until a main run gives its own."
+    },
+    "account-sso-only-signed-in.light": {
+      "max": 5,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "account-sso-only-signed-out.dark": {
+      "max": 10,
+      "why": "Dark scored on main runs only: set from the light score (+2) until a main run gives its own."
+    },
+    "account-sso-only-signed-out.light": {
+      "max": 8,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "account-sso-refused.dark": {
+      "max": 18,
+      "why": "Dark scored on main runs only: set from the light score (+2) until a main run gives its own."
+    },
+    "account-sso-refused.light": {
+      "max": 16,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "account-sso-signed-in.dark": {
+      "max": 13,
+      "why": "Dark scored on main runs only: set from the light score (+2) until a main run gives its own."
+    },
+    "account-sso-signed-in.light": {
+      "max": 11,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "account-sso-signed-out.dark": {
+      "max": 17,
+      "why": "Dark scored on main runs only: set from the light score (+2) until a main run gives its own."
+    },
+    "account-sso-signed-out.light": {
+      "max": 15,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "account-sso-unlinked.dark": {
+      "max": 13,
+      "why": "Dark scored on main runs only: set from the light score (+2) until a main run gives its own."
+    },
+    "account-sso-unlinked.light": {
+      "max": 11,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "activity-undo.light": {
       "max": 10,
       "why": "Board drawn from the app on 17 Dec and 0.3% from it locally; CI scores the light pair 9.1% (dark stays under 3%). The CI picture could not be fetched to see why."
