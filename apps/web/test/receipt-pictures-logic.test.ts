@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ItemPosition } from '@balance/receipt-reader';
-import { ExpenseCreatedPayload, MAX_RECEIPT_PICTURES } from '@balance/schema';
+import {
+  ExpenseCreatedPayload,
+  MAX_ATTACHMENTS_PER_OWNER,
+  MAX_RECEIPT_PICTURES,
+} from '@balance/schema';
 import { getDb } from '../src/db/schema';
 import { attachRows, lineEdited, startSession, type Reading } from '../src/features/scan/compare';
 import {
@@ -156,7 +160,7 @@ describe('the kept part of the receipt', () => {
     }
   });
 
-  it('leaves out a strip that holds nothing of the kept part, and gives each kept strip its top', () => {
+  it('leaves out a strip that holds nothing of the kept part, and joins the rest in its places', () => {
     const plan = planKeptPictures({
       placements: [
         { page: 0, top: 0 },
@@ -177,9 +181,11 @@ describe('the kept part of the receipt', () => {
       whole: false,
     });
     expect(plan.cuts.map((c) => c.page)).toEqual([0, 1]);
-    // Photo 1 starts 1.5 widths below photo 0; the crop starts 1 width down photo 0.
-    expect(plan.tops[0]).toBe(0);
-    expect(plan.tops[1]).toBe(Math.round((1.5 - (1 - 0.012)) * 10_000));
+    // The two parts are one picture, photo 1's part placed 1.5 widths below photo 0's start; the
+    // crop starts 1 width down photo 0.
+    expect(plan.pictures).toHaveLength(1);
+    expect(plan.tops).toEqual([0]);
+    expect(plan.cuts[1]?.offset).toBeCloseTo(1.5 - (1 - 0.012), 3);
   });
 
   it('stores positions rebased to the kept part, and drops what lies outside it', () => {
@@ -205,13 +211,14 @@ describe('the kept part of the receipt', () => {
     const plan = planKeptPictures({
       placements: [
         { page: 0, top: 0 },
-        { page: 1, top: 1.5 },
-        { page: 2, top: 3 },
+        { page: 1, top: 4 },
+        { page: 2, top: 8 },
       ],
+      // Tall photos: their parts together would be too tall to stay readable as one picture.
       aspects: new Map([
-        [0, 2],
-        [1, 2],
-        [2, 2],
+        [0, 4],
+        [1, 4],
+        [2, 4],
       ]),
       // Photo 0 is the shop header only: the first item is on photo 1.
       positions: [
@@ -284,22 +291,26 @@ describe('the kept part of the receipt', () => {
     expect(narrow.pictures.map((p) => p.parts.length)).toEqual([4, 4]);
   });
 
-  it('keeps each strip its own picture while they fit', () => {
-    const pages = Array.from({ length: MAX_RECEIPT_PICTURES }, (_, page) => page);
+  it('joins the strips of a short receipt into one picture', () => {
+    const pages = [0, 1, 2];
     const plan = planKeptPictures({
-      placements: pages.map((page) => ({ page, top: page * 0.8 })),
-      aspects: new Map(pages.map((page) => [page, 1])),
+      placements: pages.map((page) => ({ page, top: page * 0.5 })),
+      aspects: new Map(pages.map((page) => [page, 0.6])),
       positions: [],
       totalsEnd: null,
       whole: true,
     });
-    expect(plan.pictures.map((p) => p.parts.length)).toEqual(pages.map(() => 1));
-    expect(plan).toMatchObject({ strips: MAX_RECEIPT_PICTURES, needed: MAX_RECEIPT_PICTURES });
+    expect(plan.pictures.map((p) => p.parts.map((c) => c.page))).toEqual([pages]);
+    expect(plan).toMatchObject({ strips: 3, needed: 1 });
   });
 
-  it('counts the pictures against the limit of one expense', () => {
-    expect(keptCount(MAX_RECEIPT_PICTURES, 0).fits).toBe(true);
-    expect(keptCount(3, 3)).toEqual({ count: 6, fits: false });
+  it('keeps the original photos only when they fit the limit of one expense with the receipt', () => {
+    expect(keptCount(1, MAX_ATTACHMENTS_PER_OWNER - 1)).toEqual({
+      count: MAX_ATTACHMENTS_PER_OWNER,
+      originals: MAX_ATTACHMENTS_PER_OWNER - 1,
+      fits: true,
+    });
+    expect(keptCount(1, MAX_ATTACHMENTS_PER_OWNER)).toEqual({ count: 1, originals: 0, fits: true });
   });
 });
 
@@ -388,7 +399,6 @@ describe('saving a receipt with its pictures', () => {
       needed: 3,
       allStrips: 8,
       keptStrips: 8,
-      fits: true,
     });
     const join = vi.fn<NonNullable<SavePictureDeps['join']>>(() =>
       Promise.resolve(new Blob(['joined'])),
@@ -439,7 +449,6 @@ describe('saving a receipt with its pictures', () => {
       needed: 7,
       allStrips: 7,
       keptStrips: MAX_RECEIPT_PICTURES,
-      fits: true,
     });
     await saveReceipt(
       {
@@ -460,11 +469,14 @@ describe('saving a receipt with its pictures', () => {
     expect(p.split.inputs.items.map((i) => i.position?.picture ?? null)).toEqual([0, null]);
   });
 
-  it('saves the expense with no picture when the pictures pass the limit of one expense', async () => {
+  it('keeps the receipt picture and leaves the originals out when together they pass the limit', async () => {
     const state = { ...placedReview(), keepOriginals: true };
     const originals = Array.from({ length: 5 }, (_, i) => new Blob([`o${i}`]));
-    expect(keepSummary(state, pictures(), originals.length).fits).toBe(false);
-    const prepare = vi.fn(() => fakePrepared('x'));
+    expect(keepSummary(state, pictures(), originals.length)).toMatchObject({
+      strips: 1,
+      originals: 0,
+      originalsLeft: 5,
+    });
     await saveReceipt(
       {
         state,
@@ -477,12 +489,11 @@ describe('saving a receipt with its pictures', () => {
         pictures: pictures(),
       },
       getDb(),
-      { cut: (b) => Promise.resolve(b), prepare },
+      { cut: (b) => Promise.resolve(b), prepare: () => fakePrepared('x') },
     );
     const p = await payload();
-    expect(p.split.method === 'item' && p.split.inputs.receipt_pictures).toBeFalsy();
-    expect(await getDb().attachments.count()).toBe(0);
-    expect(prepare).not.toHaveBeenCalled();
+    expect(p.split.method === 'item' && p.split.inputs.receipt_pictures).toHaveLength(1);
+    expect(await getDb().attachments.count()).toBe(1);
   });
 
   it('keeps no processed picture when the choice is off, and none when the cut fails', async () => {
@@ -667,7 +678,7 @@ describe('the expense form keeping the photos of a scan', () => {
     expect(line?.positions?.[1]?.box.y0).toBeGreaterThan(line?.position?.box.y0 ?? 0);
   });
 
-  it('follows the switches on the form, and keeps nothing past the limit', async () => {
+  it('follows the switches on the form', async () => {
     const review = placedReview();
     const base = scanDraftOf(review, { groupMemberIds: ids() });
     const built = payloadOf(base);
@@ -680,17 +691,27 @@ describe('the expense form keeping the photos of a scan', () => {
     expect(kept.payload).toEqual(built);
     await kept.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e2' }, getDb());
     expect(await getDb().attachments.count()).toBe(1);
+  });
 
+  it('keeps the receipt and leaves the originals out when together they pass the limit', async () => {
+    const review = placedReview();
+    const base = scanDraftOf(review, { groupMemberIds: ids() });
+    const built = payloadOf(base);
     const many = {
       save: pictures(),
-      originals: Array.from({ length: MAX_RECEIPT_PICTURES }, () => new Blob(['o'])),
+      originals: Array.from({ length: MAX_ATTACHMENTS_PER_OWNER }, () => new Blob(['o'])),
     };
     const full = { ...base, keep: { ...base.keep, keepOriginals: true } };
-    const none = await keepScanPictures(built, full, review, many, {
+    expect(scanKeepSummary(full, review, many)).toMatchObject({
+      strips: 1,
+      originals: 0,
+      originalsLeft: MAX_ATTACHMENTS_PER_OWNER,
+    });
+    const kept = await keepScanPictures(built, full, review, many, {
+      cut: (b) => Promise.resolve(b),
       prepare: () => fakePrepared('x'),
     });
-    expect(none.payload).toEqual(built);
-    await none.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e3' }, getDb());
+    await kept.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e3' }, getDb());
     expect(await getDb().attachments.count()).toBe(1);
   });
 });

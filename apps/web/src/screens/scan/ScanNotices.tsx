@@ -78,24 +78,22 @@ export function Warnings({
   );
 }
 
-/** What a keep of the pictures cannot do: joined strips, a part kept, too many files. */
+/** What a keep of the pictures cannot do: a part kept, the original photos left out. */
 export function KeepNotices({ keep }: { keep: KeepSummary }) {
   return (
     <>
-      {keep.fits && keep.strips > 0 && keep.keptStrips > keep.strips ? (
-        <p className="field__hint" data-testid="scan-keep-joined">
-          {t.pictures.keep.joined}
-        </p>
-      ) : null}
-      {keep.fits && keep.strips > 0 && keep.needed > keep.strips ? (
+      {keep.strips > 0 && keep.needed > keep.strips ? (
         <div data-testid="scan-keep-partial">
           <Notice role="status">{t.pictures.keep.partial(keep.strips, keep.needed)}</Notice>
         </div>
       ) : null}
-      {!keep.fits ? (
-        <div data-testid="scan-keep-too-many">
-          <Notice role="alert">
-            {t.pictures.keep.tooMany(keep.strips + keep.originals, MAX_ATTACHMENTS_PER_OWNER)}
+      {keep.originalsLeft > 0 ? (
+        <div data-testid="scan-keep-originals-left">
+          <Notice role="status">
+            {t.pictures.keep.originalsLeft(
+              keep.strips + keep.originalsLeft,
+              MAX_ATTACHMENTS_PER_OWNER,
+            )}
           </Notice>
         </div>
       ) : null}

@@ -24,12 +24,10 @@ import { MAX_IMAGE_SIDE } from '../attachments/image';
  *
  * By default only the part from the top of the first item to the bottom of the totals block is
  * kept, so the payment slip under the totals (card digits, merchant and membership numbers) and
- * the shop header are left out. "Keep the whole receipt" keeps every strip whole. Each strip is
- * its own picture.
+ * the shop header are left out. "Keep the whole receipt" keeps every strip whole.
  *
- * An expense names at most `MAX_RECEIPT_PICTURES` pictures, and a stitched receipt can have up to
- * `SCAN_MAX_PHOTOS` strips. Only then are neighbouring short strips joined into one picture, in
- * their places of the joined view, as long as each joined picture stays readable once the
+ * The strips are joined into as few pictures as stay readable, in their places of the joined
+ * view: one picture for most receipts. A joined picture must stay readable once the
  * attachment pipeline has scaled it to `MAX_IMAGE_SIDE`: it must keep `KEEP_MIN_WIDTH_PX` of width
  * (or the width its strips have, when they are narrower). What still does not fit is left out, the
  * plan says how much, and the lines on it get no position.
@@ -157,8 +155,9 @@ export function planKeptPictures(input: KeepInput): KeepPlan {
     const top = (topOf.get(cut.page) ?? 0) + cut.y0 * aspect;
     return { cut, top, bottom: top + (cut.y1 - cut.y0) * aspect };
   });
-  const runs =
-    spans.length > MAX_RECEIPT_PICTURES ? joinSpans(spans, input.widths) : spans.map((s) => [s]);
+  // As few pictures as stay readable: one for most receipts (the person: keep the processed
+  // receipt, not a photo for each strip).
+  const runs = joinSpans(spans, input.widths);
   const keptRuns = runs.slice(0, MAX_RECEIPT_PICTURES);
   const kept = keptRuns.map((run) => pictureOf(run, input.aspects));
   const joinedTops = keptRuns.map((run) => Math.min(...run.map((s) => s.top)));
@@ -215,8 +214,20 @@ export function positionBoxes(position: ReceiptLinePosition): { box: NormBox; co
   };
 }
 
-/** How many photos a save keeps, and whether that fits the limit of one expense. */
-export function keptCount(strips: number, originals: number): { count: number; fits: boolean } {
-  const count = strips + originals;
-  return { count, fits: count <= MAX_ATTACHMENTS_PER_OWNER };
+/**
+ * How many photos a save keeps. The processed receipt pictures always; the original photos too
+ * only when all of them fit the limit of one expense with it (the person: originals only when
+ * there are fewer than 5).
+ */
+export function keptCount(
+  pictures: number,
+  originals: number,
+): { count: number; originals: number; fits: boolean } {
+  const withOriginals = pictures + originals <= MAX_ATTACHMENTS_PER_OWNER;
+  const kept = withOriginals ? originals : 0;
+  return {
+    count: pictures + kept,
+    originals: kept,
+    fits: pictures <= MAX_ATTACHMENTS_PER_OWNER,
+  };
 }
