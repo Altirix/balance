@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Summary, budgets and sub-categories, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+@font-face{font-family:"Maple Mono";font-weight:400;font-style:normal;src:url(/_blob/f4dbc63d12b5f2d0bd90ca8e16697c4e) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:500;font-style:normal;src:url(/_blob/78f519821bf0776491eb2c9381498e1c) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:700;font-style:normal;src:url(/_blob/c5a14fec729509674a5eedeb49103b5d) format("woff2")}
+body{margin:0}
+:where(a,button,input,[tabindex]):focus-visible{outline:2px solid #b3a5d9;outline-offset:2px}
+.row-link:hover{background:#2d2838}
+a{color:#c2b6e6}a:hover{color:#d3c9f1}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; background: #141317; color: #ecebef; font-family: Inter, system-ui, sans-serif; font-size: 15px">
+<div style="position: relative; top: -440px"><header style="margin: 12px 12px 0; height: 56px; box-sizing: border-box; padding: 0 20px; display: flex; align-items: center; gap: 10px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 28px">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #b3a5d9"></span>
+<span style="font-family: 'Maple Mono', monospace; font-weight: 500; font-size: 16px; flex: 1">Lisbon trip</span>
+<span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3">Jun 2026</span>
+</header>
+<div role="radiogroup" style="margin: 14px 16px 0; display: flex; padding: 3px; gap: 2px; border-radius: 19px; background: #27252d; font-family: 'Maple Mono', monospace; font-size: 12px"><span role="radio" aria-checked="true" style="flex: 1 1 auto; padding: 0 12px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: #1d1c22; color: #ecebef; box-shadow: 0 1px 2px rgba(20, 18, 30, 0.12)">This month</span><span role="radio" aria-checked="false" style="flex: 1 1 auto; padding: 0 12px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: transparent; color: #a9a6b3; box-shadow: none">This year</span><span role="radio" aria-checked="false" style="flex: 1 1 auto; padding: 0 12px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: transparent; color: #a9a6b3; box-shadow: none">All</span><span role="radio" aria-checked="false" style="flex: 1 1 auto; padding: 0 12px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: transparent; color: #a9a6b3; box-shadow: none">Custom</span></div>
+
+<section style="padding: 20px 24px 0">
+<p style="margin: 0 0 8px; font-family: 'Maple Mono', monospace; font-size: 12px; letter-spacing: 0.08em; color: #a9a6b3">SPENT TOGETHER</p>
+<p style="margin: 0; font-family: 'Maple Mono', monospace; font-weight: 700; font-size: 40px; font-variant-numeric: tabular-nums">€652.07</p>
+<p style="margin: 4px 0 0; font-family: 'Maple Mono', monospace; font-size: 14px; color: #a9a6b3">23 expenses over 9 days, <em style="font-style: normal; color: #b3a5d9">€72</em> a day</p>
+</section>
+
+<section style="margin: 20px 24px 0; padding: 14px 16px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 20px">
+<p style="margin: 0 0 10px; font-family: 'Maple Mono', monospace; font-size: 12px; color: #c2b6e6; font-weight: 700">By day</p>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 52px; gap: 6px; font-family: 'Maple Mono', monospace; font-size: 10px; color: #a9a6b3; text-align: center">
+<span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span><span>Week</span>
+<button type="button" aria-label="Week of 1 June, €443.30" style="grid-column: 8; grid-row: 2; height: 34px; padding: 0; border: 1px solid #332d42; border-radius: 8px; background: #221f2b; color: #c2b6e6; font-family: inherit; font-size: 10px; font-weight: 700">€443›</button><button type="button" aria-label="Week of 8 June, €208.77" style="grid-column: 8; grid-row: 3; height: 34px; padding: 0; border: 1px solid #332d42; border-radius: 8px; background: #221f2b; color: #c2b6e6; font-family: inherit; font-size: 10px; font-weight: 700">€209›</button>
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="14">
+<button type="button" aria-label="{{ d.label }}" aria-pressed="{{ d.on }}" style="grid-column: {{ d.col }}; height: 34px; padding: 0; border: 0; font-family: inherit; box-shadow: {{ d.ring }}; border-radius: 8px; background: {{ d.bg }}; color: {{ d.fg }}; display: flex; align-items: center; justify-content: center; font-size: 11px">{{ d.day }}</button>
+</sc-for>
+</div>
+<p aria-live="polite" style="margin: 10px 0 0; font-family: 'Maple Mono', monospace; font-size: 13px">{{ readout }}</p>
+<div style="margin-top: 8px; display: flex; align-items: center; gap: 5px; font-family: 'Maple Mono', monospace; font-size: 11px; color: #a9a6b3">
+<span>less</span>
+<span style="width: 12px; height: 12px; border-radius: 3px; background: #27252d"></span>
+<span style="width: 12px; height: 12px; border-radius: 3px; background: #342d46"></span>
+<span style="width: 12px; height: 12px; border-radius: 3px; background: #4f4470"></span>
+<span style="width: 12px; height: 12px; border-radius: 3px; background: #7565a6"></span>
+<span style="width: 12px; height: 12px; border-radius: 3px; background: #d3c9f1"></span>
+<span>more</span>
+<span style="margin-left: auto">peak: Sat 8, €148</span>
+</div>
+</section>
+
+<section style="margin: 20px 24px 0; padding: 4px 16px 8px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 20px"><p style="margin: 6px 0 6px; font-family: 'Maple Mono', monospace; font-size: 12px; color: #c2b6e6; font-weight: 700">By category</p><div style="padding: 7px 0"><div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 15px; background: #2d2838; color: #d3c9f1; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg></span><span style="flex: 1; min-width: 0; white-space: nowrap">Whole group</span><span style="font-family: 'Maple Mono', monospace; font-weight: 500; white-space: nowrap">€652.07 of €800</span><span style="width: 14px"></span></div><div style="margin: 5px 0 0 40px; height: 6px; border-radius: 3px; background: #27252d"><div style="height: 6px; border-radius: 3px; background: #b3a5d9; width: 81.5%"></div></div><p style="margin: 3px 0 0 40px; font-size: 12px; color: #a9a6b3">Budget €800 this month · €147.93 left</p></div><div style="border-top: 1px solid #27252d; margin: 4px 0"></div><div style="padding: 7px 0"><div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 15px; background: #46281e; color: #f29768; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7" /></svg></span><span style="flex: 1; min-width: 0; white-space: nowrap">Eating out</span><span style="font-family: 'Maple Mono', monospace; font-weight: 500; white-space: nowrap">€279.20 of €300</span><span style="color: #a9a6b3; display: flex"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></span></div><div style="margin: 5px 0 0 40px; height: 6px; border-radius: 3px; background: #27252d"><div style="height: 6px; border-radius: 3px; background: #c98a1a; width: 93.1%"></div></div><p style="margin: 3px 0 0 40px; font-size: 12px; color: #a9a6b3">Budget €300 this month · €20.80 left</p></div><div style="padding: 7px 0"><div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 15px; background: #35214a; color: #bc81f2; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /><path d="M13 5v2" /><path d="M13 17v2" /><path d="M13 11v2" /></svg></span><span style="flex: 1; min-width: 0; white-space: nowrap">Entertainment</span><span style="font-family: 'Maple Mono', monospace; font-weight: 500; white-space: nowrap">€208.00</span><span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; width: 34px; text-align: right">32%</span><span style="color: #a9a6b3; display: flex"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6" /></svg></span></div><div style="margin: 5px 0 0 40px; height: 6px; border-radius: 3px; background: #27252d"><div style="height: 6px; border-radius: 3px; background: #9333ea; width: 74.5%"></div></div></div><div style="padding: 5px 0 5px 40px"><div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="color: #bc81f2; display: flex"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /><path d="M13 5v2" /><path d="M13 17v2" /><path d="M13 11v2" /></svg></span><span style="flex: 1">Tickets</span><span style="font-family: 'Maple Mono', monospace; font-size: 13px">€148.00</span><span style="width: 48px"></span></div><div style="margin: 5px 0 0 23px; height: 4px; border-radius: 2px; background: #27252d"><div style="height: 4px; border-radius: 2px; background: #9333ea; width: 53.0%"></div></div></div><div style="padding: 5px 0 5px 40px"><div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="color: #bc81f2; display: flex"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19" /><circle cx="18" cy="16" r="3" /><circle cx="6" cy="19" r="3" /></svg></span><span style="flex: 1">Nightlife</span><span style="font-family: 'Maple Mono', monospace; font-size: 13px">€60.00</span><span style="width: 48px"></span></div><div style="margin: 5px 0 0 23px; height: 4px; border-radius: 2px; background: #27252d"><div style="height: 4px; border-radius: 2px; background: #9333ea; width: 21.5%"></div></div></div><div style="padding: 7px 0"><div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 15px; background: #2b371e; color: #a0c669; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" /><path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" /><circle cx="18" cy="20" r="2" /><circle cx="8" cy="20" r="2" /></svg></span><span style="flex: 1; min-width: 0; white-space: nowrap">Groceries</span><span style="font-family: 'Maple Mono', monospace; font-weight: 500; white-space: nowrap">€47.80</span><span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; width: 34px; text-align: right">7%</span><span style="width: 14px"></span></div><div style="margin: 5px 0 0 40px; height: 6px; border-radius: 3px; background: #27252d"><div style="height: 6px; border-radius: 3px; background: #65a30d; width: 17.1%"></div></div></div><div style="padding: 7px 0"><div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 15px; background: #1f2a4a; color: #789ef3; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" /></svg></span><span style="flex: 1; min-width: 0; white-space: nowrap">Transport</span><span style="font-family: 'Maple Mono', monospace; font-weight: 500; white-space: nowrap">€15.60 of €12</span><span style="color: #a9a6b3; display: flex"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></span></div><div style="margin: 5px 0 0 40px; height: 6px; border-radius: 3px; background: #27252d"><div style="height: 6px; border-radius: 3px; background: #f08a73; width: 100.0%"></div></div><p style="margin: 3px 0 0 40px; font-size: 12px; color: #f08a73">Budget €12 this month · €3.60 over</p></div><a href="#" style="display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; margin: 6px 0 4px; border-radius: 12px; background: #221f2b; border: 1px solid #332d42; color: #c2b6e6; font-size: 14px; font-weight: 600; text-decoration: none">All 6 categories<span aria-hidden="true">›</span></a></section>
+<section style="margin: 20px 24px 0; padding: 4px 16px 8px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 20px"><p style="margin: 6px 0 4px; font-family: 'Maple Mono', monospace; font-size: 12px; color: #c2b6e6; font-weight: 700">By member</p><div style="display: flex; height: 30px; align-items: center; font-size: 14px; border-top: 0"><span style="flex: 1">Marta</span><span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; width: 96px">paid €38.00</span><span style="font-family: 'Maple Mono', monospace; font-weight: 700; width: 74px; text-align: right">€163.02</span></div><div style="display: flex; height: 30px; align-items: center; font-size: 14px; border-top: 1px solid #27252d"><span style="flex: 1">Tiago</span><span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; width: 96px">paid €214.30</span><span style="font-family: 'Maple Mono', monospace; font-weight: 700; width: 74px; text-align: right">€163.02</span></div><div style="display: flex; height: 30px; align-items: center; font-size: 14px; border-top: 1px solid #27252d"><span style="flex: 1">Ines</span><span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; width: 96px">paid €190.37</span><span style="font-family: 'Maple Mono', monospace; font-weight: 700; width: 74px; text-align: right">€163.02</span></div><div style="display: flex; height: 30px; align-items: center; font-size: 14px; border-top: 1px solid #27252d"><span style="flex: 1">Jonas</span><span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; width: 96px">paid €209.40</span><span style="font-family: 'Maple Mono', monospace; font-weight: 700; width: 74px; text-align: right">€163.01</span></div><p style="margin: 4px 0 8px; font-size: 12px; color: #a9a6b3">Share = what each person used.</p></section>
+
+</div><div style="position: absolute; left: 0; right: 0; bottom: 0">
+<dc-import name="TabBar" dark="{{ true }}" active="summaries" hint-size="390px,96px"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const scale = ['#27252d', '#342d46', '#4f4470', '#7565a6', '#d3c9f1'];
+const ink = ['#a9a6b3', '#d3c9f1', '#e6dff8', '#17151c', '#17151c'];
+// June 2026: the 1st is a Monday. Trip runs 2 to 10 June. Days add up to the €652.07 total.
+const spend = { 2: [72.4, 3], 3: [38.5, 2], 4: [96.2, 3], 5: [64.3, 3], 6: [101, 3], 7: [70.9, 2], 8: [148, 4], 9: [21.37, 1], 10: [39.4, 2] };
+const level = (v) => (v ? (v < 40 ? 1 : v < 80 ? 2 : v < 120 ? 3 : 4) : 0);
+const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const sel = 8;
+const days = Array.from({ length: 14 }, (_, i) => {
+const day = i + 1, [v, n] = spend[day] ?? [0, 0], lvl = level(v);
+return { day, col: (i % 7) + 1, bg: scale[lvl], fg: ink[lvl], on: day === sel ? 'true' : 'false', ring: day === sel ? '0 0 0 2px #1d1c22, 0 0 0 4px #ecebef' : 'none',
+label: `${wd[i % 7]} ${day} June, ` + (v ? `€${v.toFixed(2)}, ${n} expense${n > 1 ? 's' : ''}` : 'nothing') };
+});
+const [selV, selN] = spend[sel];
+const readout = `${wd[(sel - 1) % 7]} ${sel} Jun · €${selV.toFixed(2)} · ${selN} expenses`;
+const rows = [['Eating out', 279.2], ['Entertainment', 208], ['Surf lessons', 60], ['Groceries', 47.8], ['Gifts', 41.47], ['Transport', 15.6]];
+const total = 652.07;
+const budget = { 'Eating out': 300 };
+return {
+days, readout,
+cats: rows.map(([label, v], i) => ({
+n: String(i + 1).padStart(2, '0'), label,
+amount: '€' + v.toFixed(2) + (budget[label] ? ' of €' + budget[label] : ''), share: Math.round((v / total) * 100) + '%',
+width: (budget[label] ? Math.min(100, (v / budget[label]) * 100) : (v / rows[0][1]) * 100).toFixed(1) + '%',
+bar: budget[label] ? (v > budget[label] ? '#f08a73' : v / budget[label] > 0.85 ? '#c98a1a' : '#b3a5d9') : '#b3a5d9',
+note: budget[label] ? 'Budget €' + budget[label] + ' · €' + (budget[label] - v).toFixed(2) + ' left this month' : '',
+})),
+};
+}
+}
+</script>
+</body>
+</html>
