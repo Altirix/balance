@@ -424,7 +424,7 @@ The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an
 | Part | What the member sees and does |
 |---|---|
 | Header | Back to the expense, title "Assign items", the name of the receipt. |
-| State line | "Open: 3 items have no one yet. This receipt does not count in balances yet." or "All items are assigned. This receipt counts." |
+| State line | "Open: 3 items have no one yet. This receipt does not count in balances yet." until every item has someone; then no line (the bar reads "N of N items assigned", Expense detail shows ✓ All assigned by Receipt items) |
 | Member switcher | One chip for each member. This device's member is chosen at the start ("I am choosing my items"). Tap another chip to assign for that member ("Choosing items for Ben"). Any member can assign for any member. |
 | Item rows | One large button for each line: name, price, and who is on it in words and initials. A line with no one has a dashed border and the words "No one yet". |
 | Tap a row | Adds the chosen member to the line, or removes them. Several members on one line share it equally. |

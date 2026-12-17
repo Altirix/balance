@@ -92,7 +92,8 @@ describe('assign screen: reading the receipt', () => {
     renderAssign(g.expenseId);
     expect(await screen.findByText(s.open(4))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: s.splitRest }));
-    expect(await screen.findByText(s.counted)).toBeVisible();
+    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
+    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
     expect(screen.queryByText(/Open:/)).toBeNull();
   });
 });
@@ -377,7 +378,8 @@ describe('assign screen: totals and actions', () => {
     await screen.findByRole('button', { name: /^Pizza, / });
     await userEvent.click(line('Pizza'));
     await userEvent.click(screen.getByRole('button', { name: s.splitRest }));
-    expect(await screen.findByText(s.counted)).toBeVisible();
+    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
+    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
     expect(screen.getByText(s.splitDone(3, 4))).toBeVisible();
     expect(screen.queryByRole('button', { name: s.splitRest })).not.toBeInTheDocument();
     expect(screen.getByText(s.splitRestNone)).toBeVisible();
@@ -397,7 +399,8 @@ describe('assign screen: totals and actions', () => {
     await userEvent.click(within(picker).getByRole('checkbox', { name: 'Chloe' }));
     await userEvent.click(within(picker).getByRole('checkbox', { name: 'Dan' }));
     await userEvent.click(within(picker).getByRole('button', { name: en.common.splitTheRest }));
-    expect(await screen.findByText(s.counted)).toBeVisible();
+    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
+    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, Ana and Ben' })).toBeVisible();
     void g;
   });

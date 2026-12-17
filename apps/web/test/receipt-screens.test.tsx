@@ -89,10 +89,11 @@ describe('expense detail', () => {
     expect(link).toHaveAttribute('href', `/expenses/${g.expenseId}/assign`);
   });
 
-  it('counted receipt: the shares of each member, the counted note, and Assign items', async () => {
+  it('counted receipt: the shares of each member, All assigned by the heading, and Assign items', async () => {
     const g = await seedReceipt({ assigned: everyone });
     renderAt(`/expenses/${g.expenseId}`);
-    expect(await screen.findByText(r.detail.countedNotice)).toBeVisible();
+    expect(await screen.findByText(r.detail.allAssigned)).toBeVisible();
+    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
     expect(screen.getByRole('heading', { name: en.common.shares })).toBeVisible();
     expect(screen.queryByRole('heading', { name: r.detail.totalsOpenHeading })).toBeNull();
     expect(screen.getByRole('link', { name: r.detail.assignButton })).toBeVisible();
