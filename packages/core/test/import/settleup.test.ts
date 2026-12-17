@@ -119,8 +119,42 @@ describe('parseSettleUpCsv', () => {
     expect(empty.ok === false && empty.error.code).toBe('FILE_EMPTY');
     const broken = parseSettleUpCsv(`${HEADER}\n"Ana,1.00`);
     expect(broken.ok === false && broken.error.code).toBe('UNTERMINATED_QUOTE');
-    const bytes = parseSettleUpCsv(new Uint8Array([0xff, 0xfe]));
+    const bytes = parseSettleUpCsv(new Uint8Array([0xc3, 0x28]));
     expect(bytes.ok === false && bytes.error.code).toBe('FILE_NOT_UTF8');
+    // A UTF-16 byte order mark then a lone high surrogate: not valid UTF-16 either.
+    const halfPair = parseSettleUpCsv(new Uint8Array([0xff, 0xfe, 0x3d, 0xd8]));
+    expect(halfPair.ok === false && halfPair.error.code).toBe('FILE_NOT_UTF8');
+  });
+
+  it('reads the real export shape: UTF-16 with a byte order mark, quoted cells, Timezone', () => {
+    // Made-up rows in the layout of a real Settle Up "Export to CSV" file.
+    const text = [
+      '"Who paid","Amount","Currency","For whom","Split amounts","Purpose","Category","Date & time","Timezone","Exchange rate","Converted amount","Type","Receipt"',
+      '"Ana","12.50","GBP","Ana;Ben","6.25;6.25","[Water] Mar"," ","2026-03-02 09:52:42","","","12.5","expense",""',
+      '"Ben","6.25","GBP","Ana","","Paid back","","2026-03-03 18:00:00","","","6.25","transfer",""',
+    ].join('\n');
+    const utf16 = (bigEndian: boolean) => {
+      const bytes = new Uint8Array(2 + text.length * 2);
+      bytes.set(bigEndian ? [0xfe, 0xff] : [0xff, 0xfe]);
+      for (let i = 0; i < text.length; i++) {
+        const code = text.charCodeAt(i);
+        const [hi, lo] = [code >> 8, code & 0xff];
+        bytes.set(bigEndian ? [hi, lo] : [lo, hi], 2 + i * 2);
+      }
+      return bytes;
+    };
+    for (const bigEndian of [false, true]) {
+      const parsed = parseSettleUpCsv(utf16(bigEndian));
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) continue;
+      expect(parsed.file.ignoredColumns).toEqual([]);
+      expect(parsed.file.rowErrors).toEqual([]);
+      expect(parsed.file.members.map((m) => m.name)).toEqual(['Ana', 'Ben']);
+      expect(parsed.file.rows.map((r) => [r.date, r.type, r.purpose])).toEqual([
+        ['2026-03-02', 'expense', '[Water] Mar'],
+        ['2026-03-03', 'transfer', 'Paid back'],
+      ]);
+    }
   });
 
   it('accepts rows that leave out trailing optional cells, and an empty type as expense', () => {
@@ -192,6 +226,12 @@ describe('settleUpCategoryId', () => {
     ]);
     expect(settleUpCategoryId('Transport')).toBe('transport');
     expect(settleUpCategoryId('Hotel')).toBe('accommodation');
+    // Words that name a default sub-category map to it, not only to its parent.
+    expect(settleUpCategoryId('Water')).toBe('water');
+    expect(settleUpCategoryId('Council tax')).toBe('council-tax');
+    expect(settleUpCategoryId('Electricity')).toBe('electricity');
+    expect(settleUpCategoryId('Energy')).toBe('utilities');
+    expect(settleUpCategoryId(' ')).toBe('other');
     expect(settleUpCategoryId('=cmd()')).toBe('other');
   });
 });

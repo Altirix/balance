@@ -65,16 +65,25 @@ export function utf8ByteLength(text: string, limit = Number.POSITIVE_INFINITY): 
 }
 
 /**
- * Decodes file bytes as strict UTF-8. Returns null for invalid UTF-8 or for a file over the byte
- * limit. A leading byte order mark stays in the text; `parseCsv` removes it.
+ * Decodes file bytes as strict UTF-8, or as strict UTF-16 when the file starts with a UTF-16 byte
+ * order mark (Settle Up's "Export to CSV" writes UTF-16 LE). Returns null for invalid text or for
+ * a file over the byte limit. A leading byte order mark stays in the text; `parseCsv` removes it.
  */
-export function decodeUtf8(bytes: Uint8Array, maxBytes = MAX_IMPORT_FILE_BYTES): string | null {
+export function decodeText(bytes: Uint8Array, maxBytes = MAX_IMPORT_FILE_BYTES): string | null {
   if (bytes.length > maxBytes) return null;
+  const encoding = utf16Encoding(bytes) ?? 'utf-8';
   try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    return new TextDecoder(encoding, { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     return null;
   }
+}
+
+/** `utf-16le` or `utf-16be` when the bytes start with that byte order mark, else null. */
+function utf16Encoding(bytes: Uint8Array): 'utf-16le' | 'utf-16be' | null {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return 'utf-16le';
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return 'utf-16be';
+  return null;
 }
 
 class CsvStop extends Error {

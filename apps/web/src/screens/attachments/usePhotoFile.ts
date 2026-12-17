@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
+import { PDF_MIME } from '@balance/schema';
 import { useObjectUrl } from '../../components/useObjectUrl';
 import { useLiveQuery } from '../../db/live';
 import { getDb } from '../../db/schema';
@@ -22,6 +23,11 @@ export interface Item {
   notice: PhotoRow['data']['notice'];
   /** Projection version, null while the event is not queued. */
   version: number | null;
+}
+
+/** The file is a PDF (a bill), not a photo. */
+export function isPdf(item: Item): boolean {
+  return item.photo.data.mime === PDF_MIME;
 }
 
 /** The server holds the file, so this device may fetch it. */
@@ -70,7 +76,7 @@ export function photoItems(
 /** What the screen shows for one photo. */
 export type PhotoFile =
   | { status: 'loading' }
-  | { status: 'ready'; url: string }
+  | { status: 'ready'; url: string; blob: Blob }
   | { status: 'missing' }
   | { status: 'error' };
 
@@ -111,7 +117,7 @@ export function usePhotoFile(
   }, [blob, db, id]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  if (url !== null) return { file: { status: 'ready', url }, retry };
+  if (url !== null && blob !== null) return { file: { status: 'ready', url, blob }, retry };
   if (absent && outcome === 'missing') return { file: { status: 'missing' }, retry };
   if (absent && (outcome === 'error' || !canLoad)) return { file: { status: 'error' }, retry };
   return { file: { status: 'loading' }, retry };

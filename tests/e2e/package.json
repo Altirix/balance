@@ -11,8 +11,9 @@
     "@balance/api": "workspace:*",
     "@balance/tools-ci": "workspace:*",
     "@electric-sql/pglite": "^0.6.3",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "drizzle-orm": "^0.45.4",
+    "fflate": "0.8.4",
     "tsx": "^4.23.15"
   }
 }

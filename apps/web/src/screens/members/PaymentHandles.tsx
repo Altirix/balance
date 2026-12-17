@@ -251,7 +251,6 @@ function HandleSheet(props: HandleSheetProps) {
     >
       {provider === null ? (
         <>
-          <p className="field__hint">{h.pickHint}</p>
           <div className="split-card">
             <Rows>
               {props.choices.map((p) => (

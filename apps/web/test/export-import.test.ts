@@ -49,7 +49,8 @@ describe('prepareImport', () => {
     expect(p.groupName).toBe('Rich flat 2026');
     expect(p.currency).toBe('GBP');
     expect(p.memberCount).toBe(3);
-    expect(p.photoCount).toBe(2);
+    // Two photos in the history, one removed: only the one the group shows counts.
+    expect(p.photoCount).toBe(1);
     expect(p.systemCount).toBe(1);
     expect(p.eventCount).toBe(log.events.length);
     const live = Object.values(log.state.expenses).filter((e) => !e.deleted);

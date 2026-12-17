@@ -1,4 +1,5 @@
 import { and, count, eq, exists, lt, not, sql } from 'drizzle-orm';
+import type { AttachmentMime } from '@balance/schema';
 import type { Database } from '../db/client';
 import { GroupNotFoundError } from '../db/event-store';
 import { assertCredentials, type RequestCredentials } from '../db/group-security';
@@ -37,9 +38,10 @@ export interface NewAttachment {
   attachmentId: string;
   bytes: number;
   sha256: Uint8Array;
-  mime: 'image/webp' | 'image/jpeg';
-  width: number;
-  height: number;
+  mime: AttachmentMime;
+  /** Null for a PDF. */
+  width: number | null;
+  height: number | null;
 }
 
 /** `created`: a new row. `exists`: the same file was stored before. */
