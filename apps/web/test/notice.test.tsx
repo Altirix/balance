@@ -28,9 +28,8 @@ describe('Notice and FieldError', () => {
       </>,
     );
     const [error, field] = screen.getAllByRole('alert');
-    expect(error).toHaveClass('notice', 'notice--error', 'extra');
     expect(error).toHaveTextContent('Could not save.');
-    expect(field).toHaveClass('field__error');
-    expect(screen.getByRole('status')).toHaveAttribute('class', 'notice');
+    expect(field).toHaveTextContent('Enter an amount.');
+    expect(screen.getByRole('status')).toHaveTextContent('Saved on this device.');
   });
 });

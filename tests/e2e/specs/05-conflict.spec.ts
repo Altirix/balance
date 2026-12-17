@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  expenseRows,
   addExpense,
   expenseRow,
   openTab,
@@ -47,9 +48,9 @@ async function deleteLunch(page: Page): Promise<void> {
 /** Labels of every row of the Expenses list: "Title, amount, date". */
 async function expenseList(page: Page): Promise<string[]> {
   await openTab(page, 'Expenses');
-  return page
-    .locator('.expense-row')
-    .evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label') ?? ''));
+  return expenseRows(page).evaluateAll((rows) =>
+    rows.map((r) => r.getAttribute('aria-label') ?? ''),
+  );
 }
 
 /** Both phones sync, then show the same list and the same balances, which sum to 0. */

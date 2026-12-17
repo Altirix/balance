@@ -134,9 +134,11 @@ describe('summary screen', () => {
     expect(categories[0]).toHaveTextContent('Pets£ 90.0075%');
     expect(categories[1]).toHaveTextContent('Trips£ 30.0025%');
     // The largest category fills its bar; the others are measured against it.
-    const bars = categories.map((li) => li.querySelector('meter')?.getAttribute('value'));
+    const bars = categories.map((li) =>
+      within(li).getByRole('meter', { hidden: true }).getAttribute('value'),
+    );
     expect(bars).toEqual(['100', '33.33333333333333']);
-    // Colours come from tokens: the CSP blocks style attributes.
+    // Colours come from tokens: the CSP blocks style attributes (a DOM check: no user sees it).
     expect(document.querySelector('[style]')).toBeNull();
     expect(screen.getByRole('region', { name: s.byDay })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: s.byMonth })).not.toBeInTheDocument();
@@ -163,7 +165,7 @@ describe('summary screen', () => {
     expect(screen.queryByRole('region', { name: s.byDay })).not.toBeInTheDocument();
     const percents = within(screen.getByRole('region', { name: s.byCategory }))
       .getAllByRole('listitem')
-      .map((li) => Number(li.querySelector('.cat-bar__share')?.textContent?.replace('%', '')));
+      .map((li) => parseFloat(within(li).getByText(/^\d+(\.\d+)?%$/).textContent ?? ''));
     // Whole numbers: each is within one point of its exact share, so the sum is within one per row.
     expect(percents.every(Number.isInteger)).toBe(true);
     expect(Math.abs(percents.reduce((x, y) => x + y, 0) - 100)).toBeLessThanOrEqual(

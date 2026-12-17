@@ -623,7 +623,7 @@ describe('filters', () => {
     const { log } = fullLog();
     await log.save();
     renderActivity();
-    const list = await feed();
+    await feed();
     const chip = (name: string) => screen.getByRole('button', { name });
     expect(chip(a.filters.all)).toHaveAttribute('aria-pressed', 'true');
 
@@ -647,7 +647,6 @@ describe('filters', () => {
 
     await userEvent.click(chip(a.filters.all));
     expect(entryTexts(await feed()).length).toBeGreaterThan(texts.length);
-    expect(list).toBeDefined();
   });
 });
 

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  expenseRows,
   activityEntry,
   addDays,
   expectBalances,
@@ -50,8 +51,9 @@ async function expectOnServer(
  */
 async function expenseLabels(page: Page): Promise<string[]> {
   await openTab(page, 'Expenses');
-  const rows = page.locator('.expense-day .expense-list').getByRole('link');
-  return rows.evaluateAll((links) => links.map((a) => a.getAttribute('aria-label') ?? ''));
+  return expenseRows(page).evaluateAll((links) =>
+    links.map((a) => a.getAttribute('aria-label') ?? ''),
+  );
 }
 
 /** The label that the app shows for dates, made by the same browser, oldest date first. */
