@@ -6,6 +6,7 @@ import {
   DRIFT_LIST_PATH,
   driftKey,
   driftProblem,
+  driftSlack,
   loadDriftList,
   staleDriftEntries,
 } from '../design-drift.js';
@@ -48,7 +49,14 @@ function driftReport(scores: Scores, accept: boolean): string[] {
     .sort(([, a], [, b]) => b - a)
     .map(([key, score]) => {
       const problem = driftProblem(key, score, list);
-      return `${String(score).padStart(5)}%  ${key}${problem === undefined ? '' : `  FAILS: ${problem}`}`;
+      const slack = driftSlack(key, score, list);
+      const note =
+        problem !== undefined
+          ? `  FAILS: ${problem}`
+          : slack !== undefined
+            ? `  WARNS: ${slack}`
+            : '';
+      return `${String(score).padStart(5)}%  ${key}${note}`;
     });
   const keys = loadDesignMap().screens.flatMap((s) => [
     driftKey(s.id, 'light'),

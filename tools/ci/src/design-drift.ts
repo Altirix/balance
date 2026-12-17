@@ -55,19 +55,24 @@ export function loadDriftCells(): DriftCells {
 
 export const driftKey = (id: string, theme: string) => `${id}.${theme}`;
 
-/** What is wrong with a pair's score, or undefined when it passes. */
+/** Why a pair's score fails (it drifts more than allowed), or undefined when it passes. */
 export function driftProblem(key: string, score: number, list: DriftList): string | undefined {
   const entry = list.accepted[key];
   const max = entry?.max ?? list.default;
-  if (score > max + list.tolerance) {
-    return entry === undefined
-      ? `${key} drifts ${score}% from its board (unlisted pairs may drift ${max}%). Fix the app, or redraw the board from the fixture, or list it in docs/design/drift.json with the reason.`
-      : `${key} drifts ${score}% from its board, more than the ${max}% accepted in docs/design/drift.json (${entry.why}).`;
-  }
-  if (entry !== undefined && score < entry.max - list.tighten) {
-    return `${key} now drifts only ${score}%: lower its max in docs/design/drift.json from ${entry.max}${score <= list.default ? ', or remove the entry' : ''}.`;
-  }
-  return undefined;
+  if (score <= max + list.tolerance) return undefined;
+  return entry === undefined
+    ? `${key} drifts ${score}% from its board (unlisted pairs may drift ${max}%). Fix the app, or redraw the board from the fixture, or list it in docs/design/drift.json with the reason.`
+    : `${key} drifts ${score}% from its board, more than the ${max}% accepted in docs/design/drift.json (${entry.why}).`;
+}
+
+/**
+ * A warning when a pair drifts well under its entry, so the limit can be lowered. Never a
+ * failure: a screen getting closer to its board is good news, not a broken build.
+ */
+export function driftSlack(key: string, score: number, list: DriftList): string | undefined {
+  const entry = list.accepted[key];
+  if (entry === undefined || score >= entry.max - list.tighten) return undefined;
+  return `${key} now drifts only ${score}%: lower its max in docs/design/drift.json from ${entry.max}${score <= list.default ? ', or remove the entry' : ''}.`;
 }
 
 /** The note of an entry that `pnpm design:drift --accept` adds, until a person writes the reason. */
@@ -82,7 +87,8 @@ export const UNREVIEWED =
 export function acceptScores(list: DriftList, scores: Record<string, number>): DriftList {
   const accepted = { ...list.accepted };
   for (const [key, score] of Object.entries(scores)) {
-    if (driftProblem(key, score, list) === undefined) continue;
+    if (driftProblem(key, score, list) === undefined && driftSlack(key, score, list) === undefined)
+      continue;
     if (score <= list.default) delete accepted[key];
     else accepted[key] = { max: Math.ceil(score), why: accepted[key]?.why ?? UNREVIEWED };
   }
