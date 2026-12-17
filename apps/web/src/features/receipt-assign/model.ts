@@ -239,8 +239,8 @@ export function receiptStatus(view: ReceiptAssignView): ReceiptStatus {
   return { kind: 'open_problem' };
 }
 
-/** Text of the banner. */
-export function statusText(status: ReceiptStatus): string {
+/** Text of the banner; none once every line is counted (the bar says all are assigned). */
+export function statusText(status: ReceiptStatus): string | null {
   const s = t.receipt.assign;
   switch (status.kind) {
     case 'open':
@@ -250,7 +250,7 @@ export function statusText(status: ReceiptStatus): string {
     case 'open_problem':
       return s.openProblem;
     case 'counted':
-      return s.counted;
+      return null;
   }
 }
 

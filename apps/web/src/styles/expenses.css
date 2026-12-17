@@ -202,6 +202,22 @@ select.input {
   color: var(--color-accent-strong);
 }
 
+/* A done state, such as a receipt with every line assigned. */
+.badge--success {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-color: transparent;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-weight: 500;
+}
+
+.badge--success .icon {
+  width: 14px;
+  height: 14px;
+}
+
 /* Totals bar: a notice (info, success or error) with a mark at the start. */
 .totals-bar {
   display: flex;

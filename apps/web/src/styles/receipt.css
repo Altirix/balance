@@ -10,6 +10,18 @@
   font-weight: 700;
 }
 
+/* Receipt items on an expense: the heading, and "All assigned" at its end once it counts. */
+.receipt-items__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.receipt-items__head > h2 {
+  margin: 0;
+}
+
 .assign-edited {
   display: flex;
   flex-wrap: wrap;
@@ -88,8 +100,8 @@
   padding-inline-end: var(--space-1);
 }
 
-/* A chosen line: the whole row tinted, the shares button included, and a short rounded bar at
-   its start that stays clear of the card's rounded corners. */
+/* A chosen line: the whole row tinted, the shares button included, and a short bar inside its
+   start, rounded at both ends and clear of the card's edge, so the card never cuts it. */
 .assign-line__row:has(> .assign-line__toggle[aria-pressed='true']) {
   background: var(--color-note-bg);
 }
@@ -97,11 +109,10 @@
 .assign-line__row:has(> .assign-line__toggle[aria-pressed='true'])::before {
   content: '';
   position: absolute;
-  inset-block: var(--space-2);
-  inset-inline-start: 0;
+  inset-block: var(--space-3);
+  inset-inline-start: var(--space-1);
   width: 4px;
-  border-start-end-radius: 2px;
-  border-end-end-radius: 2px;
+  border-radius: var(--radius-pill);
   background: var(--color-primary);
 }
 
