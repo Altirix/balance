@@ -2906,7 +2906,7 @@
    "h": 1933,
    "is_interactive": true,
    "page": "importother",
-   "title": "Import step 4: check",
+   "title": "Import step 5: check",
    "w": 390,
    "x": 2820,
    "y": 0
@@ -2915,9 +2915,45 @@
    "h": 1933,
    "is_interactive": true,
    "page": "importother",
-   "title": "Import step 4: check, dark",
+   "title": "Import step 5: check, dark",
    "w": 390,
    "x": 3290,
+   "y": 0
+  },
+  "ImportRepeats.dc.html": {
+   "h": 1670,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import step 4: repeat bills",
+   "w": 390,
+   "x": 3760,
+   "y": 0
+  },
+  "ImportRepeatsDark.dc.html": {
+   "h": 1670,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import step 4: repeat bills, dark",
+   "w": 390,
+   "x": 4230,
+   "y": 0
+  },
+  "ImportCheckRepeats.dc.html": {
+   "h": 1837,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import check with recurring bills",
+   "w": 390,
+   "x": 4700,
+   "y": 0
+  },
+  "ImportCheckRepeatsDark.dc.html": {
+   "h": 1837,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import check with recurring bills, dark",
+   "w": 390,
+   "x": 5170,
    "y": 0
   },
   "MemberDetail.dc.html": {
@@ -5815,6 +5851,10 @@
   "ImportRatesDark.dc.html",
   "ImportCheck.dc.html",
   "ImportCheckDark.dc.html",
+  "ImportRepeats.dc.html",
+  "ImportRepeatsDark.dc.html",
+  "ImportCheckRepeats.dc.html",
+  "ImportCheckRepeatsDark.dc.html",
   "MemberDetail.dc.html",
   "MemberDetailDark.dc.html",
   "RestorePreview.dc.html",

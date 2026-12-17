@@ -724,6 +724,9 @@ const REACH: Record<string, Reach> = {
       await page.getByLabel(`1 ${code} = how many ${FIXTURE.group.currency}`).fill(rate);
     }
     await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('heading', { name: 'Repeat bills' }).waitFor();
+    await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Next' }).click();
     await page.getByText('The check passed. The balances match the file.').waitFor();
   },
   'scan-receipt': async (page) => {

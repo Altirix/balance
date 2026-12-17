@@ -1,10 +1,16 @@
-import type { ExistingMember, MemberMapping, ProjectionState } from '@balance/core';
+import type {
+  ExistingMember,
+  MemberMapping,
+  ProjectionState,
+  RepeatAmountMode,
+  RepeatChoice,
+} from '@balance/core';
 import { rateTextForCore } from '../currency/rate-text';
 import { chooseDraftRate } from '../expenses/rate-draft';
 import { sourceFor, type ImportFile, type PlanInput, type SourceId } from './source';
 
 /** Steps of the wizard before the import starts. Import and done are phases of the screen. */
-type WizardStep = 'file' | 'members' | 'rates' | 'preview';
+type WizardStep = 'file' | 'members' | 'rates' | 'repeats' | 'preview';
 
 /** A file that was read, with the source it was detected or chosen as. */
 export interface LoadedFile {
@@ -29,6 +35,8 @@ export interface WizardState {
   readonly useFileRates: boolean;
   /** Rate text of each needed currency, as typed. */
   readonly rates: Readonly<Record<string, string>>;
+  /** Choices of the "Repeat bills" step, by series key. Series not here keep what was found. */
+  readonly repeats: Readonly<Record<string, RepeatChoice>>;
 }
 
 type WizardAction =
@@ -42,6 +50,12 @@ type WizardAction =
   | { readonly type: 'fileRates'; readonly use: boolean; readonly needed: readonly string[] }
   | { readonly type: 'map'; readonly index: number; readonly mapping: MemberMapping }
   | { readonly type: 'rate'; readonly code: string; readonly text: string }
+  | {
+      readonly type: 'repeat';
+      readonly key: string;
+      readonly keep: boolean;
+      readonly amountMode?: RepeatAmountMode;
+    }
   | { readonly type: 'next' }
   | { readonly type: 'back' }
   | { readonly type: 'reset' };
@@ -55,13 +69,14 @@ export const START: WizardState = {
   foreign: [],
   useFileRates: true,
   rates: {},
+  repeats: {},
 };
 
 /** Steps in order for a file: the rate step only when a currency needs a rate or `optional`. */
 export function stepsFor(needed: readonly string[], optional = false): readonly WizardStep[] {
   return needed.length > 0 || optional
-    ? ['file', 'members', 'rates', 'preview']
-    : ['file', 'members', 'preview'];
+    ? ['file', 'members', 'rates', 'repeats', 'preview']
+    : ['file', 'members', 'repeats', 'preview'];
 }
 
 /**
@@ -109,6 +124,11 @@ export function reducer(state: WizardState, action: WizardAction): WizardState {
       };
     case 'rate':
       return { ...state, rates: { ...state.rates, [action.code]: action.text } };
+    case 'repeat': {
+      const { key, keep, amountMode } = action;
+      const choice = amountMode === undefined ? { key, keep } : { key, keep, amountMode };
+      return { ...state, repeats: { ...state.repeats, [key]: choice } };
+    }
     case 'next':
       return state.loaded === null ? state : moveStep(state, 1);
     case 'back':
@@ -207,6 +227,11 @@ export function usableRates(
     out[code] = check.rate;
   }
   return out;
+}
+
+/** The choices of the "Repeat bills" step for the plan. */
+export function repeatChoices(state: Pick<WizardState, 'repeats'>): RepeatChoice[] {
+  return Object.values(state.repeats);
 }
 
 /** Members of the group for the mapping step, by name. */

@@ -17,6 +17,7 @@ import {
   rowsByCurrency,
   START,
   stepNumber,
+  repeatChoices,
   stepsFor,
   usableRates,
   type LoadedFile,
@@ -39,28 +40,34 @@ function loaded(name: string, mapping: WizardState['mapping'], needed: string[])
 }
 
 describe('wizard steps', () => {
-  it('goes file, members, rates, preview, and skips rates when no currency needs one', () => {
-    expect(stepsFor([])).toEqual(['file', 'members', 'preview']);
-    expect(stepsFor(['EUR'])).toEqual(['file', 'members', 'rates', 'preview']);
+  it('goes file, members, rates, repeats, preview, and skips rates when no currency needs one', () => {
+    expect(stepsFor([])).toEqual(['file', 'members', 'repeats', 'preview']);
+    expect(stepsFor(['EUR'])).toEqual(['file', 'members', 'rates', 'repeats', 'preview']);
 
     let state = loaded('simple-3-members', [], []);
     expect(state.step).toBe('members');
-    expect(stepNumber(state)).toEqual({ n: 2, total: 3 });
+    expect(stepNumber(state)).toEqual({ n: 2, total: 4 });
+    state = reducer(state, { type: 'next' });
+    expect(state.step).toBe('repeats');
     state = reducer(state, { type: 'next' });
     expect(state.step).toBe('preview');
-    expect(stepNumber(state)).toEqual({ n: 3, total: 3 });
+    expect(stepNumber(state)).toEqual({ n: 4, total: 4 });
     expect(reducer(state, { type: 'next' }).step).toBe('preview');
     state = reducer(state, { type: 'back' });
-    expect(state.step).toBe('members');
+    expect(state.step).toBe('repeats');
   });
 
   it('visits the rate step for a foreign currency, in both directions', () => {
     let state = loaded('multi-currency', [], ['EUR', 'JPY', 'KWD']);
-    expect(stepNumber(state)).toEqual({ n: 2, total: 4 });
+    expect(stepNumber(state)).toEqual({ n: 2, total: 5 });
     state = reducer(state, { type: 'next' });
     expect(state.step).toBe('rates');
     state = reducer(state, { type: 'next' });
+    expect(state.step).toBe('repeats');
+    state = reducer(state, { type: 'next' });
     expect(state.step).toBe('preview');
+    state = reducer(state, { type: 'back' });
+    expect(state.step).toBe('repeats');
     state = reducer(state, { type: 'back' });
     expect(state.step).toBe('rates');
     state = reducer(state, { type: 'back' });
@@ -77,6 +84,9 @@ describe('wizard steps', () => {
     state = reducer(state, { type: 'rate', code: 'EUR', text: '0,85' });
     state = reducer(state, { type: 'rate', code: 'JPY', text: '0.005' });
     expect(state.rates).toEqual({ EUR: '0,85', JPY: '0.005' });
+    state = reducer(state, { type: 'repeat', key: 'rent', keep: false });
+    state = reducer(state, { type: 'repeat', key: 'rent', keep: true, amountMode: 'varies' });
+    expect(repeatChoices(state)).toEqual([{ key: 'rent', keep: true, amountMode: 'varies' }]);
     expect(reducer(state, { type: 'reset' })).toEqual(START);
   });
 

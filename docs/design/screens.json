@@ -2970,13 +2970,33 @@
       }
     },
     {
+      "id": "import-repeats",
+      "route": "/more/import",
+      "state": "repeat bills: rows that come back each month become recurring bills",
+      "boards": {
+        "light": "ImportRepeats",
+        "dark": "ImportRepeatsDark"
+      },
+      "uncaptured": "Needs an import file with monthly rows; the design fixture file has none. Drawn from the app with a made-up file."
+    },
+    {
       "id": "import-check",
       "route": "/more/import",
-      "state": "step 4: the check before the import",
+      "state": "step 5: the check before the import",
       "boards": {
         "light": "ImportCheck",
         "dark": "ImportCheckDark"
       }
+    },
+    {
+      "id": "import-check-repeats",
+      "route": "/more/import",
+      "state": "the check with recurring bills and their runs counted",
+      "boards": {
+        "light": "ImportCheckRepeats",
+        "dark": "ImportCheckRepeatsDark"
+      },
+      "uncaptured": "Needs an import file with monthly rows; the design fixture file has none. Drawn from the app with a made-up file."
     },
     {
       "id": "not-found",
