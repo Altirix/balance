@@ -1099,11 +1099,11 @@
     {
       "id": "assign-items",
       "route": "/group/expenses/:expenseId/assign",
+      "state": "a saved receipt given out again: two items with no one yet",
       "boards": {
         "light": "Scan",
         "dark": "ScanDark"
-      },
-      "uncaptured": "The old Assign items board; the scan flow boards (scan-assign and on) replaced it."
+      }
     },
     {
       "id": "assign-items-shares",
@@ -1112,8 +1112,7 @@
       "boards": {
         "light": "ScanShares",
         "dark": "ScanSharesDark"
-      },
-      "uncaptured": "The old Assign items board; the scan flow boards (scan-assign and on) replaced it."
+      }
     },
     {
       "id": "expenses",
@@ -2178,8 +2177,7 @@
       "boards": {
         "light": "ExpenseDetailFiles",
         "dark": "ExpenseDetailFilesDark"
-      },
-      "uncaptured": "Needs a bill PDF on a fixture expense; the app picks photos only, so spec 49 cannot add one yet. Drawn from the approved mock on the ExpenseDetailPhotos board."
+      }
     },
     {
       "id": "expense-photos-pdf",
@@ -2188,8 +2186,7 @@
       "boards": {
         "light": "ExpensePhotosPdf",
         "dark": "ExpensePhotosPdfDark"
-      },
-      "uncaptured": "Needs a bill PDF on a fixture expense; the app picks photos only, so spec 49 cannot add one yet. Drawn from the approved mock on the ExpensePhotos board."
+      }
     },
     {
       "id": "expense-photos",
@@ -2232,8 +2229,7 @@
       "boards": {
         "light": "BillCheck",
         "dark": "BillCheckDark"
-      },
-      "uncaptured": "Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill."
+      }
     },
     {
       "id": "bill-check-differs",
@@ -2242,8 +2238,7 @@
       "boards": {
         "light": "BillCheckDiffers",
         "dark": "BillCheckDiffersDark"
-      },
-      "uncaptured": "Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill."
+      }
     },
     {
       "id": "bill-check-line",
@@ -2252,8 +2247,7 @@
       "boards": {
         "light": "BillCheckLine",
         "dark": "BillCheckLineDark"
-      },
-      "uncaptured": "Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill."
+      }
     },
     {
       "id": "deleted-item",
@@ -2999,8 +2993,7 @@
       "boards": {
         "light": "ImportRepeats",
         "dark": "ImportRepeatsDark"
-      },
-      "uncaptured": "Needs an import file with monthly rows; the design fixture file has none. Drawn from the app with a made-up file."
+      }
     },
     {
       "id": "import-check",
@@ -3018,8 +3011,7 @@
       "boards": {
         "light": "ImportCheckRepeats",
         "dark": "ImportCheckRepeatsDark"
-      },
-      "uncaptured": "Needs an import file with monthly rows; the design fixture file has none. Drawn from the app with a made-up file."
+      }
     },
     {
       "id": "not-found",

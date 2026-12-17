@@ -75,6 +75,10 @@
       "KWD": "2.6"
     }
   },
+  "importRepeatsFile": {
+    "$comment": "A Settle Up file with rows that come back each month (boards ImportRepeats, ImportCheckRepeats): Rent with two steps, Electricity that varies (one month has a second row), Internet that ended, and Pizza and Big shop with no set day. Written by hand for the boards; its members are the fixture group's.",
+    "path": "tests/fixtures/settleup/design-repeats.csv"
+  },
   "aloneGroup": {
     "name": "Flat 12",
     "you": "Ana"
@@ -577,5 +581,104 @@
         }
       }
     ]
+  },
+  "energyBill": {
+    "$comment": "A supplier's bill as a PDF (three pages, drawn in the test): put on the Energy estimate run of `billsGroup` (boards BillCheck, BillCheckLine, BillCheckDiffers), and kept next to the first Groceries photo in a backup restored on its own phone (boards ExpenseDetailFiles, ExpensePhotosPdf). `fix` is the line changed on the fix-a-line sheet, so the lines no longer add up.",
+    "file": "volta-energy-nov-2026.pdf",
+    "supplier": "VOLTA ENERGY",
+    "title": "Electricity bill",
+    "period": "Flat 12 · 26 Nov 2026 - 25 Dec 2026",
+    "lines": [
+      [
+        "Day units",
+        "61.40"
+      ],
+      [
+        "Night units",
+        "9.85"
+      ],
+      [
+        "Standing charge",
+        "14.20"
+      ],
+      [
+        "VAT 5%",
+        "4.27"
+      ]
+    ],
+    "total": "89.72",
+    "paid": {
+      "on": "12 Dec 2026",
+      "amount": "89.72"
+    },
+    "foot": [
+      "Account 0000 0000",
+      "Made-up bill for the design boards."
+    ],
+    "pages": 3,
+    "fix": {
+      "line": "Standing charge",
+      "amount": "12.20"
+    }
+  },
+  "openReceipt": {
+    "$comment": "An open receipt on a phone of its own, group Flat 12 (boards Scan, ScanShares: Assign items of a saved receipt). Typed by hand, saved with every item on Ana, then cleared and given out again: two items stay with no one. `shared` is on Ana and Ben; ScanShares gives Ana 2 shares of it.",
+    "title": "Corner Cafe",
+    "paidBy": "Ana",
+    "lines": [
+      {
+        "name": "Latte",
+        "price": "3.50"
+      },
+      {
+        "name": "Croissant",
+        "price": "2.75"
+      },
+      {
+        "name": "Club Sandwich",
+        "price": "8.95"
+      },
+      {
+        "name": "Orange Juice",
+        "price": "3.20"
+      },
+      {
+        "name": "Flat White",
+        "price": "3.40"
+      },
+      {
+        "name": "Bagel",
+        "price": "2.90"
+      },
+      {
+        "name": "Muffin",
+        "price": "2.60"
+      },
+      {
+        "name": "Tea",
+        "price": "2.20"
+      },
+      {
+        "name": "Scone",
+        "price": "2.80"
+      }
+    ],
+    "items": {
+      "Ana": [
+        "Latte",
+        "Croissant",
+        "Club Sandwich",
+        "Muffin"
+      ],
+      "Ben": [
+        "Club Sandwich",
+        "Flat White",
+        "Bagel"
+      ],
+      "Chloe": [
+        "Tea"
+      ]
+    },
+    "shared": "Club Sandwich"
   }
 }

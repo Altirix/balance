@@ -3859,7 +3859,7 @@
    "y": 3800
   },
   "BillCheck.dc.html": {
-   "h": 1008,
+   "h": 1110,
    "is_interactive": true,
    "page": "billcheck",
    "title": "Check the bill: lines add up, the estimate replaced",
@@ -3868,7 +3868,7 @@
    "y": 0
   },
   "BillCheckDark.dc.html": {
-   "h": 1008,
+   "h": 1110,
    "is_interactive": true,
    "page": "billcheck",
    "title": "Check the bill: lines add up, the estimate replaced, dark",
@@ -3911,6 +3911,38 @@
    "w": 390,
    "x": 2350,
    "y": 0
+  },
+  "Scan.dc.html": {
+   "x": 0,
+   "y": 21200,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items of a saved receipt: two items with no one yet",
+   "page": "scanitems"
+  },
+  "ScanDark.dc.html": {
+   "x": 470,
+   "y": 21200,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items of a saved receipt: two items with no one yet, dark",
+   "page": "scanitems"
+  },
+  "ScanShares.dc.html": {
+   "x": 940,
+   "y": 21200,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items of a saved receipt: uneven shares for one item",
+   "page": "scanitems"
+  },
+  "ScanSharesDark.dc.html": {
+   "x": 1410,
+   "y": 21200,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items of a saved receipt: uneven shares for one item, dark",
+   "page": "scanitems"
   }
  },
  "createdOnFiles": {
@@ -5998,7 +6030,11 @@
   "BillCheckDiffers.dc.html",
   "BillCheckDiffersDark.dc.html",
   "BillCheckLine.dc.html",
-  "BillCheckLineDark.dc.html"
+  "BillCheckLineDark.dc.html",
+  "Scan.dc.html",
+  "ScanDark.dc.html",
+  "ScanShares.dc.html",
+  "ScanSharesDark.dc.html"
  ],
  "pages": [
   {
