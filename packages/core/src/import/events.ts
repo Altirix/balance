@@ -4,6 +4,7 @@ import { convertExpenseLines } from '../fx';
 import { SAME_CURRENCY_RATE } from '../fx';
 import { compareMemberIds } from '../money/allocate';
 import { validateExpenseInvariants, validateSettlementRate } from '../projection/invariants';
+import { billPayload, planRepeats, type PlannedRepeat, type RunLink } from './bills';
 import { chooseSplit, type MemberLine } from './common';
 import { issue, type BlockerCode, type ImportIssue, type WarningCode } from './issues';
 import {
@@ -100,10 +101,15 @@ interface EventContext<R extends SourceRow> {
   readonly sink: EventSink;
   readonly out: PlanIssues;
   readonly members: readonly PlannedMember[];
+  readonly built: readonly BuiltRow<R>[];
   /** The rate of a row: base units for 1 unit of its currency. */
   readonly rateOf: (row: R) => string;
   /** The category entity of an expense row. */
   readonly categoryOf: (row: R) => string;
+  /** The run each kept repeat row stands for, by built row index. */
+  readonly runs: ReadonlyMap<number, RunLink>;
+  /** Payloads of the run expenses, by built row index, for the bills. */
+  readonly runPayloads: Map<number, ExpenseCreatedPayload>;
 }
 
 const memberIdOf = (members: readonly PlannedMember[], index: number): string =>
@@ -172,10 +178,12 @@ function expenseLines(
 /** The expense event of an item. `onSplit` gets the split kind for the preview row first. */
 function expenseEvent<R extends SourceRow>(
   ctx: EventContext<R>,
-  b: BuiltRow<R>,
+  k: number,
   e: NonNullable<BuiltRow<R>['expense']>,
   onSplit: (kind: 'equal' | 'exact') => void,
 ): void {
+  const b = ctx.built[k] as BuiltRow<R>;
+  const run = ctx.runs.get(k);
   const { row } = b;
   const { base } = ctx;
   const rate = ctx.rateOf(row);
@@ -204,8 +212,8 @@ function expenseEvent<R extends SourceRow>(
     shares: converted.shares as ExpenseCreatedPayload['shares'],
     items: [],
     preset_id: null,
-    recurring_bill_id: null,
-    occurrence_date: null,
+    recurring_bill_id: (run?.billId ?? null) as ExpenseCreatedPayload['recurring_bill_id'],
+    occurrence_date: run?.occurrence ?? null,
     note: null,
   };
   if (validateExpenseInvariants(payload, { baseCurrency: base }).length > 0) {
@@ -216,6 +224,7 @@ function expenseEvent<R extends SourceRow>(
   }
   const body = { type: 'expense.created', entity_type: 'expense', payload };
   if (ctx.sink.push(b.entityId, body, row.line)) {
+    if (run !== undefined) ctx.runPayloads.set(k, payload);
     for (const l of converted.payers) ctx.sink.addBase(l.member_id, l.base_amount);
     for (const l of converted.shares) ctx.sink.addBase(l.member_id, -l.base_amount);
   }
@@ -251,7 +260,7 @@ function rowEvents<R extends SourceRow>(
     try {
       if (b.transfer !== undefined) settlementEvent(ctx, b, b.transfer);
       else if (b.expense !== undefined) {
-        expenseEvent(ctx, b, b.expense, (split) => {
+        expenseEvent(ctx, k, b.expense, (split) => {
           rows[k] = { ...(rows[k] as PlannedRow), split };
         });
       }
@@ -262,6 +271,49 @@ function rowEvents<R extends SourceRow>(
       );
     }
   });
+}
+
+/**
+ * The `recurring.created` event of each kept series, placed after the members so each bill comes
+ * before its runs in the batch.
+ */
+function billEvents<R extends SourceRow>(
+  ctx: EventContext<R>,
+  kept: readonly { readonly series: PlannedRepeat; readonly billId: string }[],
+): void {
+  const at = ctx.sink.events.findIndex((e) => e.type !== 'member.added');
+  const rest = ctx.sink.events.splice(at === -1 ? ctx.sink.events.length : at);
+  for (const { series, billId } of kept) {
+    const payload = billPayload(
+      series,
+      series.runs.flatMap((r) => {
+        const p = ctx.runPayloads.get(r.index);
+        return p === undefined ? [] : [{ occurrence: r.occurrence, payload: p }];
+      }),
+    );
+    if (payload === null) continue;
+    const body = { type: 'recurring.created', entity_type: 'recurring', payload };
+    ctx.sink.push(billId, body, null);
+  }
+  ctx.sink.events.push(...rest);
+}
+
+/** The repeat series of the expense rows, by built row index. */
+function repeatsOf<R extends SourceRow>(parts: PlanParts<R>, fileEnd: string): PlannedRepeat[] {
+  const rows = parts.built.flatMap((b, index) =>
+    b.expense === undefined || b.transfer !== undefined
+      ? []
+      : [
+          {
+            index,
+            date: b.row.date,
+            title: b.expense.title,
+            amount: b.expense.amount,
+            currency: b.row.currency,
+          },
+        ],
+  );
+  return planRepeats(rows, parts.options.repeats, fileEnd);
 }
 
 /** What a planner hands over once it has read its file into built rows. */
@@ -293,9 +345,16 @@ function previewRows<R extends SourceRow>(built: readonly BuiltRow<R>[]): Planne
   }));
 }
 
-function countsOf<R extends SourceRow>(parts: PlanParts<R>, events: number): ImportCounts {
+function countsOf<R extends SourceRow>(
+  parts: PlanParts<R>,
+  events: number,
+  repeats: readonly PlannedRepeat[],
+): ImportCounts {
   const { built, members } = parts;
+  const kept = repeats.filter((r) => r.keep);
   return {
+    recurringBills: kept.length,
+    runs: kept.reduce((n, r) => n + r.runs.length, 0),
     rows: parts.file.rows.length,
     expenses: built.filter((b) => b.expense !== undefined).length,
     settlements: built.filter((b) => b.transfer !== undefined).length,
@@ -313,19 +372,30 @@ function eventsOf<R extends SourceRow>(
   parts: PlanParts<R>,
   rows: PlannedRow[],
   joinDate: string,
+  repeats: readonly PlannedRepeat[],
 ): EventSink | null {
   const { options, out, members } = parts;
   const sink = new EventSink(options, parts.batchId, out);
   memberEvents(sink, members, joinDate);
+  const kept = repeats.filter((r) => r.keep).map((r) => ({ series: r, billId: options.nextId() }));
+  const runs = new Map<number, RunLink>();
+  for (const { series, billId } of kept) {
+    for (const run of series.runs) runs.set(run.index, { billId, occurrence: run.occurrence });
+  }
   const ctx: EventContext<R> = {
     base: options.baseCurrency,
     sink,
     out,
     members,
+    built: parts.built,
     rateOf: parts.rateOf,
     categoryOf: parts.categoryOf,
+    runs,
+    runPayloads: new Map(),
   };
   rowEvents(ctx, parts.built, rows);
+  if (out.blockers.length > 0) return null;
+  billEvents(ctx, kept);
   if (out.blockers.length > 0) return null;
   parts.checkEvents?.(sink.events);
   if (out.blockers.length > 0) return null;
@@ -340,7 +410,8 @@ function eventsOf<R extends SourceRow>(
 
 /**
  * The plan from its parts. With no blocker it builds the batch like a device builds events:
- * `member.added`, the rows in file order, then `import.committed`, each checked with
+ * `member.added`, the kept repeat bills (`recurring.created`), the rows in file order (repeat rows
+ * as runs of their bill), then `import.committed`, each checked with
  * `ClientEvent` and the core invariants. Any blocker makes `ready` false and `events` empty;
  * the rest of the plan is still filled for the preview.
  */
@@ -353,6 +424,7 @@ export function finishPlan<R extends SourceRow>(parts: PlanParts<R>): ImportPlan
   const dateRange =
     dates.length === 0 ? null : { from: dates[0] as string, to: dates[dates.length - 1] as string };
   const rows = previewRows(built);
+  const repeats = repeatsOf(parts, dateRange?.to ?? '');
   const planOf = (
     ready: boolean,
     baseBalances: ImportPlan['baseBalances'],
@@ -367,13 +439,19 @@ export function finishPlan<R extends SourceRow>(parts: PlanParts<R>): ImportPlan
     skipped: parts.skipped,
     currencies: parts.currencies,
     baseBalances,
-    counts: countsOf(parts, ready ? events.length : 0),
+    counts: countsOf(parts, ready ? events.length : 0, repeats),
+    repeats,
     dateRange,
     events,
   });
   const notReady = (): ImportPlan => planOf(false, null, []);
   if (out.blockers.length > 0) return notReady();
-  const sink = eventsOf(parts, rows, dateRange?.from ?? parts.options.clientTs.slice(0, 10));
+  const sink = eventsOf(
+    parts,
+    rows,
+    dateRange?.from ?? parts.options.clientTs.slice(0, 10),
+    repeats,
+  );
   if (sink === null) return notReady();
   const baseBalances = [...sink.baseTotals.entries()]
     .map(([memberId, v]) => ({ memberId, amount: Number(v) }))

@@ -27,6 +27,14 @@ async function pick(name: string, file: File = fixtureFile(name)) {
 
 const next = () => userEvent.click(screen.getByRole('button', { name: en.common.next }));
 
+/** Next, then on through the repeat bills step once it has looked at the file. */
+async function nextToChecks() {
+  await next();
+  await screen.findByRole('heading', { name: s.repeats.title });
+  await waitFor(() => expect(screen.getByRole('button', { name: en.common.next })).toBeEnabled());
+  await next();
+}
+
 beforeEach(resetAll);
 afterEach(() => {
   vi.restoreAllMocks();
@@ -88,7 +96,7 @@ describe('step 2, the members', () => {
     renderAt('/more/import');
     await pick('payments');
     await expectHeading({ name: s.members.title });
-    expect(screen.getByText(new RegExp(`^${s.steps.progress(2, 3)} · `))).toBeVisible();
+    expect(screen.getByText(new RegExp(`^${s.steps.progress(2, 4)} · `))).toBeVisible();
     const ana = screen.getByLabelText(s.members.choiceLabel('Ana')) as HTMLSelectElement;
     const cleo = screen.getByLabelText(s.members.choiceLabel('Cleo')) as HTMLSelectElement;
     expect(ana.value).toBe(`member:${w.ana}`);
@@ -118,7 +126,7 @@ describe('step 3, the rates', () => {
     await screen.findByRole('heading', { name: s.members.title });
     await next();
     await expectHeading({ name: s.rates.title('GBP') });
-    expect(screen.getByText(new RegExp(`^${s.steps.progress(3, 4)} · `))).toBeVisible();
+    expect(screen.getByText(new RegExp(`^${s.steps.progress(3, 5)} · `))).toBeVisible();
     const nextButton = screen.getByRole('button', { name: en.common.next });
     expect(nextButton).toBeDisabled();
     await userEvent.type(screen.getByLabelText(s.rates.label('EUR', 'GBP')), '0');
@@ -135,7 +143,7 @@ describe('step 3, the rates', () => {
     renderAt('/more/import');
     await pick('simple-3-members');
     await screen.findByRole('heading', { name: s.members.title });
-    await next();
+    await nextToChecks();
     await expectHeading({ name: s.preview.countsTitle });
   });
 });
@@ -149,7 +157,7 @@ describe('step 4, the preview', () => {
       await screen.findByLabelText(s.members.choiceLabel('Cleo')),
       `member:${w.chloe}`,
     );
-    await next();
+    await nextToChecks();
     expect(await screen.findByText(s.preview.ready)).toBeVisible();
     const counts = screen.getByRole('list', { name: s.preview.countsLabel });
     const value = (label: string) => within(counts).getByText(label).closest('li');
@@ -174,7 +182,7 @@ describe('step 4, the preview', () => {
     renderAt('/more/import');
     await pick('malformed-rows');
     await screen.findByRole('heading', { name: s.members.title });
-    await next();
+    await nextToChecks();
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Line \d+/);
     expect(screen.getByText(s.preview.notReady)).toBeVisible();
@@ -186,7 +194,7 @@ describe('step 4, the preview', () => {
     renderAt('/more/import');
     await pick('names-and-formulas');
     await screen.findByRole('heading', { name: s.members.title });
-    await next();
+    await nextToChecks();
     await screen.findByRole('heading', { name: s.preview.countsTitle });
     await screen
       .findByText(/Matches|Differs|No total/, undefined, { timeout: 3000 })
@@ -204,7 +212,7 @@ describe('steps 5 and 6, import and done', () => {
       await screen.findByLabelText(s.members.choiceLabel('Cleo')),
       `member:${w.chloe}`,
     );
-    await next();
+    await nextToChecks();
     await screen.findByText(s.preview.ready);
   }
 

@@ -14,6 +14,7 @@ import {
   planTooLarge,
   planInputFor,
   reducer,
+  repeatChoices,
   sourceFor,
   SETTINGS_PATH,
   startImport,
@@ -35,6 +36,7 @@ import { FileStep } from './FileStep';
 import { MembersStep } from './MembersStep';
 import { PreviewStep } from './PreviewStep';
 import { RatesStep } from './RatesStep';
+import { RepeatsStep } from './RepeatsStep';
 import { RunStep, type RunView } from './RunStep';
 import '../../styles/import.css';
 
@@ -71,7 +73,7 @@ const STALLED: RunView = {
 
 /**
  * Splitwise import wizard (F13, docs/05 flow k): choose file, match members, rates (only
- * when the file has other currencies), preview, import, done. It works inside the current group.
+ * when the file has other currencies), repeat bills, preview, import, done. It works inside the current group.
  * Parse and plan run in a worker. The batch goes through the outbox, and the done screen opens
  * only after the commit event is accepted.
  */
@@ -208,8 +210,11 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
     });
   }
 
+  const planStep = wizard.step === 'repeats' || wizard.step === 'preview';
+  // The repeats step plans without its own choices, so a switch doesn't plan again.
+  const choices = wizard.step === 'preview' ? wizard.repeats : null;
   const planInput = useMemo(() => {
-    if (wizard.step !== 'preview' || wizard.loaded === null || deviceId === null) return null;
+    if (!planStep || wizard.loaded === null || deviceId === null) return null;
     return planInputFor({
       groupId: ctx.groupId,
       baseCurrency: ctx.currency,
@@ -221,8 +226,21 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
       fileSha256: wizard.loaded.sha256,
       source: wizard.loaded.source,
       useFileRates: wizard.useFileRates,
+      ...(choices === null ? {} : { repeats: repeatChoices({ repeats: choices }) }),
     });
-  }, [wizard, deviceId, ctx.groupId, ctx.currency, ctx.memberId]);
+  }, [
+    planStep,
+    choices,
+    wizard.loaded,
+    wizard.mapping,
+    wizard.needed,
+    wizard.rates,
+    wizard.useFileRates,
+    deviceId,
+    ctx.groupId,
+    ctx.currency,
+    ctx.memberId,
+  ]);
 
   function begin() {
     if (plan === null || !plan.ready) return;
@@ -366,6 +384,25 @@ function LoadedStep(props: WizardStepsProps & { loaded: LoadedFile }) {
           onChange={(code, text) => dispatch({ type: 'rate', code, text })}
         />
       );
+    case 'repeats':
+      return (
+        <RepeatsStep
+          runner={props.runner}
+          file={loaded.file}
+          input={props.planInput}
+          plan={props.plan}
+          onPlan={props.onPlan}
+          choices={wizard.repeats}
+          onChoose={(key, keep, amountMode) =>
+            dispatch({
+              type: 'repeat',
+              key,
+              keep,
+              ...(amountMode === undefined ? {} : { amountMode }),
+            })
+          }
+        />
+      );
     case 'preview':
       return (
         <PreviewStep
@@ -397,7 +434,8 @@ function WizardButtons({
   if (wizard.step === 'file') return <div className="button-row" />;
   const canNext =
     (wizard.step === 'members' && canLeaveMembers(wizard, existing)) ||
-    (wizard.step === 'rates' && canLeaveRates(wizard, baseCurrency));
+    (wizard.step === 'rates' && canLeaveRates(wizard, baseCurrency)) ||
+    (wizard.step === 'repeats' && plan !== null);
   return (
     <div className="button-row">
       {wizard.step === 'preview' ? (
@@ -414,7 +452,10 @@ function WizardButtons({
           type="button"
           className="button"
           disabled={!canNext}
-          onClick={() => dispatch({ type: 'next' })}
+          onClick={() => {
+            onPlan(null);
+            dispatch({ type: 'next' });
+          }}
         >
           {t.common.next}
         </button>

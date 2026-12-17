@@ -56,6 +56,8 @@ describe('planSplitwiseImport with the sample files', () => {
       settlements: 0,
       skipped: 0,
       rowErrors: 0,
+      recurringBills: 0,
+      runs: 0,
       membersCreated: 3,
       membersMapped: 0,
       membersSkipped: 0,

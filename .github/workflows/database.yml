@@ -1,0 +1,92 @@
+name: Database
+
+# Migrations on real Postgres servers, and the major upgrade of deploy/README.md ("Postgres major
+# upgrades"). A pull request runs this only when it changes what these checks run, so most pull
+# requests start no runner for it. Every push to main runs it, and so does a release
+# (.github/workflows/release.yml).
+
+on:
+  pull_request:
+    paths:
+      - apps/api/drizzle/**
+      - apps/api/src/db/**
+      - apps/api/test/db/**
+      - apps/api/package.json
+      - packages/schema/**
+      - deploy/**
+      - config/postgres.env.example
+      - tools/ci/pg-major-upgrade.sh
+      - pnpm-lock.yaml
+      - .github/workflows/database.yml
+      - .github/actions/setup/**
+  push:
+    branches:
+      - main
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Named here, not after github.workflow: a called workflow takes its caller's name, so the release's
+# call of this file would share a group with its call of ci.yml and cancel it.
+concurrency:
+  group: database-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job with both supported majors: the migration tests on each, then a database migrated on
+  # 17 moves to 19 by dump and restore. The new server uses the locale of
+  # config/postgres.env.example.
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      pgold:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: balance
+        ports:
+          - 5417:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+      pgnew:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: balance
+          POSTGRES_INITDB_ARGS: --locale-provider=builtin --locale=C.UTF-8
+        ports:
+          - 5419:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Migration tests on Postgres 17
+        if: ${{ !cancelled() }}
+        run: pnpm vitest run --project @balance/api apps/api/test/db/migrations
+        env:
+          BALANCE_TEST_POSTGRES_URL: postgres://postgres:postgres@localhost:5417/postgres
+
+      - name: Migration tests on Postgres 19
+        if: ${{ !cancelled() }}
+        run: pnpm vitest run --project @balance/api apps/api/test/db/migrations
+        env:
+          BALANCE_TEST_POSTGRES_URL: postgres://postgres:postgres@localhost:5419/postgres
+
+      - name: Dump on 17, restore on 19, migrate
+        if: ${{ !cancelled() }}
+        run: tools/ci/pg-major-upgrade.sh
+        env:
+          OLD_CONTAINER: ${{ job.services.pgold.id }}
+          NEW_CONTAINER: ${{ job.services.pgnew.id }}
+          OLD_HOST: pgold
+          OLD_URL: postgres://postgres:postgres@localhost:5417/balance
+          NEW_URL: postgres://postgres:postgres@localhost:5419/balance
+          PGPASSWORD: postgres

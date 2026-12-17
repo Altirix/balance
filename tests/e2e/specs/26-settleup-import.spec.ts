@@ -37,8 +37,12 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
 
   // The app is detected from the header. Cleo is mapped to the existing member Chloe.
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
-  await expect(a.page.getByText('Step 2 of 3 · Settle Up file')).toBeVisible();
+  await expect(a.page.getByText('Step 2 of 4 · Settle Up file')).toBeVisible();
   await a.page.getByLabel('Match for Cleo').selectOption({ label: 'Chloe' });
+  await a.page.getByRole('button', { name: 'Next' }).click();
+  // The repeat bills step: nothing in this file comes back each month.
+  await expect(a.page.getByRole('heading', { name: 'Repeat bills' })).toBeVisible();
+  await expect(a.page.getByRole('button', { name: 'Next' })).toBeEnabled();
   await a.page.getByRole('button', { name: 'Next' }).click();
 
   // The file has no total row: the check compares the sum of the file's rows.

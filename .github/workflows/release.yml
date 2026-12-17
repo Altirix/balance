@@ -48,9 +48,17 @@ jobs:
             case "$VERSION" in *-*) echo prerelease=true ;; *) echo prerelease=false ;; esac
           } >> "$GITHUB_OUTPUT"
 
+  # Every check of the CI workflow, with both themes of the design check (e2e spec 49) and the
+  # board pictures check, which a pull request runs only in part.
   ci:
     needs: version
     uses: ./.github/workflows/ci.yml
+
+  # Migrations on Postgres 17 and 19 and the major upgrade, which a pull request runs only when it
+  # changes the database.
+  database:
+    needs: version
+    uses: ./.github/workflows/database.yml
 
   # Mutation testing of the money logic in packages/core (stryker.config.mjs). One job a shard,
   # in parallel. The incremental file is cached, so a release after a small change only tests the
@@ -246,7 +254,7 @@ jobs:
   # last release. The files: the three images and their SBOMs, the built web app, the slow check
   # reports and the licence report. Each file gets a signed build provenance attestation.
   release:
-    needs: [version, ci, mutation, lighthouse, images, secrets-history]
+    needs: [version, ci, database, mutation, lighthouse, images, secrets-history]
     if: ${{ needs.version.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     permissions:
