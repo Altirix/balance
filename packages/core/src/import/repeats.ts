@@ -67,9 +67,12 @@ const MONTHS =
 
 /** Words of a name with no dates, prices or notes in brackets: "Energy · 16th Apr [18p/kWh]" → "Energy ·". */
 function plainWords(title: string): string {
+  // Brackets hold no bracket of their own kind, so a run of "[" fails fast (no backtracking).
   return title
-    .replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')
-    .replace(/\S*\d\S*/g, ' ')
+    .replace(/\[[^[\]]*\]|\([^()]*\)/g, ' ')
+    .split(/\s+/)
+    .filter((word) => !/\d/.test(word))
+    .join(' ')
     .replace(new RegExp(MONTHS.source, 'gi'), ' ');
 }
 
