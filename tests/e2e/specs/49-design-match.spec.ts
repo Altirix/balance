@@ -2117,9 +2117,9 @@ test('every screen is taken, or says why not', () => {
  * The screens are taken in parts that run in parallel, each on a group of its own made the same
  * way: one long test took about 4 minutes. Parts 1 and 2 take the screens of the fixture group
  * in their order, split in two; part 3 grows the group for the late screens; part 4 takes the
- * screens of the other phones.
+ * other phones that have groups of their own; part 5 the other phones in the fixture group.
  */
-const PARTS = 4;
+const PARTS = 5;
 
 /**
  * Screens whose changes to the group the screens after them show. A part that does not take them
@@ -2175,10 +2175,12 @@ for (let part = 1; part <= PARTS; part++)
       (s): s is DesignScreen => s !== undefined && taken(s),
     );
     const half = Math.ceil(early.length / 2);
-    // The last part makes the late screens' changes with no picture (the other phones see the
-    // group as they leave it), then takes the other phones.
-    const screens = [early.slice(0, half), early.slice(half)][part - 1] ?? late;
-    const take = part < PARTS;
+    // The last part makes the late screens' changes with no picture (the other phones in the
+    // fixture group see it as they leave it), then takes those phones.
+    const screens = [early.slice(0, half), early.slice(half), late, []][part - 1] ?? late;
+    const take = part <= 3;
+    // Part 4 takes the phones with groups of their own, part 5 those in the fixture group.
+    const inFixtureGroup = part === PARTS;
     /** Reaches a screen, takes it (unless only its changes to the group are wanted), and leaves. */
     const visit = async (screen: DesignScreen, take: boolean) => {
       const reach = REACH[screen.id];
@@ -2260,23 +2262,24 @@ for (let part = 1; part <= PARTS; part++)
     const pinned = async () => {
       removePin = await setPin(page);
     };
-    for (const [name, flow, start] of [
-      ['D', NO_GROUP, undefined],
-      ['C', FRESH_PHONE, undefined],
-      ['F', ALONE, alone],
-      ['K', BALANCES, (device: Device) => group(device, FIXTURE.balancesGroup)],
-      ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup)],
-      ['M', BIG_GROUP, bigGroup],
-      ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick)],
-      ['P', RESTORED, restoreWithBill],
-      ['R', RESTORE_INTO, (device: Device) => groupToRestoreInto(device, watch)],
-      ['Q', OPEN_RECEIPT, (device: Device) => group(device, FIXTURE.group)],
-      ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device))],
-      ['I', DESK_SCAN, asAna],
+    // The last of each: whether the phone is in the fixture group (its link or its PIN).
+    for (const [name, flow, start, fixtureGroup] of [
+      ['D', NO_GROUP, undefined, false],
+      ['C', FRESH_PHONE, undefined, true],
+      ['F', ALONE, alone, false],
+      ['K', BALANCES, (device: Device) => group(device, FIXTURE.balancesGroup), false],
+      ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup), false],
+      ['M', BIG_GROUP, bigGroup, false],
+      ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick), false],
+      ['P', RESTORED, restoreWithBill, false],
+      ['R', RESTORE_INTO, (device: Device) => groupToRestoreInto(device, watch), false],
+      ['Q', OPEN_RECEIPT, (device: Device) => group(device, FIXTURE.group), false],
+      ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device)), true],
+      ['I', DESK_SCAN, asAna, true],
       // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.
-      ['G', PIN_PHONE, pinned],
+      ['G', PIN_PHONE, pinned, true],
     ] as const) {
-      if (!Object.keys(flow).some(wanted)) continue;
+      if (fixtureGroup !== inFixtureGroup || !Object.keys(flow).some(wanted)) continue;
       const device: Device = await newDevice(name);
       if (start !== undefined) await start(device);
       for (const [id, reach] of Object.entries(flow)) {
@@ -2292,6 +2295,7 @@ for (let part = 1; part <= PARTS; part++)
     }
 
     if (removePin !== undefined) await removePin();
+    if (inFixtureGroup) return;
 
     const accountDevice: Device = await newDevice('E');
     for (const [id, reach] of Object.entries(ACCOUNT_FLOW)) {

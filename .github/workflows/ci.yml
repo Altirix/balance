@@ -95,7 +95,7 @@ jobs:
       # The boards are pictures, so they are drawn with Playwright's pinned Chromium and its fonts.
       - name: Install Chromium for the board pictures
         if: ${{ steps.boards-changed.outputs.run == 'true' }}
-        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
 
       - name: Design boards match their pictures
         if: ${{ steps.boards-changed.outputs.run == 'true' }}
@@ -299,7 +299,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Install Chromium for Playwright
-        run: pnpm --filter @balance/e2e exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
 
       - name: Build web app
         run: pnpm --filter @balance/web build

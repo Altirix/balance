@@ -35,7 +35,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Install Chromium for Playwright
-        run: pnpm --filter @balance/e2e exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
 
       - name: Take the app pictures
         id: app
