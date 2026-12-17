@@ -3,7 +3,11 @@
  * it is, or wrap it (an aborted transaction keeps it as `inner`).
  */
 export function isStorageFull(error: unknown): boolean {
-  for (let e: unknown = error, depth = 0; typeof e === 'object' && e !== null && depth < 5; depth += 1) {
+  for (
+    let e: unknown = error, depth = 0;
+    typeof e === 'object' && e !== null && depth < 5;
+    depth += 1
+  ) {
     if ((e as { name?: unknown }).name === 'QuotaExceededError') return true;
     e = (e as { inner?: unknown; cause?: unknown }).inner ?? (e as { cause?: unknown }).cause;
   }
