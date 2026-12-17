@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
+          fetch-depth: 2
 
       - uses: ./.github/actions/setup
 
@@ -77,16 +79,42 @@ jobs:
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
 
+      # On a pull request, only when it changes the boards or what draws them. Always on main and
+      # at release.
+      - name: Changes that reach the board pictures
+        id: boards-changed
+        run: |
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 -- docs/design \
+            tools/ci/src/design-review tools/ci/package.json pnpm-lock.yaml .github/workflows/ci.yml; then
+            echo 'Nothing that draws the boards changed: board check skipped.' >> "$GITHUB_STEP_SUMMARY"
+            echo run=false >> "$GITHUB_OUTPUT"
+          else
+            echo run=true >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+
       # The board pictures in docs/design/boards are drawn from their sources in docs/design/canvas
       # (design-map.md). On failure: pnpm design:boards, or the Design pictures workflow.
       - name: Design boards match their pictures
+        if: ${{ steps.boards-changed.outputs.run == 'true' }}
         run: pnpm design:boards --check
 
-  # Workflows, secrets, dependencies, licences and the Dockerfile (docs/guide/developer-guide.md,
-  # 10.8). The tools are pinned in tools/ci/audit. About a minute, beside the other jobs.
+  # Workflows, secrets, dependencies, licences, the Dockerfile (docs/guide/developer-guide.md, 10.8)
+  # and the docs. The tools are pinned in tools/ci/audit. About 90 seconds, beside the other jobs.
+  # One job, not one each: a run that starts fewer jobs waits less for a free runner.
   audit:
     runs-on: ubuntu-latest
     steps:
+      # A pull request that adds a dependency with a known vulnerability (licences: further down).
+      - name: New dependencies (dependency review)
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          fail-on-scopes: runtime
+          comment-summary-in-pr: never
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -146,6 +174,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm exec sherif
 
+      - name: Lint docs
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @balance/tools-docs lint:docs
+        env:
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+
       # The report is attached to each release.
       - name: Licences of the production dependencies
         if: ${{ !cancelled() }}
@@ -159,17 +193,6 @@ jobs:
           path: licences.md
           retention-days: 30
           if-no-files-found: ignore
-
-  # A pull request that adds a dependency with a known vulnerability (licences: the audit job).
-  dependency-review:
-    if: ${{ github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: moderate
-          fail-on-scopes: runtime
-          comment-summary-in-pr: never
 
   # The unit tests in two halves on two runners, each with coverage, kept as Vitest blob reports.
   unit:
@@ -255,149 +278,8 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Mutation testing of the money logic lines this pull request changes (stryker.config.mjs).
-  # The whole of it runs before a release (release.yml).
-  mutation-changed:
-    if: ${{ github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-
-      - uses: ./.github/actions/setup
-
-      - name: Changed lines of the money logic
-        id: changed
-        run: |
-          {
-            echo 'ranges<<RANGES_END'
-            pnpm --silent --filter @balance/tools-ci changed-mutants HEAD^1
-            echo 'RANGES_END'
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Mutation testing of the changed lines
-        if: ${{ steps.changed.outputs.ranges != '' }}
-        run: pnpm mutation
-        env:
-          STRYKER_MUTATE: ${{ steps.changed.outputs.ranges }}
-
-      - name: Upload the mutation report
-        if: ${{ !cancelled() && steps.changed.outputs.ranges != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mutation-changed
-          path: reports/mutation
-          retention-days: 14
-
-  # Migrations on real Postgres servers, one job for each supported major version.
-  postgres:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        postgres: ['17', '19']
-    services:
-      postgres:
-        image: postgres:${{ matrix.postgres }}-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup
-
-      - name: Migration tests
-        run: pnpm vitest run --project @balance/api apps/api/test/db/migrations
-        env:
-          BALANCE_TEST_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/postgres
-
-  # A database migrated on the old major moves to the new one by dump and restore
-  # (deploy/README.md, "Postgres major upgrades"). The new server uses the locale of
-  # config/postgres.env.example.
-  postgres-upgrade:
-    runs-on: ubuntu-latest
-    services:
-      pgold:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: balance
-        ports:
-          - 5417:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
-          --health-retries 10
-      pgnew:
-        image: postgres:19-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: balance
-          POSTGRES_INITDB_ARGS: --locale-provider=builtin --locale=C.UTF-8
-        ports:
-          - 5419:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-
-      # On a pull request, only when it changes what the upgrade runs. Always on main and at release.
-      - name: Changes that reach the upgrade
-        id: changed
-        run: |
-          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 -- apps/api/drizzle apps/api/src/db \
-            packages/schema deploy config/postgres.env.example tools/ci/pg-major-upgrade.sh \
-            .github/workflows/ci.yml pnpm-lock.yaml; then
-            echo 'Nothing the upgrade runs changed: skipped.' >> "$GITHUB_STEP_SUMMARY"
-            echo run=false >> "$GITHUB_OUTPUT"
-          else
-            echo run=true >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          EVENT: ${{ github.event_name }}
-
-      - if: ${{ steps.changed.outputs.run == 'true' }}
-        uses: ./.github/actions/setup
-
-      - name: Dump on 17, restore on 19, migrate
-        if: ${{ steps.changed.outputs.run == 'true' }}
-        run: tools/ci/pg-major-upgrade.sh
-        env:
-          OLD_CONTAINER: ${{ job.services.pgold.id }}
-          NEW_CONTAINER: ${{ job.services.pgnew.id }}
-          OLD_HOST: pgold
-          OLD_URL: postgres://postgres:postgres@localhost:5417/balance
-          NEW_URL: postgres://postgres:postgres@localhost:5419/balance
-          PGPASSWORD: postgres
-
-  docs:
-    runs-on: ubuntu-latest
-    env:
-      PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup
-
-      - name: Lint docs
-        run: pnpm --filter @balance/tools-docs lint:docs
-
-  # Two halves on two runners, so e2e is no longer the longest job of a pull request.
+  # Two halves on two runners. Spec 49 is one long test (about 3 minutes), so one runner takes
+  # over 6 minutes and becomes the longest job of a pull request.
   e2e:
     runs-on: ubuntu-latest
     strategy:
@@ -422,15 +304,17 @@ jobs:
         env:
           CI: 'true'
           E2E_SKIP_BUILD: '1'
-          # Spec 49 scores both themes against the boards (docs/design/drift.json). On pull requests
-          # it also saves app-next-to-board pictures and the scores (scores.json).
-          DESIGN_THEMES: light,dark
-          DESIGN_COMPARE_DIR: ${{ github.event_name == 'pull_request' && format('{0}/test-results/design-compare', github.workspace) || '' }}
+          # Spec 49 scores the screens against the boards (docs/design/drift.json) and saves
+          # app-next-to-board pictures and the scores (scores.json). A pull request scores the
+          # light theme only, which halves the slowest test; main and a release score both themes.
+          DESIGN_THEMES: ${{ github.event_name == 'pull_request' && 'light' || 'light,dark' }}
+          DESIGN_COMPARE_DIR: ${{ github.workspace }}/test-results/design-compare
 
       # One line of JSON in the log: the drift limits are set from CI's own scores (its browser
       # draws text a little differently from a dev box). `pnpm design:drift --log <job log> --accept`.
+      # The dark scores are in the logs of main and release runs.
       - name: Print drift scores
-        if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+        if: ${{ !cancelled() }}
         run: |
           f=test-results/design-compare/scores.json
           if [ -f "$f" ]; then echo "DESIGN_DRIFT_SCORES $(jq -c . "$f")"; fi

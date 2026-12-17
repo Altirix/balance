@@ -1,0 +1,58 @@
+name: Mutation (changed lines)
+
+# Mutation testing of the money logic lines a pull request changes (stryker.config.mjs,
+# docs/guide/developer-guide.md, 10.4). Only a pull request that changes packages/core or the
+# mutation setup starts it. The whole of it runs before a release (.github/workflows/release.yml).
+
+on:
+  pull_request:
+    paths:
+      - packages/core/**
+      - stryker.config.mjs
+      - stryker.shards.json
+      - tools/ci/src/changed-mutants.ts
+      - .github/workflows/mutation-changed.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation-changed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
+          fetch-depth: 2
+
+      - uses: ./.github/actions/setup
+
+      # Empty when the change is outside the shard modules of stryker.shards.json (tests, say).
+      - name: Changed lines of the money logic
+        id: changed
+        run: |
+          {
+            echo 'ranges<<RANGES_END'
+            pnpm --silent --filter @balance/tools-ci changed-mutants HEAD^1
+            echo 'RANGES_END'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Mutation testing of the changed lines
+        if: ${{ steps.changed.outputs.ranges != '' }}
+        run: pnpm mutation
+        env:
+          STRYKER_MUTATE: ${{ steps.changed.outputs.ranges }}
+
+      - name: Upload the mutation report
+        if: ${{ !cancelled() && steps.changed.outputs.ranges != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-changed
+          path: reports/mutation
+          retention-days: 14
