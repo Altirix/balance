@@ -8,6 +8,7 @@ import {
   setOnline,
   setPendingCount,
   setRetryHandler,
+  setStorageFull,
   setSyncError,
   setSyncing,
   watchOnline,
@@ -33,6 +34,30 @@ describe('SyncPill', () => {
     const label = screen.getByText(en.sync.offline);
     expect(label).toBeVisible();
     expect(label).not.toHaveClass('sr-only');
+  });
+
+  it('says storage full instead of the count when the offline device is full', () => {
+    render(<SyncPill />);
+    act(() => setPendingCount(2));
+
+    act(() => {
+      setOnline(false);
+      setStorageFull(true);
+    });
+
+    expect(screen.getByRole('status', { name: en.sync.label })).toHaveTextContent(
+      `${en.sync.offline}, ${en.sync.storageFull}${en.sync.storageFullHint}`,
+    );
+  });
+
+  it('shows no storage warning while online', () => {
+    render(<SyncPill />);
+
+    act(() => setStorageFull(true));
+
+    expect(screen.getByRole('status', { name: en.sync.label })).not.toHaveTextContent(
+      en.sync.storageFull,
+    );
   });
 
   it('shows syncing, pending n, offline and error', () => {

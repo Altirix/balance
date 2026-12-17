@@ -39,7 +39,7 @@ import {
   presetNameMessage,
   savedManualRate,
 } from './expense-form-model';
-import { RefundedNote, SaveFooter } from './ExpenseFormParts';
+import { RefundedNote, SaveFooter, type SaveFailure } from './ExpenseFormParts';
 import { DetailsCard } from './DetailsCard';
 import { DeleteAction } from './DeleteAction';
 import { PayersCard } from './PayersCard';
@@ -85,6 +85,7 @@ import { kickUploads } from '../../features/attachments/queue';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { SCAN_ROUTE } from '../../features/scan/constants';
 import { Notice } from '../../components/Notice';
+import { StorageFullError } from '../../sync/storage-full';
 
 /** How many recent categories the category sheet offers first. */
 const RECENT_CATEGORIES = 3;
@@ -143,7 +144,8 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
   const [creating, setCreating] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // Why the last save failed: null while it has not failed.
+  const [failed, setFailed] = useState<SaveFailure | null>(null);
   // The version the form opened with. A later change from another device makes a conflict (D07).
   const baseVersion = useRef(expense?.version ?? 0);
   // A new expense has its ID from the start, so photos picked in the form can name their owner.
@@ -258,7 +260,7 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
   async function save(event: FormEvent) {
     event.preventDefault();
     setAttempted(true);
-    setFailed(false);
+    setFailed(null);
     if (rateBlocked && evaluation.valid) {
       document.getElementById(`${FIELD_IDS.rate}-own`)?.focus();
       return;
@@ -289,8 +291,8 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
       saveLastCurrency(ctx.groupId, currency);
       scan?.onSaved();
       navigateUp(navigate, to);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(error instanceof StorageFullError ? 'storageFull' : 'error');
       setBusy(false);
     }
   }

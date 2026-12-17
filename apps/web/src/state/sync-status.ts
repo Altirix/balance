@@ -5,7 +5,7 @@ export type SyncStatus =
   | { kind: 'synced' }
   | { kind: 'syncing' }
   | { kind: 'pending'; count: number }
-  | { kind: 'offline'; count: number }
+  | { kind: 'offline'; count: number; storageFull: boolean }
   | { kind: 'error' };
 
 interface SyncInputs {
@@ -14,6 +14,8 @@ interface SyncInputs {
   /** Events in the outbox that the server has not confirmed. */
   pending: number;
   error: boolean;
+  /** The last write to this device failed because its storage is full. */
+  storageFull: boolean;
 }
 
 const initialInputs = (): SyncInputs => ({
@@ -21,6 +23,7 @@ const initialInputs = (): SyncInputs => ({
   syncing: false,
   pending: 0,
   error: false,
+  storageFull: false,
 });
 
 /**
@@ -32,7 +35,7 @@ export const syncInputs = createStore<SyncInputs>(initialInputs());
 /** Order: error, offline, syncing, pending, synced. */
 function deriveStatus(i: SyncInputs): SyncStatus {
   if (i.error) return { kind: 'error' };
-  if (!i.online) return { kind: 'offline', count: i.pending };
+  if (!i.online) return { kind: 'offline', count: i.pending, storageFull: i.storageFull };
   if (i.syncing) return { kind: 'syncing' };
   if (i.pending > 0) return { kind: 'pending', count: i.pending };
   return { kind: 'synced' };
@@ -51,6 +54,8 @@ export const setPendingCount = (pending: number) =>
 export const setSyncing = (syncing: boolean) => syncInputs.set((s) => ({ ...s, syncing }));
 export const setSyncError = (error: boolean) => syncInputs.set((s) => ({ ...s, error }));
 export const setOnline = (online: boolean) => syncInputs.set((s) => ({ ...s, online }));
+export const setStorageFull = (storageFull: boolean) =>
+  syncInputs.set((s) => (s.storageFull === storageFull ? s : { ...s, storageFull }));
 
 let retryHandler: (() => void) | undefined;
 

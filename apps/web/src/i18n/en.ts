@@ -237,6 +237,8 @@ const eager = {
     error: 'Cannot sync. Retry',
     errorHint: 'Tap to retry. Your data stays safe on this device.',
     offlineHint: 'Keep working. All changes save on this device.',
+    storageFull: 'storage full',
+    storageFullHint: 'This phone is full, so new changes need a connection to save.',
     /** Why the last sync failed, shown under "Cannot sync. Retry" when the engine knows. */
     reason: {
       network: 'No connection to the server.',

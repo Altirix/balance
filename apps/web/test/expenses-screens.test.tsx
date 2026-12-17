@@ -19,13 +19,14 @@ import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/e
 import { en } from '../src/i18n/en';
 import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
-import { getSyncStatus } from '../src/state/sync-status';
+import { getSyncStatus, setOnline } from '../src/state/sync-status';
 import { resetAll, expectHeading } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { findHeroAmount } from './hero-support';
 
 afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   await resetAll();
 });
 
@@ -60,6 +61,27 @@ async function amountField() {
 }
 
 describe('add expense form', () => {
+  it('says the expense was not saved when the phone is offline and its storage is full', async () => {
+    await seedWithDan();
+    renderAt('/group/add');
+    await userEvent.type(await amountField(), '12.50');
+    await userEvent.type(screen.getByLabelText(en.common.description), 'Lunch');
+    setOnline(false);
+    const add = IDBObjectStore.prototype.add;
+    vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore['add']>
+    ) {
+      if (this.name === 'outbox') throw new DOMException('full', 'QuotaExceededError');
+      return add.apply(this, args);
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: e.form.save }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(e.form.saveFailedStorageFull);
+    expect(screen.getByLabelText(en.common.description)).toHaveValue('Lunch');
+  });
+
   it('shows field errors beside the fields, keeps typed data, and saves nothing', async () => {
     await seedWithDan();
     renderAt('/group/add');

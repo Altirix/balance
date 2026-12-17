@@ -12,10 +12,13 @@ import { FieldError } from '../../components/Notice';
 
 const f = t.expenses.form;
 
+/** Why a save failed: the device is full (and could not send it), or anything else. */
+export type SaveFailure = 'storageFull' | 'error';
+
 interface SaveFooterProps {
   attempted: boolean;
   valid: boolean;
-  failed: boolean;
+  failed: SaveFailure | null;
   rateBlocked: boolean;
   busy: boolean;
   errors: ExpenseErrors;
@@ -39,7 +42,14 @@ export function SaveFooter({
   const payersReason = errors.payers;
   // A failed save or fields to fix replace the summary line (boards EditExpenseFixErrors,
   // EditExpenseFailed).
-  const problem = failed ? f.saveFailed : attempted && !valid ? f.fixErrors : null;
+  const problem =
+    failed === 'storageFull'
+      ? f.saveFailedStorageFull
+      : failed !== null
+        ? f.saveFailed
+        : attempted && !valid
+          ? f.fixErrors
+          : null;
   return (
     <>
       <FieldError>{attempted && rateBlocked && valid && t.currency.rate.saveBlocked}</FieldError>
@@ -64,7 +74,13 @@ export function SaveFooter({
           disabled={busy || payersReason !== null || footer.blocked}
           aria-describedby={payersReason ? 'save-blocked' : 'save-summary'}
         >
-          {busy ? t.common.saving : failed ? t.common.tryAgain : editing ? f.saveChanges : f.save}
+          {busy
+            ? t.common.saving
+            : failed !== null
+              ? t.common.tryAgain
+              : editing
+                ? f.saveChanges
+                : f.save}
         </button>
       </div>
     </>
