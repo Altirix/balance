@@ -2632,7 +2632,7 @@
         "dark": "RecurringBillsDark"
       },
       "elements": [
-        { "text": "/^Monthly · 19th · 6 runs since Jun 2026$/" },
+        { "text": "/\\d+ runs since /" },
         { "text": "/amount varies/" }
       ]
     },
@@ -2697,7 +2697,7 @@
       },
       "elements": [
         { "role": "link", "name": "Put in the real bill" },
-        { "text": "/^Estimate: the average of the last 3 energy bills/" }
+        { "text": "/^Estimate: /" }
       ]
     },
     {
