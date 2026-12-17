@@ -13,7 +13,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-device-code.dark": {
-      "max": 30,
+      "max": 20,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-device-code.light": {
@@ -37,7 +37,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-show-code.dark": {
-      "max": 30,
+      "max": 19,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-show-code.light": {
@@ -45,7 +45,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-signed-in.dark": {
-      "max": 19,
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-signed-in.light": {
@@ -53,19 +53,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-signed-out.dark": {
-      "max": 18,
+      "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-signed-out.light": {
       "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "activity-empty.dark": {
-      "max": 5,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "activity-undo.dark": {
-      "max": 16,
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "activity-undo.light": {
@@ -73,7 +69,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "activity.dark": {
-      "max": 9,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "activity.light": {
@@ -81,7 +77,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-add-member.dark": {
-      "max": 17,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-add-member.light": {
@@ -89,7 +85,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-category.dark": {
-      "max": 12,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-category.light": {
@@ -97,7 +93,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-date.dark": {
-      "max": 13,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-date.light": {
@@ -105,7 +101,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-desktop.dark": {
-      "max": 10,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-desktop.light": {
@@ -121,7 +117,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items-edit.dark": {
-      "max": 30,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items-edit.light": {
@@ -136,10 +132,6 @@
       "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "add-expense-items-tax.dark": {
-      "max": 11,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "add-expense-items-typing.dark": {
       "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
@@ -149,7 +141,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items.dark": {
-      "max": 16,
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items.light": {
@@ -157,7 +149,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-more.dark": {
-      "max": 18,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-more.light": {
@@ -165,7 +157,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-payer-invalid.dark": {
-      "max": 22,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-payer-invalid.light": {
@@ -173,7 +165,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-payers.dark": {
-      "max": 17,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-payers.light": {
@@ -181,7 +173,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-rate-own.dark": {
-      "max": 18,
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-rate-own.light": {
@@ -189,7 +181,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-shares.dark": {
-      "max": 15,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-shares.light": {
@@ -197,14 +189,22 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense.dark": {
-      "max": 12,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense.light": {
       "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "assign-items-shares.dark": {
+      "max": 14,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "assign-items-shares.light": {
+      "max": 13,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "assign-items.dark": {
       "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
@@ -213,7 +213,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "balances-desktop.dark": {
-      "max": 9,
+      "max": 4,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "balances-desktop.light": {
@@ -221,22 +221,38 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "balances-empty.dark": {
-      "max": 18,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "balances-empty.light": {
       "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "balances-long-names.dark": {
+      "max": 11,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "balances-long-names.light": {
       "max": 11,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "balances-owed.dark": {
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "balances-owed.light": {
       "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "balances-settled.dark": {
+      "max": 10,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "balances-settled.light": {
+      "max": 9,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "balances-square.dark": {
       "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
@@ -245,14 +261,22 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "balances.dark": {
-      "max": 20,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "balances.light": {
       "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "bill-check-differs.dark": {
+      "max": 11,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "bill-check-differs.light": {
+      "max": 11,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "bill-check.dark": {
       "max": 11,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
@@ -261,15 +285,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "categories-deleted.dark": {
-      "max": 16,
+      "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "categories-deleted.light": {
       "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "categories-group-budget.dark": {
-      "max": 16,
+    "categories-limit.dark": {
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "categories-limit.light": {
@@ -277,19 +301,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "categories.dark": {
-      "max": 13,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "categories.light": {
       "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "category-budget.dark": {
-      "max": 10,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "category-detail-yours.dark": {
-      "max": 9,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "category-detail-yours.light": {
@@ -297,19 +317,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "category-detail.dark": {
-      "max": 9,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "category-detail.light": {
       "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "category-edit.dark": {
-      "max": 12,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "category-new.dark": {
-      "max": 13,
+      "max": 4,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "category-new.light": {
@@ -317,7 +333,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "create-group.dark": {
-      "max": 16,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "create-group.light": {
@@ -333,7 +349,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-delete.dark": {
-      "max": 15,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-delete.light": {
@@ -341,7 +357,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-fix-errors.dark": {
-      "max": 20,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-fix-errors.light": {
@@ -349,7 +365,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-payer-left.dark": {
-      "max": 16,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-payer-left.light": {
@@ -373,7 +389,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense.dark": {
-      "max": 16,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense.light": {
@@ -381,7 +397,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expense-detail-delete.dark": {
-      "max": 11,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expense-detail-delete.light": {
@@ -395,6 +411,10 @@
     "expense-detail-estimate.light": {
       "max": 12,
       "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "expense-detail-files.dark": {
+      "max": 9,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expense-detail-files.light": {
       "max": 8,
@@ -416,8 +436,12 @@
       "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "expense-photos-pdf.dark": {
+      "max": 7,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "expense-photos.dark": {
-      "max": 51,
+      "max": 26,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expense-photos.light": {
@@ -425,7 +449,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-after.dark": {
-      "max": 14,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-after.light": {
@@ -433,7 +457,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-day.dark": {
-      "max": 13,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-day.light": {
@@ -441,7 +465,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-half.dark": {
-      "max": 14,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-half.light": {
@@ -449,7 +473,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-months.dark": {
-      "max": 14,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-months.light": {
@@ -457,7 +481,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-none.dark": {
-      "max": 15,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker-none.light": {
@@ -465,7 +489,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker.dark": {
-      "max": 15,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-date-picker.light": {
@@ -488,14 +512,6 @@
       "max": 12,
       "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
     },
-    "expenses-filter-category.dark": {
-      "max": 8,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "expenses-filter-paid-by.dark": {
-      "max": 10,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "expenses-no-results.dark": {
       "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
@@ -505,7 +521,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-search-filtered.dark": {
-      "max": 8,
+      "max": 4,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-search-filtered.light": {
@@ -513,7 +529,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-search-mistakes.dark": {
-      "max": 10,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-search-mistakes.light": {
@@ -529,7 +545,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-search-suggest.dark": {
-      "max": 9,
+      "max": 4,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-search-suggest.light": {
@@ -537,7 +553,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "expenses-waiting.dark": {
-      "max": 10,
+      "max": 6,
       "why": "Pill wording: the app says \"Offline, 1 waiting\" in grey, the board \"1 not sent\" in red (HeaderNotices). Not picked yet."
     },
     "expenses-waiting.light": {
@@ -561,11 +577,15 @@
       "why": "Board redrawn from the app on the fixture (PR 181) and scores 0.4% locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
     },
     "group-deleted.dark": {
-      "max": 17,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "group-deleted.light": {
       "max": 6,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "import-check-repeats.dark": {
+      "max": 14,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "import-check-repeats.light": {
@@ -573,7 +593,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "import-check.dark": {
-      "max": 21,
+      "max": 11,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "import-check.light": {
@@ -581,7 +601,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "import-members.dark": {
-      "max": 14,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "import-members.light": {
@@ -589,7 +609,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "import-other.dark": {
-      "max": 15,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "import-other.light": {
@@ -604,12 +624,16 @@
       "max": 16,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "import-repeats.dark": {
+      "max": 13,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "import-repeats.light": {
       "max": 13,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "landing-closed.dark": {
-      "max": 21,
+      "max": 16,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "landing-closed.light": {
@@ -633,7 +657,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "landing-returning.dark": {
-      "max": 8,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "landing-returning.light": {
@@ -641,11 +665,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "landing.dark": {
-      "max": 19,
+      "max": 14,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "landing.light": {
       "max": 13,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "member-account.dark": {
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-account.light": {
@@ -653,7 +681,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-detail.dark": {
-      "max": 19,
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-detail.light": {
@@ -669,7 +697,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-payments-many.dark": {
-      "max": 13,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-payments-many.light": {
@@ -688,10 +716,6 @@
       "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "members.dark": {
-      "max": 6,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "more.dark": {
       "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
@@ -701,7 +725,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "not-found.dark": {
-      "max": 13,
+      "max": 4,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "not-found.light": {
@@ -725,7 +749,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "preset-editor.dark": {
-      "max": 16,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "preset-editor.light": {
@@ -741,7 +765,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "print-summary.dark": {
-      "max": 17,
+      "max": 14,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "print-summary.light": {
@@ -797,7 +821,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "refund.dark": {
-      "max": 14,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "refund.light": {
@@ -805,7 +829,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "restore-preview.dark": {
-      "max": 17,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "restore-preview.light": {
@@ -821,7 +845,7 @@
       "why": "Board redrawn from the app on the fixture (PR 181) and scores 0.4% locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
     },
     "scan-assign.dark": {
-      "max": 22,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-assign.light": {
@@ -853,7 +877,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
     },
     "scan-form-kept.dark": {
-      "max": 18,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-form-kept.light": {
@@ -861,7 +885,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-form.dark": {
-      "max": 14,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-form.light": {
@@ -869,15 +893,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-receipt.dark": {
-      "max": 34,
+      "max": 16,
       "why": "Built to the board (PR 202). The reader's download bar is at a different point in each run (13% locally, 20.6% in CI in two runs), and the icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset."
     },
     "scan-receipt.light": {
-      "max": 21,
+      "max": 16,
       "why": "Built to the board (PR 202). The reader's download bar is at a different point in each run (13% locally, 20.6% in CI in two runs), and the icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset."
     },
     "scan-scanned-clear.dark": {
-      "max": 19,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-scanned-clear.light": {
@@ -885,7 +909,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-scanned.dark": {
-      "max": 29,
+      "max": 13,
       "why": "Board redrawn from the app on the fixture receipt (PR 202): 0.2% locally, 12.8% in CI, where the real reader's photo strips come out differently, the same in two CI runs."
     },
     "scan-scanned.light": {
@@ -893,7 +917,7 @@
       "why": "Board redrawn from the app on the fixture receipt (PR 202): 0.2% locally, 12.8% in CI, where the real reader's photo strips come out differently, the same in two CI runs."
     },
     "scan-who-add.dark": {
-      "max": 29,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-who-add.light": {
@@ -909,7 +933,7 @@
       "why": "Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled."
     },
     "scan-who-big.dark": {
-      "max": 30,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-who-big.light": {
@@ -917,7 +941,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-who-preset.dark": {
-      "max": 13,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-who-preset.light": {
@@ -925,7 +949,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-who.dark": {
-      "max": 30,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-who.light": {
@@ -933,7 +957,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settings-delete.dark": {
-      "max": 27,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settings-delete.light": {
@@ -941,7 +965,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settings-leave.dark": {
-      "max": 24,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settings-leave.light": {
@@ -949,27 +973,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settings-link.dark": {
-      "max": 23,
+      "max": 4,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settings-link.light": {
       "max": 4,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "settings-pin-remove.dark": {
-      "max": 19,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "settings-pin-set.dark": {
-      "max": 19,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "settings-pin.dark": {
-      "max": 20,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "settings.dark": {
-      "max": 22,
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settings.light": {
@@ -977,19 +989,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-currency.dark": {
-      "max": 18,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-currency.light": {
       "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "settle-up-desktop.dark": {
-      "max": 9,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "settle-up-no-amount.dark": {
-      "max": 14,
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-no-amount.light": {
@@ -997,7 +1005,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-over-confirm.dark": {
-      "max": 9,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-over-confirm.light": {
@@ -1013,7 +1021,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-partial.dark": {
-      "max": 16,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-partial.light": {
@@ -1037,7 +1045,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up.dark": {
-      "max": 14,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up.light": {
@@ -1045,7 +1053,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summaries.dark": {
-      "max": 20,
+      "max": 11,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summaries.light": {
@@ -1053,7 +1061,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-custom.dark": {
-      "max": 19,
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-custom.light": {
@@ -1061,7 +1069,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-day-opened.dark": {
-      "max": 12,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-day-opened.light": {
@@ -1085,7 +1093,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-month-opened.dark": {
-      "max": 19,
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-month-opened.light": {
@@ -1093,7 +1101,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-week-opened.dark": {
-      "max": 19,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-week-opened.light": {
@@ -1101,19 +1109,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-year.dark": {
-      "max": 13,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "summary-year.light": {
       "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "unlock.dark": {
-      "max": 22,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "who-are-you-add-me.dark": {
-      "max": 18,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-add-me.light": {
@@ -1121,7 +1125,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-from-settings.dark": {
-      "max": 12,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-from-settings.light": {
@@ -1129,11 +1133,15 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-name-taken.dark": {
-      "max": 19,
+      "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-name-taken.light": {
       "max": 6,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "who-are-you-no-match.dark": {
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-no-match.light": {
@@ -1141,7 +1149,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you.dark": {
-      "max": 12,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you.light": {
