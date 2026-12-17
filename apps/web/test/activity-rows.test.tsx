@@ -83,20 +83,28 @@ describe('activity sentence', () => {
 });
 
 describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => {
-  it('shows the facts of a new expense and payment on one mono line with the time', async () => {
+  it('shows the facts of a new expense and payment on one line, the amount at the end', async () => {
     await rowsLog();
     renderActivity();
     const list = await feedList();
-    const groceries = entryOf(list, 'Ben added Groceries');
-    expect(groceries).toHaveTextContent('£ 48.00 · split 2 ways · 10:00');
+    const facts = (sentence: string) =>
+      entryOf(list, sentence).querySelector('.activity-row__meta')?.textContent;
+    const amount = (sentence: string) =>
+      entryOf(list, sentence)
+        .querySelector('.expense-row__amount')
+        ?.textContent?.replace(/\s/g, ' ');
+
+    expect(facts('Ben added Groceries')).toBe('split 2 ways · 10:00');
+    expect(amount('Ben added Groceries')).toBe('£ 48.00');
     // The bold name is the link to the expense (gap 89).
-    expect(within(groceries).getByText('Groceries').tagName).toBe('A');
+    expect(within(entryOf(list, 'Ben added Groceries')).getByText('Groceries').tagName).toBe('A');
     // Everyone shares Lunch, so the row does not count them.
-    expect(entryOf(list, 'You added Lunch')).toHaveTextContent('£ 30.00 · 10:30');
-    expect(entryOf(list, 'Chloe recorded a payment')).toHaveTextContent('£ 20.00 to Ana · 10:00');
-    expect(entryOf(list, 'Ben recorded a payment')).toHaveTextContent(
-      '£ 15.00 from Chloe to Ben · 11:00',
-    );
+    expect(facts('You added Lunch')).toBe('10:30');
+    expect(amount('You added Lunch')).toBe('£ 30.00');
+    expect(facts('Chloe recorded a payment')).toBe('to Ana · 10:00');
+    expect(amount('Chloe recorded a payment')).toBe('£ 20.00');
+    expect(facts('Ben recorded a payment')).toBe('Chloe to Ben · 11:00');
+    expect(amount('Ben recorded a payment')).toBe('£ 15.00');
   });
 
   it('previews an edit as the old value struck through, then the new one', async () => {
@@ -128,16 +136,20 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
     expect(undo).toHaveTextContent('');
   });
 
-  it('shows each author with their avatar tone', async () => {
+  it('leads with the tile of the expense or payment, else the author avatar', async () => {
     await rowsLog();
     renderActivity();
     const list = await feedList();
-    const tone = (sentence: string) =>
-      entryOf(list, sentence).querySelector('.member-avatar')?.getAttribute('data-tone');
-    // Join order: Ana 0, Ben 1, Chloe 2.
-    expect(tone('You added Lunch')).toBe('0');
-    expect(tone('Ben added Groceries')).toBe('1');
-    expect(tone('Chloe recorded a payment')).toBe('2');
+    const lead = (sentence: string) =>
+      entryOf(list, sentence).firstElementChild?.nextElementSibling;
+
+    // The same tiles as the Expenses list: the category, or the payment mark in the group tone.
+    expect(lead('Ben added Groceries')).toHaveClass('cat-tile');
+    expect(lead('Chloe recorded a payment')).toHaveAttribute('data-tone', 'group');
+    // Anything else shows who made it, in their tone (join order: Ana 0).
+    expect(
+      entryOf(list, 'You created the group Flat 12').querySelector('.member-avatar'),
+    ).toHaveAttribute('data-tone', '0');
   });
 
   it('filters to the changes I made with Mine', async () => {
@@ -147,6 +159,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
     await userEvent.click(screen.getByRole('button', { name: a.filters.mine }));
     const rows = activityRows(await feedList());
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every((li) => li.textContent?.startsWith('AYou '))).toBe(true);
+    const sentences = rows.map((li) => li.querySelector('.activity-row__sentence')?.textContent);
+    expect(sentences.every((text) => text?.startsWith('You '))).toBe(true);
   });
 });

@@ -22,8 +22,11 @@
 .desk-panel--modal {
   position: fixed;
   z-index: 21;
-  inset: var(--space-3) var(--space-3) var(--space-3) auto;
-  width: 460px;
+  /* Its right edge lines up with the header pill's (desktop.css --size-content-max), so it opens
+     over the page it came from, not at the far edge of a wide window. */
+  inset: var(--space-3) max(var(--space-6), calc((100vw - var(--size-content-max)) / 2))
+    var(--space-3) auto;
+  width: min(560px, calc(100vw - 2 * var(--space-3)));
   overflow-y: auto;
   padding: var(--space-3) var(--space-6) 0;
   border-radius: var(--radius-card);
@@ -55,23 +58,35 @@
   background: var(--color-surface);
 }
 
-/* Side: the screen's own heading leads; its bar keeps only the action, at the heading's end. */
+/* Side: the screen's own heading leads; its bar keeps only the action, at the heading's end. It
+   floats with the window under the header while the page beside it scrolls, and scrolls itself
+   when it is taller than the window. It is no taller than the window less the header and the
+   page's bottom padding, so at the end of the list it still sits right under the header. */
 .desk-panel--side {
-  position: relative;
+  position: sticky;
+  top: calc(var(--size-header-space) + env(safe-area-inset-top));
+  max-height: calc(100dvh - var(--size-header-space) - env(safe-area-inset-top) - var(--space-8));
+  overflow-y: auto;
   padding-top: var(--space-6);
 }
 
+/* The screen's action, then × (Back closes the panel) as the last round button. */
 .desk-panel--side > .desk-panel__bar {
   position: absolute;
   top: var(--space-4);
   right: 0;
+  display: flex;
+  gap: var(--space-2);
   min-height: 0;
   padding: 0;
   border: 0;
   background: none;
 }
 
-.desk-panel--side .screen-bar__back,
+.desk-panel--side .screen-bar__back {
+  order: 1;
+}
+
 .desk-panel--side .desk-panel__bar .page-header__title {
   display: none;
 }

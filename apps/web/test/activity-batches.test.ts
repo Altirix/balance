@@ -1,6 +1,6 @@
 import { newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { buildActivity, type LooseEvent } from '../src/features/activity/build';
+import { buildActivity, entriesIn, type LooseEvent } from '../src/features/activity/build';
 import type { OutboxRow } from '../src/db/schema';
 import { LogBuilder } from './activity-seed';
 
@@ -48,7 +48,7 @@ function feed(log: LogBuilder, outbox: OutboxRow[] = []): string[] {
     events: log.events as unknown as LooseEvent[],
     outbox,
   });
-  return model.entries.map((e) => e.sentence);
+  return entriesIn(model, 'all').map((e) => e.sentence);
 }
 
 describe('activity feed and import batches', () => {

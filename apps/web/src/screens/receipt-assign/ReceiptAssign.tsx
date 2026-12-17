@@ -122,14 +122,14 @@ interface AssignNoticesProps {
 /** Whether every line is counted, that someone edited the receipt, and a failed tap. */
 function AssignNotices({ status, edited, onEditedOk, failed, tooLarge }: AssignNoticesProps) {
   const s = t.receipt.assign;
+  const text = statusText(status);
   return (
     <>
-      <p
-        role="status"
-        className={`notice assign-status ${status.kind === 'counted' ? 'notice--success' : 'notice--warning'}`}
-      >
-        {statusText(status)}
-      </p>
+      {text === null ? null : (
+        <p role="status" className="notice notice--warning assign-status">
+          {text}
+        </p>
+      )}
       {edited ? (
         <div className="notice notice--info assign-edited" role="status">
           <span>{s.editedNotice}</span>

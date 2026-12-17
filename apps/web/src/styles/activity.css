@@ -60,20 +60,42 @@
   margin-top: var(--space-4);
 }
 
-/* One entry: avatar, the sentence over a mono line of facts, and the end of the row. */
+/* One entry, in the Expenses list's language (board Activity): the tile, the sentence over a mono
+   line of facts, and the amount at the end. No rules between rows, as on Expenses; the row's shape
+   reaches 8px past the text on both sides, so a tinted (picked) row keeps the tile off its edge. */
 .activity-row {
   position: relative;
   display: flex;
+  align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
+  min-height: 62px;
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-row);
   overflow-wrap: break-word;
 }
 
+/* The sentence and its facts, with the amount beside them like an expense row's money. */
+.activity-row__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.activity-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-row__money {
+  padding-top: 1px;
+}
+
+/* As big as the category tile of a list row, so every row leads with the same size. */
 .member-avatar.activity-row__avatar,
 .activity-row__avatar {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   font-size: var(--text-xs);
 }
 
@@ -113,7 +135,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: inherit;
   background: none;
   cursor: pointer;
 }
@@ -229,37 +251,9 @@
   line-height: var(--leading-body);
 }
 
+/* Undo, Show both versions, Open expense: the shared secondary buttons in a button row. */
 .activity-panel__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-5);
   margin: var(--space-3) 0 0;
-}
-
-/* A link-looking text button: Undo, Show both versions, Open expense. */
-.activity-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent-text);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-decoration: underline;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.activity-link:hover {
-  color: var(--color-primary-hover);
-}
-
-.activity-link .icon {
-  width: 14px;
-  height: 14px;
 }
 
 .activity-notice {
@@ -442,18 +436,18 @@
 /* A wide window (board DesktopActivity): the picked row is tinted, and its changes are the rows of
    the "What changed" card in the side column. */
 .app-shell--wide .activity-row[data-open='true'] {
-  border-radius: var(--radius-row);
   background: var(--color-sunken);
 }
 
+/* The card already has its inset: the lines start where every card row starts. */
 .activity-changed .activity-panel {
   margin: 0;
-  padding: var(--space-1) var(--space-4);
+  padding: var(--space-1) 0;
   border: 0;
   background: none;
 }
 
 .activity-changed .activity-panel__line {
-  padding: var(--space-3) 0;
+  padding: var(--space-2) 0;
   color: var(--color-text);
 }

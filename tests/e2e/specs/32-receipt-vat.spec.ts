@@ -130,7 +130,7 @@ test('a receipt with VAT codes: scanned, assigned, and a member of zero rated li
   await choose(page, 'Ben');
   await receiptLine(page, 'Batteries').click();
   await receiptLine(page, 'Shampoo').click();
-  await expect(page.getByText('All items are assigned. This receipt counts.')).toBeVisible();
+  await expect(page.getByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
 
   const region = page.getByRole('region', { name: 'Each member total' });
   const ana = region.getByRole('listitem').filter({ hasText: 'Ana' });

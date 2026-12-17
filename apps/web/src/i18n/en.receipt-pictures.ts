@@ -53,10 +53,10 @@ export const pictures = {
   keep: {
     pictureHint:
       'Uploaded to the server with the expense, so the group can see where each line came from.',
-    whole: 'Keep the whole receipt',
+    whole: 'Keep the whole redacted receipt',
     wholeHint: 'Off leaves out the payment slip under the totals (card digits, member numbers).',
     wholeNoTotals: 'No totals were found, so the whole receipt is kept.',
-    originals: 'Keep the original photos too',
+    originals: 'Keep the original receipt',
     originalsHint: 'The photos as you took them.',
     partial: (kept: number, needed: number) =>
       `This receipt needs ${needed} pictures, and an expense holds ${kept}. Only the first ${kept} are kept. Lines further down will have no peek.`,

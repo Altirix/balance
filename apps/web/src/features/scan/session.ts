@@ -48,7 +48,14 @@ import {
   stitchResult,
 } from './results';
 import { emptyReview, type ReviewState } from './review';
-import { runScan, scanMaxPhotos, type ScanLimits, type ScanOutcome, type ScanStage } from './run';
+import {
+  runScan,
+  scanMaxPhotos,
+  sentToOf,
+  type ScanLimits,
+  type ScanOutcome,
+  type ScanStage,
+} from './run';
 import { useScanLimits } from './status';
 import type { StitchPieces } from './stitch/draft';
 import { addPhotos, emptyPhotoList, withRead, type PhotoList } from './stitch/photos';
@@ -924,7 +931,7 @@ function serverReaderOf(scanLimits: ScanLimits | null, demo: boolean) {
   return {
     limits,
     serverMax: limits === null ? 1 : scanMaxPhotos(limits),
-    hosted: limits?.provider === 'anthropic',
+    sentTo: limits === null ? null : sentToOf(limits),
     note: demo && scanLimits !== null ? t.demo.refused.serverReader : null,
   };
 }

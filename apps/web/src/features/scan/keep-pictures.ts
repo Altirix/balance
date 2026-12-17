@@ -27,7 +27,7 @@ import {
  *
  * By default only the part from the top of the first item to the bottom of the totals block is
  * kept, so the payment slip under the totals (card digits, merchant and membership numbers) and
- * the shop header are left out. "Keep the whole receipt" keeps every strip whole.
+ * the shop header are left out. "Keep the whole redacted receipt" keeps every strip whole.
  *
  * The strips are joined into one picture, in their places of the joined view. The picture must
  * stay readable once it is scaled into the stored picture limits (`fitPicture`): it must keep
@@ -56,7 +56,7 @@ interface KeepInput {
   positions: readonly (ItemPosition | null)[];
   /** The bottom of the totals block, or null when the reader found none. */
   totalsEnd: PagePoint | null;
-  /** "Keep the whole receipt". */
+  /** "Keep the whole redacted receipt". */
   whole: boolean;
 }
 

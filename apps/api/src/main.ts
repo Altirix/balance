@@ -59,6 +59,7 @@ async function main(): Promise<void> {
       : createScanService({
           reader: scanProviderOf(scanConfig).open(scanConfig),
           provider: scanConfig.provider,
+          sentTo: scanConfig.sentTo,
           settings: scanConfig,
           limits: limits.scan,
           maxTrackedKeys: limits.rate.maxTrackedKeys,

@@ -14,11 +14,6 @@
       "count": 1
     }
   },
-  "apps/api/src/scan/anthropic.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/api/src/scan/service.ts": {
     "max-lines-per-function": {
       "count": 1

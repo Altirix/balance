@@ -30,7 +30,7 @@ export interface ReviewPictures {
     placements: readonly StripPlacement[] | null;
     kind: 'device' | 'server';
   } | null;
-  /** The processed strips and their places, for "Keep the photos with the expense". Null: none. */
+  /** The processed strips and their places, for "Keep the scanned lines". Null: none. */
   save: SavePictures | null;
   /** The original photos in memory, in list order. */
   originals: readonly Blob[];

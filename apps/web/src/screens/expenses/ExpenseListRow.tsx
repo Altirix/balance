@@ -1,8 +1,10 @@
 import { Link } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
-import { CategoryTile } from '../../components/CategoryTile';
-import { RepeatIcon, UndoIcon } from '../../components/icons';
+import { CategoryTile, PaymentTile } from '../../components/CategoryTile';
+import { RepeatIcon } from '../../components/icons';
 import { assignPath } from '../../features/receipt-assign/constants';
+import { PAYMENT_FROM_EXPENSES } from '../../features/layout/panels';
+import { useWide } from '../../features/layout/wide';
 import { formatAmount, formatWithBase, sharesSymbol } from '../../features/currency/format';
 import type { ExpenseRow, PaymentRow } from '../../features/expenses/view';
 import { formatShortDate } from '../../group/format';
@@ -144,22 +146,23 @@ function RowMoney({
 /**
  * A payment in the Expenses list (16 Dec pick B): the shared row mirrored, so the money visibly
  * flows the other way. Amount on the left, the names and "Payment" line right-aligned, and a
- * back-arrow tile on the right. It opens the payment on Balances, whose Back returns here.
+ * back-arrow tile on the right. It opens the payment on Balances, whose Back returns here, or on a
+ * wide window in the side panel beside the list.
  */
 export function PaymentListRow({ row, today }: { row: PaymentRow; today: string }) {
   const s = t.expenses.list;
+  // A wide window opens it in the side panel beside the list, like an expense.
+  const wide = useWide();
   const both = formatWithBase(row.amount, row.currency, row.baseAmount, row.baseCurrency);
   // The ≈ and the waiting mark show on the row; the name says who paid whom, how much, when.
   const label = `${t.balances.paymentLine(row.fromName, row.toName, both)}, ${formatShortDate(row.date, today)}`;
   return (
     <ChildLink
       className="expense-row expense-row--payment"
-      to={`/group?payment=${encodeURIComponent(row.id)}`}
+      to={wide ? paymentPath(row.id) : `/group?payment=${encodeURIComponent(row.id)}`}
       aria-label={label}
     >
-      <span className="cat-tile" data-tone="group" data-size="row" aria-hidden="true">
-        <UndoIcon className="cat-tile__icon" />
-      </span>
+      <PaymentTile />
       <span className="expense-row__main" aria-hidden="true">
         <span className="expense-row__head">
           {row.pending ? <WaitMark /> : null}
@@ -170,4 +173,8 @@ export function PaymentListRow({ row, today }: { row: PaymentRow; today: string 
       <RowMoney row={row} />
     </ChildLink>
   );
+}
+
+function paymentPath(id: string): string {
+  return PAYMENT_FROM_EXPENSES.replace(':paymentId', encodeURIComponent(id));
 }

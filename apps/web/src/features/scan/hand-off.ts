@@ -32,7 +32,7 @@ export interface ScanHandOff {
   keptCopies?: string[];
 }
 
-/** "Keep the photos with the expense", "Keep the whole receipt", "Keep the original photos". */
+/** "Keep the scanned lines", "Keep the whole redacted receipt", "Keep the original photos". */
 export type KeepChoices = Pick<ReviewState, 'keepPicture' | 'keepWhole' | 'keepOriginals'>;
 
 /**

@@ -80,7 +80,8 @@ describe('assign screen with tax codes (Costco UK)', () => {
     const total = within(totals).getByText(en.common.receiptTotal).closest('li') as HTMLElement;
     expect(total).toHaveTextContent('£ 454.75');
     expect(total).toHaveTextContent('Net £ 422.01, Tax £ 32.74');
-    expect(screen.getByText(s.counted)).toBeVisible();
+    expect(screen.getByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
+    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
   });
 
   it('shows net and tax of the part that no one has yet', async () => {

@@ -5,6 +5,7 @@ import { CrashScreen } from './ErrorBoundary';
 import { RequireMember } from './guards';
 import { AddExpense, EditExpense, Expenses, GroupHome, MemberBalance, NotFound } from '../screens';
 import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
+import { PAYMENT_FROM_EXPENSES } from '../features/layout/panels';
 import { lazyScreen } from './lazy';
 
 /*
@@ -43,6 +44,9 @@ const ExpenseDetail = lazyScreen(() =>
 );
 const BillCheck = lazyScreen(() =>
   import('../screens/expenses/BillCheck').then((m) => ({ default: m.BillCheck })),
+);
+const ExpensesPayment = lazyScreen(() =>
+  import('../screens/balances').then((m) => ({ default: m.ExpensesPayment })),
 );
 const ExpenseRefund = lazyScreen(() =>
   import('../screens/expenses/ExpenseRefund').then((m) => ({ default: m.ExpenseRefund })),
@@ -136,6 +140,7 @@ export const routes: RouteObject[] = [
           { path: '/group/member/:memberId', element: <MemberBalance /> },
           { path: ASSIGN_ROUTE_PATTERN, element: <ReceiptAssign /> },
           { path: '/expenses', element: <Expenses /> },
+          { path: PAYMENT_FROM_EXPENSES, element: <ExpensesPayment /> },
           { path: '/expenses/:expenseId', element: <ExpenseDetail /> },
           { path: '/expenses/:expenseId/edit', element: <EditExpense /> },
           { path: '/expenses/:expenseId/refund', element: <ExpenseRefund /> },

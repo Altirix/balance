@@ -26,12 +26,6 @@
   padding-block: var(--space-2);
 }
 
-/* Save name: shows under the name once it changed. */
-.details-card__foot {
-  display: grid;
-  padding-block: var(--space-3);
-}
-
 .preset-notes {
   display: grid;
   gap: var(--space-1);

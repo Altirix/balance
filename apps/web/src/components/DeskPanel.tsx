@@ -48,9 +48,9 @@ function DeskPanel({ look }: { look: PanelLook }) {
   const close = () => panelRef.current?.querySelector<HTMLElement>('.screen-bar__back')?.click();
   const modal = look === 'modal';
 
-  // Escape anywhere on the page, unless a sheet opened over the panel is there to take it.
+  // Escape anywhere on the page closes the panel (both looks), unless a sheet opened over the
+  // panel is there to take it.
   useEffect(() => {
-    if (!modal) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (document.querySelector('[role="dialog"]:not(.desk-panel), [role="alertdialog"]')) return;
@@ -59,7 +59,7 @@ function DeskPanel({ look }: { look: PanelLook }) {
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [modal]);
+  }, []);
 
   return (
     <HeaderSlotProvider slot={bar.slot}>
