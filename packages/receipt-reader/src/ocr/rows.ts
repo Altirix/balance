@@ -51,6 +51,19 @@ export function groupRows(boxes: readonly ReadBox[]): ReadBox[][] {
   return rows.sort((a, b) => (a[0] as ReadBox).box.cy - (b[0] as ReadBox).box.cy);
 }
 
+/** Segments this short are marks beside the words: a quantity (`1x`), a tax code, a stray dot. */
+const MARK_CHARS = 2;
+
+/**
+ * How sure the reader is of a row: its least sure segment, leaving out the short marks when the
+ * row has longer segments. A blurred `1x` or tax code says nothing of the name and the price, and
+ * the layout reader checks those marks on its own.
+ */
+function rowConfidence(row: readonly ReadBox[]): number {
+  const words = row.filter((b) => b.text.trim().length > MARK_CHARS);
+  return Math.min(...(words.length > 0 ? words : row).map((b) => b.confidence));
+}
+
 /**
  * The OCR page of `readReceiptLayout` from read segments. With `segments`, one OCR line per
  * segment (the layout reader then joins segments side by side by their boxes); with `rows`, the
@@ -71,7 +84,7 @@ export function toOcrPage(boxes: readonly ReadBox[], grouping: OcrGrouping = 'ro
     const parts = row.map((b) => axisBox(b.box));
     lines.push({
       text: row.map((b) => b.text.trim()).join(' '),
-      confidence: Math.min(...row.map((b) => b.confidence)) * 100,
+      confidence: rowConfidence(row) * 100,
       bbox: {
         x0: Math.min(...parts.map((p) => p.x0)),
         // The row's height is that of a segment, not of the slope across the row.

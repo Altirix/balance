@@ -1,4 +1,4 @@
-import { computeBalances } from '@balance/core';
+import { computeBalances, inactiveMembersIn } from '@balance/core';
 import { MAX_PUSH_EVENTS, newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/schema';
@@ -115,8 +115,49 @@ describe('a small import', () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]?.eventIds).toHaveLength(plan.events.length);
-    expect(rows[0]?.undo).toEqual({ kind: 'batch', batchId: plan.batchId });
+    expect(rows[0]?.undo).toEqual({ kind: 'batch', batchId: plan.batchId, restore: false });
     expect(rows[0]?.lines).toEqual(['3 expenses, 2 payments, 1 member']);
+  });
+});
+
+describe('history from before the members joined', () => {
+  /** Ana and Ben joined the group on 2025-09-01; this history starts in 2024. */
+  const OLD_HISTORY = [
+    'Date,Description,Category,Cost,Currency,Ana,Ben',
+    '2024-02-01,Shop,General,20.00,GBP,10.00,-10.00',
+    '2024-07-26,Pizza,General,30.00,GBP,-15.00,15.00',
+    '',
+    '2024-08-01,Total balance, , ,GBP,-5.00,5.00',
+  ].join('\n');
+
+  const firstJoin = (state: Awaited<ReturnType<typeof loadState>>, id: string) =>
+    state.members[id]?.data.periods.map((p) => p.join_date).sort()[0];
+
+  it('moves the join dates back to the first imported row, so no row shows them as not active', async () => {
+    const w = await seedWorld();
+    network(w);
+    const plan = await planOf(w, OLD_HISTORY);
+
+    const result = await startImport(plan);
+
+    expect(result.outcome).toBe('done');
+    const state = await loadState(w.groupId);
+    expect(firstJoin(state, w.ana)).toBe('2024-02-01');
+    expect(firstJoin(state, w.ben)).toBe('2024-02-01');
+    const imported = Object.values(state.expenses).filter((e) => e.batchId === plan.batchId);
+    expect(imported.flatMap((e) => inactiveMembersIn(state, e.data))).toEqual([]);
+  });
+
+  it('sends the new join dates to the group on the next sync, outside the import batch', async () => {
+    const w = await seedWorld();
+    network(w);
+    await startImport(await planOf(w, OLD_HISTORY));
+
+    await defaultSyncRound(w.groupId, getDb());
+
+    expect(firstJoin(w.server.state, w.ana)).toBe('2024-02-01');
+    expect(firstJoin(w.server.state, w.ben)).toBe('2024-02-01');
+    expect(firstJoin(w.server.state, w.chloe)).toBe('2025-09-01');
   });
 });
 

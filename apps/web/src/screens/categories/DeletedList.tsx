@@ -8,7 +8,7 @@ import { deletedMeta, deletedRows, type DeletedRow } from '../../features/catego
 import { categoryVisual } from '../../features/categories/visual';
 import { getDb } from '../../db/schema';
 import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
+import { shortDatesFor } from '../../group/format';
 import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
@@ -28,13 +28,13 @@ function useDeletedDays(
         db.outbox.bulkGet(ids),
       ]);
       const today = dateInZone(timeZone);
-      const days = new Map<string, string>();
+      const isoDays = new Map<string, string>();
       ids.forEach((id, i) => {
         const at = stored[i]?.server_ts ?? queued[i]?.event.client_ts;
-        if (at !== undefined)
-          days.set(id, formatShortDate(dateInZone(timeZone, new Date(at)), today));
+        if (at !== undefined) isoDays.set(id, dateInZone(timeZone, new Date(at)));
       });
-      return days;
+      const day = shortDatesFor([...isoDays.values()], today);
+      return new Map([...isoDays].map(([id, iso]) => [id, day(iso)]));
     }, [key, timeZone]) ?? new Map()
   );
 }

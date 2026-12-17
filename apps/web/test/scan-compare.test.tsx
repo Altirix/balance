@@ -53,6 +53,9 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
 const s = en.scan;
 const c = s.compare;
 
+/** What an older Claude API server, which sends no `sent_to`, is named. */
+const CLAUDE = "Anthropic's Claude API";
+
 const LOCAL: ScanLimits = { ...ONE_PHOTO, provider: 'example', max_photos: 1 };
 
 /** The device reading (the tea room receipt): 5.00 + 2.00 + 1.40 tax = 8.40. It balances. */
@@ -186,8 +189,7 @@ describe('before the photos go to the server', () => {
     await openDeviceReview();
     await userEvent.click(await toServer());
     const consent = await screen.findByRole('region', { name: c.consent.title });
-    expect(within(consent).getByText(s.capture.privacyHosted)).toBeVisible();
-    expect(s.capture.privacyHosted).toMatch(/Anthropic's Claude API/);
+    expect(within(consent).getByText(s.capture.privacyHosted(CLAUDE))).toBeVisible();
     await userEvent.click(within(consent).getByRole('button', { name: en.common.notNow }));
     await review();
     expect(scanServer.received).toEqual([]);
@@ -560,10 +562,10 @@ describe('both readers on: read both ways and compare', () => {
     const server = await screen.findByRole('button', { name: en.common.externalLlm });
     expect(screen.getByText(s.capture.modeDeviceHint)).toBeVisible();
     await userEvent.click(server);
-    expect(screen.getByText(s.capture.modeBothHintHosted)).toBeVisible();
+    expect(screen.getByText(s.capture.modeBothHintHosted(CLAUDE))).toBeVisible();
     expect(screen.queryByText(s.capture.modeDeviceHint)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: en.common.onDeviceOcr }));
-    expect(screen.getByText(s.capture.modeServerHintHosted)).toBeVisible();
+    expect(screen.getByText(s.capture.modeServerHintHosted(CLAUDE))).toBeVisible();
   });
 
   it('uses the generic words for both on when the server reads the photos itself', async () => {
@@ -582,7 +584,7 @@ describe('both readers on: read both ways and compare', () => {
     await choosePhotos(photo());
     const consent = await screen.findByRole('region', { name: c.consent.title });
     expect(scanServer.received).toEqual([]);
-    expect(within(consent).getByText(s.capture.privacyHosted)).toBeVisible();
+    expect(within(consent).getByText(s.capture.privacyHosted(CLAUDE))).toBeVisible();
     await userEvent.click(within(consent).getByRole('button', { name: c.consent.send }));
     await serverAnswers();
     expect(await compareView()).toBeVisible();

@@ -9,7 +9,7 @@ import { getDb } from '../src/db/schema';
 import { en } from '../src/i18n/en';
 import { loadState } from '../src/group/local';
 import { openEntry } from './activity-support';
-import { resetAll, expectHeading } from './helpers';
+import { resetAll, expectHeading, chooseOption } from './helpers';
 import { fixtureFile, seedWorld } from './import-support';
 import { richLog, seedLog } from './export-support';
 
@@ -42,27 +42,23 @@ afterEach(() => {
 });
 
 describe('entry points', () => {
-  it('has a section in settings and a link in the export screen', async () => {
+  it('opens from Your data, under its own heading', async () => {
     await seedWorld();
-    renderAt('/more/settings');
-    await userEvent.click(
-      await screen.findByRole('link', { name: new RegExp(`^${en.common.importFromAnotherApp}`) }),
-    );
+    renderAt('/more/export');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: en.common.importFromAnotherApp }),
+    ).toBeVisible();
+    const link = screen.getByRole('link', {
+      name: new RegExp(`^${en.exportData.screen.importRow}`),
+    });
+    expect(link).toHaveAttribute('href', '/more/import');
+    await userEvent.click(link);
     await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
   });
 
-  it('links from the export screen', async () => {
-    await seedWorld();
-    renderAt('/more/export');
-    const link = await screen.findByRole('link', {
-      name: new RegExp(`^${en.common.importFromAnotherApp}`),
-    });
-    expect(link).toHaveAttribute('href', '/more/import');
-  });
-
-  it('puts "Restore from a file" on the landing page', async () => {
+  it('puts "Restore a backup" on the landing page', async () => {
     renderAt('/');
-    const link = await screen.findByRole('link', { name: en.common.restoreFromAFile });
+    const link = await screen.findByRole('link', { name: en.common.restoreABackup });
     expect(link).toHaveAttribute('href', '/import');
   });
 });
@@ -92,29 +88,32 @@ describe('step 1, the file', () => {
 
 describe('step 2, the members', () => {
   it('starts from the suggestion and changes a choice', async () => {
-    const w = await seedWorld();
+    await seedWorld();
     renderAt('/more/import');
     await pick('payments');
     await expectHeading({ name: s.members.title });
     expect(screen.getByText(new RegExp(`^${s.steps.progress(2, 4)} · `))).toBeVisible();
-    const ana = screen.getByLabelText(s.members.choiceLabel('Ana')) as HTMLSelectElement;
-    const cleo = screen.getByLabelText(s.members.choiceLabel('Cleo')) as HTMLSelectElement;
-    expect(ana.value).toBe(`member:${w.ana}`);
-    expect(cleo.value).toBe('new');
-    await userEvent.selectOptions(cleo, `member:${w.chloe}`);
-    expect(cleo.value).toBe(`member:${w.chloe}`);
+    const ana = screen.getByLabelText(s.members.choiceLabel('Ana'));
+    const cleo = screen.getByLabelText(s.members.choiceLabel('Cleo'));
+    expect(ana).toHaveTextContent(/^Ana$/);
+    expect(cleo).toHaveTextContent(s.members.optionNew('Cleo'));
+    await chooseOption(cleo, 'Chloe');
+    expect(cleo).toHaveTextContent(/^Chloe$/);
   });
 
   it('blocks two columns on one member, and a skip of a column with amounts', async () => {
-    const w = await seedWorld();
+    await seedWorld();
     renderAt('/more/import');
     await pick('payments');
-    const cleo = (await screen.findByLabelText(s.members.choiceLabel('Cleo'))) as HTMLSelectElement;
-    await userEvent.selectOptions(cleo, `member:${w.ana}`);
+    const cleo = await screen.findByLabelText(s.members.choiceLabel('Cleo'));
+    await chooseOption(cleo, s.members.optionTaken('Ana'));
     expect(screen.getByRole('alert')).toHaveTextContent(s.members.twice);
     expect(screen.getByRole('button', { name: en.common.next })).toBeDisabled();
-    const skip = within(cleo).getByRole('option', { name: s.members.optionSkip });
-    expect(skip).toBeDisabled();
+    await userEvent.click(cleo);
+    const skip = within(screen.getByRole('listbox')).getByRole('option', {
+      name: s.members.optionSkip,
+    });
+    expect(skip).toHaveAttribute('aria-disabled', 'true');
   });
 });
 
@@ -150,13 +149,10 @@ describe('step 3, the rates', () => {
 
 describe('step 4, the preview', () => {
   it('shows counts, dates, a balance card with a text mark, and writes nothing', async () => {
-    const w = await seedWorld();
+    await seedWorld();
     renderAt('/more/import');
     await pick('payments');
-    await userEvent.selectOptions(
-      await screen.findByLabelText(s.members.choiceLabel('Cleo')),
-      `member:${w.chloe}`,
-    );
+    await chooseOption(await screen.findByLabelText(s.members.choiceLabel('Cleo')), 'Chloe');
     await nextToChecks();
     expect(await screen.findByText(s.preview.ready)).toBeVisible();
     const counts = screen.getByRole('list', { name: s.preview.countsLabel });
@@ -205,13 +201,10 @@ describe('step 4, the preview', () => {
 });
 
 describe('steps 5 and 6, import and done', () => {
-  async function toPreview(w: Awaited<ReturnType<typeof seedWorld>>) {
+  async function toPreview() {
     renderAt('/more/import');
     await pick('payments');
-    await userEvent.selectOptions(
-      await screen.findByLabelText(s.members.choiceLabel('Cleo')),
-      `member:${w.chloe}`,
-    );
+    await chooseOption(await screen.findByLabelText(s.members.choiceLabel('Cleo')), 'Chloe');
     await nextToChecks();
     await screen.findByText(s.preview.ready);
   }
@@ -220,7 +213,7 @@ describe('steps 5 and 6, import and done', () => {
     const w = await seedWorld();
     vi.stubGlobal('fetch', w.server.fetch);
     const before = computeBalances(w.server.state);
-    await toPreview(w);
+    await toPreview();
     await userEvent.click(screen.getByRole('button', { name: s.preview.import }));
     expect(
       await screen.findByRole('heading', { name: s.done.title }, { timeout: 8000 }),
@@ -254,7 +247,7 @@ describe('steps 5 and 6, import and done', () => {
       if (!online && (init?.method ?? 'GET') === 'POST') throw new TypeError('offline');
       return w.server.fetch(input, init);
     });
-    await toPreview(w);
+    await toPreview();
     await userEvent.click(screen.getByRole('button', { name: s.preview.import }));
     expect(await screen.findByRole('alert', undefined, { timeout: 8000 })).toHaveTextContent(
       s.run.stalled,
@@ -271,7 +264,7 @@ describe('steps 5 and 6, import and done', () => {
   it('shows a refused batch and cancels it', async () => {
     const w = await seedWorld();
     vi.stubGlobal('fetch', w.server.fetch);
-    await toPreview(w);
+    await toPreview();
     // Make the server refuse one event: it cannot store it.
     const original = w.server.fetch;
     let armed = true;
@@ -300,13 +293,13 @@ describe('steps 5 and 6, import and done', () => {
       if (!online && (init?.method ?? 'GET') === 'POST') throw new TypeError('offline');
       return w.server.fetch(input, init);
     });
-    await toPreview(w);
+    await toPreview();
     await userEvent.click(screen.getByRole('button', { name: s.preview.import }));
     await screen.findByRole('alert', undefined, { timeout: 8000 });
     // A reload: new screen, same device data.
     cleanup();
     online = true;
-    renderAt('/more/settings');
+    renderAt('/more/export');
     expect(await screen.findByText(s.entry.unfinished)).toBeVisible();
     await userEvent.click(screen.getByRole('link', { name: new RegExp(`^${s.entry.continue}`) }));
     expect(
@@ -321,7 +314,7 @@ describe('leave group', () => {
     const { log, ana } = richLog();
     await seedLog(log, ana);
     window.localStorage.setItem(`balance:last-currency:${log.groupId}`, 'EUR');
-    renderAt('/more/settings');
+    renderAt('/more');
     await userEvent.click(
       await screen.findByRole('button', { name: /^Leave group on this device/ }),
     );

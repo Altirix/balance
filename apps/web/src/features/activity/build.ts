@@ -506,7 +506,11 @@ const IMPORT_COUNTS = [
 ] as const;
 
 function importFacts(items: readonly Item[]): string[] {
-  const types = items.map((i) => i.event.type).filter((type) => type !== 'import.committed');
+  // Only the batch: a backup restore's deletes and archives outside it are not "imported".
+  const types = items
+    .filter((i) => i.event.batch_id !== null)
+    .map((i) => i.event.type)
+    .filter((type) => type !== 'import.committed');
   const isCounted = (type: string) => IMPORT_COUNTS.some((c) => c.type === type);
   const counts = [
     ...IMPORT_COUNTS.map((c) => ({ n: types.filter((x) => x === c.type).length, words: c.words })),
@@ -545,7 +549,8 @@ function importedItem(item: Item, feed: Feed): ActivityEntry | null {
 function batchUndo(state: ProjectionState, batchId: string): EntryUndo | null {
   const batch = state.batches[batchId];
   if (batch === undefined) return null;
-  return batch.rolledBack ? { kind: 'done' } : { kind: 'batch', batchId };
+  if (batch.rolledBack) return { kind: 'done' };
+  return { kind: 'batch', batchId, restore: batch.data?.source === 'backup' };
 }
 
 /**
@@ -703,9 +708,23 @@ function sessionEntry(group: readonly Item[], feed: Feed): ActivityEntry | null 
   };
 }
 
-/** Batch of an event: its batch ID, or the batch that `import.committed` closes. */
-function batchOf(e: LooseEvent): string | null {
-  return e.batch_id ?? (e.type === 'import.committed' ? e.entity_id : null);
+/**
+ * Batch of an event: its batch ID, the batch that `import.committed` closes, or the backup
+ * restore that lists it as `replaced` (its deletes and archives show in the restore's entry).
+ */
+function batchOf(e: LooseEvent, replacedBy: ReadonlyMap<string, string>): string | null {
+  return (
+    e.batch_id ?? (e.type === 'import.committed' ? e.entity_id : (replacedBy.get(e.id) ?? null))
+  );
+}
+
+/** Batch ID of each event that a committed backup restore sent outside its batch. */
+function replacedEvents(state: ProjectionState): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const [batchId, batch] of Object.entries(state.batches)) {
+    for (const id of batch.data?.replaced ?? []) map.set(id, batchId);
+  }
+  return map;
 }
 
 /** True when `next` belongs to the create-group action that began with `first`. */
@@ -747,14 +766,15 @@ function sessionsOf(items: readonly Item[]): Map<string, Item[]> {
  * `import.committed` is in the state; until then (or after a cancel) its events stay out.
  */
 function groupItems(items: readonly Item[], feed: Feed): ActivityEntry[] {
-  const batches = groupBy(items, (item) => batchOf(item.event));
+  const replacedBy = replacedEvents(feed.ctx.state);
+  const batches = groupBy(items, (item) => batchOf(item.event, replacedBy));
   const sessions = sessionsOf(items);
   const isLast = (group: readonly Item[], item: Item) => group[group.length - 1] === item;
   const entries: (ActivityEntry | null)[] = [];
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i] as Item;
     const e = item.event;
-    const batch = batchOf(e);
+    const batch = batchOf(e, replacedBy);
     const session = sessions.get(e.id);
     if (session !== undefined) {
       entries.push(

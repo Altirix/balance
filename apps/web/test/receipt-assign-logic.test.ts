@@ -144,7 +144,8 @@ describe('words for a line and the receipt', () => {
       ),
     );
     expect(done).toEqual({ kind: 'counted' });
-    expect(statusText(done)).toBe('All items are assigned. This receipt counts.');
+    // Every line counted: no banner, the bar says all are assigned.
+    expect(statusText(done)).toBeNull();
   });
 
   it('a member with only a discount line is an open receipt with its own words', () => {

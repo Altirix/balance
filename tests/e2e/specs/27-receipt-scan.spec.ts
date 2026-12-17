@@ -155,9 +155,7 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
 
   // Both phones show the same state: every line has someone and the receipt counts.
   for (const device of [a, b]) {
-    await expect(
-      device.page.getByText('All items are assigned. This receipt counts.'),
-    ).toBeVisible();
+    await expect(device.page.getByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
     await expect(line(device.page, 'Carbonara')).toHaveAccessibleName(/Ana and Ben/);
   }
 

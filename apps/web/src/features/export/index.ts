@@ -5,5 +5,6 @@ export * from './download';
 export * from './json';
 export * from './plan';
 export * from './print';
+export * from './replace';
 export * from './restore';
 export * from './run-import';

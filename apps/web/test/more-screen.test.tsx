@@ -28,7 +28,12 @@ describe('More screen', () => {
     const m = en.screens.more;
     // The header pill holds the title; the group name is under it.
     await waitFor(() => expect(screen.getAllByText('Flat 12').length).toBeGreaterThanOrEqual(1));
-    for (const heading of [en.common.group, m.dataHeading, en.common.settings]) {
+    for (const heading of [
+      en.common.group,
+      m.dataHeading,
+      m.accessHeading,
+      en.screens.settings.leaveHeading,
+    ]) {
       expect(screen.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }
     const expected: [string, string][] = [
@@ -36,9 +41,7 @@ describe('More screen', () => {
       [en.common.categories, '/more/categories'],
       [en.common.presets, '/more/presets'],
       [en.recurring.title, '/more/recurring'],
-      [en.common.exportAndImport, '/more/export'],
-      [en.common.importFromAnotherApp, '/more/import'],
-      [en.common.settingsAndPrivacy, '/more/settings'],
+      [en.common.yourData, '/more/export'],
     ];
     for (const [name, href] of expected) {
       // The accessible name is the label, then the row's second line where it has one.
@@ -49,10 +52,22 @@ describe('More screen', () => {
     expect(screen.getByRole('link', { name: /^Recurring bills/ })).toHaveTextContent(
       m.recurringNone,
     );
-    expect(screen.getByRole('link', { name: /^Settings and privacy/ })).toHaveTextContent(
-      m.settingsSub,
-    );
+    expect(screen.getByRole('link', { name: /^Your data/ })).toHaveTextContent(m.yourDataSub);
+    // Each data entry is on More once, and the settings rows sit on More itself.
+    expect(screen.queryByRole('link', { name: /^Settings and privacy/ })).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', { name: new RegExp(`^${en.common.yourData}`) }),
+    ).toHaveLength(1);
+    expect(screen.getByText(en.common.groupCurrency)).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Group PIN/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Delete group/ })).toBeVisible();
     expect(screen.getByText(m.groupLine(3, 'GBP', 'Ana'))).toBeVisible();
+  });
+
+  it('sends an old settings link to More', async () => {
+    await seedGroup();
+    renderAt('/more/settings');
+    await expectHeading({ level: 1, name: en.common.moreText });
   });
 
   it('stacks the first four avatars and a +N circle for the rest (board MoreAvatarsPlusN)', async () => {

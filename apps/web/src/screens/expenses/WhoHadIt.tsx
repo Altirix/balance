@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { AddRow, Card, Row, Rows } from '../../components/Card';
 import { CloseIcon } from '../../components/icons';
@@ -18,7 +18,7 @@ import { t } from '../../i18n';
 import PresetMenu from '../presets/PresetMenu';
 import { AddChips } from './AddChips';
 import { CountStepper } from './ItemSheet';
-import { PresetDropdown } from './SplitPanel';
+import { DropdownPanel } from '../../components/Dropdown';
 
 interface WhoHadItProps {
   id: string;
@@ -46,6 +46,7 @@ export function WhoHadIt(props: WhoHadItProps) {
   const addable = members.filter((m) => !line.assignees.includes(m.id));
   const counting = props.quantity > 1 || on.length > 1;
   const [menu, setMenu] = useState(false);
+  const closeMenu = useCallback(() => setMenu(false), []);
   const pillRef = useRef<HTMLButtonElement>(null);
   const live = presetOnLine(line, props.presets, order);
   const hasPresets = props.presets.length > 0 && members.length > 1;
@@ -69,14 +70,14 @@ export function WhoHadIt(props: WhoHadItProps) {
       }
     >
       {menu ? (
-        <PresetDropdown pillRef={pillRef} onClose={() => setMenu(false)}>
+        <DropdownPanel triggerRef={pillRef} className="preset-menu" onClose={closeMenu}>
           <ItemPresets
             {...props}
             order={order}
             chosenId={live?.id ?? null}
             onDone={() => setMenu(false)}
           />
-        </PresetDropdown>
+        </DropdownPanel>
       ) : null}
       {/* With nobody yet the card is just "Add a person", with no line over it. */}
       {on.length === 0 ? null : (

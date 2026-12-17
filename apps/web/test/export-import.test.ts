@@ -436,6 +436,30 @@ describe('runImport', () => {
     expect(progress.at(-1)).toBe(plan.replay.length);
   });
 
+  it('keeps every join date of the backup, so old expenses do not show members as not active', async () => {
+    const log = new LogMaker();
+    log.group('Old flat');
+    const ana = log.member('Ana', '2023-08-01');
+    const ben = log.member('Ben', '2023-08-14');
+    log.expense({
+      title: 'First shop',
+      date: '2023-08-14',
+      amount: 2000,
+      payers: { [ana]: 2000 },
+      shares: { [ana]: 1000, [ben]: 1000 },
+    });
+    const plan = planImport(prepared(log), newId());
+    const server = new ImportServer();
+
+    await runAgainst(plan, newGroupToken(), server);
+
+    const remote = server.groups.get(plan.groupId)!.state;
+    const periodsOf = (oldId: string) =>
+      remote.members[plan.memberIds.get(oldId) as string]?.data.periods;
+    expect(periodsOf(ana)).toEqual([{ join_date: '2023-08-01', leave_date: null }]);
+    expect(periodsOf(ben)).toEqual([{ join_date: '2023-08-14', leave_date: null }]);
+  });
+
   it('keeps the new group and continues after a stall, with the same event IDs', async () => {
     const { log } = richLog();
     const plan = planImport(prepared(log), newId());

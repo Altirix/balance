@@ -90,7 +90,9 @@ export const activity = {
     attachmentAdded: (who: string, owner: string) => `${who} added a file to ${owner}`,
     attachmentRemoved: (who: string, owner: string) => `${who} removed a file from ${owner}`,
     importCommitted: (who: string, source = 'splitwise', what?: string) =>
-      `${who} imported ${what === undefined ? '' : `${what} `}from ${source === 'settleup' ? 'Settle Up' : 'Splitwise'}`,
+      source === 'backup'
+        ? `${who} restored a backup${what === undefined ? '' : ` of ${what}`}`
+        : `${who} imported ${what === undefined ? '' : `${what} `}from ${source === 'settleup' ? 'Settle Up' : 'Splitwise'}`,
     rolledBack: (who: string, name: string) => `${who} restored an earlier version of ${name}`,
     rolledBackTo: (who: string, name: string, date: string) =>
       `${who} restored ${name} to the version from ${date}`,

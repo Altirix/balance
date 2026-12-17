@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { DropdownList, DropdownPanel } from '../../components/Dropdown';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { BottomSheet } from '../../components/BottomSheet';
 import {
@@ -38,7 +39,7 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import type { CategoryVisual } from '../../features/categories/visual';
-import { Avatar, MoneyField, SwitchRow } from '../../screens/expenses/fields';
+import { MoneyField, SwitchRow } from '../../screens/expenses/fields';
 import '../../styles/split-card.css';
 import '../../styles/sheet.css';
 import '../../styles/category-tile.css';
@@ -416,11 +417,11 @@ function ChipsPart() {
       <State name="Member chip (Assign items)">
         <div className="parts__line">
           <button type="button" className="chip assign-chip" aria-pressed="true">
-            <Avatar letter="A" />
+            <MemberAvatar name="Ana" index={0} size="row" />
             <span className="assign-chip__name">Ana</span>
           </button>
           <button type="button" className="chip assign-chip" aria-pressed="false">
-            <Avatar letter="B" />
+            <MemberAvatar name="Ben" index={1} size="row" />
             <span className="assign-chip__name">Ben</span>
           </button>
         </div>
@@ -445,6 +446,20 @@ function AvatarsPart() {
         <div className="parts__line">
           {MEMBERS.map((m, i) => (
             <MemberAvatar key={m} name={m} index={i} />
+          ))}
+        </div>
+      </State>
+      <State name="MemberAvatar: row size">
+        <div className="parts__line">
+          {MEMBERS.map((m, i) => (
+            <MemberAvatar key={m} name={m} index={i} size="row" />
+          ))}
+        </div>
+      </State>
+      <State name="MemberAvatar: mini size">
+        <div className="parts__line">
+          {MEMBERS.map((m, i) => (
+            <MemberAvatar key={m} name={m} index={i} size="mini" />
           ))}
         </div>
       </State>
@@ -715,6 +730,48 @@ function SheetPart() {
   );
 }
 
+function DropdownPart() {
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <Part id="dropdown" title="Dropdown: SelectRow, PickRow, Dropdown">
+      <State name="Open under its row (Paid by, Period, Day of month)">
+        <div className="parts__dropdown">
+          <Card id="parts-dropdown" title="Paid by">
+            <Rows>
+              <Row label="Who paid" className="pick-row">
+                <span className="pick-row__value" aria-hidden="true">
+                  Ben ▾
+                </span>
+                <button
+                  ref={trigger}
+                  id="parts-dropdown-trigger"
+                  type="button"
+                  className="pick-row__input"
+                  aria-expanded="true"
+                >
+                  Ben
+                </button>
+                <DropdownPanel triggerRef={trigger} onClose={noop}>
+                  <DropdownList
+                    id="parts-dropdown-trigger"
+                    listId="parts-dropdown-list"
+                    value="Ben"
+                    options={MEMBERS}
+                    name={(m) => m}
+                    optionDisabled={(m) => m === 'Dev'}
+                    onPick={noop}
+                    onClose={noop}
+                  />
+                </DropdownPanel>
+              </Row>
+            </Rows>
+          </Card>
+        </div>
+      </State>
+    </Part>
+  );
+}
+
 /** Every part by its id in docs/design/parts.json, in that order. */
 const PARTS: Record<string, () => ReactNode> = {
   card: CardPart,
@@ -733,6 +790,7 @@ const PARTS: Record<string, () => ReactNode> = {
   'day-list': ListPart,
   footer: FooterPart,
   sheet: SheetPart,
+  dropdown: DropdownPart,
 };
 
 /** The gallery: every part, or only `only` (`?part=<id>`, for one canvas board at a time). */

@@ -21,6 +21,7 @@
     "design:receipts": "pnpm --filter @balance/tools-ci design-review receipts",
     "lint:prune": "eslint . --prune-suppressions",
     "test:coverage": "vitest run --coverage",
+    "test:timings": "vitest run --reporter=json --outputFile=.vitest/timings.json && pnpm --filter @balance/tools-ci exec tsx src/unit-shards.ts \"$PWD/.vitest/timings.json\"",
     "knip": "knip",
     "duplication": "jscpd",
     "depcruise": "depcruise apps/*/src packages/*/src tools/*/src --output-type err",

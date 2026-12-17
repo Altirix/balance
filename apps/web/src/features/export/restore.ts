@@ -59,6 +59,8 @@ export interface PreparedImport {
   readonly replay: readonly ClientEvent[];
   /** Photos that a backup zip can bring back, in log order. */
   readonly photos: readonly LivePhoto[];
+  /** The group as the file leaves it: the dry run of the log, without photos. */
+  readonly state: ProjectionState;
   readonly preview: ReturnType<typeof buildPreview>;
 }
 
@@ -243,6 +245,7 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     creatorId,
     ...split,
     photos,
+    state,
     preview: buildPreview(file, state, balances, counts),
   };
 }

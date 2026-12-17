@@ -1,0 +1,74 @@
+/* The app's dropdown (components/Dropdown.tsx): a raised card under its trigger, over the rows
+   below. Preset ▾ and every choice list (Paid by, Day of month, Period, From/To) use it. */
+
+.dropdown {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 5;
+  min-width: min(232px, calc(100vw - 2 * var(--space-4)));
+  max-width: calc(100vw - 2 * var(--space-4));
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+  padding: var(--space-1) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-row);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-nav);
+  text-align: left;
+}
+
+.dropdown__title {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.dropdown__option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.dropdown__option:first-of-type {
+  border-top: 0;
+}
+
+.dropdown__option:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.dropdown__option[aria-disabled='true'] {
+  color: var(--color-disabled-text);
+  cursor: default;
+}
+
+.dropdown__tick {
+  color: var(--color-accent-strong);
+}
+
+/* A field-box trigger (Settle up From / To): the value at the start, as the text fields. The list
+   takes the field's width. */
+.dropdown-field {
+  display: block;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dropdown-field ~ .dropdown {
+  left: 0;
+  min-width: 0;
+}

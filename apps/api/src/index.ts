@@ -12,7 +12,7 @@ export { createStreamHub, streamSettings } from './sync/stream-hub';
 // Receipt scan: the harness injects a fake reader. The evaluation scripts (tests/eval) use the
 // providers, the prompt, and the output reader that the API uses.
 export { readerFromAnswers, ScanRuntimeError } from './scan/provider';
-export type { ScanImage, ScanRuntime } from './scan/provider';
+export type { ScanConfig, ScanImage, ScanRuntime } from './scan/provider';
 export { createAnthropicRuntime, type AnthropicScanConfig } from './scan/anthropic';
 
 export { createScanService } from './scan/service';
@@ -21,5 +21,5 @@ export { SCAN_MAX_PHOTOS } from '@balance/schema';
 export type { ScanService } from './scan/service';
 export { buildDraft, parseModelOutput } from './scan/output';
 
-export { parseScanConfig } from './scan/config';
+export { parseScanConfig, scanModelKey, scanRuntimeOf } from './scan/config';
 export { sniffScanImage } from './scan/image';

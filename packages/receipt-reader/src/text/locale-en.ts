@@ -53,6 +53,36 @@ export const RECEIPT_TEXT_EN: ReceiptTextLocaleTable = {
       kind: 'total',
       phrases: ['total incl', 'total inc', 'total including', 'total to pay', 'balance due'],
     },
+    // B1: account balances of a bill come before the payment words. "Balance Credit £24.88" is
+    // the credit left on the account, not a card payment.
+    {
+      kind: 'balance_open',
+      phrases: [
+        'balance brought forward',
+        'brought forward',
+        'previous balance',
+        'opening balance',
+        'balance from last bill',
+        'balance from your last bill',
+      ],
+    },
+    {
+      kind: 'balance_close',
+      phrases: [
+        'balance carried forward',
+        'carried forward',
+        'closing balance',
+        'new balance',
+        'account balance',
+        'your balance',
+        '^balance',
+      ],
+    },
+    // B3: notes under a bill line.
+    {
+      kind: 'note',
+      phrases: ['offer end date', 'offer ends', 'offer end', 'valid until', 'credit goes towards'],
+    },
     {
       kind: 'payment',
       phrases: [
@@ -151,6 +181,8 @@ export const RECEIPT_TEXT_EN: ReceiptTextLocaleTable = {
   includedWords: ['incl', 'inc', 'included', 'including'],
   columnHeaderWords: [
     'qty',
+    'detail',
+    'details',
     'quantity',
     'description',
     'item',
@@ -252,6 +284,7 @@ export const RECEIPT_TEXT_EN: ReceiptTextLocaleTable = {
     coupons: ['coupon', 'coupons'],
     taxTableHeader: ['vat', 'tax', 'code', 'rate', 'net', 'gross', 'excl', 'incl', 'amount'],
     taxWords: ['vat', 'tax', 'gst'],
-    exclWords: ['excl', 'exclusive', 'excluding', 'net', 'subtotal', 'sub'],
+    // `EXC` and `EX` as Costco prints them (`TOTAL(EXC.VAT`, `TOTAL EX VAT`): a total before tax.
+    exclWords: ['excl', 'exc', 'ex', 'exclusive', 'excluding', 'net', 'subtotal', 'sub'],
   },
 };

@@ -68,6 +68,21 @@ describe('members screen', () => {
     expect(rows[2]).toHaveTextContent('Chloe');
   });
 
+  it("starts each row with the member's avatar in their tone, as on Balances", async () => {
+    await seedFlat();
+    renderMembers();
+    const list = await screen.findByRole('list', { name: m.listLabel });
+    const tones = within(list)
+      .getAllByRole('listitem')
+      .map((row) =>
+        row.querySelector('.member-avatar[aria-hidden="true"]')?.getAttribute('data-tone'),
+      );
+    // Join order picks the tone (memberTones), so a member keeps one colour on every screen.
+    expect(tones).toEqual(['0', '1', '2']);
+    // Decorative: the button is still named by the member alone.
+    expect(screen.getByRole('button', { name: m.manage('Ben') })).toBeInTheDocument();
+  });
+
   it('adds a member who moves in on a chosen date', async () => {
     await seedFlat();
     renderMembers();
@@ -353,17 +368,14 @@ describe('Who are you with a big group', () => {
     expect(screen.getByLabelText(en.common.yourName)).toHaveValue('Rui');
   });
 
-  it('from Settings: marks this device, says who you are, and goes back to Settings', async () => {
+  it('from More: marks this device, says who you are, and goes back to More', async () => {
     await seedBalancesGroup({ names: names.slice(0, 3) });
     renderWho();
     const list = await screen.findByRole('list', { name: en.common.members });
     expect(screen.getByText(w.changeEyebrow)).toBeVisible();
     expect(screen.getByText(w.footChange)).toBeVisible();
     expect(within(list).getAllByText(en.common.thisDevice)).toHaveLength(1);
-    expect(screen.getByRole('link', { name: en.common.settings })).toHaveAttribute(
-      'href',
-      '/more/settings',
-    );
+    expect(screen.getByRole('link', { name: en.common.moreText })).toHaveAttribute('href', '/more');
   });
 
   it('has no filter for a small group', async () => {

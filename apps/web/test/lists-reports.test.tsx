@@ -88,6 +88,8 @@ describe('expense list model', () => {
     const pay = (id: string, date: string): PaymentRow => ({
       id,
       date,
+      fromId: 'ana',
+      toId: 'ben',
       fromName: 'Ana',
       toName: 'Ben',
       amount: 45000,

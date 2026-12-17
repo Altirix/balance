@@ -24,13 +24,14 @@ const ID_KEYS: ReadonlySet<string> = new Set([
   'owner_id',
   'target_event_id',
   'target_batch_id',
+  'use_for',
 ]);
 
 /** Keys that hold a list of IDs. */
 const ID_LIST_KEYS: ReadonlySet<string> = new Set(['assignee_ids']);
 
 /** Returns the value with each ID replaced through `visit`. */
-function mapIds(value: unknown, visit: (id: string) => string): unknown {
+export function mapIds(value: unknown, visit: (id: string) => string): unknown {
   if (Array.isArray(value)) return value.map((item) => mapIds(item, visit));
   if (typeof value !== 'object' || value === null) return value;
   const entries = Object.entries(value).map(([key, inner]) => {
@@ -146,11 +147,15 @@ function mix(text: string): readonly [number, number] {
  * - Still UUIDv7: only the last 60 bits change. IDs with one prefix get a hashed start value plus
  *   their rank, which keeps their order and keeps them apart.
  * - Fixed IDs keep their value. The old group ID maps to the new one.
+ *
+ * `salt` (default: the new group ID) goes into the hash. A restore into a group that exists
+ * passes its batch ID, so a second restore of the same file gets IDs of its own.
  */
 export function buildIdMap(
   oldIds: Iterable<string>,
   oldGroupId: string,
   newGroupId: string,
+  salt: string = newGroupId,
 ): ReadonlyMap<string, string> {
   const map = new Map<string, string>([[oldGroupId, newGroupId]]);
   const used = new Set<string>([newGroupId]);
@@ -161,7 +166,7 @@ export function buildIdMap(
     const head = id.slice(0, MAPPED_ID_KEPT_LENGTH);
     let rank = ranks.get(head);
     if (rank === undefined) {
-      const [a, b] = mix(`${ID_MAP_DOMAIN}:${newGroupId}:${head}`);
+      const [a, b] = mix(`${ID_MAP_DOMAIN}:${salt}:${head}`);
       rank = { base: ((BigInt(a) << 32n) | BigInt(b)) & MAPPED_ID_BASE_MASK, next: 0n };
       ranks.set(head, rank);
     }

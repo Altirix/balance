@@ -1,9 +1,10 @@
 import { useRef, type ReactNode } from 'react';
+import { memberTones } from '../../group/local';
 import { Link } from '../../app/router';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
 import { formatAmount, formatDeduction } from '../../features/expenses/format';
-import { initialOf, memberName } from '../../features/expenses/members';
+import { memberName } from '../../features/expenses/members';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
 import {
@@ -13,7 +14,8 @@ import {
   safeAssignView,
   whoText,
 } from '../../features/receipt-assign/model';
-import { Avatar } from '../expenses/fields';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { CheckIcon } from '../../components/icons';
 import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 import { StoredReceiptViewer, storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
@@ -29,6 +31,7 @@ export function ReceiptSummary(props: {
   groupId?: string;
 }) {
   const { state, record } = props;
+  const tones = memberTones(state);
   const source = readReceipt(state, record.id);
   const stored = useStoredPictures(
     props.groupId ?? '',
@@ -49,17 +52,18 @@ export function ReceiptSummary(props: {
 
   return (
     <>
-      <h2>{d.itemsHeading}</h2>
-      {status !== null ? (
-        <p
-          role="status"
-          className={`notice assign-status ${status.kind === 'counted' ? 'notice--success' : 'notice--warning'}`}
-        >
-          {status.kind === 'open'
-            ? d.openNotice(status.unassigned)
-            : status.kind === 'counted'
-              ? d.countedNotice
-              : d.openProblem}
+      <div className="receipt-items__head">
+        <h2>{d.itemsHeading}</h2>
+        {status?.kind === 'counted' ? (
+          <span role="status" className="badge badge--success">
+            <CheckIcon className="icon" />
+            {d.allAssigned}
+          </span>
+        ) : null}
+      </div>
+      {status !== null && status.kind !== 'counted' ? (
+        <p role="status" className="notice notice--warning assign-status">
+          {status.kind === 'open' ? d.openNotice(status.unassigned) : d.openProblem}
         </p>
       ) : null}
       <ul className="card__rows card detail-shares" aria-label={d.itemsHeading}>
@@ -108,7 +112,11 @@ export function ReceiptSummary(props: {
               .map((m) => (
                 <li key={m.member_id} className="card__row">
                   <span className="card__who">
-                    <Avatar letter={initialOf(memberName(state, m.member_id))} />
+                    <MemberAvatar
+                      name={memberName(state, m.member_id)}
+                      index={tones.get(m.member_id) ?? 0}
+                      size="row"
+                    />
                     {memberName(state, m.member_id)}
                   </span>
                   <span>{money(m.total)}</span>

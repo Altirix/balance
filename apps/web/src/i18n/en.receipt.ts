@@ -25,7 +25,7 @@ export const receipt = {
     openNotice: (n: number) =>
       `Open: ${n === 1 ? '1 item has' : `${n} items have`} no one yet. This receipt does not count in balances yet.`,
     openProblem: 'Open: this receipt does not count in balances yet.',
-    countedNotice: 'All items are assigned. This receipt counts.',
+    allAssigned: 'All assigned',
   },
   assign: {
     title: 'Assign items',
@@ -75,7 +75,6 @@ export const receipt = {
     openSubtotal:
       'Open: a member has only discount lines. Give them an item. This receipt does not count in balances yet.',
     openProblem: 'This receipt does not count in balances yet. Edit the receipt to fix it.',
-    counted: 'All items are assigned. This receipt counts.',
     unassignedAmount: (count: number, amount: string) =>
       `${itemsPhrase(count)} with no one yet, ${amount}`,
     splitRest: 'Split the rest among everyone',

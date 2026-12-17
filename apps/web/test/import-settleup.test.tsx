@@ -23,7 +23,7 @@ import {
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { openEntry } from './activity-support';
-import { resetAll, expectHeading } from './helpers';
+import { resetAll, expectHeading, chooseOption } from './helpers';
 import { getDb } from '../src/db/schema';
 import {
   fixtureBytes,
@@ -227,7 +227,7 @@ describe('Settle Up in the wizard', () => {
     renderAt('/more/import');
     await pick(new File(['a,b\n1,2\n'], 'odd.csv', { type: 'text/csv' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.file.unknownSource);
-    await userEvent.selectOptions(screen.getByLabelText(s.file.sourceLabel), 'settleup');
+    await chooseOption(screen.getByLabelText(s.file.sourceLabel), s.file.sourceSettleUp);
     await waitFor(() =>
       expect(screen.getByRole('alert')).not.toHaveTextContent(s.file.unknownSource),
     );
@@ -240,10 +240,7 @@ describe('Settle Up in the wizard', () => {
     renderAt('/more/import');
     await pick(settleUpFile('transfers'));
     await screen.findByRole('heading', { name: s.members.title });
-    await userEvent.selectOptions(
-      await screen.findByLabelText(s.members.choiceLabel('Cleo')),
-      `member:${w.chloe}`,
-    );
+    await chooseOption(await screen.findByLabelText(s.members.choiceLabel('Cleo')), 'Chloe');
     await nextToChecks();
     await screen.findByText(s.preview.ready);
     const balances = screen.getByRole('list', { name: s.preview.balanceLabel('GBP') });

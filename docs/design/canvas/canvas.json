@@ -621,7 +621,7 @@
    "y": 0
   },
   "RecurringEditor.dc.html": {
-   "h": 1715,
+   "h": 1674,
    "is_interactive": true,
    "page": "recurringeditor",
    "title": "Recurring editor",
@@ -630,28 +630,10 @@
    "y": 0
   },
   "RecurringEditorDark.dc.html": {
-   "h": 1715,
+   "h": 1674,
    "is_interactive": true,
    "page": "recurringeditor",
    "title": "Recurring editor, dark",
-   "w": 390,
-   "x": 470,
-   "y": 0
-  },
-  "Settings.dc.html": {
-   "h": 900,
-   "is_interactive": true,
-   "page": "settings",
-   "title": "Settings and privacy",
-   "w": 390,
-   "x": 0,
-   "y": 0
-  },
-  "SettingsDark.dc.html": {
-   "h": 900,
-   "is_interactive": true,
-   "page": "settings",
-   "title": "Settings and privacy, dark",
    "w": 390,
    "x": 470,
    "y": 0
@@ -660,7 +642,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "export",
-   "title": "Export and import",
+   "title": "Your data",
    "w": 390,
    "x": 0,
    "y": 0
@@ -669,7 +651,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "export",
-   "title": "Export and import, dark",
+   "title": "Your data, dark",
    "w": 390,
    "x": 470,
    "y": 0
@@ -1158,20 +1140,20 @@
    "x": 470,
    "y": 6600
   },
-  "PaymentsAll.dc.html": {
+  "ExpensesPayments.dc.html": {
    "h": 900,
    "is_interactive": true,
    "page": "payments",
-   "title": "All payments",
+   "title": "Expenses: every payment (is:payment)",
    "w": 390,
    "x": 0,
    "y": 0
   },
-  "PaymentsAllDark.dc.html": {
+  "ExpensesPaymentsDark.dc.html": {
    "h": 900,
    "is_interactive": true,
    "page": "payments",
-   "title": "All payments, dark",
+   "title": "Expenses: every payment (is:payment), dark",
    "w": 390,
    "x": 470,
    "y": 0
@@ -1468,7 +1450,7 @@
    "y": 5200,
    "w": 390,
    "h": 900,
-   "title": "Who are you, from Settings",
+   "title": "Who are you, from More",
    "is_interactive": true
   },
   "JoinFromSettingsDark.dc.html": {
@@ -1477,7 +1459,7 @@
    "y": 5200,
    "w": 390,
    "h": 900,
-   "title": "Who are you, from Settings, dark",
+   "title": "Who are you, from More, dark",
    "is_interactive": true
   },
   "ExpensesSearchScrolled.dc.html": {
@@ -1574,7 +1556,7 @@
    "y": 1300,
    "w": 390,
    "h": 900,
-   "title": "More, 7 members, 5+ members",
+   "title": "More, 7 members, +N circle",
    "is_interactive": true
   },
   "MoreAvatarsPlusNDark.dc.html": {
@@ -1583,7 +1565,7 @@
    "y": 1300,
    "w": 390,
    "h": 900,
-   "title": "More, 7 members, 5+ members, dark",
+   "title": "More, 7 members, +N circle, dark",
    "is_interactive": true
   },
   "ExpensesFilterCategory.dc.html": {
@@ -2816,7 +2798,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: Group PIN sheet",
+   "title": "More: Group PIN sheet",
    "w": 390,
    "x": 0,
    "y": 1100
@@ -2825,7 +2807,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: Group PIN sheet, dark",
+   "title": "More: Group PIN sheet, dark",
    "w": 390,
    "x": 470,
    "y": 1100
@@ -2834,7 +2816,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: new link sheet",
+   "title": "More: new link sheet",
    "w": 390,
    "x": 940,
    "y": 1100
@@ -2843,7 +2825,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: new link sheet, dark",
+   "title": "More: new link sheet, dark",
    "w": 390,
    "x": 1410,
    "y": 1100
@@ -2852,7 +2834,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: leave sheet",
+   "title": "More: leave sheet",
    "w": 390,
    "x": 1880,
    "y": 1100
@@ -2861,7 +2843,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: leave sheet, dark",
+   "title": "More: leave sheet, dark",
    "w": 390,
    "x": 2350,
    "y": 1100
@@ -2870,7 +2852,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: delete group sheet",
+   "title": "More: delete group sheet",
    "w": 390,
    "x": 2820,
    "y": 1100
@@ -2879,7 +2861,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: delete group sheet, dark",
+   "title": "More: delete group sheet, dark",
    "w": 390,
    "x": 3290,
    "y": 1100
@@ -3224,7 +3206,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: Group PIN sheet when a PIN is set (change)",
+   "title": "More: Group PIN sheet when a PIN is set (change)",
    "w": 390,
    "x": 0,
    "y": 2200
@@ -3233,7 +3215,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: Group PIN set, dark",
+   "title": "More: Group PIN set, dark",
    "w": 390,
    "x": 470,
    "y": 2200
@@ -3242,7 +3224,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: Group PIN, remove",
+   "title": "More: Group PIN, remove",
    "w": 390,
    "x": 940,
    "y": 2200
@@ -3251,7 +3233,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "Settings: Group PIN remove, dark",
+   "title": "More: Group PIN remove, dark",
    "w": 390,
    "x": 1410,
    "y": 2200
@@ -3388,7 +3370,7 @@
    "x": 2820,
    "y": 0,
    "w": 390,
-   "h": 339,
+   "h": 484,
    "title": "Part: member avatars and category tiles",
    "page": "parts"
   },
@@ -3464,6 +3446,14 @@
    "title": "Part: bottom sheet",
    "page": "parts"
   },
+  "PartDropdown.dc.html": {
+   "x": 3760,
+   "y": 1380,
+   "w": 390,
+   "h": 420,
+   "title": "Part: dropdown",
+   "page": "parts"
+  },
   "PartCardDark.dc.html": {
    "x": 0,
    "y": 2700,
@@ -3516,7 +3506,7 @@
    "x": 2820,
    "y": 2700,
    "w": 390,
-   "h": 339,
+   "h": 484,
    "title": "Part: member avatars and category tiles, dark",
    "page": "parts"
   },
@@ -3590,6 +3580,14 @@
    "w": 390,
    "h": 437,
    "title": "Part: bottom sheet, dark",
+   "page": "parts"
+  },
+  "PartDropdownDark.dc.html": {
+   "x": 3760,
+   "y": 4080,
+   "w": 390,
+   "h": 420,
+   "title": "Part: dropdown, dark",
    "page": "parts"
   },
   "ExpensesWaiting.dc.html": {
@@ -3961,6 +3959,96 @@
    "h": 900,
    "title": "Assign items of a saved receipt: uneven shares for one item, dark",
    "page": "scanitems"
+  },
+  "RestoreInto.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group: pick a file",
+   "w": 390,
+   "x": 0,
+   "y": 2200
+  },
+  "RestoreIntoDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group: pick a file, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2200
+  },
+  "RestoreIntoCheck.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group, step 1: check the file",
+   "w": 390,
+   "x": 940,
+   "y": 2200
+  },
+  "RestoreIntoCheckDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group, step 1: check the file, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 2200
+  },
+  "RestoreIntoMembers.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group, step 2: match the members",
+   "w": 390,
+   "x": 1880,
+   "y": 2200
+  },
+  "RestoreIntoMembersDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group, step 2: match the members, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 2200
+  },
+  "RestoreIntoConfirm.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group: confirm",
+   "w": 390,
+   "x": 2820,
+   "y": 2200
+  },
+  "RestoreIntoConfirmDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group: confirm, dark",
+   "w": 390,
+   "x": 3290,
+   "y": 2200
+  },
+  "RestoreIntoDone.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group: done",
+   "w": 390,
+   "x": 3760,
+   "y": 2200
+  },
+  "RestoreIntoDoneDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore into this group: done, dark",
+   "w": 390,
+   "x": 4230,
+   "y": 2200
   }
  },
  "createdOnFiles": {
@@ -4069,7 +4157,6 @@
   "page-payments",
   "gap-BalancesPayments",
   "gap-BalancesBig",
-  "gap-PaymentsAll",
   "gap-PaymentDetail",
   "gap-SummaryScrolled",
   "gap-DesktopExpenses",
@@ -4142,6 +4229,7 @@
   "spec-PartDayList",
   "spec-PartFooter",
   "spec-PartSheet",
+  "spec-PartDropdown",
   "page-parts",
   "parts-intro",
   "parts-new",
@@ -4207,7 +4295,7 @@
   "diff-More": {
    "fill": "green",
    "page": "more",
-   "text": "App today: close match. The design adds the group card and sub-lines ('2 active', 'Splitwise or Settle Up CSV'). Updated 13 Dec (gaps 38–40, approved): Settings line reads \"Theme, this device\" (no language until a second one ships); \"Your account\" shows only when the server has accounts on; Recurring line counts active bills (\"2 active · 1 paused\", or \"None yet\").",
+   "text": "17 Dec (person picked A): Settings and privacy is gone. More holds Group (with Group currency), Data (one Your data row: backup, restore, import, spreadsheets), Access (You are, Group PIN, Group link, Your account) and Leave or delete. Drawn from the app.",
    "w": 390,
    "x": 0,
    "y": 940
@@ -4656,7 +4744,7 @@
    "kind": "title1",
    "maxW": 2400,
    "page": "settings",
-   "text": "Settings and privacy",
+   "text": "More: PIN, link, leave and delete sheets",
    "w": 240,
    "x": 0,
    "y": -260
@@ -4664,7 +4752,7 @@
   "diff-Settings": {
    "fill": "blue",
    "page": "settings",
-   "text": "New 13 Dec: drawn from what the app does today (route /more/settings), in the redesign style. Not reviewed yet.",
+   "text": "17 Dec: the Settings page is gone; these sheets open from the rows on More. Drawn from the app.",
    "w": 390,
    "x": 0,
    "y": 940
@@ -4956,14 +5044,6 @@
    "x": 940,
    "y": 6600
   },
-  "gap-PaymentsAll": {
-   "fill": "blue",
-   "page": "payments",
-   "text": "New 13 Dec, not reviewed yet. All payments: grouped by day with the purple day heads, like Expenses. A payment in another currency shows its euro value.",
-   "w": 360,
-   "x": 940,
-   "y": 0
-  },
   "gap-PaymentDetail": {
    "fill": "blue",
    "page": "payments",
@@ -5115,7 +5195,7 @@
    "x": 1880,
    "y": 1300,
    "w": 390,
-   "text": "Approved 13 Dec (build 52): with 5+ members the group card shows the first four avatars in join order plus a \"+N\" circle. The sideways-scroll option was dropped."
+   "text": "17 Dec (person picked A): Settings and privacy is gone. More holds Group (with Group currency), Data (one Your data row: backup, restore, import, spreadsheets), Access (You are, Group PIN, Group link, Your account) and Leave or delete. Drawn from the app."
   },
   "gap-ExpensesFilters": {
    "fill": "green",
@@ -5573,6 +5653,15 @@
    "size": "s",
    "text": "Spacing (measured in the app)\nSheet: padding 10px 20px 24px · border-top-left-radius 28px\nTitle: font-size 18px\nComponent: BottomSheet, ConfirmSheet\n4 screens still copy or restyle it (docs/design/components.md)."
   },
+  "spec-PartDropdown": {
+   "x": 3760,
+   "y": 1840,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nPanel: padding 4px 0px · border-radius 12px\nOption: padding 8px 16px · font-size 14px\nComponent: Dropdown, SelectRow\nPaid by, Period, Day of month, From / To and currency open this list; Preset ▾ uses the same panel."
+  },
   "page-parts": {
    "kind": "title1",
    "maxW": 3700,
@@ -5681,8 +5770,6 @@
   "RecurringDark.dc.html",
   "RecurringEditor.dc.html",
   "RecurringEditorDark.dc.html",
-  "Settings.dc.html",
-  "SettingsDark.dc.html",
   "Export.dc.html",
   "ExportDark.dc.html",
   "PrintSummary.dc.html",
@@ -5740,8 +5827,8 @@
   "BalancesPaymentsDark.dc.html",
   "BalancesBig.dc.html",
   "BalancesBigDark.dc.html",
-  "PaymentsAll.dc.html",
-  "PaymentsAllDark.dc.html",
+  "ExpensesPayments.dc.html",
+  "ExpensesPaymentsDark.dc.html",
   "PaymentDetail.dc.html",
   "PaymentDetailDark.dc.html",
   "SummaryScrolled.dc.html",
@@ -6015,6 +6102,7 @@
   "PartDayList.dc.html",
   "PartFooter.dc.html",
   "PartSheet.dc.html",
+  "PartDropdown.dc.html",
   "PartCardDark.dc.html",
   "PartRowsDark.dc.html",
   "PartIconRowsDark.dc.html",
@@ -6031,6 +6119,7 @@
   "PartDayListDark.dc.html",
   "PartFooterDark.dc.html",
   "PartSheetDark.dc.html",
+  "PartDropdownDark.dc.html",
   "ExpensesWaiting.dc.html",
   "ExpensesWaitingDark.dc.html",
   "PayCopySheet.dc.html",
@@ -6054,7 +6143,17 @@
   "Scan.dc.html",
   "ScanDark.dc.html",
   "ScanShares.dc.html",
-  "ScanSharesDark.dc.html"
+  "ScanSharesDark.dc.html",
+  "RestoreInto.dc.html",
+  "RestoreIntoDark.dc.html",
+  "RestoreIntoCheck.dc.html",
+  "RestoreIntoCheckDark.dc.html",
+  "RestoreIntoMembers.dc.html",
+  "RestoreIntoMembersDark.dc.html",
+  "RestoreIntoConfirm.dc.html",
+  "RestoreIntoConfirmDark.dc.html",
+  "RestoreIntoDone.dc.html",
+  "RestoreIntoDoneDark.dc.html"
  ],
  "pages": [
   {
@@ -6171,7 +6270,7 @@
   },
   {
    "id": "settings",
-   "name": "Settings and privacy"
+   "name": "More: PIN, link, leave, delete"
   },
   {
    "id": "export",

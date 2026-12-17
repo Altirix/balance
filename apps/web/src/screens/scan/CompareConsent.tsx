@@ -8,7 +8,7 @@ interface CompareConsentProps {
   photos: number;
   /** Photos the member has, when the server takes fewer. */
   have: number;
-  hosted: boolean;
+  sentTo: string | null;
   onSend: () => void;
   onCancel: () => void;
 }
@@ -17,13 +17,13 @@ interface CompareConsentProps {
  * The step before the photos go to the server for a compare. It says who reads them (the same
  * words as the capture screen). Nothing is sent until the member taps the button.
  */
-export function CompareConsent({ photos, have, hosted, onSend, onCancel }: CompareConsentProps) {
+export function CompareConsent({ photos, have, sentTo, onSend, onCancel }: CompareConsentProps) {
   const c = t.scan.compare.consent;
   return (
     <section aria-labelledby="scan-title" className="scan" data-testid="compare-consent">
       <PageHeader title={c.title} titleId="scan-title" titleFocusable />
       <div className="stack">
-        <PrivacyHint hosted={hosted} testId="compare-privacy" />
+        <PrivacyHint sentTo={sentTo} testId="compare-privacy" />
         <p>{c.count(photos)}</p>
         {have > photos ? <Notice role="status">{c.fewer(photos)}</Notice> : null}
         <button type="button" className="button button--block" onClick={onSend}>

@@ -1,5 +1,8 @@
 import {
   MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_LONG_SIDE,
+  MAX_ATTACHMENT_PIXELS,
+  MAX_ATTACHMENT_SIDE,
   isCleanImage,
   readImageFile,
   stripImageMetadata,
@@ -11,8 +14,8 @@ import { en } from '../../i18n/en';
  * side, WebP (JPEG where the browser cannot encode WebP), picture data only, hashed.
  */
 
-/** Longest side of a stored image in pixels (D19). The schema caps `width` and `height` alike. */
-export const MAX_IMAGE_SIDE = 1600;
+/** Longest side of a stored photo in pixels (D19). Receipt pictures use `fitPicture` instead. */
+export const MAX_IMAGE_SIDE = MAX_ATTACHMENT_SIDE;
 
 /** Limits of a picked file. Phone photos are well below them. */
 const INPUT = {
@@ -65,6 +68,22 @@ export function fitWithin(size: Size, maxSide: number): Size {
   if (longest <= maxSide) return { width: size.width, height: size.height };
   const scaled = (side: number) =>
     side === longest ? maxSide : Math.max(1, Math.round((side * maxSide) / longest));
+  return { width: scaled(size.width), height: scaled(size.height) };
+}
+
+/**
+ * The size scaled down, keeping its shape, to fit the stored picture limits of a receipt
+ * picture: shorter side, longer side and pixel count (`attachmentSizeFits`). Never scaled up.
+ */
+export function fitPicture(size: Size): Size {
+  const scale = Math.min(
+    1,
+    MAX_ATTACHMENT_SIDE / Math.min(size.width, size.height),
+    MAX_ATTACHMENT_LONG_SIDE / Math.max(size.width, size.height),
+    Math.sqrt(MAX_ATTACHMENT_PIXELS / (size.width * size.height)),
+  );
+  if (scale >= 1) return { width: size.width, height: size.height };
+  const scaled = (side: number) => Math.max(1, Math.floor(side * scale));
   return { width: scaled(size.width), height: scaled(size.height) };
 }
 
@@ -239,7 +258,8 @@ async function encode(decoded: Decoded, size: Size) {
 
 /**
  * 1. Checks the file size, the real type (first bytes), and the size its header declares.
- * 2. Decodes it upright by its EXIF orientation, and scales it to at most `maxSide` px.
+ * 2. Decodes it upright by its EXIF orientation, and scales it to at most `maxSide` px, or with
+ *    `picture` (a joined receipt picture) into the stored picture limits (`fitPicture`).
  * 3. Encodes it from a canvas, which carries no EXIF, GPS, XMP, comment, or thumbnail; strips the
  *    small sRGB profile Chrome writes, and proves only picture data is left.
  * 4. Hashes the bytes with SHA-256.
@@ -247,7 +267,7 @@ async function encode(decoded: Decoded, size: Size) {
  */
 export async function prepareImage(
   file: Blob,
-  options: { maxSide?: number; maxInputBytes?: number } = {},
+  options: { maxSide?: number; maxInputBytes?: number; picture?: boolean } = {},
 ): Promise<PreparedImage> {
   if (file.size === 0) throw new ImageError('not-image');
   if (file.size > (options.maxInputBytes ?? INPUT.maxBytes)) throw new ImageError('too-large');
@@ -259,7 +279,10 @@ export async function prepareImage(
   const decoded = await decode(file);
   try {
     if (!sizeIsSane(decoded)) throw new ImageError('dimensions');
-    const size = fitWithin(decoded, options.maxSide ?? MAX_IMAGE_SIDE);
+    const size =
+      options.picture === true
+        ? fitPicture(decoded)
+        : fitWithin(decoded, options.maxSide ?? MAX_IMAGE_SIDE);
     await yieldToMain();
     const { blob, mime } = await encode(decoded, size);
     const raw = new Uint8Array(await blob.arrayBuffer());

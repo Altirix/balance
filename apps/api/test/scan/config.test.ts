@@ -24,10 +24,10 @@ describe('parseScanConfig', () => {
   });
 
   it('lists the providers of the registry, and refuses any other', () => {
-    expect(SCAN_PROVIDERS).toEqual(['anthropic']);
+    expect(SCAN_PROVIDERS).toEqual(['anthropic', 'openai-compatible']);
     for (const name of ['openai', 'local', 'x']) {
       expect(read({ SCAN_PROVIDER: name }).issues).toEqual([
-        'SCAN_PROVIDER must be one of: anthropic',
+        'SCAN_PROVIDER must be one of: anthropic, openai-compatible',
       ]);
     }
   });
@@ -88,6 +88,7 @@ describe('parseScanConfig, provider choice', () => {
     expect(issues).toEqual([]);
     expect(config).toEqual({
       provider: 'anthropic',
+      sentTo: "Anthropic's Claude API",
       baseUrl: 'https://api.anthropic.com',
       model: 'claude-haiku-5-5',
       apiKey: KEY,

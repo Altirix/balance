@@ -201,30 +201,41 @@ interface BatchProps {
 
 /**
  * Confirm step of "Undo import" (03 Data model 5b): what the import added, which of it was
- * edited since, and the balances after. Confirm queues one `batch.rolled_back`.
+ * edited since, and the balances after. Confirm queues one `batch.rolled_back`, and for a backup
+ * restore the rollbacks that bring the group's own data back.
  */
 export function BatchRollbackDialog({ prepared, who, ...rest }: BatchProps) {
   const u = t.splitwise.undo;
   const editedId = useId();
+  const restore = prepared.restore;
+  const rows: [string, number][] = restore
+    ? [
+        [u.expensesRemoved, prepared.expenses],
+        [u.paymentsRemoved, prepared.payments],
+        [u.members, prepared.members],
+        [u.expensesBack, prepared.backExpenses],
+        [u.paymentsBack, prepared.backPayments],
+      ]
+    : [
+        [t.common.expenses, prepared.expenses],
+        [t.common.payments, prepared.payments],
+        [u.members, prepared.members],
+      ];
   return (
     <UndoShell
       {...rest}
-      title={u.dialogTitle}
-      body={u.dialogBody}
+      title={restore ? u.restoreTitle : u.dialogTitle}
+      body={restore ? u.restoreBody : u.dialogBody}
       table={{
-        caption: u.countsLabel,
+        caption: restore ? u.restoreCounts : u.countsLabel,
         head: [t.common.what, u.colCount],
-        rows: [
-          [t.common.expenses, prepared.expenses],
-          [t.common.payments, prepared.payments],
-          [u.members, prepared.members],
-        ],
+        rows,
       }}
       effects={prepared.effects}
       notes={[u.historyNote]}
       failedText={u.failed}
-      confirmLabel={t.common.undoImport}
-      cancelLabel={u.cancel}
+      confirmLabel={restore ? u.restoreConfirm : t.common.undoImport}
+      cancelLabel={restore ? u.restoreCancel : u.cancel}
       submit={() => submitBatchRollback(who, prepared)}
     >
       {prepared.edited.length > 0 ? (

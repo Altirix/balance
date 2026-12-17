@@ -10,8 +10,8 @@ interface FailureViewProps {
   onBack: () => void;
   /** Set after an on-device failure when the server scan is on and the photo is in memory. */
   onServer?: (() => void) | undefined;
-  /** True when the server sends the photo on to the hosted provider: say so by the button. */
-  hosted?: boolean;
+  /** Where the server sends the photo on to: say so by the button. */
+  sentTo?: string | null;
 }
 
 /** Message of one failure: what happened, and why it ends well (usually "by hand"). */
@@ -46,7 +46,7 @@ export function FailureView({
   onByHand,
   onBack,
   onServer,
-  hosted = false,
+  sentTo = null,
 }: FailureViewProps) {
   const f = t.scan.failure;
   const text = failureText(failure);
@@ -70,7 +70,7 @@ export function FailureView({
               {f.tryServer}
             </button>
             <p className="field__hint" data-testid="scan-server-hint">
-              {hosted ? f.tryServerHintHosted : f.tryServerHint}
+              {sentTo !== null ? f.tryServerHintHosted(sentTo) : f.tryServerHint}
             </p>
           </>
         )}

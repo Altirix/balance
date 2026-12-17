@@ -585,6 +585,27 @@ describe('digital receipt layouts in the coded reader (D4, D6 to D11)', () => {
     expect(page.totals.totalExclMinor).toBeNull();
   });
 
+  it('D12: an invoice row keeps its count, price before VAT and VAT out of the name', () => {
+    const { page, built } = coded([
+      'Description   Quantity   Price (ex VAT)   VAT   Price',
+      'Home Broadband   1   £20.83   £4.17   £25.00',
+      'Router hire   2   £2.50   £0.50   £6.00',
+      'Total   £31.00',
+    ]);
+    expect(page.lines.map((l) => [l.name, l.quantity, l.unitMinor, l.lineMinor])).toEqual([
+      ['Home Broadband', 1, null, 2500],
+      ['Router hire', 2, null, 600],
+    ]);
+    expect(built.draft.items.map((i) => i.name)).toEqual(['Home Broadband', 'Router hire']);
+  });
+
+  it('D12: a column that gives the line with the count is the unit price', () => {
+    const { page } = coded(['Desk lamp   2   £12.00   £0.00   £24.00', 'Total   £24.00']);
+    expect(page.lines.map((l) => [l.name, l.quantity, l.unitMinor, l.lineMinor])).toEqual([
+      ['Desk lamp', 2, 1200, 2400],
+    ]);
+  });
+
   it('D4: a size such as 4x40 in a name is no quantity when the columns say otherwise', () => {
     const { page } = coded([
       'Wood screws 4x40   2   £4.10   20%   £8.20',
@@ -750,5 +771,111 @@ describe('digital receipt layouts in the coded reader (D4, D6 to D11)', () => {
       ['Batteries AA 4', null, 320],
       ['Grapes', '0071234', 149],
     ]);
+  });
+});
+
+/** An item ending at `right` (a right aligned amount column). */
+function rightItem(str: string, right: number, y: number, size = 10): PdfTextItem {
+  return item(str, right - str.length * size * PITCH, y, size);
+}
+
+/**
+ * The text layer of a broadband and phone bill in the shape suppliers send (B1 to B3), invented:
+ * section headings over `Detail  Amount` tables, a price struck through before the price paid,
+ * discount rows with offer end dates under it, then the total and the account balance.
+ */
+function broadbandBill(opts: { offerIndent: number; credit: boolean }): PdfTextItem[] {
+  const note = (y: number) =>
+    item('• Offer end date: 29th August 2027', 60 + opts.offerIndent, y, 8);
+  return [
+    item('Account: 000000000', 400, 800, 7),
+    item('MR A SAMPLE', 400, 790, 7),
+    item('Previous Broadband & Talk bill', 150, 740, 16),
+    item('26 October - 25 November', 200, 700, 10),
+    item('Broadband', 60, 520, 13),
+    item('Detail', 60, 500),
+    rightItem('Amount', 540, 500),
+    item('Home WiFi', 60, 480),
+    rightItem('£0.00', 540, 480),
+    item('Full Fibre Superfast', 60, 460),
+    item('£49.00', 440, 460),
+    rightItem('£25.00', 540, 460),
+    item('In-Contract discount: -£3.00', 60, 440),
+    note(426),
+    item('Broadband Subscription Discounted: -£21.00', 60, 410),
+    note(396),
+    item('Talk', 60, 370, 13),
+    item('Detail', 60, 350),
+    rightItem('Amount', 540, 350),
+    item('Internet Calls', 60, 330),
+    rightItem('£0.00', 540, 330),
+    item('Pay As You Talk', 60, 310),
+    rightItem('£0.00', 540, 310),
+    item('Total bill statement', 60, 280),
+    rightItem('£25.00', 540, 280),
+    item('Balance brought forward', 60, 260),
+    rightItem(opts.credit ? '-£49.88' : '£49.88', 540, 260),
+    item('Balance', 60, 236, 13),
+    item(opts.credit ? 'Credit' : 'To pay', 440, 236),
+    rightItem(opts.credit ? '£24.88' : '£74.88', 540, 236, 14),
+    item('Credit goes towards paying your next bill(s)', 60, 222, 8),
+    item('Bill generated on 12th October 2025', 380, 180, 8),
+  ];
+}
+
+/** A bill's text layer read as the app reads a PDF page: lines, the reading, the draft. */
+function readBillPdf(items: readonly PdfTextItem[]) {
+  const page = readReceiptLayout(pageOf(items), { currency: 'GBP', locale: 'en' });
+  const merged = mergeReceiptPages([page], { currency: 'GBP' });
+  return { page, merged, built: layoutScanDraft(merged, { currency: 'GBP' }) };
+}
+
+const billItems = (draft: ScanDraft) =>
+  draft.items.map((i) => [i.name, i.line_minor, i.coupon_minor ?? 0]);
+
+describe('bills read from a PDF (B1 to B3)', () => {
+  it('reads each charge under its table heading, with its discounts, and nothing else', () => {
+    for (const offerIndent of [0, 12]) {
+      const { page, merged, built } = readBillPdf(broadbandBill({ offerIndent, credit: true }));
+      expect(billItems(built.draft)).toEqual([
+        ['Home WiFi', 0, 0],
+        ['Full Fibre Superfast', 4900, 2400],
+        ['Internet Calls', 0, 0],
+        ['Pay As You Talk', 0, 0],
+      ]);
+      // Offer end dates and headings are no lines the reader was unsure of.
+      expect(page.unread).toEqual([]);
+      // Both printed prices of the fibre line are explained by its discounts: no repair.
+      expect(merged.warnings ?? []).toEqual([]);
+    }
+  });
+
+  it('a bill paid from credit on the account costs nothing, and the credit left is no payment', () => {
+    const { page, built } = readBillPdf(broadbandBill({ offerIndent: 12, credit: true }));
+    expect(page.totals.paymentMinor).toBeNull();
+    expect(built.draft.total_minor).toBe(0);
+    expect(built.draft.discount_minor).toBe(2500);
+    expect(built.warnings).toEqual([]);
+  });
+
+  it('a debt brought forward is not taken off the bill', () => {
+    const { built } = readBillPdf(broadbandBill({ offerIndent: 12, credit: false }));
+    expect(built.draft.total_minor).toBe(2500);
+    expect(built.draft.discount_minor).toBe(0);
+    expect(built.warnings).toEqual([]);
+  });
+
+  it('credit that covers part of a bill leaves the rest to pay, whatever sign it is printed with', () => {
+    for (const opening of ['£10.00 CR', '-£10.00']) {
+      const { built } = coded([
+        'Line rental   £25.00',
+        'Total charges   £25.00',
+        `Previous balance   ${opening}`,
+        'New balance   £15.00',
+      ]);
+      expect(built.draft.total_minor).toBe(1500);
+      expect(built.draft.discount_minor).toBe(1000);
+      expect(built.warnings).toEqual([]);
+    }
   });
 });

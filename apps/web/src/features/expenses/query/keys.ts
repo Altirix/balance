@@ -62,7 +62,7 @@ export interface QueryDoc {
   categoryId: string;
   /** The members on each side: who paid, shares, is in it at all, owes, or is owed. */
   people: Readonly<Record<PersonKey, ReadonlySet<string>>>;
-  /** The `has:`, `is:` and `split:` words it meets: `receipt`, `refund`, `shares`. */
+  /** The `has:`, `is:` and `split:` words it meets: `receipt`, `refund`, `payment`, `shares`. */
   flags: ReadonlySet<string>;
   /** Folded receipt lines, one per line. */
   items: string;
@@ -80,7 +80,7 @@ interface Values {
 
 /** One sentence part of the "No ..." text: the noun, a word before it, or words after it. */
 export interface Part {
-  slot: 'category' | 'refunds' | 'recurring' | 'rest';
+  slot: 'category' | 'refunds' | 'payments' | 'recurring' | 'rest';
   text: string;
 }
 
@@ -289,11 +289,12 @@ const TABLE = {
   }),
   is: choice(
     'is:',
-    { recurring: c.recurring, pending: c.pending, refund: c.refund },
+    { recurring: c.recurring, pending: c.pending, refund: c.refund, payment: c.payment },
     {
       recurring: { slot: 'recurring', text: p.recurring },
       pending: rest(p.pending),
       refund: { slot: 'refunds', text: p.refunds },
+      payment: { slot: 'payments', text: p.payments },
     },
   ),
 };

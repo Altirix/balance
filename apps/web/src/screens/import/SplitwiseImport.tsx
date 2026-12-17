@@ -16,7 +16,6 @@ import {
   reducer,
   repeatChoices,
   sourceFor,
-  SETTINGS_PATH,
   startImport,
   START,
   stepNumber,
@@ -29,6 +28,7 @@ import { useExpenseScreenContext, type ExpenseScreenContext } from '../../featur
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
+import { EXPORT_PATH } from '../../features/export/constants';
 import { t } from '../../i18n';
 import { OpenBatchNotice } from './OpenBatchNotice';
 import { DoneStep } from './DoneStep';
@@ -86,8 +86,8 @@ export function SplitwiseImport() {
       <section aria-labelledby="screen-title" className="import stack">
         <PageHeader
           title={t.common.importFromAnotherApp}
-          backTo={SETTINGS_PATH}
-          backLabel={t.common.backToSettings}
+          backTo={EXPORT_PATH}
+          backLabel={t.common.backToYourData}
         />
         <DemoRefusal reason={t.demo.refused.import} />
       </section>
@@ -97,8 +97,8 @@ export function SplitwiseImport() {
     return (
       <LoadingScreen
         title={t.common.importFromAnotherApp}
-        backTo={SETTINGS_PATH}
-        backLabel={t.common.backToSettings}
+        backTo={EXPORT_PATH}
+        backLabel={t.common.backToYourData}
         className="import stack"
         text={t.exportData.screen.loading}
       />
@@ -265,8 +265,8 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
     <section aria-labelledby="screen-title" className="import stack">
       <PageHeader
         title={t.common.importFromAnotherApp}
-        backTo={SETTINGS_PATH}
-        backLabel={t.common.backToSettings}
+        backTo={EXPORT_PATH}
+        backLabel={t.common.backToYourData}
       />
 
       {phase.name === 'wizard' && deviceId !== null ? (

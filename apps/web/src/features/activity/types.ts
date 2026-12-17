@@ -38,7 +38,8 @@ export type EntryUndo =
     }
   | { kind: 'done' }
   /** An import batch that can be undone as a whole with `batch.rolled_back` (D30). */
-  | { kind: 'batch'; batchId: string };
+  /** `restore`: a backup restored into the group, whose undo also brings its data back. */
+  | { kind: 'batch'; batchId: string; restore: boolean };
 
 /** One entry of the feed. One entry can stand for several events (a batch, a new group). */
 export interface ActivityEntry {

@@ -12,7 +12,7 @@ import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
 import { ImportServer } from './export-server';
 import { blobText, LogMaker, richLog, seedLog } from './export-support';
-import { resetAll, TOKEN, expectHeading } from './helpers';
+import { resetAll, TOKEN, expectHeading, chooseOption } from './helpers';
 
 const s = en.exportData;
 
@@ -45,13 +45,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('settings entry point', () => {
-  it('has an Export and import row that opens the export screen', async () => {
+describe('More entry point', () => {
+  it('has a Your data row that opens Your data', async () => {
     const { log, ana } = richLog();
     await seedLog(log, ana);
-    renderAt('/more/settings');
-    await userEvent.click(await screen.findByRole('link', { name: en.common.exportAndImport }));
-    await expectHeading({ level: 1, name: en.common.exportAndImport });
+    renderAt('/more');
+    await userEvent.click(
+      await screen.findByRole('link', { name: new RegExp(`^${en.common.yourData}`) }),
+    );
+    await expectHeading({ level: 1, name: en.common.yourData });
   });
 });
 
@@ -154,7 +156,7 @@ describe('export screen', () => {
     renderAt('/more/export');
     const open = await screen.findByRole('link', { name: new RegExp(`^${s.screen.pdfOpen}`) });
     expect(open).toHaveAttribute('href', '/more/export/print');
-    await userEvent.selectOptions(screen.getByLabelText(s.screen.period), 'custom');
+    await chooseOption(screen.getByLabelText(s.screen.period), en.summary.ranges.custom);
     await userEvent.type(screen.getByLabelText(en.common.from), '2026-01-05');
     await userEvent.type(screen.getByLabelText(en.common.to), '2026-01-31');
     expect(screen.getByRole('link', { name: new RegExp(`^${s.screen.pdfOpen}`) })).toHaveAttribute(
