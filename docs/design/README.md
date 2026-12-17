@@ -1867,8 +1867,8 @@ Route `/account` · signed out, Kanidm SSO and app passkeys (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoSignedOut.png" width="320" alt="Board AccountSsoSignedOut"></td><td><img src="app/light/mobile/account-sso-signed-out.webp" width="320" alt="App, account-sso-signed-out, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoSignedOutDark.png" width="320" alt="Board AccountSsoSignedOutDark"></td><td><img src="app/dark/mobile/account-sso-signed-out.webp" width="320" alt="App, account-sso-signed-out, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoSignedOut.png" width="320" alt="Board AccountSsoSignedOut"></td><td><img src="app/light/mobile/account-sso-signed-out.webp" width="320" alt="App, account-sso-signed-out, light"></td><td>0.2%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoSignedOutDark.png" width="320" alt="Board AccountSsoSignedOutDark"></td><td><img src="app/dark/mobile/account-sso-signed-out.webp" width="320" alt="App, account-sso-signed-out, dark"></td><td>0.1%<br>accepted 17%:<br><em>Dark scored on main runs only: set from the light score (+2) until a main run gives its own.</em></td></tr>
 </table>
 
 ### account-sso-refused
@@ -1877,8 +1877,8 @@ Route `/account` · back from Kanidm, not allowed (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoRefused.png" width="320" alt="Board AccountSsoRefused"></td><td><img src="app/light/mobile/account-sso-refused.webp" width="320" alt="App, account-sso-refused, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoRefusedDark.png" width="320" alt="Board AccountSsoRefusedDark"></td><td><img src="app/dark/mobile/account-sso-refused.webp" width="320" alt="App, account-sso-refused, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoRefused.png" width="320" alt="Board AccountSsoRefused"></td><td><img src="app/light/mobile/account-sso-refused.webp" width="320" alt="App, account-sso-refused, light"></td><td>0.2%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoRefusedDark.png" width="320" alt="Board AccountSsoRefusedDark"></td><td><img src="app/dark/mobile/account-sso-refused.webp" width="320" alt="App, account-sso-refused, dark"></td><td>0.1%<br>accepted 18%:<br><em>Dark scored on main runs only: set from the light score (+2) until a main run gives its own.</em></td></tr>
 </table>
 
 ### account-sso-signed-in
@@ -1887,8 +1887,8 @@ Route `/account` · signed in, two passkeys, Kanidm linked (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoSignedIn.png" width="320" alt="Board AccountSsoSignedIn"></td><td><img src="app/light/mobile/account-sso-signed-in.webp" width="320" alt="App, account-sso-signed-in, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoSignedInDark.png" width="320" alt="Board AccountSsoSignedInDark"></td><td><img src="app/dark/mobile/account-sso-signed-in.webp" width="320" alt="App, account-sso-signed-in, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoSignedIn.png" width="320" alt="Board AccountSsoSignedIn"></td><td><img src="app/light/mobile/account-sso-signed-in.webp" width="320" alt="App, account-sso-signed-in, light"></td><td>0.1%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoSignedInDark.png" width="320" alt="Board AccountSsoSignedInDark"></td><td><img src="app/dark/mobile/account-sso-signed-in.webp" width="320" alt="App, account-sso-signed-in, dark"></td><td>0.1%<br>accepted 13%:<br><em>Dark scored on main runs only: set from the light score (+2) until a main run gives its own.</em></td></tr>
 </table>
 
 ### account-sso-move
@@ -1897,8 +1897,8 @@ Route `/account` · move to Kanidm only, confirm (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoMove.png" width="320" alt="Board AccountSsoMove"></td><td><img src="app/light/mobile/account-sso-move.webp" width="320" alt="App, account-sso-move, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoMoveDark.png" width="320" alt="Board AccountSsoMoveDark"></td><td><img src="app/dark/mobile/account-sso-move.webp" width="320" alt="App, account-sso-move, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoMove.png" width="320" alt="Board AccountSsoMove"></td><td><img src="app/light/mobile/account-sso-move.webp" width="320" alt="App, account-sso-move, light"></td><td>0.1%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoMoveDark.png" width="320" alt="Board AccountSsoMoveDark"></td><td><img src="app/dark/mobile/account-sso-move.webp" width="320" alt="App, account-sso-move, dark"></td><td>0.1%<br>accepted 10%:<br><em>Dark scored on main runs only: set from the light score (+2) until a main run gives its own.</em></td></tr>
 </table>
 
 ### account-sso-unlinked
@@ -1907,8 +1907,8 @@ Route `/account` · signed in, Kanidm not linked (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoUnlinked.png" width="320" alt="Board AccountSsoUnlinked"></td><td><img src="app/light/mobile/account-sso-unlinked.webp" width="320" alt="App, account-sso-unlinked, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoUnlinkedDark.png" width="320" alt="Board AccountSsoUnlinkedDark"></td><td><img src="app/dark/mobile/account-sso-unlinked.webp" width="320" alt="App, account-sso-unlinked, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoUnlinked.png" width="320" alt="Board AccountSsoUnlinked"></td><td><img src="app/light/mobile/account-sso-unlinked.webp" width="320" alt="App, account-sso-unlinked, light"></td><td>0%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoUnlinkedDark.png" width="320" alt="Board AccountSsoUnlinkedDark"></td><td><img src="app/dark/mobile/account-sso-unlinked.webp" width="320" alt="App, account-sso-unlinked, dark"></td><td>0%<br>accepted 13%:<br><em>Dark scored on main runs only: set from the light score (+2) until a main run gives its own.</em></td></tr>
 </table>
 
 ### account-sso-only-signed-out
@@ -1917,8 +1917,8 @@ Route `/account` · signed out, SSO_ONLY (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoOnlySignedOut.png" width="320" alt="Board AccountSsoOnlySignedOut"></td><td><img src="app/light/mobile/account-sso-only-signed-out.webp" width="320" alt="App, account-sso-only-signed-out, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoOnlySignedOutDark.png" width="320" alt="Board AccountSsoOnlySignedOutDark"></td><td><img src="app/dark/mobile/account-sso-only-signed-out.webp" width="320" alt="App, account-sso-only-signed-out, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoOnlySignedOut.png" width="320" alt="Board AccountSsoOnlySignedOut"></td><td><img src="app/light/mobile/account-sso-only-signed-out.webp" width="320" alt="App, account-sso-only-signed-out, light"></td><td>0.1%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoOnlySignedOutDark.png" width="320" alt="Board AccountSsoOnlySignedOutDark"></td><td><img src="app/dark/mobile/account-sso-only-signed-out.webp" width="320" alt="App, account-sso-only-signed-out, dark"></td><td>0.1%<br>accepted 10%:<br><em>Dark scored on main runs only: set from the light score (+2) until a main run gives its own.</em></td></tr>
 </table>
 
 ### account-sso-only-signed-in
@@ -1927,8 +1927,8 @@ Route `/account` · signed in, SSO_ONLY, Kanidm only (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoOnlySignedIn.png" width="320" alt="Board AccountSsoOnlySignedIn"></td><td><img src="app/light/mobile/account-sso-only-signed-in.webp" width="320" alt="App, account-sso-only-signed-in, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoOnlySignedInDark.png" width="320" alt="Board AccountSsoOnlySignedInDark"></td><td><img src="app/dark/mobile/account-sso-only-signed-in.webp" width="320" alt="App, account-sso-only-signed-in, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoOnlySignedIn.png" width="320" alt="Board AccountSsoOnlySignedIn"></td><td><img src="app/light/mobile/account-sso-only-signed-in.webp" width="320" alt="App, account-sso-only-signed-in, light"></td><td>0%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoOnlySignedInDark.png" width="320" alt="Board AccountSsoOnlySignedInDark"></td><td><img src="app/dark/mobile/account-sso-only-signed-in.webp" width="320" alt="App, account-sso-only-signed-in, dark"></td><td>0%<br>accepted 7%:<br><em>Dark scored on main runs only: set from the light score (+2) until a main run gives its own.</em></td></tr>
 </table>
 
 ### account-sso-link-only
@@ -1937,6 +1937,6 @@ Route `/account` · SSO_ONLY, account made before SSO (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoLinkOnly.png" width="320" alt="Board AccountSsoLinkOnly"></td><td><img src="app/light/mobile/account-sso-link-only.webp" width="320" alt="App, account-sso-link-only, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoLinkOnlyDark.png" width="320" alt="Board AccountSsoLinkOnlyDark"></td><td><img src="app/dark/mobile/account-sso-link-only.webp" width="320" alt="App, account-sso-link-only, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoLinkOnly.png" width="320" alt="Board AccountSsoLinkOnly"></td><td><img src="app/light/mobile/account-sso-link-only.webp" width="320" alt="App, account-sso-link-only, light"></td><td>0%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoLinkOnlyDark.png" width="320" alt="Board AccountSsoLinkOnlyDark"></td><td><img src="app/dark/mobile/account-sso-link-only.webp" width="320" alt="App, account-sso-link-only, dark"></td><td>0%<br>accepted 9%:<br><em>Dark scored on main runs only: set from the light score (+2) until a main run gives its own.</em></td></tr>
 </table>
