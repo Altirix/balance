@@ -286,7 +286,7 @@ async function reopenScan(page: Page): Promise<void> {
   });
   await expect(heading).toBeVisible();
   // The first time, the draft is typed by hand (the photo scan boards use a phone of their own).
-  if ((await heading.textContent()) === 'Scan receipt') await scannedByHand(page);
+  if ((await heading.textContent()) === 'Read a receipt') await scannedByHand(page);
 }
 
 /** Expenses with this text in the search box. */

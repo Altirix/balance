@@ -88,11 +88,15 @@ async function drawReceipt(page: Page): Promise<Buffer> {
 /** Scans the drawn receipt on the device and checks the review screen. Returns the seconds. */
 async function scanAndCheck(page: Page): Promise<number> {
   await openScan(page);
-  // The server scan is off: no choice is offered, and the first download is announced.
+  // The server scan is off: no choice is offered. The reader's first download starts with the
+  // screen ("Reader N of M MB") and ends with the reader on the device.
   await expect(page.getByRole('radio')).toHaveCount(0);
   await expect(page.getByTestId('scan-reader-state')).toHaveText(
-    /^Getting the reader ready, about \d+ MB, once\.$/,
+    /^(Reader \d+ of \d+ MB|The reader is on this device\.)$/,
   );
+  await expect(page.getByTestId('scan-reader-state')).toHaveText('The reader is on this device.', {
+    timeout: 60_000,
+  });
 
   const png = await drawReceipt(page);
   const started = Date.now();
