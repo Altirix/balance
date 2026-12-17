@@ -4,8 +4,6 @@ import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { ApiError } from '../src/api/client';
-import { uploadAttachment } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
 import { ImageError, prepareImage } from '../src/features/attachments/image';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
@@ -13,21 +11,18 @@ import { en } from '../src/i18n/en';
 import { fakePrepared, outboxTypes } from './attachments-support';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
+import { fileServer } from './file-server';
 import { resetAll } from './helpers';
 
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
   prepareImage: vi.fn(),
 }));
-vi.mock('../src/api/attachments', () => ({
-  uploadAttachment: vi.fn(),
-  downloadAttachment: vi.fn(),
-}));
+vi.mock('../src/api/attachments', () => import('./file-server').then((m) => m.fileServer.api));
 
 const a = en.attachments;
 const g = en.balances.settle;
 const prepare = vi.mocked(prepareImage);
-const upload = vi.mocked(uploadAttachment);
 let seeded: Seeded;
 let urls = 0;
 
@@ -41,7 +36,7 @@ beforeEach(async () => {
     ],
   });
   prepare.mockReset();
-  upload.mockReset();
+  fileServer.reset();
   urls = 0;
   URL.createObjectURL = vi.fn(() => `blob:test/${++urls}`);
   URL.revokeObjectURL = vi.fn();
@@ -91,7 +86,6 @@ describe('photos in the settle up form', () => {
   });
 
   it('keeps a picked photo as a draft, then uploads it after the payment is saved', async () => {
-    upload.mockResolvedValue(undefined);
     const router = renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     await screen.findByLabelText(g.amountLabel);
     // Photos are on Choose a payment, under "With the payment" (board SettleUpPick).
@@ -102,7 +96,7 @@ describe('photos in the settle up form', () => {
     expect(screen.getByText(a.states.draftSettlement)).toBeInTheDocument();
     expect(screen.getByText(a.section.draftNoteSettlement)).toBeVisible();
     expect(await getDb().blobs.count()).toBe(1);
-    expect(upload).not.toHaveBeenCalled();
+    expect(fileServer.uploads).toEqual([]);
     // Back on Settle up the photo stays with the payment, as a "Photo added" row (board
     // SettleUpPhoto).
     await usePayment();
@@ -116,17 +110,18 @@ describe('photos in the settle up form', () => {
     await waitFor(async () =>
       expect(await outboxTypes()).toEqual(['settlement.created', 'attachment.added']),
     );
-    expect(upload).toHaveBeenCalledTimes(1);
     const [created, added] = await outboxEvents();
     expect(added?.payload).toMatchObject({
       owner_type: 'settlement',
       owner_id: created?.entity_id,
     });
-    expect((await getDb().attachments.toArray())[0]?.state).toBe('uploaded');
+    const row = (await getDb().attachments.toArray())[0];
+    expect(row?.state).toBe('uploaded');
+    expect(fileServer.uploads).toEqual([row?.id]);
   });
 
   it('saves the payment when the photo cannot upload yet (offline)', async () => {
-    upload.mockRejectedValue(new ApiError('network', 0, 'network'));
+    fileServer.outOfReach();
     renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     await screen.findByLabelText(g.amountLabel);
     await openPhotos();
@@ -166,7 +161,6 @@ describe('photos in the settle up form', () => {
 
 describe('photos on a payment in the history', () => {
   it('adds a photo to a saved payment and sends attachment.added for it', async () => {
-    upload.mockResolvedValue(undefined);
     renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     await userEvent.click(await screen.findByRole('button', { name: en.common.markAsPaid }));
     // The payment is a compact row. Photos are on the payment itself.
