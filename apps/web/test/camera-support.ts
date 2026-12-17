@@ -1,4 +1,6 @@
 import type { RgbaFrame } from '@balance/receipt-reader';
+import { act } from '@testing-library/react';
+import { vi } from 'vitest';
 import type { CameraSession, CameraSource } from '../src/features/scan/camera/source';
 import { CameraError, type CameraErrorCode } from '../src/features/scan/camera/source';
 
@@ -187,4 +189,39 @@ export function fakeCamera(scene: RgbaFrame = receiptScene()): FakeCamera {
     },
   };
   return camera;
+}
+
+/*
+ * The camera's clock. The screen looks at a frame when the session calls back, and times its
+ * automatic photo, its "lost" photo and a slow sweep by `performance.now()`. With this clock all
+ * of those move only when the test moves time, so a slow machine never takes a photo mid-step.
+ */
+
+/** Hands timers and the clock to the test. Undo with `vi.useRealTimers()`. */
+export function stopCameraClock(): void {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] });
+}
+
+/** Lets `ms` of camera time pass: frames are looked at and timers run. */
+export async function tick(ms: number): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+/** One look of the camera at the screen's pace. */
+const LOOK_MS = 10;
+
+/**
+ * Lets camera time pass, a look at a time, until `check` holds; then once more to throw its
+ * error when `limitMs` of camera time has gone by.
+ */
+export async function until(check: () => void, limitMs = 5_000): Promise<void> {
+  for (let spent = 0; spent < limitMs; spent += LOOK_MS) {
+    try {
+      check();
+      return;
+    } catch {
+      await tick(LOOK_MS);
+    }
+  }
+  check();
 }

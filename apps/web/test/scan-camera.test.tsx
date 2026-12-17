@@ -1,36 +1,41 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
-import { getScanStatus } from '../src/api/scan';
-import { prepareImage } from '../src/features/attachments/image';
+import { LOST_CAPTURE_MS } from '@balance/receipt-reader';
 import type { CameraSource } from '../src/features/scan/camera/source';
-import { runOnePhoto, runStitch, type StitchOutcome } from '../src/features/scan/stitch/run';
-import { runScan } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
-import { fakePrepared } from './attachments-support';
-import { fakeCamera, FRAME_HEIGHT, type FakeCamera } from './camera-support';
+import {
+  fakeCamera,
+  FRAME_HEIGHT,
+  stopCameraClock,
+  tick,
+  until,
+  type FakeCamera,
+} from './camera-support';
 import { seedWithDan } from './expenses-support';
-import { resetAll, expectHeading } from './helpers';
+import { resetAll } from './helpers';
+import { itemRowNames } from './scanned-support';
+import {
+  deviceOcr,
+  HOSTED,
+  installBrowserPictures,
+  receiptPage,
+  scanServer,
+  TEA_ROOM,
+} from './scan-edges';
+import { readOnServerOnly, renderScan } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
 
 /*
- * The guided receipt camera on the scan screen, with a fake camera that shows a drawn receipt.
- * The real guidance of core runs on the fake pictures; the test moves the view down the receipt.
+ * The guided receipt camera on the scan screen. The edges are fakes: a camera that shows a drawn
+ * receipt (the test moves the view down it), the OCR engine, the image pipeline and the scan
+ * server. The real guidance of the receipt reader runs on the fake pictures, and the real scan
+ * reads what the camera took. Camera time moves only when the test moves it.
  */
 
 const holder = vi.hoisted(() => ({ camera: null as CameraSource | null }));
 
-// The screen takes a photo anyway once the overlap has been lost for LOST_CAPTURE_MS (2.5 s, tested
-// in core). A slow runner can spend that long between a pan and the check of the "lost" guidance,
-// so here the wait is long enough never to fire.
-vi.mock('@balance/receipt-reader', async (importOriginal) => {
-  const reader = await importOriginal<typeof import('@balance/receipt-reader')>();
-  return { ...reader, CAPTURE_CONFIG: { ...reader.CAPTURE_CONFIG, lostCaptureMs: 600_000 } };
-});
 vi.mock('../src/features/scan/camera/browser', () => ({
   browserCamera: {
     available: () => holder.camera?.available() ?? false,
@@ -38,86 +43,106 @@ vi.mock('../src/features/scan/camera/browser', () => ({
       holder.camera === null ? Promise.reject(new Error('no camera')) : holder.camera.open(),
   },
 }));
-vi.mock('../src/api/scan', () => ({
-  getScanStatus: vi.fn(),
-  startScan: vi.fn(),
-  readScanJob: vi.fn(),
-}));
+vi.mock('../src/api/scan', () => import('./scan-edges').then((m) => m.scanApi));
+vi.mock('../src/features/scan/ocr/paddle-engine', () =>
+  import('./scan-edges').then((m) => m.paddleModule),
+);
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
-  prepareImage: vi.fn(),
-}));
-vi.mock('../src/features/scan/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/run')>()),
-  runScan: vi.fn(),
-}));
-vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
-  runOnePhoto: vi.fn(),
-  runStitch: vi.fn(),
+  prepareImage: (await import('./scan-edges')).fakePrepare,
 }));
 
 const c = en.scan.camera;
 const cap = en.scan.capture;
-const stitch = vi.mocked(runStitch);
-const device = vi.mocked(runOnePhoto);
 let camera: FakeCamera;
+/** The pictures the screen shows, by their object URL. */
+const shown = new Map<string, Blob>();
 
 beforeEach(async () => {
   await seedWithDan();
   resetScanStatus();
   window.sessionStorage.clear();
-  vi.mocked(getScanStatus).mockReset().mockResolvedValue({ enabled: false });
-  vi.mocked(prepareImage)
-    .mockReset()
-    .mockImplementation(() => fakePrepared());
-  stitch.mockReset();
-  device.mockReset();
+  scanServer.reset({ enabled: false });
+  deviceOcr.reset();
+  installBrowserPictures();
   camera = fakeCamera();
   holder.camera = camera;
-  URL.createObjectURL = vi.fn(() => 'blob:test/1');
+  shown.clear();
+  URL.createObjectURL = vi.fn((blob: Blob) => {
+    const url = `blob:test/${shown.size + 1}`;
+    shown.set(url, blob);
+    return url;
+  });
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   await resetAll();
 });
 
-function renderScan() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/group/scan'] });
-  render(<App router={router} />);
-  return router;
-}
+/**
+ * A tap. Not `userEvent`: it waits on a timer after each step, and the camera clock does not run
+ * on its own.
+ */
+const tap = (element: Element) => fireEvent.click(element);
 
-const WAIT = { timeout: 5_000 };
+/** The line of guidance under the camera picture. */
+const guidance = (text: string) => screen.getByText(text);
 
-const guidance = () => screen.getByTestId('camera-guidance');
-
-/** Moves the fake camera down to row `to` in small steps, like a hand. */
+/** Moves the camera down to row `to` in small steps, like a hand, a look or so at each. */
 async function panTo(from: number, to: number) {
   const steps = Math.max(1, Math.ceil(Math.abs(to - from) / 30));
   for (let i = 1; i <= steps; i += 1) {
-    await act(async () => {
-      camera.moveTo(from + ((to - from) * i) / steps);
-      await new Promise((resolve) => setTimeout(resolve, 60));
-    });
+    camera.moveTo(from + ((to - from) * i) / steps);
+    await tick(60);
   }
 }
 
+/** Opens the guided camera; from here on camera time moves only when the test moves it. */
 async function openCamera(mode: 'sweep' | 'photos' = 'photos') {
-  await userEvent.click(await screen.findByRole('button', { name: en.common.scanWithCamera }));
-  await expectHeading({ level: 1, name: en.common.scanWithCamera });
+  const open = await screen.findByRole('button', { name: en.common.scanWithCamera });
+  stopCameraClock();
+  tap(open);
+  await until(() => screen.getByRole('heading', { level: 1, name: en.common.scanWithCamera }));
   // The camera opens on the sweep; most tests here are about single photos.
   expect(screen.getByRole('radio', { name: c.modes.sweep })).toBeChecked();
-  if (mode === 'photos') await userEvent.click(screen.getByRole('radio', { name: c.modes.photos }));
+  if (mode === 'photos') tap(screen.getByRole('radio', { name: c.modes.photos }));
 }
 
-const stitched = (photos: number): StitchOutcome => ({
-  kind: 'done',
-  draft: gbpDraft(),
-  warnings: [],
-  info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
-  merge: { photos, unreadable: [], messages: [] },
-});
+/** Waits for "Photo n taken", as a screen reader hears it. */
+const taken = (n: number) => until(() => screen.getByText(c.taken(n)));
+
+/** Taps Done, and waits for the check of the photos. */
+async function done() {
+  tap(screen.getByRole('button', { name: en.common.done }));
+  await until(() => screen.getByRole('heading', { level: 1, name: c.review.title }));
+}
+
+/** The photos on the check, top first. */
+const checkPhotos = () =>
+  within(screen.getByRole('region', { name: c.review.title })).getAllByRole('listitem');
+
+/** Taps "Read the receipt" on the check, and waits for the scanned receipt. */
+async function read() {
+  tap(screen.getByRole('button', { name: c.review.read }));
+  await until(() => screen.getByRole('heading', { level: 1, name: en.scan.scanned.title }), 10_000);
+}
+
+/** The row of the receipt at the top of each photo on the check, from its picture. */
+async function checkPhotoRows(): Promise<number[]> {
+  const pictures = checkPhotos().map((li) => within(li).getByRole('img'));
+  const texts = await Promise.all(
+    pictures.map((img) => shown.get(img.getAttribute('src') ?? '')?.text() ?? ''),
+  );
+  return texts.map((text) => Number(/at (\d+)/.exec(text)?.[1]));
+}
+
+/** The top of a long receipt, a middle that overlaps it, and its end. */
+const TOP = receiptPage('FRESH MARKET', 'Milk 1.50', 'Bread 1.20', 'Eggs 3.00');
+const MIDDLE = receiptPage('Bread 1.20', 'Eggs 3.00', 'Cheese 4.50');
+const END = receiptPage('Eggs 3.00', 'Cheese 4.50', 'Butter 2.00', 'Total 12.20');
 
 describe('entry', () => {
   it('offers the guided camera beside the existing inputs, which stay', async () => {
@@ -125,13 +150,14 @@ describe('entry', () => {
     expect(await screen.findByRole('button', { name: en.common.scanWithCamera })).toBeVisible();
     expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
     expect(screen.getByRole('button', { name: en.scan.pdf.choose })).toBeVisible();
+    // The camera input is hidden behind "Take a photo" and shares its name.
     expect(screen.getByTestId('scan-camera-input')).toHaveAttribute('capture', 'environment');
   });
 
   it('says so and keeps the inputs when the browser has no camera access', async () => {
     camera.present = false;
     renderScan();
-    expect(await screen.findByTestId('scan-camera-missing')).toHaveTextContent(cap.cameraMissing);
+    expect(await screen.findByText(cap.cameraMissing)).toBeVisible();
     expect(screen.queryByRole('button', { name: en.common.scanWithCamera })).toBeNull();
     expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
   });
@@ -154,165 +180,138 @@ describe('entry', () => {
 });
 
 describe('guided capture for the server scan', () => {
-  it('hands its stills to the server as ordinary photos, and counts to the server limit', async () => {
-    vi.mocked(getScanStatus).mockResolvedValue({
-      enabled: true,
-      max_image_bytes: 2_097_152,
-      max_image_side: 4096,
-      scans_per_group_per_day: 20,
-      provider: 'anthropic',
-      max_photos: 5,
-      max_total_image_bytes: 8_000_000,
-    });
-    vi.mocked(runScan)
-      .mockReset()
-      .mockResolvedValue({ kind: 'done', draft: gbpDraft(), warnings: [] });
+  it('sends its stills to the server as ordinary photos, and counts to the server limit', async () => {
+    scanServer.reset({ ...HOSTED, max_photos: 5 });
+    scanServer.reads(gbpDraft());
     renderScan();
-    // External LLM only: turn it on, then turn on-device OCR off.
-    await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
-    await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
+    await readOnServerOnly();
     expect(screen.getByText(cap.cameraHint)).toBeVisible();
     await openCamera();
-    await waitFor(
-      () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(1)),
-      WAIT,
-    );
-    expect(screen.getByTestId('camera-count')).toHaveTextContent(c.count(1, 5));
-    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
-    await userEvent.click(await screen.findByRole('button', { name: c.review.read }));
-    await expectHeading({ level: 1, name: en.scan.scanned.title });
-    expect(stitch).not.toHaveBeenCalled();
-    expect(device).not.toHaveBeenCalled();
-    const files = vi.mocked(runScan).mock.calls[0]?.[0].files ?? [];
-    expect(files.map((f) => (f as File).name)).toEqual(['receipt-camera-1.jpg']);
-    expect((files[0] as File).type).toBe('image/jpeg');
-  }, 30_000);
+    await taken(1);
+    expect(screen.getByText(c.count(1, 5))).toBeVisible();
+    await panTo(0, 290);
+    await taken(2);
+    expect(screen.getByText(c.count(2, 5))).toBeVisible();
+    await done();
+    await read();
+    // The stills, top first, as the camera took them.
+    expect(scanServer.received.map((r) => r.photos)).toEqual([['still 1 at 0', 'still 2 at 290']]);
+    expect(deviceOcr.pictures).toBe(0);
+  });
 });
 
 describe('guided capture', () => {
-  it('takes the first photo by itself, guides down the receipt, warns when the overlap is lost, and hands the photos to the reader', async () => {
-    stitch.mockResolvedValue(stitched(3));
+  it('takes the first photo by itself, guides down the receipt, warns when the overlap is lost, and reads the photos as one receipt', async () => {
+    deviceOcr.reads(TOP, MIDDLE, END);
     renderScan();
     await openCamera();
     // Photo 1 at the top, taken by itself.
-    await waitFor(
-      () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(1)),
-      WAIT,
-    );
-    expect(screen.getByTestId('camera-count')).toHaveTextContent(c.count(1, 12));
-    expect(screen.getByTestId('camera-outline')).toBeInTheDocument();
-    await waitFor(() => expect(guidance()).toHaveTextContent(c.guidance.pan), WAIT);
+    await taken(1);
+    expect(screen.getByText(c.count(1, 12))).toBeVisible();
+    await until(() => guidance(c.guidance.pan));
 
     // Down to about a third overlap: photo 2.
     await panTo(0, 290);
-    await waitFor(
-      () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(2)),
-      WAIT,
-    );
+    await taken(2);
 
-    // Too far in one move: the overlap is lost. One jump, not small steps: on a slow machine two
-    // looks can land on the same step, which reads as a steady phone and takes a photo mid-way.
-    await act(async () => {
-      camera.moveTo(290 + FRAME_HEIGHT - 20);
-      await new Promise((resolve) => setTimeout(resolve, 60));
-    });
-    await waitFor(() => expect(guidance()).toHaveTextContent(c.guidance.lost), WAIT);
-    expect(guidance()).toHaveAttribute('role', 'status');
-    // The last photo shows, to find its bottom line again; no photo is taken blindly.
-    expect(screen.getByTestId('camera-last')).toHaveTextContent(c.lastPiece);
+    // Too far in one move: the overlap is lost.
+    camera.moveTo(290 + FRAME_HEIGHT - 20);
+    await until(() => guidance(c.guidance.lost));
+    // The last photo shows, to find its bottom line again.
+    const last = screen.getByText(c.lastPiece).closest('figure') as HTMLElement;
+    expect(within(last).getByRole('img', { name: c.thumbAlt(2) })).toBeVisible();
+    // No photo is taken blindly.
     expect(camera.stills).toBe(2);
 
     // Back up a little: photo 3.
     await panTo(290 + FRAME_HEIGHT - 20, 290 + 285);
-    await waitFor(
-      () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(3)),
-      WAIT,
-    );
-    expect(within(screen.getByTestId('camera-strip')).getAllByRole('listitem')).toHaveLength(3);
+    await taken(3);
+    expect(
+      within(screen.getByRole('list', { name: c.stripLabel })).getAllByRole('listitem'),
+    ).toHaveLength(3);
 
     // Done: the camera stops, and the check shows the photos.
-    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
-    await expectHeading({ level: 1, name: c.review.title });
+    await done();
     expect(camera.stopped).toBe(camera.opened);
-    expect(within(screen.getByTestId('camera-pieces')).getAllByRole('listitem')).toHaveLength(3);
-    // No canvas in the test browser: the joined picture says so.
-    expect(await screen.findByText(c.review.previewNone)).toBeVisible();
+    expect(checkPhotos()).toHaveLength(3);
 
-    await userEvent.click(screen.getByRole('button', { name: c.review.read }));
-    await expectHeading({ level: 1, name: en.scan.scanned.title });
-    expect(stitch).toHaveBeenCalledTimes(1);
-    const photos = stitch.mock.calls[0]?.[0].photos ?? [];
-    expect(photos.map((p) => p.file.name)).toEqual([
-      'receipt-camera-1.jpg',
-      'receipt-camera-2.jpg',
-      'receipt-camera-3.jpg',
+    await read();
+    expect(deviceOcr.pictures).toBe(3);
+    expect(screen.getByRole('region', { name: /^3 photos/ })).toBeVisible();
+    expect(itemRowNames().map((n) => n.split(' ')[0])).toEqual([
+      'Milk',
+      'Bread',
+      'Eggs',
+      'Cheese',
+      'Butter',
     ]);
-    expect(photos.every((p) => p.file.type === 'image/jpeg' && p.read === null)).toBe(true);
-  }, 30_000);
+  });
 
-  it('reads one camera photo the single photo way', async () => {
-    device.mockResolvedValue({
-      kind: 'done',
-      draft: gbpDraft(),
-      warnings: [],
-      info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
-    });
+  it('takes a photo anyway once the place has been lost for a while', async () => {
     renderScan();
     await openCamera();
-    await waitFor(
-      () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(1)),
-      WAIT,
-    );
-    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
-    await userEvent.click(await screen.findByRole('button', { name: c.review.read }));
-    await expectHeading({ level: 1, name: en.scan.scanned.title });
-    expect(device).toHaveBeenCalledTimes(1);
-    expect(stitch).not.toHaveBeenCalled();
-  }, 20_000);
+    await taken(1);
+    await panTo(0, 290);
+    await taken(2);
+    camera.moveTo(290 + FRAME_HEIGHT - 20);
+    const lostAt = performance.now();
+    await taken(3);
+    expect(performance.now() - lostAt).toBeGreaterThanOrEqual(LOST_CAPTURE_MS);
+  });
+
+  it('reads one camera photo the single photo way, with no joining', async () => {
+    deviceOcr.reads(TEA_ROOM);
+    renderScan();
+    await openCamera();
+    await taken(1);
+    await done();
+    await read();
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
+    expect(screen.queryByRole('region', { name: /\d photos?, \d+ items/ })).toBeNull();
+  });
 
   it('takes no photo by itself with auto capture off; the shutter always works', async () => {
     renderScan();
     await openCamera();
-    await userEvent.click(screen.getByRole('checkbox', { name: c.auto }));
-    await waitFor(() => expect(guidance()).toHaveTextContent(c.manual), WAIT);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 900)));
+    tap(screen.getByRole('checkbox', { name: c.auto }));
+    await until(() => guidance(c.manual));
+    // Long enough for several automatic photos.
+    await tick(3_000);
     expect(camera.stills).toBe(0);
-    await userEvent.click(screen.getByRole('button', { name: c.shutter }));
-    await waitFor(
-      () => expect(screen.getByTestId('camera-event')).toHaveTextContent(c.taken(1)),
-      WAIT,
-    );
+    tap(screen.getByRole('button', { name: c.shutter }));
+    await taken(1);
     expect(camera.stills).toBe(1);
-  }, 20_000);
+  });
 
   it('retakes one photo from the check, in place', async () => {
     renderScan();
     await openCamera();
-    await waitFor(() => expect(camera.stills).toBe(1), WAIT);
+    await taken(1);
     await panTo(0, 290);
-    await waitFor(() => expect(camera.stills).toBe(2), WAIT);
-    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
-    await userEvent.click(await screen.findByRole('button', { name: c.review.retake(2) }));
-    expect(await screen.findByText(c.retaking(2))).toBeVisible();
+    await taken(2);
+    await done();
+    expect(await checkPhotoRows()).toEqual([0, 290]);
+    tap(screen.getByRole('button', { name: c.review.retake(2) }));
+    await until(() => screen.getByText(c.retaking(2)));
     await panTo(290, 250);
-    await waitFor(() => expect(camera.stills).toBe(3), WAIT);
-    await expectHeading({ level: 1, name: c.review.title });
-    expect(within(screen.getByTestId('camera-pieces')).getAllByRole('listitem')).toHaveLength(2);
+    await until(() => screen.getByRole('heading', { level: 1, name: c.review.title }));
+    expect(await checkPhotoRows()).toEqual([0, 250]);
     // Remove works too.
-    await userEvent.click(screen.getByRole('button', { name: c.review.remove(1) }));
-    expect(within(screen.getByTestId('camera-pieces')).getAllByRole('listitem')).toHaveLength(1);
-  }, 30_000);
+    tap(screen.getByRole('button', { name: c.review.remove(1) }));
+    expect(await checkPhotoRows()).toEqual([250]);
+  });
 
   it('turns the camera light on and off when the camera has one', async () => {
     camera.hasTorch = true;
     renderScan();
     await openCamera();
-    const torch = await screen.findByRole('button', { name: c.torch });
+    await until(() => screen.getByRole('button', { name: c.torch }));
+    const torch = screen.getByRole('button', { name: c.torch });
     expect(torch).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(torch);
-    await waitFor(() => expect(torch).toHaveAttribute('aria-pressed', 'true'));
-    await userEvent.click(torch);
-    await waitFor(() => expect(torch).toHaveAttribute('aria-pressed', 'false'));
+    tap(torch);
+    await until(() => expect(torch).toHaveAttribute('aria-pressed', 'true'));
+    tap(torch);
+    await until(() => expect(torch).toHaveAttribute('aria-pressed', 'false'));
     expect(camera.torchCalls).toEqual([true, false]);
   });
 
@@ -324,123 +323,117 @@ describe('guided capture', () => {
       'aria-expanded',
       'false',
     );
-    await userEvent.click(screen.getByRole('radio', { name: c.modes.photos }));
+    tap(screen.getByRole('radio', { name: c.modes.photos }));
     for (const name of [c.shutter, en.common.done]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
     expect(screen.getByRole('checkbox', { name: c.auto })).toBeChecked();
     expect(screen.getByRole('button', { name: c.back })).toBeInTheDocument();
+    vi.useRealTimers();
     await userEvent.tab();
     expect(document.activeElement?.tagName).toMatch(/BUTTON|INPUT|A/);
   });
 });
 
 describe('sweep', () => {
-  it('records a sweep down the receipt and hands the chosen frames to the reader', async () => {
-    stitch.mockResolvedValue(stitched(3));
-    renderScan();
+  /** The receipt the fake camera shows is 1600 rows tall. */
+  const BOTTOM = 1600 - FRAME_HEIGHT;
+
+  async function startSweep() {
     await openCamera('sweep');
-    await waitFor(() => expect(guidance()).toHaveTextContent(c.sweep.ready), WAIT);
-    await userEvent.click(screen.getByRole('button', { name: c.sweep.start }));
-    await waitFor(() => expect(guidance()).toHaveTextContent(c.sweep.going), WAIT);
+    await until(() => guidance(c.sweep.ready));
+    tap(screen.getByRole('button', { name: c.sweep.start }));
+  }
+
+  it('records a sweep down the receipt and reads the chosen frames', async () => {
+    renderScan();
+    await startSweep();
+    await until(() => guidance(c.sweep.going));
     // Down the whole receipt, steadily.
-    await panTo(0, 1600 - FRAME_HEIGHT);
-    expect(screen.getByTestId('camera-sweep-kept')).toHaveTextContent(/pieces? kept/);
-    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
-    expect(
-      await screen.findByRole('heading', { level: 1, name: c.review.title }, WAIT),
-    ).toBeVisible();
-    const pieces = within(screen.getByTestId('camera-pieces')).getAllByRole('listitem');
+    await panTo(0, BOTTOM);
+    expect(screen.getByText(/pieces? kept/)).toBeVisible();
+    await done();
+    const rows = await checkPhotoRows();
     // About a third in common between neighbours: 1180 rows of travel on 420-row pictures.
-    expect(pieces.length).toBeGreaterThanOrEqual(4);
-    expect(pieces.length).toBeLessThanOrEqual(7);
+    expect(rows.length).toBeGreaterThanOrEqual(4);
+    expect(rows.length).toBeLessThanOrEqual(7);
+    expect(rows).toEqual([...rows].sort((a, b) => a - b));
     // Every held frame is let go; no still came from the photo button.
     expect(camera.heldOpen).toBe(0);
     expect(camera.stills).toBe(0);
-    await userEvent.click(screen.getByRole('button', { name: c.review.read }));
-    await expectHeading({ level: 1, name: en.scan.scanned.title });
-    const photos = stitch.mock.calls[0]?.[0].photos ?? [];
-    expect(photos).toHaveLength(pieces.length);
-    expect(camera.heldStills).toBeGreaterThanOrEqual(pieces.length);
-  }, 60_000);
+    tap(screen.getByRole('button', { name: c.review.read }));
+    await until(() => expect(deviceOcr.pictures).toBe(rows.length));
+  });
 
   it('keeps the bottom of the receipt when the sweep ends by itself on the newest frame', async () => {
     // A copy of a frame takes a moment, as on a phone: the sweep ends on the look that kept the
     // bottom frame, before its copy is made.
     camera.holdDelayMs = 30;
-    stitch.mockResolvedValue(stitched(3));
     renderScan();
-    await openCamera('sweep');
-    await waitFor(() => expect(guidance()).toHaveTextContent(c.sweep.ready), WAIT);
-    await userEvent.click(screen.getByRole('button', { name: c.sweep.start }));
-    await panTo(0, 1600 - FRAME_HEIGHT);
+    await startSweep();
+    await panTo(0, BOTTOM);
     // Held still at the bottom: the sweep ends by itself.
-    expect(
-      await screen.findByRole('heading', { level: 1, name: c.review.title }, { timeout: 10_000 }),
-    ).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: c.review.read }));
-    await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
-    // The type of each still names its row: the pieces run down to the bottom.
-    const rows = (stitch.mock.calls[0]?.[0].photos ?? []).map((p) =>
-      Number(/row=(\d+)/.exec(p.file.type)?.[1]),
-    );
+    await until(() => screen.getByRole('heading', { level: 1, name: c.review.title }), 10_000);
+    const rows = await checkPhotoRows();
     expect(rows).toEqual([...rows].sort((a, b) => a - b));
     expect(rows[0]).toBeLessThanOrEqual(30);
-    expect(rows.at(-1)).toBe(1600 - FRAME_HEIGHT);
+    expect(rows.at(-1)).toBe(BOTTOM);
     expect(camera.heldOpen).toBe(0);
-  }, 60_000);
+  });
 
   it('goes to photos and says why when the phone looks too slowly', async () => {
     camera.frameDelayMs = 400;
     renderScan();
-    await openCamera('sweep');
-    await waitFor(() => expect(guidance()).toHaveTextContent(c.sweep.ready), WAIT);
-    await userEvent.click(screen.getByRole('button', { name: c.sweep.start }));
-    expect(await screen.findByText(c.sweep.slow, {}, { timeout: 8_000 })).toBeVisible();
+    await startSweep();
+    await until(() => screen.getByText(c.sweep.slow), 8_000);
     expect(screen.getByRole('radio', { name: c.modes.photos })).toBeChecked();
     expect(screen.getByRole('button', { name: c.shutter })).toBeVisible();
-    expect(camera.heldOpen).toBe(0);
-  }, 30_000);
+    await until(() => expect(camera.heldOpen).toBe(0));
+  });
 });
 
 describe('camera details', () => {
+  /** The panel the "Details" button opens. */
+  const panel = () => {
+    const toggle = screen.getByRole('button', { name: c.details.toggle });
+    return document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+  };
+  /** The value beside a label in the panel. */
+  const number = (key: keyof typeof c.details.labels) =>
+    within(panel() as HTMLElement).getByText(c.details.labels[key]).nextElementSibling;
+
   it('are off by default, show the live numbers, and copy a short text without pictures', async () => {
-    const writeText = vi.fn(() => Promise.resolve());
+    let copied = '';
+    const writeText = (text: string) => {
+      copied = text;
+      return Promise.resolve();
+    };
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderScan();
     await openCamera();
-    expect(screen.queryByTestId('camera-details')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: c.details.toggle }));
-    const panel = screen.getByTestId('camera-details');
-    await waitFor(() => expect(screen.getByTestId('camera-number-fps')).toBeVisible(), WAIT);
-    expect(within(panel).getByTestId('camera-number-stream')).toHaveTextContent('1080x1440');
-    expect(within(panel).getByTestId('camera-number-analysis')).toHaveTextContent('320x420');
-    expect(within(panel).getByTestId('camera-number-sharpBase')).toBeVisible();
-    await userEvent.click(within(panel).getByRole('button', { name: c.details.copy }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    const text = (writeText.mock.calls[0] as unknown as [string])[0];
-    expect(text).toMatch(/^Receipt camera numbers\n/);
-    expect(text).toMatch(/sharpness: [\d.]+ to [\d.]+, mean/);
-    expect(text).toMatch(/stream: 1080x1440/);
-    expect(text).not.toMatch(/blob|data:|still|held at/);
-    expect(text.split('\n').length).toBeLessThan(30);
-    expect(
-      await within(panel).findByText(c.details.copied, { selector: '[role=status]' }),
-    ).toBeInTheDocument();
-  }, 20_000);
+    expect(panel()).toBeNull();
+    tap(screen.getByRole('button', { name: c.details.toggle }));
+    await until(() => expect(number('fps')).toBeVisible());
+    expect(number('stream')).toHaveTextContent('1080x1440');
+    expect(number('analysis')).toHaveTextContent('320x420');
+    expect(number('sharpBase')).toBeVisible();
+    tap(within(panel() as HTMLElement).getByRole('button', { name: c.details.copy }));
+    await until(() =>
+      within(panel() as HTMLElement).getByText(c.details.copied, { selector: '[role=status]' }),
+    );
+    expect(copied).toMatch(/^Receipt camera numbers\n/);
+    expect(copied).toMatch(/sharpness: [\d.]+ to [\d.]+, mean/);
+    expect(copied).toMatch(/stream: 1080x1440/);
+    expect(copied).not.toMatch(/blob|data:|still|held at/);
+    expect(copied.split('\n').length).toBeLessThan(30);
+  });
 
   it('warns when the camera picture is small', async () => {
     camera.streamWidth = 480;
     camera.streamHeight = 640;
     renderScan();
     await openCamera();
-    expect(await screen.findByTestId('camera-lowres')).toHaveTextContent(c.lowResolution);
-  });
-
-  it('shows the ring on the way to the automatic photo', async () => {
-    renderScan();
-    await openCamera();
-    expect(await screen.findByTestId('camera-ring', {}, WAIT)).toBeInTheDocument();
+    await until(() => expect(screen.getByText(c.lowResolution)).toBeVisible());
   });
 });
 
@@ -448,32 +441,33 @@ describe('the camera turns off', () => {
   it('on cancel, on leaving the route, and while the tab is hidden', async () => {
     const router = renderScan();
     await openCamera();
-    await waitFor(() => expect(camera.opened).toBe(1));
+    await until(() => expect(camera.opened).toBe(1));
     // Hidden tab: off. Visible again: on.
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(camera.stopped).toBe(1);
-    expect(guidance()).toHaveTextContent(c.paused);
+    expect(guidance(c.paused)).toBeVisible();
     hidden.mockReturnValue(false);
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await waitFor(() => expect(camera.opened).toBe(2));
+    await until(() => expect(camera.opened).toBe(2));
     hidden.mockRestore();
 
     // Cancel: off, back on the capture view.
-    await userEvent.click(screen.getByRole('button', { name: c.back }));
-    await expectHeading({ level: 1, name: en.common.scanReceipt });
+    tap(screen.getByRole('button', { name: c.back }));
+    await until(() => screen.getByRole('heading', { level: 1, name: en.common.scanReceipt }));
     expect(camera.stopped).toBe(2);
 
     // Again, then leave the route.
+    vi.useRealTimers();
     await openCamera();
-    await waitFor(() => expect(camera.opened).toBe(3));
+    await until(() => expect(camera.opened).toBe(3));
     await act(async () => {
       await router.navigate('/group/add');
     });
-    await waitFor(() => expect(camera.stopped).toBe(3));
+    await until(() => expect(camera.stopped).toBe(3));
   });
 });

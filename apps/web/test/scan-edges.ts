@@ -287,11 +287,25 @@ class FakeDeviceOcr {
   /** Pictures the engine was given. */
   pictures = 0;
   terminated = 0;
+  private readonly reading = new Gate();
+  private pauseAt = 0;
 
   reset(): void {
     this.queue = [];
     this.pictures = 0;
     this.terminated = 0;
+    this.goOn();
+  }
+
+  /** The engine stops at picture `n` (from 1), half read, until `goOn`. */
+  waitAtPicture(n: number): void {
+    this.pauseAt = n;
+    this.reading.close();
+  }
+
+  goOn(): void {
+    this.pauseAt = 0;
+    this.reading.open();
   }
 
   /** The next pictures read as these pages, in order. */
@@ -313,8 +327,12 @@ class FakeDeviceOcr {
     id: 'paddle',
     reading: PADDLE_READING,
     alive: false,
-    recognize: (_image, options) => {
+    recognize: async (_image, options) => {
       this.pictures += 1;
+      if (this.pictures === this.pauseAt) {
+        options.onReading?.(0.5);
+        await this.reading.pass();
+      }
       const next = this.queue.shift() ?? { lines: [] };
       if (next === 'hold') {
         return new Promise((_resolve, reject) => {
