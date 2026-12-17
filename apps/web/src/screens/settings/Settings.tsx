@@ -96,7 +96,6 @@ function SettingsRows({ groupId, memberId }: { groupId: string; memberId: string
         <li>
           <InfoRow
             label={t.common.groupCurrency}
-            sub={s.currencySub}
             value={state.group?.data.base_currency}
             Icon={BanknoteIcon}
           />

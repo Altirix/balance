@@ -60,7 +60,6 @@ export const categories = {
     category: 'Category',
     categories: 'Categories',
     choose: 'Choose a category',
-    chooseHint: 'Pick one, or add a new one',
     chooseError: 'Choose a category, or add a new one.',
     newMeta: 'New · colour picked for you',
     colourOf: (name: string) => `${name}’s colour`,
@@ -73,7 +72,6 @@ export const categories = {
     addNew: 'Add new category',
     details: 'Details',
     add: 'Add',
-    addHint: 'You can add a sub-category inside it next.',
     create: 'Create category',
     createSub: 'Create sub-category',
     createBoth: 'Create both',
@@ -88,7 +86,6 @@ export const categories = {
   /** The budget sheets (boards CategoryBudget, CategoriesGroupBudget). Monthly only. */
   budgetSheet: {
     title: (name: string) => `${name} budget`,
-    intro: (name: string) => `A monthly limit for ${name}. Its sub-categories count towards it.`,
     groupIntro:
       'A monthly limit for everything the group spends. Category budgets are set on each category.',
     perMonth: 'a month',
