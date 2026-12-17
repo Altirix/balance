@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Landing, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+@font-face{font-family:"Maple Mono";font-weight:400;font-style:normal;src:url(/_blob/f4dbc63d12b5f2d0bd90ca8e16697c4e) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:500;font-style:normal;src:url(/_blob/78f519821bf0776491eb2c9381498e1c) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:700;font-style:normal;src:url(/_blob/c5a14fec729509674a5eedeb49103b5d) format("woff2")}
+body{margin:0}
+:where(a,button,input,[tabindex]):focus-visible{outline:2px solid #b3a5d9;outline-offset:2px}
+.row-link:hover{background:#2d2838}
+a{color:#c2b6e6}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; background: #141317; color: #ecebef; font-family: Inter, system-ui, sans-serif; font-size: 15px">
+<header style="margin: 12px 12px 0; height: 56px; box-sizing: border-box; padding: 0 5px 0 18px; display: flex; align-items: center; gap: 10px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 28px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b3a5d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5V20M7.5 20h9M3 7h18M5 7l-3.5 6.5h7zM19 7l-3.5 6.5h7z"/></svg>
+<span style="font-family: 'Maple Mono', monospace; font-weight: 500; font-size: 16px; flex: 1">Balance</span>
+<button type="button" aria-label="Switch theme" style="width: 44px; height: 44px; border: 1px solid #2e2c35; border-radius: 22px; background: #25232a; color: #ecebef; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg></button>
+</header>
+
+<main style="padding: 36px 24px 0">
+<h1 style="margin: 0; font-family: 'Maple Mono', monospace; font-weight: 400; font-size: 38px; line-height: 1.12; letter-spacing: -0.01em">Split bills with <em style="font-style: normal; color: #b3a5d9">friends</em></h1>
+<p style="margin: 12px 0 0; font-family: 'Maple Mono', monospace; color: #a9a6b3; line-height: 1.5">Scan a receipt, split the bill, and settle the tab.</p>
+<ul style="margin: 22px 0 0; padding: 0; list-style: none; border-top: 1px solid #2e2c35">
+<sc-for list="{{ points }}" as="p" hint-placeholder-count="5">
+<li style="display: flex; align-items: center; gap: 14px; height: 44px; border-bottom: 1px solid #2e2c35">
+<span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; width: 22px">{{ p.n }}</span>
+<span style="flex: 1">{{ p.text }}</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6fc795" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>
+</li>
+</sc-for>
+</ul>
+<div style="margin-top: 26px; display: flex; flex-direction: column; gap: 10px">
+<a href="BalancesDark.dc.html" style="height: 52px; border-radius: 26px; background: #b3a5d9; color: #17151c; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Create group</a>
+<a href="BalancesDark.dc.html" style="height: 52px; border-radius: 26px; background: #1d1c22; border: 1px solid #2e2c35; color: #ecebef; display: flex; align-items: center; justify-content: center; font-weight: 600; text-decoration: none">Try the demo</a>
+<p style="margin: 0; font-size: 13px; color: #a9a6b3; text-align: center">A public sample group. Anyone can see and change it.</p>
+</div>
+<p style="margin: 18px 0 0; text-align: center; font-size: 14px"><a href="BalancesDark.dc.html">Restore from a file</a></p>
+</main>
+<p style="position: absolute; left: 24px; right: 24px; bottom: 24px; margin: 0; padding-top: 14px; border-top: 1px dashed #36343d; font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; text-align: center">Have a group link? Open it in this browser.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+points: ['Scan a receipt, split it by item', 'Any currency, rates filled in', 'Recurring bills add themselves', 'Settle up in the fewest transfers', 'Add expenses offline, sync later', 'Free, no ads'].map((text, i) => ({ n: String(i + 1).padStart(2, '0'), text })),
+};
+}
+}
+</script>
+</body>
+</html>

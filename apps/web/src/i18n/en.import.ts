@@ -3,6 +3,13 @@
  * Text that comes from the file (member names) is never part of a string here: the screens put
  * it in as a plain text child.
  */
+/** "1st", "2nd", "3rd", "16th", "22nd". */
+function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+}
+
 export const splitwise = {
   intro:
     'Bring the history of a Splitwise or Settle Up group into this group. Everything is read on this device. Nothing is sent until you confirm.',
@@ -67,11 +74,45 @@ export const splitwise = {
     fileIgnored: 'The rates in the file are ignored. Enter a rate for each currency.',
     rowsIn: (n: number, code: string) => `${n} ${n === 1 ? 'row' : 'rows'} in ${code}`,
   },
+  repeats: {
+    title: 'Repeat bills',
+    about:
+      'These rows look like bills that come back. Each one you keep becomes a recurring bill, and its rows become its runs, with their own amounts and splits. Nothing is saved until you tap Import.',
+    none: 'No rows come back once a month under one name, so no recurring bills are made.',
+    rows: (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`,
+    keep: 'Make it a recurring bill',
+    repeats: 'Repeats',
+    everyMonth: (day: number) => `Every month on the ${ordinal(day)}`,
+    amount: 'Amount',
+    amountLabel: 'Kind of amount',
+    modes: { same: 'Same', steps: 'Steps', varies: 'Varies' },
+    sameSub: (amount: string) => `Same · ${amount} each run`,
+    stepsSub: 'Steps, from the rows',
+    stepFrom: (amount: string, month: string) => `${amount} from ${month}`,
+    variesSub: (estimate: string) => `Varies · estimate ${estimate}, the last 3 rows`,
+    runs: 'Runs',
+    runsSub: (from: string, to: string, n: number) =>
+      `${from} – ${to} · ${n} ${n === 1 ? 'row' : 'rows'}`,
+    extra: (n: number) =>
+      n === 1
+        ? '1 month had 2 rows: the second stays an expense'
+        : `${n} months had 2 rows: the second stays an expense`,
+    ended: 'ended: no more runs',
+    nextRun: 'Next run',
+    nextRunSub: (date: string) => `${date}, added after the import`,
+    notRepeats: 'Not repeats',
+    noSetDay: (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}, no set day`,
+    keepLabel: (name: string) => `Make ${name} a recurring bill`,
+    checkAbout: (expenses: number) =>
+      `Runs are expenses too: the ${expenses} expenses include them. Undo the import later and the bills go with it.`,
+  },
   preview: {
     working: 'Checking the file',
     failed: 'Cannot check the file. Go back and choose it again.',
     nothingSaved: 'Nothing is saved until you tap Import.',
     countsTitle: 'What will be added',
+    recurringBills: 'Recurring bills',
+    runs: 'Runs of those bills',
     countsLabel: 'Counts',
     rows: 'Rows read',
     membersCreated: 'New members',

@@ -22,7 +22,7 @@ import {
   type Body,
   type EnvelopeOptions,
 } from './builders';
-import { attachmentPayload, IDS, presetPayload, richGroup } from './fixture';
+import { attachmentPayload, IDS, presetPayload, recurringPayload, richGroup } from './fixture';
 
 function expectCode(fn: () => unknown, code: ProjectionErrorCode): ProjectionError {
   try {
@@ -173,6 +173,40 @@ describe('typed rejections', () => {
       body('attachment.added', attachmentPayload('settlement', IDS.expense)),
       'UNKNOWN_REFERENCE',
     );
+  });
+
+  it('checks the preset and split of every amount step of a recurring bill', () => {
+    const { log, ana, ben } = richGroup();
+    const base = recurringPayload(ben, ana, 6000);
+    const step = { from: '2099-01-01', amount: 7000, payer_member_id: ana };
+    const update = (steps: object[]) => body('recurring.updated', { ...base, steps });
+    // A step on a preset names no split of its own, and the preset must exist.
+    log.add(IDS.recurring, update([{ ...step, preset_id: IDS.preset, split: null }]));
+    expect(log.state.recurring[IDS.recurring]?.data.steps?.[0]?.preset_id).toBe(IDS.preset);
+    const ghost = uid(KIND.entity, 950);
+    expectRejected(
+      log,
+      IDS.recurring,
+      update([{ ...step, preset_id: ghost, split: null }]),
+      'UNKNOWN_REFERENCE',
+    );
+    const percent = presetPayload(ana, ben).split;
+    const short = {
+      ...percent,
+      inputs: {
+        participants: [
+          { ...percent.inputs.participants[0], basis_points: 3000 },
+          percent.inputs.participants[1],
+        ],
+      },
+    };
+    const err = expectRejected(
+      log,
+      IDS.recurring,
+      update([{ ...step, preset_id: null, split: short }]),
+      'INVARIANT_VIOLATION',
+    );
+    expect(err.violations.map((v) => v.invariant)).toContain('I15');
   });
 
   it('rejects money and roster invariant failures with the invariant ID', () => {

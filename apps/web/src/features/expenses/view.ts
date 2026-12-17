@@ -43,6 +43,8 @@ export interface ExpenseRow {
   pending: boolean;
   /** The recurring bill that made this expense, or null for a manual expense. */
   recurringBillId: string | null;
+  /** A run of a varying bill that counts its estimate until the real bill is put in (16 Dec). */
+  estimate: boolean;
   /** True for an item split with a line that has no member: it counts 0 until all are assigned. */
   openReceipt: boolean;
   /** Linked refunds of this expense (D39): `full`, `partial`, or null when there is none. */
@@ -100,6 +102,7 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     yourShare: mine === undefined || mine.amount === 0 ? null : mine.amount,
     pending: record.lastSeq === null,
     recurringBillId: data.recurring_bill_id,
+    estimate: data.estimate === true,
     openReceipt: isOpenReceipt(data.split),
     refunded: refundedKind(state, record.id),
     items: itemCounts(data.split, memberId),
@@ -178,4 +181,48 @@ export function savedItemList(data: ExpenseCreatedPayload): SavedItemList | null
     lines: data.items.filter((i) => i.kind === 'item'),
     charges: data.items.filter((i) => i.kind !== 'item'),
   };
+}
+
+/** A payment between two members, as a row of the Expenses list (mirrored row, 16 Dec pick B). */
+export interface PaymentRow {
+  id: string;
+  date: string;
+  fromName: string;
+  toName: string;
+  /** Minor units in the payment currency, above 0. */
+  amount: number;
+  currency: string;
+  /** Minor units in the group currency. */
+  baseAmount: number;
+  baseCurrency: string;
+  /** True while the rate is a provisional rate from an offline device (D13). */
+  provisional: boolean;
+  /** The given member's side of the payment, or null when it is between two others. */
+  yourSide: 'paid' | 'got' | null;
+  /** True while the last change waits in the outbox. */
+  pending: boolean;
+}
+
+/** Payments that are not deleted, newest date first. Same date: the later entry first. */
+export function listPaymentRows(state: ProjectionState, memberId: string): PaymentRow[] {
+  const baseCurrency = state.group?.data.base_currency ?? 'GBP';
+  return Object.values(state.settlements)
+    .filter((s) => !s.deleted)
+    .sort(
+      (a, b) => b.data.settled_date.localeCompare(a.data.settled_date) || b.id.localeCompare(a.id),
+    )
+    .map(({ id, data, lastSeq }) => ({
+      id,
+      date: data.settled_date,
+      fromName: memberName(state, data.from_member_id),
+      toName: memberName(state, data.to_member_id),
+      amount: data.amount,
+      currency: data.currency,
+      baseAmount: data.base_amount,
+      baseCurrency,
+      provisional: data.currency !== baseCurrency && data.rate_source === 'provisional',
+      yourSide:
+        data.from_member_id === memberId ? 'paid' : data.to_member_id === memberId ? 'got' : null,
+      pending: lastSeq === null,
+    }));
 }

@@ -1,12 +1,16 @@
 import {
   compareMemberIds,
   dueOccurrencesOn,
+  ESTIMATE_RUNS,
+  estimateOf,
   type ExpenseRecord,
   nextOccurrences,
   type ProjectionState,
   RecurrenceError,
   type RecurrenceErrorCode,
   type RecurringRecord,
+  recentRunAmounts,
+  termsOn,
 } from '@balance/core';
 import {
   categoryById,
@@ -59,6 +63,20 @@ export class RecurringInvalidError extends Error {
 /** Category that a new bill starts with. */
 const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
 
+/** How the amount of a bill moves (16 Dec): one amount, steps from dates, or varies each run. */
+export type AmountMode = 'same' | 'steps' | 'varies';
+
+/** Where the estimate of a varying bill comes from: its last real bills, or a set amount (a Direct Debit). */
+export type EstimateFrom = 'recent' | 'amount';
+
+/** One amount step of the form: from a date, a new amount. The payer and split stay the bill's. */
+export interface StepDraft {
+  /** First run date of the step, `YYYY-MM-DD`. */
+  from: string;
+  /** Amount text, always positive. */
+  amount: string;
+}
+
 /** The bill form as the person sees it: text fields and choices. */
 export interface RecurringDraft {
   title: string;
@@ -80,6 +98,11 @@ export interface RecurringDraft {
   presetId: string | null;
   /** The bill's own split. Not used while a preset is chosen. */
   split: SplitDraft;
+  amountMode: AmountMode;
+  /** Amount steps, oldest first. Only saved in the `steps` mode. */
+  steps: StepDraft[];
+  /** Only saved in the `varies` mode. */
+  estimateFrom: EstimateFrom;
 }
 
 /** A new bill: monthly from `date`, equal split among the given members. */
@@ -102,6 +125,9 @@ export function newRecurringDraft(input: {
     proRata: false,
     presetId: null,
     split: newSplitDraft(input.participantIds),
+    amountMode: 'same',
+    steps: [],
+    estimateFrom: 'recent',
   };
 }
 
@@ -120,7 +146,35 @@ export function draftFromRecurring(data: RecurringCreatedPayload): RecurringDraf
     proRata: data.pro_rata,
     presetId: data.preset_id,
     split: data.split === null ? newSplitDraft([]) : draftFromSplit(data.split, data.currency, {}),
+    amountMode: amountModeOf(data),
+    steps: (data.steps ?? []).map((step) => ({
+      from: step.from,
+      amount: amountToInputText(step.amount, data.currency),
+    })),
+    estimateFrom: data.estimate_from ?? 'recent',
   };
+}
+
+function amountModeOf(data: RecurringCreatedPayload): AmountMode {
+  if (data.varies === true) return 'varies';
+  return (data.steps ?? []).length > 0 ? 'steps' : 'same';
+}
+
+/**
+ * The step in force on `today`: its index in `steps`, or null for the bill's first amount. The
+ * big amount of the form edits this one.
+ */
+export function currentStep(steps: readonly StepDraft[], today: string): number | null {
+  let index: number | null = null;
+  steps.forEach((step, i) => {
+    if (step.from <= today) index = i;
+  });
+  return index;
+}
+
+/** Steps sorted by date, oldest first, as the form keeps them. */
+export function sortSteps(steps: readonly StepDraft[]): StepDraft[] {
+  return [...steps].sort((a, b) => a.from.localeCompare(b.from));
 }
 
 export interface RecurringContext {
@@ -133,6 +187,8 @@ export interface RecurringContext {
 type DayError = 'invalid';
 /** Why the end date is not accepted. */
 type EndError = 'invalid' | 'before';
+/** Why the amount steps are not accepted: an amount, a date on or before the first date, or twice. */
+export type StepsError = 'amount' | 'before' | 'twice';
 
 export interface RecurringEvaluation {
   /** Amount in minor units, or null while the field is not valid. */
@@ -145,6 +201,9 @@ export interface RecurringEvaluation {
   endError: EndError | null;
   /** The chosen preset is deleted or unknown. */
   presetError: boolean;
+  /** Amounts of the steps in minor units (null where not valid), and what is wrong with them. */
+  stepAmounts: (number | null)[];
+  stepsError: StepsError | null;
   /** The bill's own split, checked by core. Not used while a preset is chosen. */
   split: SplitEvaluation;
   /** A reason from core against the bill: item split, exact with pro-rata, bad rule. */
@@ -195,6 +254,42 @@ function billOf(candidate: unknown): {
   return { payload: ruleError === null ? parsed.data : null, ruleError };
 }
 
+/** Each step's amount, then the first problem of the steps (in the `steps` mode only). */
+function stepsOf(draft: RecurringDraft): { amounts: (number | null)[]; error: StepsError | null } {
+  const amounts = draft.steps.map((step) => {
+    const parsed = parseAmountText(step.amount, draft.currency);
+    return parsed.ok ? parsed.amount : null;
+  });
+  if (draft.amountMode !== 'steps') return { amounts, error: null };
+  const dates = draft.steps.map((step) => step.from);
+  let error: StepsError | null = null;
+  if (amounts.includes(null)) error = 'amount';
+  else if (dates.some((d) => d <= draft.anchor)) error = 'before';
+  else if (new Set(dates).size < dates.length) error = 'twice';
+  return { amounts, error };
+}
+
+/** What the amount mode adds to the bill: its steps, or that it varies and where from. */
+function amountModeFields(
+  draft: RecurringDraft,
+  amounts: readonly (number | null)[],
+  terms: {
+    payer_member_id: string;
+    preset_id: string | null;
+    split: RecurringCreatedPayload['split'];
+  },
+) {
+  if (draft.amountMode === 'steps' && draft.steps.length > 0) {
+    return {
+      steps: draft.steps.map((step, i) => ({ from: step.from, amount: amounts[i], ...terms })),
+    };
+  }
+  if (draft.amountMode !== 'varies') return {};
+  return draft.estimateFrom === 'amount'
+    ? { varies: true, estimate_from: 'amount' as const }
+    : { varies: true };
+}
+
 /** Check every field of the bill form. Money and splits come from core. */
 export function evaluateRecurring(
   draft: RecurringDraft,
@@ -217,8 +312,10 @@ export function evaluateRecurring(
     currency: draft.currency,
     groupMemberIds: ctx.groupMemberIds,
   });
+  const steps = stepsOf(draft);
   const fieldsOk =
     total !== null &&
+    steps.error === null &&
     titleError === null &&
     !payerError &&
     !anchorError &&
@@ -227,19 +324,23 @@ export function evaluateRecurring(
     splitOkOf(draft, split, total, presetError);
   let bill: ReturnType<typeof billOf> = { payload: null, ruleError: null };
   if (fieldsOk) {
+    const terms = {
+      payer_member_id: draft.payerId,
+      preset_id: draft.presetId,
+      split: draft.presetId === null ? split.split : null,
+    };
     bill = billOf({
       title: draft.title.trim(),
       amount: total,
       currency: draft.currency,
-      payer_member_id: draft.payerId,
-      preset_id: draft.presetId,
-      split: draft.presetId === null ? split.split : null,
+      ...terms,
       category_id: draft.categoryId,
       frequency: draft.frequency,
       anchor_date: draft.anchor,
       day_of_month: day === 'invalid' ? null : day,
       end_date: endText === '' ? null : endText,
       pro_rata: draft.proRata,
+      ...amountModeFields(draft, steps.amounts, terms),
     });
   } else if (draft.presetId === null && draft.proRata && draft.split.method === 'exact') {
     // Tell the person at once, before the other fields are complete.
@@ -254,6 +355,8 @@ export function evaluateRecurring(
     dayError,
     endError,
     presetError,
+    stepAmounts: steps.amounts,
+    stepsError: steps.error,
     split,
     ruleError: bill.ruleError,
     payload: bill.payload,
@@ -509,9 +612,63 @@ export function previewDates(
 export function billOfExpense(
   state: ProjectionState,
   expense: ExpenseRecord,
-): { id: string; title: string | null } | null {
+): { id: string; title: string | null; frequency: Frequency; varies: boolean } | null {
   const id = expense.data.recurring_bill_id;
   if (id === null) return null;
   const bill = state.recurring[id];
-  return { id, title: bill !== undefined && !bill.deleted ? bill.data.title : null };
+  const live = bill !== undefined && !bill.deleted;
+  return {
+    id,
+    title: live ? bill.data.title : null,
+    frequency: bill?.data.frequency ?? 'monthly',
+    varies: bill?.data.varies === true,
+  };
+}
+
+/**
+ * How many real bills the estimate of a run averages: up to 3 runs before its date, or none when
+ * the bill counts a set amount.
+ */
+export function estimateBasis(state: ProjectionState, expense: ExpenseRecord): number {
+  const id = expense.data.recurring_bill_id;
+  const date = expense.data.occurrence_date;
+  if (id === null || date === null) return 0;
+  if (state.recurring[id]?.data.estimate_from === 'amount') return 0;
+  return Math.min(recentRunAmounts(state, id, date).length, ESTIMATE_RUNS);
+}
+
+/** What the bill list shows about the amount and the runs of one bill (16 Dec). */
+export interface BillSummary {
+  /** The amount in force today: its step, or the estimate when the bill varies. */
+  amount: number;
+  varies: boolean;
+  /** Runs that are expenses now (not deleted), and the date of the first one. */
+  runs: number;
+  firstRun: string | null;
+}
+
+export function billSummary(
+  state: ProjectionState,
+  bill: RecurringRecord,
+  today: string,
+): BillSummary {
+  const amount = termsOn(bill.data, today).amount;
+  const varies = bill.data.varies === true;
+  let runs = 0;
+  let firstRun: string | null = null;
+  for (const expense of Object.values(state.expenses) as ExpenseRecord[]) {
+    const date = expense.data.occurrence_date;
+    if (expense.deleted || expense.data.recurring_bill_id !== bill.id || date === null) continue;
+    runs += 1;
+    if (firstRun === null || date < firstRun) firstRun = date;
+  }
+  return {
+    amount:
+      varies && bill.data.estimate_from !== 'amount'
+        ? estimateOf(recentRunAmounts(state, bill.id, today), amount)
+        : amount,
+    varies,
+    runs,
+    firstRun,
+  };
 }

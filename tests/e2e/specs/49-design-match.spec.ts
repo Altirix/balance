@@ -5,6 +5,7 @@ import {
   fixtureDaysAgo,
   fixtureFile,
   loadDesignFixture,
+  type DesignBill,
   loadDesignMap,
   matcher,
   type DesignElement,
@@ -28,6 +29,8 @@ import {
   startFlat,
   pickCurrency,
   categorySheetOpener,
+  pickInSheet,
+  syncByReload,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
@@ -38,7 +41,7 @@ import { installImageFixtures } from '../support/image-fixtures.ts';
  * and looks for each element. A missing element fails (softly, so one run lists them all). An element marked `drift` (the app does
  * not match the board yet) is reported, and fails once the app shows it, so its note goes.
  *
- * With DESIGN_COMPARE_DIR set (CI does this on pull requests), it also saves one picture per
+ * With DESIGN_COMPARE_DIR set (CI sets it), it also saves one picture per
  * screen: the app on the left, the board on the right, for a person to compare before merge.
  * DESIGN_SHOTS_DIR and DESIGN_THEMES: see support/design-shots.ts.
  */
@@ -721,6 +724,9 @@ const REACH: Record<string, Reach> = {
       await page.getByLabel(`1 ${code} = how many ${FIXTURE.group.currency}`).fill(rate);
     }
     await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('heading', { name: 'Repeat bills' }).waitFor();
+    await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Next' }).click();
     await page.getByText('The check passed. The balances match the file.').waitFor();
   },
   'scan-receipt': async (page) => {
@@ -1139,6 +1145,130 @@ const ALONE: Record<string, Reach> = {
   },
 };
 
+/** "19 Oct" as the bill editor shows a date of this year, for the step labels. */
+function shortDay(day: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** Types one bill of the fixture's `billsGroup` on the bill editor and saves it. */
+async function addBill(page: Page, bill: DesignBill): Promise<void> {
+  await moreLink(page, 'Recurring bills');
+  await page.getByRole('button', { name: 'New recurring bill' }).click();
+  await page.getByRole('button', { name: 'Save recurring bill' }).waitFor();
+  await page.getByLabel('Amount', { exact: true }).fill(bill.amount);
+  await page.getByLabel('Description').fill(bill.title);
+  await pickFormDate(page, bill.first, 'First date');
+  if (bill.steps !== undefined) {
+    await page.getByRole('tab', { name: 'Steps' }).click();
+    for (const step of bill.steps) {
+      // Steps opens with a step from today (else the add row makes one); its date button moves
+      // it to the step's own date.
+      const today = page.getByRole('button', {
+        name: `From ${shortDay(FIXTURE.clock.slice(0, 10))}`,
+        exact: true,
+      });
+      if ((await today.count()) === 0) {
+        await page.getByRole('button', { name: 'Change the amount from a date' }).click();
+      }
+      await today.click();
+      await pickInSheet(page, 'Step starts', step.from);
+      await page.getByLabel(`Amount from ${shortDay(step.from)}`).fill(step.amount);
+    }
+  }
+  if (bill.varies === true) await page.getByRole('tab', { name: 'Varies' }).click();
+  await page.getByRole('button', { name: 'Save recurring bill' }).click();
+  await page.getByText(`The recurring bill ${bill.title} was saved.`).waitFor();
+}
+
+/**
+ * Puts in the real bill on one run of a varying bill: its detail, the notice's button (Check the
+ * bill), "Type it in instead", Save changes.
+ */
+async function putRealBill(page: Page, title: string, day: string, amount: string): Promise<void> {
+  await tab(page, 'Expenses');
+  await page
+    .getByRole('link', { name: new RegExp(`^${title}, .*, ${shortDay(day)}(,|$)`) })
+    .click();
+  await page.getByRole('link', { name: 'Put in the real bill' }).click();
+  await page.getByRole('link', { name: 'Type it in instead' }).click();
+  await page.getByLabel('Amount', { exact: true }).fill(amount);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  // The edit goes back to the run's detail, now without the estimate notice.
+  await page.getByRole('link', { name: 'Edit expense' }).waitFor();
+  await expect(page.getByRole('link', { name: 'Put in the real bill' })).toHaveCount(0);
+}
+
+/**
+ * The phone of the fixture's `billsGroup`: the group is made at `since`, the bills are typed in
+ * at the fixture's clock, the worker posts the runs due at `firstTick`, the real Energy bills go
+ * on those runs, and a second tick at the fixture's clock posts the rest.
+ */
+async function startBills(
+  device: Device,
+  watch: Parameters<typeof createGroup>[2],
+  tick: (now: string, groupId: string) => Promise<unknown>,
+): Promise<void> {
+  const { name, you, others, since, firstTick, bills } = FIXTURE.billsGroup;
+  const clock = device.page.context().clock;
+  await clock.setFixedTime(`${since}T12:00:00Z`);
+  const link = await createGroup(device, { group: name, you, others }, watch);
+  await clock.setFixedTime(FIXTURE.clock);
+  const page = device.page;
+  await page.goto('/group');
+  for (const bill of bills) await addBill(page, bill);
+  await expect(pill(page)).toHaveText('Synced');
+  await tick(`${firstTick}T12:00:00.000Z`, link.groupId);
+  await syncByReload(page);
+  for (const bill of bills) {
+    for (const [day, amount] of Object.entries(bill.realBills ?? {})) {
+      await putRealBill(page, bill.title, day, amount);
+    }
+  }
+  await expect(pill(page)).toHaveText('Synced');
+  await tick(FIXTURE.clock, link.groupId);
+  await syncByReload(page);
+}
+
+/** Bill editor of one bill of the fixture's `billsGroup`, from Recurring bills. */
+async function openBill(page: Page, title: string): Promise<void> {
+  await moreLink(page, 'Recurring bills');
+  await page
+    .getByRole('link', { name: new RegExp(`^${title}`) })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Save recurring bill' }).waitFor();
+}
+
+/** Screens of the fixture's `billsGroup`: bills that change amount, and runs that count an estimate. */
+const BILLS: Record<string, Reach> = {
+  'recurring-bills': async (page) => {
+    await moreLink(page, 'Recurring bills');
+  },
+  'recurring-editor-steps': async (page) => {
+    await openBill(page, 'Rent');
+  },
+  'recurring-editor-varies': async (page) => {
+    await openBill(page, 'Energy');
+  },
+  'recurring-editor-varies-set': async (page) => {
+    await openBill(page, 'Energy');
+    await page.getByRole('tab', { name: 'Set amount' }).click();
+  },
+  'expenses-estimate': async (page) => {
+    await search(page, '');
+    await page.getByRole('searchbox', { name: 'Search expenses' }).blur();
+  },
+  'expense-detail-estimate': async (page) => {
+    await tab(page, 'Expenses');
+    await page.getByRole('link', { name: /^Energy, .*, Estimate/ }).click();
+    await page.getByRole('link', { name: 'Put in the real bill' }).waitFor();
+  },
+};
+
 /**
  * Receipts read from photos by the real on-device reader, on a phone of Ana's own (its scan draft
  * is apart from the hand-typed one of the other scan boards). The photos are drawn from the
@@ -1481,9 +1611,17 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
 
 /** Whether the spec has a way to reach the screen, on any of its phones. */
 function reachable(id: string): boolean {
-  return [REACH, FRESH_PHONE, NO_GROUP, ALONE, PIN_PHONE, PHOTO_SCAN, DESK_SCAN, ACCOUNT_FLOW].some(
-    (flow) => flow[id] !== undefined,
-  );
+  return [
+    REACH,
+    FRESH_PHONE,
+    NO_GROUP,
+    ALONE,
+    BILLS,
+    PIN_PHONE,
+    PHOTO_SCAN,
+    DESK_SCAN,
+    ACCOUNT_FLOW,
+  ].some((flow) => flow[id] !== undefined);
 }
 
 /** Screens with elements to look for, or a way to reach them for their picture. */
@@ -1514,7 +1652,12 @@ test('every screen is taken, or says why not', () => {
   ).toEqual([]);
 });
 
-test('the app shows what each design board shows', async ({ browser, newDevice, watch }) => {
+test('the app shows what each design board shows', async ({
+  browser,
+  newDevice,
+  watch,
+  runWorkerTick,
+}) => {
   test.setTimeout(600_000);
   const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
   secondPhone = b.page;
@@ -1555,7 +1698,7 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
 
   // The full copy that the restore boards read.
   await moreLink(page, 'Export and import');
-  fullCopy = await downloadFile(page, 'Download full copy');
+  fullCopy = await downloadFile(page, 'Download without photos');
   groupLink = link.url;
 
   // A device with no group (the first visit), one that opened the link but picked no name, and
@@ -1573,6 +1716,7 @@ test('the app shows what each design board shows', async ({ browser, newDevice, 
     ['D', NO_GROUP, undefined],
     ['C', FRESH_PHONE, undefined],
     ['F', ALONE, alone],
+    ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick)],
     ['H', PHOTO_SCAN, asAna],
     ['I', DESK_SCAN, asAna],
     // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.

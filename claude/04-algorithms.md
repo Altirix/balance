@@ -1661,7 +1661,7 @@ stateDiagram-v2
 
 F13. Code: `packages/core/src/import/settleup`. Tests: `packages/core/test/import/settleup*`. Sample files: `tests/fixtures/settleup`.
 
-> The file format was not checked against a real Settle Up export. The reader follows the expected format below and is tolerant. Test the reader on a real export before you rely on it.
+> Checked against one real Settle Up export (Dec 2026): UTF-16 LE with a byte order mark, every cell quoted, a `Timezone` column after `Date & time`, `Type` always `expense` when the group never used Settle Up's own transfers, and the `Category` cell often a single space. The reader decodes UTF-16 when the file starts with its byte order mark. The UI note on the file step still asks members to check the preview carefully.
 
 ### 11.1 Pipeline
 
@@ -1693,6 +1693,7 @@ flowchart TD
 | `Purpose` | no | Title text |
 | `Category` | no | Often one emoji (11.8) |
 | `Date & time` | yes | Date and optional time (below) |
+| `Timezone` | no | Known and not used: the date part of `Date & time` is kept as written |
 | `Exchange rate` | no | Rate to the main currency of the Settle Up group (11.5) |
 | `Converted amount` | no | Amount in the main currency. Used only to find the rate direction. |
 | `Type` | no | `expense`, `transfer`, or `income`. Empty means `expense`. |
@@ -1703,6 +1704,7 @@ flowchart TD
 | Matching | Lower case, `&` read as "and", only letters and digits kept. `Date & time`, `date and time`, and `DATE_AND_TIME` are the same. |
 | Other names | `Paid by` for Who paid, `Paid for` for For whom, `Description` for Purpose, `Date` for Date & time. |
 | Order | Any order. Each known column at most once, or `HEADER_INVALID`. |
+| Encoding | UTF-8, or UTF-16 LE/BE when the file starts with that byte order mark (the real export is UTF-16 LE). Anything else is `FILE_NOT_UTF8`. |
 | Unknown columns | Ignored. Warning `COLUMN_IGNORED` with the column number. |
 | Short rows | A row may leave out trailing optional cells. More cells than the header is `COLUMN_COUNT`. |
 

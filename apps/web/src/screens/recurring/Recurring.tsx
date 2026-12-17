@@ -3,9 +3,15 @@ import { useNavigate } from '../../app/router';
 import { useArrivalNotice } from '../../components/useArrivalNotice';
 import { formatAmount } from '../../features/currency/format';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { billSchedule, liveBills } from '../../features/recurring';
+import {
+  type BillSchedule,
+  billSchedule,
+  type BillSummary,
+  billSummary,
+  liveBills,
+} from '../../features/recurring';
 import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
+import { formatMonthYear, formatShortDate } from '../../group/format';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { AddRow, Card, LinkRow, Rows } from '../../components/Card';
@@ -41,15 +47,19 @@ export function Recurring() {
 
       <Card id="bills-card-title" title={r.title}>
         <Rows label={r.listLabel}>
-          {bills.map((bill) => (
-            <LinkRow
-              key={bill.id}
-              to={`/more/recurring/${bill.id}`}
-              label={bill.data.title}
-              sub={<BillState state={ctx.state} bill={bill} today={today} />}
-              value={formatAmount(bill.data.amount, bill.data.currency)}
-            />
-          ))}
+          {bills.map((bill) => {
+            const summary = billSummary(ctx.state, bill, today);
+            const amount = formatAmount(summary.amount, bill.data.currency);
+            return (
+              <LinkRow
+                key={bill.id}
+                to={`/more/recurring/${bill.id}`}
+                label={bill.data.title}
+                sub={<BillState state={ctx.state} bill={bill} summary={summary} today={today} />}
+                value={summary.varies ? `≈ ${amount}` : amount}
+              />
+            );
+          })}
           <li>
             <AddRow
               label={t.common.newRecurringBill}
@@ -63,23 +73,65 @@ export function Recurring() {
   );
 }
 
-/** The second line of a bill: the next run or why there is none, its status, a resume date. */
-function BillState(props: { state: ProjectionState; bill: RecurringRecord; today: string }) {
+/** "Monthly · 19th", "Weekly · Mon" or "Yearly · 19 Aug": how often the bill runs. */
+function everyText(bill: RecurringRecord, today: string): string {
+  const r = t.recurring.row;
+  const { frequency, anchor_date: anchor, day_of_month: day } = bill.data;
+  const every = r.every[frequency];
+  if (frequency === 'weekly') {
+    const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
+    return `${every} · ${weekday.format(new Date(Date.parse(anchor)))}`;
+  }
+  if (frequency === 'yearly')
+    return `${every} · ${formatShortDate(anchor, today.slice(0, 4) + anchor.slice(4))}`;
+  return `${every} · ${r.day(day ?? Number(anchor.slice(8, 10)))}`;
+}
+
+/** "40 runs since Aug 2023"; a varying bill says only "30 runs". Null before the first run. */
+function runsText(summary: BillSummary): string | null {
+  const r = t.recurring.row;
+  if (summary.firstRun === null) return null;
+  if (summary.varies) return r.runs(summary.runs);
+  return `${r.runs(summary.runs)} ${r.since(formatMonthYear(summary.firstRun))}`;
+}
+
+/** The next run, or why there is none. */
+function nextText(schedule: BillSchedule, today: string): string {
+  const r = t.recurring.row;
+  const next = schedule.upcoming[0];
+  if (schedule.status === 'paused') return r.nextPaused;
+  if (schedule.next === null || next === undefined) return r.nextNone;
+  return (schedule.due ? r.nextDue : r.next)(formatShortDate(next, today));
+}
+
+/**
+ * The second line of a bill (16 Dec): how often it runs, "amount varies", how many runs it made
+ * and since when. Before its first run, or while a run is due, the next run. Then its status and
+ * a resume date.
+ */
+function BillState(props: {
+  state: ProjectionState;
+  bill: RecurringRecord;
+  summary: BillSummary;
+  today: string;
+}) {
   const { bill, today } = props;
   const r = t.recurring;
   const schedule = billSchedule(props.state, bill, today);
-  const next = schedule.upcoming[0];
   return (
     <>
+      {everyText(bill, today)}
+      {props.summary.varies ? <> · {r.row.varies}</> : null}
+      {' · '}
       {schedule.broken ? (
         <span className="field__error">{r.row.broken}</span>
-      ) : schedule.status === 'paused' ? (
-        r.row.nextPaused
-      ) : schedule.next === null || next === undefined ? (
-        r.row.nextNone
       ) : (
-        (schedule.due ? r.row.nextDue : r.row.next)(formatShortDate(next, today))
+        (runsText(props.summary) ?? nextText(schedule, today))
       )}
+      {/* A run that waits for the worker still says so once the bill has runs. */}
+      {schedule.due && runsText(props.summary) !== null ? (
+        <> · {nextText(schedule, today)}</>
+      ) : null}
       {schedule.status !== 'active' ? <> · {r.status[schedule.status]}</> : null}
       {bill.resumeFrom !== null && !bill.paused ? (
         <> · {r.row.resumedFrom(formatShortDate(bill.resumeFrom, today))}</>

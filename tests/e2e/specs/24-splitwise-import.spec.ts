@@ -39,6 +39,10 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   await expect(a.page.getByLabel('Match for Ana')).toHaveValue(/^member:/);
   await a.page.getByLabel('Match for Cleo').selectOption({ label: 'Chloe' });
   await a.page.getByRole('button', { name: 'Next' }).click();
+  // The repeat bills step: nothing in this file comes back each month.
+  await expect(a.page.getByRole('heading', { name: 'Repeat bills' })).toBeVisible();
+  await expect(a.page.getByRole('button', { name: 'Next' })).toBeEnabled();
+  await a.page.getByRole('button', { name: 'Next' }).click();
 
   // Step 4: the preview. The total row of the file matches, and the mark has words.
   await expect(a.page.getByText('The check passed. The balances match the file.')).toBeVisible();

@@ -116,20 +116,31 @@ export const expenses = {
     rowPartRefunded: 'part refunded',
     /** The group-currency amount under a provisional rate (gap 62). */
     rowApprox: (amount: string) => `≈ ${amount}`,
+    /** A run that counts an estimate (16 Dec "Varies"): its second line and the word under it. */
+    rowEstimate: 'Estimate · put in the bill',
+    rowEstimateUnder: 'estimate',
     /** The link name: title, amount, who paid, date. */
     rowLabel: (title: string, amount: string, paid: string, date: string) =>
       `${title}, ${amount}, ${paid}, ${date}`,
     search: 'Search expenses',
     /** Shown count of the filtered list. */
     resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
-    /** Count and total of the filtered list: "7 expenses, £212.40". */
-    resultLine: (n: number, total: string) =>
-      `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}`,
+    /** Count and total of the filtered list: "7 expenses, £212.40", then " · 2 payments" if any. */
+    resultLine: (n: number, total: string, payments = 0) =>
+      `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}` +
+      (payments === 0 ? '' : payments === 1 ? ' · 1 payment' : ` · ${payments} payments`),
+    /** A payment row (mirrored row, 16 Dec): "Ana → Ben". */
+    paymentTitle: (from: string, to: string) => `${from} → ${to}`,
+    /** A payment row's second line: whose side the viewer is on. */
+    paymentMeta: {
+      paid: 'Payment · you paid',
+      got: 'Payment · to you',
+      other: 'Payment',
+    },
     showMore: (shown: number, total: number) => `Show more expenses (${shown} of ${total})`,
   },
   form: {
     titleAdd: 'New expense',
-    amountHint: 'Numbers only. Use a dot or a comma for decimals.',
     /** Title of the card with Description, Date and Category. */
     details: 'Details',
     /** Placeholder of the description field (the visible label stays). */

@@ -10,6 +10,21 @@ export const recurring = {
   markDeleted: 'The bill was deleted.',
   detailLabel: 'Made by',
   detailLink: (title: string) => `Recurring bill ${title}`,
+  /** The Repeats row of a run (16 Dec): "Energy · monthly · varies". */
+  repeatsLabel: 'Repeats',
+  repeatsLine: (title: string, every: string, varies: boolean) =>
+    `${title} · ${every}${varies ? ' · varies' : ''}`,
+  everyWord: { weekly: 'weekly', monthly: 'monthly', yearly: 'yearly' },
+  /** The notice of a run that counts an estimate, and its button. */
+  estimateNote: (title: string, n: number) =>
+    `Estimate: ${
+      n === 0
+        ? `the usual amount of ${title}`
+        : n === 1
+          ? `the last ${title} bill`
+          : `the average of the last ${n} ${title} bills`
+    }. It counts now. Put in the real amount when the bill comes.`,
+  putRealBill: 'Put in the real bill',
   status: { active: 'Active', paused: 'Paused', ended: 'Ended' },
   row: {
     next: (date: string) => `Next run: ${date}`,
@@ -18,6 +33,16 @@ export const recurring = {
     nextPaused: 'Next run: none while paused',
     resumedFrom: (date: string) => `Skips runs before ${date}`,
     broken: 'The schedule is not valid. Edit the bill.',
+    every: { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' },
+    varies: 'amount varies',
+    /** "19th", the day of the month a monthly or yearly bill runs on. */
+    day: (n: number) => {
+      const teen = n % 100 >= 11 && n % 100 <= 13;
+      const end = teen ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10];
+      return `${n}${end ?? 'th'}`;
+    },
+    runs: (n: number) => (n === 1 ? '1 run' : `${n} runs`),
+    since: (month: string) => `since ${month}`,
     pause: (title: string) => `Pause ${title}`,
     pauseShort: 'Pause',
     resume: (title: string) => `Resume ${title}`,
@@ -39,7 +64,36 @@ export const recurring = {
     titleEdit: 'Edit recurring bill',
     notFound: 'This recurring bill does not exist or was deleted.',
     descriptionHint: 'For example: Rent',
-    amountHint: 'The amount of each run.',
+    amountEstimate: 'Amount · Estimate',
+    amount: {
+      title: 'Amount',
+      titleMore: ' changes',
+      modesLabel: 'How the amount changes',
+      stepsLabel: 'Amount steps',
+      modes: { same: 'Same', steps: 'Steps', varies: 'Varies' },
+      from: (date: string) => `From ${date}`,
+      now: 'Now',
+      firstRun: 'First run',
+      stepAmount: (date: string) => `Amount from ${date}`,
+      removeStep: (date: string) => `Remove the step from ${date}`,
+      addStep: 'Change the amount from a date',
+      stepDate: 'Step starts',
+      estimate: 'Estimate',
+      estimateFrom: (n: number) => (n === 1 ? 'The last bill' : `Average of the last ${n} bills`),
+      estimateNone: 'The amount above, until a real bill is in',
+      estimateHint:
+        'Each run counts the estimate at once. Put in the real bill on the expense when it comes.',
+      sourcesLabel: 'Estimate from',
+      sources: { recent: 'Last bills', amount: 'Set amount' },
+      estimateSet: 'The amount above, such as a Direct Debit',
+      estimateSetHint:
+        'Each run counts the set amount at once. When the real bill comes, put it in on the runs it covers.',
+      errors: {
+        amount: 'Steps: enter an amount for each step.',
+        before: 'Steps: each step starts after the first date.',
+        twice: 'Steps: two steps start on the same date.',
+      },
+    },
     foreignHint: 'Each run uses the rate of its run date and is added when that rate is ready.',
     repeats: 'Repeats every',
     frequencies: { weekly: 'Week', monthly: 'Month', yearly: 'Year' },

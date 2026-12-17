@@ -106,7 +106,7 @@ pnpm --filter @balance/web dev
 
 `API_ENV=development` accepts the example passwords and the in-memory file store. Never use it on a server. `config/api.env.example` lists every setting.
 
-The README and the user guide show the app pictures in `docs/design/app`. To retake them, run `pnpm design:docs` (e2e spec 49 on the shared fixture `docs/design/fixture.json`). In CI, run the Design pictures workflow by hand.
+The README and the user guide show the app pictures in `docs/design/app`. To retake them, run `pnpm design:docs` (e2e spec 49 on the shared fixture `docs/design/fixture.json`). In CI, run the Design pictures workflow by hand. The design boards live in `docs/design/canvas`, and `pnpm design:boards` draws their pictures (see `docs/design/design-map.md`).
 
 ## 4. Run the tests
 
@@ -148,6 +148,8 @@ pnpm --filter @balance/tools-docs lint:docs
 
 [CONTRIBUTING.md](../../CONTRIBUTING.md) lists every check that CI runs.
 
+Read the [testing rules](testing-rules.md) before you write or review a test. They end with a checklist for a sweep of the suite.
+
 ## 5. Where to start reading
 
 | To understand | Read | Then the code |
@@ -163,6 +165,7 @@ pnpm --filter @balance/tools-docs lint:docs
 | Document | Question it answers |
 |---|---|
 | [Contributing](../../CONTRIBUTING.md) | What does a change need before review? |
+| [Testing rules](testing-rules.md) | What makes a good test, and how do I check one? |
 
 ## 7. Tech stack
 
@@ -236,7 +239,7 @@ flowchart LR
     edit["Edit the schema"] --> gen["pnpm --filter @balance/api db:generate"]
     gen --> review["Read the SQL. Add a comment at the top."]
     review --> test["pnpm test"]
-    test --> ci["CI: drift check, Postgres 17 and 19, major upgrade"]
+    test --> ci["CI: drift check; Database workflow: Postgres 17 and 19, major upgrade"]
 ```
 
 ### 9.1 How migrations run
@@ -287,6 +290,19 @@ BALANCE_TEST_POSTGRES_URL=postgres://postgres:postgres@localhost:5432/postgres p
 
 Each pull request runs these checks in CI. Each one has a command, so you can run it before you push.
 
+A pull request runs only the checks that are fast or that its changes can break, so it starts few jobs and waits less for a free runner. The rest wait for `main` and the release:
+
+| Check | Pull request | Push to `main` and release |
+|---|---|---|
+| Format, lint, types, module graph, build, bundle size, request audit (`check` job) | Always | Always |
+| Board pictures match their sources (`pnpm design:boards --check`) | When it changes `docs/design` or `tools/ci/src/design-review` | Always |
+| Audits, dependency review and docs lint (`audit` job) | Always | Always |
+| Unit tests in two halves, then coverage | Always | Always |
+| End-to-end tests in two halves | Always. Spec 49 scores the light theme only. | Always. Spec 49 scores light and dark. |
+| Postgres 17 and 19 and the major upgrade (Database workflow) | When it changes the schema, migrations, `apps/api/src/db`, `deploy` or the lockfile (`paths` in `.github/workflows/database.yml`) | Always |
+| Mutation testing of changed lines (section 10.4) | When it changes `packages/core` | Release: every shard in full |
+| CodeQL (section 10.6) | Always | Always |
+
 | Check | Command | Fails when |
 |---|---|---|
 | Coverage | `pnpm test:coverage` | Coverage falls under the floor in `vitest.config.ts`. |
@@ -305,7 +321,7 @@ Each pull request runs these checks in CI. Each one has a command, so you can ru
 | Secrets | `gitleaks dir .` | A file holds something that looks like a key or token (`.gitleaks.toml`). |
 | Dockerfile | `docker compose -f tools/ci/audit/compose.yaml run --rm hadolint` | hadolint finds a warning or error in `deploy/Dockerfile` (`.hadolint.yaml`). |
 | Known vulnerabilities | `pnpm audit --prod` | A production dependency has a moderate or worse advisory. Dev dependencies only warn. |
-| New dependency | dependency-review (pull requests only) | The pull request adds a production dependency with a moderate or worse advisory. |
+| New dependency | dependency review in the `audit` job (pull requests only) | The pull request adds a production dependency with a moderate or worse advisory. |
 | Workspace manifests | `pnpm exec sherif` | Two packages ask for different versions of one dependency, or a manifest breaks another sherif rule. |
 | Licences | `pnpm --filter @balance/tools-ci licences` | A production dependency has a licence outside `tools/ci/licences.config.json`. |
 
@@ -348,10 +364,10 @@ Where each budget should get to:
 
 | Budget | Limit | Target |
 |---|---|---|
-| Start page script | 199.6 kB | 150 kB |
+| Start page script | 200.8 kB | 150 kB |
 | Start page styles | 13.9 kB | 10 kB |
-| Receipt scan script | 80.3 kB | 60 kB |
-| All app scripts, without the PDF and OCR libraries | 493.4 kB | 350 kB |
+| Receipt scan script | 60.5 kB | 60 kB |
+| All app scripts, without the PDF and OCR libraries | 522.6 kB | 350 kB |
 | Precache (raw) | 2,179 kB | 1,500 kB |
 
 Lower a limit when a change brings its size down, so the gain stays.
@@ -394,7 +410,7 @@ Some mutants change nothing a caller can see, for example a fast path that gives
 // Stryker disable next-line ConditionalExpression: the slow path gives the same result
 ```
 
-Each pull request runs Stryker on the lines it changes in the shard modules, in the `mutation-changed` job. `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. The report is the `mutation-changed` artifact. Run the same on your machine:
+A pull request that changes `packages/core` runs Stryker on its changed lines in the shard modules. The Mutation (changed lines) workflow runs it (`.github/workflows/mutation-changed.yml`). `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. The report is the `mutation-changed` artifact. Run the same on your machine:
 
 ```bash
 STRYKER_MUTATE="$(pnpm --silent --filter @balance/tools-ci changed-mutants origin/main)" pnpm mutation
@@ -477,7 +493,8 @@ The tag starts the Release workflow. Its name is `v` and then a version such as 
 | Job | What it does |
 |---|---|
 | `version` | Reads the version from the tag and checks its format. |
-| `ci` | Runs every job of the CI workflow. |
+| `ci` | Runs every job of the CI workflow, with both themes of spec 49 and the board pictures check. |
+| `database` | Runs the Database workflow: migrations on Postgres 17 and 19, and the major upgrade. |
 | `mutation` | Runs the four mutation shards of section 10.4 at the same time. |
 | `lighthouse` | Builds the web app and packs it. Runs Lighthouse three times on the start page and on Create group. Budgets are in `lighthouserc.json`. |
 | `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile` and saves each one as a file. Nothing is pushed to a registry. Scans each image with Trivy and writes its SBOM (section 10.8). |
@@ -500,7 +517,7 @@ Each file also has a signed build provenance attestation. `gh attestation verify
 
 After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
 
-After the release, the `screenshots` job runs the Design pictures workflow (`.github/workflows/design-pictures.yml`) on `main`: it takes every picture in `docs/design` again (`pnpm design:docs` and `pnpm design:parts`), uploads them as the `design-pictures` artifact and, when a picture changed, opens a pull request named "Design pictures after vX". Run that workflow by hand (Actions, Design pictures, Run workflow) to retake the pictures from any branch for review. Opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
+After the release, the `screenshots` job runs the Design pictures workflow (`.github/workflows/design-pictures.yml`) on `main`: it takes every picture in `docs/design` again (`pnpm design:docs`, `pnpm design:parts` and `pnpm design:boards`), uploads them as the `design-pictures` artifact and, when a picture changed, opens a pull request named "Design pictures after vX". Run that workflow by hand (Actions, Design pictures, Run workflow) to retake the pictures from any branch for review. Opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
 
 When a check fails, no release is made. Fix it on `main`, then push a new tag with the next patch version. Do not move a pushed tag.
 

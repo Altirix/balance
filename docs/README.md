@@ -32,5 +32,6 @@ These documents describe how Balance is built. Read the [developer guide](guide/
 | [Developer guide](guide/developer-guide.md) | What is where, how do I run it and test it, and where do I start reading? |
 | [Board vs app](design/design-map.md) | How does each screen of the app compare with its board on the design canvas? |
 | [Contributing](../CONTRIBUTING.md) | What does a change need before review? |
+| [Testing rules](guide/testing-rules.md) | What makes a good test, and how do I check one? |
 
 The README and the user guide use the app pictures in `design/app/`, taken by e2e spec 49 (`pnpm design:docs`).

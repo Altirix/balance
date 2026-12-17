@@ -10,6 +10,10 @@ import {
 } from '../../group/local';
 import { createSyncEngine, type RunResult } from '../../sync/engine';
 import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
+import type { UploadFn } from '../../api/attachments';
+import { asPhotoRow, queueRestoredPhotos } from '../attachments/photos';
+import { runUploadQueue } from '../attachments/queue';
+import type { ImportPlan } from './plan';
 
 /** Most rounds that an import waits for the sync engine before it reports a stall. */
 const MAX_ROUNDS = 600;
@@ -197,4 +201,98 @@ export async function runImport(
   const total = plan.replay.length;
   const tally = await syncOutbox(plan.groupId, { total, onProgress }, send);
   return { groupId: plan.groupId, ...tally };
+}
+
+/**
+ * Longest time without a photo done that a restore keeps sending, in milliseconds. The upload
+ * budget of a group refills over a minute, so a long restore waits out rate limits within it.
+ */
+const PHOTO_STALL_MS = 3 * 60 * 1000;
+
+/** Stops of the upload queue that the restore waits out. The others wait for the background queue. */
+const WAIT_OUT = new Set<string | null>(['rate', 'server', null]);
+
+/** What became of the photos of a backup restore. */
+export interface PhotoRestoreTally {
+  /** Photos that the server holds now, with their `attachment.added` confirmed. */
+  readonly restored: number;
+  /** Photos that the server refused for good. */
+  readonly refused: number;
+  /** Photos that still wait. They go out in the background, like any photo picked offline. */
+  readonly waiting: number;
+}
+
+/** Seams of the photo step. Production values are the defaults; tests pass fakes. */
+export interface PhotoRestoreDeps extends ImportDeps {
+  readonly upload?: UploadFn;
+  readonly now?: () => number;
+}
+
+/**
+ * The photos of a backup restore, after `runImport` replayed the history: each file is stored on
+ * this device as a waiting photo with the IDs of the plan, the upload queue sends the files, and
+ * their `attachment.added` events go out like the rest of the history. A retry with the same plan
+ * stores nothing twice and sends the same IDs. Photos the run cannot send stay queued, and the app
+ * sends them later on its own. Reports `onProgress(done, total)` over the files.
+ */
+/**
+ * How long a restore waits before the next run of the upload queue: until the latest retry time
+ * of its photos after a rate limit or server error (the queue stopped on it), else the soonest.
+ */
+function retryWait(
+  rows: readonly (ReturnType<typeof asPhotoRow> | undefined)[],
+  now: number,
+  stopped: boolean,
+): number {
+  const times = rows.flatMap((row) =>
+    row?.state === 'queued' && row.data.retry_at !== null ? [row.data.retry_at] : [],
+  );
+  if (times.length === 0) return BUSY_WAIT_MS;
+  const at = stopped ? Math.max(...times) : Math.min(...times);
+  return Math.max(BUSY_WAIT_MS, at - now);
+}
+
+export async function restorePhotos(
+  plan: Pick<ImportPlan, 'groupId' | 'photos'>,
+  /** Checked photo files by the attachment ID of the file (`matchBackupPhotos`). */
+  blobs: ReadonlyMap<string, Blob>,
+  onProgress: Progress = () => {},
+  deps: PhotoRestoreDeps = {},
+): Promise<PhotoRestoreTally> {
+  const send = sendDeps(deps);
+  const { db, wait } = send;
+  const photos = plan.photos.flatMap((p) => {
+    const blob = blobs.get(p.sourceId);
+    return blob === undefined ? [] : [{ ...p, groupId: plan.groupId, blob }];
+  });
+  const total = photos.length;
+  if (total === 0) return { restored: 0, refused: 0, waiting: 0 };
+  await queueRestoredPhotos(db, photos);
+  const ids = new Set(photos.map((p) => p.id));
+  const rows = async () => (await db.attachments.bulkGet([...ids])).map((row) => asPhotoRow(row));
+  const states = async () => (await rows()).map((row) => row?.state ?? 'failed');
+  const now = deps.now ?? Date.now;
+  const queue = { db, now, ...(deps.upload ? { upload: deps.upload } : {}) };
+  let done = -1;
+  let progressAt = now();
+  for (;;) {
+    const current = await states();
+    const finished = current.filter((s) => s === 'uploaded' || s === 'failed').length;
+    onProgress(finished, total);
+    if (finished > done) [done, progressAt] = [finished, now()];
+    if (finished === total || now() - progressAt > PHOTO_STALL_MS) break;
+    const result = await runUploadQueue(plan.groupId, queue);
+    // Offline, a full server or no access: the rest waits for the background queue.
+    if (!WAIT_OUT.has(result.stopped)) break;
+    if (result.uploaded + result.failed === 0 || result.stopped !== null) {
+      await wait(retryWait(await rows(), now(), result.stopped !== null));
+    }
+  }
+  const added = (row: OutboxRow) =>
+    row.event.type === 'attachment.added' && ids.has(row.event.entity_id);
+  const events = await syncOutbox(plan.groupId, { total, onProgress: () => {} }, send, added);
+  const end = await states();
+  const refused = end.filter((s) => s === 'failed').length + events.refused;
+  const restored = end.filter((s) => s === 'uploaded').length - events.refused - events.waiting;
+  return { restored, refused, waiting: total - restored - refused };
 }

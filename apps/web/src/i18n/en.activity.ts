@@ -200,7 +200,7 @@ export const activity = {
     kindExpense: 'Deleted expense',
     kindPayment: 'Deleted payment',
     kindOther: 'Deleted item',
-    readOnly: 'This item was deleted. You see its last content. You cannot change it here.',
+    readOnly: 'Deleted, read only.',
     deletedBy: (who: string, when: string) => `Deleted by ${who}, ${when}`,
     back: 'Back to activity',
     notFoundTitle: 'Nothing to show',

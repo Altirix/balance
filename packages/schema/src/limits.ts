@@ -104,6 +104,12 @@ export const MAX_MEMBER_PERIODS = 50;
  */
 export const MAX_RECURRING_CATCH_UP = 400;
 
+/**
+ * Most amount steps on one recurring bill: about ten years of a yearly change, or several years
+ * of an imported history whose amount or split changed now and then.
+ */
+export const MAX_RECURRING_STEPS = 60;
+
 /** Largest length of a group name. */
 export const MAX_GROUP_NAME_LENGTH = 100;
 
@@ -399,6 +405,13 @@ export const MAX_DEMO_RESET_HOURS = 168;
  * size before it reads the text, so a huge file never fills the memory.
  */
 export const MAX_EXPORT_FILE_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Largest backup zip (F13) that the client reads for a restore: 512 MiB. It holds the JSON export
+ * and the photo files, each at most `MAX_ATTACHMENT_BYTES`. The client checks the size before it
+ * reads the file, and the size each entry declares before it unpacks one.
+ */
+export const MAX_BACKUP_FILE_BYTES = 512 * 1024 * 1024;
 
 /**
  * Largest number of events in a JSON export file. Same value as `quota.maxEventsPerGroup`

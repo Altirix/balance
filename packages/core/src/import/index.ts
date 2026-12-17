@@ -10,7 +10,7 @@ export {
 } from './issues';
 export {
   CSV_LIMITS,
-  decodeUtf8,
+  decodeText,
   parseCsv,
   utf8ByteLength,
   type CsvLimits,
@@ -64,3 +64,5 @@ export {
 } from './plan';
 export * from './settleup/index';
 export { nameSkeleton } from './lookalike';
+export * from './repeats';
+export * from './bills';

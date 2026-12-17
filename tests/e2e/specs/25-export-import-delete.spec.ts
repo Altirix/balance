@@ -76,7 +76,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   expect(csv.text).toContain('EUR');
   expect(csv.text).toContain('5.00');
   expect(csv.text).not.toContain(link.token);
-  const json = await downloadFile(a.page, 'Download full copy');
+  const json = await downloadFile(a.page, 'Download without photos');
   expect(json.text).not.toContain(link.token);
   const copy = JSON.parse(json.text) as {
     events: { type: string; payload: { currency?: string } }[];
@@ -95,6 +95,10 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   });
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
   await a.page.getByLabel('Match for Cleo').selectOption({ label: 'Chloe' });
+  await a.page.getByRole('button', { name: 'Next' }).click();
+  // The repeat bills step: nothing in this file comes back each month.
+  await expect(a.page.getByRole('heading', { name: 'Repeat bills' })).toBeVisible();
+  await expect(a.page.getByRole('button', { name: 'Next' })).toBeEnabled();
   await a.page.getByRole('button', { name: 'Next' }).click();
   await expect(a.page.getByText('The check passed. The balances match the file.')).toBeVisible();
   await a.page.getByRole('button', { name: 'Import', exact: true }).click();

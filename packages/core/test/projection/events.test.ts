@@ -309,6 +309,22 @@ describe('one test for each event type', () => {
     expect(log.state.recurring[IDS.recurring]?.data.amount).toBe(6000);
   });
 
+  it('recurring.updated with amount steps checks the members of every step', () => {
+    const { log, ana, ben } = richGroup();
+    const base = recurringPayload(ben, ana, 6000);
+    const step = { from: '2099-01-01', amount: 7000, payer_member_id: ana, preset_id: null };
+    const withSteps = { ...base, steps: [{ ...step, split: base.split }] };
+    log.add(IDS.recurring, body('recurring.updated', withSteps));
+    expect(log.state.recurring[IDS.recurring]?.data.steps).toHaveLength(1);
+    const stranger = { ...step, payer_member_id: '0190b000-0000-7000-8000-00000000dead' };
+    expect(() =>
+      log.add(
+        IDS.recurring,
+        body('recurring.updated', { ...base, steps: [{ ...stranger, split: base.split }] }),
+      ),
+    ).toThrow();
+  });
+
   eventTest('recurring.paused', () => {
     const { log } = richGroup();
     log.add(IDS.recurring, body('recurring.paused'));

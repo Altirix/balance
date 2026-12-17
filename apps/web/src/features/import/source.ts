@@ -53,7 +53,7 @@ const IMPORT_SOURCES = {
       );
     },
   },
-  /** Settle Up export (04 Algorithms section 11). The format was not checked against a real file. */
+  /** Settle Up export (04 Algorithms section 11). Checked against one real export (UTF-16 LE). */
   settleup: {
     parse: parseSettleUpCsv,
     plan: (file, options) => planSettleUpImport(file as SettleUpFile, options),

@@ -1,3 +1,4 @@
+export * from './backup';
 export * from './constants';
 export * from './csv';
 export * from './download';

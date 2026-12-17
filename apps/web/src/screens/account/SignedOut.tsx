@@ -75,11 +75,7 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
             maxLength={MAX_PASSKEY_LABEL_LENGTH}
             autoComplete="off"
             onChange={(e) => setLabel(e.target.value)}
-            aria-describedby="passkey-label-hint"
           />
-          <p id="passkey-label-hint" className="field__hint">
-            {a.create.labelHint}
-          </p>
         </div>
         <button type="submit" className="button" disabled={busy}>
           {a.create.submit}

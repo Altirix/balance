@@ -1,6 +1,7 @@
 import type { ClientEvent } from '@balance/schema';
 import { SAME_CURRENCY_RATE } from '../fx';
 import { normalizeRate } from '../fx';
+import type { PlannedRepeat, RepeatChoice } from './bills';
 import { splitwiseCategoryEntityId } from './categories';
 import { currencyCheck, hasOwn, normalName, planMembers, startPlan } from './common';
 import { finishPlan, type PlanIssues } from './events';
@@ -63,6 +64,8 @@ export interface SplitwiseImportOptions extends ImportContext {
    * unit, as a plain decimal string (04 Algorithms section 10.5). Keys are currency codes.
    */
   readonly rates: Readonly<Record<string, string>>;
+  /** Choices of the "Repeat bills" step; series not named keep what was found. */
+  readonly repeats?: readonly RepeatChoice[];
   /** Lower-case hex SHA-256 of the file bytes, for `import.committed`. */
   readonly fileSha256: string;
   /**
@@ -136,6 +139,10 @@ export interface BaseBalance {
 
 export interface ImportCounts {
   readonly rows: number;
+  /** Repeat series kept as recurring bills. */
+  readonly recurringBills: number;
+  /** Expense rows that become runs of those bills (counted in `expenses` too). */
+  readonly runs: number;
   readonly expenses: number;
   readonly settlements: number;
   readonly skipped: number;
@@ -162,6 +169,8 @@ export interface ImportPlan {
   /** Base currency balance change of each member; null when a rate is missing. */
   readonly baseBalances: readonly BaseBalance[] | null;
   readonly counts: ImportCounts;
+  /** Rows of one name that come back each month, and whether each becomes a recurring bill. */
+  readonly repeats: readonly PlannedRepeat[];
   /** Earliest and latest row date; null when the file has no rows. */
   readonly dateRange: { readonly from: string; readonly to: string } | null;
   /**

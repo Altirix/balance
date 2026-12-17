@@ -3,9 +3,8 @@ import type { RosterErrorCode } from '@balance/core';
 /** The section of the member screen where a member saves payment details. */
 const handles = {
   heading: 'Payment details',
-  hint: 'Monzo, Revolut, PayPal, Venmo, a UK bank account, IBAN or other bank details. Everyone in the group can see them.',
+  hint: 'Everyone in the group can see them.',
   add: 'Add a payment detail',
-  pickHint: 'Other members use it to pay this member.',
   fields: {
     monzo: 'Monzo.me name',
     revolut: 'Revolut.me tag',
@@ -87,7 +86,6 @@ export const members = {
   filterPlaceholder: 'Type a name',
   add: {
     nameHint: 'For example: Dan',
-    moveInHint: 'The member is active from this day.',
     submit: 'Add member',
     added: (name: string) => `${name} was added.`,
     errorName: (max: number) => `Enter a name. Use 1 to ${max} characters.`,

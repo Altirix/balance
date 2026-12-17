@@ -20,7 +20,7 @@ import { formatAmount } from '../../features/expenses/format';
 import { inactiveOnDate, initialOf, memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
-import { billOfExpense } from '../../features/recurring';
+import { billOfExpense, estimateBasis } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
 import { formatShortDate, joinNames } from '../../group/format';
 import { t } from '../../i18n';
@@ -90,6 +90,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
         }
       />
       <Hero record={record} refunded={refunded} both={both} foreign={foreign} />
+      <EstimateNotice state={state} record={record} />
       <InactiveNotice state={state} record={record} today={today} />
 
       <Fields
@@ -174,7 +175,13 @@ function Hero(props: {
   return (
     <>
       <AmountHero label={data.title} labelKind={{ title: 'screen-title' }}>
-        <Money text={both(data.amount, data.base_amount)} />
+        <Money
+          text={
+            data.estimate === true
+              ? t.expenses.list.rowApprox(both(data.amount, data.base_amount))
+              : both(data.amount, data.base_amount)
+          }
+        />
         {foreign && data.rate_source === 'provisional' ? <ProvisionalMark /> : null}
         {data.amount < 0 ? <span className="badge">{t.common.refund}</span> : null}
         {refunded ? (
@@ -268,18 +275,40 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The recurring bill the expense came from, or that it was deleted. */
+/** Repeats (16 Dec): the bill the expense is a run of, how often, and whether it varies. */
 function BillField({ bill }: { bill: ReturnType<typeof billOfExpense> }) {
   if (bill === null) return null;
+  const r = t.recurring;
   return (
-    <Field label={t.recurring.detailLabel}>
-      <span className="badge">{t.recurring.mark}</span>{' '}
+    <Field label={r.repeatsLabel}>
       {bill.title === null ? (
-        t.recurring.markDeleted
+        r.markDeleted
       ) : (
-        <Link to={`/more/recurring/${bill.id}`}>{t.recurring.detailLink(bill.title)}</Link>
+        <Link to={`/more/recurring/${bill.id}`} aria-label={r.detailLink(bill.title)}>
+          {r.repeatsLine(bill.title, r.everyWord[bill.frequency], bill.varies)}
+        </Link>
       )}
     </Field>
+  );
+}
+
+/** A run that counts an estimate: what it is, and the way to put in the real bill. */
+function EstimateNotice(props: { state: ProjectionState; record: ExpenseRecord }) {
+  const { record } = props;
+  if (record.data.estimate !== true) return null;
+  const bill = billOfExpense(props.state, record);
+  const title = (bill?.title ?? record.data.title).toLowerCase();
+  return (
+    <div className="notice notice--info" role="status">
+      <div className="notice__body">
+        <p>{t.recurring.estimateNote(title, estimateBasis(props.state, record))}</p>
+        <div className="notice__actions">
+          <Link className="button" to={`/expenses/${record.id}/bill`}>
+            {t.recurring.putRealBill}
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }
 
