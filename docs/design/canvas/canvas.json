@@ -3943,6 +3943,150 @@
    "h": 900,
    "title": "Assign items of a saved receipt: uneven shares for one item, dark",
    "page": "scanitems"
+  },
+  "AccountSsoSignedOut.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, signed out, SSO and passkeys",
+   "w": 390,
+   "x": 0,
+   "y": 8400
+  },
+  "AccountSsoSignedOutDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, signed out, SSO and passkeys, dark",
+   "w": 390,
+   "x": 470,
+   "y": 8400
+  },
+  "AccountSsoRefused.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, SSO sign-in not allowed",
+   "w": 390,
+   "x": 0,
+   "y": 9600
+  },
+  "AccountSsoRefusedDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, SSO sign-in not allowed, dark",
+   "w": 390,
+   "x": 470,
+   "y": 9600
+  },
+  "AccountSsoSignedIn.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, SSO linked",
+   "w": 390,
+   "x": 0,
+   "y": 10800
+  },
+  "AccountSsoSignedInDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, SSO linked, dark",
+   "w": 390,
+   "x": 470,
+   "y": 10800
+  },
+  "AccountSsoMove.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Move to SSO only, confirm",
+   "w": 390,
+   "x": 0,
+   "y": 12000
+  },
+  "AccountSsoMoveDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Move to SSO only, confirm, dark",
+   "w": 390,
+   "x": 470,
+   "y": 12000
+  },
+  "AccountSsoUnlinked.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, SSO not linked",
+   "w": 390,
+   "x": 0,
+   "y": 13200
+  },
+  "AccountSsoUnlinkedDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, SSO not linked, dark",
+   "w": 390,
+   "x": 470,
+   "y": 13200
+  },
+  "AccountSsoOnlySignedOut.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, signed out, SSO only",
+   "w": 390,
+   "x": 0,
+   "y": 14400
+  },
+  "AccountSsoOnlySignedOutDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, signed out, SSO only, dark",
+   "w": 390,
+   "x": 470,
+   "y": 14400
+  },
+  "AccountSsoOnlySignedIn.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, SSO only",
+   "w": 390,
+   "x": 0,
+   "y": 15600
+  },
+  "AccountSsoOnlySignedInDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, SSO only, dark",
+   "w": 390,
+   "x": 470,
+   "y": 15600
+  },
+  "AccountSsoLinkOnly.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, made before SSO only",
+   "w": 390,
+   "x": 0,
+   "y": 16800
+  },
+  "AccountSsoLinkOnlyDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, made before SSO only, dark",
+   "w": 390,
+   "x": 470,
+   "y": 16800
   }
  },
  "createdOnFiles": {
@@ -6034,7 +6178,23 @@
   "Scan.dc.html",
   "ScanDark.dc.html",
   "ScanShares.dc.html",
-  "ScanSharesDark.dc.html"
+  "ScanSharesDark.dc.html",
+  "AccountSsoSignedOut.dc.html",
+  "AccountSsoSignedOutDark.dc.html",
+  "AccountSsoRefused.dc.html",
+  "AccountSsoRefusedDark.dc.html",
+  "AccountSsoSignedIn.dc.html",
+  "AccountSsoSignedInDark.dc.html",
+  "AccountSsoMove.dc.html",
+  "AccountSsoMoveDark.dc.html",
+  "AccountSsoUnlinked.dc.html",
+  "AccountSsoUnlinkedDark.dc.html",
+  "AccountSsoOnlySignedOut.dc.html",
+  "AccountSsoOnlySignedOutDark.dc.html",
+  "AccountSsoOnlySignedIn.dc.html",
+  "AccountSsoOnlySignedInDark.dc.html",
+  "AccountSsoLinkOnly.dc.html",
+  "AccountSsoLinkOnlyDark.dc.html"
  ],
  "pages": [
   {

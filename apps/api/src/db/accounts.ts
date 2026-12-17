@@ -100,7 +100,7 @@ async function insertPasskey(tx: Transaction, accountId: string, key: NewPasskey
   );
 }
 
-/** How long a session lasts and what it opens (D53). Left out: until signed out, everything. */
+/** How long a session lasts and what it opens (D57). Left out: until signed out, everything. */
 export interface SessionTerms {
   /** Last day the session works: SSO sessions go back to the provider after it. */
   expiresOn?: string | null;
@@ -184,7 +184,7 @@ export async function findPasskey(
   return { ...row, transports: row.transports === '' ? [] : row.transports.split(',') };
 }
 
-/** True when the account is linked to SSO (D53), which is a way in of its own. */
+/** True when the account is linked to SSO (D57), which is a way in of its own. */
 async function hasSsoLink(tx: Pick<Database, 'select'>, accountId: string): Promise<boolean> {
   const [link] = await tx
     .select({ id: accountSsoLinks.accountId })
@@ -195,7 +195,7 @@ async function hasSsoLink(tx: Pick<Database, 'select'>, accountId: string): Prom
 
 /**
  * The terms of a session made without SSO (passkey or recovery code). On an SSO-only server
- * (D53) an account linked to SSO must sign in there, and an unlinked one gets a link-only session.
+ * (D57) an account linked to SSO must sign in there, and an unlinked one gets a link-only session.
  */
 async function passkeyTerms(
   tx: Transaction,
@@ -230,7 +230,7 @@ export interface FoundSession {
 }
 
 /**
- * The session of a hash, or null when there is none or it ran out (D53). The hashes are compared
+ * The session of a hash, or null when there is none or it ran out (D57). The hashes are compared
  * in constant time. A `linkOnly` session opens the account routes only.
  */
 export async function findAccountSession(
@@ -249,7 +249,7 @@ export async function findAccountSession(
 
 /**
  * The account a session acts for in a group, or null. A `linkOnly` session acts for no one: on an
- * SSO-only server an account must link SSO before it can change its members (D53).
+ * SSO-only server an account must link SSO before it can change its members (D57).
  */
 export async function findSession(
   db: Pick<Database, 'select'>,

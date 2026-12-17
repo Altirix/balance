@@ -17,7 +17,7 @@ export interface AccountAuthEnv {
   Variables: { accountId: string; sessionHash: Uint8Array };
 }
 
-/** The 403 of a link-only session on a route it does not open (D53). */
+/** The 403 of a link-only session on a route it does not open (D57). */
 function ssoOnly(c: Context): Response {
   return c.json(errorBody(SSO_ONLY_CODE, 'Link SSO to this account first.'), 403);
 }
@@ -44,8 +44,8 @@ export function readSessionHash(c: Context): Uint8Array | null {
 /**
  * Middleware of the account routes of a signed-in device (D52). Reads `X-Account-Session`, finds
  * its account by the SHA-256 hash, and sets `accountId`. A request whose session opens no account,
- * or ran out (D53), is charged to the failed-auth budget of its IP, like a wrong group token (F3).
- * A link-only session (D53) passes only where `linkOnly` is set.
+ * or ran out (D57), is charged to the failed-auth budget of its IP, like a wrong group token (F3).
+ * A link-only session (D57) passes only where `linkOnly` is set.
  */
 export function accountAuth(
   db: Database,

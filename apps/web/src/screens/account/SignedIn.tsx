@@ -76,7 +76,7 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
   }, []);
 
   const add = () => void run(async () => setAccount(await addPasskey(t.common.thisDevice)));
-  // SSO (D53): an SSO-only server hides what no longer signs in there. An account that moved to
+  // SSO (D57): an SSO-only server hides what no longer signs in there. An account that moved to
   // SSO only shows no passkey card until it adds one again, and gets no new recovery code.
   const only = sso?.only === true;
   const showPasskeys = account !== null && account.passkeys.length > 0;

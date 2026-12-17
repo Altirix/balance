@@ -296,7 +296,7 @@ export const InstanceResponse = z.strictObject({
    */
   accounts: z.optional(z.boolean()),
   /**
-   * SSO sign-in (D53, `SSO_ISSUER`): the name on the button, and whether it is the only way in.
+   * SSO sign-in (D57, `SSO_ISSUER`): the name on the button, and whether it is the only way in.
    * Absent: no SSO.
    */
   sso: z.optional(

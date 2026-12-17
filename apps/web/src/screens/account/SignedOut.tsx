@@ -95,7 +95,7 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
         </form>
       )}
 
-      {/* On an SSO-only server, an account made before SSO signs in to link it (D53). */}
+      {/* On an SSO-only server, an account made before SSO signs in to link it (D57). */}
       <RowGroup
         id="sign-in-title"
         heading={sso?.only === true ? a.sso.olderHeading(sso.name) : a.signIn.heading}
@@ -116,7 +116,7 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
   );
 }
 
-/** The ways in that still open an account made before SSO, on an SSO-only server (D53). */
+/** The ways in that still open an account made before SSO, on an SSO-only server (D57). */
 const ONLY_ROWS = new Set<string>(['home', 'recover']);
 
 /** The ways in with an account made elsewhere; `home` signs in with a passkey right here. */

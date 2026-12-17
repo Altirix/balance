@@ -17,7 +17,7 @@ vi.mock('@simplewebauthn/browser', () => ({
   startAuthentication: async () => ({ id: 'credential' }),
 }));
 
-/** SSO sign-in on the account screen (D53), against the fake server with Kanidm as provider. */
+/** SSO sign-in on the account screen (D57), against the fake server with Kanidm as provider. */
 
 const a = en.account;
 const s = en.account.sso;
@@ -48,7 +48,7 @@ afterEach(async () => {
   await resetAll();
 });
 
-describe('SSO sign-in (D53)', () => {
+describe('SSO sign-in (D57)', () => {
   it('leaves for the provider with a session made on this device', async () => {
     const go = vi.fn();
     await startSsoSignIn(undefined, go);

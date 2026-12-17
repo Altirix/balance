@@ -1,7 +1,7 @@
 import { createSsoClient, type SsoClient } from './client';
 import { SSO_CALLBACK_PATH, type SsoConfig } from './config';
 
-/** SSO sign-in as the account routes use it (D53): the settings and the provider client. */
+/** SSO sign-in as the account routes use it (D57): the settings and the provider client. */
 export interface SsoSetup {
   config: SsoConfig;
   client: SsoClient;

@@ -1778,7 +1778,12 @@ async function restoreWithBill(device: Device): Promise<void> {
  */
 async function serverSays(
   page: Page,
-  settings: { demo?: boolean; accounts?: boolean; group_creation?: 'operator' },
+  settings: {
+    demo?: boolean;
+    accounts?: boolean;
+    group_creation?: 'operator';
+    sso?: { name: string; only: boolean };
+  },
 ): Promise<() => Promise<void>> {
   const url = '**/v1/instance';
   await page.route(url, async (route) => {
@@ -1884,6 +1889,86 @@ const ACCOUNT_FLOW: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('textbox', { name: 'Code' }).fill('9tq2-h3mx');
   },
 };
+
+/** What the SSO boards' account answers hold (D57): the account at each step of the flow. */
+type SsoAccount = 'linked' | 'unlinked' | 'moved' | 'linkOnly';
+
+/**
+ * The SSO boards (D57), on a device of their own, with Kanidm as the provider. The e2e server has
+ * no provider, so this device answers the account routes itself. "Continue with Kanidm" leaves for
+ * `/account?sso=signed_in` on this site: the same return the provider makes after a sign-in.
+ */
+function ssoFlow(): Record<string, (page: Page) => Promise<void>> {
+  let account: SsoAccount = 'linked';
+  let undoServer: (() => Promise<void>) | null = null;
+  const sso = (only: boolean) => ({ name: 'Kanidm', only });
+  const linked = { linked_on: '2026-12-17', last_used_on: '2026-12-17' };
+  const answer = () => ({
+    ...ACCOUNT,
+    passkeys: account === 'moved' || account === 'linkOnly' ? [] : ACCOUNT.passkeys,
+    sso: account === 'linked' || account === 'moved' ? linked : null,
+    recovery: account !== 'moved',
+    link_only: account === 'linkOnly',
+  });
+  async function serve(page: Page, only: boolean): Promise<void> {
+    if (undoServer !== null) await page.unroute('**/v1/instance');
+    undoServer = await serverSays(page, { accounts: true, sso: sso(only) });
+  }
+  async function signInWithKanidm(page: Page, next: SsoAccount): Promise<void> {
+    account = next;
+    await page.getByRole('button', { name: 'Continue with Kanidm' }).click();
+    await page.getByText('Signed in with Kanidm.').waitFor();
+    await page.waitForURL((url) => url.pathname === '/account' && url.search === '');
+    // The notice of the return is its own board; the next boards show the screen after it.
+    await page.reload();
+  }
+  return {
+    'account-sso-signed-out': async (page) => {
+      await serve(page, false);
+      await page.route('**/v1/accounts/**', async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith('/sso/start')) {
+          return route.fulfill({
+            json: { url: new URL('/account?sso=signed_in', page.url()).href },
+          });
+        }
+        if (path.endsWith('/sso/move')) {
+          account = 'moved';
+          return route.fulfill({ json: answer() });
+        }
+        if (path.endsWith('/sign-out')) return route.fulfill({ json: {} });
+        return route.fulfill({ json: answer() });
+      });
+      await page.goto('/account');
+    },
+    'account-sso-refused': async (page) => {
+      await page.goto('/account?sso=not_allowed');
+    },
+    'account-sso-signed-in': async (page) => {
+      await page.goto('/account');
+      await signInWithKanidm(page, 'linked');
+    },
+    'account-sso-move': async (page) => {
+      await page.getByRole('button', { name: 'Move to Kanidm only' }).click();
+    },
+    'account-sso-unlinked': async (page) => {
+      account = 'unlinked';
+      await page.reload();
+    },
+    'account-sso-only-signed-out': async (page) => {
+      await page.getByRole('button', { name: 'Sign out on this device' }).click();
+      await serve(page, true);
+      await page.reload();
+    },
+    'account-sso-only-signed-in': async (page) => {
+      await signInWithKanidm(page, 'moved');
+    },
+    'account-sso-link-only': async (page) => {
+      account = 'linkOnly';
+      await page.reload();
+    },
+  };
+}
 
 function locate(page: Page, element: DesignElement): Locator {
   if (element.text !== undefined) return page.getByText(matcher(element.text));
@@ -2025,6 +2110,7 @@ function reachable(id: string): boolean {
     PHOTO_SCAN,
     DESK_SCAN,
     ACCOUNT_FLOW,
+    ssoFlow(),
   ].some((flow) => flow[id] !== undefined);
 }
 
@@ -2193,6 +2279,20 @@ test('the app shows what each design board shows', async ({
       await reach(accountDevice.page);
       await checkScreen(accountDevice.page, screen);
       await sideBySide(browser, accountDevice.page, screen);
+    });
+  }
+
+  // The SSO boards (D57) follow one another on their own device, so each step is reached even
+  // when only some are wanted.
+  const ssoDevice: Device = await newDevice('F');
+  for (const [id, reach] of Object.entries(ssoFlow())) {
+    const screen = checked.find((s) => s.id === id);
+    if (screen === undefined) continue;
+    await test.step(id, async () => {
+      await reach(ssoDevice.page);
+      if (!wanted(id)) return;
+      await checkScreen(ssoDevice.page, screen);
+      await sideBySide(browser, ssoDevice.page, screen);
     });
   }
 });

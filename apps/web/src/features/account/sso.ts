@@ -11,7 +11,7 @@ import { newGroupToken } from '../../group/token';
 import { keepSession } from './session';
 
 /**
- * SSO sign-in on this device (D53). The device makes its session before it leaves for the
+ * SSO sign-in on this device (D57). The device makes its session before it leaves for the
  * provider, as for every other sign-in, and keeps it aside until the server says the sign-in
  * worked. The server ties the sign-in to this browser with a cookie, so a session made here can
  * only ever open the account of the person who signs in here.

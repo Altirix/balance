@@ -20,7 +20,7 @@ import { groups } from './groups';
 /**
  * Accounts (D52). An account holds no email, no name, and no password: only passkeys and the
  * SHA-256 of one recovery code. Dates only, no times (06 Privacy). An account that signs in only
- * through SSO (D53) has no recovery code: the provider is its way back in.
+ * through SSO (D57) has no recovery code: the provider is its way back in.
  */
 export const accounts = pgTable(
   'accounts',
@@ -68,7 +68,7 @@ export const accountPasskeys = pgTable(
 /**
  * Sessions of an account (D52): one row for each signed-in device. `session_hash` is SHA-256 of
  * the 128-bit session; the session itself is never stored. `id` orders the rows, so the oldest
- * session is dropped first at the cap. A session made through SSO (D53) ends after `expires_on`.
+ * session is dropped first at the cap. A session made through SSO (D57) ends after `expires_on`.
  * A `link_only` session (an account with no SSO link on a server with `SSO_ONLY=true`) opens the
  * account screen only: it cannot act as a linked member until the account links SSO.
  */
@@ -119,7 +119,7 @@ export const accountChallenges = pgTable(
 );
 
 /**
- * The SSO identity of an account (D53): at most one for each account, and each identity on one
+ * The SSO identity of an account (D57): at most one for each account, and each identity on one
  * account. `identity_hash` is SHA-256 of the issuer and the `sub` claim; no name or email is kept.
  */
 export const accountSsoLinks = pgTable(
@@ -139,7 +139,7 @@ export const accountSsoLinks = pgTable(
 );
 
 /**
- * SSO sign-ins in flight (D53): one row from the start to the callback, deleted when used. The
+ * SSO sign-ins in flight (D57): one row from the start to the callback, deleted when used. The
  * `state` and the browser cookie are stored as SHA-256; the nonce and the PKCE verifier only bind
  * the answer of the provider to this row. A sign-in carries the session hash the device made; a
  * link carries the account it links.

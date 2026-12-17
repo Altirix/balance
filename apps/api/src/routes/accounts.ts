@@ -108,7 +108,7 @@ type Reply =
 
 /**
  * Who may call a route: any IP within its account budget, the device-code poll budget, a full
- * session, or any session, a link-only one included (D53).
+ * session, or any session, a link-only one included (D57).
  */
 type Gate = 'ip' | 'poll' | 'session' | 'anySession';
 
@@ -116,13 +116,13 @@ interface Call<B> {
   body: B;
   accountId: string;
   sessionHash: Uint8Array;
-  /** The request, for the routes that set a cookie or read one (D53). */
+  /** The request, for the routes that set a cookie or read one (D57). */
   c: Context;
 }
 
 export interface AccountRoutesOptions {
   passkey: PasskeyConfig;
-  /** SSO sign-in (D53), or null when it is off. */
+  /** SSO sign-in (D57), or null when it is off. */
   sso?: SsoSetup | null;
   now?: () => Date;
 }
@@ -175,7 +175,7 @@ async function accountBody(
     sessions: info.sessions,
     sso: link === null ? null : { linked_on: link.linkedOn, last_used_on: link.lastUsedOn },
     recovery: await hasRecovery(db, accountId),
-    // On an SSO-only server, an account with no link opens the account screen only (D53).
+    // On an SSO-only server, an account with no link opens the account screen only (D57).
     link_only: ssoOnly && link === null,
   };
 }
@@ -314,7 +314,7 @@ function signInRoutes(kit: Kit): void {
   const { db, on, now, today, rpId, origin, offer, registration, registered } = kit;
   const { ssoOnly, closedWhenSsoOnly: open } = kit;
   // A new account: the challenge ID is the ID the account gets, so the passkey carries it.
-  // On an SSO-only server a new account comes through SSO only (D53).
+  // On an SSO-only server a new account comes through SSO only (D57).
   on(
     '/accounts/options/create',
     'ip',
@@ -376,7 +376,7 @@ function signInRoutes(kit: Kit): void {
       return { refuse: 'passkey' };
     }
     // On an SSO-only server a linked account is refused here and an unlinked one gets a
-    // link-only session (D53).
+    // link-only session (D57).
     const session = { counter: verified, sessionHash: hash(body.session), date: today() };
     await storeSignIn(db, key, { ...session, ssoOnly });
     return { account: key.accountId };

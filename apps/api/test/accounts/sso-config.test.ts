@@ -6,7 +6,7 @@ import { parseSsoConfig } from '../../src/accounts/sso/config';
 import { loadConfig } from '../../src/config';
 import { envReader, type Env } from '../../src/env';
 
-/** The SSO keys of config/sso.env (D53). */
+/** The SSO keys of config/sso.env (D57). */
 function read(env: Env, opts = { development: false, accountsOn: true }) {
   const issues: string[] = [];
   const config = parseSsoConfig(envReader(env), issues, opts);
@@ -19,7 +19,7 @@ const KANIDM = {
   SSO_CLIENT_SECRET: 'a-secret',
 };
 
-describe('SSO settings (D53)', () => {
+describe('SSO settings (D57)', () => {
   it('is off with no issuer', () => {
     expect(read({})).toEqual({ config: null, issues: [] });
   });

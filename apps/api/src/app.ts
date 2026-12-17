@@ -72,7 +72,7 @@ export interface AppDeps {
    */
   passkey?: PasskeyConfig | null;
   /**
-   * SSO sign-in (D53), from `config/sso.env`. Left out: off. Needs `passkey`: SSO signs in to
+   * SSO sign-in (D57), from `config/sso.env`. Left out: off. Needs `passkey`: SSO signs in to
    * accounts. `GET /v1/instance` then names the provider.
    */
   sso?: SsoSetup | null;
@@ -109,7 +109,7 @@ function accountAndLinkRoutes(
   return routes;
 }
 
-/** The account parts of `GET /v1/instance`: accounts (D52), and SSO (D53) only with accounts. */
+/** The account parts of `GET /v1/instance`: accounts (D52), and SSO (D57) only with accounts. */
 function instanceAccounts(deps: Pick<AppDeps, 'passkey' | 'sso'>) {
   const accounts = deps.passkey != null;
   const sso = accounts ? (deps.sso ?? null) : null;

@@ -21,7 +21,7 @@ import { addDays } from '../local-date';
 import type { Kit } from './accounts';
 
 /**
- * SSO routes (D53). A sign-in starts on the device, which makes its session as for every other
+ * SSO routes (D57). A sign-in starts on the device, which makes its session as for every other
  * sign-in; the server keeps the state, nonce and PKCE verifier, and ties the sign-in to this
  * browser with a `__Host-` cookie. The callback checks all of them before it signs in or links,
  * then sends the browser back to `/account?sso=<result>`. No token of the provider is kept.
@@ -143,7 +143,7 @@ export function ssoRoutes(kit: Kit, sso: SsoSetup): void {
     return { account: accountId };
   });
 
-  // Passkeys and the recovery code go; the account and its members stay (D53).
+  // Passkeys and the recovery code go; the account and its members stay (D57).
   on('/accounts/me/sso/move', 'session', z.unknown(), async ({ accountId }) => {
     await moveToSsoOnly(db, accountId);
     return { account: accountId };

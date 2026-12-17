@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { isLoopbackHost, isPlainUrl, readInt, readSwitch, type Get } from '../../env';
 
 /**
- * Settings of SSO sign-in (D53), from `config/sso.env`. SSO is OFF until `SSO_ISSUER` is set. It
+ * Settings of SSO sign-in (D57), from `config/sso.env`. SSO is OFF until `SSO_ISSUER` is set. It
  * needs accounts (`PASSKEY_ORIGIN`): the redirect URI is that origin plus `SSO_CALLBACK_PATH`.
  * Addresses and the secret are operator config only: no request can change them.
  */
@@ -31,7 +31,7 @@ export interface SsoConfig {
   allowedGroups: string[];
   /** Days a session made through the provider lasts before it must go back to the provider. */
   sessionDays: number;
-  /** True only with `API_ENV=development`, for a test provider on http://localhost. */
+  /** True only with `API_ENV=development`, for a test provider on a loopback http address. */
   allowHttp: boolean;
 }
 

@@ -21,7 +21,7 @@ const demo = createStore<boolean>(false);
 /** True when the server offers accounts (D52), from the same answer. False while unknown. */
 const accounts = createStore<boolean>(false);
 
-/** SSO sign-in (D53): the provider's name and whether it is the only way in. Null: none. */
+/** SSO sign-in (D57): the provider's name and whether it is the only way in. Null: none. */
 export interface SsoInfo {
   name: string;
   only: boolean;
@@ -112,7 +112,7 @@ export function useAccountsAvailable(): boolean {
   return accounts.use();
 }
 
-/** SSO sign-in of this server (D53), or null. Asks the server like `useGroupCreation`. */
+/** SSO sign-in of this server (D57), or null. Asks the server like `useGroupCreation`. */
 export function useSso(): SsoInfo | null {
   useGroupCreation();
   return sso.use();

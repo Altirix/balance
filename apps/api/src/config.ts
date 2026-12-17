@@ -107,7 +107,7 @@ export interface ApiConfig {
    */
   passkey: PasskeyConfig | null;
   /**
-   * SSO sign-in to accounts (D53), from `config/sso.env`. Null when `SSO_ISSUER` is not set. Holds
+   * SSO sign-in to accounts (D57), from `config/sso.env`. Null when `SSO_ISSUER` is not set. Holds
    * the client secret: never log it.
    */
   sso: SsoConfig | null;

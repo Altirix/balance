@@ -38,7 +38,7 @@ async function main(): Promise<void> {
   log('info', `group creation: ${config.groupCreation}`);
   log('info', `demo group: ${config.demoGroup ? 'on' : 'off'}`);
   log('info', `accounts: ${config.passkey === null ? 'off' : `on for ${config.passkey.rpId}`}`);
-  // SSO sign-in (D53). The provider is found on the first sign-in, so a provider that is down at
+  // SSO sign-in (D57). The provider is found on the first sign-in, so a provider that is down at
   // start does not stop the API. Sessions follow SSO_ONLY: on, unlinked accounts open the account
   // screen only; off, every session opens everything.
   const sso =

@@ -100,7 +100,7 @@ export const account = {
     done: (label: string) => `${label} is signed in.`,
     gone: 'This code ran out or was used. Ask the new device for a new one.',
   },
-  /** SSO sign-in (D53). `name` is the provider's name from the server (SSO_NAME). */
+  /** SSO sign-in (D57). `name` is the provider's name from the server (SSO_NAME). */
   sso: {
     heading: (name: string) => `Use ${name}`,
     hint: 'Signs you in, or makes your account the first time.',

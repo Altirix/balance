@@ -114,19 +114,19 @@ export const CODE_INCORRECT_CODE = 'code_incorrect';
 export const MEMBER_LINKED_CODE = 'member_linked';
 /** Error code (409): the last passkey of an account cannot be removed. */
 export const LAST_PASSKEY_CODE = 'last_passkey';
-/** The server signs in through SSO only, or this account must link SSO first (D53). */
+/** The server signs in through SSO only, or this account must link SSO first (D57). */
 export const SSO_ONLY_CODE = 'sso_only';
-/** Removing this way in would leave the account with none (D53). */
+/** Removing this way in would leave the account with none (D57). */
 export const LAST_WAY_IN_CODE = 'last_way_in';
-/** The SSO identity is linked to another account (D53). */
+/** The SSO identity is linked to another account (D57). */
 export const SSO_IN_USE_CODE = 'sso_in_use';
-/** The account has no SSO link (D53). */
+/** The account has no SSO link (D57). */
 export const NO_SSO_CODE = 'no_sso';
-/** The provider could not be reached (D53). */
+/** The provider could not be reached (D57). */
 export const SSO_UNAVAILABLE_CODE = 'sso_unavailable';
 
 /**
- * How an SSO sign-in ended (D53): the `sso` query parameter of `/account` after the callback.
+ * How an SSO sign-in ended (D57): the `sso` query parameter of `/account` after the callback.
  * `signed_in` and `linked` succeeded; `created` is a sign-in that made the account.
  */
 export const SSO_RESULTS = [
@@ -291,7 +291,7 @@ export const AccountResponse = z.strictObject({
   passkeys: z.array(PasskeyInfo).check(z.maxLength(100, { abort: true })),
   /** Devices signed in to the account, this one included. */
   sessions: z.int().check(z.gte(0)),
-  /** The SSO link (D53), or null. */
+  /** The SSO link (D57), or null. */
   sso: z.nullable(z.strictObject({ linked_on: IsoDate, last_used_on: IsoDate })),
   /** True when the account has a recovery code. An SSO-only account has none. */
   recovery: z.boolean(),

@@ -77,7 +77,7 @@ export interface GroupRoutesOptions {
   demo?: DemoSwitch & { resetHours: number };
   /** True when passkey accounts are on (D52, `PASSKEY_ORIGIN`). Left out: off. */
   accounts?: boolean;
-  /** SSO sign-in (D53): the button name and whether it is the only way in. Left out: off. */
+  /** SSO sign-in (D57): the button name and whether it is the only way in. Left out: off. */
   sso?: { name: string; only: boolean };
 }
 

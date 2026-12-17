@@ -11,7 +11,7 @@ import {
 import { sqlState } from './storable';
 
 /**
- * Store of SSO sign-in (D53). An identity is SHA-256 of the issuer and `sub`; the store never sees
+ * Store of SSO sign-in (D57). An identity is SHA-256 of the issuer and `sub`; the store never sees
  * a name, an email, or a token of the provider.
  */
 
@@ -186,7 +186,7 @@ export async function unlinkSso(db: Database, accountId: string): Promise<void> 
 }
 
 /**
- * Moves an account to SSO only (D53): its passkeys and its recovery code go, in one step, and only
+ * Moves an account to SSO only (D57): its passkeys and its recovery code go, in one step, and only
  * while it has an SSO link (`no_sso`). Sessions stay: devices signed in now stay signed in.
  */
 export async function moveToSsoOnly(db: Database, accountId: string): Promise<void> {
@@ -200,7 +200,7 @@ export async function moveToSsoOnly(db: Database, accountId: string): Promise<vo
 }
 
 /**
- * Brings the sessions in line with `SSO_ONLY` at start (D53). On: every session of an account with
+ * Brings the sessions in line with `SSO_ONLY` at start (D57). On: every session of an account with
  * no SSO link becomes link-only. Off: no session is link-only.
  */
 export async function applySsoOnly(db: Database, ssoOnly: boolean): Promise<number> {

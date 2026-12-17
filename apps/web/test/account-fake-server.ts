@@ -33,7 +33,7 @@ export class AccountServer {
   /** Approve a device code as soon as it is offered, as if a signed-in device scanned it. */
   approveOnOffer = false;
   accounts = true;
-  /** SSO of the server (D53), or null for none. */
+  /** SSO of the server (D57), or null for none. */
   sso: { name: string; only: boolean } | null = null;
   /** The SSO link of the account, or null. */
   ssoLink: { linked_on: string; last_used_on: string } | null = null;

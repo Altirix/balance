@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 /**
- * A small OpenID provider for the SSO tests (D53), shaped like Kanidm: the issuer path ends in the
+ * A small OpenID provider for the SSO tests (D57), shaped like Kanidm: the issuer path ends in the
  * client ID, PKCE S256 is required, ID tokens are ES256, and the client sends its secret with HTTP
  * basic auth. It runs on 127.0.0.1, so the API reaches it only with API_ENV=development.
  *

@@ -22,7 +22,7 @@ import { FakeOidcProvider } from './fake-oidc';
 import { FakePasskey } from './fake-passkey';
 
 /**
- * SSO sign-in (D53) against a Kanidm-shaped provider. Each test plays one person in one browser:
+ * SSO sign-in (D57) against a Kanidm-shaped provider. Each test plays one person in one browser:
  * the start answer sets the browser cookie, the provider sends the browser to the callback with
  * that cookie, and the callback sends it on to `/account?sso=<result>`.
  */
@@ -168,7 +168,7 @@ async function passkeySignIn(b: Browser, passkey: FakePasskey, session = newGrou
   });
 }
 
-describe('SSO sign-in (D53)', () => {
+describe('SSO sign-in (D57)', () => {
   it('names the provider in the instance settings', async () => {
     const b = new Browser(serverWith());
     const info = InstanceResponse.parse(await (await b.get('/instance')).json());
@@ -286,7 +286,7 @@ describe('SSO sign-in (D53)', () => {
   });
 });
 
-describe('moving an app passkey account to SSO (D53)', () => {
+describe('moving an app passkey account to SSO (D57)', () => {
   it('links SSO to an account, which then signs in either way', async () => {
     const b = new Browser(serverWith());
     const a = await passkeyAccount(b);
@@ -350,7 +350,7 @@ describe('moving an app passkey account to SSO (D53)', () => {
   });
 });
 
-describe('SSO only (D53, SSO_ONLY=true)', () => {
+describe('SSO only (D57, SSO_ONLY=true)', () => {
   it('makes new accounts through SSO only, and closes device codes', async () => {
     const b = new Browser(serverWith({ only: true }));
     expect((await b.post('/accounts/options/create', {})).status).toBe(403);

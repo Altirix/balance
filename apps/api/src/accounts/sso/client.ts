@@ -3,7 +3,7 @@ import * as oidc from 'openid-client';
 import type { SsoConfig } from './config';
 
 /**
- * The OpenID Connect side of SSO sign-in (D53): authorization code flow with PKCE (S256), a state
+ * The OpenID Connect side of SSO sign-in (D57): authorization code flow with PKCE (S256), a state
  * and a nonce for each sign-in. `openid-client` checks the ID token signature against the
  * provider's published keys (non-repudiation checks on), and its `iss`, `aud`, `exp` and `nonce`, the `state`, and the RFC 9207 `iss`
  * parameter when the provider sends it. Only the `openid` scope is asked for: Balance needs `sub`

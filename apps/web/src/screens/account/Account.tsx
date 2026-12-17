@@ -23,7 +23,7 @@ import { SignedIn } from './SignedIn';
 
 const HOME: AccountView = { kind: 'home' };
 
-/** The SSO results that worked (D53); the others are problems. */
+/** The SSO results that worked (D57); the others are problems. */
 const SSO_WORKED = new Set<SsoResult>(['signed_in', 'created', 'linked']);
 
 /** The title of each view; `show` depends on the side. */
@@ -60,7 +60,7 @@ export function Account() {
   const toast = useToast();
   const { run, alert } = useStep(a.pair.expired);
   const location = useLocation();
-  // Back from the SSO provider (D53): `?sso=<result>`. Read once, then taken out of the address.
+  // Back from the SSO provider (D57): `?sso=<result>`. Read once, then taken out of the address.
   const [ssoReturn] = useState<SsoResult | null>(() => ssoResultIn(location.search));
   useEffect(() => {
     if (ssoReturn === null) return;

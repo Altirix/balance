@@ -9,7 +9,7 @@ import type { SsoInfo } from '../../features/instance';
 import { t } from '../../i18n';
 
 /**
- * The SSO parts of the account screen (D53). The provider's name comes from the server
+ * The SSO parts of the account screen (D57). The provider's name comes from the server
  * (`SSO_NAME`), so every text takes it.
  */
 
@@ -131,7 +131,7 @@ export function SsoSection(props: SsoSectionProps) {
 }
 
 /**
- * An account with no SSO link on an SSO-only server (D53): it opens this screen only, to link SSO.
+ * An account with no SSO link on an SSO-only server (D57): it opens this screen only, to link SSO.
  * Its members stay locked meanwhile.
  */
 export function LinkOnlyNotice({ sso, busy, run }: { sso: SsoInfo; busy: boolean; run: Run }) {
