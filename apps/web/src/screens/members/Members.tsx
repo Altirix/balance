@@ -378,7 +378,6 @@ function AddMemberForm({
       <DateField
         id="member-move-in"
         label={t.common.moveInDate}
-        hint={m.add.moveInHint}
         error={dateError}
         value={moveIn}
         onChange={setMoveIn}

@@ -881,8 +881,8 @@ Route `/more/members` · Ana opened, Add a payment detail: pick the kind
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentPick.png" width="180" alt="Board MemberPaymentPick"></td><td><img src="app/light/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, light"></td><td>0%<br>accepted 4%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentPickDark.png" width="180" alt="Board MemberPaymentPickDark"></td><td><img src="app/dark/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, dark"></td><td>0%<br>accepted 4%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentPick.png" width="180" alt="Board MemberPaymentPick"></td><td><img src="app/light/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, light"></td><td>0%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentPickDark.png" width="180" alt="Board MemberPaymentPickDark"></td><td><img src="app/dark/mobile/member-payment-pick.webp" width="180" alt="App, member-payment-pick, dark"></td><td>0%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### member-payment-value
@@ -1387,8 +1387,8 @@ Route `/more/categories/:categoryId` · the Monthly budget sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoryBudget.png" width="180" alt="Board CategoryBudget"></td><td><img src="app/light/mobile/category-budget.webp" width="180" alt="App, category-budget, light"></td><td>10.2%<br>accepted 14%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryBudgetDark.png" width="180" alt="Board CategoryBudgetDark"></td><td><img src="app/dark/mobile/category-budget.webp" width="180" alt="App, category-budget, dark"></td><td>8.8%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoryBudget.png" width="180" alt="Board CategoryBudget"></td><td><img src="app/light/mobile/category-budget.webp" width="180" alt="App, category-budget, light"></td><td>10.2%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryBudgetDark.png" width="180" alt="Board CategoryBudgetDark"></td><td><img src="app/dark/mobile/category-budget.webp" width="180" alt="App, category-budget, dark"></td><td>8.8%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### category-new
@@ -1601,8 +1601,8 @@ Route `/account` · signed out
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSignedOut.png" width="180" alt="Board AccountSignedOut"></td><td><img src="app/light/mobile/account-signed-out.webp" width="180" alt="App, account-signed-out, light"></td><td>10.8%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSignedOutDark.png" width="180" alt="Board AccountSignedOutDark"></td><td><img src="app/dark/mobile/account-signed-out.webp" width="180" alt="App, account-signed-out, dark"></td><td>11%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSignedOut.png" width="180" alt="Board AccountSignedOut"></td><td><img src="app/light/mobile/account-signed-out.webp" width="180" alt="App, account-signed-out, light"></td><td>10.8%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSignedOutDark.png" width="180" alt="Board AccountSignedOutDark"></td><td><img src="app/dark/mobile/account-signed-out.webp" width="180" alt="App, account-signed-out, dark"></td><td>11%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### account-show-code

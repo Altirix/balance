@@ -247,7 +247,6 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
     case 'preview':
       return (
         <div className="stack">
-          <p className="field__hint">{s.confirmHint}</p>
           <div className="button-row">
             <button type="button" className="button" onClick={onStart}>
               {s.confirm}

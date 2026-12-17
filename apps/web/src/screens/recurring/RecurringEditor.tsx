@@ -304,8 +304,6 @@ function BillAmount(props: {
           unit=""
           prefix={currencySymbol(draft.currency)}
           placeholder="0.00"
-          hint={f.amountHint}
-          hintWhen="focus"
           value={value}
           onChange={setValue}
           error={props.error}

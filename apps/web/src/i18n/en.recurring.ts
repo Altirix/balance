@@ -64,7 +64,6 @@ export const recurring = {
     titleEdit: 'Edit recurring bill',
     notFound: 'This recurring bill does not exist or was deleted.',
     descriptionHint: 'For example: Rent',
-    amountHint: 'The amount of each run.',
     amountEstimate: 'Amount · Estimate',
     amount: {
       title: 'Amount',
