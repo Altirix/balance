@@ -275,7 +275,8 @@ describe('photos on the expense detail', () => {
     await userEvent.click(tile);
     const sheet = await screen.findByRole('dialog', { name: a.section.title });
     expect(await within(sheet).findByRole('img', { name: a.pdf.alt(1, 3) })).toBeVisible();
-    expect(within(sheet).getByText(a.pdf.page(1, 3))).toBeVisible();
+    // The pager learns the page count one render after the page shows: wait for it.
+    expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
     // The pager turns the pages of the PDF, and stops at its last page when nothing follows.
     await userEvent.keyboard('{ArrowRight}');
     expect(await within(sheet).findByRole('img', { name: a.pdf.alt(2, 3) })).toBeVisible();
