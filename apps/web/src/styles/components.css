@@ -1125,11 +1125,18 @@ details[open] > summary::after {
   font-weight: 700;
 }
 
-/* The tile at the start of a list row: Balances, Payments, Members, the filter sheet. */
+/* The tile at the start of a list row or chip: Balances, Payments, Members, Assign items. */
 .member-avatar[data-size='row'] {
   width: 32px;
   height: 32px;
   font-size: var(--text-label);
+}
+
+/* The small overlapping marks of who has a receipt line. */
+.member-avatar[data-size='mini'] {
+  width: 24px;
+  height: 24px;
+  font-size: var(--text-xs);
 }
 
 .member-avatar[data-tone='1'] {

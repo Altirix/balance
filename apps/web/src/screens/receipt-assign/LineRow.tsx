@@ -3,7 +3,7 @@ import { ScalesIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { isolateRtl } from '../../i18n/rtl';
 import { formatAmount } from '../../features/expenses/format';
-import { initialOf } from '../../features/expenses/members';
+
 import { LONG_PRESS_MS, WEIGHT_UI_MAX } from '../../features/receipt-assign/constants';
 import {
   whoText,
@@ -11,11 +11,13 @@ import {
   type ReceiptLineView,
 } from '../../features/receipt-assign/model';
 import { lineCouponText, lineTaxText } from '../../features/receipt-assign/line-text';
-import { Avatar } from '../expenses/fields';
+import { MemberAvatar } from '../../components/MemberAvatar';
 import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 
 interface LineRowProps {
   line: ReceiptLineView;
+  /** Avatar tones by member, in join order. */
+  tones: ReadonlyMap<string, number>;
   /** Where the line was read on the kept receipt picture. Null: no handle. */
   peek?: PeekTarget | null;
   currency: string;
@@ -103,7 +105,7 @@ export function LineRow(props: LineRowProps) {
             {couponText !== null ? <span className="assign-line__note">{couponText}</span> : null}
           </span>
           <TaxMark line={line} title={taxText} />
-          <LineAvatars line={line} />
+          <LineAvatars line={line} tones={props.tones} />
           <span className="assign-line__price" aria-hidden="true">
             {price}
           </span>
@@ -132,7 +134,7 @@ export function LineRow(props: LineRowProps) {
               return (
                 <li key={m.id} className="assign-shares__row">
                   <span className="assign-shares__who">
-                    <Avatar letter={initialOf(m.name)} />
+                    <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} size="row" />
                     <span>{m.name}</span>
                   </span>
                   <span className="assign-shares__stepper">
@@ -184,13 +186,24 @@ function TaxMark({ line, title }: { line: ReceiptLineView; title: string | null 
 }
 
 /** Up to three avatars and "+N", or the empty mark of a line nobody has. */
-function LineAvatars({ line }: { line: ReceiptLineView }) {
+function LineAvatars({
+  line,
+  tones,
+}: {
+  line: ReceiptLineView;
+  tones: ReadonlyMap<string, number>;
+}) {
   return (
     <span className="assign-line__avatars" aria-hidden="true">
       {line.assignees.length > 0 ? (
         <>
           {line.assignees.slice(0, 3).map((a) => (
-            <Avatar key={a.memberId} letter={initialOf(a.name)} />
+            <MemberAvatar
+              key={a.memberId}
+              name={a.name}
+              index={tones.get(a.memberId) ?? 0}
+              size="mini"
+            />
           ))}
           {line.assignees.length > 3 ? (
             <span className="assign-line__more">+{line.assignees.length - 3}</span>

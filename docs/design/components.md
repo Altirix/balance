@@ -10,7 +10,7 @@ and open `/parts.html`), which draws each part with the real components and CSS.
 
 New screen work uses these parts. `pnpm style:check` fails when a screen stylesheet restyles a part or adds
 its own chip, pill, tabs, avatar, notice or footer; the known ones are the follow-ups below
-(45 now). Screens: [Board vs app](README.md).
+(43 now). Screens: [Board vs app](README.md).
 
 - [Card and section label](#part-card) · 7 follow-ups
 - [Text rows](#part-rows) · 2 follow-ups
@@ -18,7 +18,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Tabs and Segments](#part-tabs) · 2 follow-ups
 - [Buttons](#part-buttons) · 6 follow-ups
 - [Chips](#part-chips) · 3 follow-ups
-- [Member avatars and category tiles](#part-avatars) · 7 follow-ups
+- [Member avatars and category tiles](#part-avatars) · 5 follow-ups
 - [Text field](#part-fields) · 2 follow-ups
 - [Amount field and amount hero](#part-amounts) · 2 follow-ups
 - [Copy pill](#part-pills)
@@ -419,7 +419,7 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 | Spacing | Measured in the app |
 | --- | --- |
 | Chip | min-height auto · padding 0px 16px 0px 12px · font-size 13px |
-| Member chip | min-height 44px · padding 0px 16px 0px 7px · font-size 14px |
+| Member chip | min-height 44px · padding 0px 16px 0px 5px · font-size 14px |
 | Search chip | min-height auto · padding 0px 4px 0px 0px · font-size 13px |
 
 No component yet: screens write the classes above by hand.
@@ -438,7 +438,7 @@ No component yet: screens write the classes above by hand.
 
 <a id="part-avatars"></a>
 
-A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row: Balances, Payments, Members. Both are decorative: the name is always written beside them.
+A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Both are decorative: the name is always written beside them.
 
 Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, `.cat-tile`.
 
@@ -453,13 +453,13 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 14 files: screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (5), screens/members, screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 19 files: screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (6), screens/members, screens/receipt-assign (4), screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
 | `name` | `string` |  |
 | `index` | `number` | Position of the member in join order: picks the tone, so a member keeps one colour. |
-| `size?` | `'row'` | `row`: the smaller tile at the start of a list row (Balances, Payments, Members). |
+| `size?` | `'row' \| 'mini'` | `row`: the tile at the start of a list row or chip (Balances, Payments, Members, Assign items). `mini`: the overlapping marks of who has a receipt line. |
 | `className?` | `string` |  |
 
 ### `CategoryTile`
@@ -478,8 +478,6 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 - [ ] `styles/group-card.css` `.member-avatar`: Avatar resized to 34px: snap to sm 32.
 - [ ] `styles/items-view.css` `.member-avatar`: Avatars resized to 32px and 22px: sizes sm and xs.
 - [ ] `styles/settle-up.css` `.member-avatar`: Avatar resized to 48px: snap to lg.
-- [ ] `styles/expenses.css` `.avatar`: Own 28px .avatar (fields.tsx Avatar) with other tones: use MemberAvatar.
-- [ ] `styles/receipt.css` `.avatar`: Stacked .avatar in Assign items: use MemberAvatar xs.
 
 ## Text field
 

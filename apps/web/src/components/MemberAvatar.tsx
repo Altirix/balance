@@ -5,8 +5,11 @@ interface MemberAvatarProps {
   name: string;
   /** Position of the member in join order: picks the tone, so a member keeps one colour. */
   index: number;
-  /** `row`: the smaller tile at the start of a list row (Balances, Payments, Members). */
-  size?: 'row';
+  /**
+   * `row`: the tile at the start of a list row or chip (Balances, Payments, Members, Assign
+   * items). `mini`: the overlapping marks of who has a receipt line.
+   */
+  size?: 'row' | 'mini';
   className?: string;
 }
 

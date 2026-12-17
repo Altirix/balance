@@ -428,7 +428,14 @@ const MEMBERS = ['Ana', 'Ben', 'Chloe'];
 /** Reads every member balance from the Balances tab, in minor units. */
 export async function readBalances(page: Page): Promise<Record<string, number>> {
   const rows = page.getByRole('region', { name: 'Balances', exact: true }).getByRole('listitem');
-  const texts = await rows.allTextContents();
+  // What a screen reader hears: the decorative avatar's initial is left out.
+  const texts = await rows.evaluateAll((items) =>
+    items.map((item) => {
+      const copy = item.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+      return copy.textContent ?? '';
+    }),
+  );
   const result: Record<string, number> = {};
   for (const text of texts) {
     // Text of a row: name, "(you)", state words, signed amount, with no spaces.

@@ -89,7 +89,7 @@
     },
     "Member chip": {
       "min-height": "44px",
-      "padding": "0px 16px 0px 7px",
+      "padding": "0px 16px 0px 5px",
       "font-size": "14px"
     },
     "Search chip": {
