@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Landing, desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+@font-face{font-family:"Maple Mono";font-weight:400;font-style:normal;src:url(/_blob/f4dbc63d12b5f2d0bd90ca8e16697c4e) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:500;font-style:normal;src:url(/_blob/78f519821bf0776491eb2c9381498e1c) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:700;font-style:normal;src:url(/_blob/c5a14fec729509674a5eedeb49103b5d) format("woff2")}
+body{margin:0}
+:where(a,button,input,[tabindex]):focus-visible{outline:2px solid #7a68a6;outline-offset:2px}
+.row-link:hover{background:#f0edf6}
+a{color:#6b5a9e}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: #fafaf8; color: #26252b; font-family: Inter, system-ui, sans-serif; font-size: 15px; padding: 20px 24px 40px">
+<header style="max-width: 1180px; margin: 0 auto; height: 64px; box-sizing: border-box; padding: 9px 9px 9px 22px; display: flex; align-items: center; gap: 12px; background: #ffffff; border: 1px solid #ebe9e4; border-radius: 32px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7a68a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5V20M7.5 20h9M3 7h18M5 7l-3.5 6.5h7zM19 7l-3.5 6.5h7z"/></svg>
+<span style="font-family: 'Maple Mono', monospace; font-weight: 500; font-size: 17px; margin-right: auto">Balance</span>
+<a href="Main.dc.html" style="height: 44px; padding: 0 16px; border-radius: 22px; display: flex; align-items: center; font-family: 'Maple Mono', monospace; font-size: 14px; color: #66646e; text-decoration: none">Restore from a file</a>
+<button type="button" aria-label="Switch theme" style="width: 44px; height: 44px; border: 1px solid #ebe9e4; border-radius: 22px; background: #f5f4f1; color: #26252b; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+</header>
+
+<main style="max-width: 1180px; margin: 0 auto; padding-top: 72px; display: flex; flex-wrap: wrap; gap: 64px; align-items: flex-start">
+<div style="flex: 999 1 520px; min-width: 0; max-width: 620px">
+<p style="margin: 0; font-family: 'Maple Mono', monospace; font-size: 12px; letter-spacing: 0.08em; color: #66646e">OPEN SOURCE · SELF HOSTED</p>
+<h1 style="margin: 16px 0 0; font-family: 'Maple Mono', monospace; font-weight: 400; font-size: 64px; line-height: 1.06; letter-spacing: -0.015em">Split bills with <em style="font-style: normal; color: #7a68a6">friends</em></h1>
+<p style="margin: 18px 0 0; font-family: 'Maple Mono', monospace; font-size: 18px; color: #66646e">Scan a receipt, split the bill, and settle the tab.</p>
+<div style="margin-top: 32px; display: flex; flex-wrap: wrap; gap: 10px">
+<a href="Desktop.dc.html" style="height: 52px; padding: 0 24px; border-radius: 26px; background: #7a68a6; color: #ffffff; display: flex; align-items: center; gap: 8px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Create group</a>
+</div>
+<ul style="margin: 40px 0 0; padding: 0; list-style: none; border-top: 1px solid #ebe9e4; max-width: 460px">
+<sc-for list="{{ points }}" as="p" hint-placeholder-count="5">
+<li style="display: flex; align-items: center; gap: 14px; height: 44px; border-bottom: 1px solid #ebe9e4">
+<span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #66646e; width: 22px">{{ p.n }}</span>
+<span style="flex: 1">{{ p.text }}</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#2e7a4d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>
+</li>
+</sc-for>
+</ul>
+</div>
+
+<aside style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section style="padding: 20px; background: #ffffff; border: 1px solid #ebe9e4; border-radius: 24px">
+<p style="margin: 0 0 6px; font-family: 'Maple Mono', monospace; font-size: 12px; color: #6b5a9e; font-weight: 700">How it works</p>
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+<div style="display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #ebe9e4">
+<span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #66646e; width: 22px; padding-top: 2px">{{ s.n }}</span>
+<div><p style="margin: 0; font-weight: 600">{{ s.title }}</p><p style="margin: 2px 0 0; font-size: 14px; color: #66646e">{{ s.body }}</p></div>
+</div>
+</sc-for>
+</section>
+<section aria-label="Example group" style="padding: 8px; background: #f5f3f9; border: 1px solid #e7e2f1; border-radius: 24px">
+<div style="padding: 16px; background: #ffffff; border: 1px solid #ebe9e4; border-radius: 16px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<span style="font-family: 'Maple Mono', monospace; font-weight: 500">Lisbon trip</span>
+<span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #66646e">example</span>
+</div>
+<sc-for list="{{ preview }}" as="m" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; height: 40px; border-bottom: 1px solid #ebe9e4">
+<span style="flex: 1; font-size: 14px">{{ m.name }}</span>
+<span style="font-family: 'Maple Mono', monospace; font-weight: 700; font-variant-numeric: tabular-nums; color: {{ m.color }}">{{ m.amount }}</span>
+</div>
+</sc-for>
+<p style="margin: 12px 0 0; font-family: 'Maple Mono', monospace; font-size: 12px; color: #6b5a9e">Fewest transfers · 3</p>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 4px 4px 8px">
+<p style="flex: 1; margin: 0; font-size: 13px; color: #66646e">A public sample group. Anyone can see and change it.</p>
+<a href="Desktop.dc.html" style="flex: none; height: 44px; padding: 0 20px; border-radius: 22px; background: #ffffff; border: 1px solid #ebe9e4; color: #26252b; display: flex; align-items: center; font-weight: 600; text-decoration: none">Try the demo</a>
+</div>
+</section>
+</aside>
+</main>
+<p style="max-width: 1180px; margin: 56px auto 0; padding-top: 16px; border-top: 1px dashed #e3e1db; font-family: 'Maple Mono', monospace; font-size: 12px; color: #66646e">Have a group link? Open it in this browser.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1080}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+points: ['Scan a receipt, split it by item', 'Any currency, rates filled in', 'Recurring bills add themselves', 'Settle up in the fewest transfers', 'Add expenses offline, sync later', 'Free, no ads'].map((text, i) => ({ n: String(i + 1).padStart(2, '0'), text })),
+steps: [
+{ n: '01', title: 'Create a group', body: 'Name it and pick a currency.' },
+{ n: '02', title: 'Share the link', body: 'Friends open it in their browser and pick their name.' },
+{ n: '03', title: 'Lock your name', body: 'Optional: add a passkey so only you can change your name and payment details.' },
+{ n: '04', title: 'Add and settle', body: 'Log expenses or scan receipts, then pay back in as few transfers as possible.' },
+],
+preview: [
+{ name: 'Tiago', amount: '+€314.52', color: '#2e7a4d' },
+{ name: 'Ines', amount: '+€188.01', color: '#2e7a4d' },
+{ name: 'Marta', amount: '−€238.75', color: '#b3402c' },
+],
+};
+}
+}
+</script>
+</body>
+</html>

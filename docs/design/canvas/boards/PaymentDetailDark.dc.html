@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payment, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+@font-face{font-family:"Maple Mono";font-weight:400;font-style:normal;src:url(/_blob/f4dbc63d12b5f2d0bd90ca8e16697c4e) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:500;font-style:normal;src:url(/_blob/78f519821bf0776491eb2c9381498e1c) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:700;font-style:normal;src:url(/_blob/c5a14fec729509674a5eedeb49103b5d) format("woff2")}
+body{margin:0}
+:where(a,button,input,select,[tabindex]):focus-visible{outline:2px solid #b3a5d9;outline-offset:2px}
+.row-link:hover{background:#2d2838}
+a{color:#c2b6e6}a:hover{color:#d3c9f1}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; background: #141317; color: #ecebef; font-family: Inter, system-ui, sans-serif; font-size: 15px">
+<header style="margin: 12px 12px 0; height: 56px; box-sizing: border-box; padding: 0 5px; display: flex; align-items: center; gap: 10px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 28px"><a href="PaymentsAllDark.dc.html" aria-label="Back" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #25232a; border: 1px solid #2e2c35; color: #ecebef; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a><span style="font-family: 'Maple Mono', monospace; font-weight: 500; font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Payment</span><a href="#" aria-label="Edit payment" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #2e2c35; background: #25232a; color: #ecebef; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></a></header>
+<p style="margin: 26px 24px 0; font-family: 'Maple Mono', monospace; font-size: 18px">You → Ines</p><p style="margin: 6px 24px 0; font-family: 'Maple Mono', monospace; font-weight: 700; font-size: 38px">€25.00</p><section style="margin: 18px 16px 0; padding: 4px 16px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 20px"><div style="display: flex; justify-content: space-between; height: 40px; align-items: center; "><span style="color: #a9a6b3; font-size: 14px">Date</span><span style="font-family: 'Maple Mono', monospace; font-size: 14px">Wed 5 Jun, 18:02</span></div><div style="display: flex; justify-content: space-between; height: 40px; align-items: center; border-top: 1px solid #27252d"><span style="color: #a9a6b3; font-size: 14px">Recorded by</span><span style="font-family: 'Maple Mono', monospace; font-size: 14px">Marta</span></div><div style="display: flex; justify-content: space-between; height: 40px; align-items: center; border-top: 1px solid #27252d"><span style="color: #a9a6b3; font-size: 14px">Kind</span><span style="font-family: 'Maple Mono', monospace; font-size: 14px">Part payment</span></div></section>
+<p style="margin: 0; padding: 24px 24px 6px; font-family: 'Maple Mono', monospace; font-size: 12px; letter-spacing: 0.08em; color: #a9a6b3">PHOTO</p>
+<div style="margin: 0 24px; height: 120px; border-radius: 16px; background: #27252d"></div><a href="#" style="margin: 22px 24px 0; height: 52px; border-radius: 26px; background: #1d1c22; border: 1px solid #2e2c35; color: #f08a73; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>Delete payment</a>
+<p style="margin: 8px 24px 0; font-size: 12px; line-height: 1.45; color: #a9a6b3; text-align: center">Deleting can be undone in Activity.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

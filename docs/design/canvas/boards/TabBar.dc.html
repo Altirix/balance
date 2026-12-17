@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tab bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500&display=swap">
+<style>
+@font-face{font-family:"Maple Mono";font-weight:400;font-style:normal;src:url(/_blob/f4dbc63d12b5f2d0bd90ca8e16697c4e) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:700;font-style:normal;src:url(/_blob/c5a14fec729509674a5eedeb49103b5d) format("woff2")}
+body{margin:0}
+:where(a,button,input,[tabindex]):focus-visible{outline:2px solid #7a68a6;outline-offset:2px}
+.row-link:hover{background:#f0edf6}
+</style>
+</helmet>
+<div style="width: 390px; height: 96px; box-sizing: border-box; padding: 0 16px 18px; display: flex; align-items: flex-end">
+<nav aria-label="Group" style="width: 100%; height: 64px; box-sizing: border-box; padding: 6px; display: flex; gap: 2px; border-radius: 32px; background: {{ bar }}; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid {{ line }}; box-shadow: 0 1px 2px rgba(20, 18, 30, 0.06), 0 10px 28px {{ shadow }}">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+<a href="{{ t.href }}" aria-current="{{ t.current }}" style="flex: 1; min-width: 0; border-radius: 25px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-family: Inter, system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: 0.01em; background: {{ t.bg }}; color: {{ t.fg }}">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ t.stroke }}" stroke-linecap="round" stroke-linejoin="round"><path d="{{ t.icon }}"/></svg>
+<span>{{ t.label }}</span>
+</a>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["balances","expenses","activity","summaries","more"],"default":"balances"},"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":96}}'>
+class Component extends DCLogic {
+renderVals() {
+const active = this.props.active ?? 'balances';
+const dark = this.props.dark ?? false;
+const c = dark
+? { bar: 'rgba(29, 28, 34, 0.86)', line: '#2e2c35', shadow: 'rgba(0, 0, 0, 0.35)', fg: '#a9a6b3', on: '#d3c9f1', onBg: '#2d2838' }
+: { bar: 'rgba(255, 255, 255, 0.88)', line: '#ebe9e4', shadow: 'rgba(20, 18, 30, 0.08)', fg: '#66646e', on: '#5d4c91', onBg: '#f0edf6' };
+const darkHref = { 'Main.dc.html': 'BalancesDark.dc.html', 'Expenses.dc.html': 'ExpensesDark.dc.html', 'Activity.dc.html': 'ActivityDark.dc.html', 'Summaries.dc.html': 'SummariesDark.dc.html', 'More.dc.html': 'MoreDark.dc.html' };
+const defs = [
+{ id: 'balances', label: 'Balances', href: 'Main.dc.html', icon: 'M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0L5 7M19 7l-3 7a3 3 0 0 0 6 0l-3-7' },
+{ id: 'expenses', label: 'Expenses', href: 'Expenses.dc.html', icon: 'M6 2h12v20l-3-2-3 2-3-2-3 2V2M9 7h6M9 11h6M9 15h4' },
+{ id: 'activity', label: 'Activity', href: 'Activity.dc.html', icon: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2' },
+{ id: 'summaries', label: 'Summary', href: 'Summaries.dc.html', icon: 'M4 20h16M7 16V10M12 16V5M17 16v-4' },
+{ id: 'more', label: 'More', href: 'More.dc.html', icon: 'M5 12h.01M12 12h.01M19 12h.01' },
+];
+return {
+bar: c.bar, line: c.line, shadow: c.shadow,
+tabs: defs.map((d) => {
+const on = d.id === active;
+return { ...d, href: dark ? (darkHref[d.href] ?? d.href) : d.href, current: on ? 'page' : 'false', bg: 'transparent', fg: on ? c.on : c.fg, stroke: on ? 2.1 : 1.6 };
+}),
+};
+}
+}
+</script>
+</body>
+</html>
