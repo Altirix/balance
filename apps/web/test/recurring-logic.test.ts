@@ -285,11 +285,16 @@ describe('expense link to a bill', () => {
     let state = await loadState(g.groupId);
     const expense = Object.values(state.expenses)[0];
     if (expense === undefined) throw new Error('no expense');
-    expect(billOfExpense(state, expense)).toEqual({ id, title: 'Rent' });
+    expect(billOfExpense(state, expense)).toMatchObject({
+      id,
+      title: 'Rent',
+      frequency: 'monthly',
+      varies: false,
+    });
     const bill = state.recurring[id];
     if (bill === undefined) throw new Error('no bill');
     await deleteRecurring(g.who, bill);
     state = await loadState(g.groupId);
-    expect(billOfExpense(state, expense)).toEqual({ id, title: null });
+    expect(billOfExpense(state, expense)).toMatchObject({ id, title: null });
   });
 });

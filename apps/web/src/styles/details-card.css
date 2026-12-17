@@ -153,3 +153,25 @@
 .details-card__input:disabled {
   color: var(--color-text-muted);
 }
+
+/* Amount steps of a recurring bill (16 Dec "Steps"): the date opens the date sheet, the amount is
+   typed in place in mono at the right, like the split's amounts. */
+.step-row__date {
+  text-align: left;
+  cursor: pointer;
+}
+
+.step-row__date:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.step-row .details-card__field {
+  flex: none;
+}
+
+.step-row .details-card__input {
+  width: 7.5em;
+  font-family: var(--font-mono);
+  text-align: right;
+}

@@ -372,6 +372,14 @@
       "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "expense-detail-estimate.dark": {
+      "max": 11,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "expense-detail-estimate.light": {
+      "max": 10,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
     "expense-detail-photos.dark": {
       "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
@@ -451,6 +459,14 @@
     "expenses-desktop.light": {
       "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "expenses-estimate.dark": {
+      "max": 11,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "expenses-estimate.light": {
+      "max": 10,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
     },
     "expenses-filter-category.dark": {
       "max": 8,
@@ -712,13 +728,45 @@
       "max": 17,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "recurring-bills.dark": {
+      "max": 8,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "recurring-bills.light": {
+      "max": 8,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "recurring-editor-steps.dark": {
+      "max": 9,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "recurring-editor-steps.light": {
+      "max": 9,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "recurring-editor-varies-set.dark": {
+      "max": 10,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "recurring-editor-varies-set.light": {
+      "max": 10,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "recurring-editor-varies.dark": {
+      "max": 9,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
+    "recurring-editor-varies.light": {
+      "max": 9,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
+    },
     "recurring-editor.dark": {
-      "max": 21,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 9,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
     },
     "recurring-editor.light": {
-      "max": 21,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 9,
+      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
     },
     "recurring.dark": {
       "max": 5,

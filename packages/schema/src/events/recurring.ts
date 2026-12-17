@@ -57,6 +57,12 @@ export const RecurringCreatedPayload = z
      * none. The expense is marked `estimate` until someone puts in the real bill.
      */
     varies: z.optional(z.boolean()),
+    /**
+     * Where the estimate of a varying bill comes from (16 Dec, Direct Debit bills): `recent`, the
+     * average of the last real bills (the default), or `amount`, the amount in force (a monthly
+     * Direct Debit while the real bill comes every few months).
+     */
+    estimate_from: z.optional(z.enum(['recent', 'amount'])),
   })
   .check(
     z.refine((r) => (r.preset_id === null) !== (r.split === null), {
@@ -74,6 +80,10 @@ export const RecurringCreatedPayload = z
         ),
       { message: 'Steps start after the anchor date, oldest first, one per date', path: ['steps'] },
     ),
+    z.refine((r) => r.estimate_from === undefined || r.varies === true, {
+      message: 'Only a varying bill has an estimate source',
+      path: ['estimate_from'],
+    }),
   );
 export type RecurringCreatedPayload = z.infer<typeof RecurringCreatedPayload>;
 

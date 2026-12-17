@@ -36,7 +36,7 @@ const setDate = (label: string, value: string) => pickFormDate(value, label);
 
 async function fillBasics(title = 'Rent', amount = '900.00') {
   await userEvent.type(await screen.findByLabelText(en.common.description), title);
-  await userEvent.type(screen.getByLabelText(en.common.amount), amount);
+  await userEvent.type(screen.getByLabelText(en.common.amount, { selector: 'input' }), amount);
 }
 
 /** Opens a bill from the list: its editor holds Pause, Resume, and Delete. */
@@ -84,7 +84,9 @@ describe('recurring bill list', () => {
     await postRun(g, id, '2026-10-15');
     renderAt('/more/recurring');
     const li = await row('Rent');
-    expect(li).toHaveTextContent('Next run: 15 Nov, added soon');
+    expect(li).toHaveTextContent(
+      'Monthly · 15th · 2 runs since Sept 2026 · Next run: 15 Nov, added soon',
+    );
   });
 
   it('shows ended and paused bills', async () => {
@@ -102,7 +104,7 @@ describe('recurring bill list', () => {
     await pauseRecurring(g.who, gym);
     renderAt('/more/recurring');
     expect(await row('Old')).toHaveTextContent('Ended');
-    expect(await row('Old')).toHaveTextContent('Next run: none');
+    expect(await row('Old')).toHaveTextContent('Monthly · 1st · 1 run since Oct 2026');
     expect(await row('Gym')).toHaveTextContent('Paused');
     expect(await row('Gym')).toHaveTextContent('none while paused');
   });
@@ -379,7 +381,7 @@ describe('recurring bill form', () => {
     renderAt(`/more/recurring/${id}`);
     const title = await screen.findByLabelText(en.common.description);
     expect(title).toHaveValue('Rent');
-    expect(screen.getByLabelText(en.common.amount)).toHaveValue('900.00');
+    expect(screen.getByLabelText(en.common.amount, { selector: 'input' })).toHaveValue('900.00');
     await userEvent.clear(title);
     await userEvent.type(title, 'Rent and bills');
     await userEvent.click(screen.getByRole('tab', { name: f.frequencies.yearly }));
@@ -438,7 +440,9 @@ describe('recurring bill in another currency', () => {
     const g = await seedFlat();
     const id = await saveBill(g, { title: 'Gym', amount: 4000, currency: 'EUR' });
     renderAt(`/more/recurring/${id}`);
-    expect(await screen.findByLabelText(en.common.amount)).toHaveValue('40.00');
+    expect(await screen.findByLabelText(en.common.amount, { selector: 'input' })).toHaveValue(
+      '40.00',
+    );
     expect(
       screen.getByRole('button', { name: en.currency.picker.openLabel('EUR Euro') }),
     ).toBeVisible();
