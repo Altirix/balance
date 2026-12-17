@@ -43,7 +43,7 @@ import {
   updateRecurring,
 } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
+import { shortDatesFor } from '../../group/format';
 import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { DetailsCard } from '../expenses/DetailsCard';
@@ -438,6 +438,7 @@ function RunPreview({ payload, bill, state, today }: RunPreviewProps) {
     () => runNotice(payload, bill, lastPosted, today),
     [payload, bill, lastPosted, today],
   );
+  const day = shortDatesFor(dates, today);
   return (
     <>
       {past !== null && past.count > 0 ? (
@@ -452,7 +453,7 @@ function RunPreview({ payload, bill, state, today }: RunPreviewProps) {
             {dates.length === 0 ? (
               <Row label={f.previewNone} />
             ) : (
-              dates.map((d) => <Row key={d} label={formatShortDate(d, today)} />)
+              dates.map((d) => <Row key={d} label={day(d)} />)
             )}
           </Rows>
         </Card>

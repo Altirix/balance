@@ -190,7 +190,7 @@ describe('recurring bill form', () => {
       within(preview)
         .getAllByRole('listitem')
         .map((x) => x.textContent),
-    ).toEqual(['15 Dec', '15 Jan 2027', '15 Feb 2027']);
+    ).toEqual(['15 Dec 2026', '15 Jan 2027', '15 Feb 2027']);
     await userEvent.click(screen.getByRole('button', { name: f.save }));
     expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
     const [event] = await outboxEvents();
