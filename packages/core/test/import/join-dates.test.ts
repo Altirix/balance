@@ -162,7 +162,7 @@ describe('existing members that imported history names earlier (joinDateFixes)',
       { join_date: '2025-01-01', leave_date: '2025-03-31' },
       { join_date: '2025-09-01', leave_date: null },
     ];
-    applyFixes(log, [{ memberId: ben.id, from: '', to: '', periods }]);
+    applyFixes(log, [{ memberId: ben.id, periods }]);
     const file = parsed(HISTORY);
     const mapping = [
       { kind: 'existing' as const, memberId: AUTHOR_ID },
