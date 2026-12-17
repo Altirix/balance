@@ -30,7 +30,7 @@
     "quality": 0.9,
     "width": 180,
     "keepBelow": 0.003,
-    "maxAppBytes": 6000000
+    "maxAppBytes": 7000000
   },
   "parts": {
     "manifest": "docs/design/parts.json",

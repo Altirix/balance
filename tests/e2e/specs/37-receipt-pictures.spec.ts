@@ -193,9 +193,7 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await expect(
     a.page.getByRole('switch', { name: 'Keep the original photos too' }),
   ).not.toBeChecked();
-  await expect(receiptCard(a.page)).toContainText(
-    'uploaded and stored on the server with the expense',
-  );
+  await expect(receiptCard(a.page)).toContainText('Uploaded to the server with the expense');
   await saveScanned(a.page, 'Warehouse');
 
   // The server holds two processed strips, in order, and each line's position.
