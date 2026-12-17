@@ -7,7 +7,14 @@
     "pushPerGroup": { "max": 100000, "windowSeconds": 60 },
     "pushPerIp": { "max": 100000, "windowSeconds": 60 },
     "pullPerGroup": { "max": 100000, "windowSeconds": 60 },
-    "pullPerIp": { "max": 100000, "windowSeconds": 60 }
+    "pullPerIp": { "max": 100000, "windowSeconds": 60 },
+    "uploadPerGroup": { "max": 100000, "windowSeconds": 60 },
+    "uploadPerIp": { "max": 100000, "windowSeconds": 60 }
+  },
+  "upload": {
+    "_doc": "Every phone of the suite uploads from 127.0.0.1 while other specs run, so the per-IP slots are loose.",
+    "maxInFlight": 100,
+    "maxInFlightPerIp": 100
   },
   "quota": {
     "maxEventsPerGroup": 100000,
@@ -18,6 +25,8 @@
   "stream": {
     "_doc": "Every phone of the suite connects from 127.0.0.1, so the IP caps are loose.",
     "maxPerIp": 1000,
+    "maxPerGroup": 1000,
+    "maxPerIpPerGroup": 1000,
     "maxPerInstance": 1000,
     "openPerIp": { "max": 100000, "windowSeconds": 60 }
   },

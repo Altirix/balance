@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { LinkPill } from '../src/components/LinkPill';
-import { en } from '../src/i18n/en';
 
 const LINK = 'https://balance.example/g#t=secret&g=group-1';
 
