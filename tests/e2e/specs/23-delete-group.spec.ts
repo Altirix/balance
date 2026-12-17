@@ -62,9 +62,8 @@ test('a member deletes the group: online phones lose the data, an offline phone 
   await addExpense(c.page, { title: 'Taxi', amount: '30.00', paidBy: 'Chloe' });
   await expect(pill(c.page)).toContainText('1 waiting');
 
-  // A deletes the group from Settings. The button waits for the exact group name.
+  // A deletes the group from More. The button waits for the exact group name.
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
   await a.page.getByRole('button', { name: /^Delete group/ }).click();
   const dialog = a.page.getByRole('alertdialog');
   await expect(dialog.getByLabel('Group name')).toHaveAttribute('placeholder', 'Type “Flat 12”');

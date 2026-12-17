@@ -2,22 +2,15 @@ import { useRef, useState } from 'react';
 import { useNavigate } from '../../app/router';
 import { ActionRow, InfoRow, NavRow, RowGroup } from '../../components/Card';
 import {
-  BanknoteIcon,
-  DownloadIcon,
-  SignOutIcon,
+  KeyIcon,
   LinkIcon,
   LockIcon,
   PhoneIcon,
+  SignOutIcon,
   TrashIcon,
-  UploadIcon,
 } from '../../components/icons';
-import { PageHeader } from '../../components/PageHeader';
 import { useIsDemoGroup } from '../../features/demo';
-import { useLiveQuery } from '../../db/live';
-import { getDb } from '../../db/schema';
-import { useGroupState } from '../../features/expenses/state';
-import { loadJob } from '../../features/import';
-import { useGroupSession } from '../../group/session';
+import type { ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
 import { GroupLinkSheet, GroupPinSheet, LeaveGroupSheet, usePinSet } from '../security';
 import type { WhoAreYouState } from '../who-are-you';
@@ -34,38 +27,26 @@ const SHEETS = {
   delete: DeleteGroupSheet,
 } satisfies Record<Sheet, unknown>;
 
-/**
- * Settings and privacy (card-reuse sheet 02): More-style rows. Who you are opens Who are you;
- * PIN and link open their sheets; Leave and Delete are red rows that open their confirm sheets.
- * The public demo group (D36) has no PIN, link, import, or delete: those rows say why instead.
- */
-export function Settings() {
-  const session = useGroupSession();
-  const groupId = session.status === 'ready' ? session.group.group_id : null;
-  return (
-    <section aria-labelledby="screen-title" className="more more--settings">
-      <PageHeader title={t.common.settingsAndPrivacy} backTo="/more" />
-      {groupId === null || session.status !== 'ready' ? null : (
-        <SettingsRows groupId={groupId} memberId={session.memberId} />
-      )}
-    </section>
-  );
+interface GroupSettingsProps {
+  groupId: string;
+  memberId: string;
+  state: ProjectionState;
+  /** Whether the server offers accounts (D52): "Your account" then ends Access. */
+  accounts: boolean;
 }
 
-function SettingsRows({ groupId, memberId }: { groupId: string; memberId: string }) {
+/**
+ * The group's settings on the More tab (card-reuse sheet 02): Access (who this device is, PIN,
+ * link, account) and Leave or delete. PIN and link open their sheets; Leave and Delete are red
+ * rows that open their confirm sheets. The public demo group (D36) has no PIN, link or delete:
+ * those rows say why instead, and open nothing.
+ */
+export function GroupSettings({ groupId, memberId, state, accounts }: GroupSettingsProps) {
   const navigate = useNavigate();
-  const state = useGroupState(groupId);
   const pinSet = usePinSet(groupId);
-  // An import that did not finish goes on from the wizard (F13).
-  const unfinished = useLiveQuery(
-    async () => (await loadJob(groupId, getDb())) !== null,
-    [groupId],
-    false,
-  );
   const demo = useIsDemoGroup();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-  if (state === undefined) return null;
 
   const s = t.screens.settings;
   const refused = t.demo.refused;
@@ -75,13 +56,10 @@ function SettingsRows({ groupId, memberId }: { groupId: string; memberId: string
     setSheet(next);
   };
   const pinValue = pinSet === undefined ? undefined : pinSet ? s.pinOn : s.pinOff;
-  const importLabel = unfinished ? t.splitwise.entry.continue : t.common.importFromAnotherApp;
-
   const Open = sheet === null ? null : SHEETS[sheet];
-  // In the demo group a refused row says why, and opens nothing.
   return (
     <>
-      <RowGroup id="settings-device" heading={t.common.thisDevice}>
+      <RowGroup id="more-access" heading={t.screens.more.accessHeading}>
         <li>
           <ActionRow
             label={me === undefined ? s.unknownMember : s.youAre(me)}
@@ -89,15 +67,6 @@ function SettingsRows({ groupId, memberId }: { groupId: string; memberId: string
             value={t.common.change}
             Icon={PhoneIcon}
             onClick={() => void navigate('/who', { state: CHANGE_STATE })}
-          />
-        </li>
-      </RowGroup>
-      <RowGroup id="settings-group" heading={t.common.group}>
-        <li>
-          <InfoRow
-            label={t.common.groupCurrency}
-            value={state.group?.data.base_currency}
-            Icon={BanknoteIcon}
           />
         </li>
         <li>
@@ -125,25 +94,18 @@ function SettingsRows({ groupId, memberId }: { groupId: string; memberId: string
             />
           )}
         </li>
-      </RowGroup>
-      <RowGroup id="settings-data" heading={t.screens.more.dataHeading}>
-        <li>
-          <NavRow to="/more/export" label={t.common.exportAndImport} Icon={DownloadIcon} />
-        </li>
-        <li>
-          {demo ? (
-            <InfoRow label={importLabel} sub={refused.import} Icon={UploadIcon} />
-          ) : (
+        {accounts ? (
+          <li>
             <NavRow
-              to="/more/import"
-              label={importLabel}
-              sub={unfinished ? t.splitwise.entry.unfinished : t.screens.more.importOtherSub}
-              Icon={UploadIcon}
+              to="/account"
+              label={t.common.yourAccount}
+              sub={t.account.moreSub}
+              Icon={KeyIcon}
             />
-          )}
-        </li>
+          </li>
+        ) : null}
       </RowGroup>
-      <RowGroup id="settings-leave" heading={s.leaveHeading}>
+      <RowGroup id="more-leave" heading={s.leaveHeading}>
         <li>
           <ActionRow
             label={t.security.leave.title}

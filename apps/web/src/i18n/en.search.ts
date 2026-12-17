@@ -40,6 +40,7 @@ export const search = {
     recurring: 'Recurring',
     pending: 'Not synced',
     refund: 'Refunds',
+    payment: 'Payments',
     notText: (text: string) => `Not “${text}”`,
     /** "Ines or Tiago": names joined for one chip of the same key. */
     or: (names: readonly string[]) => names.join(' or '),
@@ -87,6 +88,7 @@ export const search = {
     phrase: {
       expenses: 'expenses',
       refunds: 'refunds',
+      payments: 'payments',
       recurring: 'recurring',
       or: ' or ',
       paid: (name: string) => `paid by ${name}`,

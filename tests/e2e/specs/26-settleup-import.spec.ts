@@ -23,8 +23,8 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
   const buffer = await readFile(FIXTURE);
 
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await a.page.getByRole('link', { name: 'Import from another app' }).click();
+  await a.page.getByRole('link', { name: /^Your data/ }).click();
+  await a.page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
   await expect(
     a.page.getByRole('heading', { level: 1, name: 'Import from another app' }),
   ).toBeVisible();

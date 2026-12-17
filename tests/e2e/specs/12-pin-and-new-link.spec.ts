@@ -34,9 +34,8 @@ test('A sets a PIN and gets a new link; held B pastes it, enters the PIN, and it
   await addExpense(b.page, { title: 'Taxi', amount: '30.00', paidBy: 'Ben' });
   await expect(pill(b.page)).toContainText('1 waiting');
 
-  // A sets a PIN in Settings.
+  // A sets a PIN on More.
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
   await a.page.getByRole('button', { name: /^Group PIN/ }).click();
   await a.page.getByLabel('New PIN', { exact: true }).fill(PIN);
   await a.page.getByLabel('Type it again').fill(PIN);

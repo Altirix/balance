@@ -73,8 +73,8 @@ test('a backup ZIP holds the photo, and a restore from it brings the photo back'
   expect(createHash('sha256').update(photo).digest('hex')).toBe(added?.payload.sha256);
   expect(strFromU8(entries['balance.json'] as Uint8Array)).not.toContain(link.token);
 
-  // Restore the ZIP into a new group.
-  await a.page.getByRole('link', { name: 'Restore a group' }).click();
+  // Restore the ZIP into a new group, from the start page's restore.
+  await a.page.goto('/import');
   await a.page.getByLabel('File', { exact: true }).setInputFiles({
     name: zip.name,
     mimeType: 'application/zip',

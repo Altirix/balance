@@ -138,8 +138,8 @@ describe('the trail', () => {
 
 describe('origin state', () => {
   it('carries the path, the query and the state of the opener', () => {
-    const state = originState({ pathname: '/group', search: '?payments=all', state: { a: 1 } });
-    expect(readOrigin(state)).toEqual({ from: '/group?payments=all', fromState: { a: 1 } });
+    const state = originState({ pathname: '/group', search: '?payment=p1', state: { a: 1 } });
+    expect(readOrigin(state)).toEqual({ from: '/group?payment=p1', fromState: { a: 1 } });
   });
 
   it('ignores anything that is not an in-app path', () => {

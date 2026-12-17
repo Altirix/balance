@@ -22,10 +22,10 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   const { a, b, link } = await startFlat(newDevice, watch);
   const buffer = await readFile(FIXTURE);
 
-  // Step 1: the entry is in Settings. Choose the file.
+  // Step 1: the entry is in Your data. Choose the file.
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await a.page.getByRole('link', { name: 'Import from another app' }).click();
+  await a.page.getByRole('link', { name: /^Your data/ }).click();
+  await a.page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
   await expect(
     a.page.getByRole('heading', { level: 1, name: 'Import from another app' }),
   ).toBeVisible();
