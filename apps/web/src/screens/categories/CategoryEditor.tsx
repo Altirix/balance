@@ -334,7 +334,7 @@ function PickLine(props: {
           ]
         : top !== ''
           ? [props.topVisual, top, e.newMeta]
-          : [UNCHOSEN_VISUAL, e.choose, e.chooseHint];
+          : [UNCHOSEN_VISUAL, e.choose, null];
   return (
     <li className="split-line">
       <button
@@ -348,7 +348,7 @@ function PickLine(props: {
         <CategoryTile visual={visual} />
         <span className="cat-page__text">
           <span className="cat-page__title">{title}</span>
-          <span className="cat-page__meta">{meta}</span>
+          {meta === null ? null : <span className="cat-page__meta">{meta}</span>}
         </span>
         {props.own?.locked === true ? null : <ChevronRightIcon className="cat-page__chevron" />}
       </button>

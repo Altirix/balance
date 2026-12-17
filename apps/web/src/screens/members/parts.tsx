@@ -108,16 +108,15 @@ export function NameField(props: NameFieldProps) {
 interface DateFieldProps {
   id: string;
   label: string;
-  hint: string;
   error: string | null;
   value: string;
   onChange: (date: string) => void;
 }
 
 /** A calendar date of the group, within the years the schema allows. */
-export function DateField({ id, label, hint, error, value, onChange }: DateFieldProps) {
+export function DateField({ id, label, error, value, onChange }: DateFieldProps) {
   return (
-    <Field id={id} label={label} hint={hint} error={error}>
+    <Field id={id} label={label} error={error}>
       {(aria) => (
         <input
           id={id}
