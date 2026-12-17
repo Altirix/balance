@@ -293,8 +293,8 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Two halves on two runners. Spec 49 is one long test (about 3 minutes), so one runner takes
-  # over 6 minutes and becomes the longest job of a pull request.
+  # Two halves on two runners. Spec 49 runs in parts (about a minute and a half each), and the
+  # scan specs each worker on a harness of its own, so both run in parallel.
   e2e:
     runs-on: ubuntu-latest
     strategy:
@@ -326,13 +326,20 @@ jobs:
           DESIGN_COMPARE_DIR: ${{ github.workspace }}/test-results/design-compare
 
       # One line of JSON in the log: the drift limits are set from CI's own scores (its browser
-      # draws text a little differently from a dev box). `pnpm design:drift --log <job log> --accept`.
-      # The dark scores are in the logs of main and release runs.
+      # draws text a little differently from a dev box). Spec 49 runs in parts that may land in
+      # either half: `pnpm design:drift --log <half 1 log> --log <half 2 log> --accept`.
+      # The dark scores are in the logs of main and release runs. The file is renamed per half so
+      # the joined design-compare artifact keeps both (`pnpm design:drift --shots` reads them).
       - name: Print drift scores
         if: ${{ !cancelled() }}
         run: |
           f=test-results/design-compare/scores.json
-          if [ -f "$f" ]; then echo "DESIGN_DRIFT_SCORES $(jq -c . "$f")"; fi
+          if [ -f "$f" ]; then
+            echo "DESIGN_DRIFT_SCORES $(jq -c . "$f")"
+            mv "$f" "test-results/design-compare/scores-$SHARD.json"
+          fi
+        env:
+          SHARD: ${{ matrix.shard }}
 
       - name: Upload app and design side by side
         if: ${{ github.event_name == 'pull_request' && !cancelled() }}

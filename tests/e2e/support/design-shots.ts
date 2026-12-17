@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { BOARDS_DIR, boardFile, type DesignScreen } from '@balance/tools-ci/design-map';
@@ -16,7 +16,9 @@ import {
  *
  * Every screen whose board has a picture is taken at the board's size and scored against it
  * (tools/ci/src/design-drift.ts); a score over what docs/design/drift.json accepts fails softly.
- * The scores are also written to `scores.json` in DESIGN_SHOTS_DIR or DESIGN_COMPARE_DIR.
+ * The scores are also written to `scores.json` in DESIGN_SHOTS_DIR or DESIGN_COMPARE_DIR. Spec 49
+ * runs in parts on parallel workers, so each adds its scores to the file (`saveScores`); the
+ * global setup empties it at the start of a run (`clearScores`).
  *
  * Pictures are saved only when one of these is set:
  *
@@ -35,6 +37,9 @@ type ShotTheme = 'light' | 'dark';
 
 const COMPARE_DIR = process.env.DESIGN_COMPARE_DIR ?? '';
 const SHOTS_DIR = process.env.DESIGN_SHOTS_DIR ?? '';
+const SCORES_FILE = 'scores.json';
+/** The folders that get pictures and scores in this run. */
+const OUT_DIRS = [SHOTS_DIR, COMPARE_DIR].filter((d) => d !== '');
 const THEMES = (process.env.DESIGN_THEMES ?? 'light')
   .split(',')
   .map((t) => t.trim())
@@ -105,6 +110,43 @@ async function scorePage(browser: Browser): Promise<Page> {
   return scorer;
 }
 
+/** Removes the scores of an earlier run, so the file holds only this run's (global setup). */
+export function clearScores(): void {
+  for (const dir of OUT_DIRS) rmSync(join(dir, SCORES_FILE), { force: true });
+}
+
+/**
+ * Adds `scores` to `<dir>/scores.json`. Parallel workers write the same file: a lock folder
+ * (mkdir fails when it exists) lets one at a time read, merge and replace it.
+ */
+function saveScores(dir: string, scores: Record<string, number>): void {
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, SCORES_FILE);
+  const lock = `${file}.lock`;
+  const wait = new Int32Array(new SharedArrayBuffer(4));
+  for (let tries = 0; ; tries++) {
+    try {
+      mkdirSync(lock);
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || tries > 500) throw error;
+      Atomics.wait(wait, 0, 0, 10);
+    }
+  }
+  try {
+    let saved: Record<string, number> = {};
+    try {
+      saved = JSON.parse(readFileSync(file, 'utf8')) as Record<string, number>;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    writeFileSync(`${file}.tmp`, `${JSON.stringify({ ...saved, ...scores }, null, 2)}\n`);
+    renameSync(`${file}.tmp`, file);
+  } finally {
+    rmSync(lock, { recursive: true, force: true });
+  }
+}
+
 /** The size of a PNG, from its header. */
 function pngSize(png: Buffer): { width: number; height: number } {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
@@ -154,10 +196,7 @@ export async function captureDesign(
       mkdirSync(SHOTS_DIR, { recursive: true });
       writeFileSync(join(SHOTS_DIR, `${screen.id}.${theme}.png`), shot);
     }
-    for (const dir of [SHOTS_DIR, COMPARE_DIR].filter((d) => d !== '')) {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, 'scores.json'), `${JSON.stringify(driftScores, null, 2)}\n`);
-    }
+    for (const dir of OUT_DIRS) saveScores(dir, driftScores);
     if (COMPARE_DIR !== '') await compare(browser, shot, screen, theme);
   }
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
