@@ -1158,6 +1158,24 @@
    "x": 470,
    "y": 6600
   },
+  "ExpensesPayments.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "payments",
+   "title": "Expenses: every payment (is:payment)",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "ExpensesPaymentsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "payments",
+   "title": "Expenses: every payment (is:payment), dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
   "PaymentDetail.dc.html": {
    "h": 900,
    "is_interactive": true,
@@ -5695,6 +5713,8 @@
   "BalancesPaymentsDark.dc.html",
   "BalancesBig.dc.html",
   "BalancesBigDark.dc.html",
+  "ExpensesPayments.dc.html",
+  "ExpensesPaymentsDark.dc.html",
   "PaymentDetail.dc.html",
   "PaymentDetailDark.dc.html",
   "SummaryScrolled.dc.html",
