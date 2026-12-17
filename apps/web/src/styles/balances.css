@@ -6,6 +6,8 @@
 .payment-list,
 .shared-list {
   display: grid;
+  /* One column no wider than the card: a long name is cut, not pushed past the screen. */
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;

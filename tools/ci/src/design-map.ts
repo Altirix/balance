@@ -125,6 +125,24 @@ export interface DesignFixture {
   /** A group of one, for the empty and alone boards, on a phone of its own. */
   aloneGroup: { name: string; you: string };
   /**
+   * A group for the Balances states, on a phone of its own: empty, then `owed` (you are owed),
+   * then `square` (you are square, others not), then the `settled` payments (everyone square).
+   */
+  balancesGroup: {
+    name: string;
+    you: string;
+    others: string[];
+    owed: DesignExpense[];
+    square: DesignExpense[];
+    settled: { from: string; to: string; amount: string }[];
+  };
+  /** Long names and large amounts, with expenses the server does not take (board Stress). */
+  stressGroup: { name: string; you: string; others: string[]; expenses: DesignExpense[] };
+  /** More than 12 members, so Who are you? shows its search; `search` finds no one. */
+  bigGroup: { name: string; you: string; others: string[]; search: string };
+  /** Sub-categories of `parent` added until the fixture group is at its limit of its own. */
+  categoryNames: { parent: string; names: string[] };
+  /**
    * A group with recurring bills, on a phone of its own: made at `since` (so its members are
    * active before the first runs), runs posted at `firstTick`, real Energy bills put in on those
    * runs, then the rest posted at the fixture's clock.
@@ -137,6 +155,14 @@ export interface DesignFixture {
     firstTick: string;
     bills: DesignBill[];
   };
+}
+
+/** An expense typed in on Add expense; `shares` splits it by shares in place of equally. */
+export interface DesignExpense {
+  title: string;
+  amount: string;
+  paidBy: string;
+  shares?: Record<string, string>;
 }
 
 /** A recurring bill of the fixture's `billsGroup`, typed in on the bill editor. */

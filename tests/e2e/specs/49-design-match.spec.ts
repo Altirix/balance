@@ -6,6 +6,7 @@ import {
   fixtureFile,
   loadDesignFixture,
   type DesignBill,
+  type DesignExpense,
   loadDesignMap,
   matcher,
   type DesignElement,
@@ -1006,6 +1007,23 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Create sub-category' }).click();
     await expect(page.getByRole('link', { name: /^Museums/ })).toBeVisible();
   },
+  'categories-limit': async (page) => {
+    // Sub-categories of one built-in category, added on its page until the group is at its limit
+    // of categories of its own (the heading then counts them: "Your categories · 30 of 30").
+    const { parent, names } = FIXTURE.categoryNames;
+    await openCategories(page);
+    const full = page.getByRole('heading', { name: /^Your categories · (\d+) of \1$/ });
+    for (const name of names) {
+      if ((await full.count()) > 0) break;
+      await page.getByRole('link', { name: new RegExp(`^${parent}`) }).click();
+      await page.getByRole('link', { name: `Add a sub-category to ${parent}` }).click();
+      await page.getByLabel('Sub-category', { exact: true }).fill(name);
+      await page.getByRole('button', { name: 'Create sub-category' }).click();
+      await page.getByText(`The category ${name} was added.`).waitFor();
+      await openCategories(page);
+    }
+    await expect(full, 'the fixture names enough categories to reach the limit').toBeVisible();
+  },
   'categories-deleted': async (page) => {
     await openCategories(page);
     await page.getByRole('link', { name: /^Surf/ }).click();
@@ -1070,6 +1088,8 @@ const LATE = [
   'scan-who-preset',
   // Adds an expense offline; it syncs once the picture is taken.
   'expenses-waiting',
+  // Adds sub-categories until the group is at its limit of categories of its own.
+  'categories-limit',
   // Deletes the fixture's expense: last of all.
   'deleted-item',
 ];
@@ -1165,7 +1185,8 @@ const NO_GROUP: Record<string, Reach> = {
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(groupUrl, async (route) => {
       await held;
-      await route.continue();
+      // The app may have given up on the request meanwhile.
+      await route.continue().catch(() => undefined);
     });
     await page.goto(groupLink);
     await page.getByText('Opening the group').waitFor();
@@ -1178,9 +1199,6 @@ const NO_GROUP: Record<string, Reach> = {
 
 /** A phone whose group has only its own member (the fixture's `aloneGroup`). */
 const ALONE: Record<string, Reach> = {
-  'balances-empty': async (page) => {
-    await tab(page, 'Balances');
-  },
   'expenses-empty': async (page) => {
     await tab(page, 'Expenses');
   },
@@ -1289,6 +1307,64 @@ async function openBill(page: Page, title: string): Promise<void> {
     .click();
   await page.getByRole('button', { name: 'Save recurring bill' }).waitFor();
 }
+
+/** Each expense of a list, typed in on Add expense from the Expenses tab. */
+async function addExpenses(page: Page, expenses: DesignExpense[]): Promise<void> {
+  await tab(page, 'Expenses');
+  for (const expense of expenses) await addExpense(page, expense);
+}
+
+/**
+ * The fixture's `balancesGroup` on a phone of its own, one state after the other: new and empty,
+ * you are owed, you are square, everyone is square.
+ */
+const BALANCES: Record<string, Reach> = {
+  'balances-empty': async (page) => {
+    await tab(page, 'Balances');
+  },
+  'balances-owed': async (page) => {
+    await addExpenses(page, FIXTURE.balancesGroup.owed);
+    await tab(page, 'Balances');
+  },
+  'balances-square': async (page) => {
+    await addExpenses(page, FIXTURE.balancesGroup.square);
+    await tab(page, 'Balances');
+  },
+  'balances-settled': async (page) => {
+    // Each payment from its "Others" line on Balances, which opens Settle up filled in.
+    for (const { from, to, amount } of FIXTURE.balancesGroup.settled) {
+      await tab(page, 'Balances');
+      await page.getByRole('link', { name: new RegExp(`^Others: ${from} → ${to} `) }).click();
+      await expect(page.getByLabel('Amount to pay')).toHaveValue(amount);
+      await page.getByRole('button', { name: 'Mark as paid' }).click();
+      await page.getByRole('heading', { level: 1, name: /^Hi, / }).waitFor();
+    }
+    await expect(pill(page)).toHaveText('Synced');
+  },
+};
+
+/** The fixture's `stressGroup`: long names, large amounts, and expenses the server refuses. */
+const STRESS: Record<string, Reach> = {
+  'balances-long-names': async (page) => {
+    await page.route('**/v1/groups/*/events', async (route) => {
+      if (route.request().method() === 'POST') return route.fulfill({ status: 503 });
+      return route.fallback();
+    });
+    await addExpenses(page, FIXTURE.stressGroup.expenses);
+    await tab(page, 'Balances');
+  },
+};
+
+/** A phone that opens the link of the fixture's `bigGroup` and searches for a name not in it. */
+const BIG_GROUP: Record<string, Reach> = {
+  'who-are-you-no-match': async (page) => {
+    await page.goto(bigGroupLink);
+    const search = page.getByRole('searchbox');
+    await search.fill(FIXTURE.bigGroup.search);
+    await page.getByText(/^No one called /).waitFor();
+    await search.blur();
+  },
+};
 
 /** Screens of the fixture's `billsGroup`: bills that change amount, and runs that count an estimate. */
 const BILLS: Record<string, Reach> = {
@@ -1458,6 +1534,8 @@ async function setPin(page: Page): Promise<() => Promise<void>> {
 
 /** The group link of the run, and its full copy (JSON), for the phones made later. */
 let groupLink = '';
+/** The link of the fixture's `bigGroup`, made on a phone of its own. */
+let bigGroupLink = '';
 let fullCopy = { name: '', text: '' };
 
 /**
@@ -1671,6 +1749,9 @@ function reachable(id: string): boolean {
     NO_GROUP,
     ALONE,
     BILLS,
+    BALANCES,
+    STRESS,
+    BIG_GROUP,
     PIN_PHONE,
     PHOTO_SCAN,
     DESK_SCAN,
@@ -1725,6 +1806,10 @@ test('the app shows what each design board shows', async ({
   });
   // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
+  // The long-names phone's server refuses its pushes (board Stress: changes wait unsent).
+  watch.allowConsole.push(
+    /^\[L\] Failed to load resource: the server responded with a status of 503/,
+  );
   const page = a.page;
   await openTab(page, 'Expenses');
   for (const expense of FIXTURE.expenses) await addExpense(page, expense);
@@ -1761,6 +1846,24 @@ test('the app shows what each design board shows', async ({
     const { name, you } = FIXTURE.aloneGroup;
     await createGroup(device, { group: name, you, others: [] }, watch);
   };
+  const group = async (device: Device, g: { name: string; you: string; others: string[] }) => {
+    await createGroup(device, { group: g.name, you: g.you, others: g.others }, watch);
+  };
+  // The big group is made on another phone; this one opens its link with no name picked yet.
+  const bigGroup = async () => {
+    const maker: Device = await newDevice('N');
+    bigGroupLink = (
+      await createGroup(
+        maker,
+        {
+          group: FIXTURE.bigGroup.name,
+          you: FIXTURE.bigGroup.you,
+          others: FIXTURE.bigGroup.others,
+        },
+        watch,
+      )
+    ).url;
+  };
   const asAna = (device: Device) => joinAs(device, link, FIXTURE.group.you);
   let removePin: (() => Promise<void>) | undefined;
   const pinned = async () => {
@@ -1770,6 +1873,9 @@ test('the app shows what each design board shows', async ({
     ['D', NO_GROUP, undefined],
     ['C', FRESH_PHONE, undefined],
     ['F', ALONE, alone],
+    ['K', BALANCES, (device: Device) => group(device, FIXTURE.balancesGroup)],
+    ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup)],
+    ['M', BIG_GROUP, bigGroup],
     ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick)],
     ['H', PHOTO_SCAN, asAna],
     ['I', DESK_SCAN, asAna],

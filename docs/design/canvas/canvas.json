@@ -1916,7 +1916,7 @@
    "y": 10800,
    "w": 390,
    "h": 900,
-   "title": "Categories, 50 limit"
+   "title": "Categories, at the limit"
   },
   "CategoriesLimitDark.dc.html": {
    "page": "categories",
@@ -1924,7 +1924,7 @@
    "y": 10800,
    "w": 390,
    "h": 900,
-   "title": "Categories, 50 limit, dark"
+   "title": "Categories, at the limit, dark"
   },
   "AddExpenseAddPerson.dc.html": {
    "page": "add",
@@ -5209,7 +5209,7 @@
    "x": 940,
    "y": 10800,
    "w": 390,
-   "text": "Approved 14 Dec (build gap 104. At 50 of your own categories: \"Your categories · 50 of 50\", \"+ New\" greyed, and an amber note under the list: \"You've reached 50 categories. Delete one you don't use to add another.\" \"+ 47 more\" is a board shortcut only: the app shows the full list (build 105)."
+   "text": "Approved 14 Dec (build gap 104. At the limit of your own categories (30, MAX_CUSTOM_CATEGORIES; drawn at 50 until 17 Dec): \"Your categories · 30 of 30\", \"+ New\" greyed, and an amber note under the list: \"You've reached 30 categories. Delete one you don't use to add another.\" \"+ 27 more\" is a board shortcut only: the app shows the full list (build 105)."
   },
   "gap-108-114": {
    "fill": "green",

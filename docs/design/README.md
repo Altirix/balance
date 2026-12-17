@@ -166,8 +166,8 @@ Route `/group` · the group owes you
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/BalancesOwed.png" width="320" alt="Board BalancesOwed"></td><td><em>Not captured by spec 49: Needs a group where everyone owes you; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesOwedDark.png" width="320" alt="Board BalancesOwedDark"></td><td><em>Not captured by spec 49: Needs a group where everyone owes you; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BalancesOwed.png" width="320" alt="Board BalancesOwed"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesOwedDark.png" width="320" alt="Board BalancesOwedDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ### balances-square
@@ -176,8 +176,8 @@ Route `/group` · you are square, others are not
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/BalancesSquare.png" width="320" alt="Board BalancesSquare"></td><td><em>Not captured by spec 49: Needs a group where you are square and others are not; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesSquareDark.png" width="320" alt="Board BalancesSquareDark"></td><td><em>Not captured by spec 49: Needs a group where you are square and others are not; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BalancesSquare.png" width="320" alt="Board BalancesSquare"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesSquareDark.png" width="320" alt="Board BalancesSquareDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ### balances-empty
@@ -196,8 +196,8 @@ Route `/group` · everyone is square
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Settled.png" width="320" alt="Board Settled"></td><td><em>Not captured by spec 49: Needs a group where everyone is square; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettledDark.png" width="320" alt="Board SettledDark"></td><td><em>Not captured by spec 49: Needs a group where everyone is square; the board is a template (Lisbon trip data) to redraw from the fixture first.</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Settled.png" width="320" alt="Board Settled"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettledDark.png" width="320" alt="Board SettledDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ### balances-long-names
@@ -206,8 +206,8 @@ Route `/group` · long names and large amounts
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Stress.png" width="320" alt="Board Stress"></td><td><em>Not captured by spec 49: Needs a group with long names and large amounts; the board is a template to redraw from the fixture first.</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/StressDark.png" width="320" alt="Board StressDark"></td><td><em>Not captured by spec 49: Needs a group with long names and large amounts; the board is a template to redraw from the fixture first.</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Stress.png" width="320" alt="Board Stress"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/StressDark.png" width="320" alt="Board StressDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ## Add
@@ -1050,8 +1050,8 @@ Route `/who` · search found no one (more than 12 members)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/JoinNoMatch.png" width="320" alt="Board JoinNoMatch"></td><td><em>Not captured by spec 49: Needs more than 12 members, so the search shows.</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinNoMatchDark.png" width="320" alt="Board JoinNoMatchDark"></td><td><em>Not captured by spec 49: Needs more than 12 members, so the search shows.</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/JoinNoMatch.png" width="320" alt="Board JoinNoMatch"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/JoinNoMatchDark.png" width="320" alt="Board JoinNoMatchDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ### who-are-you-from-settings
@@ -1434,12 +1434,12 @@ Route `/more/categories` · a deleted category (gap 103)
 
 ### categories-limit
 
-Route `/more/categories` · 50 of your own (gap 104); checked by unit tests, too many to make here
+Route `/more/categories` · at the limit of categories of your own (gap 104)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesLimit.png" width="320" alt="Board CategoriesLimit"></td><td><em>Not captured by spec 49: Needs 50 categories of your own; unit tests cover the limit.</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesLimitDark.png" width="320" alt="Board CategoriesLimitDark"></td><td><em>Not captured by spec 49: Needs 50 categories of your own; unit tests cover the limit.</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesLimit.png" width="320" alt="Board CategoriesLimit"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesLimitDark.png" width="320" alt="Board CategoriesLimitDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ## Category
