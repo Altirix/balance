@@ -16,7 +16,7 @@ import { formatShortDate } from '../../group/format';
 import { buildGroupLink } from '../../group/link';
 import { shareGroupLink } from '../../group/share';
 import { loadLazyCopy, t } from '../../i18n';
-import { PaymentDetail, PaymentList, PaymentsAll } from './Payments';
+import { PaymentDetail, PaymentList } from './Payments';
 import { MyTransfer, OtherLine, settlePath, useGroupView, type GroupView } from './shared';
 import { ChevronRightIcon } from '../../components/icons';
 import '../../styles/balances.css';
@@ -34,7 +34,7 @@ const Recently = lazy(() => loadLazyCopy().then(() => import('./Recently')));
 /**
  * Group home (Balances tab, boards Main, BalancesOwed, BalancesSquare, Settled, NewGroup): where
  * I stand, everyone's balance, my transfers, the Recently card and the payments. One payment
- * (`?payment=<id>`) and all payments (`?payments=all`) open from the query.
+ * (`?payment=<id>`) opens from the query; all payments open in Expenses (`is:payment`).
  */
 export function GroupHome() {
   const g = useGroupView();
@@ -44,7 +44,6 @@ export function GroupHome() {
   }
   const paymentId = params.get('payment');
   if (paymentId !== null) return <PaymentDetail g={g} id={paymentId} />;
-  if (params.get('payments') === 'all') return <PaymentsAll g={g} />;
   return <HomeBody g={g} />;
 }
 

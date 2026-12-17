@@ -126,9 +126,13 @@ export const expenses = {
     /** Shown count of the filtered list. */
     resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
     /** Count and total of the filtered list: "7 expenses, £212.40", then " · 2 payments" if any. */
-    resultLine: (n: number, total: string, payments = 0) =>
-      `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}` +
-      (payments === 0 ? '' : payments === 1 ? ' · 1 payment' : ` · ${payments} payments`),
+    resultLine: (n: number, total: string, payments = 0) => {
+      const paid = payments === 1 ? '1 payment' : `${payments} payments`;
+      // Only payments (`is:payment`): no "0 expenses, £0.00" before them.
+      if (n === 0 && payments > 0) return paid;
+      const spent = `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}`;
+      return payments === 0 ? spent : `${spent} · ${paid}`;
+    },
     /** A payment row (mirrored row, 16 Dec): "Ana → Ben". */
     paymentTitle: (from: string, to: string) => `${from} → ${to}`,
     /** A payment row's second line: whose side the viewer is on. */

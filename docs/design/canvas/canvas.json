@@ -1158,24 +1158,6 @@
    "x": 470,
    "y": 6600
   },
-  "PaymentsAll.dc.html": {
-   "h": 900,
-   "is_interactive": true,
-   "page": "payments",
-   "title": "All payments",
-   "w": 390,
-   "x": 0,
-   "y": 0
-  },
-  "PaymentsAllDark.dc.html": {
-   "h": 900,
-   "is_interactive": true,
-   "page": "payments",
-   "title": "All payments, dark",
-   "w": 390,
-   "x": 470,
-   "y": 0
-  },
   "PaymentDetail.dc.html": {
    "h": 900,
    "is_interactive": true,
@@ -4051,7 +4033,6 @@
   "page-payments",
   "gap-BalancesPayments",
   "gap-BalancesBig",
-  "gap-PaymentsAll",
   "gap-PaymentDetail",
   "gap-SummaryScrolled",
   "gap-DesktopExpenses",
@@ -4938,14 +4919,6 @@
    "x": 940,
    "y": 6600
   },
-  "gap-PaymentsAll": {
-   "fill": "blue",
-   "page": "payments",
-   "text": "New 13 Dec, not reviewed yet. All payments: grouped by day with the purple day heads, like Expenses. A payment in another currency shows its euro value.",
-   "w": 360,
-   "x": 940,
-   "y": 0
-  },
   "gap-PaymentDetail": {
    "fill": "blue",
    "page": "payments",
@@ -5722,8 +5695,6 @@
   "BalancesPaymentsDark.dc.html",
   "BalancesBig.dc.html",
   "BalancesBigDark.dc.html",
-  "PaymentsAll.dc.html",
-  "PaymentsAllDark.dc.html",
   "PaymentDetail.dc.html",
   "PaymentDetailDark.dc.html",
   "SummaryScrolled.dc.html",
