@@ -101,6 +101,8 @@ function createFakeScan() {
     runtime,
     enabled: () => state.on,
     provider: () => state.provider,
+    // As the real Claude API provider says; a server that reads the photos itself names nobody.
+    sentTo: () => (state.provider === 'anthropic' ? "Anthropic's Claude API" : null),
     maxPhotos: () => Math.max(1, Math.min(state.maxPhotos, SCAN_MAX_PHOTOS)),
     calls: () => [...calls],
     set,
@@ -136,6 +138,7 @@ async function main(): Promise<void> {
   const scan: ScanService = {
     ...realScan,
     provider: fakeScan.provider,
+    sentTo: fakeScan.sentTo,
     maxPhotos: fakeScan.maxPhotos,
   };
   const app = createApp({

@@ -95,6 +95,18 @@ function isAbort(error: unknown): boolean {
 }
 
 /** Most photos of one scan that this server takes. A server that does not say takes one. */
+/** What an older server that reads with the Claude API sends no `sent_to` for. */
+const ANTHROPIC_SENT_TO = "Anthropic's Claude API";
+
+/**
+ * Where the server sends the photos on to, in the server's own words, so members are told before
+ * they send. Null: the server reads them itself. An older server sends only its provider id.
+ */
+export function sentToOf(limits: ScanLimits): string | null {
+  if (limits.sent_to !== undefined) return limits.sent_to;
+  return limits.provider === 'anthropic' ? ANTHROPIC_SENT_TO : null;
+}
+
 export function scanMaxPhotos(limits: ScanLimits): number {
   return Math.min(SCAN_MAX_PHOTOS, limits.max_photos ?? 1);
 }

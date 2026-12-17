@@ -103,7 +103,7 @@ export function ScanChecks(props: ScanChecksProps) {
             {r.tryServer}
           </button>
           <p className="field__hint" data-testid="scan-try-server-hint">
-            {reader.hosted ? r.tryServerHintHosted : r.tryServerHint}
+            {reader.sentTo !== null ? r.tryServerHintHosted(reader.sentTo) : r.tryServerHint}
           </p>
         </div>
       ) : null}

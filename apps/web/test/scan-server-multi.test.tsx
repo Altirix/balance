@@ -108,6 +108,9 @@ async function openServerReview(files = ['a.jpg', 'b.jpg', 'c.jpg']) {
   await expectScanned();
 }
 
+/** What an older Claude API server, which sends no `sent_to`, is named. */
+const CLAUDE = "Anthropic's Claude API";
+
 describe('words for each provider, before anything is sent', () => {
   it('keeps the device reader the default, with its own words', async () => {
     renderScan();
@@ -121,7 +124,7 @@ describe('words for each provider, before anything is sent', () => {
   it('says plainly that the photos go on to the Claude API when the provider is anthropic', async () => {
     renderScan();
     await readOnServerOnly();
-    const text = screen.getByText(s.capture.modeServerHintHosted).textContent ?? '';
+    const text = screen.getByText(s.capture.modeServerHintHosted(CLAUDE)).textContent ?? '';
     expect(text).toMatch(/Uploaded to this server/);
     expect(text).toMatch(/Anthropic's Claude API/);
     // The statement says what happens, once: no reassurance, and not repeated in the choice.
@@ -131,7 +134,16 @@ describe('words for each provider, before anything is sent', () => {
     expect(document.body.textContent).not.toMatch(/haiku|sonnet|opus/i);
   });
 
-  it('keeps the generic words for a provider other than the Claude API', async () => {
+  it('names where the photos go in the words the server sends, for any provider', async () => {
+    scanServer.reset({ ...HOSTED, provider: 'openai-compatible', sent_to: 'OpenRouter' });
+    renderScan();
+    await readOnServerOnly();
+    const text = screen.getByText(s.capture.modeServerHintHosted('OpenRouter')).textContent ?? '';
+    expect(text).toMatch(/sent to OpenRouter/);
+    expect(screen.queryByText(/Anthropic/)).toBeNull();
+  });
+
+  it('keeps the generic words for a provider that sends the photos nowhere else', async () => {
     scanServer.reset({ ...BASE, provider: 'example', max_photos: 1 });
     renderScan();
     await readOnServerOnly();
@@ -153,8 +165,7 @@ describe('words for each provider, before anything is sent', () => {
     renderScan();
     await choosePhotos(photo('a.jpg'));
     await expectScanned();
-    expect(screen.getByText(r.tryServerHintHosted)).toBeVisible();
-    expect(r.tryServerHintHosted).toMatch(/Anthropic/);
+    expect(screen.getByText(r.tryServerHintHosted(CLAUDE))).toBeVisible();
   });
 
   it('does not repeat where the photos go on the progress screen', async () => {
@@ -222,11 +233,11 @@ describe('several photos on the server', () => {
     expect(sent()).toEqual([['a.jpg', 'b.jpg', 'c.jpg']]);
     expect(serverPhotosNote(3)).toBeVisible();
     expect(
-      screen.getByRole('region', { name: `${sc.receipt} · ${sc.readServerHosted}` }),
+      screen.getByRole('region', { name: `${sc.receipt} · ${sc.readServerHosted(CLAUDE)}` }),
     ).toBeVisible();
     expect(photosRow()).toHaveTextContent(sc.photosSub(3));
     const sheet = await openPhotos();
-    expect(sheet.getByText(st.serverResend(true))).toBeVisible();
+    expect(sheet.getByText(st.serverResend(CLAUDE))).toBeVisible();
   });
 
   it('says plainly when photos beyond the limit were left out', async () => {

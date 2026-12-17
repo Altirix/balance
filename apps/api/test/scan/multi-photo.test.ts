@@ -64,6 +64,7 @@ function build(
   runtime: ScanRuntime,
   o: {
     provider?: string;
+    sentTo?: string | null;
     scan?: Partial<LimitsConfig['scan']>;
     onFailure?: (reason: string, detail: string | null) => void;
   } = {},
@@ -75,6 +76,7 @@ function build(
   const service = createScanService({
     reader: readerFromAnswers(runtime),
     provider: o.provider ?? 'test',
+    sentTo: o.sentTo ?? null,
     settings: { timeoutMs: 5_000, concurrency: 1, queueLength: 20 },
     limits: limits.scan,
     maxTrackedKeys: 1000,
@@ -151,8 +153,11 @@ const three = (): Part[] => [
 ];
 
 describe('GET /v1/scan/status, provider and photos', () => {
-  it('says which provider reads and how many photos one scan takes', async () => {
-    const hosted = build(recordingRuntime(SCAN_MAX_PHOTOS).runtime, { provider: 'anthropic' });
+  it('says which provider reads, where the photos go, and how many photos one scan takes', async () => {
+    const hosted = build(recordingRuntime(SCAN_MAX_PHOTOS).runtime, {
+      provider: 'anthropic',
+      sentTo: "Anthropic's Claude API",
+    });
     expect(
       ScanStatusResponse.parse(await (await hosted.request('/v1/scan/status')).json()),
     ).toEqual({
@@ -161,6 +166,7 @@ describe('GET /v1/scan/status, provider and photos', () => {
       max_image_side: PERMISSIVE_TEST_LIMITS.scan.maxImageSide,
       scans_per_group_per_day: PERMISSIVE_TEST_LIMITS.scan.perGroupPerDay,
       provider: 'anthropic',
+      sent_to: "Anthropic's Claude API",
       max_photos: SCAN_MAX_PHOTOS,
       max_total_image_bytes: PERMISSIVE_TEST_LIMITS.scan.maxTotalImageBytes,
       reads_ocr: true,
@@ -174,6 +180,8 @@ describe('GET /v1/scan/status, provider and photos', () => {
     const other = build(recordingRuntime().runtime, { provider: 'test' });
     const ob = ScanStatusResponse.parse(await (await other.request('/v1/scan/status')).json());
     expect(ob).toMatchObject({ provider: 'test', max_photos: 1 });
+    // A server that reads the photos itself names nowhere they go.
+    expect(ob).not.toHaveProperty('sent_to');
   });
 });
 

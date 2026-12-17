@@ -421,7 +421,7 @@ function ScanReceiptCard({
   return (
     <ReceiptCard
       source={!review.scanned ? 'hand' : review.source === 'server' ? 'server' : 'device'}
-      hosted={flow.reader.hosted}
+      sentTo={flow.reader.sentTo}
       photos={pictures?.viewer?.photos.length ?? 0}
       onPhotos={onPhotos}
       {...(photoList === undefined ? {} : { photoList })}

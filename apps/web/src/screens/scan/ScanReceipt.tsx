@@ -37,7 +37,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   const flow = useScanSession(ctx, auth);
   const { session, snapshot, reader, online, canTryServer } = flow;
   const { phase, review, list, photo, compare } = snapshot;
-  const { limits, serverMax, hosted, note } = reader;
+  const { limits, serverMax, sentTo, note } = reader;
   const serverAvailable = limits !== null;
   const readerState = useReaderState();
   const [mode, setMode] = useState<ScanMode>('device');
@@ -99,7 +99,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         onByHand={session.byHand}
         onBack={back}
         onServer={phase.path === 'device' ? tryServer : undefined}
-        hosted={hosted}
+        sentTo={sentTo}
       />
     );
   }
@@ -108,7 +108,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
       <CompareConsent
         photos={phase.sent}
         have={phase.have}
-        hosted={hosted}
+        sentTo={sentTo}
         onSend={() => session.consent(true)}
         onCancel={() => session.consent(false)}
       />
@@ -181,7 +181,7 @@ function ScanFlow({ ctx, auth }: FlowProps) {
         },
       }}
       serverAvailable={serverAvailable}
-      provider={limits?.provider}
+      sentTo={sentTo}
       serverMaxPhotos={serverMax}
       mode={mode}
       onModeChange={setMode}
