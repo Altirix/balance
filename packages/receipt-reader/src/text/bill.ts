@@ -56,8 +56,9 @@ const NAMED = String.raw`(\d{1,2})(?:st|nd|rd|th)?[\s-]+(jan|feb|mar|apr|may|jun
 const NUMERIC = String.raw`(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})`;
 const DATE = new RegExp(`${NAMED}|${NUMERIC}`, 'gi');
 const RANGE_GAP = /^\s*(?:-|–|—|to|until)\s*$/i;
+/** Gaps around the sign and £ are bounded, so a long run of spaces can not make it slow. */
 const AMOUNT =
-  /([-−+])?\s*£\s*(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)(?:\s*(cr\b|credit\b|debit\b))?/gi;
+  /(?:([-−+]) {0,3})?£ ?(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)(?: {0,3}(cr\b|credit\b|debit\b))?/gi;
 
 const BALANCE =
   /\b(previous balance|new balance|balance from|balance brought forward|account balance|current balance|balance (was|is))\b|^\s*balance(?=\s{2,}|:|$)/i;
@@ -186,7 +187,7 @@ function amountsIn(text: string): Amount[] {
     const minor = whole * 100 + Number(m[3]);
     const suffix = (m[4] ?? '').toLowerCase();
     // `Balance   Credit £24.88`: the word before the amount says so too.
-    const creditBefore = /\bcredit\s*$/i.test(text.slice(0, m.index));
+    const creditBefore = /\bcredit {0,3}$/i.test(text.slice(0, m.index));
     out.push({
       minor,
       negative:
