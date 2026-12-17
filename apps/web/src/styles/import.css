@@ -72,5 +72,7 @@
   display: grid;
   gap: var(--space-1);
   font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }

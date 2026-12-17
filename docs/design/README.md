@@ -81,7 +81,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Settings](#settings) (7)
 - [Export](#export) (1)
 - [Print](#print) (1)
-- [Import](#import) (4)
+- [Import](#import) (6)
 - [Not](#not) (1)
 - [Account](#account) (7)
 
@@ -1571,14 +1571,34 @@ Route `/more/import` · step 3: rates for the other currencies
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ImportRatesDark.png" width="180" alt="Board ImportRatesDark"></td><td><img src="app/dark/mobile/import-rates.webp" width="180" alt="App, import-rates, dark"></td><td>13.8%<br>accepted 16%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
+### import-repeats
+
+Route `/more/import` · repeat bills: rows that come back each month become recurring bills
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ImportRepeats.png" width="180" alt="Board ImportRepeats"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ImportRepeatsDark.png" width="180" alt="Board ImportRepeatsDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
 ### import-check
 
-Route `/more/import` · step 4: the check before the import
+Route `/more/import` · step 5: the check before the import
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ImportCheck.png" width="180" alt="Board ImportCheck"></td><td><img src="app/light/mobile/import-check.webp" width="180" alt="App, import-check, light"></td><td>18.2%<br>accepted 21%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ImportCheckDark.png" width="180" alt="Board ImportCheckDark"></td><td><img src="app/dark/mobile/import-check.webp" width="180" alt="App, import-check, dark"></td><td>18.2%<br>accepted 21%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+### import-check-repeats
+
+Route `/more/import` · the check with recurring bills and their runs counted
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ImportCheckRepeats.png" width="180" alt="Board ImportCheckRepeats"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ImportCheckRepeatsDark.png" width="180" alt="Board ImportCheckRepeatsDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ## Not
