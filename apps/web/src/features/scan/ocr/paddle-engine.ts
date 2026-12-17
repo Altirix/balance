@@ -21,7 +21,6 @@ export {
   isPaddleRead,
   paddleFiles,
   paddleUrls,
-  type PaddleErrorCode,
   type PaddleFiles,
   type PaddleFromWorker,
   type PaddleToWorker,
