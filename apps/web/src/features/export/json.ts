@@ -61,14 +61,16 @@ export function keepCommittedBatches<T extends BatchFields>(events: readonly T[]
 }
 
 /** The confirmed log in seq order, and the outbox events that wait (not the rejected ones). */
-interface ExportInput {
+export interface ExportInput {
   readonly confirmed: readonly StoredEvent[];
   readonly pending: readonly ClientEvent[];
   readonly now: Date;
+  /** `files` for the JSON of a backup zip, which holds the photo files too. Default `metadata`. */
+  readonly attachmentsMode?: ExportFile['attachments']['mode'];
 }
 
 /** Reads what the JSON export needs from this device. */
-async function loadExportInput(
+export async function loadExportInput(
   groupId: string,
   now: Date = new Date(),
   db: BalanceDb = getDb(),
@@ -84,7 +86,7 @@ async function loadExportInput(
 /**
  * The JSON export (F13-A3): group metadata, the balances as a check value, and the event log,
  * oldest first. Waiting events that apply come after the confirmed log, so the file matches the
- * balances on screen. Photos are metadata only. Also returns the state of those balances and the
+ * balances on screen. Photos are metadata only: a backup zip adds their files. Also returns the state of those balances and the
  * count of waiting events in the file. Throws when the log has no `group.created`.
  */
 export function buildExportResult(input: ExportInput): {
@@ -113,7 +115,7 @@ export function buildExportResult(input: ExportInput): {
       time_zone: group.data.time_zone,
     },
     attachments: {
-      mode: 'metadata',
+      mode: input.attachmentsMode ?? 'metadata',
       count: events.filter((e) => e.type === 'attachment.added').length,
     },
     balances: [...computeBalances(state)].map(([member_id, amount]) => ({ member_id, amount })),

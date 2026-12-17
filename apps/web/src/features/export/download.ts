@@ -7,6 +7,7 @@ export const REVOKE_DELAY_MS = 1_000;
 const MIME_TYPES = {
   csv: 'text/csv;charset=utf-8',
   json: 'application/json;charset=utf-8',
+  zip: 'application/zip',
 } as const;
 
 type Extension = keyof typeof MIME_TYPES;
@@ -44,8 +45,17 @@ export function exportFileName(
  * delay, so the file is not kept in memory. Nothing is sent over the network.
  */
 export function downloadText(text: string, fileName: string): void {
+  downloadPart(text, fileName);
+}
+
+/** Hands a binary file (a backup zip) to the browser, the same way as `downloadText`. */
+export function downloadBytes(bytes: Uint8Array, fileName: string): void {
+  downloadPart(bytes as Uint8Array<ArrayBuffer>, fileName);
+}
+
+function downloadPart(part: BlobPart, fileName: string): void {
   const extension = fileName.slice(fileName.lastIndexOf('.') + 1) as Extension;
-  const url = URL.createObjectURL(new Blob([text], { type: MIME_TYPES[extension] }));
+  const url = URL.createObjectURL(new Blob([part], { type: MIME_TYPES[extension] }));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;

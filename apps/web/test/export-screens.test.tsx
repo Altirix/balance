@@ -2,6 +2,7 @@ import { computeBalances } from '@balance/core';
 import { ExportFile, StoredEvent } from '@balance/schema';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { strToU8, zipSync } from 'fflate';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
@@ -241,10 +242,36 @@ describe('restore screen', () => {
     const facts = screen.getByRole('region', { name: s.import.previewTitle });
     expect(within(facts).getByText('Rich flat 2026')).toBeVisible();
     expect(within(facts).getByText(en.common.members).closest('li')).toHaveTextContent('3');
-    expect(screen.getByText(s.import.previewPhotos(2))).toBeVisible();
+    expect(screen.getByText(s.import.previewPhotos(1))).toBeVisible();
     expect(screen.getByText(s.import.previewSystem(1))).toBeVisible();
     expect(await getDb().groups.count()).toBe(0);
     expect(await getDb().outbox.count()).toBe(0);
+  });
+
+  it('reads a backup ZIP and says which photos are not in it', async () => {
+    const { log } = richLog();
+    const json = await fileOf(log).text();
+    const zip = zipSync({ 'balance.json': strToU8(json), 'notes.txt': strToU8('skipped') });
+    renderAt('/import');
+    await userEvent.upload(
+      await screen.findByLabelText(s.import.fileLabel, { exact: true }),
+      new File([zip], 'backup.zip', { type: 'application/zip' }),
+    );
+    await expectHeading({ name: s.import.previewTitle });
+    // The one photo the group shows has no file in this ZIP.
+    expect(screen.getByText(s.import.previewPhotosMissing(1))).toBeVisible();
+    expect(screen.queryByText(s.import.previewPhotos(1))).toBeNull();
+    expect(await getDb().groups.count()).toBe(0);
+  });
+
+  it('refuses a broken ZIP', async () => {
+    const zip = zipSync({ 'balance.json': strToU8('{}') }).slice(0, 40);
+    renderAt('/import');
+    await userEvent.upload(
+      await screen.findByLabelText(s.import.fileLabel, { exact: true }),
+      new File([zip], 'backup.zip', { type: 'application/zip' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.import.errors.notZip);
   });
 
   it('refuses a file that is not an export and a file that was changed', async () => {

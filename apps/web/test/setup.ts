@@ -24,6 +24,24 @@ vi.mock('../src/api/stream', () => ({
 // A test that passes still ends as soon as its check holds.
 configure({ asyncUtilTimeout: 5000 });
 
+// jsdom 31.3 answers media queries against its 1024px window, which would put every screen in its
+// desktop layout. Tests are written for the phone layout, so by default no query matches; a test
+// that wants the desktop board stubs `matchMedia` itself (desk-panel.test.tsx). Test files that
+// run in Node have no window.
+if (typeof window !== 'undefined') {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    }) as MediaQueryList;
+}
+
 afterEach(() => {
   cleanup();
 });

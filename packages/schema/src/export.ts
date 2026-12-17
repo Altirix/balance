@@ -1,5 +1,6 @@
 import { z } from 'zod/mini';
 import { AuthorKind, EventBody } from './envelope';
+import type { AttachmentMime } from './events/attachment';
 import { BatchId, EntityId, EventId, GroupId, MemberId } from './ids';
 import { MAX_EXPORT_EVENTS, MAX_GROUP_NAME_LENGTH, MAX_MEMBERS_PER_GROUP } from './limits';
 import { CurrencyCode, MinorAmount, Timestamp, TimeZone, label } from './primitives';
@@ -12,6 +13,22 @@ export const EXPORT_FORMAT = 'balance-export';
  * older reader cannot handle. A reader refuses a version it does not know, with a clear message.
  */
 export const EXPORT_VERSION = 1;
+
+/** Name of the JSON export inside a backup zip. */
+export const BACKUP_JSON_NAME = 'balance.json';
+
+/**
+ * Folder of the photo files inside a backup zip. One file for each photo: its attachment ID and
+ * the extension of its type, for example `files/0190….webp`.
+ */
+export const BACKUP_FILES_DIR = 'files/';
+
+/** File extension of each attachment type inside a backup zip. */
+export const BACKUP_FILE_EXTENSIONS = {
+  'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+  'application/pdf': 'pdf',
+} as const satisfies Record<AttachmentMime, string>;
 
 /**
  * Smallest part of a file that tells a reader if it can read the rest: the format name and the
@@ -76,8 +93,10 @@ export type ExportBalance = z.infer<typeof ExportBalance>;
  * It holds no group token, no PIN or PIN grant, and no device ID: the top level is strict, so a
  * file with any other key is refused, and the builder never writes one.
  *
- * - `attachments.mode` is `metadata`: the log keeps the `attachment.added` events, but the image
- *   files are not part of the file. A re-import skips attachment events.
+ * - `attachments.mode` is `metadata` for a JSON file alone: the log keeps the `attachment.added`
+ *   events, but the files are not part of it, and a re-import skips attachment events. It is
+ *   `files` for the JSON of a backup zip: the zip holds the file of each photo that the group
+ *   still shows, next to the JSON (see `BACKUP_FILES_DIR`).
  * - `balances` is a check value: the import replays the log and refuses the file when its own
  *   balances differ from these.
  */
@@ -92,7 +111,7 @@ export const ExportFile = z.strictObject({
     time_zone: TimeZone,
   }),
   attachments: z.strictObject({
-    mode: z.literal('metadata'),
+    mode: z.enum(['metadata', 'files']),
     count: z.int().check(z.gte(0), z.lte(MAX_EXPORT_EVENTS)),
   }),
   balances: z.array(ExportBalance).check(z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true })),

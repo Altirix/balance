@@ -17,6 +17,6 @@
   {
     "name": "All app scripts, without the PDF and OCR libraries",
     "path": ["dist/assets/*.js", "!dist/assets/pdf*.js"],
-    "limit": "498.1 kB"
+    "limit": "506.5 kB"
   }
 ]

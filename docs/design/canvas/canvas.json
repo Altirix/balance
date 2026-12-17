@@ -3681,6 +3681,38 @@
    "w": 390,
    "h": 900,
    "title": "Add expense, add a member, big group (109), dark"
+  },
+  "AddExpenseItemsTyping.dc.html": {
+   "page": "scanitems",
+   "x": 1980,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, Items tab: item sheet of a typed item, Croissant ×3"
+  },
+  "AddExpenseItemsTypingDark.dc.html": {
+   "page": "scanitems",
+   "x": 2450,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, Items tab: item sheet of a typed item, Croissant ×3, dark"
+  },
+  "AddExpenseItemsExtras.dc.html": {
+   "page": "scanitems",
+   "x": 4700,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items: Add to the receipt menu, tip already added"
+  },
+  "AddExpenseItemsExtrasDark.dc.html": {
+   "page": "scanitems",
+   "x": 5170,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items: Add to the receipt menu, tip already added, dark"
   }
  },
  "createdOnFiles": {
@@ -5620,7 +5652,9 @@
   "ScanItemsList.dc.html",
   "ScanItemsListDark.dc.html",
   "ScanItemsSheet.dc.html",
+  "AddExpenseItemsTyping.dc.html",
   "ScanItemsSheetDark.dc.html",
+  "AddExpenseItemsTypingDark.dc.html",
   "ScanItemsCombine.dc.html",
   "ScanItemsCombineDark.dc.html",
   "ScanItemsForm.dc.html",
@@ -5702,7 +5736,9 @@
   "ScanItemsChargesTwo.dc.html",
   "ScanItemsChargesTwoDark.dc.html",
   "ScanItemsChargeMenu.dc.html",
+  "AddExpenseItemsExtras.dc.html",
   "ScanItemsChargeMenuDark.dc.html",
+  "AddExpenseItemsExtrasDark.dc.html",
   "ScanItemsChargeNew.dc.html",
   "ScanItemsChargeNewDark.dc.html",
   "ScanItemsChargeService.dc.html",
