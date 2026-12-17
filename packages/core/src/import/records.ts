@@ -1,6 +1,6 @@
 import { MAX_IMPORT_ROW_ERRORS } from '@balance/schema';
 import { parseDecimalMinor } from './decimal';
-import { decodeUtf8, parseCsv, type CsvLimits, type CsvRecord } from './csv';
+import { decodeText, parseCsv, type CsvLimits, type CsvRecord } from './csv';
 import { issue, type FileIssueCode, type ImportIssue, type RowIssueCode } from './issues';
 
 /** A problem that stops the whole file. */
@@ -54,8 +54,8 @@ export function decodeInput(
   if (input.length > limits.maxBytes) {
     return issue('FILE_TOO_LARGE', 'The file is larger than the import limit');
   }
-  const decoded = decodeUtf8(input, limits.maxBytes);
-  return decoded ?? issue('FILE_NOT_UTF8', 'The file is not valid UTF-8 text');
+  const decoded = decodeText(input, limits.maxBytes);
+  return decoded ?? issue('FILE_NOT_UTF8', 'The file is not valid UTF-8 or UTF-16 text');
 }
 
 /** The non-blank records of an import file, split into the header and the rows after it. */
