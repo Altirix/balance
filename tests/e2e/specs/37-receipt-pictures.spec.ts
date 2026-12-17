@@ -186,13 +186,11 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await sheet.getByRole('button', { name: 'Done' }).click();
 
   // The defaults: keep the processed picture cut at the totals, not the originals.
+  await expect(a.page.getByRole('switch', { name: 'Keep the scanned lines' })).toBeChecked();
   await expect(
-    a.page.getByRole('switch', { name: 'Keep the photos with the expense' }),
-  ).toBeChecked();
-  await expect(a.page.getByRole('switch', { name: 'Keep the whole receipt' })).not.toBeChecked();
-  await expect(
-    a.page.getByRole('switch', { name: 'Keep the original photos too' }),
+    a.page.getByRole('switch', { name: 'Keep the whole redacted receipt' }),
   ).not.toBeChecked();
+  await expect(a.page.getByRole('switch', { name: 'Keep the original receipt' })).not.toBeChecked();
   await expect(receiptCard(a.page)).toContainText('Uploaded to the server with the expense');
   await saveScanned(a.page, 'Warehouse');
 

@@ -7,7 +7,11 @@ import { matchPath } from '../../app/router';
  */
 export type PanelLook = 'modal' | 'side';
 
+/** A payment opened from the Expenses list (screens/balances/Payments.tsx ExpensesPayment). */
+export const PAYMENT_FROM_EXPENSES = '/expenses/payments/:paymentId';
+
 const PANELS: readonly { path: string; behind: string; look: PanelLook }[] = [
+  { path: PAYMENT_FROM_EXPENSES, behind: '/expenses', look: 'side' },
   { path: '/group/add', behind: '/group', look: 'modal' },
   { path: '/group/settle', behind: '/group', look: 'modal' },
   { path: '/expenses/:expenseId', behind: '/expenses', look: 'side' },

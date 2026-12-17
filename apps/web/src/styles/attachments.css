@@ -126,12 +126,16 @@
 }
 
 /* Add tile: thumbnail sized and greyed, last in the row. */
+/* The add tile: the line-art plus (an svg, so it sits in the true centre, unlike a "+" glyph). */
 .photos__add {
   border-style: dashed;
   background: var(--color-bg);
   color: var(--color-text-muted);
-  font-size: var(--text-2xl);
-  line-height: var(--leading-none);
+}
+
+.photos__add .icon {
+  width: 24px;
+  height: 24px;
 }
 
 .photos__add:hover:not(:disabled) {

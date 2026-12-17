@@ -47,9 +47,18 @@
 }
 
 .app-shell--wide .app-header .screen-bar > .page-header__action,
-.app-shell--wide .app-header .screen-bar > .icon-button,
-.app-shell--wide .summary__period {
+.app-shell--wide .app-header .screen-bar > .icon-button {
   order: 3;
+}
+
+/* Summary's period is part of the title, "/ summary · Dec 2026", not an action at the far end. */
+.app-shell--wide .summary__period {
+  padding-inline: 0;
+  font-size: var(--text-sm);
+}
+
+.app-shell--wide .summary__period::before {
+  content: '· ';
 }
 
 .app-shell--wide .sync-pill {
@@ -108,18 +117,33 @@
 }
 
 .app-desk {
+  --size-side: 380px;
+
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 1fr) var(--size-side);
   align-items: start;
   gap: var(--space-8);
+}
+
+/* A screen with nothing in the side column (More, Members, Settings...): its one column keeps the
+   main column's width and is centred under the header, not left under a centred header. */
+.app-desk:has(> .app-side[hidden]) {
+  grid-template-columns: minmax(
+    0,
+    calc(var(--size-content-max) - var(--size-side) - var(--space-8))
+  );
+  justify-content: center;
 }
 
 .app-desk__main {
   min-width: 0;
 }
 
+/* One track no wider than the column: a long line (the invite link) ellipsizes instead of
+   stretching every side card past 380px. */
 .app-side {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 

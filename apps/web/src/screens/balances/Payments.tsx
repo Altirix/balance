@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Card } from '../../components/Card';
-import { Link, useLocation, useNavigate } from '../../app/router';
+import { Link, useLocation, useNavigate, useParams } from '../../app/router';
 import { ChevronRightIcon } from '../../components/icons';
+import { LoadingScreen } from '../../components/LoadingScreen';
 import { PageHeader } from '../../components/PageHeader';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { amountToInputText, formatWithBase } from '../../features/currency/format';
@@ -10,7 +11,7 @@ import { readAmount, type PaymentItem } from '../../features/settlements/model';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
-import { AmountField, amountError, type GroupView } from './shared';
+import { AmountField, amountError, useGroupView, type GroupView } from './shared';
 import { FieldError } from '../../components/Notice';
 
 /** Payments on the home screen before the "All payments" link. */
@@ -101,18 +102,28 @@ export function PaymentsAll({ g }: { g: GroupView }) {
 }
 
 /** One payment: who paid whom, the date, photos, and Edit and Delete with a confirm. */
-export function PaymentDetail({ g, id }: { g: GroupView; id: string }) {
+export function PaymentDetail({
+  g,
+  id,
+  fromExpenses = false,
+}: {
+  g: GroupView;
+  id: string;
+  /** Opened from the Expenses list (the side panel on a wide window): Back returns there. */
+  fromExpenses?: boolean;
+}) {
   const s = t.balances;
   const fromAll = (useLocation().state as { from?: string } | null)?.from === 'all';
-  const back = fromAll ? '/group?payments=all' : '/group';
+  const back = fromExpenses ? '/expenses' : fromAll ? '/group?payments=all' : '/group';
+  const backLabel = fromExpenses
+    ? t.common.backToExpenses
+    : fromAll
+      ? s.paymentsBack
+      : t.common.backToBalances;
   const payment = g.view.payments.find((p) => p.record.id === id);
   return (
     <section aria-labelledby="screen-title" className="balances payment-detail">
-      <PageHeader
-        title={t.common.payment}
-        backTo={back}
-        backLabel={fromAll ? s.paymentsBack : t.common.backToBalances}
-      />
+      <PageHeader title={t.common.payment} backTo={back} backLabel={backLabel} />
       {payment === undefined ? (
         <p className="notice">{s.paymentMissing}</p>
       ) : (
@@ -265,4 +276,15 @@ function EditAmount(props: {
       </div>
     </form>
   );
+}
+
+/**
+ * A payment opened from the Expenses list (`/expenses/payments/:paymentId`): on a wide window the
+ * side panel beside the list, like an expense (features/layout/panels.ts).
+ */
+export function ExpensesPayment() {
+  const g = useGroupView();
+  const { paymentId } = useParams<'paymentId'>();
+  if (g === null) return <LoadingScreen title={t.common.payment} text={t.balances.loading} />;
+  return <PaymentDetail g={g} id={paymentId ?? ''} fromExpenses />;
 }

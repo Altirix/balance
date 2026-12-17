@@ -24,7 +24,9 @@ import { saveMember } from '../../group/queue';
 import { t } from '../../i18n';
 import { DateRow, TextRow } from '../expenses/DetailsCard';
 import { Notice } from '../../components/Notice';
+import { Toast, useToast } from '../../components/Toast';
 import '../../styles/details-card.css';
+import '../../styles/form-actions.css';
 import { AccountSection } from './AccountSection';
 import { checkMemberName, rosterMessage, statusText } from './parts';
 import { PaymentHandles } from './PaymentHandles';
@@ -53,6 +55,8 @@ export function MemberDetail(props: MemberDetailProps) {
   // Linked to another person's account: only that person can change the name and details (D52).
   const locked = lockedForMe(links, member.id);
   const open = !member.archived;
+  const toast = useToast();
+  const named = useNameDraft(ctx, member);
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
@@ -61,7 +65,7 @@ export function MemberDetail(props: MemberDetailProps) {
         onBack={props.onBack}
         backLabel={t.members.detail.back}
       />
-      <DetailsCard {...props} locked={locked} />
+      <DetailsCard {...props} locked={locked} named={named} />
       {accounts && open ? (
         <AccountSection group={props.group} member={member} links={links} self={self} />
       ) : null}
@@ -79,6 +83,8 @@ export function MemberDetail(props: MemberDetailProps) {
       ) : (
         <RestoreCard ctx={ctx} member={member} onDone={onDone} />
       )}
+      {locked ? null : <SaveName ctx={ctx} member={member} draft={named} onSaved={toast.show} />}
+      <Toast message={toast.message} onDone={toast.clear} />
     </section>
   );
 }
@@ -86,14 +92,19 @@ export function MemberDetail(props: MemberDetailProps) {
 /** The periods change a date row plans: move out, change or remove the last day, move back in. */
 type PeriodKind = PeriodChange['kind'];
 
-function DetailsCard({ ctx, member, locked, onReview }: MemberDetailProps & { locked: boolean }) {
+function DetailsCard({
+  ctx,
+  member,
+  locked,
+  named,
+  onReview,
+}: MemberDetailProps & { locked: boolean; named: NameDraft }) {
   const d = t.members.detail;
   const today = dateInZone(ctx.timeZone);
   const { periods } = member.data;
   const lastDay = lastDayOf(periods);
   const leaving = periods.some((p) => p.leave_date === null);
   const [errors, setErrors] = useState<Partial<Record<PeriodKind | 'last', string>>>({});
-  const named = useNameDraft(ctx, member);
 
   function review(kind: PeriodKind, date: string | null) {
     // Last day errors show on its row, whether it moves out or changes the day.
@@ -116,7 +127,7 @@ function DetailsCard({ ctx, member, locked, onReview }: MemberDetailProps & { lo
     <>
       <Card id="details-title" title={d.heading}>
         <Rows>
-          <NameRow ctx={ctx} member={member} locked={locked} draft={named} />
+          <NameRow member={member} locked={locked} draft={named} />
           <Row label={t.common.status}>
             <span className="details-card__value member-detail__value">
               {statusText(memberStatus(member, today), today)}
@@ -174,11 +185,7 @@ function DetailsCard({ ctx, member, locked, onReview }: MemberDetailProps & { lo
   );
 }
 
-/**
- * The name, typed in place. Save shows once it changed; someone else's linked member shows the
- * name only (D52).
- */
-/** The typed name of a member and its check, shared by its row and the card's problem line. */
+/** The typed name of a member and its check, shared by its row, the problem line and Save. */
 function useNameDraft(ctx: ExpenseScreenContext, member: MemberRecord) {
   const [name, setName] = useState(member.data.name);
   const others = Object.values(ctx.state.members)
@@ -189,42 +196,22 @@ function useNameDraft(ctx: ExpenseScreenContext, member: MemberRecord) {
   return { name, setName, check, changed, error: changed ? check.error : null };
 }
 
+type NameDraft = ReturnType<typeof useNameDraft>;
+
+/**
+ * The name, typed in place; Save is in the form footer once it changed. Someone else's linked
+ * member shows the name only (D52).
+ */
 function NameRow({
-  ctx,
   member,
   locked,
   draft,
 }: {
-  ctx: ExpenseScreenContext;
   member: MemberRecord;
   locked: boolean;
-  draft: ReturnType<typeof useNameDraft>;
+  draft: NameDraft;
 }) {
-  const d = t.members.detail;
-  const { name, setName, check, changed } = draft;
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-
-  async function rename() {
-    setResult(null);
-    if (check.error !== null) {
-      document.getElementById('rename-field')?.focus();
-      return;
-    }
-    const clean = normalizeLabel(name);
-    setBusy(true);
-    try {
-      const payload = { name: clean, payment_handles: member.data.payment_handles };
-      await saveMember(ctx, member, { type: 'member.updated', payload });
-      setName(clean);
-      setResult({ ok: true, text: d.renamed(clean) });
-    } catch {
-      setResult({ ok: false, text: t.common.changeNotSaved });
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  const { name, setName, check } = draft;
   if (locked) {
     return (
       <Row label={t.common.name} sub={t.account.member.other}>
@@ -240,32 +227,74 @@ function NameRow({
         value={name}
         placeholder=""
         error={draft.error}
-        onChange={(next) => {
-          setName(next);
-          setResult(null);
-        }}
+        onChange={setName}
       />
       {check.lookAlike === null ? null : (
         <li role="status" className="details-card__notice notice notice--warning">
           {t.members.add.lookAlike(check.lookAlike)}
         </li>
       )}
-      {result === null ? null : (
-        <li
-          role={result.ok ? 'status' : 'alert'}
-          className={`details-card__notice notice ${result.ok ? 'notice--success' : 'notice--error'}`}
-        >
-          {result.text}
-        </li>
-      )}
-      {changed ? (
-        <li className="details-card__foot">
-          <button type="button" className="button" disabled={busy} onClick={() => void rename()}>
-            {d.saveName}
-          </button>
-        </li>
-      ) : null}
     </>
+  );
+}
+
+/**
+ * The form footer of a changed name (Shared parts "Sticky form footer"): Save, and a failed save as
+ * the red line above it. A saved name is a toast.
+ */
+function SaveName({
+  ctx,
+  member,
+  draft,
+  onSaved,
+}: {
+  ctx: ExpenseScreenContext;
+  member: MemberRecord;
+  draft: NameDraft;
+  onSaved: (message: string) => void;
+}) {
+  const d = t.members.detail;
+  const { name, setName, check, changed } = draft;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function rename() {
+    setFailed(false);
+    if (check.error !== null) {
+      document.getElementById('rename-field')?.focus();
+      return;
+    }
+    const clean = normalizeLabel(name);
+    setBusy(true);
+    try {
+      const payload = { name: clean, payment_handles: member.data.payment_handles };
+      await saveMember(ctx, member, { type: 'member.updated', payload });
+      setName(clean);
+      onSaved(d.renamed(clean));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!changed) return null;
+  return (
+    <div className="form-actions">
+      {failed ? (
+        <p role="alert" className="form-actions__problem">
+          {t.common.changeNotSaved}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        className="button button--block"
+        disabled={busy}
+        onClick={() => void rename()}
+      >
+        {d.saveName}
+      </button>
+    </div>
   );
 }
 
