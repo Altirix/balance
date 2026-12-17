@@ -20,14 +20,16 @@ function checkRecurring(
   data: RecurringCreatedPayload,
   event: AppliedEvent,
 ): void {
-  const members = data.split === null ? [] : splitMemberIds(data.split);
-  requireMembers(state, [data.payer_member_id, ...members], event);
-  if (data.preset_id !== null) requireEntity(state, 'preset', data.preset_id, event);
   const violations: InvariantViolation[] = [];
   if (!isCurrencyCode(data.currency)) {
     violations.push({ invariant: 'I11', message: `unknown currency ${data.currency}` });
   }
-  if (data.split !== null) violations.push(...validateSplitInvariants(data.split));
+  for (const terms of [data, ...(data.steps ?? [])]) {
+    const members = terms.split === null ? [] : splitMemberIds(terms.split);
+    requireMembers(state, [terms.payer_member_id, ...members], event);
+    if (terms.preset_id !== null) requireEntity(state, 'preset', terms.preset_id, event);
+    if (terms.split !== null) violations.push(...validateSplitInvariants(terms.split));
+  }
   throwIfViolations(violations, event.id);
 }
 

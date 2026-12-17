@@ -20,6 +20,7 @@ import { computeShares } from './split/compute';
 import { SplitError } from './split/errors';
 import { RecurrenceError } from './calendar';
 import { isOccurrence } from './recurrence';
+import type { ProjectionState } from './projection/state';
 /** Roster facts for one run. The roster module computes them; this module only reads them. */
 export interface OccurrenceRoster {
   /** Members active on the run date (D15, section 6.1). */
@@ -50,6 +51,11 @@ export interface OccurrenceExpenseInput {
    * throws `CURRENCY_CONVERSION_UNSUPPORTED`.
    */
   readonly rate?: Pick<LockedRate, 'rate' | 'source' | 'rateDate'> | null;
+  /**
+   * A bill whose amount varies (`varies`): the real amounts of its latest runs before this one,
+   * newest first (`recentRunAmounts`). The run posts their average as an estimate.
+   */
+  readonly recentAmounts?: readonly number[];
 }
 
 /** The expense for one run, with notes for the activity log. */
@@ -344,11 +350,14 @@ function convertRun(
  * `NOT_AN_OCCURRENCE`, `PRESET_MISSING`, `ROSTER_INVALID`, `NO_ACTIVE_MEMBERS`,
  * `SPLIT_UNSUPPORTED` (item splits, and exact splits with pro-rata), `EXPENSE_INVALID`.
  */
-export function buildOccurrenceExpense(input: OccurrenceExpenseInput): OccurrenceExpense {
-  const { bill, occurrenceDate: date } = input;
-  if (!isOccurrence(bill, date)) {
+export function buildOccurrenceExpense(given: OccurrenceExpenseInput): OccurrenceExpense {
+  const date = given.occurrenceDate;
+  if (!isOccurrence(given.bill, date)) {
     throw new RecurrenceError('NOT_AN_OCCURRENCE', `${date} is not a run date of the bill`);
   }
+  const estimate = given.bill.varies === true;
+  const input = { ...given, bill: runTerms(given.bill, date, given.recentAmounts) };
+  const { bill } = input;
   const foreign = bill.currency !== input.baseCurrency;
   if (foreign && (input.rate === undefined || input.rate === null)) {
     throw new RecurrenceError(
@@ -382,6 +391,7 @@ export function buildOccurrenceExpense(input: OccurrenceExpenseInput): Occurrenc
     recurring_bill_id: input.billId,
     occurrence_date: date,
     note: null,
+    ...(estimate ? { estimate: true as const } : {}),
   };
   const parsed = ExpenseCreatedPayload.safeParse(candidate);
   if (!parsed.success) throw invalid(parsed.error.message);
@@ -393,4 +403,72 @@ export function buildOccurrenceExpense(input: OccurrenceExpenseInput): Occurrenc
     droppedMemberIds: resolved.dropped,
     fallbackEqual: resolved.fallbackEqual,
   };
+}
+
+/** Runs of a varying bill that make its estimate: the latest real amounts, at most this many. */
+export const ESTIMATE_RUNS = 3;
+
+/**
+ * The amount, payer and split in force on `date` (16 Dec "Steps"): the last step that starts on
+ * or before it, else the bill's own. Steps and the anchor date are ISO dates, so text order is
+ * date order.
+ */
+export function termsOn(bill: RecurringCreatedPayload, date: string): RecurringCreatedPayload {
+  const step = (bill.steps ?? []).filter((s) => s.from <= date).at(-1);
+  if (step === undefined) return bill;
+  const { amount, payer_member_id, preset_id, split } = step;
+  return { ...bill, amount, payer_member_id, preset_id, split };
+}
+
+/**
+ * The estimate of a varying bill (16 Dec "Varies"): the average of up to `ESTIMATE_RUNS` recent
+ * real amounts, rounded to a whole minor unit, or `fallback` when there are none.
+ */
+export function estimateOf(recent: readonly number[], fallback: number): number {
+  const used = recent.slice(0, ESTIMATE_RUNS).filter((a) => a > 0);
+  if (used.length === 0) return fallback;
+  return Math.round(used.reduce((sum, a) => sum + a, 0) / used.length);
+}
+
+/**
+ * The bill as one run uses it: the terms of the run date, and for a varying bill the estimate
+ * as its amount. An exact split is scaled to the estimate with the largest remainder rule, so
+ * each member keeps their part of the bill (D10).
+ */
+function runTerms(
+  bill: RecurringCreatedPayload,
+  date: string,
+  recent: readonly number[] = [],
+): RecurringCreatedPayload {
+  const terms = termsOn(bill, date);
+  if (bill.varies !== true) return terms;
+  const amount = estimateOf(recent, terms.amount);
+  if (amount === terms.amount || terms.split?.method !== 'exact') return { ...terms, amount };
+  const rows = terms.split.inputs.participants;
+  const ids = rows.map((r) => r.member_id);
+  const parts = allocate(
+    amount,
+    ids,
+    rows.map((r) => r.amount),
+  );
+  const participants = rows.map((r, i) => ({ member_id: r.member_id, amount: parts[i] ?? 0 }));
+  return { ...terms, amount, split: { method: 'exact', inputs: { participants } } };
+}
+
+/**
+ * Real amounts of a bill's runs before `date`, newest first: runs that are not deleted and not
+ * an estimate themselves. The input of `estimateOf` for the next run.
+ */
+export function recentRunAmounts(state: ProjectionState, billId: string, date: string): number[] {
+  return Object.values(state.expenses)
+    .filter(
+      (e) =>
+        !e.deleted &&
+        e.data.recurring_bill_id === billId &&
+        (e.data.occurrence_date ?? '') < date &&
+        e.data.estimate !== true,
+    )
+    .sort((a, b) => (b.data.occurrence_date ?? '').localeCompare(a.data.occurrence_date ?? ''))
+    .slice(0, ESTIMATE_RUNS)
+    .map((e) => e.data.amount);
 }
