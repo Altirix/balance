@@ -81,6 +81,9 @@ async function readFileDefault(url: string, cacheName: string): Promise<ArrayBuf
   }
   if (response === undefined) {
     try {
+      // CodeQL js/client-side-request-forgery (dismissed as a false positive): the URL comes in
+      // the start message, which only the page that made this dedicated worker can send, and
+      // `ownUrl` below refuses any URL that is not of the worker's own origin before this runs.
       response = await fetch(url);
     } catch (error) {
       throw new PaddleLoadError(`network ${url}`, { cause: error });
