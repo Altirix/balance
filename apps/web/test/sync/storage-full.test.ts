@@ -115,6 +115,16 @@ describe('saving on a phone with full storage', () => {
     expect(getSyncStatus()).toEqual({ kind: 'offline', count: 1, storageFull: false });
   });
 
+  it('refuses the change inside another transaction, even when online', async () => {
+    setOnline(true);
+    fillStorage();
+
+    const saving = dev.db.transaction('rw', ['outbox'], (tx) => saveEvent(taxi(), tx));
+
+    await expect(saving).rejects.toBeInstanceOf(StorageFullError);
+    expect(w.server.pushedIds).toEqual([]);
+  });
+
   it('passes any other storage error up unchanged', async () => {
     setOnline(true);
     vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(() => {

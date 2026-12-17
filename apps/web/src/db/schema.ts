@@ -334,6 +334,11 @@ export class BalanceDb implements Tables {
     return (this as unknown as Record<string, Table<unknown, Key>>)[store] as Table<unknown, Key>;
   }
 
+  /** True for the database a `transaction` hands its work: its calls join that transaction. */
+  get inTransaction(): boolean {
+    return this.shared !== null;
+  }
+
   /** The schema version (as in the code, not IndexedDB's), once open. */
   verno = 0;
 
