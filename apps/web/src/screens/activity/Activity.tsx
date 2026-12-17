@@ -8,6 +8,7 @@ import { useGroupSession } from '../../group/session';
 import { memberTones } from '../../group/local';
 import type { Who } from '../../group/queue';
 import {
+  entriesIn,
   FILTER_KEYS,
   groupByDay,
   useActivity,
@@ -75,7 +76,7 @@ export function Activity() {
   }, []);
 
   const filtered = useMemo(
-    () => model?.entries.filter((e) => filter === 'all' || e.filters.includes(filter)) ?? [],
+    () => (model === undefined ? [] : entriesIn(model, filter)),
     [model, filter],
   );
   const shown = filtered.slice(0, limit);

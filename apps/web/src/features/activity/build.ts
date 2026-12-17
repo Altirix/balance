@@ -495,6 +495,32 @@ function importFacts(items: readonly Item[]): string[] {
   return counts.filter((c) => c.n > 0).map((c) => c.words(c.n));
 }
 
+/** The kinds of an import that show one by one under their filter, with their own date. */
+const IMPORTED_KINDS = {
+  'expense.created': { filter: 'expenses', date: 'expense_date' },
+  'settlement.created': { filter: 'settlements', date: 'settled_date' },
+} as const satisfies Partial<Record<EventType, { filter: FilterKey; date: string }>>;
+
+/**
+ * One imported expense or payment, shown only under the Expenses or Payments filter: the
+ * import is one row under All, but a filter is for finding the items themselves. The row
+ * gives the item's own date, since every item of an import shares the time of the import.
+ */
+function importedItem(item: Item, feed: Feed): ActivityEntry | null {
+  const kind = IMPORTED_KINDS[item.event.type as keyof typeof IMPORTED_KINDS];
+  if (kind === undefined) return null;
+  const entry = single(item, feed);
+  const payload = item.event.payload as Record<string, unknown>;
+  const date = payload[kind.date];
+  const when =
+    typeof date === 'string' ? [a.meta.dated(formatShortDate(date, feed.ctx.today))] : [];
+  const sentence =
+    kind.filter === 'expenses'
+      ? s.importedExpense(entry.author, entry.subject ?? t.common.anItem)
+      : s.importedPayment(entry.author);
+  return { ...entry, sentence, meta: [...entry.meta, ...when], filters: [kind.filter] };
+}
+
 /** Undo of an import batch, offered once the commit is known; "done" after a rollback. */
 function batchUndo(state: ProjectionState, batchId: string): EntryUndo | null {
   const batch = state.batches[batchId];
@@ -509,8 +535,11 @@ function batchUndo(state: ProjectionState, batchId: string): EntryUndo | null {
 function importEntry(items: readonly Item[], batchId: string, ctx: LineContext): ActivityEntry {
   const author = authorOf((items[0] as Item).event, ctx);
   const facts = importFacts(items);
+  const entry = entryOf(items, author, ctx.meId);
   return {
-    ...entryOf(items, author, ctx.meId),
+    ...entry,
+    // Its expenses and payments show one by one under their own filters (importedItem).
+    filters: entry.filters.filter((f) => f === 'all' || f === 'mine'),
     sentence: s.importCommitted(author, ctx.state.batches[batchId]?.data?.source, facts[0]),
     subject: facts[0] ?? null,
     lines: facts.length > 0 ? [facts.join(', ')] : [],
@@ -714,6 +743,7 @@ function groupItems(items: readonly Item[], feed: Feed): ActivityEntry[] {
     } else if (batch !== null) {
       const group = batches.get(batch) as Item[];
       const committed = feed.ctx.state.batches[batch]?.data != null;
+      if (committed) entries.push(importedItem(item, feed));
       entries.push(committed && isLast(group, item) ? importEntry(group, batch, feed.ctx) : null);
     } else if (e.type === 'group.created') {
       let end = i + 1;
@@ -768,3 +798,8 @@ export function buildActivity(input: ActivityInput): ActivityModel {
 }
 
 export { isolateRtl };
+
+/** The entries under one filter, newest first. Every entry that shows under All says so. */
+export function entriesIn(model: ActivityModel, filter: FilterKey): ActivityEntry[] {
+  return model.entries.filter((e) => e.filters.includes(filter));
+}
