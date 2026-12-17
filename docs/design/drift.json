@@ -133,11 +133,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items-extras.dark": {
-      "max": 30,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items-extras.light": {
-      "max": 30,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items-tax.dark": {
@@ -149,11 +149,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items-typing.dark": {
-      "max": 31,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items-typing.light": {
-      "max": 18,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items.dark": {
@@ -833,12 +833,12 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-who-big-sheet.dark": {
-      "max": 17,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 5,
+      "why": "Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled."
     },
     "scan-who-big-sheet.light": {
-      "max": 17,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "max": 5,
+      "why": "Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled."
     },
     "scan-who-big.dark": {
       "max": 30,

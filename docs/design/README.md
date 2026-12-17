@@ -297,8 +297,8 @@ Route `/group/add` · Add item on the Items tab: two items typed in, the third o
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsSheet.png" width="180" alt="Board ScanItemsSheet"></td><td><img src="app/light/mobile/add-expense-items-typing.webp" width="180" alt="App, add-expense-items-typing, light"></td><td>11.9%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsSheetDark.png" width="180" alt="Board ScanItemsSheetDark"></td><td><img src="app/dark/mobile/add-expense-items-typing.webp" width="180" alt="App, add-expense-items-typing, dark"></td><td>29%<br>accepted 31%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseItemsTyping.png" width="180" alt="Board AddExpenseItemsTyping"></td><td><img src="app/light/mobile/add-expense-items-typing.webp" width="180" alt="App, add-expense-items-typing, light"></td><td>11.9%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseItemsTypingDark.png" width="180" alt="Board AddExpenseItemsTypingDark"></td><td><img src="app/dark/mobile/add-expense-items-typing.webp" width="180" alt="App, add-expense-items-typing, dark"></td><td>29%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-items-edit
@@ -327,8 +327,8 @@ Route `/group/add` · Assign items: the menu of Add tax, tip or charge, the tip 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsChargeMenu.png" width="180" alt="Board ScanItemsChargeMenu"></td><td><img src="app/light/mobile/add-expense-items-extras.webp" width="180" alt="App, add-expense-items-extras, light"></td><td>29.8%<br>accepted 30%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsChargeMenuDark.png" width="180" alt="Board ScanItemsChargeMenuDark"></td><td><img src="app/dark/mobile/add-expense-items-extras.webp" width="180" alt="App, add-expense-items-extras, dark"></td><td>30%<br>accepted 30%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseItemsExtras.png" width="180" alt="Board AddExpenseItemsExtras"></td><td><img src="app/light/mobile/add-expense-items-extras.webp" width="180" alt="App, add-expense-items-extras, light"></td><td>29.8%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseItemsExtrasDark.png" width="180" alt="Board AddExpenseItemsExtrasDark"></td><td><img src="app/dark/mobile/add-expense-items-extras.webp" width="180" alt="App, add-expense-items-extras, dark"></td><td>30%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-items-charges
@@ -1231,8 +1231,8 @@ Route `/group/scan` · All N members… opened: everyone who did not have the it
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigSheet.png" width="180" alt="Board ScanItemsBigSheet"></td><td><img src="app/light/mobile/scan-who-big-sheet.webp" width="180" alt="App, scan-who-big-sheet, light"></td><td>14.2%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigSheetDark.png" width="180" alt="Board ScanItemsBigSheetDark"></td><td><img src="app/dark/mobile/scan-who-big-sheet.webp" width="180" alt="App, scan-who-big-sheet, dark"></td><td>14.7%<br>accepted 17%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigSheet.png" width="180" alt="Board ScanItemsBigSheet"></td><td><img src="app/light/mobile/scan-who-big-sheet.webp" width="180" alt="App, scan-who-big-sheet, light"></td><td>14.2%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigSheetDark.png" width="180" alt="Board ScanItemsBigSheetDark"></td><td><img src="app/dark/mobile/scan-who-big-sheet.webp" width="180" alt="App, scan-who-big-sheet, dark"></td><td>14.7%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
 </table>
 
 ## Pay
