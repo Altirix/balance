@@ -860,7 +860,7 @@ Route `/expenses/:expenseId` · a bill PDF next to a photo: first page with a PD
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>5%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="320" alt="Board ExpenseDetailFilesDark"></td><td><img src="app/dark/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, dark"></td><td>5.7%</td></tr>
 </table>
 
@@ -974,7 +974,7 @@ Route `/group/expenses/:expenseId/assign` · a saved receipt given out again: tw
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Scan.png" width="320" alt="Board Scan"></td><td><img src="app/light/mobile/assign-items.webp" width="320" alt="App, assign-items, light"></td><td>5.8%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Scan.png" width="320" alt="Board Scan"></td><td><img src="app/light/mobile/assign-items.webp" width="320" alt="App, assign-items, light"></td><td>5.8%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ScanDark.png" width="320" alt="Board ScanDark"></td><td><img src="app/dark/mobile/assign-items.webp" width="320" alt="App, assign-items, dark"></td><td>6.1%</td></tr>
 </table>
 
@@ -984,7 +984,7 @@ Route `/group/expenses/:expenseId/assign` · uneven shares for one item
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanShares.png" width="320" alt="Board ScanShares"></td><td><img src="app/light/mobile/assign-items-shares.webp" width="320" alt="App, assign-items-shares, light"></td><td>5.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanShares.png" width="320" alt="Board ScanShares"></td><td><img src="app/light/mobile/assign-items-shares.webp" width="320" alt="App, assign-items-shares, light"></td><td>5.2%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ScanSharesDark.png" width="320" alt="Board ScanSharesDark"></td><td><img src="app/dark/mobile/assign-items-shares.webp" width="320" alt="App, assign-items-shares, dark"></td><td>5.2%</td></tr>
 </table>
 
@@ -1318,7 +1318,7 @@ Route `/expenses/:expenseId/bill` · a bill PDF read, its lines add up, the esti
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/BillCheck.png" width="320" alt="Board BillCheck"></td><td><img src="app/light/mobile/bill-check.webp" width="320" alt="App, bill-check, light"></td><td>2.8%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BillCheck.png" width="320" alt="Board BillCheck"></td><td><img src="app/light/mobile/bill-check.webp" width="320" alt="App, bill-check, light"></td><td>2.8%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckDark.png" width="320" alt="Board BillCheckDark"></td><td><img src="app/dark/mobile/bill-check.webp" width="320" alt="App, bill-check, dark"></td><td>3%</td></tr>
 </table>
 
@@ -1328,7 +1328,7 @@ Route `/expenses/:expenseId/bill` · a fixed line no longer adds up: Save off, S
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/BillCheckDiffers.png" width="320" alt="Board BillCheckDiffers"></td><td><img src="app/light/mobile/bill-check-differs.webp" width="320" alt="App, bill-check-differs, light"></td><td>3.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BillCheckDiffers.png" width="320" alt="Board BillCheckDiffers"></td><td><img src="app/light/mobile/bill-check-differs.webp" width="320" alt="App, bill-check-differs, light"></td><td>3.5%<br>accepted 11%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckDiffersDark.png" width="320" alt="Board BillCheckDiffersDark"></td><td><img src="app/dark/mobile/bill-check-differs.webp" width="320" alt="App, bill-check-differs, dark"></td><td>3.7%</td></tr>
 </table>
 
@@ -1690,7 +1690,7 @@ Route `/more/import` · repeat bills: rows that come back each month become recu
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ImportRepeats.png" width="320" alt="Board ImportRepeats"></td><td><img src="app/light/mobile/import-repeats.webp" width="320" alt="App, import-repeats, light"></td><td>3.7%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ImportRepeats.png" width="320" alt="Board ImportRepeats"></td><td><img src="app/light/mobile/import-repeats.webp" width="320" alt="App, import-repeats, light"></td><td>3.7%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ImportRepeatsDark.png" width="320" alt="Board ImportRepeatsDark"></td><td><img src="app/dark/mobile/import-repeats.webp" width="320" alt="App, import-repeats, dark"></td><td>3.8%</td></tr>
 </table>
 
@@ -1710,7 +1710,7 @@ Route `/more/import` · the check with recurring bills and their runs counted
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ImportCheckRepeats.png" width="320" alt="Board ImportCheckRepeats"></td><td><img src="app/light/mobile/import-check-repeats.webp" width="320" alt="App, import-check-repeats, light"></td><td>6.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ImportCheckRepeats.png" width="320" alt="Board ImportCheckRepeats"></td><td><img src="app/light/mobile/import-check-repeats.webp" width="320" alt="App, import-check-repeats, light"></td><td>6.3%<br>accepted 14%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ImportCheckRepeatsDark.png" width="320" alt="Board ImportCheckRepeatsDark"></td><td><img src="app/dark/mobile/import-check-repeats.webp" width="320" alt="App, import-check-repeats, dark"></td><td>6.5%</td></tr>
 </table>
 
