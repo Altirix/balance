@@ -122,3 +122,28 @@ describe('design fixture groups', () => {
     expect(b[stress.you]).toBeLessThanOrEqual(-1_000_000);
   });
 });
+
+describe('design fixture bills and receipts', () => {
+  const { energyBill: bill, openReceipt: receipt } = loadDesignFixture();
+
+  it('the energy bill lines add up to its total, and the payment taken is the total', () => {
+    const lines = bill.lines.reduce((sum, [, amount]) => sum + (pence(amount) ?? NaN), 0);
+    expect(lines).toBe(pence(bill.total));
+    expect(pence(bill.paid.amount)).toBe(pence(bill.total));
+  });
+
+  it('the line the fix sheet changes is on the energy bill, at another amount', () => {
+    const line = bill.lines.find(([name]) => name === bill.fix.line);
+    expect(line).toBeDefined();
+    expect(line?.[1]).not.toBe(bill.fix.amount);
+  });
+
+  it('the open receipt gives out only its own lines and leaves two with no one', () => {
+    const names = receipt.lines.map((l) => l.name);
+    const given = new Set(Object.values(receipt.items).flat());
+    expect([...given].every((name) => names.includes(name))).toBe(true);
+    expect(names.filter((name) => !given.has(name))).toHaveLength(2);
+    const holders = Object.values(receipt.items).filter((items) => items.includes(receipt.shared));
+    expect(holders).toHaveLength(2);
+  });
+});

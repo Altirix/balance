@@ -82,8 +82,6 @@
       "ExpensesSearchTyping": "Shows board Expenses with search props the Expenses board no longer reads."
     },
     "retired": {
-      "Scan": "The old Assign items board; screen assign-items still names it.",
-      "ScanShares": "The old Assign items board; screen assign-items-shares still names it."
     }
   }
 }

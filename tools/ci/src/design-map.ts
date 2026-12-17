@@ -114,6 +114,8 @@ export interface DesignFixture {
   >;
   /** The file the "Import from another app" boards read (path from the repository root), and the rates typed for it. */
   importFile: { path: string; rates: Record<string, string> };
+  /** A Settle Up file with monthly rows, for the repeat bills step of the import. */
+  importRepeatsFile: { path: string };
   /** An expense added while the phone is offline, so the header shows it waiting to sync. */
   offlineExpense: { title: string; amount: string; paidBy: string };
   /** A name not in the group, typed on "Who are you?" to add yourself. */
@@ -136,6 +138,33 @@ export interface DesignFixture {
     owed: DesignExpense[];
     square: DesignExpense[];
     settled: { from: string; to: string; amount: string }[];
+  };
+  /**
+   * A supplier's bill, drawn as a PDF in the test: its lines (name, amount), total, the payment
+   * taken, and the line that the fix-a-line sheet changes.
+   */
+  energyBill: {
+    file: string;
+    supplier: string;
+    title: string;
+    period: string;
+    lines: [string, string][];
+    total: string;
+    paid: { on: string; amount: string };
+    foot: string[];
+    pages: number;
+    fix: { line: string; amount: string };
+  };
+  /**
+   * A receipt typed by hand and saved, then given out again on Assign items: `items` are each
+   * member's lines, the rest stay with no one; `shared` gets uneven shares (boards Scan, ScanShares).
+   */
+  openReceipt: {
+    title: string;
+    paidBy: string;
+    lines: { name: string; price: string }[];
+    items: Record<string, string[]>;
+    shared: string;
   };
   /** Long names and large amounts, with expenses the server does not take (board Stress). */
   stressGroup: { name: string; you: string; others: string[]; expenses: DesignExpense[] };

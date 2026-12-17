@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
-import type { Locator, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
   fixtureDaysAgo,
   fixtureFile,
@@ -23,6 +26,9 @@ import {
   pill,
   addReceiptExtra,
   chooseItemsFor,
+  enterReceiptByHand,
+  openSplitOf,
+  receiptLine,
   expenseRow,
   leaveSheet,
   pickFormDate,
@@ -37,6 +43,7 @@ import {
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
+import { htmlPdf } from '../support/receipt-pdf.ts';
 
 /*
  * Each board in docs/design/screens.json lists what it shows. This spec opens the screen in the app
@@ -727,6 +734,22 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByText('The check passed. The balances match the file.').waitFor();
   },
+  'import-repeats': async (page) => {
+    await moreLink(page, 'Import from another app');
+    await page.getByLabel('File', { exact: true }).setInputFiles({
+      name: basename(FIXTURE.importRepeatsFile.path),
+      mimeType: 'text/csv',
+      buffer: readFileSync(fixtureFile(FIXTURE.importRepeatsFile.path)),
+    });
+    await page.getByRole('heading', { name: 'Match the members' }).waitFor();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('heading', { name: 'Repeat bills' }).waitFor();
+  },
+  'import-check-repeats': async (page) => {
+    await REACH['import-repeats']!(page);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByText('The check passed. The balances match the file.').waitFor();
+  },
   'scan-receipt': async (page) => {
     await newExpense(page);
     await scanFromForm(page);
@@ -1010,7 +1033,10 @@ const REACH: Record<string, Reach> = {
     const { parent, names } = FIXTURE.categoryNames;
     await openCategories(page);
     const full = page.getByRole('heading', { name: /^Your categories · (\d+) of \1$/ });
+    // The count, read once the heading is drawn: a check before then would add one too many.
+    const heading = page.getByRole('heading', { name: /^Your categories( · \d+ of \d+)?$/ });
     for (const name of names) {
+      await heading.waitFor();
       if ((await full.count()) > 0) break;
       await page.getByRole('link', { name: new RegExp(`^${parent}`) }).click();
       await page.getByRole('link', { name: `Add a sub-category to ${parent}` }).click();
@@ -1390,7 +1416,70 @@ const BILLS: Record<string, Reach> = {
     await page.getByRole('link', { name: /^Energy, .*, Estimate/ }).click();
     await page.getByRole('link', { name: 'Put in the real bill' }).waitFor();
   },
+  // Check the bill: the fixture's energy bill put on the Energy estimate run, then one line fixed.
+  'bill-check': async (page) => {
+    await BILLS['expense-detail-estimate']!(page);
+    await page.getByRole('link', { name: 'Put in the real bill' }).click();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: FIXTURE.energyBill.file,
+      mimeType: 'application/pdf',
+      buffer: billPdf,
+    });
+    await page.getByText(/The lines add up to the bill/).waitFor();
+  },
+  'bill-check-line': async (page) => {
+    await page.getByRole('button', { name: new RegExp(`^${FIXTURE.energyBill.fix.line}`) }).click();
+    await page.getByRole('dialog', { name: 'Fix the line' }).waitFor();
+  },
+  'bill-check-differs': async (page) => {
+    const sheet = page.getByRole('dialog', { name: 'Fix the line' });
+    await sheet.getByLabel('Amount', { exact: true }).fill(FIXTURE.energyBill.fix.amount);
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await page.getByText(/The lines come to /).waitFor();
+  },
 };
+
+/** The fixture's energy bill as a PDF, drawn once per run (boards BillCheck, ExpensePhotosPdf). */
+let billPdf: Buffer = Buffer.alloc(0);
+
+/** The energy bill's pages, in a monospace font: the bill reader reads them from the PDF's text. */
+function energyBillHtml(): string {
+  const b = FIXTURE.energyBill;
+  const row = ([name, amount]: [string, string]) =>
+    `<div class="r"><span>${name}</span><span>£${amount}</span></div>`;
+  const first = [
+    `<h1>${b.supplier}</h1>`,
+    `<p class="m">${b.title}</p>`,
+    `<p class="m">${b.period}</p>`,
+    `<div class="lines">${b.lines.map(row).join('')}</div>`,
+    `<div class="r total"><span>Total</span><span>£${b.total}</span></div>`,
+    `<p class="h">Payments made</p>`,
+    row([`${b.paid.on} Direct Debit`, b.paid.amount]),
+    ...b.foot.map((line) => `<p class="f">${line}</p>`),
+  ].join('');
+  const more = Array.from(
+    { length: b.pages - 1 },
+    (_, i) =>
+      `<section><p class="m">Page ${i + 2} of ${b.pages}</p><p class="f">${b.foot[1]}</p></section>`,
+  ).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    @page { margin: 0 }
+    body { margin: 0; font: 22px/1.5 "DejaVu Sans Mono", monospace; color: #111; }
+    section { box-sizing: border-box; height: 1122px; padding: 60px 64px; break-after: page; }
+    h1 { margin: 0 0 30px; font-size: 40px; font-weight: 400; }
+    .m { margin: 0 0 10px; color: #555; font-size: 26px; }
+    .lines { margin: 40px 0 20px; padding-bottom: 20px; border-bottom: 2px solid #888; }
+    .r { display: flex; justify-content: space-between; margin: 0 0 22px; font-size: 30px; }
+    .total { margin: 24px 0 60px; font-size: 36px; }
+    .f { margin: 0 0 12px; color: #777; font-size: 24px; }
+    .h { margin: 0 0 16px; font-size: 26px; }
+  </style></head><body><section>${first}</section>${more}</body></html>`;
+}
+
+/** Draws the energy bill PDF (A4) with the test's own Chromium. */
+async function drawBillPdf(browser: Browser): Promise<Buffer> {
+  return htmlPdf(browser, energyBillHtml(), { width: '210mm', height: '297mm' });
+}
 
 /**
  * Receipts read from photos by the real on-device reader, on a phone of Ana's own (its scan draft
@@ -1523,6 +1612,141 @@ let groupLink = '';
 /** The link of the fixture's `bigGroup`, made on a phone of its own. */
 let bigGroupLink = '';
 let fullCopy = { name: '', text: '' };
+/** The group's backup ZIP with photos, taken once the Groceries photos are sent. */
+let photosZip = { name: '', bytes: Buffer.alloc(0) as Buffer };
+
+/**
+ * The Groceries photos for the backup: the photo screens of this run put them there already, and
+ * a run of only some screens puts them there now.
+ */
+async function photosOnGroceries(page: Page): Promise<void> {
+  if (!wanted('expense-detail-photos') && !wanted('expense-photos')) await expenseWithPhotos(page);
+}
+
+/** Downloads the group's backup ZIP with its photos (Export and import). */
+async function downloadPhotosZip(page: Page): Promise<{ name: string; bytes: Buffer }> {
+  await moreLink(page, 'Export and import');
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download with photos' }).click(),
+  ]);
+  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+}
+
+/** A UUIDv7 that keeps the time part of `id` and takes its random part from `seed`. */
+function sameTimeId(id: string, seed: string): string {
+  const hex = createHash('sha256').update(seed).digest('hex');
+  return `${id.slice(0, 19)}${(0x8 | (parseInt(hex[0] ?? '0', 16) & 0x3)).toString(16)}${hex.slice(1, 4)}-${hex.slice(4, 16)}`;
+}
+
+/**
+ * The backup ZIP with the second Groceries photo swapped for the fixture's energy bill PDF: the app
+ * adds photos only, and a PDF on an expense comes from a restore (boards ExpenseDetailFiles,
+ * ExpensePhotosPdf). The bill's event is the second photo's with the PDF's own ID, size and hash.
+ */
+function zipWithBill(zip: Buffer, pdf: Buffer): Buffer {
+  const entries = unzipSync(new Uint8Array(zip));
+  const json = JSON.parse(strFromU8(entries['balance.json'] as Uint8Array)) as {
+    events: { id: string; type: string; entity_id: string; payload: Record<string, unknown> }[];
+  };
+  const photos = json.events.filter((e) => e.type === 'attachment.added');
+  const second = photos[1];
+  if (second === undefined) throw new Error('The backup has fewer than two photos');
+  const old = Object.keys(entries).find((name) => name.startsWith(`files/${second.entity_id}.`));
+  if (old !== undefined) delete entries[old];
+  const entity = sameTimeId(second.entity_id, 'bill-entity');
+  const bill = {
+    ...second,
+    id: sameTimeId(second.id, 'bill-event'),
+    entity_id: entity,
+    payload: {
+      ...second.payload,
+      mime: 'application/pdf',
+      bytes: pdf.length,
+      width: 595,
+      height: 842,
+      sha256: createHash('sha256').update(pdf).digest('hex'),
+    },
+  };
+  json.events = json.events.map((e) => (e === second ? bill : e));
+  entries['balance.json'] = strToU8(JSON.stringify(json, null, 2));
+  entries[`files/${entity}.pdf`] = new Uint8Array(pdf);
+  return Buffer.from(zipSync(entries));
+}
+
+/**
+ * Assign items of a saved receipt (boards Scan, ScanShares), on a phone of its own: the fixture's
+ * open receipt is saved with every item on Ana, then cleared and given out to each member.
+ */
+const OPEN_RECEIPT: Record<string, Reach> = {
+  'assign-items': async (page) => {
+    const r = FIXTURE.openReceipt;
+    await enterReceiptByHand(page, r.title, r.paidBy, r.lines);
+    await openSplitOf(page);
+    await chooseItemsFor(page, FIXTURE.group.you);
+    for (const { name } of r.lines) await receiptLine(page, name).click();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
+    await openTab(page, 'Expenses');
+    await expenseRow(page, r.title).click();
+    await page.getByRole('link', { name: 'Assign items' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Assign items' }).waitFor();
+    await page.getByRole('button', { name: 'Clear my items' }).click();
+    const chooser = page.getByRole('group', { name: 'Choosing items for' });
+    const you = FIXTURE.group.you;
+    for (const [member, items] of Object.entries(r.items)) {
+      await chooser.getByRole('button', { name: member === you ? `${you}, you` : member }).click();
+      for (const item of items) await receiptLine(page, item).click();
+    }
+    await chooser.getByRole('button', { name: `${you}, you` }).click();
+    await expect(page.getByText(/^Open: 2 items have no one yet/)).toBeVisible();
+    await expect(pill(page)).toHaveText('Synced');
+    await page.evaluate(() => window.scrollTo(0, 0));
+  },
+  'assign-items-shares': async (page) => {
+    const { shared } = FIXTURE.openReceipt;
+    const you = FIXTURE.group.you;
+    await page.getByRole('button', { name: `Set shares for ${shared}` }).click();
+    await page.getByRole('button', { name: `More shares for ${you} on ${shared}` }).click();
+    await page.getByRole('status', { name: `${you} has 2 of 3` }).waitFor();
+    await expect(pill(page)).toHaveText('Synced');
+    await page.evaluate(() => window.scrollTo(0, 0));
+  },
+};
+
+/** A phone that restored the backup with the bill PDF, as Ana. */
+const RESTORED: Record<string, Reach> = {
+  'expense-detail-files': async (page) => {
+    await openExpense(page, 'Groceries');
+    const pdf = page.getByRole('button', { name: 'Open PDF 2 of 2' }).locator('img');
+    await expect
+      .poll(() => pdf.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+      .toBe(true);
+  },
+  'expense-photos-pdf': async (page) => {
+    await page.getByRole('button', { name: 'Open PDF 2 of 2' }).click();
+    await page.getByRole('dialog', { name: 'Photos' }).getByText('Page 1 of 3').waitFor();
+  },
+};
+
+/** Restores `photosZip`, with the bill in place of a photo, into a new group on this phone. */
+async function restoreWithBill(device: Device): Promise<void> {
+  const page = device.page;
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Restore from a file' }).click();
+  await page.getByLabel('File', { exact: true }).setInputFiles({
+    name: photosZip.name,
+    mimeType: 'application/zip',
+    buffer: zipWithBill(photosZip.bytes, billPdf),
+  });
+  await page.getByRole('button', { name: 'Make a new group' }).click();
+  await page.getByRole('heading', { name: 'Group created' }).waitFor();
+  await page.getByRole('button', { name: 'Continue to group' }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${FIXTURE.group.you}, member since`) })
+    .click();
+  await page.getByRole('heading', { level: 1, name: /^Hi, / }).waitFor();
+}
 
 /**
  * The e2e server runs with the demo group and accounts off, and lets anyone make a group. A board
@@ -1772,6 +1996,8 @@ function reachable(id: string): boolean {
     BALANCES,
     STRESS,
     BIG_GROUP,
+    RESTORED,
+    OPEN_RECEIPT,
     PIN_PHONE,
     PHOTO_SCAN,
     DESK_SCAN,
@@ -1813,9 +2039,10 @@ test('the app shows what each design board shows', async ({
   watch,
   runWorkerTick,
 }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_200_000);
   const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
   secondPhone = b.page;
+  billPdf = await drawBillPdf(browser);
   // The boards show no provider rates (docs/design/fixture.json has none). The API's rate table
   // is shared by every spec of the run, so rates another spec seeded are dropped here: the
   // screens then look the same whichever specs ran before, in one run or in shards.
@@ -1845,6 +2072,11 @@ test('the app shows what each design board shows', async ({
     const reach = REACH[screen.id];
     if (reach === undefined || !wanted(screen.id)) continue;
     if (LATE.includes(screen.id) && !grown) {
+      // The backup with photos is taken before the group grows: the boards show three members.
+      if (wanted('expense-detail-files') || wanted('expense-photos-pdf')) {
+        await photosOnGroceries(page);
+        photosZip = await downloadPhotosZip(page);
+      }
       await growGroup(page);
       grown = true;
     }
@@ -1858,6 +2090,15 @@ test('the app shows what each design board shows', async ({
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
       if (screen.wide === true) await page.setViewportSize(PHONE);
     });
+  }
+
+  // A run of only some screens may skip the late ones: the backup is then taken here.
+  if (
+    photosZip.bytes.length === 0 &&
+    (wanted('expense-detail-files') || wanted('expense-photos-pdf'))
+  ) {
+    await photosOnGroceries(page);
+    photosZip = await downloadPhotosZip(page);
   }
 
   // A device with no group (the first visit), one that opened the link but picked no name, and
@@ -1897,6 +2138,8 @@ test('the app shows what each design board shows', async ({
     ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup)],
     ['M', BIG_GROUP, bigGroup],
     ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick)],
+    ['P', RESTORED, restoreWithBill],
+    ['Q', OPEN_RECEIPT, (device: Device) => group(device, FIXTURE.group)],
     ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device))],
     ['I', DESK_SCAN, asAna],
     // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.
