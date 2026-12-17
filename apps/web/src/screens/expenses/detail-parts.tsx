@@ -12,12 +12,12 @@ import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { useRateDirection } from '../../features/currency/rate-direction';
 import { ratePair, sourceText } from '../../features/currency/rate-text';
 import { formatAmount } from '../../features/expenses/format';
-import { initialOf } from '../../features/expenses/members';
+
 import { categoryDisplay } from '../../features/expenses/view';
 import { billOfExpense } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { Avatar } from './fields';
+import { MemberAvatar } from '../../components/MemberAvatar';
 import { RatePair } from './RatePair';
 
 /*
@@ -170,6 +170,8 @@ function BillField({ bill }: { bill: ReturnType<typeof billOfExpense> }) {
 export function Rows(props: {
   title: string;
   rows: readonly { id: string; name: string; who: string; amount: string }[];
+  /** Avatar tones by member, in join order. */
+  tones: ReadonlyMap<string, number>;
 }) {
   return (
     <section className="card-section">
@@ -178,7 +180,7 @@ export function Rows(props: {
         {props.rows.map((row) => (
           <li key={row.id} className="card__row">
             <span className="card__who">
-              <Avatar letter={initialOf(row.name)} />
+              <MemberAvatar name={row.name} index={props.tones.get(row.id) ?? 0} size="row" />
               {row.who}
             </span>
             <span className="detail-shares__amount">{row.amount}</span>

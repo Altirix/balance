@@ -1,4 +1,5 @@
 import { Link, useParams } from '../../app/router';
+import { memberTones } from '../../group/local';
 import {
   isOpenReceipt,
   refundOriginal,
@@ -56,6 +57,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
   const original = refundOriginal(state, record);
   const open = isOpenReceipt(data.split);
   const payerNames = payerNamesOf(state, data.payers);
+  const tones = memberTones(state);
   const money = (lines: readonly MoneyLine[]) =>
     lines.map((line) => {
       const name = memberName(state, line.member_id);
@@ -96,9 +98,11 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
         today={today}
       />
 
-      {data.payers.length > 1 ? <Rows title={d.payers} rows={money(data.payers)} /> : null}
+      {data.payers.length > 1 ? (
+        <Rows title={d.payers} rows={money(data.payers)} tones={tones} />
+      ) : null}
       {data.split.method === 'item' && open ? null : (
-        <Rows title={t.common.shares} rows={money(data.shares)} />
+        <Rows title={t.common.shares} rows={money(data.shares)} tones={tones} />
       )}
       {refunds === null || refunds.refunds.length === 0 ? null : (
         <section className="card-section">

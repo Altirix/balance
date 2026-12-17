@@ -194,6 +194,31 @@ describe('balances screen', () => {
     expect(screen.queryByRole('link', { name: en.common.settleUp })).not.toBeInTheDocument();
   });
 
+  it('starts each balance and payment row with its member avatar, one tone per member', async () => {
+    await seedBalancesGroup({
+      ...FLAT,
+      settlements: [{ from: 'Chloe', to: 'Ana', amount: 1000, date: '2025-09-03' }],
+    });
+    renderAt('/group');
+    // The tone of the decorative avatar in the row that holds `text`.
+    const toneIn = (scope: HTMLElement, text: RegExp) =>
+      within(scope)
+        .getAllByRole('listitem')
+        .find((row) => text.test(row.textContent ?? ''))
+        ?.querySelector('.member-avatar[aria-hidden="true"]')
+        ?.getAttribute('data-tone');
+    const balances = await balancesSection();
+    // Tones follow join order, as on every other screen (memberTones).
+    expect(['Ana', 'Ben', 'Chloe'].map((n) => toneIn(balances, new RegExp(`^.${n}`)))).toEqual([
+      '0',
+      '1',
+      '2',
+    ]);
+    const payments = screen.getByRole('heading', { level: 2, name: en.common.payments });
+    // A payment shows who paid: Chloe's tone.
+    expect(toneIn(payments.closest('section')!, /Chloe paid Ana/)).toBe('2');
+  });
+
   it('shows the latest expenses in the Recently card, not a loose line', async () => {
     await seedBalancesGroup(FLAT);
     renderAt('/group');
@@ -464,7 +489,7 @@ describe('big groups', () => {
     const names = () =>
       within(section)
         .getAllByRole('listitem')
-        .map((row) => /^M\d+( \(you\))?/.exec(row.textContent ?? '')?.[0]);
+        .map((row) => within(row).getByText(/^M\d+( \(you\))?$/).textContent);
     expect(names()).toEqual(['M1', 'M3', 'M6', 'M2', 'M7']);
     // Show all sits under the card, outside the section.
     await user.click(screen.getByRole('button', { name: s.showAll(8) }));
