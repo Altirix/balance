@@ -340,6 +340,28 @@ function totalOnly(built: DraftItems, totals: LayoutTotals, extras: Extras): voi
 }
 
 /**
+ * B1: a bill paid from credit on the account. When the balance before the bill, the bill's total
+ * and the balance after it add up, the credit that paid the bill is a discount of the whole bill
+ * and the total is what was left to pay: a bill of £25.00 on an account £49.88 in credit is £0.00
+ * to pay, leaving £24.88 of credit. The sign of the opening balance is told by the sums alone
+ * (suppliers print a credit with or without a minus). Totals that do not add up are kept as read.
+ */
+function withAccountCredit(totals: LayoutTotals): LayoutTotals {
+  const { totalMinor: total, openingBalanceMinor: open, closingBalanceMinor: close } = totals;
+  if (total === null || open === null || close === null || total <= 0) return totals;
+  const credit = Math.abs(open);
+  // The opening balance was a debt (charges added to it): no credit paid this bill.
+  if (credit + total === close || credit - total !== -close) return totals;
+  const used = Math.min(total, credit);
+  if (used <= 0) return totals;
+  return {
+    ...totals,
+    totalMinor: total - used,
+    discountMinor: (totals.discountMinor ?? 0) + used,
+  };
+}
+
+/**
  * Maps a coded layout reading to a scan draft. Items carry the printed list price, their tax
  * code, and the coupons printed under them (`attachCoupon`; a coupon that does not fit goes to the
  * receipt discount). The tax table gives the groups; the sums tell whether prices include the
@@ -352,7 +374,7 @@ export function layoutScanDraft(
   options: LayoutScanDraftOptions,
 ): LayoutScanDraft {
   const built = new DraftItems(reading.lines);
-  const { totals } = reading;
+  const totals = withAccountCredit(reading.totals);
   const extras = extrasOf(totals, built.discount);
   if (built.items.length === 0) totalOnly(built, totals, extras);
   const { items, itemLines, warnings } = built;
