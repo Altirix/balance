@@ -123,6 +123,14 @@ export function JsonImport() {
     }
   }
 
+  const header = (
+    <PageHeader
+      title={t.common.restoreABackup}
+      backTo={EXPORT_PATH}
+      backLabel={t.common.backToYourData}
+    />
+  );
+
   if (phase.name === 'done') {
     return (
       <ShareStep
@@ -134,30 +142,16 @@ export function JsonImport() {
     );
   }
 
-  if (closed) {
-    return (
-      <section aria-labelledby="screen-title" className="export-rows stack">
-        <PageHeader
-          title={t.common.restoreABackup}
-          backTo={EXPORT_PATH}
-          backLabel={t.common.backToYourData}
-        />
+  return (
+    <section aria-labelledby="screen-title" className="export-rows stack">
+      {header}
+      {closed ? (
         <p role="status" className="notice notice--info">
           {s.creationClosed}
         </p>
-      </section>
-    );
-  }
+      ) : null}
 
-  return (
-    <section aria-labelledby="screen-title" className="export-rows stack">
-      <PageHeader
-        title={t.common.restoreABackup}
-        backTo={EXPORT_PATH}
-        backLabel={t.common.backToYourData}
-      />
-
-      {phase.name === 'pick' || phase.name === 'checking' ? (
+      {!closed && (phase.name === 'pick' || phase.name === 'checking') ? (
         <PickStep
           intro={s.intro}
           checking={phase.name === 'checking'}
@@ -166,7 +160,7 @@ export function JsonImport() {
         />
       ) : null}
 
-      {'prepared' in phase ? (
+      {!closed && 'prepared' in phase ? (
         <>
           <Preview prepared={phase.prepared} photos={photos} />
           <PhaseStep

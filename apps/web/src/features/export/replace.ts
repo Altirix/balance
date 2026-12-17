@@ -167,6 +167,242 @@ function refit(e: ExpenseCreatedPayload, baseCurrency: string): ExpenseCreatedPa
 
 const samePeriods = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Children before their parents (sub-categories first). */
+const childrenFirst = <C extends { data: { parent_id?: string | null } }>(list: readonly C[]) => [
+  ...list.filter((c) => c.data.parent_id != null),
+  ...list.filter((c) => c.data.parent_id == null),
+];
+
+type MakeEvent = (
+  entityType: EntityType,
+  entityId: string,
+  type: string,
+  payload: unknown,
+  baseVersion: number,
+  inBatch?: boolean,
+) => ClientEvent;
+
+/** What every step of the plan shares: both states, the ID map and the event maker. */
+interface Planning {
+  readonly current: ProjectionState;
+  readonly backup: ProjectionState;
+  /** Backup member ID to the member of this group it becomes. */
+  readonly matched: ReadonlyMap<string, string>;
+  readonly toHere: (id: string) => string;
+  readonly map: <T>(value: T) => T;
+  /** Log position of each backup entity's first event, so parents come before children. */
+  readonly order: ReadonlyMap<string, number>;
+  readonly event: MakeEvent;
+}
+
+/** This group's own data, live now: what the restore deletes (archives, for categories). */
+function ownData(current: ProjectionState) {
+  const expenses = Object.values(current.expenses).filter((e) => !e.deleted);
+  return {
+    expenses,
+    payments: Object.values(current.settlements).filter((s) => !s.deleted),
+    presets: Object.values(current.presets).filter((p) => !p.deleted),
+    bills: Object.values(current.recurring).filter((r) => !r.deleted),
+    categories: Object.values(current.categories).filter(
+      (c) => !c.archived && !isSeedCategory(c.id),
+    ),
+  };
+}
+
+/** Step 1: this group's own data goes, refunds before the expenses they refund. */
+function deleteOwnData(p: Planning, own: ReturnType<typeof ownData>): ClientEvent[] {
+  const { event } = p;
+  const refundsFirst = [
+    ...own.expenses.filter((e) => e.data.refund_of !== undefined),
+    ...own.expenses.filter((e) => e.data.refund_of === undefined),
+  ];
+  return [
+    ...refundsFirst.map((e) => event('expense', e.id, 'expense.deleted', {}, e.version)),
+    ...own.payments.map((s) => event('settlement', s.id, 'settlement.deleted', {}, s.version)),
+    ...own.presets.map((x) => event('preset', x.id, 'preset.deleted', {}, x.version)),
+    ...own.bills.map((r) => event('recurring', r.id, 'recurring.deleted', {}, r.version)),
+    ...childrenFirst(own.categories).map((c) =>
+      event('category', c.id, 'category.archived', {}, c.version),
+    ),
+  ];
+}
+
+/** Members of this group that the backup's members become take the backup's state and periods. */
+function matchMembers(p: Planning): ClientEvent[] {
+  const events: ClientEvent[] = [];
+  for (const [backupId, memberId] of p.matched) {
+    const mine = p.current.members[memberId];
+    const theirs = p.backup.members[backupId];
+    if (mine === undefined || theirs === undefined) continue;
+    const restore = mine.archived && !theirs.archived;
+    if (restore) events.push(p.event('member', memberId, 'member.restored', {}, mine.version));
+    if (!samePeriods(mine.data.periods, theirs.data.periods)) {
+      const periods = { periods: theirs.data.periods };
+      const version = mine.version + (restore ? 1 : 0);
+      events.push(p.event('member', memberId, 'member.period_changed', periods, version));
+    }
+  }
+  return events;
+}
+
+/** The backup's live entries of one kind as create events of the batch, in log order. */
+function creates<R extends { id: string; data: unknown }>(
+  p: Planning,
+  entityType: EntityType,
+  records: readonly R[],
+): ClientEvent[] {
+  return inLogOrder(records, p.order).map((r) =>
+    p.event(entityType, p.toHere(r.id), `${entityType}.created`, p.map(r.data), 0, true),
+  );
+}
+
+/** Step 2: the backup's live entries, as one batch of create events. */
+function backupBatch(p: Planning): ClientEvent[] {
+  const { backup, toHere, map, event } = p;
+  const base = p.current.group?.data.base_currency ?? '';
+  const newMembers = Object.values(backup.members).filter((m) => !p.matched.has(m.id));
+  const expenses = inLogOrder(
+    Object.values(backup.expenses).filter((e) => !e.deleted),
+    p.order,
+  );
+  const plainFirst = [
+    ...expenses.filter((e) => e.data.refund_of === undefined),
+    ...expenses.filter((e) => e.data.refund_of !== undefined),
+  ];
+  return [
+    ...inLogOrder(newMembers, p.order).map((m) =>
+      event('member', toHere(m.id), 'member.added', map(m.data), 0, true),
+    ),
+    ...creates(
+      p,
+      'category',
+      Object.values(backup.categories).filter((c) => !isSeedCategory(c.id)),
+    ),
+    ...creates(
+      p,
+      'recurring',
+      Object.values(backup.recurring).filter((r) => !r.deleted),
+    ),
+    ...creates(
+      p,
+      'preset',
+      Object.values(backup.presets).filter((x) => !x.deleted),
+    ),
+    ...plainFirst.map((e) =>
+      event('expense', toHere(e.id), 'expense.created', refit(map(e.data), base), 0, true),
+    ),
+    ...creates(
+      p,
+      'settlement',
+      Object.values(backup.settlements).filter((s) => !s.deleted),
+    ),
+  ];
+}
+
+/** Step 3: what a create event cannot say (archived, paused, resumed), then the budgets. */
+function afterBatch(p: Planning): ClientEvent[] {
+  const { backup, toHere, event } = p;
+  const after: ClientEvent[] = [];
+  for (const m of Object.values(backup.members)) {
+    if (m.archived && !p.matched.has(m.id)) {
+      after.push(event('member', toHere(m.id), 'member.archived', { reason: 'manual' }, 1));
+    }
+  }
+  const archived = Object.values(backup.categories).filter(
+    (c) => c.archived && !isSeedCategory(c.id),
+  );
+  for (const c of childrenFirst(archived)) {
+    after.push(event('category', toHere(c.id), 'category.archived', {}, 1));
+  }
+  for (const r of Object.values(backup.recurring).filter((r) => !r.deleted)) {
+    if (!r.paused && r.resumeFrom === null) continue;
+    after.push(event('recurring', toHere(r.id), 'recurring.paused', {}, 1));
+    if (!r.paused && r.resumeFrom !== null) {
+      const resume = { resume_from: r.resumeFrom };
+      after.push(event('recurring', toHere(r.id), 'recurring.resumed', resume, 2));
+    }
+  }
+  return [...after, ...budgets(p)];
+}
+
+/** The backup's budgets on this group's budget entities; budgets it does not have are cleared. */
+function budgets(p: Planning): ClientEvent[] {
+  const events: ClientEvent[] = [];
+  const kept = new Set<string>();
+  for (const b of Object.values(p.backup.budgets).filter((b) => !b.cleared)) {
+    const categoryId = b.data.category_id === null ? null : p.toHere(b.data.category_id);
+    const id = budgetIdFor(p.current, categoryId);
+    kept.add(id);
+    const payload = { category_id: categoryId, amount: b.data.amount };
+    events.push(p.event('budget', id, 'budget.set', payload, p.current.budgets[id]?.version ?? 0));
+  }
+  for (const b of Object.values(p.current.budgets)) {
+    if (!b.cleared && !kept.has(b.id)) {
+      events.push(p.event('budget', b.id, 'budget.cleared', {}, b.version));
+    }
+  }
+  return events;
+}
+
+/** The ID map, matched members and event maker of one plan. */
+function startPlanning(
+  prepared: PreparedImport,
+  current: ProjectionState,
+  choices: ReadonlyMap<string, BackupMemberChoice>,
+  who: ReplaceAuthor,
+  batchId: string,
+): Planning {
+  const all = [...prepared.create, ...prepared.replay];
+  const ids = buildIdMap(
+    [...all.flatMap(idsOf), ...prepared.photos.flatMap((x) => [x.id, x.eventId])],
+    prepared.file.group.id,
+    who.groupId,
+    batchId,
+  );
+  const matched = new Map<string, string>();
+  for (const [id, choice] of choices) {
+    if (choice.kind === 'existing') matched.set(id, choice.memberId);
+  }
+  const toHere = (id: string) => matched.get(id) ?? ids.get(id) ?? id;
+  const order = new Map<string, number>();
+  all.forEach((e, i) => {
+    if (!order.has(e.entity_id)) order.set(e.entity_id, i);
+  });
+  const author = {
+    groupId: who.groupId,
+    deviceId: who.deviceId,
+    authorMemberId: who.memberId,
+    now: who.now,
+  };
+  return {
+    current,
+    backup: prepared.state,
+    matched,
+    toHere,
+    map: <T>(value: T): T => mapIds(value, toHere) as T,
+    order,
+    event: (entityType, entityId, type, payload, baseVersion, inBatch = false) =>
+      ClientEvent.parse({
+        ...buildEnvelope(author, entityId, baseVersion),
+        batch_id: inBatch ? batchId : null,
+        type,
+        entity_type: entityType,
+        payload,
+      }),
+  };
+}
+
+/** Why a backup cannot replace this group's data before any planning, or null. */
+function refusalBefore(
+  prepared: PreparedImport,
+  current: ProjectionState,
+  choices: ReadonlyMap<string, BackupMemberChoice>,
+): ReplaceRefusal | null {
+  if (prepared.file.group.base_currency !== current.group?.data.base_currency) return 'currency';
+  const picked = [...choices.values()].flatMap((c) => (c.kind === 'existing' ? [c.memberId] : []));
+  return new Set(picked).size < picked.length ? 'members' : null;
+}
+
 /**
  * Plans a restore of a checked backup into the group that is open (the person's pick of
  * "Replace, can be undone"). This group keeps its ID, link, PIN and members. Its expenses,
@@ -185,207 +421,24 @@ export function planReplace(
   who: ReplaceAuthor,
   fileSha256: string,
 ): ReplaceResult {
-  const backup = prepared.state;
-  if (prepared.file.group.base_currency !== current.group?.data.base_currency) {
-    return { ok: false, code: 'currency' };
-  }
-  const picked = [...choices.values()].flatMap((c) => (c.kind === 'existing' ? [c.memberId] : []));
-  if (new Set(picked).size < picked.length) return { ok: false, code: 'members' };
+  const refusal = refusalBefore(prepared, current, choices);
+  if (refusal !== null) return { ok: false, code: refusal };
   const batchId = newId();
-  const all = [...prepared.create, ...prepared.replay];
-  const ids = buildIdMap(
-    [...all.flatMap(idsOf), ...prepared.photos.flatMap((p) => [p.id, p.eventId])],
-    prepared.file.group.id,
-    who.groupId,
-    batchId,
-  );
-  const matched = new Map<string, string>();
-  for (const [id, choice] of choices)
-    if (choice.kind === 'existing') matched.set(id, choice.memberId);
-  const toHere = (id: string) => matched.get(id) ?? ids.get(id) ?? id;
-  const map = <T>(value: T): T => mapIds(value, toHere) as T;
-  // The log position of each entity's first event, so parents come before children.
-  const order = new Map<string, number>();
-  all.forEach((e, i) => {
-    if (!order.has(e.entity_id)) order.set(e.entity_id, i);
-  });
-
-  const author = {
-    groupId: who.groupId,
-    deviceId: who.deviceId,
-    authorMemberId: who.memberId,
-    now: who.now,
-  };
-  const event = (
-    entityType: EntityType,
-    entityId: string,
-    type: string,
-    payload: unknown,
-    baseVersion: number,
-    inBatch = false,
-  ): ClientEvent =>
-    ClientEvent.parse({
-      ...buildEnvelope(author, entityId, baseVersion),
-      batch_id: inBatch ? batchId : null,
-      type,
-      entity_type: entityType,
-      payload,
-    });
-
-  // 1. This group's own data goes, refunds before the expenses they refund.
-  const before: ClientEvent[] = [];
-  const liveExpenses = Object.values(current.expenses).filter((e) => !e.deleted);
-  const refundsFirst = [
-    ...liveExpenses.filter((e) => e.data.refund_of !== undefined),
-    ...liveExpenses.filter((e) => e.data.refund_of === undefined),
-  ];
-  for (const e of refundsFirst)
-    before.push(event('expense', e.id, 'expense.deleted', {}, e.version));
-  const livePayments = Object.values(current.settlements).filter((s) => !s.deleted);
-  for (const s of livePayments)
-    before.push(event('settlement', s.id, 'settlement.deleted', {}, s.version));
-  const livePresets = Object.values(current.presets).filter((p) => !p.deleted);
-  for (const p of livePresets) before.push(event('preset', p.id, 'preset.deleted', {}, p.version));
-  const liveBills = Object.values(current.recurring).filter((r) => !r.deleted);
-  for (const r of liveBills)
-    before.push(event('recurring', r.id, 'recurring.deleted', {}, r.version));
-  const ownCategories = Object.values(current.categories).filter(
-    (c) => !c.archived && !isSeedCategory(c.id),
-  );
-  // Sub-categories before their parents.
-  const childrenFirst = [
-    ...ownCategories.filter((c) => c.data.parent_id !== null),
-    ...ownCategories.filter((c) => c.data.parent_id === null),
-  ];
-  for (const c of childrenFirst)
-    before.push(event('category', c.id, 'category.archived', {}, c.version));
-  // Members of this group that the backup's members become take the backup's periods.
-  for (const [backupId, memberId] of matched) {
-    const mine = current.members[memberId];
-    const theirs = backup.members[backupId];
-    if (mine === undefined || theirs === undefined) continue;
-    if (mine.archived && !theirs.archived) {
-      before.push(event('member', memberId, 'member.restored', {}, mine.version));
-    }
-    if (!samePeriods(mine.data.periods, theirs.data.periods)) {
-      const version = mine.version + (mine.archived && !theirs.archived ? 1 : 0);
-      before.push(
-        event(
-          'member',
-          memberId,
-          'member.period_changed',
-          { periods: theirs.data.periods },
-          version,
-        ),
-      );
-    }
-  }
-
-  // 2. The backup's live entries, as one batch of create events.
-  const batch: ClientEvent[] = [];
-  const newMembers = Object.values(backup.members).filter((m) => !matched.has(m.id));
-  for (const m of inLogOrder(newMembers, order)) {
-    batch.push(event('member', toHere(m.id), 'member.added', map(m.data), 0, true));
-  }
-  const backupCategories = Object.values(backup.categories).filter((c) => !isSeedCategory(c.id));
-  for (const c of inLogOrder(backupCategories, order)) {
-    batch.push(event('category', toHere(c.id), 'category.created', map(c.data), 0, true));
-  }
-  const backupBills = Object.values(backup.recurring).filter((r) => !r.deleted);
-  for (const r of inLogOrder(backupBills, order)) {
-    batch.push(event('recurring', toHere(r.id), 'recurring.created', map(r.data), 0, true));
-  }
-  const backupPresets = Object.values(backup.presets).filter((p) => !p.deleted);
-  for (const p of inLogOrder(backupPresets, order)) {
-    batch.push(event('preset', toHere(p.id), 'preset.created', map(p.data), 0, true));
-  }
-  const backupExpenses = inLogOrder(
-    Object.values(backup.expenses).filter((e) => !e.deleted),
-    order,
-  );
-  const plainFirst = [
-    ...backupExpenses.filter((e) => e.data.refund_of === undefined),
-    ...backupExpenses.filter((e) => e.data.refund_of !== undefined),
-  ];
-  for (const e of plainFirst) {
-    batch.push(
-      event(
-        'expense',
-        toHere(e.id),
-        'expense.created',
-        refit(map(e.data), current.group.data.base_currency),
-        0,
-        true,
-      ),
-    );
-  }
-  const backupPayments = Object.values(backup.settlements).filter((s) => !s.deleted);
-  for (const s of inLogOrder(backupPayments, order)) {
-    batch.push(event('settlement', toHere(s.id), 'settlement.created', map(s.data), 0, true));
-  }
-
-  // 3. What a create event cannot say: archived, paused, resumed. Then the budgets.
-  const after: ClientEvent[] = [];
-  for (const m of newMembers.filter((m) => m.archived)) {
-    after.push(event('member', toHere(m.id), 'member.archived', { reason: 'manual' }, 1));
-  }
-  const archived = backupCategories.filter((c) => c.archived);
-  for (const c of [
-    ...archived.filter((c) => c.data.parent_id !== null),
-    ...archived.filter((c) => c.data.parent_id === null),
-  ]) {
-    after.push(event('category', toHere(c.id), 'category.archived', {}, 1));
-  }
-  for (const r of backupBills) {
-    if (!r.paused && r.resumeFrom === null) continue;
-    after.push(event('recurring', toHere(r.id), 'recurring.paused', {}, 1));
-    if (!r.paused && r.resumeFrom !== null) {
-      after.push(
-        event('recurring', toHere(r.id), 'recurring.resumed', { resume_from: r.resumeFrom }, 2),
-      );
-    }
-  }
-  const kept = new Set<string>();
-  for (const b of Object.values(backup.budgets).filter((b) => !b.cleared)) {
-    const categoryId = b.data.category_id === null ? null : toHere(b.data.category_id);
-    const id = budgetIdFor(current, categoryId);
-    kept.add(id);
-    const mine = current.budgets[id];
-    after.push(
-      event(
-        'budget',
-        id,
-        'budget.set',
-        { category_id: categoryId, amount: b.data.amount },
-        mine?.version ?? 0,
-      ),
-    );
-  }
-  for (const b of Object.values(current.budgets).filter((b) => !b.cleared && !kept.has(b.id))) {
-    after.push(event('budget', b.id, 'budget.cleared', {}, b.version));
-  }
+  const p = startPlanning(prepared, current, choices, who, batchId);
+  const own = ownData(current);
+  const before = [...deleteOwnData(p, own), ...matchMembers(p)];
+  const batch = backupBatch(p);
+  const after = afterBatch(p);
 
   // Every event outside the batch: Activity shows them in the restore's entry, and its undo
-  // rolls back the ones on entries the batch did not create.
-  const replacedIds = [...before, ...after].map((e) => e.id);
-  if (Math.max(batch.length + 1, replacedIds.length) > MAX_IMPORT_BATCH_EVENTS) {
+  // rolls back the ones on entities the batch did not create.
+  const replaced = [...before, ...after].map((e) => e.id);
+  if (Math.max(batch.length + 1, replaced.length) > MAX_IMPORT_BATCH_EVENTS) {
     return { ok: false, code: 'too-large' };
   }
-  batch.push(
-    event(
-      'batch',
-      batchId,
-      'import.committed',
-      {
-        source: 'backup',
-        file_sha256: fileSha256,
-        event_count: batch.length,
-        ...(replacedIds.length > 0 ? { replaced: replacedIds } : {}),
-      },
-      0,
-      true,
-    ),
-  );
+  const commit = { source: 'backup', file_sha256: fileSha256, event_count: batch.length };
+  const extra = replaced.length > 0 ? { replaced } : {};
+  batch.push(p.event('batch', batchId, 'import.committed', { ...commit, ...extra }, 0, true));
 
   const view = applyPending(current, [...before, ...batch, ...after]);
   const failed = view.failed[0];
@@ -397,13 +450,20 @@ export function planReplace(
     name: view.state.members[memberId]?.data.name ?? '?',
     amount,
   }));
-  const photos = prepared.photos.map((p) => ({
-    sourceId: p.id,
-    id: toHere(p.id),
-    eventId: toHere(p.eventId),
+  const photos = prepared.photos.map((x) => ({
+    sourceId: x.id,
+    id: p.toHere(x.id),
+    eventId: p.toHere(x.eventId),
     authorMemberId: who.memberId,
-    payload: { ...p.payload, owner_id: toHere(p.payload.owner_id) },
+    payload: { ...x.payload, owner_id: p.toHere(x.payload.owner_id) },
   }));
+  const replacedCounts = {
+    expenses: own.expenses.length,
+    payments: own.payments.length,
+    categories: own.categories.length,
+    presets: own.presets.length,
+    bills: own.bills.length,
+  };
   return {
     ok: true,
     plan: {
@@ -413,13 +473,7 @@ export function planReplace(
       batch,
       after,
       photos,
-      replaced: {
-        expenses: liveExpenses.length,
-        payments: livePayments.length,
-        categories: ownCategories.length,
-        presets: livePresets.length,
-        bills: liveBills.length,
-      },
+      replaced: replacedCounts,
       balances,
     },
   };

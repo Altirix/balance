@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate } from '../../app/router';
 import { Card, Row, Rows, SelectRow } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
@@ -116,17 +116,14 @@ export function RestoreInto() {
   return <RestoreSteps ctx={ctx} />;
 }
 
-function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
-  const navigate = useNavigate();
+/** The state of the restore steps, and the actions that move them on. */
+function useRestore(ctx: ExpenseScreenContext) {
   const [phase, setPhase] = useState<Phase>({ name: 'pick' });
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<Checked | null>(null);
   const [choices, setChoices] = useState<Map<string, BackupMemberChoice>>(new Map());
-  const [confirming, setConfirming] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   // The plan that Confirm sends, kept for a retry so the same event IDs go out.
   const sent = useRef<ReplacePlan | null>(null);
-  const groupName = ctx.state.group?.data.name ?? '';
 
   // Planned again when the choices or the group change, until Confirm keeps one.
   const planned = useMemo(() => {
@@ -169,25 +166,44 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
 
   async function start(plan: ReplacePlan, photos: BackupPhotos) {
     sent.current = plan;
-    const total = plan.before.length + plan.batch.length + plan.after.length;
-    setPhase({ name: 'running', sent: 0, total, photos: false });
+    const running = (done: number, all: number, onPhotos = false) =>
+      setPhase({ name: 'running', sent: done, total: all, photos: onPhotos });
+    running(0, plan.before.length + plan.batch.length + plan.after.length);
     try {
-      const tally = await replaceGroup(plan, (done, all) =>
-        setPhase({ name: 'running', sent: done, total: all, photos: false }),
-      );
+      const tally = await replaceGroup(plan, (done, all) => running(done, all));
       if (tally.refused > 0 || tally.waiting > 0) {
         setPhase({ name: 'incomplete', refused: tally.refused, stalled: false, code: tally.code });
         return;
       }
-      const photoNote = await sendPhotos(plan, photos, (done, all) =>
-        setPhase({ name: 'running', sent: done, total: all, photos: true }),
-      );
+      const photoNote = await sendPhotos(plan, photos, (done, all) => running(done, all, true));
       setPhase({ name: 'done', photoNote });
     } catch {
       setPhase({ name: 'incomplete', refused: 0, stalled: true, code: null });
     }
   }
 
+  const plan = sent.current ?? (planned?.ok === true ? planned.plan : null);
+  return {
+    phase,
+    setPhase,
+    error,
+    file,
+    choices,
+    setChoices,
+    planned,
+    plan,
+    onFile,
+    another,
+    start,
+  };
+}
+
+function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
+  const r = useRestore(ctx);
+  const { phase, file, planned, plan } = r;
+  const [confirming, setConfirming] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const groupName = ctx.state.group?.data.name ?? '';
   const header = (
     <PageHeader
       title={t.common.restoreABackup}
@@ -197,24 +213,8 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
   );
 
   if (phase.name === 'done') {
-    return (
-      <section aria-labelledby="screen-title" className="export-rows stack">
-        {header}
-        <h2 className="import__step-title">{s.doneTitle}</h2>
-        <p role="status">{s.doneBody(groupName)}</p>
-        {phase.photoNote === null ? null : <p className="notice notice--info">{phase.photoNote}</p>}
-        <div className="button-row">
-          <Link to="/activity" className="button">
-            {s.openActivity}
-          </Link>
-          <Link to={EXPORT_PATH} className="button button--secondary">
-            {t.common.backToYourData}
-          </Link>
-        </div>
-      </section>
-    );
+    return <DoneStep header={header} groupName={groupName} photoNote={phase.photoNote} />;
   }
-
   if (file === null || planned === null) {
     return (
       <section aria-labelledby="screen-title" className="export-rows stack">
@@ -222,30 +222,29 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
         <PickStep
           intro={s.intro}
           checking={phase.name === 'checking'}
-          error={error}
-          onFile={onFile}
+          error={r.error}
+          onFile={r.onFile}
         />
       </section>
     );
   }
 
-  const busy = phase.name === 'running' || phase.name === 'incomplete';
-  const plan = sent.current ?? (planned.ok ? planned.plan : null);
-  const twice = duplicateChoices(choices);
+  const twice = duplicateChoices(r.choices);
+  const firstStep = phase.name === 'check';
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
       {header}
-      <p className="import__progress-text">{s.step(phase.name === 'check' ? 1 : 2)}</p>
-      {phase.name === 'check' ? (
+      <p className="import__progress-text">{s.step(firstStep ? 1 : 2)}</p>
+      {firstStep ? (
         <CheckStep prepared={file.prepared} plan={plan} groupName={groupName} />
       ) : (
         <MembersStep
           prepared={file.prepared}
           ctx={ctx}
-          choices={choices}
+          choices={r.choices}
           twice={twice}
-          disabled={busy}
-          onChange={(id, choice) => setChoices(new Map(choices).set(id, choice))}
+          disabled={phase.name === 'running' || phase.name === 'incomplete'}
+          onChange={(id, choice) => r.setChoices(new Map(r.choices).set(id, choice))}
         />
       )}
       {planned.ok || planned.code === 'members' ? null : (
@@ -253,73 +252,25 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
           {replaceRefusalText(planned.code, file.prepared, ctx.currency)}
         </p>
       )}
-      {phase.name === 'check' ? (
+      {firstStep || phase.name === 'members' ? (
         <div className="button-row">
           <button
+            ref={firstStep ? undefined : buttonRef}
             type="button"
             className="button"
-            disabled={!planned.ok}
-            onClick={() => setPhase({ name: 'members' })}
+            disabled={!planned.ok || (!firstStep && twice.size > 0)}
+            onClick={() => (firstStep ? r.setPhase({ name: 'members' }) : setConfirming(true))}
           >
-            {s.next}
+            {firstStep ? s.next : s.replace(groupName)}
           </button>
-          <button type="button" className="button button--secondary" onClick={another}>
+          <button type="button" className="button button--secondary" onClick={r.another}>
             {t.common.chooseAnotherFile}
           </button>
         </div>
       ) : null}
-      {phase.name === 'members' ? (
-        <div className="button-row">
-          <button
-            ref={buttonRef}
-            type="button"
-            className="button"
-            disabled={!planned.ok || twice.size > 0}
-            onClick={() => setConfirming(true)}
-          >
-            {s.replace(groupName)}
-          </button>
-          <button type="button" className="button button--secondary" onClick={another}>
-            {t.common.chooseAnotherFile}
-          </button>
-        </div>
-      ) : null}
-      {phase.name === 'running' ? (
-        <p role="status" className="field__hint">
-          {phase.photos
-            ? t.exportData.import.workingPhotos(phase.sent, phase.total)
-            : s.working(phase.sent, phase.total)}
-        </p>
-      ) : null}
-      {phase.name === 'incomplete' && plan !== null ? (
-        <div className="stack">
-          <p role="alert" className="field__error">
-            {phase.stalled
-              ? s.stalled
-              : phase.code === RATE_UNAVAILABLE_CODE
-                ? t.exportData.import.refusedRates
-                : s.refused(phase.refused)}
-          </p>
-          <div className="button-row">
-            {phase.stalled ? (
-              <button
-                type="button"
-                className="button"
-                onClick={() => void start(plan, file.photos)}
-              >
-                {t.common.tryAgain}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => void navigate('/activity')}
-            >
-              {s.openActivity}
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {plan === null ? null : (
+        <RunStatus phase={phase} onRetry={() => void r.start(plan, file.photos)} />
+      )}
       {confirming && plan !== null ? (
         <ConfirmReplace
           plan={plan}
@@ -328,10 +279,77 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
           onClose={() => setConfirming(false)}
           onYes={() => {
             setConfirming(false);
-            void start(plan, file.photos);
+            void r.start(plan, file.photos);
           }}
         />
       ) : null}
+    </section>
+  );
+}
+
+/** Progress while the restore runs, or what stopped it with the way on. */
+function RunStatus({ phase, onRetry }: { phase: Phase; onRetry: () => void }) {
+  const navigate = useNavigate();
+  if (phase.name === 'running') {
+    return (
+      <p role="status" className="field__hint">
+        {phase.photos
+          ? t.exportData.import.workingPhotos(phase.sent, phase.total)
+          : s.working(phase.sent, phase.total)}
+      </p>
+    );
+  }
+  if (phase.name !== 'incomplete') return null;
+  const why = phase.stalled
+    ? s.stalled
+    : phase.code === RATE_UNAVAILABLE_CODE
+      ? t.exportData.import.refusedRates
+      : s.refused(phase.refused);
+  return (
+    <div className="stack">
+      <p role="alert" className="field__error">
+        {why}
+      </p>
+      <div className="button-row">
+        {phase.stalled ? (
+          <button type="button" className="button" onClick={onRetry}>
+            {t.common.tryAgain}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={() => void navigate('/activity')}
+        >
+          {s.openActivity}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface DoneProps {
+  header: ReactNode;
+  groupName: string;
+  photoNote: string | null;
+}
+
+/** The restore went out: where to undo it, and the way back. */
+function DoneStep({ header, groupName, photoNote }: DoneProps) {
+  return (
+    <section aria-labelledby="screen-title" className="export-rows stack">
+      {header}
+      <h2 className="import__step-title">{s.doneTitle}</h2>
+      <p role="status">{s.doneBody(groupName)}</p>
+      {photoNote === null ? null : <p className="notice notice--info">{photoNote}</p>}
+      <div className="button-row">
+        <Link to="/activity" className="button">
+          {s.openActivity}
+        </Link>
+        <Link to={EXPORT_PATH} className="button button--secondary">
+          {t.common.backToYourData}
+        </Link>
+      </div>
     </section>
   );
 }
