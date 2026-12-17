@@ -63,3 +63,10 @@ export {
   type PdfPageFacts,
   type PdfPagePicture,
 } from './pdf-plan';
+export {
+  billRows,
+  readBill,
+  type BillReading,
+  type BillReadingLine,
+  type BillPayment,
+} from './bill';
