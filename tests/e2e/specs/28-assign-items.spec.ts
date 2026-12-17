@@ -28,7 +28,8 @@ const LINES = [
 const OWES = { Ana: '£ 17.64', Ben: '£ 13.36', total: '£ 31.00' };
 
 const OPEN_TEXT = 'Open: 4 items have no one yet. This receipt does not count in balances yet.';
-const COUNTED_TEXT = 'All items are assigned. This receipt counts.';
+/** Every line has someone: the bar counts them all, and the open notice is gone. */
+const COUNTED_TEXT = /^(\d+) of \1 items? assigned/;
 
 /** Creates the dinner by hand, then puts every line on Ana in Assign items over the form. */
 async function createDinner(page: Page): Promise<void> {

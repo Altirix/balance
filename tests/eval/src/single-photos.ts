@@ -9,9 +9,11 @@
  * by the PaddleOCR models of the app, then drafted by the reader. Each draft is compared with the
  * truth of the photo: items found by price, names alike, the total.
  *
- * With `--llm` and `ANTHROPIC_API_KEY` set, each photo is also read by the hosted provider through
- * the API's own adapter, prompt and draft builder, with the OCR lines beside the photo as the app
- * sends them, and scored the same way (the `llm` rows). That sends the photos to the provider.
+ * With `--llm`, each photo is also read by the server reader that the environment chooses
+ * (`SCAN_PROVIDER`, default `anthropic`, and its keys; `--models a,b` for several) through the
+ * API's own adapter, prompt and draft builder, with the OCR lines beside the photo as the app
+ * sends them, and scored the same way (one `llm` row for each model). That sends the photos to
+ * the provider.
  *
  * The photos hold personal data and stay in the git-ignored tests/eval/local-receipts folder.
  * With no such folder the script prints a note and ends with code 0, so CI is not affected.
@@ -26,18 +28,19 @@ import {
   toOcrPage,
   type GreyImage,
 } from '@balance/receipt-reader';
-import {
-  buildDraft,
-  createAnthropicRuntime,
-  parseModelOutput,
-  parseScanConfig,
-  sniffScanImage,
-  type AnthropicScanConfig,
-} from '@balance/api';
+import { buildDraft, parseModelOutput, sniffScanImage } from '@balance/api';
 import { SCAN_OCR_MAX_LINES, type ScanDraft, type ScanOcrLines } from '@balance/schema';
 import { createReader, loadRuntime, MODELS } from './paddle-engine';
 import { decode, load, type Browser } from './receipt-photos';
-import { anthropicEnv, chromiumOptions, EVAL_ROOT, localPhotos, option, runIfMain } from './cli';
+import {
+  chromiumOptions,
+  EVAL_ROOT,
+  localPhotos,
+  option,
+  runIfMain,
+  serverReaderSet,
+  serverRuntime,
+} from './cli';
 
 /** The truth of one photo: its items (name and line price) and its printed total. */
 export interface DraftTruth {
@@ -108,15 +111,9 @@ export function formatDraftScore(label: string, s: DraftScore): string {
   return `${label.padEnd(16)} found ${s.found}/${s.truthItems}  names ${s.names}  extra ${s.extra}  total ${s.totalOk ? 'ok' : 'wrong'}`;
 }
 
-/** The hosted reader of the API, or null with no key. */
-function hostedReader() {
-  if ((process.env.ANTHROPIC_API_KEY ?? '').trim() === '') return null;
-  const issues: string[] = [];
-  const keys = ['ANTHROPIC_API_KEY', 'SCAN_ANTHROPIC_MODEL', 'SCAN_ANTHROPIC_MAX_TOKENS'];
-  const env = anthropicEnv(keys);
-  const config = parseScanConfig((key) => env[key], issues);
-  if (config === null || issues.length > 0) throw new Error(issues.join('\n'));
-  return { runtime: createAnthropicRuntime({ config: config as AnthropicScanConfig }), config };
+/** The server reader of the API that the environment chooses, or null when none is set. */
+function hostedReader(model?: string) {
+  return serverReaderSet() ? serverRuntime(model) : null;
 }
 
 /** One photo with its OCR lines through the hosted reader, as the app sends them. */
@@ -141,8 +138,17 @@ async function hostedDraft(
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const dump = option(args, '--dump');
-  const hosted = args.includes('--llm') ? hostedReader() : null;
-  if (args.includes('--llm') && hosted === null) console.log('no ANTHROPIC_API_KEY: --llm skipped');
+  const models = (option(args, '--models') ?? '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter((m) => m !== '');
+  // One server reader for each model; no model given: the provider's own setting.
+  const hosted = args.includes('--llm')
+    ? (models.length === 0 ? [undefined] : models).flatMap((m) => hostedReader(m) ?? [])
+    : [];
+  if (args.includes('--llm') && hosted.length === 0) {
+    console.log('no SCAN_PROVIDER or ANTHROPIC_API_KEY: --llm skipped');
+  }
   const photos = localPhotos(args);
   if (photos === null) return;
   const { dir, truthFile, files } = photos;
@@ -160,11 +166,11 @@ async function main(): Promise<void> {
     return;
   }
   const browser = await playwright.chromium.launch(chromiumOptions());
-  const sums = {
-    ocr: { found: 0, names: 0, extra: 0, items: 0, totals: 0 },
-    llm: { found: 0, names: 0, extra: 0, items: 0, totals: 0 },
-  };
-  const add = (sum: (typeof sums)['ocr'], s: DraftScore) => {
+  const empty = () => ({ found: 0, names: 0, extra: 0, items: 0, totals: 0, failed: 0 });
+  const ocrSum = empty();
+  const sums: Record<string, ReturnType<typeof empty>> = { ocr: ocrSum };
+  for (const h of hosted) sums[`llm ${h.config.model}`] = empty();
+  const add = (sum: ReturnType<typeof empty>, s: DraftScore) => {
     sum.found += s.found;
     sum.names += s.names;
     sum.extra += s.extra;
@@ -196,23 +202,30 @@ async function main(): Promise<void> {
       }
       const s = scoreDraft(draft, t);
       console.log(formatDraftScore(file, s));
-      add(sums.ocr, s);
-      if (hosted !== null) {
-        const lines = page.lines.map((l) => l.text);
-        const read = await hostedDraft(hosted, new Uint8Array(bytes), lines, truth.currency);
-        const h = scoreDraft(read, t);
-        console.log(formatDraftScore(`  llm`, h));
-        add(sums.llm, h);
+      add(ocrSum, s);
+      const lines = page.lines.map((l) => l.text);
+      for (const h of hosted) {
+        const sum = sums[`llm ${h.config.model}`] as ReturnType<typeof empty>;
+        let read: ScanDraft | null = null;
+        try {
+          read = await hostedDraft(h, new Uint8Array(bytes), lines, truth.currency);
+        } catch (err) {
+          // A model that refuses images or the schema fails here: count it, and go on.
+          sum.failed += 1;
+          console.log(`  llm ${h.config.model}: failed (${(err as Error).message})`);
+        }
+        const score = scoreDraft(read, t);
+        console.log(formatDraftScore(`  llm ${h.config.model}`, score));
+        add(sum, score);
       }
     }
   } finally {
     await browser.close();
   }
-  console.log('\n| reader | found | names | extra | totals |');
+  console.log('\n| reader | found | names | extra | totals | failed |');
   for (const [name, sum] of Object.entries(sums)) {
-    if (name === 'llm' && hosted === null) continue;
     console.log(
-      `| ${name} | ${sum.found}/${sum.items} | ${sum.names} | ${sum.extra} | ${sum.totals} |`,
+      `| ${name} | ${sum.found}/${sum.items} | ${sum.names} | ${sum.extra} | ${sum.totals} | ${sum.failed} |`,
     );
   }
 }

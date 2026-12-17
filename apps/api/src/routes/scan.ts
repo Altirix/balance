@@ -262,12 +262,14 @@ export function scanRoutes(
     let body: ScanStatusResponse = { enabled: false };
     if (service?.enabled() === true) {
       const photos = service.maxPhotos();
+      const sentTo = service.sentTo();
       body = {
         enabled: true,
         max_image_bytes: limits.maxImageBytes,
         max_image_side: limits.maxImageSide,
         scans_per_group_per_day: limits.perGroupPerDay,
         provider: service.provider(),
+        ...(sentTo === null ? {} : { sent_to: sentTo }),
         max_photos: photos,
         max_total_image_bytes: totalImageBytes(limits, photos),
         reads_ocr: true,

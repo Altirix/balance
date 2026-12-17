@@ -90,6 +90,11 @@ export interface ScanConfig extends ScanSharedSettings {
   provider: string;
   /** The model or service name, for the start log. Never a key. */
   model: string;
+  /**
+   * Where the photos go on to, in words the app shows members before they send, such as
+   * "Anthropic's Claude API". Null when the server reads them itself.
+   */
+  sentTo: string | null;
   /** Most photos of one receipt that the provider reads in one job (1 to `SCAN_MAX_PHOTOS`). */
   maxPhotos: number;
 }
@@ -114,6 +119,8 @@ export interface ScanProvider {
   readonly id: string;
   /** The env keys of this provider only. A key of another provider stops the start. */
   readonly envKeys: readonly string[];
+  /** The env key of the model, one of `envKeys`, if a key sets it. The eval compares models. */
+  readonly modelKey?: string;
   /**
    * Reads and checks the keys of this provider. Returns the config, or null and pushes every
    * problem into `issues`. No problem text holds a secret or any part of one.
@@ -127,6 +134,11 @@ export interface ScanProvider {
   limitIssues(limits: LimitsConfig['scan']): string[];
   /** Makes the reader from the config that `configure` of this provider gave. */
   open(config: ScanConfig): ScanReader;
+  /**
+   * The model call alone, for a provider whose model writes the JSON of the scan schema. The eval
+   * scores it with the same prompt and output reader as `open`.
+   */
+  runtime?(config: ScanConfig): ScanRuntime;
 }
 
 /**

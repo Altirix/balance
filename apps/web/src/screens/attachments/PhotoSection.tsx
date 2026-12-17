@@ -1,3 +1,4 @@
+import { PlusIcon } from '../../components/icons';
 import {
   useCallback,
   useEffect,
@@ -198,7 +199,7 @@ export function PhotoSection(props: Props) {
                 disabled={full || busy}
                 onClick={() => pick.current?.click()}
               >
-                <span aria-hidden="true">+</span>
+                <PlusIcon className="icon" />
               </button>
             </li>
           )}

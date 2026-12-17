@@ -177,7 +177,6 @@ describe('photos on the expense detail', () => {
       'section',
     ) as HTMLElement;
     const tile = within(section).getByRole('button', { name: a.section.add });
-    expect(tile).toHaveTextContent('+');
     expect(within(section).getAllByRole('button', { name: a.section.add })).toHaveLength(1);
     // The tile opens the file picker (the hidden input behind it).
     let picker = false;

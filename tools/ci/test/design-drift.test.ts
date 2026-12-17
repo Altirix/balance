@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadDesignMap } from '../src/design-map.js';
 import {
@@ -10,7 +13,12 @@ import {
   UNREVIEWED,
   type DriftList,
 } from '../src/design-drift.js';
-import { SCORES_MARK, scoresFromLog } from '../src/design-review/drift.js';
+import {
+  designDrift,
+  designDriftFromLog,
+  SCORES_MARK,
+  scoresFromLog,
+} from '../src/design-review/drift.js';
 
 const LIST: DriftList = {
   tolerance: 1,
@@ -73,5 +81,51 @@ describe('scores from a CI log', () => {
 
   it('says when the log has no scores', () => {
     expect(() => scoresFromLog('nothing here')).toThrow(/DESIGN_DRIFT_SCORES/);
+  });
+});
+
+describe('scores of spec 49 parts in different e2e halves', () => {
+  const scoreLine = (scores: Record<string, number>) =>
+    `2026-12-17T19:00:00.0000000Z ${SCORES_MARK}${JSON.stringify(scores)}`;
+  // A report line: `<score>%  <key>`, then what fails or warns.
+  const reported = (lines: string[], key: string) =>
+    lines.some((line) => line.trim().split(/\s+/)[1] === key);
+
+  it('reports the scores of every log given, and skips a half that took no screens', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drift-logs-'));
+    const logs = [
+      [scoreLine({ 'balances.light': 1.2 }), 'half 1'],
+      [scoreLine({ 'expenses.light': 2.3 }), 'half 2'],
+      [['no spec 49 here'], 'half 3'],
+    ].map(([lines, name]) => {
+      const file = join(dir, `${String(name)}.log`);
+      writeFileSync(file, [lines].flat().join('\n'));
+      return file;
+    });
+
+    const lines = designDriftFromLog(logs, false);
+
+    expect(reported(lines, 'balances.light')).toBe(true);
+    expect(reported(lines, 'expenses.light')).toBe(true);
+  });
+
+  it('says when no log has scores', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drift-logs-'));
+    const file = join(dir, 'job.log');
+    writeFileSync(file, 'nothing here');
+
+    expect(() => designDriftFromLog([file], false)).toThrow(/DESIGN_DRIFT_SCORES/);
+  });
+
+  it('reads the score file of each half from a design-compare folder', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drift-shots-'));
+    writeFileSync(join(dir, 'scores-1.json'), JSON.stringify({ 'balances.light': 1.2 }));
+    writeFileSync(join(dir, 'scores-2.json'), JSON.stringify({ 'expenses.light': 2.3 }));
+    writeFileSync(join(dir, 'balances.png'), '');
+
+    const lines = designDrift(dir, false);
+
+    expect(reported(lines, 'balances.light')).toBe(true);
+    expect(reported(lines, 'expenses.light')).toBe(true);
   });
 });

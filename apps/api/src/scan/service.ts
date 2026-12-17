@@ -60,6 +60,8 @@ export interface ScanServiceOptions {
   reader: ScanReader;
   /** The id of the provider, for `GET /scan/status`. */
   provider: string;
+  /** Where the photos go on to (`ScanConfig.sentTo`), for `GET /scan/status`. Default: null. */
+  sentTo?: string | null;
   settings: Pick<ScanConfig, 'timeoutMs' | 'concurrency' | 'queueLength'>;
   limits: LimitsConfig['scan'];
   /** Cap of keys in the quota map (`rate.maxTrackedKeys`). */
@@ -89,6 +91,8 @@ export interface ScanService {
   /** True when the scan is on. Routes answer 404 when it is not. */
   enabled(): boolean;
   provider(): string;
+  /** Where the photos go on to, in members' words. Null when the server reads them itself. */
+  sentTo(): string | null;
   /**
    * Most photos of one job: what the provider takes, `scan.maxPhotos`, and `SCAN_MAX_PHOTOS`,
    * whichever is least.
@@ -368,6 +372,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     enabled: () => !closed && (options.enabled?.() ?? true),
 
     provider: () => options.provider,
+
+    sentTo: () => options.sentTo ?? null,
 
     maxPhotos: () => maxPhotos,
 

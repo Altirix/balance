@@ -182,7 +182,7 @@ Read the [testing rules](testing-rules.md) before you write or review a test. Th
 
 ## 8. Adding a receipt reader
 
-Balance ships one reader on each side (D35): PaddleOCR on the device, and the Claude API on the server. Each side has one interface. A new device reader is one module that `device.ts` loads. Nothing after the reader changes: the parsers, the review, money, events, and sync stay as they are.
+Balance ships PaddleOCR on the device, and two readers on the server (D35): the Claude API, and any OpenAI-compatible endpoint. Each side has one interface. A new device reader is one module that `device.ts` loads. Nothing after the reader changes: the parsers, the review, money, events, and sync stay as they are.
 
 A new reader must read better than nothing. A poor reading looks done and hides errors. Measure it first, and say the numbers in the pull request.
 
@@ -228,7 +228,7 @@ flowchart LR
 | 5. Registry | Add the module to `PROVIDERS` in `scan/providers.ts`. `SCAN_PROVIDERS` and the error text of `SCAN_PROVIDER` follow from it. |
 | 6. Settings | Add its keys, commented, to `config/api.env.example`, and a settings table to `deploy/README.md`. The photo budgets `apiImagesPerIp` and `apiImagesPerGroup` apply to every provider. |
 | 7. Tests | A test with a fake server, as `apps/api/test/scan/anthropic.test.ts` does with a fake `fetch`: the request, each failure, and that no key or provider text reaches a log or an answer. A config test, and the registry test of `apps/api/test/scan/provider-registry.test.ts`: register the provider in a registry passed to `parseScanConfig`, then scan through the real routes. |
-| 8. Privacy | Say in the operator guide where the photos go and what the provider keeps. If the photos leave the server, the app must say so before the member sends: the web app names `anthropic` in `ScanReceipt.tsx`, `CaptureView.tsx`, and `ProgressView.tsx`; add the new id there with its own words in `i18n/en.scan.ts`. Any other id gets the generic words, which say only that the server reads the photo. |
+| 8. Privacy | Say in the operator guide where the photos go and what the provider keeps. If the photos leave the server, set `sentTo` of the config to where they go, in members' words. The status route sends it as `sent_to`, and the app shows it before the member sends. Null gets the generic words, which say only that the server reads the photo. |
 
 ## 9. Changing the database schema
 
@@ -295,10 +295,10 @@ A pull request runs only the checks that are fast or that its changes can break.
 | Check | Pull request | Push to `main` and release |
 |---|---|---|
 | Format, lint, types, module graph, build, bundle size, request audit (`check` job) | Always | Always |
-| Board pictures match their sources (`pnpm design:boards --check`) | When it changes `docs/design` or `tools/ci/src/design-review` | Always |
+| Board pictures match their sources (`boards` job, `pnpm design:boards --check`) | When it changes `docs/design` or `tools/ci/src/design-review` | Always |
 | Audits, dependency review and docs lint (`audit` job) | Always | Always |
-| Unit tests in two halves, then coverage | Always | Always |
-| End-to-end tests in two halves | Always. Spec 49 scores the light theme only. | Always. Spec 49 scores light and dark. |
+| Unit tests in five parts, then coverage | Always | Always |
+| End-to-end tests in six jobs (spec 49, the scan specs and the rest, two each) | Always. Spec 49 scores the light theme only. | Always. Spec 49 scores light and dark. |
 | Postgres 17 and 19 and the major upgrade (Database workflow) | When it changes the schema, migrations, `apps/api/src/db`, `deploy` or the lockfile (`paths` in `.github/workflows/database.yml`) | Always |
 | Mutation testing of changed lines (section 10.4) | When it changes `packages/core` | Release: every shard in full |
 | CodeQL (section 10.6) | Always | Always |
@@ -436,7 +436,7 @@ STRYKER_SHARD=split pnpm mutation --mutate packages/core/src/money/money.ts --in
 
 ### 10.5 Flaky tests
 
-CI runs the unit tests in two halves on two runners (`unit` job, `--shard`, Vitest blob reports), and the `coverage` job merges them (`vitest run --merge-reports --coverage`): one test report and the coverage floor over both. It runs them with `--retry 2`, and in a shuffled order (`--sequence.shuffle`) seeded with the run ID, so a test that depends on another test fails or shows as flaky ([TR8](testing-rules.md#tr8-independent)). To replay that order, run `pnpm vitest run --sequence.shuffle --sequence.seed=<run ID>`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.
+CI runs the unit tests in five parts of about the same length on five runners (`unit` job, split by the times in `tools/ci/unit-timings.json`, which `pnpm test:timings` writes; a stale file only makes the parts uneven, with a warning, `--shard`, Vitest blob reports; in each part the files run longest first), and the `coverage` job merges them (`vitest run --merge-reports --coverage`): one test report and the coverage floor over all of them. It runs them with `--retry 2`, and the tests of each file in a shuffled order (`--sequence.shuffle`) seeded with the run ID, so a test that depends on another test fails or shows as flaky ([TR8](testing-rules.md#tr8-independent)). To replay that order, run `pnpm vitest run --sequence.shuffle --sequence.seed=<run ID>`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.
 
 A flaky test is a bug in the test or in the code. Fix it. Do not add retries to it.
 

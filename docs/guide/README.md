@@ -208,7 +208,7 @@ The first scan downloads the reader once, about 21 MB. After that, scans work of
 
 Some servers also offer **"External LLM"**, which is better with hard receipts. Then the photos are uploaded to the server to be read. On some servers they are also sent on to Anthropic's Claude API. When both are offered, the scan screen shows them as two buttons side by side. Turn on one or both: with both on, the receipt is read both ways and compared (see "Compare two readers" below). One of them is always on. One line under the buttons says what happens with your choice. You choose for each scan.
 
-Keeping the photos with the expense is a separate choice: see "Keep the photos with the expense" below.
+Keeping the photos with the expense is a separate choice: see "Keep the scanned lines" below.
 
 ### The guided camera
 
@@ -268,13 +268,13 @@ When the server reader is on, you can read the same receipt both ways. Turn on b
 
 A server reading counts as one more scan of the day for the group.
 
-### Keep the photos with the expense
+### Keep the scanned lines
 
-Scanned receipt has one switch: **"Keep the photos with the expense"**. Kept photos are uploaded and stored on the server with the expense. Everyone in the group can view them later on the expense, under its photos, and with **"See the receipt picture"**. A member can remove them like any photo.
+Scanned receipt has one switch: **"Keep the scanned lines"**. Kept photos are uploaded and stored on the server with the expense. Everyone in the group can view them later on the expense, under its photos, and with **"See the receipt picture"**. A member can remove them like any photo.
 
 | Read | Default | What is kept |
 |---|---|---|
-| On-device OCR | On | The flattened picture the reader read, so everyone can see where each line came from. While it is on, two more switches show. **"Keep the whole receipt"** (off) keeps the part under the totals too; off leaves out the payment slip with card digits. **"Keep the original photos too"** (off) adds the photos as you took them. |
+| On-device OCR | On | The flattened picture the reader read, so everyone can see where each line came from. While it is on, two more switches show. **"Keep the whole redacted receipt"** (off) keeps the part under the totals too; off leaves out the payment slip with card digits. **"Keep the original receipt"** (off) adds the photos as you took them. |
 | External LLM | Off | The photos as you took them, one or several. |
 
 The demo group keeps no photos, and says so in place of the switch.

@@ -15,6 +15,7 @@ import {
   whoText,
 } from '../../features/receipt-assign/model';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { CheckIcon } from '../../components/icons';
 import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 import { StoredReceiptViewer, storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
@@ -51,17 +52,18 @@ export function ReceiptSummary(props: {
 
   return (
     <>
-      <h2>{d.itemsHeading}</h2>
-      {status !== null ? (
-        <p
-          role="status"
-          className={`notice assign-status ${status.kind === 'counted' ? 'notice--success' : 'notice--warning'}`}
-        >
-          {status.kind === 'open'
-            ? d.openNotice(status.unassigned)
-            : status.kind === 'counted'
-              ? d.countedNotice
-              : d.openProblem}
+      <div className="receipt-items__head">
+        <h2>{d.itemsHeading}</h2>
+        {status?.kind === 'counted' ? (
+          <span role="status" className="badge badge--success">
+            <CheckIcon className="icon" />
+            {d.allAssigned}
+          </span>
+        ) : null}
+      </div>
+      {status !== null && status.kind !== 'counted' ? (
+        <p role="status" className="notice notice--warning assign-status">
+          {status.kind === 'open' ? d.openNotice(status.unassigned) : d.openProblem}
         </p>
       ) : null}
       <ul className="card__rows card detail-shares" aria-label={d.itemsHeading}>

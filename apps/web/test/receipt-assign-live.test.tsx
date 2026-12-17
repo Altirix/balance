@@ -146,7 +146,8 @@ describe('assign screen with a second phone', () => {
     expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, Ana' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Salad, £\u202f6.00, Ben' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Water, £\u202f2.00, Ben' })).toBeVisible();
-    expect(await screen.findByText(s.counted)).toBeVisible();
+    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
+    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
 
     // Both phones hold the same expense, and the server too.
     const onA = (await loadState(w.groupId, a.db)).expenses[expenseId];

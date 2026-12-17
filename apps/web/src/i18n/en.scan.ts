@@ -12,17 +12,17 @@ export const scan = {
     take: 'Take a photo',
     byHand: 'Enter the items by hand',
     privacy: 'The photos are uploaded to this server to be read.',
-    privacyHosted:
-      "The photos are uploaded to this server and sent on to Anthropic's Claude API to be read.",
+    privacyHosted: (to: string) =>
+      `The photos are uploaded to this server and sent on to ${to} to be read.`,
     modeLegend: 'How should we read the receipt?',
     modeDeviceHint: 'Processed on this device, and works offline once the reader is downloaded.',
     modeServerHint: 'Better with hard receipts. Uploaded to this server to be read.',
     modeBothHint:
       'Read with on-device OCR first. After you confirm, the photos are uploaded to this server to be read, and you see both readings together.',
-    modeBothHintHosted:
-      "Read with on-device OCR first. After you confirm, the photos are uploaded to this server and sent to Anthropic's Claude API, and you see both readings together.",
-    modeServerHintHosted:
-      "Better with hard receipts. Uploaded to this server and sent to Anthropic's Claude API.",
+    modeBothHintHosted: (to: string) =>
+      `Read with on-device OCR first. After you confirm, the photos are uploaded to this server and sent to ${to}, and you see both readings together.`,
+    modeServerHintHosted: (to: string) =>
+      `Better with hard receipts. Uploaded to this server and sent to ${to}.`,
     readerReady: 'The reader is on this device.',
     readerDownload: (mb: number) => `Getting the reader ready, about ${mb} MB, once.`,
     readerOffline:
@@ -172,9 +172,9 @@ export const scan = {
     serverMany: (max: number) =>
       `Long receipt? The external LLM reads up to ${max} photos of one receipt. Choose them all at once, or add more after the first. Start at the top of the receipt and overlap each photo with the last by a few lines.`,
     serverPhotos: (n: number) => `${n} photos`,
-    serverResend: (hosted: boolean) =>
-      hosted
-        ? "Adding, retaking, or removing a photo sends all the photos again, to the server and on to Anthropic's Claude API. It counts as another scan."
+    serverResend: (to: string | null) =>
+      to !== null
+        ? `Adding, retaking, or removing a photo sends all the photos again, to the server and on to ${to}. It counts as another scan.`
         : 'Adding, retaking, or removing a photo sends all the photos to the server again. It counts as another scan.',
     shrunk:
       'The photos were too big for this server together, so we made them smaller before sending.',
@@ -199,8 +199,8 @@ export const scan = {
     byHand: 'Enter the items by hand',
     tryServer: 'Try the external LLM instead',
     tryServerHint: 'The photo is uploaded to this server to be read.',
-    tryServerHintHosted:
-      "The photo is uploaded to this server and sent on to Anthropic's Claude API to be read.",
+    tryServerHintHosted: (to: string) =>
+      `The photo is uploaded to this server and sent on to ${to} to be read.`,
     back: 'Back to add expense',
     quota: {
       title: 'No scans left for today',
@@ -294,15 +294,15 @@ export const scan = {
     tryServer: 'Check with the external LLM',
     tryServerHint:
       'The photos and the text this phone read are uploaded to this server to be read. Lines where the two readings differ are marked.',
-    tryServerHintHosted:
-      "The photos and the text this phone read are uploaded to this server and sent on to Anthropic's Claude API to be read. Lines where the two readings differ are marked.",
+    tryServerHintHosted: (to: string) =>
+      `The photos and the text this phone read are uploaded to this server and sent on to ${to} to be read. Lines where the two readings differ are marked.`,
     startOver: 'Start over',
     lineLabel: (n: number) => `Line ${n}`,
     adjustmentName: 'Adjustment',
     taxIncluded: 'Prices include tax',
     totalsHeading: 'What the receipt adds up to',
     titleHint: 'For example: Dinner at Luigi',
-    keepPhoto: 'Keep the photos with the expense',
+    keepPhoto: 'Keep the scanned lines',
     keepPhotoHint:
       'They are uploaded and stored on the server with the expense, so the group can view them later from the expense.',
     save: 'Save and choose who had what',
@@ -380,7 +380,7 @@ export const scan = {
     receipt: 'Receipt',
     readDevice: 'read with on-device OCR',
     readServer: 'read with the LLM',
-    readServerHosted: 'read by Anthropic’s Claude API, through this server',
+    readServerHosted: (to: string) => `read by ${to}, through this server`,
     readHand: 'typed in',
     photo: 'See the photo',
     photoSub: 'Tap a line to find it',

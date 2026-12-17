@@ -128,9 +128,7 @@ test('a till PDF is read from its own text, peeks, is kept as a picture, and syn
   await expect(canvas).toBeHidden();
 
   // Saved with the rendered page as the kept picture (the default crop).
-  await expect(
-    a.page.getByRole('switch', { name: 'Keep the photos with the expense' }),
-  ).toBeChecked();
+  await expect(a.page.getByRole('switch', { name: 'Keep the scanned lines' })).toBeChecked();
   await saveScanned(a.page, 'Grocer PDF');
   await expect
     .poll(

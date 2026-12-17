@@ -99,7 +99,6 @@ export const members = {
   detail: {
     back: 'Back to members',
     heading: 'Details',
-    saveName: 'Save name',
     renamed: (name: string) => `The name is now ${name}.`,
     periodsHeading: 'Active periods',
     period: (from: string, to: string | null) =>

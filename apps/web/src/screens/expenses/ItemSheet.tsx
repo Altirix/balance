@@ -5,7 +5,7 @@ import type { ItemTaxGroup } from '@balance/schema';
 import { Money } from '../../components/AmountHero';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Card, Rows, Row, SelectRow } from '../../components/Card';
-import { PlusIcon, TrashIcon } from '../../components/icons';
+import { CloseIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
@@ -86,7 +86,7 @@ function ItemModal(props: ItemSheetProps) {
 
 /**
  * On a wide window (board ScanItemsDeskItem): the item in a column beside the list, not a modal.
- * Escape closes it, as another row opens another item.
+ * × (Done) or Escape closes it, as another row opens another item.
  */
 function ItemPanel(props: ItemSheetProps) {
   const uid = useId();
@@ -100,9 +100,20 @@ function ItemPanel(props: ItemSheetProps) {
         props.onClose();
       }}
     >
-      <h2 id={`${uid}-title`} className="sr-only">
-        {t.sheets.item.title}
-      </h2>
+      {/* The phone sheet's head: the title and × (Done). Every change is already kept. */}
+      <div className="sheet__head">
+        <h2 id={`${uid}-title`} className="sheet__title">
+          {t.sheets.item.title}
+        </h2>
+        <button
+          type="button"
+          className="icon-button icon-button--framed"
+          aria-label={t.common.done}
+          onClick={props.onClose}
+        >
+          <CloseIcon className="icon" />
+        </button>
+      </div>
       <ItemBody {...props} />
     </section>
   );

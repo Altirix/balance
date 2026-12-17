@@ -1,6 +1,7 @@
 import '../../styles/activity.css';
 import { memberTones } from '../../group/local';
 import '../../styles/expenses.css';
+import '../../styles/form-actions.css';
 import { useState } from 'react';
 import { revisionsOf, type ExpenseRecord } from '@balance/core';
 import { Link, useNavigate, useParams } from '../../app/router';

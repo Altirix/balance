@@ -46,6 +46,7 @@ import '../../styles/category-tile.css';
 import '../../styles/category-picker.css';
 import '../../styles/details-card.css';
 import '../../styles/expenses.css';
+import '../../styles/form-actions.css';
 import '../../styles/balances.css';
 import '../../styles/money-hero.css';
 import '../../styles/receipt.css';

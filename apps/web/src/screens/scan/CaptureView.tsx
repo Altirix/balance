@@ -1,5 +1,4 @@
 import { useRef, type ChangeEvent } from 'react';
-import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { Segments } from '../../components/Segments';
 import { t } from '../../i18n';
@@ -29,8 +28,8 @@ interface CaptureViewProps {
   camera: CameraEntry;
   /** True when the server scan is on and this device is online: then the member can choose. */
   serverAvailable: boolean;
-  /** Who reads a photo on the server. `anthropic`: the photos go on to a third party. */
-  provider?: ScanProviderId | undefined;
+  /** Where the server sends the photos on to (`sentToOf`). Null: the server reads them. */
+  sentTo?: string | null;
   /** Photos of one receipt that the server reads in one scan. 1 or absent: one photo. */
   serverMaxPhotos?: number;
   mode: ScanMode;
@@ -54,7 +53,7 @@ interface CaptureViewProps {
 export function CaptureView({
   camera: cameraEntry,
   serverAvailable,
-  provider,
+  sentTo = null,
   serverMaxPhotos = 1,
   mode,
   onModeChange,
@@ -80,7 +79,6 @@ export function CaptureView({
       onBothChange?.(true);
     }
   };
-  const hosted = provider === 'anthropic';
   // Reading on the server takes several photos when the server says so.
   const manyOnServer = active === 'server' && serverMaxPhotos > 1;
   const several = active === 'device' || manyOnServer;
@@ -101,7 +99,7 @@ export function CaptureView({
         {c.title}
       </h1>
       <p className="scan__lead">
-        {c.intro} <span data-testid="scan-privacy">{privacyHint(bothWays, active, hosted)}</span>
+        {c.intro} <span data-testid="scan-privacy">{privacyHint(bothWays, active, sentTo)}</span>
       </p>
       <div className="stack">
         {note === null ? null : <Notice role="status">{note}</Notice>}
@@ -214,10 +212,10 @@ function readersOn(serverAvailable: boolean, both: boolean, mode: ScanMode) {
 }
 
 /** Where the photos go, for the readers that are on. */
-function privacyHint(bothWays: boolean, active: ScanMode, hosted: boolean): string {
-  if (bothWays) return hosted ? capture.modeBothHintHosted : capture.modeBothHint;
+function privacyHint(bothWays: boolean, active: ScanMode, sentTo: string | null): string {
+  if (bothWays) return sentTo !== null ? capture.modeBothHintHosted(sentTo) : capture.modeBothHint;
   if (active === 'device') return capture.modeDeviceHint;
-  return hosted ? capture.modeServerHintHosted : capture.modeServerHint;
+  return sentTo !== null ? capture.modeServerHintHosted(sentTo) : capture.modeServerHint;
 }
 
 function stitchTip(active: ScanMode, manyOnServer: boolean, serverMaxPhotos: number): string {
