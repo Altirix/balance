@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "label": "lighthouse performance",
-  "message": "90.0%",
-  "color": "brightgreen"
+  "message": "85.0%",
+  "color": "yellow"
 }
