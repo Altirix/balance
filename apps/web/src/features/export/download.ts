@@ -8,6 +8,7 @@ const MIME_TYPES = {
   csv: 'text/csv;charset=utf-8',
   json: 'application/json;charset=utf-8',
   zip: 'application/zip',
+  pdf: 'application/pdf',
 } as const;
 
 type Extension = keyof typeof MIME_TYPES;
@@ -51,6 +52,11 @@ export function downloadText(text: string, fileName: string): void {
 /** Hands a binary file (a backup zip) to the browser, the same way as `downloadText`. */
 export function downloadBytes(bytes: Uint8Array, fileName: string): void {
   downloadPart(bytes as Uint8Array<ArrayBuffer>, fileName);
+}
+
+/** Hands a file kept on this device (a bill PDF) to the browser, the same way as `downloadText`. */
+export function downloadBlob(blob: Blob, fileName: string): void {
+  downloadPart(blob, fileName);
 }
 
 function downloadPart(part: BlobPart, fileName: string): void {

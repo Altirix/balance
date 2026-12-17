@@ -57,7 +57,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Activity](#activity) (4)
 - [Summary](#summary) (7)
 - [Edit](#edit) (6)
-- [Expense](#expense) (4)
+- [Expense](#expense) (6)
 - [Member](#member) (7)
 - [Assign](#assign) (2)
 - [Summaries](#summaries) (1)
@@ -841,6 +841,26 @@ Route `/expenses/:expenseId` · two saved photos before the + tile
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailPhotos.png" width="180" alt="Board ExpenseDetailPhotos"></td><td><img src="app/light/mobile/expense-detail-photos.webp" width="180" alt="App, expense-detail-photos, light"></td><td>3.9%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailPhotosDark.png" width="180" alt="Board ExpenseDetailPhotosDark"></td><td><img src="app/dark/mobile/expense-detail-photos.webp" width="180" alt="App, expense-detail-photos, dark"></td><td>3.9%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+### expense-detail-files
+
+Route `/expenses/:expenseId` · a bill PDF next to a photo: first page with a PDF tag, title Photos · Files
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="180" alt="Board ExpenseDetailFiles"></td><td><em>Not captured by spec 49: Needs a bill PDF on a fixture expense; the app picks photos only, so spec 49 cannot add one yet. Drawn from the approved mock on the ExpenseDetailPhotos board.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="180" alt="Board ExpenseDetailFilesDark"></td><td><em>Not captured by spec 49: Needs a bill PDF on a fixture expense; the app picks photos only, so spec 49 cannot add one yet. Drawn from the approved mock on the ExpenseDetailPhotos board.</em></td><td></td></tr>
+</table>
+
+### expense-photos-pdf
+
+Route `/expenses/:expenseId` · the Photos sheet on a bill PDF: Page 1 of 3, Download PDF in place of Retake
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosPdf.png" width="180" alt="Board ExpensePhotosPdf"></td><td><em>Not captured by spec 49: Needs a bill PDF on a fixture expense; the app picks photos only, so spec 49 cannot add one yet. Drawn from the approved mock on the ExpensePhotos board.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosPdfDark.png" width="180" alt="Board ExpensePhotosPdfDark"></td><td><em>Not captured by spec 49: Needs a bill PDF on a fixture expense; the app picks photos only, so spec 49 cannot add one yet. Drawn from the approved mock on the ExpensePhotos board.</em></td><td></td></tr>
 </table>
 
 ### expense-photos

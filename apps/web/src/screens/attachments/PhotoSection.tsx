@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -25,7 +26,9 @@ import {
 import { kickUploads } from '../../features/attachments/queue';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { t } from '../../i18n';
-import { canFetch, photoItems, usePhotoFile, type Item } from './usePhotoFile';
+import { downloadBlob, fileNamePart } from '../../features/export/download';
+import { canFetch, isPdf, photoItems, usePhotoFile, type Item } from './usePhotoFile';
+import { usePdfPage } from './usePdfPage';
 import { Notice } from '../../components/Notice';
 import '../../styles/attachments.css';
 
@@ -143,7 +146,7 @@ export function PhotoSection(props: Props) {
     );
   return (
     <section className="photos card-section" aria-labelledby="photos-title">
-      <SectionLabel id="photos-title">{a.section.title}</SectionLabel>
+      <SectionLabel id="photos-title">{sectionTitle(items)}</SectionLabel>
       {items.length === 0 && readOnly ? <p className="field__hint">{a.section.empty}</p> : null}
       {items.length > 0 || !readOnly ? (
         <ul className="photos__list">
@@ -201,6 +204,7 @@ export function PhotoSection(props: Props) {
           confirm={
             <RemoveConfirm
               settlement={settlement}
+              pdf={isPdf(viewingItem)}
               failed={removeFailed}
               busy={busy}
               onYes={() => void confirmRemove(viewingItem)}
@@ -215,6 +219,7 @@ export function PhotoSection(props: Props) {
                   busy,
                   full,
                   onRetake: (file) => void addFiles([file], viewingItem),
+                  onDownload: downloadFor(viewingItem, ownerTitle(state, ownerType, ownerId)),
                   onRemove: () => {
                     setRemoveFailed(false);
                     setRemoving(viewingItem.photo.id);
@@ -232,7 +237,17 @@ export function PhotoSection(props: Props) {
   );
 }
 
-/** The Photos sheet on one photo of the row; `onView(null)` closes it. */
+/** Where the Photos sheet is in a PDF: the page that shows and the page count once known. */
+interface PdfAt {
+  id: string;
+  page: number;
+  pages: number;
+}
+
+/**
+ * The Photos sheet on one photo of the row; `onView(null)` closes it. On a PDF the pager reads
+ * "Page 1 of 3" and turns its pages before it moves to the next photo.
+ */
 function OpenPhotos(props: {
   items: readonly Item[];
   index: number;
@@ -243,19 +258,41 @@ function OpenPhotos(props: {
   edit: ComponentProps<typeof PhotosSheet>['edit'];
   onView: (id: string | null) => void;
 }) {
-  const item = props.items[props.index];
+  const { items, index, onView } = props;
+  const item = items[index];
+  const [at, setAt] = useState<PdfAt | null>(null);
+  const id = item?.photo.id ?? '';
+  const here = at?.id === id ? at : { id, page: 0, pages: 1 };
+  const onPages = useCallback(
+    (pages: number) =>
+      setAt((was) => (was?.id === id ? { ...was, pages } : { id, page: 0, pages })),
+    [id],
+  );
   if (item === undefined) return null;
+  const pager = isPdf(item)
+    ? {
+        counter: a.pdf.page(here.page + 1, here.pages),
+        back: here.page > 0 || index > 0,
+        forward: here.page < here.pages - 1 || index < items.length - 1,
+        onTurn: (step: -1 | 1) => {
+          const page = here.page + step;
+          if (page >= 0 && page < here.pages) setAt({ ...here, page });
+          else onView(items[index + step]?.photo.id ?? null);
+        },
+      }
+    : undefined;
   return (
     <PhotosSheet
-      count={props.items.length}
-      index={props.index}
-      onIndex={(i) => props.onView(props.items[i]?.photo.id ?? null)}
+      count={items.length}
+      index={index}
+      onIndex={(i) => onView(items[i]?.photo.id ?? null)}
+      {...(pager === undefined ? {} : { pager })}
       confirm={props.confirming ? props.confirm : undefined}
       notice={props.notice}
       edit={props.edit}
-      onClose={() => props.onView(null)}
+      onClose={() => onView(null)}
     >
-      <PhotoPage key={item.photo.id} item={item} />
+      <PhotoPage key={id} item={item} page={here.page} onPages={onPages} />
     </PhotosSheet>
   );
 }
@@ -330,9 +367,15 @@ function Problems(props: { items: Item[]; readOnly: boolean; onRetry: (id: strin
   );
 }
 
-/** "Remove this photo?" with Remove and Keep. */
+function confirmBody(settlement: boolean, pdf: boolean): string {
+  if (pdf) return settlement ? a.pdf.confirmBodySettlement : a.pdf.confirmBody;
+  return settlement ? a.confirm.bodySettlement : a.confirm.body;
+}
+
+/** "Remove this photo?" (or PDF) with Remove and Keep. */
 function RemoveConfirm(props: {
   settlement: boolean;
+  pdf: boolean;
   failed: boolean;
   busy: boolean;
   onYes: () => void;
@@ -345,8 +388,8 @@ function RemoveConfirm(props: {
       aria-describedby="photo-confirm-body"
       className="confirm"
     >
-      <h2 id="photo-confirm-title">{a.confirm.title}</h2>
-      <p id="photo-confirm-body">{props.settlement ? a.confirm.bodySettlement : a.confirm.body}</p>
+      <h2 id="photo-confirm-title">{props.pdf ? a.pdf.confirmTitle : a.confirm.title}</h2>
+      <p id="photo-confirm-body">{confirmBody(props.settlement, props.pdf)}</p>
       <Notice tone="error" role="alert">
         {props.failed && a.confirm.failed}
       </Notice>
@@ -360,7 +403,7 @@ function RemoveConfirm(props: {
           {a.confirm.yes}
         </button>
         <button type="button" className="button button--secondary" autoFocus onClick={props.onNo}>
-          {a.confirm.no}
+          {props.pdf ? a.pdf.keep : a.confirm.no}
         </button>
       </div>
     </div>
@@ -375,9 +418,11 @@ interface CardProps {
   onOpen: () => void;
 }
 
-/** One 72px thumbnail with a small status dot. It opens the Photos sheet. */
+/** One 72px thumbnail with a small status dot; a PDF shows its first page and a PDF tag. */
 function PhotoCard({ item, n, total, settlement, onOpen }: CardProps) {
   const { file } = usePhotoFile(item.photo, canFetch(item));
+  const pdf = isPdf(item);
+  const page = usePdfPage(item.photo.id, pdf && file.status === 'ready' ? file.blob : null, 0);
   const { local } = item;
   // A sent photo is like one from another device: no dot (board ExpenseDetailPhotos).
   const stateText =
@@ -392,20 +437,29 @@ function PhotoCard({ item, n, total, settlement, onOpen }: CardProps) {
     error: a.thumb.loadFailed,
   };
   const { width, height } = item.photo.data;
+  const size = width === null || height === null ? {} : { width, height };
+  // A PDF waits for its file, then for its first page to be drawn.
+  const shown = pdf && file.status === 'ready' ? page : file;
   return (
     <li className="photos__item">
       <button
         type="button"
         className="photos__thumb"
-        aria-label={a.section.open(n, total)}
+        aria-label={pdf ? a.section.openPdf(n, total) : a.section.open(n, total)}
         onClick={onOpen}
       >
-        {file.status === 'ready' ? (
-          <img className="photos__image" src={file.url} {...{ width, height }} alt="" />
+        {shown.status === 'ready' ? (
+          <img
+            className={pdf ? 'photos__image photos__image--page' : 'photos__image'}
+            src={shown.url}
+            {...size}
+            alt=""
+          />
         ) : (
-          <span className="photos__placeholder">{placeholder[file.status]}</span>
+          <span className="photos__placeholder">{placeholder[shown.status]}</span>
         )}
       </button>
+      {pdf ? <PdfTag /> : null}
       {stateText !== null ? (
         <span className={`photos__dot photos__dot--${local}`} title={stateText}>
           <span className="photos__state">{stateText}</span>
@@ -415,16 +469,64 @@ function PhotoCard({ item, n, total, settlement, onOpen }: CardProps) {
   );
 }
 
+/** The PDF tag on a tile and on a page of the sheet (shared badge). */
+function PdfTag() {
+  return (
+    <span className="badge badge--accent photos__kind" aria-hidden="true">
+      {a.pdf.kind}
+    </span>
+  );
+}
+
+/** "Photos", or "Photos · Files" when a PDF is among them. */
+function sectionTitle(items: readonly Item[]): string {
+  return items.some(isPdf) ? a.section.titleFiles : a.section.title;
+}
+
+/** For a PDF: hands its file on this device to the browser as `<title>.pdf`. */
+function downloadFor(item: Item, title: string): (() => void) | undefined {
+  if (!isPdf(item)) return undefined;
+  return () =>
+    void getDb()
+      .blobs.get(item.photo.id)
+      .then((row) => {
+        if (row !== undefined) downloadBlob(row.blob, `${fileNamePart(title)}.pdf`);
+      });
+}
+
+/** The title of the photos' owner, for a download name. */
+function ownerTitle(state: ProjectionState, ownerType: OwnerType, ownerId: string): string {
+  if (ownerType === 'settlement') return t.attachments.pdf.kind;
+  return state.expenses[ownerId]?.data.title ?? t.attachments.pdf.kind;
+}
+
 /** The photo after the one that goes, or the one before it when it was last; null when none. */
 function nextAfter(items: readonly Item[], id: string): string | null {
   const index = items.findIndex((i) => i.photo.id === id);
   return (items[index + 1] ?? items[index - 1])?.photo.id ?? null;
 }
 
-/** One page of the Photos sheet: the full photo, or why it does not show. */
-function PhotoPage({ item }: { item: Item }) {
+/** One page of the Photos sheet: the full photo or a page of a PDF, or why it does not show. */
+function PhotoPage(props: { item: Item; page: number; onPages: (pages: number) => void }) {
+  const { item, page, onPages } = props;
   const { file, retry } = usePhotoFile(item.photo, canFetch(item));
+  const pdf = isPdf(item);
+  const drawn = usePdfPage(item.photo.id, pdf && file.status === 'ready' ? file.blob : null, page);
+  const pages = drawn.status === 'ready' ? drawn.pages : null;
+  useEffect(() => {
+    if (pages !== null) onPages(pages);
+  }, [pages, onPages]);
   const { width, height } = item.photo.data;
+  if (file.status === 'ready' && pdf) {
+    if (drawn.status === 'error') return <p role="alert">{a.pdf.failed}</p>;
+    if (drawn.status === 'loading') return <p role="status">{a.pdf.loading}</p>;
+    return (
+      <div className="photos__pdf">
+        <img src={drawn.url} alt={a.pdf.alt(page + 1, drawn.pages)} />
+        <PdfTag />
+      </div>
+    );
+  }
   if (file.status === 'ready') {
     return <img src={file.url} {...{ width, height }} alt={a.viewer.alt} />;
   }

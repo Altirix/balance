@@ -2177,6 +2177,26 @@
       ]
     },
     {
+      "id": "expense-detail-files",
+      "route": "/expenses/:expenseId",
+      "state": "a bill PDF next to a photo: first page with a PDF tag, title Photos · Files",
+      "boards": {
+        "light": "ExpenseDetailFiles",
+        "dark": "ExpenseDetailFilesDark"
+      },
+      "uncaptured": "Needs a bill PDF on a fixture expense; the app picks photos only, so spec 49 cannot add one yet. Drawn from the approved mock on the ExpenseDetailPhotos board."
+    },
+    {
+      "id": "expense-photos-pdf",
+      "route": "/expenses/:expenseId",
+      "state": "the Photos sheet on a bill PDF: Page 1 of 3, Download PDF in place of Retake",
+      "boards": {
+        "light": "ExpensePhotosPdf",
+        "dark": "ExpensePhotosPdfDark"
+      },
+      "uncaptured": "Needs a bill PDF on a fixture expense; the app picks photos only, so spec 49 cannot add one yet. Drawn from the approved mock on the ExpensePhotos board."
+    },
+    {
       "id": "expense-photos",
       "route": "/expenses/:expenseId",
       "state": "a thumbnail tapped: the Photos sheet",
