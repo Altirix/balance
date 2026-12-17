@@ -680,7 +680,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Toast`
 
-[components/Toast.tsx](../../apps/web/src/components/Toast.tsx). 6 files: screens/account, screens/categories (2), screens/members, screens/presets, screens/recurring.
+[components/Toast.tsx](../../apps/web/src/components/Toast.tsx). 7 files: screens/account, screens/categories (2), screens/members (2), screens/presets, screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |

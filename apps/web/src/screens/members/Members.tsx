@@ -35,7 +35,7 @@ import { Toast, useToast } from '../../components/Toast';
 
 type View =
   | { kind: 'list' }
-  | { kind: 'member'; id: string }
+  | { kind: 'member'; id: string; change?: PeriodChange }
   | { kind: 'confirm'; id: string; change: PeriodChange };
 
 /** Members screen (F06, board Members): the roster, add, and each member's own screen. */
@@ -62,7 +62,7 @@ export function Members() {
     setView({ kind: 'list' });
   };
   if (view.kind === 'confirm' && member !== undefined) {
-    const back = () => setView({ kind: 'member', id: member.id });
+    const back = () => setView({ kind: 'member', id: member.id, change: view.change });
     return (
       <ImpactStep ctx={ctx} member={member} change={view.change} onBack={back} onSaved={toList} />
     );
@@ -74,6 +74,7 @@ export function Members() {
         member={member}
         group={session.group}
         links={links}
+        change={view.change}
         onBack={() => setView({ kind: 'list' })}
         onReview={(change) => setView({ kind: 'confirm', id: member.id, change })}
         onDone={toList}

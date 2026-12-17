@@ -1114,6 +1114,7 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Members' }).click();
     await page.getByRole('button', { name: 'Manage Dan' }).click();
     await pickFormDate(page, daysAgo(10), 'Last day');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: 'Save change' }).click();
     await page.getByText('The active days of Dan were saved.').waitFor();
     await openEdit(page, 'Taxi');
@@ -1401,6 +1402,16 @@ const BALANCES: Record<string, Reach> = {
   'expenses-payments': async (page) => {
     // Every payment, as Balances "All payments" and Settle up "View payments" open it.
     await search(page, 'is:payment');
+  },
+  'payment-desktop': async (page) => {
+    // A payment in the Expenses list opens beside it on a wide window.
+    await page.setViewportSize(DESKTOP);
+    await tab(page, 'Expenses');
+    await page.getByRole('link', { name: /^Dan paid Chloe / }).click();
+    await page.getByRole('link', { name: 'Close' }).waitFor();
+    return async () => {
+      await page.setViewportSize(PHONE);
+    };
   },
 };
 

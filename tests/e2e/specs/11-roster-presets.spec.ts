@@ -44,6 +44,7 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   await expect(a.page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
   await a.page.getByRole('button', { name: 'Manage Chloe' }).click();
   await pickFormDate(a.page, today, 'Last day');
+  await a.page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'Check the change' })).toBeVisible();
   await expect(a.page.getByText('Chloe still owes £ 10.00. The balance stays.')).toBeVisible();
   await expect(a.page.getByText('No expenses are affected.')).toBeVisible();

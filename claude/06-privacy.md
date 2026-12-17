@@ -92,18 +92,18 @@ The operator sets the periods in the `retention` section of `config/limits.json`
 
 ## 3b. Kept receipt pictures
 
-After any scan, Scanned receipt offers "Keep the photos with the expense". Kept pictures are uploaded to the server and stored with the expense, where everyone in the group can see them. The screen says so at the choice, before the save. This is separate from reading: a photo read by the server is not stored by the scan, only by this choice.
+After any scan, Scanned receipt offers "Keep the scanned lines". Kept pictures are uploaded to the server and stored with the expense, where everyone in the group can see them. The screen says so at the choice, before the save. This is separate from reading: a photo read by the server is not stored by the scan, only by this choice.
 
 | Question | Answer |
 |---|---|
-| What is kept by default? | After a reading on the device: the processed picture, the flattened, straightened picture the reader read, is kept unless the member turns the choice off. Not the original photos: "Keep the original photos too" is off by default. After a reading on the server: nothing, unless the member turns the choice on. Then the photos as taken are kept. |
+| What is kept by default? | After a reading on the device: the processed picture, the flattened, straightened picture the reader read, is kept unless the member turns the choice off. Not the original photos: "Keep the original receipt" is off by default. After a reading on the server: nothing, unless the member turns the choice on. Then the photos as taken are kept. |
 
 | What can it show? | The shop, the items and prices, the totals, and what is printed between them. |
-| What is left out by default? | Everything under the totals: the payment slip, card digits, merchant and membership numbers. When the reader found no totals, the whole receipt is kept and the screen says so. "Keep the whole receipt" keeps it all. The part above the first item is left out too. |
+| What is left out by default? | Everything under the totals: the payment slip, card digits, merchant and membership numbers. When the reader found no totals, the whole receipt is kept and the screen says so. "Keep the whole redacted receipt" keeps it all. The part above the first item is left out too. |
 | How is it stored? | As photos of the expense: one picture of the receipt, at most 1600 px wide (12,000 px long), WebP or JPEG, with all metadata removed, through the normal photo checks and limits. The expense records which photos are receipt pictures and where each line sits on them. |
 | Who can see it? | Every member of the group (anyone with the link and the PIN, when set) and the server operator. |
 | Can it be removed? | A member removes it like any photo. The lines then show no peek. A JSON restore does not bring pictures back. |
-| Can it be turned off? | Yes. "Keep the photos with the expense" off keeps no picture. |
+| Can it be turned off? | Yes. "Keep the scanned lines" off keeps no picture. |
 | The demo group | Keeps no pictures. Scanned receipt says why in place of the choice. |
 
 ## 3c. The operator tool

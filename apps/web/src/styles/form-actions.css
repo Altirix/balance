@@ -1,0 +1,117 @@
+/* The sticky form footer (Shared parts "Sticky form footer"): used by the expense forms, Settle up,
+   the deleted view and Member detail. Tokens only. */
+/* Save bar: stays above the bottom navigation while the form scrolls. It never covers a field
+   (it sits in the flow after the last one) and gives way while a field has focus, so the
+   on-screen keyboard keeps the room. */
+.form-actions {
+  position: sticky;
+  bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
+  z-index: 5;
+  margin-inline: calc(var(--space-6) * -1);
+  padding: var(--space-2) var(--space-6);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+form:has(:is(input, select, textarea):focus) .form-actions {
+  position: static;
+}
+
+@media (max-height: 480px) {
+  .form-actions {
+    position: static;
+  }
+}
+
+/* Focus and scrolling into view keep clear of the save bar and the navigation under it. */
+html:has(.form-actions) {
+  scroll-padding-bottom: calc(var(--size-nav-space) + 5rem + env(safe-area-inset-bottom));
+}
+
+/* In a full-screen sheet the footer is pinned to the bottom edge: no tab bar under it. */
+.app-shell--sheet .form-actions {
+  bottom: 0;
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: var(--color-surface);
+}
+
+/* On desktop there is no tab bar under it either: the same room below its button. */
+.app-shell--wide .form-actions {
+  padding-bottom: var(--space-3);
+}
+
+html:has(.app-shell--sheet .form-actions) {
+  scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
+/* One line above the main action: the total and the split, or what the action records. */
+.form-actions__summary {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* A failed save or fields to fix, in place of the summary line: the same centred line, in red
+   (boards EditExpenseFixErrors, EditExpenseFailed, SettleUpFailed; Shared parts, 16 Dec). */
+.form-actions__problem {
+  margin: 0 0 var(--space-2);
+  color: var(--color-error);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* A screen that ends in the footer fills the window, so the footer sits at the bottom edge (above
+   the tab bar on a phone) when the screen is short, and has no gap under it at the end of a long
+   one. The screen, and its form when the footer is the form's, turn into one flex column with the
+   stack's gap; the space left over goes above the footer. The desktop modal panel's screen fills
+   the panel the same way. */
+.app-main:has(
+  > * > .form-actions:last-child,
+  > * > form:last-child > .form-actions:last-child,
+  > .app-desk > .app-desk__main > * > .form-actions:last-child
+) {
+  padding-bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
+}
+
+:is(.app-main, .app-desk__main)
+  > :has(> .form-actions:last-child, > form:last-child > .form-actions:last-child) {
+  min-height: calc(
+    100dvh - var(--size-header-space) - env(safe-area-inset-top) - var(--space-6) -
+      var(--size-nav-space) - env(safe-area-inset-bottom)
+  );
+}
+
+.desk-panel--modal > :has(> form > .form-actions) {
+  flex: 1;
+}
+
+/* A screen kept mounted while hidden (Settle up's pick step) stays hidden. */
+:is(.app-main, .app-desk__main, .desk-panel--modal)
+  > :not([hidden]):has(> .form-actions:last-child, > form:last-child > .form-actions:last-child),
+:is(.app-main, .app-desk__main, .desk-panel--modal)
+  > *
+  > form:not([hidden]):last-child:has(> .form-actions:last-child) {
+  display: flex;
+  flex-direction: column;
+}
+
+:is(.app-main, .app-desk__main, .desk-panel--modal)
+  > *
+  > form:last-child:has(> .form-actions:last-child) {
+  flex: 1;
+}
+
+:is(.app-main, .app-desk__main, .desk-panel--modal) > :has(> .form-actions:last-child) > *,
+:is(.app-main, .app-desk__main, .desk-panel--modal)
+  > *
+  > form:last-child:has(> .form-actions:last-child)
+  > * {
+  min-width: 0;
+}
+
+:is(.app-main, .app-desk__main, .desk-panel--modal) .form-actions {
+  margin-top: auto;
+}
