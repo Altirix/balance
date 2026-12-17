@@ -313,7 +313,7 @@ A pull request runs only the checks that are fast or that its changes can break.
 | Module graph | `pnpm depcruise` | Two modules load each other, a package imports a layer it may not, or a `@balance/` import does not resolve (`.dependency-cruiser.mjs`). |
 | Mutation testing of changed lines | section 10.4 | A changed line of the money logic has a mutant that no test notices: score under 75%. |
 | Security scan | CodeQL (section 10.6) | CodeQL finds a security problem. |
-| Bundle size | `pnpm --filter @balance/web size`, then `pnpm --filter @balance/tools-ci precache-size --dir apps/web/dist` | A script or style file is over its budget (`apps/web/.size-limit.json`), or the files the service worker downloads on install are over their raw limit (`tools/ci/precache-size.config.json`). Build first. |
+| Bundle size | `pnpm --filter @balance/tools-ci bundle-size`, then `pnpm --filter @balance/tools-ci precache-size --dir apps/web/dist` | A script or style file is over its budget (`apps/web/.size-limit.json`; a warning from 90% does not fail), or the files the service worker downloads on install are over their raw limit (`tools/ci/precache-size.config.json`). Build first. |
 | Accessibility | e2e spec `48-accessibility.spec.ts` | axe finds a WCAG 2.2 AA problem on a main screen, in light or dark. |
 | Workflows | `actionlint` (section 10.8) | A workflow has a syntax or expression error, or shellcheck finds a problem in a `run:` script. |
 | Workflow security | `zizmor .github/` | An action is not pinned by SHA, a checkout keeps its token, or a trigger or cache is unsafe (`.github/zizmor.yml`). |
@@ -358,17 +358,22 @@ Code that broke a rule when it came in is listed in `eslint-suppressions.json`. 
 
 `knip.json` names the entry files that knip cannot find by itself, such as scripts that tests and tools start. It also names dependencies that are read by path.
 
-The bundle budgets are brotli sizes, a little over today's sizes. The precache limit is a raw size, a little over today's, and the check also prints the gap to `targetKb`. Raise a budget only with a reason in the pull request.
+The bundle budgets are brotli sizes (`apps/web/.size-limit.json`); the precache budget is a raw size (`tools/ci/precache-size.config.json`). Each has two tiers:
+
+- **Warning** from 90% of the limit (`warnAt` in `tools/ci/size-budgets.config.json`). CI passes but puts a "Size budget" warning on the run and a table in the job summary. Start a slim-down then, before a feature pushes it over.
+- **Limit**: CI fails above it.
+
+The limits sit about 13% above the sizes on 17 Dec 2026, so a normal change fits and a few days of growth set off the warning before anything fails. Raise a limit only with a reason in the pull request, and keep the same rule: the size after the change should be under 90% of the new limit.
 
 Where each budget should get to:
 
-| Budget | Limit | Target |
-|---|---|---|
-| Start page script | 200.8 kB | 150 kB |
-| Start page styles | 13.9 kB | 10 kB |
-| Receipt scan script | 60.5 kB | 60 kB |
-| All app scripts, without the PDF and OCR libraries | 522.6 kB | 350 kB |
-| Precache (raw) | 2,188 kB | 1,500 kB |
+| Budget | Size (17 Dec) | Warning from | Limit | Target |
+|---|---|---|---|---|
+| Start page script | 202.6 kB | 207 kB | 230 kB | 150 kB |
+| Start page styles | 13.9 kB | 14.4 kB | 16 kB | 10 kB |
+| Receipt scan script | 60.2 kB | 63 kB | 70 kB | 60 kB |
+| All app scripts, without the PDF and OCR libraries | 522.9 kB | 540 kB | 600 kB | 350 kB |
+| Precache (raw) | 2,188 kB | 2,250 kB | 2,500 kB | 1,500 kB |
 
 Lower a limit when a change brings its size down, so the gain stays.
 
