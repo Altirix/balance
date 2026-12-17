@@ -1,5 +1,5 @@
 import { formatAmount } from '../../features/expenses/format';
-import { itemsGap } from '../../features/expenses/items-card';
+import { itemsGap, unassignedCount } from '../../features/expenses/items-card';
 import type { SplitDraft, SplitEvaluation } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { footerSummary } from './expense-form-model';
@@ -107,6 +107,12 @@ function itemsFooter(
   const gap = itemsGap(total, evaluation.receiptTotal);
   if (gap.kind === 'left') return { text: c.left(formatAmount(gap.gap, currency)), blocked: true };
   if (gap.kind === 'over') return { text: c.over(formatAmount(gap.gap, currency)), blocked: true };
+  // Items that wait for someone: the amount is there, the split is not yet (an open receipt).
+  const free = unassignedCount(split.items);
+  const amount = total ?? evaluation.receiptTotal;
+  if (free > 0 && amount !== null) {
+    return { text: c.footerFree(formatAmount(amount, currency), free), blocked: false };
+  }
   return {
     text: footerSummary(total ?? evaluation.receiptTotal, evaluation.shares, currency),
     blocked: false,
