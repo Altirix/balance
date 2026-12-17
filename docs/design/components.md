@@ -459,7 +459,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `CategoryTile`
 
-[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 10 files: components (2), screens/categories (5), screens/expenses (2), screens/summary.
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 11 files: components (2), screens/activity, screens/categories (5), screens/expenses (2), screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -677,7 +677,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Toast`
 
-[components/Toast.tsx](../../apps/web/src/components/Toast.tsx). 6 files: screens/account, screens/categories (2), screens/members, screens/presets, screens/recurring.
+[components/Toast.tsx](../../apps/web/src/components/Toast.tsx). 7 files: screens/account, screens/categories (2), screens/members (2), screens/presets, screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |

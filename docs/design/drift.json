@@ -60,22 +60,6 @@
       "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "activity-undo.dark": {
-      "max": 10,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "activity-undo.light": {
-      "max": 10,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "activity.dark": {
-      "max": 5,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "activity.light": {
-      "max": 4,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "add-expense-add-member.dark": {
       "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
