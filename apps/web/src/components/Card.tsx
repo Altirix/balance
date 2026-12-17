@@ -189,6 +189,11 @@ interface RowTextProps {
    * null: no slot, for a card whose rows have no marks at all.
    */
   Icon?: ComponentType<{ className?: string }> | null;
+  /**
+   * The icon in a 40px round tile, for a short list of ways to start something (board
+   * ScanReceipt): `primary` fills it with the accent, for the way most people take.
+   */
+  tile?: 'primary' | 'plain';
 }
 
 interface NavRowProps extends RowTextProps {
@@ -198,13 +203,17 @@ interface NavRowProps extends RowTextProps {
 }
 
 /** The icon, label, second line and value of a More-style row. */
-function RowText({ label, sub, value, subId, Icon }: RowTextProps & { subId?: string }) {
+function RowText({ label, sub, value, subId, Icon, tile }: RowTextProps & { subId?: string }) {
   return (
     <>
       {Icon === null ? null : Icon === undefined ? (
         <span className="more__row-icon" aria-hidden="true" />
-      ) : (
+      ) : tile === undefined ? (
         <Icon className="icon more__row-icon" />
+      ) : (
+        <span className={`more__row-tile more__row-tile--${tile}`} aria-hidden="true">
+          <Icon className="icon" />
+        </span>
       )}
       <span className="more__row-text">
         <span className="more__row-label">{label}</span>

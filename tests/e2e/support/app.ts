@@ -234,7 +234,7 @@ export async function startExpense(page: Page, title: string, amount: string): P
 export async function openScan(page: Page): Promise<void> {
   await openAddExpense(page);
   await page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Read a receipt' })).toBeVisible();
 }
 
 /** A tap target: one receipt line. Its name is "Pizza, £ 12.00, Ana and Ben". */

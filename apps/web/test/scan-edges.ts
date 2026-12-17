@@ -419,14 +419,18 @@ export function serveReaderFiles(stallAt: number | null = null): { finish: () =>
     const sent = Math.round(READER_BYTES * stallAt);
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
+        let aborted = false;
         controller.enqueue(READER_FILE.slice(0, sent));
         waiting.push(() => {
+          // A download stopped on the way (the scan screen left) gets no more bytes.
+          if (aborted) return;
           controller.enqueue(READER_FILE.slice(sent));
           controller.close();
         });
-        init?.signal?.addEventListener('abort', () =>
-          controller.error(new DOMException('Aborted', 'AbortError')),
-        );
+        init?.signal?.addEventListener('abort', () => {
+          aborted = true;
+          controller.error(new DOMException('Aborted', 'AbortError'));
+        });
       },
     });
     return Promise.resolve(new Response(body));

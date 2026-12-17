@@ -3,7 +3,13 @@ import type { ScanProviderId } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { Segments } from '../../components/Segments';
 import { t } from '../../i18n';
-import { readerDownloadMb, type ReaderState } from '../../features/scan/ocr/device';
+import {
+  readerDownloadMb,
+  useReaderDownload,
+  type ReaderState,
+} from '../../features/scan/ocr/device';
+import { ActionRow, Rows } from '../../components/Card';
+import { CameraIcon, FileIcon, PencilIcon, ScanIcon } from '../../components/icons';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { Notice } from '../../components/Notice';
 
@@ -89,16 +95,15 @@ export function CaptureView({
   };
 
   return (
-    <section aria-labelledby="scan-title" className="scan">
-      <PageHeader
-        title={t.common.scanReceipt}
-        titleId="scan-title"
-        titleFocusable
-        backTo="/group/add"
-        backLabel={c.back}
-      />
+    <section aria-labelledby="scan-title" className="scan scan--start">
+      <PageHeader title={t.common.scanReceipt} plainTitle backTo="/group/add" backLabel={c.back} />
+      <h1 id="scan-title" className="scan__title" tabIndex={-1}>
+        {c.title}
+      </h1>
+      <p className="scan__lead">
+        {c.intro} <span data-testid="scan-privacy">{privacyHint(bothWays, active, hosted)}</span>
+      </p>
       <div className="stack">
-        <p>{c.intro}</p>
         {note === null ? null : <Notice role="status">{note}</Notice>}
         {serverAvailable ? (
           <div data-testid="scan-mode">
@@ -117,13 +122,10 @@ export function CaptureView({
             />
           </div>
         ) : null}
-        <p className="field__hint" data-testid="scan-privacy">
-          {privacyHint(bothWays, active, hosted)}
-        </p>
         {blocked ? (
           <Notice role="status">{c.readerOffline}</Notice>
         ) : (
-          <PickButtons
+          <PickRows
             several={several}
             camera={cameraEntry}
             onTake={() => camera.current?.click()}
@@ -131,15 +133,11 @@ export function CaptureView({
           />
         )}
         {blocked ? null : (
-          <p className="field__hint" data-testid="scan-stitch-tip">
+          <p className="scan__tip" data-testid="scan-stitch-tip">
             {stitchTip(active, manyOnServer, serverMaxPhotos)}
           </p>
         )}
-        {active === 'device' && !blocked ? (
-          <p className="field__hint" data-testid="scan-reader-state">
-            {readerText(reader)}
-          </p>
-        ) : null}
+        {active === 'device' && !blocked ? <ReaderLine reader={reader} online={online} /> : null}
         <input
           ref={camera}
           type="file"
@@ -161,12 +159,42 @@ export function CaptureView({
           onChange={picked}
         />
       </div>
-      <div className="stack scan__alt">
+      <div className="form-actions">
         <button type="button" className="button button--secondary button--block" onClick={onByHand}>
+          <PencilIcon className="icon" />
           {c.byHand}
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Whether the reader is on this device. While it is missing it comes now, with a bar: "Reader 13
+ * of 21 MB" (board ScanReceipt).
+ */
+function ReaderLine({ reader, online }: { reader: ReaderState; online: boolean }) {
+  const download = useReaderDownload(reader, online);
+  const state = download.done ? 'ready' : reader;
+  if (download.share !== null && state === 'missing') {
+    const total = readerDownloadMb();
+    const done = Math.floor(download.share * total);
+    return (
+      <div className="scan__reader" data-testid="scan-reader-state">
+        <progress
+          className="scan__reader-bar"
+          aria-label={capture.readerProgress(done, total)}
+          max={100}
+          value={Math.round(download.share * 100)}
+        />
+        <span role="status">{capture.readerProgress(done, total)}</span>
+      </div>
+    );
+  }
+  return (
+    <p className="scan__tip" data-testid="scan-reader-state">
+      {readerText(state)}
+    </p>
   );
 }
 
@@ -208,7 +236,7 @@ function cameraProblemText(problem: CameraErrorCode): string {
   return problem === 'missing' ? capture.cameraMissing : capture.cameraFailed;
 }
 
-interface PickButtonsProps {
+interface PickRowsProps {
   /** True when a receipt can take several photos: the guided camera is offered then. */
   several: boolean;
   camera: CameraEntry;
@@ -216,46 +244,59 @@ interface PickButtonsProps {
   onChoose: () => void;
 }
 
-/** The guided camera, one photo, or photos and PDFs from the device. */
-function PickButtons({ several, camera, onTake, onChoose }: PickButtonsProps) {
+/**
+ * The ways to scan, as rows of one card (board ScanReceipt): the guided camera, one photo, or
+ * photos and PDFs from the device. The first row's tile is filled.
+ */
+function PickRows({ several, camera, onTake, onChoose }: PickRowsProps) {
   const c = capture;
+  const guided = several && camera.available;
   return (
     <>
       {several && camera.problem !== null ? (
         <Notice role="alert">{cameraProblemText(camera.problem)}</Notice>
       ) : null}
-      {several && camera.available ? (
-        <>
-          <button
-            type="button"
-            className="button button--block"
-            onClick={camera.onOpen}
-            data-testid="scan-camera-guided"
-          >
-            {t.common.scanWithCamera}
-          </button>
-          <p className="field__hint">{c.cameraHint}</p>
-        </>
-      ) : null}
       {several && !camera.available && camera.problem === null ? (
-        <p className="field__hint" data-testid="scan-camera-missing">
+        <p className="scan__tip" data-testid="scan-camera-missing">
           {c.cameraMissing}
         </p>
       ) : null}
-      <button type="button" className="button button--block" onClick={onTake}>
-        {c.take}
-      </button>
-      <button
-        type="button"
-        className="button button--secondary button--block"
-        onClick={onChoose}
-        data-testid="scan-choose"
-      >
-        {t.scan.pdf.choose}
-      </button>
-      <p className="field__hint" data-testid="scan-pdf-hint">
-        {t.scan.pdf.chooseHint}
-      </p>
+      <div className="split-card">
+        <Rows>
+          {guided ? (
+            <li>
+              <ActionRow
+                label={t.common.scanWithCamera}
+                name={t.common.scanWithCamera}
+                sub={c.cameraHint}
+                Icon={ScanIcon}
+                tile="primary"
+                onClick={camera.onOpen}
+              />
+            </li>
+          ) : null}
+          <li>
+            <ActionRow
+              label={c.take}
+              name={c.take}
+              {...(several ? { sub: c.takeSub } : {})}
+              Icon={CameraIcon}
+              tile={guided ? 'plain' : 'primary'}
+              onClick={onTake}
+            />
+          </li>
+          <li>
+            <ActionRow
+              label={t.scan.pdf.choose}
+              name={t.scan.pdf.choose}
+              sub={t.scan.pdf.chooseHint}
+              Icon={FileIcon}
+              tile="plain"
+              onClick={onChoose}
+            />
+          </li>
+        </Rows>
+      </div>
     </>
   );
 }
