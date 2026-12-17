@@ -19,8 +19,8 @@ import {
  *
  * Pictures are saved only when one of these is set:
  *
- * - DESIGN_COMPARE_DIR: one picture per screen and theme, the app next to its board (CI sets it on
- *   pull requests and uploads them as `design-compare`).
+ * - DESIGN_COMPARE_DIR: one picture per screen and theme, the app next to its board (CI sets it
+ *   and, on pull requests, uploads them as `design-compare`).
  * - DESIGN_SHOTS_DIR: the bare app screenshot, `<screen id>.<theme>.png`. `pnpm design:review`
  *   reads these to build the review sheets (tools/ci/src/design-review).
  *

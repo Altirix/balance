@@ -38,7 +38,7 @@ import { installImageFixtures } from '../support/image-fixtures.ts';
  * and looks for each element. A missing element fails (softly, so one run lists them all). An element marked `drift` (the app does
  * not match the board yet) is reported, and fails once the app shows it, so its note goes.
  *
- * With DESIGN_COMPARE_DIR set (CI does this on pull requests), it also saves one picture per
+ * With DESIGN_COMPARE_DIR set (CI sets it), it also saves one picture per
  * screen: the app on the left, the board on the right, for a person to compare before merge.
  * DESIGN_SHOTS_DIR and DESIGN_THEMES: see support/design-shots.ts.
  */
