@@ -16,7 +16,13 @@ interface StatusPageProps {
  * page heading, one line and one full-width action. The header shows the Balance brand, as no
  * group or screen title applies. A page with nothing to list uses EmptyState instead.
  */
-export function StatusPage({ mark, title, text, action, titleId = 'screen-title' }: StatusPageProps) {
+export function StatusPage({
+  mark,
+  title,
+  text,
+  action,
+  titleId = 'screen-title',
+}: StatusPageProps) {
   return (
     <section aria-labelledby={titleId} className="status-page">
       {'icon' in mark ? (

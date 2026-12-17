@@ -188,4 +188,3 @@ export function Rows(props: {
     </section>
   );
 }
-
