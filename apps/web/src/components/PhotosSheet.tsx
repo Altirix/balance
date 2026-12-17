@@ -15,6 +15,8 @@ interface Edit {
   /** No room for another photo. */
   full: boolean;
   onRetake: (file: File) => void;
+  /** Set for a PDF: Download PDF takes the place of Retake photo N. */
+  onDownload?: (() => void) | undefined;
   onRemove: () => void;
   onAdd: (files: File[]) => void;
 }
@@ -26,6 +28,11 @@ interface PhotosSheetProps {
   onIndex: (index: number) => void;
   /** The page: the picture of the photo at `index`. */
   children: ReactNode;
+  /**
+   * Set while a PDF shows: the pager reads "Page 1 of 3" and turns its pages before the next
+   * photo. `back` and `forward` say whether a turn that way goes anywhere.
+   */
+  pager?: { counter: string; back: boolean; forward: boolean; onTurn: (step: -1 | 1) => void };
   /** Shown in place of the buttons, such as "Remove this photo?" with its answers. */
   confirm?: ReactNode;
   /** Under the buttons: why the last change did not work. */
@@ -46,15 +53,24 @@ export function PhotosSheet(props: PhotosSheetProps) {
   const modal = useModal(props.onClose, false);
   const swipeFrom = useRef<number | null>(null);
 
-  const go = (next: number) => {
-    if (next >= 0 && next < count) props.onIndex(next);
+  const { pager } = props;
+  const can = (step: -1 | 1) =>
+    pager === undefined
+      ? index + step >= 0 && index + step < count
+      : step < 0
+        ? pager.back
+        : pager.forward;
+  const turn = (step: -1 | 1) => {
+    if (!can(step)) return;
+    if (pager === undefined) props.onIndex(index + step);
+    else pager.onTurn(step);
   };
-  const turns: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
+  const turns: Record<string, -1 | 1> = { ArrowLeft: -1, ArrowRight: 1 };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const turn = turns[event.key];
-    if (turn === undefined) return modal.onKeyDown(event);
+    const step = turns[event.key];
+    if (step === undefined) return modal.onKeyDown(event);
     event.preventDefault();
-    go(index + turn);
+    turn(step);
   };
 
   return (
@@ -75,27 +91,27 @@ export function PhotosSheet(props: PhotosSheetProps) {
         onPointerUp={(event) => {
           const moved = event.clientX - (swipeFrom.current ?? event.clientX);
           swipeFrom.current = null;
-          if (Math.abs(moved) >= SWIPE_PX) go(index - Math.sign(moved));
+          if (Math.abs(moved) >= SWIPE_PX) turn(moved > 0 ? -1 : 1);
         }}
       >
         {props.children}
       </div>
-      {count > 1 ? (
+      {can(-1) || can(1) || pager !== undefined ? (
         <div className="photos-sheet__pager">
           <button
             type="button"
             aria-label={v.previous}
-            disabled={index === 0}
-            onClick={() => go(index - 1)}
+            disabled={!can(-1)}
+            onClick={() => turn(-1)}
           >
             ‹
           </button>
-          <p aria-live="polite">{v.counter(index + 1, count)}</p>
+          <p aria-live="polite">{pager?.counter ?? v.counter(index + 1, count)}</p>
           <button
             type="button"
             aria-label={t.common.next}
-            disabled={index === count - 1}
-            onClick={() => go(index + 1)}
+            disabled={!can(1)}
+            onClick={() => turn(1)}
           >
             ›
           </button>
@@ -115,19 +131,26 @@ function takeFiles(event: ChangeEvent<HTMLInputElement>): File[] {
 }
 
 /** Retake photo N and Remove side by side, then Add a photo across, with their file inputs. */
-function EditButtons({ n, busy, full, onRetake, onRemove, onAdd }: Edit & { n: number }) {
+function EditButtons(props: Edit & { n: number }) {
+  const { n, busy, full, onRetake, onDownload, onRemove, onAdd } = props;
   const retake = useRef<HTMLInputElement>(null);
   const add = useRef<HTMLInputElement>(null);
   return (
     <div className="photos-sheet__actions">
-      <button
-        type="button"
-        className="card-button"
-        disabled={busy}
-        onClick={() => retake.current?.click()}
-      >
-        {v.retake(n)}
-      </button>
+      {onDownload === undefined ? (
+        <button
+          type="button"
+          className="card-button"
+          disabled={busy}
+          onClick={() => retake.current?.click()}
+        >
+          {v.retake(n)}
+        </button>
+      ) : (
+        <button type="button" className="card-button" onClick={onDownload}>
+          {t.attachments.pdf.download}
+        </button>
+      )}
       <button
         type="button"
         className="card-button card-button--danger"

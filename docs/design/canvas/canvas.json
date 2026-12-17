@@ -3130,6 +3130,42 @@
    "x": 1410,
    "y": 2600
   },
+  "ExpenseDetailFiles.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with a bill PDF next to the photos",
+   "w": 390,
+   "x": 0,
+   "y": 3900
+  },
+  "ExpenseDetailFilesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with a bill PDF next to the photos (dark)",
+   "w": 390,
+   "x": 470,
+   "y": 3900
+  },
+  "ExpensePhotosPdf.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Photos sheet on a bill PDF: its pages, Download PDF",
+   "w": 390,
+   "x": 940,
+   "y": 3900
+  },
+  "ExpensePhotosPdfDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Photos sheet on a bill PDF (dark)",
+   "w": 390,
+   "x": 1410,
+   "y": 3900
+  },
   "SettingsPinSet.dc.html": {
    "h": 900,
    "is_interactive": true,
@@ -5689,6 +5725,10 @@
   "ExpenseDetailPhotosDark.dc.html",
   "ExpensePhotos.dc.html",
   "ExpensePhotosDark.dc.html",
+  "ExpenseDetailFiles.dc.html",
+  "ExpenseDetailFilesDark.dc.html",
+  "ExpensePhotosPdf.dc.html",
+  "ExpensePhotosPdfDark.dc.html",
   "SettingsPinSet.dc.html",
   "SettingsPinSetDark.dc.html",
   "SettingsPinRemove.dc.html",
