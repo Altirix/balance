@@ -759,7 +759,16 @@ const REACH: Record<string, Reach> = {
       await held;
       await route.continue();
     };
-    await page.route('**/det.onnx', holdReader);
+    // On the context, not the page: once the app's service worker controls the page, the reader
+    // files are fetched through it, and only a context route sees those requests.
+    await page.context().route('**/det.onnx', holdReader);
+    // An earlier scan may have kept the reader on this device (the order of screens varies), and
+    // then the screen says it is ready instead. Forget the kept copy (Cache Storage `balance-ocr-*`),
+    // so the download always runs.
+    await page.evaluate(async (prefix) => {
+      for (const name of await caches.keys())
+        if (name.startsWith(prefix)) await caches.delete(name);
+    }, 'balance-ocr-');
     await newExpense(page);
     await scanFromForm(page);
     // The scan screen is a lazy chunk: picture it once it is drawn, not the shell before it.
