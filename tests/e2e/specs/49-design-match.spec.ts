@@ -1181,13 +1181,17 @@ async function addBill(page: Page, bill: DesignBill): Promise<void> {
   await page.getByText(`The recurring bill ${bill.title} was saved.`).waitFor();
 }
 
-/** Puts in the real bill on one run of a varying bill: its detail, the notice's button, Save changes. */
+/**
+ * Puts in the real bill on one run of a varying bill: its detail, the notice's button (Check the
+ * bill), "Type it in instead", Save changes.
+ */
 async function putRealBill(page: Page, title: string, day: string, amount: string): Promise<void> {
   await tab(page, 'Expenses');
   await page
     .getByRole('link', { name: new RegExp(`^${title}, .*, ${shortDay(day)}(,|$)`) })
     .click();
   await page.getByRole('link', { name: 'Put in the real bill' }).click();
+  await page.getByRole('link', { name: 'Type it in instead' }).click();
   await page.getByLabel('Amount', { exact: true }).fill(amount);
   await page.getByRole('button', { name: 'Save changes' }).click();
   // The edit goes back to the run's detail, now without the estimate notice.
