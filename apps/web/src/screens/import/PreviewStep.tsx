@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type {
   CurrencyCheck,
   ImportIssue,
@@ -10,6 +10,7 @@ import { type ImportFile, type ImportRunner, type PlanInput } from '../../featur
 import { formatSigned } from '../../features/currency/format';
 import { Card, Row, Rows } from '../../components/Card';
 import { StepTitle } from './StepHeading';
+import { usePlan } from './usePlan';
 import { t } from '../../i18n';
 import { FieldError } from '../../components/Notice';
 
@@ -46,27 +47,7 @@ export function PreviewStep({
   plan,
   tooLarge = false,
 }: Props) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (input === null) return;
-    let live = true;
-    onPlan(null);
-    setFailed(false);
-    runner
-      .plan(file, input)
-      .then((made) => {
-        if (live) onPlan(made);
-      })
-      .catch(() => {
-        if (live) setFailed(true);
-      });
-    return () => {
-      live = false;
-    };
-    // `onPlan` is stable for the screen; a new `input` is the only reason to plan again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `onPlan` is stable, see above
-  }, [runner, file, input]);
+  const failed = usePlan(runner, file, input, onPlan);
 
   return (
     <>
@@ -210,6 +191,12 @@ function PlanView({
   const c = plan.counts;
   const counts: [string, string][] = [
     [t.common.expenses, String(c.expenses)],
+    ...(c.recurringBills > 0
+      ? ([
+          [s.recurringBills, String(c.recurringBills)],
+          [s.runs, String(c.runs)],
+        ] as [string, string][])
+      : []),
     [t.common.payments, String(c.settlements)],
     [s.membersCreated, String(c.membersCreated)],
     [s.membersMapped, String(c.membersMapped)],
@@ -246,6 +233,9 @@ function PlanView({
         label={s.countsLabel}
         rows={counts}
       />
+      {c.recurringBills > 0 ? (
+        <p className="field__hint">{t.splitwise.repeats.checkAbout(c.expenses)}</p>
+      ) : null}
       <ValueCard
         id="import-members"
         title={t.common.members}

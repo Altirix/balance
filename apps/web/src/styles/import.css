@@ -66,3 +66,11 @@
   width: 100%;
   height: var(--space-4);
 }
+
+/* Amount steps of a repeat bill: one "£ 900.00 from Aug 2023" line each. */
+.import-repeat__steps {
+  display: grid;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

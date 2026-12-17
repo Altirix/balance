@@ -24,6 +24,7 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { openEntry } from './activity-support';
 import { resetAll, expectHeading } from './helpers';
+import { getDb } from '../src/db/schema';
 import {
   fixtureBytes,
   fixtureText,
@@ -106,8 +107,8 @@ describe('Settle Up rates and steps', () => {
       foreign: ['EUR', 'JPY', 'KWD', 'USD'],
     });
     expect(ratesAreOptional(base)).toBe(true);
-    expect(stepsFor([], true)).toEqual(['file', 'members', 'rates', 'preview']);
-    expect(stepNumber(base)).toEqual({ n: 2, total: 4 });
+    expect(stepsFor([], true)).toEqual(['file', 'members', 'rates', 'repeats', 'preview']);
+    expect(stepNumber(base)).toEqual({ n: 2, total: 5 });
     const own = reducer(base, {
       type: 'fileRates',
       use: false,
@@ -202,6 +203,13 @@ describe('Settle Up in the wizard', () => {
   const pick = async (file: File) =>
     userEvent.upload(await screen.findByLabelText(s.file.label), file);
   const next = () => userEvent.click(screen.getByRole('button', { name: en.common.next }));
+  /** Next, then on through the repeat bills step once it has looked at the file. */
+  const nextToChecks = async () => {
+    await next();
+    await screen.findByRole('heading', { name: s.repeats.title });
+    await waitFor(() => expect(screen.getByRole('button', { name: en.common.next })).toBeEnabled());
+    await next();
+  };
 
   it('says that the format is not checked, and which app it detected', async () => {
     await seedWorld();
@@ -236,7 +244,7 @@ describe('Settle Up in the wizard', () => {
       await screen.findByLabelText(s.members.choiceLabel('Cleo')),
       `member:${w.chloe}`,
     );
-    await next();
+    await nextToChecks();
     await screen.findByText(s.preview.ready);
     const balances = screen.getByRole('list', { name: s.preview.balanceLabel('GBP') });
     expect(balances).toHaveTextContent(s.preview.rowsSumValue('+£ 2.00'));
@@ -290,9 +298,67 @@ describe('Settle Up in the wizard', () => {
     await screen.findByRole('heading', { name: s.members.title });
     await next();
     await userEvent.type(await screen.findByLabelText(s.rates.label('KWD', 'GBP')), '2.5');
-    await next();
+    await nextToChecks();
     expect(await screen.findByText(s.preview.receiptsNotImported(2))).toBeVisible();
     expect(w.groupId).toBeTruthy();
+  });
+});
+
+describe('Settle Up repeat bills', () => {
+  const next = () => userEvent.click(screen.getByRole('button', { name: en.common.next }));
+
+  /** Made-up rows: rent on the 16th each month with one rise, and pizza on no set day. */
+  function houseFile() {
+    const lines = ['Who paid,Amount,Currency,For whom,Purpose,Category,Date & time'];
+    for (let m = 1; m <= 12; m += 1) {
+      const month = String(m).padStart(2, '0');
+      lines.push(
+        `Ana,${m < 9 ? '900.00' : '950.00'},GBP,Ana;Ben,Rent ${month},🏠,2025-${month}-16`,
+      );
+    }
+    for (const d of ['2025-01-03', '2025-04-20', '2025-04-28', '2025-09-11']) {
+      lines.push(`Ben,20.00,GBP,Ana;Ben,Pizza,🍕,${d}`);
+    }
+    return new File([lines.join('\n')], 'house.csv', { type: 'text/csv' });
+  }
+
+  async function toRepeats() {
+    await seedWorld();
+    renderAt('/more/import');
+    await userEvent.upload(await screen.findByLabelText(s.file.label), houseFile());
+    await screen.findByRole('heading', { name: s.members.title });
+    await next();
+    await expectHeading({ name: s.repeats.title });
+  }
+
+  it('shows each monthly name as a bill to keep, and lists the rest switched off', async () => {
+    await toRepeats();
+    expect(await screen.findByText(`Rent · ${s.repeats.rows(12)}`)).toBeVisible();
+    expect(screen.getByText(s.repeats.everyMonth(16))).toBeVisible();
+    expect(screen.getByText(/950\.00 from Sept? 2025$/)).toBeVisible();
+    expect(screen.getByText(s.repeats.nextRunSub('16 Jan 2026'))).toBeVisible();
+    const pizza = screen.getByRole('switch', { name: 'Pizza' });
+    expect(pizza).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: s.repeats.keep })).toBeChecked();
+    expect(await getDb().outbox.count()).toBe(0);
+  });
+
+  it('counts the bills and runs on the check step, and leaves a switched-off name as expenses', async () => {
+    await toRepeats();
+    await screen.findByText(`Rent · ${s.repeats.rows(12)}`);
+    await next();
+    await screen.findByText(s.preview.ready);
+    const counts = screen.getByRole('list', { name: s.preview.countsLabel });
+    const value = (label: string) => within(counts).getByText(label).closest('li');
+    expect(value(s.preview.recurringBills)).toHaveTextContent('1');
+    expect(value(s.preview.runs)).toHaveTextContent('12');
+    expect(screen.getByText(s.repeats.checkAbout(16))).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: en.common.back }));
+    await userEvent.click(await screen.findByRole('switch', { name: s.repeats.keep }));
+    await next();
+    await screen.findByText(s.preview.ready);
+    expect(screen.queryByText(s.preview.recurringBills)).toBeNull();
   });
 });
 
