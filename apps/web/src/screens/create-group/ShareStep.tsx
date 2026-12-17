@@ -7,10 +7,12 @@ interface ShareStepProps {
   groupName: string;
   link: string;
   onContinue: () => void;
+  /** A status line above the link, for example photos of a restore that still wait. */
+  notice?: string | null;
 }
 
 /** Step after create: the group link as a pill that copies on tap and, where the browser has it, the share sheet. */
-export function ShareStep({ groupName, link, onContinue }: ShareStepProps) {
+export function ShareStep({ groupName, link, onContinue, notice = null }: ShareStepProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const canShare = typeof navigator.share === 'function';
 
@@ -40,6 +42,11 @@ export function ShareStep({ groupName, link, onContinue }: ShareStepProps) {
         />
         <p>{t.screens.createGroup.shareIntro}</p>
       </div>
+      {notice === null ? null : (
+        <p role="status" className="notice notice--info">
+          {notice}
+        </p>
+      )}
       <LinkPill
         link={link}
         label={t.common.groupLink}

@@ -115,6 +115,12 @@ export const exportData = {
     confirm: 'Make a new group',
     working: (done: number, total: number) => `Sending the history: ${done} of ${total}.`,
     workingPhotos: (done: number, total: number) => `Sending the photos: ${done} of ${total}.`,
+    photosWaiting: (n: number) =>
+      n === 1
+        ? '1 photo has not reached the server yet. The app sends it when you open the group.'
+        : `${n} photos have not reached the server yet. The app sends them when you open the group.`,
+    photosRefused: (n: number) =>
+      n === 1 ? 'The server refused 1 photo.' : `The server refused ${n} photos.`,
     creating: 'Making the new group.',
     stalled:
       'The history is not complete yet. The new group is on this device. Check your connection and try again.',
