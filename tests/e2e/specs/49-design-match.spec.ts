@@ -1691,7 +1691,7 @@ test('the app shows what each design board shows', async ({
 
   // The full copy that the restore boards read.
   await moreLink(page, 'Export and import');
-  fullCopy = await downloadFile(page, 'Download full copy');
+  fullCopy = await downloadFile(page, 'Download without photos');
   groupLink = link.url;
 
   // A device with no group (the first visit), one that opened the link but picked no name, and

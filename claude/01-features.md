@@ -397,7 +397,7 @@ sequenceDiagram
 |---|---|
 | Goal | Let a group take its data out and bring data in. |
 | User story | As a member, I click once to get a CSV. I import my Splitwise or Settle Up history. |
-| In scope | CSV, PDF, and JSON export. Splitwise and Settle Up CSV import. Import preview. |
+| In scope | CSV, PDF, and JSON export. A backup ZIP with the photos. Splitwise and Settle Up CSV import. Import preview. |
 | Out of scope (v1) | Importers for other apps. Scheduled export. |
 | Decisions | D04, D09 |
 | Depends on | Event log |
@@ -409,6 +409,7 @@ sequenceDiagram
 | F13-A3 | A JSON export contains the full event log. |
 | F13-A4 | A Splitwise CSV import shows a preview before it saves. |
 | F13-A5 | After import, the balances equal the balances in the Splitwise file. |
+| F13-A6 | A backup ZIP holds the JSON export and the file of every photo that the group shows. A restore from it uploads the photos again. |
 
 ### F14 Receipt scan
 

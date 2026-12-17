@@ -1,15 +1,19 @@
 import { useRef, useState } from 'react';
 import { Card, FileRow, Row, Rows } from '../../components/Card';
 import { useNavigate } from '../../app/router';
-import { MAX_EXPORT_FILE_BYTES, newId } from '@balance/schema';
+import { MAX_BACKUP_FILE_BYTES, MAX_EXPORT_FILE_BYTES, newId } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
 import { GROUP_CREATION_CLOSED_CODE } from '@balance/schema';
 import { markGroupCreationClosed, useKnownGroupCreationClosed } from '../../features/instance';
 import {
   EXPORT_PATH,
   ImportError,
+  looksLikeZip,
+  matchBackupPhotos,
   planImport,
   prepareImport,
+  readBackupZip,
+  restorePhotos,
   runImport,
   type ImportErrorCode,
   type ImportPlan,
@@ -27,11 +31,20 @@ import '../../styles/export.css';
 
 const BYTES_PER_MB = 1024 * 1024;
 
+/** Bytes read to tell a zip from a JSON file. */
+const HEAD_BYTES = 4;
+
+/** The photo files of a backup zip that match the file, or null for a JSON file. */
+type BackupPhotos = Awaited<ReturnType<typeof matchBackupPhotos>> | null;
+
+/** Progress of a restore: the history, then the photos of a zip. */
+type Running = { sent: number; total: number; creating: boolean; photos: boolean };
+
 type Phase =
   | { name: 'pick' }
   | { name: 'checking' }
   | { name: 'preview'; prepared: PreparedImport }
-  | { name: 'running'; prepared: PreparedImport; sent: number; total: number; creating: boolean }
+  | ({ name: 'running'; prepared: PreparedImport } & Running)
   | {
       name: 'incomplete';
       prepared: PreparedImport;
@@ -46,8 +59,9 @@ type Phase =
 function refusalText(refusal: ImportRefusal): string {
   const e = t.exportData.import.errors;
   const messages: Record<ImportErrorCode, string> = {
-    'too-large': e.tooLarge(Math.floor(MAX_EXPORT_FILE_BYTES / BYTES_PER_MB)),
+    'too-large': e.tooLarge(Math.floor((refusal.limit ?? MAX_EXPORT_FILE_BYTES) / BYTES_PER_MB)),
     'not-json': e.notJson,
+    'not-zip': e.notZip,
     'not-export': e.notExport,
     'newer-version': e.newerVersion,
     'too-many-events': e.tooManyEvents(refusal.limit ?? 0),
@@ -60,9 +74,27 @@ function refusalText(refusal: ImportRefusal): string {
   return messages[refusal.code];
 }
 
+/** The checked file, and the matching photo files when it is a zip. */
+async function check(
+  file: File,
+): Promise<{ result: PreparedImport | ImportRefusal; photos: BackupPhotos }> {
+  const zip = looksLikeZip(new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()));
+  const limit = zip ? MAX_BACKUP_FILE_BYTES : MAX_EXPORT_FILE_BYTES;
+  if (file.size > limit) return { result: { ok: false, code: 'too-large', limit }, photos: null };
+  if (!zip) {
+    const result = prepareImport(await file.text(), file.size, await getDeviceId());
+    return { result, photos: null };
+  }
+  const contents = await readBackupZip(new Uint8Array(await file.arrayBuffer()));
+  if (!contents.ok) return { result: contents, photos: null };
+  const result = prepareImport(contents.jsonText, contents.jsonBytes, await getDeviceId());
+  if (!result.ok) return { result, photos: null };
+  return { result, photos: await matchBackupPhotos(result.photos, contents.files) };
+}
+
 /**
- * Restore screen: pick a JSON file that Balance exported, see what it holds, and make a
- * NEW group from it. The file is fully checked first, with a dry run of the log. Nothing is
+ * Restore screen: pick a backup zip or JSON file that Balance exported, see what it holds, and
+ * make a NEW group from it. A zip brings the photos back after the history. The file is fully checked first, with a dry run of the log. Nothing is
  * written before the member taps the button. The new group gets a new ID and a new token made on
  * this device. A later import wizard can add a Splitwise path next to this screen.
  */
@@ -72,6 +104,7 @@ export function JsonImport() {
   const s = t.exportData.import;
   const [phase, setPhase] = useState<Phase>({ name: 'pick' });
   const [error, setError] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<BackupPhotos>(null);
   // One plan and token for a whole import, so a retry sends the same event IDs.
   const attempt = useRef<{ prepared: PreparedImport; plan: ImportPlan; token: string } | null>(
     null,
@@ -79,20 +112,16 @@ export function JsonImport() {
 
   async function onFile(file: File) {
     setError(null);
-    if (file.size > MAX_EXPORT_FILE_BYTES) {
-      setError(refusalText({ ok: false, code: 'too-large' }));
-      return;
-    }
     setPhase({ name: 'checking' });
     try {
-      const text = await file.text();
-      const result = prepareImport(text, file.size, await getDeviceId());
+      const { result, photos: matched } = await check(file);
       if (!result.ok) {
         setError(refusalText(result));
         setPhase({ name: 'pick' });
         return;
       }
       attempt.current = null;
+      setPhotos(matched);
       setPhase({ name: 'preview', prepared: result });
     } catch {
       setError(refusalText({ ok: false, code: 'invalid' }));
@@ -110,10 +139,11 @@ export function JsonImport() {
     }
     const { plan, token } = attempt.current;
     const total = plan.replay.length;
-    setPhase({ name: 'running', prepared, sent: 0, total, creating: true });
+    const show = (running: Running) => setPhase({ name: 'running', prepared, ...running });
+    show({ sent: 0, total, creating: true, photos: false });
     try {
       const outcome = await runImport(plan, token, (sent) =>
-        setPhase({ name: 'running', prepared, sent, total, creating: false }),
+        show({ sent, total, creating: false, photos: false }),
       );
       if (outcome.refused > 0 || outcome.waiting > 0) {
         setPhase({
@@ -124,6 +154,12 @@ export function JsonImport() {
           code: outcome.code,
         });
         return;
+      }
+      if (photos !== null) {
+        // Photos the run cannot send stay queued, and the app sends them later on its own.
+        await restorePhotos(plan, photos.blobs, (sent, all) =>
+          show({ sent, total: all, creating: false, photos: true }),
+        );
       }
       setPhase({
         name: 'done',
@@ -180,7 +216,7 @@ export function JsonImport() {
 
       {'prepared' in phase ? (
         <>
-          <Preview prepared={phase.prepared} />
+          <Preview prepared={phase.prepared} photos={photos} />
           <PhaseStep
             phase={phase}
             onStart={() => void start(phase.prepared)}
@@ -211,7 +247,7 @@ function PickStep({ checking, error, onFile }: PickStepProps) {
             label={s.fileLabel}
             sub={s.fileSub}
             value={s.choose}
-            accept=".json,application/json"
+            accept=".zip,.json,application/zip,application/json"
             disabled={checking}
             onFile={(file) => void onFile(file)}
           />
@@ -260,7 +296,11 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
     case 'running':
       return (
         <p role="status" className="field__hint">
-          {phase.creating ? s.creating : s.working(phase.sent, phase.total)}
+          {phase.creating
+            ? s.creating
+            : phase.photos
+              ? s.workingPhotos(phase.sent, phase.total)
+              : s.working(phase.sent, phase.total)}
         </p>
       );
     case 'create-failed':
@@ -302,8 +342,20 @@ function incompleteText(phase: Extract<Phase, { name: 'incomplete' }>): string {
   return phase.code === RATE_UNAVAILABLE_CODE ? s.refusedRates : s.refused(phase.refused);
 }
 
+/** What the photos of the file become: back from a zip, or missing. */
+function photoNotes(count: number, photos: BackupPhotos): string[] {
+  const s = t.exportData.import;
+  if (count === 0) return [];
+  if (photos === null) return [s.previewPhotos(count)];
+  const back = count - photos.missing;
+  return [
+    ...(back > 0 ? [s.previewPhotosBack(back)] : []),
+    ...(photos.missing > 0 ? [s.previewPhotosMissing(photos.missing)] : []),
+  ];
+}
+
 /** What the file holds, from the dry run. */
-function Preview({ prepared }: { prepared: PreparedImport }) {
+function Preview({ prepared, photos }: { prepared: PreparedImport; photos: BackupPhotos }) {
   const s = t.exportData.import;
   const p = prepared.preview;
   const facts: [string, string | number][] = [
@@ -337,9 +389,11 @@ function Preview({ prepared }: { prepared: PreparedImport }) {
           ))}
         </Rows>
       </Card>
-      {p.photoCount > 0 ? (
-        <p className="notice notice--info">{s.previewPhotos(p.photoCount)}</p>
-      ) : null}
+      {photoNotes(p.photoCount, photos).map((note) => (
+        <p key={note} className="notice notice--info">
+          {note}
+        </p>
+      ))}
       {p.systemCount > 0 ? <p className="field__hint">{s.previewSystem(p.systemCount)}</p> : null}
     </>
   );
