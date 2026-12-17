@@ -113,7 +113,6 @@ export const exportData = {
         ? '1 photo is not in the file and will not be restored.'
         : `${n} photos are not in the file and will not be restored.`,
     confirm: 'Make a new group',
-    confirmHint: 'Nothing is saved before you tap this button.',
     working: (done: number, total: number) => `Sending the history: ${done} of ${total}.`,
     workingPhotos: (done: number, total: number) => `Sending the photos: ${done} of ${total}.`,
     creating: 'Making the new group.',

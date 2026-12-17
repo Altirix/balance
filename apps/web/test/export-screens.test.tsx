@@ -244,7 +244,6 @@ describe('restore screen', () => {
     expect(within(facts).getByText(en.common.members).closest('li')).toHaveTextContent('3');
     expect(screen.getByText(s.import.previewPhotos(1))).toBeVisible();
     expect(screen.getByText(s.import.previewSystem(1))).toBeVisible();
-    expect(screen.getByText(s.import.confirmHint)).toBeVisible();
     expect(await getDb().groups.count()).toBe(0);
     expect(await getDb().outbox.count()).toBe(0);
   });
