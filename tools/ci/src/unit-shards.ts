@@ -25,6 +25,19 @@ const FILE_COST = 0.5;
 /** Above this share of files with no time, CI warns that the times are stale. */
 const STALE_SHARE = 0.1;
 
+/** The files longest first; ties by path, so every run gets the same order. */
+export function longestFirst<T>(
+  files: readonly T[],
+  key: (file: T) => string,
+  seconds: (file: T) => number,
+): T[] {
+  return [...files].sort((a, b) => {
+    const diff = seconds(b) - seconds(a);
+    if (diff !== 0) return diff;
+    return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
+  });
+}
+
 /**
  * The files of part `index` (1-based) of `count`: longest first, each to the part with the least
  * time so far. Ties go by path, so every CI job computes the same split.
@@ -36,11 +49,7 @@ export function partOf<T>(
   key: (file: T) => string,
   seconds: (file: T) => number,
 ): T[] {
-  const sorted = [...files].sort((a, b) => {
-    const diff = seconds(b) - seconds(a);
-    if (diff !== 0) return diff;
-    return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
-  });
+  const sorted = longestFirst(files, key, seconds);
   const totals = Array.from({ length: count }, () => 0);
   const parts: T[][] = Array.from({ length: count }, () => []);
   for (const file of sorted) {
@@ -84,27 +93,10 @@ function readTimings(): UnitTimings {
   }
 }
 
-/** A seeded shuffle, the same order for the same seed (`--sequence.seed`). */
-function shuffled<T>(items: readonly T[], seed: number): T[] {
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(next() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
-
 /**
- * The sequencer of the root Vitest config: parts by time, and with `--sequence.shuffle` the files
- * in a new order seeded by `--sequence.seed`, as Vitest's own shuffle does (TR8).
+ * The sequencer of the root Vitest config: parts by time, and in each part the files longest
+ * first, so no slow file starts last and holds up a part on its own. Each file still runs in a
+ * fresh worker, and `--sequence.shuffle` still shuffles the tests inside each file (TR8).
  */
 export default class TimedSequencer extends BaseSequencer {
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
@@ -121,14 +113,10 @@ export default class TimedSequencer extends BaseSequencer {
   }
 
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
-    const { shuffle, seed } = this.ctx.config.sequence;
-    if (!shuffle) return super.sort(files);
-    const byName = [...files].sort((a, b) => {
-      const ka = `${a.project.name}\0${a.moduleId}`;
-      const kb = `${b.project.name}\0${b.moduleId}`;
-      return ka < kb ? -1 : ka > kb ? 1 : 0;
-    });
-    return shuffled(byName, seed);
+    const rel = (spec: TestSpecification) =>
+      path.relative(REPO_ROOT, spec.moduleId).split(path.sep).join('/');
+    const { seconds } = timesFor(files.map(rel), readTimings());
+    return longestFirst(files, rel, (spec) => seconds.get(rel(spec)) ?? 1);
   }
 }
 

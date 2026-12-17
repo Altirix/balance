@@ -75,6 +75,17 @@ jobs:
         env:
           BALANCE_CHROMIUM: ${{ env.RUNNER_CHROME }}
 
+  # The board pictures, beside the other jobs: drawing them takes a minute and a half, which made
+  # `check` the longest job of a pull request that changes them.
+  boards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
+          fetch-depth: 2
+
       # On a pull request, only when it changes the boards or what draws them. Always on main and
       # at release.
       - name: Changes that reach the board pictures
@@ -90,9 +101,13 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
 
+      - uses: ./.github/actions/setup
+        if: ${{ steps.boards-changed.outputs.run == 'true' }}
+
       # The board pictures in docs/design/boards are drawn from their sources in docs/design/canvas
       # (design-map.md). On failure: pnpm design:boards, or the Design pictures workflow.
       # The boards are pictures, so they are drawn with Playwright's pinned Chromium and its fonts.
+
       - name: Install Chromium for the board pictures
         if: ${{ steps.boards-changed.outputs.run == 'true' }}
         uses: ./.github/actions/playwright
@@ -195,14 +210,14 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # The unit tests in four parts of about the same length (by tools/ci/unit-timings.json, see
-  # tools/ci/src/unit-shards.ts) on four runners, each with coverage, kept as Vitest blob reports.
+  # The unit tests in five parts of about the same length (by tools/ci/unit-timings.json, see
+  # tools/ci/src/unit-shards.ts) on five runners, each with coverage, kept as Vitest blob reports.
   unit:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -211,12 +226,13 @@ jobs:
       - uses: ./.github/actions/setup
 
       # --retry 2: a test that passes only on a retry is listed as flaky by the coverage job.
-      # --sequence.shuffle: files and tests run in a new order on each run, so a test that leans on
-      # another one fails (TR8). Replay the order locally with --sequence.seed=<the run ID>.
+      # --sequence.shuffle: the tests of each file run in a new order on each run, so a test that
+      # leans on another one fails (TR8). Replay the order locally with --sequence.seed=<the run ID>.
+      # The files run longest first (tools/ci/src/unit-shards.ts), each in a fresh worker.
       # A part of the tests covers only some of the lines: the floor is checked on the merged report.
-      - name: Unit tests with coverage, part ${{ matrix.shard }} of 4
+      - name: Unit tests with coverage, part ${{ matrix.shard }} of 5
         run: >-
-          pnpm vitest run --shard=${{ matrix.shard }}/4 --reporter=blob --retry 2 --coverage
+          pnpm vitest run --shard=${{ matrix.shard }}/5 --reporter=blob --retry 2 --coverage
           --sequence.shuffle --sequence.seed=${{ github.run_id }}
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
@@ -235,7 +251,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-  # Merges the four parts: one test report, the coverage thresholds, and the coverage reports.
+  # Merges the five parts: one test report, the coverage thresholds, and the coverage reports.
   coverage:
     needs: unit
     if: ${{ !cancelled() }}
@@ -284,7 +300,7 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Four jobs. Spec 49 runs in parts (about a minute each), and the scan specs each worker on a
+  # Six jobs. Spec 49 runs in parts (about a minute each), and the scan specs each worker on a
   # harness of its own, so both run in parallel.
   e2e:
     name: e2e (${{ matrix.part }})
@@ -292,13 +308,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # By Playwright project (tests/e2e/playwright.config.ts), so each job gets work of about
-        # the same length: spec 49's parts (one a worker), the scan specs, the rest in two.
+        # By Playwright project (tests/e2e/playwright.config.ts), each in two, so each job gets
+        # work of about the same length: spec 49's parts (one a worker), the scan specs, the rest.
         include:
-          - part: design
-            args: --project design --workers 5
-          - part: scan
-            args: --project scan
+          - part: design-1
+            args: --project design --shard 1/2
+          - part: design-2
+            args: --project design --shard 2/2
+          - part: scan-1
+            args: --project scan --shard 1/2
+          - part: scan-2
+            args: --project scan --shard 2/2
           - part: main-1
             args: --project main --shard 1/2
           - part: main-2
@@ -331,8 +351,8 @@ jobs:
           DESIGN_COMPARE_DIR: ${{ github.workspace }}/test-results/design-compare
 
       # One line of JSON in the log: the drift limits are set from CI's own scores (its browser
-      # draws text a little differently from a dev box), from the design job's log:
-      # `pnpm design:drift --log <job log> --accept`. The dark scores are in the logs of main and
+      # draws text a little differently from a dev box), from the two design jobs' logs:
+      # `pnpm design:drift --log <job 1 log> --log <job 2 log> --accept`. The dark scores are in the logs of main and
       # release runs. The file is named per job, so a joined design-compare artifact keeps every
       # job's (`pnpm design:drift --shots` reads them all).
       - name: Print drift scores

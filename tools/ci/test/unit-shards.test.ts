@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partOf, timesFor, timingsFromReport } from '../src/unit-shards';
+import { longestFirst, partOf, timesFor, timingsFromReport } from '../src/unit-shards';
 
 interface File {
   path: string;
@@ -30,6 +30,20 @@ describe('unit test parts by time', () => {
     const all = parts(3).flat();
 
     expect(all.map((f) => f.path).sort()).toEqual(files.map((f) => f.path).sort());
+  });
+
+  it('starts the long files first, so none is left to run alone at the end', () => {
+    const order = longestFirst(
+      [...files].reverse(),
+      (f) => f.path,
+      (f) => f.seconds,
+    );
+
+    expect(order.slice(0, 3).map((f) => f.path)).toEqual([
+      'api/migrations.test.ts',
+      'reader/merge.test.ts',
+      'api/security.test.ts',
+    ]);
   });
 
   it('keeps the parts within one long file of each other', () => {

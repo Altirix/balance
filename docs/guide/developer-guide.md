@@ -295,10 +295,10 @@ A pull request runs only the checks that are fast or that its changes can break.
 | Check | Pull request | Push to `main` and release |
 |---|---|---|
 | Format, lint, types, module graph, build, bundle size, request audit (`check` job) | Always | Always |
-| Board pictures match their sources (`pnpm design:boards --check`) | When it changes `docs/design` or `tools/ci/src/design-review` | Always |
+| Board pictures match their sources (`boards` job, `pnpm design:boards --check`) | When it changes `docs/design` or `tools/ci/src/design-review` | Always |
 | Audits, dependency review and docs lint (`audit` job) | Always | Always |
-| Unit tests in four parts, then coverage | Always | Always |
-| End-to-end tests in four jobs (spec 49, scan specs, the rest in two) | Always. Spec 49 scores the light theme only. | Always. Spec 49 scores light and dark. |
+| Unit tests in five parts, then coverage | Always | Always |
+| End-to-end tests in six jobs (spec 49, the scan specs and the rest, two each) | Always. Spec 49 scores the light theme only. | Always. Spec 49 scores light and dark. |
 | Postgres 17 and 19 and the major upgrade (Database workflow) | When it changes the schema, migrations, `apps/api/src/db`, `deploy` or the lockfile (`paths` in `.github/workflows/database.yml`) | Always |
 | Mutation testing of changed lines (section 10.4) | When it changes `packages/core` | Release: every shard in full |
 | CodeQL (section 10.6) | Always | Always |
@@ -436,7 +436,7 @@ STRYKER_SHARD=split pnpm mutation --mutate packages/core/src/money/money.ts --in
 
 ### 10.5 Flaky tests
 
-CI runs the unit tests in four parts of about the same length on four runners (`unit` job, split by the times in `tools/ci/unit-timings.json`, which `pnpm test:timings` writes; a stale file only makes the parts uneven, with a warning, `--shard`, Vitest blob reports), and the `coverage` job merges them (`vitest run --merge-reports --coverage`): one test report and the coverage floor over all of them. It runs them with `--retry 2`, and in a shuffled order (`--sequence.shuffle`) seeded with the run ID, so a test that depends on another test fails or shows as flaky ([TR8](testing-rules.md#tr8-independent)). To replay that order, run `pnpm vitest run --sequence.shuffle --sequence.seed=<run ID>`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.
+CI runs the unit tests in five parts of about the same length on five runners (`unit` job, split by the times in `tools/ci/unit-timings.json`, which `pnpm test:timings` writes; a stale file only makes the parts uneven, with a warning, `--shard`, Vitest blob reports; in each part the files run longest first), and the `coverage` job merges them (`vitest run --merge-reports --coverage`): one test report and the coverage floor over all of them. It runs them with `--retry 2`, and the tests of each file in a shuffled order (`--sequence.shuffle`) seeded with the run ID, so a test that depends on another test fails or shows as flaky ([TR8](testing-rules.md#tr8-independent)). To replay that order, run `pnpm vitest run --sequence.shuffle --sequence.seed=<run ID>`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.
 
 A flaky test is a bug in the test or in the code. Fix it. Do not add retries to it.
 
