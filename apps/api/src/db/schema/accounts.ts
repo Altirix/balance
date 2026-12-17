@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   date,
   foreignKey,
@@ -18,13 +19,14 @@ import { groups } from './groups';
 
 /**
  * Accounts (D52). An account holds no email, no name, and no password: only passkeys and the
- * SHA-256 of one recovery code. Dates only, no times (06 Privacy).
+ * SHA-256 of one recovery code. Dates only, no times (06 Privacy). An account that signs in only
+ * through SSO (D57) has no recovery code: the provider is its way back in.
  */
 export const accounts = pgTable(
   'accounts',
   {
     id: uuid('id').primaryKey(),
-    recoveryHash: bytea('recovery_hash').notNull(),
+    recoveryHash: bytea('recovery_hash'),
     createdOn: date('created_on', { mode: 'string' }).notNull(),
   },
   (t) => [
@@ -66,7 +68,9 @@ export const accountPasskeys = pgTable(
 /**
  * Sessions of an account (D52): one row for each signed-in device. `session_hash` is SHA-256 of
  * the 128-bit session; the session itself is never stored. `id` orders the rows, so the oldest
- * session is dropped first at the cap.
+ * session is dropped first at the cap. A session made through SSO (D57) ends after `expires_on`.
+ * A `link_only` session (an account with no SSO link on a server with `SSO_ONLY=true`) opens the
+ * account screen only: it cannot act as a linked member until the account links SSO.
  */
 export const accountSessions = pgTable(
   'account_sessions',
@@ -77,6 +81,8 @@ export const accountSessions = pgTable(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     createdOn: date('created_on', { mode: 'string' }).notNull(),
     id: bigint('id', { mode: 'number' }).notNull().generatedAlwaysAsIdentity(),
+    expiresOn: date('expires_on', { mode: 'string' }),
+    linkOnly: boolean('link_only').notNull().default(false),
   },
   (t) => [
     index('account_sessions_account_id_id_idx').on(t.accountId, t.id),
@@ -109,6 +115,57 @@ export const accountChallenges = pgTable(
       sql`${t.kind} in ('register', 'sign_in', 'add_passkey', 'pair')`,
     ),
     check('account_challenges_secret_len', sql`length(${t.secret}) between 1 and 128`),
+  ],
+);
+
+/**
+ * The SSO identity of an account (D57): at most one for each account, and each identity on one
+ * account. `identity_hash` is SHA-256 of the issuer and the `sub` claim; no name or email is kept.
+ */
+export const accountSsoLinks = pgTable(
+  'account_sso_links',
+  {
+    accountId: uuid('account_id')
+      .primaryKey()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    identityHash: bytea('identity_hash').notNull(),
+    linkedOn: date('linked_on', { mode: 'string' }).notNull(),
+    lastUsedOn: date('last_used_on', { mode: 'string' }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('account_sso_links_identity_hash_key').on(t.identityHash),
+    check('account_sso_links_identity_hash_len', sql`octet_length(${t.identityHash}) = 32`),
+  ],
+);
+
+/**
+ * SSO sign-ins in flight (D57): one row from the start to the callback, deleted when used. The
+ * `state` and the browser cookie are stored as SHA-256; the nonce and the PKCE verifier only bind
+ * the answer of the provider to this row. A sign-in carries the session hash the device made; a
+ * link carries the account it links.
+ */
+export const accountSsoFlows = pgTable(
+  'account_sso_flows',
+  {
+    stateHash: bytea('state_hash').primaryKey(),
+    browserHash: bytea('browser_hash').notNull(),
+    nonce: text('nonce').notNull(),
+    codeVerifier: text('code_verifier').notNull(),
+    sessionHash: bytea('session_hash'),
+    accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('account_sso_flows_expires_at_idx').on(t.expiresAt),
+    check('account_sso_flows_state_hash_len', sql`octet_length(${t.stateHash}) = 32`),
+    check('account_sso_flows_browser_hash_len', sql`octet_length(${t.browserHash}) = 32`),
+    check('account_sso_flows_session_hash_len', sql`octet_length(${t.sessionHash}) = 32`),
+    check('account_sso_flows_nonce_len', sql`length(${t.nonce}) between 1 and 128`),
+    check('account_sso_flows_verifier_len', sql`length(${t.codeVerifier}) between 43 and 128`),
+    check(
+      'account_sso_flows_one_purpose',
+      sql`(${t.sessionHash} is null) <> (${t.accountId} is null)`,
+    ),
   ],
 );
 

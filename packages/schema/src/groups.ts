@@ -295,6 +295,16 @@ export const InstanceResponse = z.strictObject({
    * server still parses; absent means no accounts.
    */
   accounts: z.optional(z.boolean()),
+  /**
+   * SSO sign-in (D57, `SSO_ISSUER`): the name on the button, and whether it is the only way in.
+   * Absent: no SSO.
+   */
+  sso: z.optional(
+    z.strictObject({
+      name: z.string().check(z.minLength(1), z.maxLength(40)),
+      only: z.boolean(),
+    }),
+  ),
 });
 export type InstanceResponse = z.infer<typeof InstanceResponse>;
 

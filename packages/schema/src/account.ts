@@ -114,6 +114,42 @@ export const CODE_INCORRECT_CODE = 'code_incorrect';
 export const MEMBER_LINKED_CODE = 'member_linked';
 /** Error code (409): the last passkey of an account cannot be removed. */
 export const LAST_PASSKEY_CODE = 'last_passkey';
+/** The server signs in through SSO only, or this account must link SSO first (D57). */
+export const SSO_ONLY_CODE = 'sso_only';
+/** Removing this way in would leave the account with none (D57). */
+export const LAST_WAY_IN_CODE = 'last_way_in';
+/** The SSO identity is linked to another account (D57). */
+export const SSO_IN_USE_CODE = 'sso_in_use';
+/** The account has no SSO link (D57). */
+export const NO_SSO_CODE = 'no_sso';
+/** The provider could not be reached (D57). */
+export const SSO_UNAVAILABLE_CODE = 'sso_unavailable';
+
+/**
+ * How an SSO sign-in ended (D57): the `sso` query parameter of `/account` after the callback.
+ * `signed_in` and `linked` succeeded; `created` is a sign-in that made the account.
+ */
+export const SSO_RESULTS = [
+  'signed_in',
+  'created',
+  'linked',
+  'cancelled',
+  'not_allowed',
+  'in_use',
+  'already_linked',
+  'expired',
+  'unavailable',
+  'failed',
+] as const;
+export type SsoResult = (typeof SSO_RESULTS)[number];
+
+/** Body of the SSO sign-in start: the session the device made, as for the other sign-ins. */
+export const StartSsoRequest = z.strictObject({ session: AccountSession });
+export type StartSsoRequest = z.infer<typeof StartSsoRequest>;
+
+/** Answer of an SSO start: the provider's sign-in page to open. */
+export const SsoStartResponse = z.strictObject({ url: z.url({ protocol: /^https?$/ }) });
+export type SsoStartResponse = z.infer<typeof SsoStartResponse>;
 
 /** Longest label of a passkey, as the device names it ("Phone", "Laptop"). */
 export const MAX_PASSKEY_LABEL_LENGTH = 40;
@@ -255,6 +291,12 @@ export const AccountResponse = z.strictObject({
   passkeys: z.array(PasskeyInfo).check(z.maxLength(100, { abort: true })),
   /** Devices signed in to the account, this one included. */
   sessions: z.int().check(z.gte(0)),
+  /** The SSO link (D57), or null. */
+  sso: z.nullable(z.strictObject({ linked_on: IsoDate, last_used_on: IsoDate })),
+  /** True when the account has a recovery code. An SSO-only account has none. */
+  recovery: z.boolean(),
+  /** True when this session opens the account screen only, until the account links SSO. */
+  link_only: z.boolean(),
 });
 export type AccountResponse = z.infer<typeof AccountResponse>;
 

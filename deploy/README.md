@@ -322,6 +322,7 @@ docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_US
 | `config/migrate.env.example` | The migration job: only `DATABASE_URL`. |
 | `config/worker.env.example` | Worker: tick, health file, exchange rates, clean up, retention. |
 | `config/web.env.example` | Caddy: the site address (your domain) and the API upstream. |
+| `config/sso.env.example` | Optional single sign-on for accounts. Copy it to `config/sso.env` to turn it on. See [SSO sign-in (optional)](#sso-sign-in-optional). |
 | `config/*.env` | Your real settings, copied from the examples. Ignored by git. Never commit them. |
 
 ## First deploy checklist
@@ -1086,6 +1087,62 @@ Choose the address with care. A passkey works only on the address it was made on
 | Worker | The worker finishes due resets. It clears the payment details of the member and unlinks it. Run the worker when accounts are on. |
 | Group delete | The purge removes the links, admins, claims, resets, and log of the group. Accounts stay. |
 | A person lost every passkey and the recovery code | Another linked member starts a reset in the app. With too few linked members, it ends after 7 days by itself. |
+
+## SSO sign-in (optional)
+
+With accounts on, people can also sign in with your own OpenID Connect provider (D57), and so with the passkey they already keep there. People with no login at the provider keep using Balance's own passkeys. An operator can allow provider users only.
+
+The settings live in their own file. Compose reads `config/sso.env` when it exists, so the file being there is the switch. It needs Docker Compose 2.24 or newer.
+
+```bash
+cp config/sso.env.example config/sso.env
+docker compose -f deploy/compose.yaml up -d api
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `SSO_ISSUER` | unset (off) | The issuer URL. `https`, no query. Balance reads `<issuer>/.well-known/openid-configuration`. |
+| `SSO_CLIENT_ID` | none | The client ID at the provider. |
+| `SSO_CLIENT_SECRET` or `SSO_CLIENT_SECRET_FILE` | none | The client secret, or a file that holds it. Set one, or neither for a public client. |
+| `SSO_NAME` | `SSO` | The name on the button, "Continue with Kanidm". |
+| `SSO_ONLY` | `false` | `true`: new accounts only through the provider. Passkey sign-in, recovery codes and device codes are closed. An older account with no link keeps its locked members, but can only link the provider. |
+| `SSO_ALLOWED_GROUPS` | unset | A comma list. The ID token `groups` claim must hold one of them. |
+| `SSO_SESSION_DAYS` | `30` | Days a session made through the provider lasts. Then the device signs in at the provider again. |
+
+Register this redirect URI at the provider, with your `PASSKEY_ORIGIN` in front:
+
+```
+https://balance.example.org/v1/accounts/sso/callback
+```
+
+### Kanidm
+
+Kanidm gives each client its own issuer, wants PKCE S256, and signs ID tokens with ES256. Balance handles all three. Limit who may sign in with a scope map on a group, and leave `SSO_ALLOWED_GROUPS` unset. Run these with the Kanidm CLI, signed in as an admin:
+
+```bash
+kanidm group create balance_users
+kanidm group add-members balance_users <your-login>
+kanidm system oauth2 create balance "Balance" https://balance.example.org
+kanidm system oauth2 add-redirect-url balance https://balance.example.org/v1/accounts/sso/callback
+kanidm system oauth2 update-scope-map balance balance_users openid
+kanidm system oauth2 show-basic-secret balance
+```
+
+Then in `config/sso.env`:
+
+```
+SSO_ISSUER=https://idm.example.org/oauth2/openid/balance
+SSO_CLIENT_ID=balance
+SSO_CLIENT_SECRET=<the secret from show-basic-secret>
+SSO_NAME=Kanidm
+```
+
+| Topic | Detail |
+|---|---|
+| What is stored | The SHA-256 of the issuer and the provider's user ID, and the link and last use dates. No email and no name. A sign-in in progress keeps its state, nonce and PKCE verifier for 10 minutes. |
+| Move to the provider only | A signed-in person links the provider, then picks "Use Kanidm only". That removes the account's app passkeys and its recovery code. Recovery is then done at the provider. |
+| Turning on `SSO_ONLY` | At the next start, every account with no link gets a link-only session: it can open the account screen, link the provider, sign out, or delete the account. Its members stay locked. |
+| Provider down | The button answers "Kanidm can't be reached right now". App passkeys still work unless `SSO_ONLY=true`. |
 
 ## Public demo group
 

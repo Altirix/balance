@@ -8,7 +8,7 @@ This file says what Balance stores, who can read it, and what leaves the server.
 
 | Promise | How we enforce it |
 |---|---|
-| No account needed | Access uses a 128-bit group link. The server stores only its hash (D01). An account is optional (D52). It has no email, no password, and no name. It holds passkey public keys and hashes only. |
+| No account needed | Access uses a 128-bit group link. The server stores only its hash (D01). An account is optional (D52). It has no email, no password, and no name. It holds passkey public keys and hashes only. With single sign-on (D57) it holds the hash of the provider's user ID, never an email or name. |
 | No email | No email field in any Zod schema. A schema test fails if a field name contains "email". |
 | No tracking | No analytics package. The Content-Security-Policy starts from `default-src 'none'` and allows only the app's own origin, so the browser blocks third-party origins. |
 | No third-party scripts | CI loads the built app in a browser. The check fails on any request to another origin. |
@@ -30,6 +30,7 @@ This file says what Balance stores, who can read it, and what leaves the server.
 | Operator tool (`balance-admin`) | Nothing of its own. It reads the tables above. It keeps no log and no copy. | Let the operator list groups, check sizes, delete a group, and make a group | Not stored | Server operator |
 | Account: passkey public keys, credential IDs, labels, recovery code hash, session hashes, dates (D52) | Server database | Optional sign-in that locks a member | Until the person deletes the account. Sessions and passkeys can be removed one by one. | Server operator. Passkey labels show only to the account. |
 | Member links, admins, claim code hashes, resets, security log (D52) | Server database | Lock a member, hand out claims, reset a lost account | Same as group. A link also goes when the account is deleted. | Link holders see which members are linked, the admins, resets, and the log. Never the account ID. Server operator. |
+| Single sign-on link: SHA-256 of the provider issuer and user ID, link and last use dates; sign-in flow state for 10 minutes (D57) | Server database | Sign in with the operator's provider | Until the person unlinks it or deletes the account. A flow goes once used or expired. | Server operator. The provider knows when a person signs in to Balance. |
 | Tombstone: SHA-256 of the group ID and of the last token | Server database | Answer 410 to late requests. Stop the same group ID from coming back. | Kept for good. No name, no date, no content. | Server operator (hashes only) |
 | Events (expenses, shares, settlements, rollbacks) | Server database and device | Balances, log, sync | Same as group | Link holders, server operator |
 | Group link token | Full token in the link on devices. Server stores the hash only. | Access key | Until link rotation or group delete | Link holders |
@@ -73,6 +74,7 @@ flowchart LR
 | Rate fetch | Worker | Date, base currency code, the provider key (`ECB`), and with `RATES_FALLBACK=blend` a list of currency codes; a fixed User-Agent. The provider also sees the server's own IP address. | Group data, IP of users, cookies | Worker only. Browsers never call the provider; they read the server's `GET /v1/rates`. `RATES_ENABLED=false` turns it off. |
 | Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
 | Hosted receipt scan | API, for one scan job | The photos of that scan, in order, and fixed reading instructions. The operator's API key. The provider also sees the server's own IP address. A receipt photo can show personal data: the shop and its address, the date and time, what was bought, and often the last digits of a card or a loyalty number. | Group name, member names, the group link, other events, user IP addresses, device IDs | Only with `SCAN_PROVIDER=anthropic` or `openai-compatible` in the operator's `config/api.env`. With `openai-compatible` the photos go to the operator's endpoint and the provider behind it, named to members by `SCAN_OPENAI_SENT_TO`; a gateway may log requests unless the operator turns content logging off. Off by default. Each scan is a choice of the member in the app: "External LLM". The on-device reader is the default and sends nothing. The server does not store the photos after the job. Anthropic's own terms set what it keeps. Photo budgets per IP and per group cap the volume. |
+| Single sign-on (D57) | API, when a person picks "Continue with" the provider | The client ID, the redirect address, a PKCE challenge, state and nonce; then the one-time code, the client secret and the PKCE verifier. The provider sends back an ID token with its user ID. | Group data, members, names, emails. Balance asks for the `openid` scope only (plus `groups` when `SSO_ALLOWED_GROUPS` is set). | Off until the operator writes `config/sso.env`. The provider is the operator's own. |
 
 Comparing the two readers adds no new flow. "Compare with the LLM" (or "Compare with the external LLM" after a reload) sends the photos like any other server scan. It never starts by itself. The app shows the same words as the capture view first. They say when the photos go on to Anthropic, or to the provider the server names. Nothing is sent until the member taps "Send the photos and compare". Turning on both readers on the capture screen is off by default and asks again before the photos go. "Compare with on-device OCR" sends nothing. Both readings and the choices stay in memory with the scan's draft. The expense keeps the final lines, and the kept pictures of section 3b. The photos for the server get the same re-encode as attachments. It removes all metadata (place, time, camera) before they leave the device.
 
@@ -125,7 +127,7 @@ The server operator can already read the database. `balance-admin` adds convenie
 | Email address | Never |
 | Phone number | Never |
 | Real name (member names are free text the group chooses) | Never required |
-| Account password | Never. An account signs in with passkeys only (D52). |
+| Account password | Never. An account signs in with passkeys (D52), or at the operator's own sign-on provider (D57). |
 | Location, including photo EXIF data | Removed on the device before upload (D19) |
 | Contacts list | Never |
 | Advertising ID | Never |

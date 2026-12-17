@@ -33,6 +33,16 @@ export class AccountServer {
   /** Approve a device code as soon as it is offered, as if a signed-in device scanned it. */
   approveOnOffer = false;
   accounts = true;
+  /** SSO of the server (D57), or null for none. */
+  sso: { name: string; only: boolean } | null = null;
+  /** The SSO link of the account, or null. */
+  ssoLink: { linked_on: string; last_used_on: string } | null = null;
+  /** True: the account's sessions open the account screen only (SSO-only server, no link). */
+  linkOnly = false;
+  /** The session an SSO sign-in started with, until the provider sends the browser back. */
+  ssoPending: string | null = null;
+  /** The provider's sign-in page the start answers with. */
+  readonly ssoUrl = 'https://idm.example.org/ui/oauth2?state=s';
   readonly calls: string[] = [];
 
   constructor(readonly groupId: string) {}
@@ -72,6 +82,9 @@ export class AccountServer {
       created_on: '2026-12-01',
       passkeys: this.passkeys,
       sessions: this.sessions.size,
+      sso: this.ssoLink,
+      recovery: this.recovery !== null,
+      link_only: this.linkOnly,
     };
   }
 
@@ -88,7 +101,12 @@ export class AccountServer {
     const path = url.pathname.replace(/^\/v1/, '');
     this.calls.push(path);
     if (path === '/instance') {
-      return this.reply({ group_creation: 'open', demo: false, accounts: this.accounts });
+      return this.reply({
+        group_creation: 'open',
+        demo: false,
+        accounts: this.accounts,
+        ...(this.sso === null ? {} : { sso: this.sso }),
+      });
     }
     if (path.startsWith('/accounts')) return this.accountRoute(path, session, body);
     const base = `/groups/${this.groupId}`;
@@ -138,6 +156,9 @@ export class AccountServer {
         return this.reply({ expires_in: 300 });
       case '/accounts/device-code/claim':
         return this.claimDevice(body);
+      case '/accounts/sso/start':
+        this.ssoPending = String(body.session);
+        return this.reply({ url: this.ssoUrl });
     }
     if (session === null || !this.sessions.has(session)) {
       return this.error('session_invalid', 401);
@@ -173,6 +194,17 @@ export class AccountServer {
       case '/accounts/me/delete':
         this.sessions.clear();
         return this.reply({});
+      case '/accounts/me/sso/start':
+        return this.reply({ url: this.ssoUrl });
+      case '/accounts/me/sso/move':
+        if (this.ssoLink === null) return this.error('no_sso', 409);
+        this.passkeys = [];
+        this.recovery = null;
+        return this.reply(this.account());
+      case '/accounts/me/sso/unlink':
+        if (this.passkeys.length === 0) return this.error('last_way_in', 409);
+        this.ssoLink = null;
+        return this.reply(this.account());
     }
     const remove = /^\/accounts\/me\/passkeys\/(\d+)\/remove$/.exec(path);
     if (remove !== null) {
@@ -257,5 +289,12 @@ export class AccountServer {
         return this.error('not_found', 404);
     }
     return this.reply(this.linkView(session));
+  }
+
+  /** The provider signed the person in: the pending session now opens a linked account. */
+  finishSsoSignIn(): void {
+    if (this.ssoPending !== null) this.sessions.add(this.ssoPending);
+    this.ssoPending = null;
+    this.ssoLink = { linked_on: '2026-12-17', last_used_on: '2026-12-17' };
   }
 }
