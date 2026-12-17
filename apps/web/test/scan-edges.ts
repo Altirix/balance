@@ -9,10 +9,12 @@ import type {
   ScanWarning,
 } from '@balance/schema';
 import { vi } from 'vitest';
+import { PADDLE_READING, type OcrLine, type OcrPage } from '@balance/receipt-reader';
 import { ApiError } from '../src/api/client';
 import type { PreparedImage } from '../src/features/attachments/image';
 import { SCAN_POLL_INTERVAL_MS } from '../src/features/scan/constants';
 import type { ScanLimits } from '../src/features/scan/run';
+import { OcrError, type OcrEngine, type ReaderModule } from '../src/features/scan/ocr/device';
 /** A valid 22 character job ID. */
 const JOB_ID = 'AAAAAAAAAAAAAAAAAAAAAA';
 
@@ -21,6 +23,10 @@ const JOB_ID = 'AAAAAAAAAAAAAAAAAAAAAA';
  * the scan session, the runs, the reader's layout and joins, the review and the form.
  *
  * - The scan server: `api/scan` (status, start, read). Mock it with `scanApi`.
+ * - The OCR engine of the device: the PaddleOCR module. Mock `ocr/paddle-engine` with
+ *   `paddleModule`. The engine answers each picture with the next page of `deviceOcr`.
+ * - The browser's picture tools: `createImageBitmap`, the canvas, and Cache Storage for the
+ *   reader files (`installBrowserPictures`).
  * - The image pipeline (`prepareImage`, a canvas in the browser): mock it with `fakePrepare`.
  *
  * Every receipt, shop and amount is made up.
@@ -50,8 +56,8 @@ export const ONE_PHOTO: ScanLimits = {
 
 /** One scan as the server got it. */
 export interface ServerScan {
-  /** Photos in the request. */
-  photos: number;
+  /** The photos in the request, in order, each as the text of the picked file. */
+  photos: string[];
   /** The OCR lines of the device reading that went with them, or null. */
   ocr: ScanOcrLines | null;
 }
@@ -63,6 +69,27 @@ type Answer =
   /** The job stays running until the app gives up or cancels. */
   | { kind: 'hold' };
 
+/** A gate that a fake waits at while it is closed. */
+class Gate {
+  private opened: Promise<void> = Promise.resolve();
+  private release: () => void = () => undefined;
+
+  close(): void {
+    this.opened = new Promise((resolve) => {
+      this.release = resolve;
+    });
+  }
+
+  open(): void {
+    this.release();
+    this.opened = Promise.resolve();
+  }
+
+  pass(): Promise<void> {
+    return this.opened;
+  }
+}
+
 /**
  * A scan server in memory. Queue what it answers with `reads`, `fails`, `refuses` or `holds`
  * before the photo is picked; it answers each new scan with the next one in the queue.
@@ -73,6 +100,8 @@ class FakeScanServer {
   readonly received: ServerScan[] = [];
   /** Times the app asked for the status. */
   statusReads = 0;
+  /** While closed, a sent scan waits before the server takes it (the upload is on its way). */
+  readonly upload = new Gate();
   private queue: Answer[] = [];
   private jobs = new Map<string, Answer>();
   /** Answers queued and not given yet. */
@@ -85,6 +114,7 @@ class FakeScanServer {
     this.queue = [];
     this.jobs.clear();
     this.unanswered = 0;
+    this.upload.open();
   }
 
   /** The next scan reads this draft. `itemLines`: OCR line numbers per item, as a server that read the lines gives. */
@@ -117,6 +147,15 @@ class FakeScanServer {
     this.queue.push({ kind: 'hold' });
   }
 
+  /** Every job held with `holds` ends now as a reading of this draft. */
+  release(draft: ScanDraft, warnings: ScanWarning[] = []): void {
+    for (const [id, answer] of this.jobs) {
+      if (answer.kind !== 'hold') continue;
+      this.jobs.set(id, { kind: 'job', job: { job_id: id, status: 'done', draft, warnings } });
+      this.unanswered += 1;
+    }
+  }
+
   /** True while an answer queued with `reads` or `fails` has not reached the app. */
   get waiting(): boolean {
     return this.unanswered > 0;
@@ -141,8 +180,11 @@ class FakeScanServer {
       signal?: AbortSignal,
       ocr: ScanOcrLines | null = null,
     ): Promise<ScanJobCreatedResponse> => {
+      await this.upload.pass();
       if (signal?.aborted === true) throw new DOMException('Aborted', 'AbortError');
-      this.received.push({ photos: Array.isArray(upload) ? upload.length : 1, ocr });
+      const uploads = (Array.isArray(upload) ? upload : [upload]) as { blob: Blob }[];
+      const photos = await Promise.all(uploads.map(async (u) => fromPrepared(await u.blob.text())));
+      this.received.push({ photos, ocr });
       const answer = this.queue.shift() ?? { kind: 'hold' };
       if (answer.kind === 'refuse') {
         this.unanswered -= 1;
@@ -186,7 +228,11 @@ export const scanApi = {
  * still moving) so that wait can pass at once: call this in `beforeEach`.
  */
 export function useScanClock(): void {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout'],
+    shouldAdvanceTime: true,
+    advanceTimeDelta: 1,
+  });
 }
 
 /** Lets the app's waits between two reads of a job pass until the server has given its answers. */
@@ -201,21 +247,250 @@ export async function serverAnswers(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The OCR engine of the device
+
+/** A page of text lines, one under another, as the engine reads a straight receipt. */
+export function receiptPage(...texts: string[]): OcrPage {
+  const lines: OcrLine[] = texts.map((text, i) => ({
+    text,
+    confidence: 95,
+    bbox: { x0: 20, y0: 20 + i * 40, x1: 380, y1: 50 + i * 40 },
+  }));
+  return { lines, width: 400, height: 40 * texts.length + 40 };
+}
+
+/** The tea room receipt: Tea ×2 5.00, Cake 2.00, VAT 1.40, total 8.40. It adds up. */
+export const TEA_ROOM: OcrPage = receiptPage(
+  'Tea',
+  '2 @ 2.50 5.00',
+  'Cake 2.00',
+  'Subtotal 7.00',
+  'VAT 1.40',
+  'Total 8.40',
+);
+
+type Reading = OcrPage | { fail: OcrError['code'] } | 'hold';
+
+/** A reader file of the fake engine: its bytes, size and pin. */
+const READER_BYTES = 3_000_000;
+const READER_FILE = new Uint8Array(READER_BYTES);
+const READER_URL = '/ocr/test-model.onnx';
+const READER_CACHE = 'balance-ocr-test';
+const READER_SHA = createHash('sha256').update(READER_FILE).digest('hex');
+
+/**
+ * The engine of the device. Each picture it gets is answered with the next reading of the queue;
+ * with none left it reads no line. `hold` reads until the run is cancelled.
+ */
+class FakeDeviceOcr {
+  private queue: Reading[] = [];
+  /** Pictures the engine was given. */
+  pictures = 0;
+  terminated = 0;
+
+  reset(): void {
+    this.queue = [];
+    this.pictures = 0;
+    this.terminated = 0;
+  }
+
+  /** The next pictures read as these pages, in order. */
+  reads(...pages: OcrPage[]): void {
+    this.queue.push(...pages);
+  }
+
+  /** The next picture fails in the engine with this error. */
+  fails(code: OcrError['code']): void {
+    this.queue.push({ fail: code });
+  }
+
+  /** The next picture is read until the run is cancelled. */
+  holds(): void {
+    this.queue.push('hold');
+  }
+
+  readonly engine: OcrEngine = {
+    id: 'paddle',
+    reading: PADDLE_READING,
+    alive: false,
+    recognize: (_image, options) => {
+      this.pictures += 1;
+      const next = this.queue.shift() ?? { lines: [] };
+      if (next === 'hold') {
+        return new Promise((_resolve, reject) => {
+          const stop = () => reject(new OcrError('aborted'));
+          if (options.signal.aborted) stop();
+          options.signal.addEventListener('abort', stop, { once: true });
+        });
+      }
+      if ('fail' in next) return Promise.reject(new OcrError(next.fail));
+      options.onReading?.(1);
+      return Promise.resolve(next);
+    },
+    terminate: () => {
+      this.terminated += 1;
+      return Promise.resolve();
+    },
+  };
+}
+
+export const deviceOcr = new FakeDeviceOcr();
+
+/** The reader module the app loads at its first scan, with the fake engine. */
+export const paddleModule: { paddleReader: ReaderModule } = {
+  paddleReader: {
+    files: (origin) => ({
+      cacheName: READER_CACHE,
+      files: [
+        {
+          url: `${origin}${READER_URL}`,
+          pin: { bytes: READER_BYTES, sha256: READER_SHA } as never,
+        },
+      ],
+    }),
+    createEngine: () => deviceOcr.engine,
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// The browser's picture tools and Cache Storage
+
+/** Cache Storage in memory. `readerOnDevice` puts the reader files in it. */
+class MemoryCaches {
+  private stores = new Map<string, Map<string, Response>>();
+
+  clear(): void {
+    this.stores.clear();
+  }
+
+  /** The reader files are on the device (downloaded before). */
+  readerOnDevice(): void {
+    const store = new Map<string, Response>();
+    store.set(`${location.origin}${READER_URL}`, new Response(READER_FILE));
+    this.stores.set(READER_CACHE, store);
+  }
+
+  readonly storage = {
+    open: (name: string) => {
+      const store = this.stores.get(name) ?? new Map<string, Response>();
+      this.stores.set(name, store);
+      return Promise.resolve({
+        match: (url: string) => Promise.resolve(store.get(url)?.clone()),
+        put: (url: string, response: Response) => {
+          store.set(url, response);
+          return Promise.resolve();
+        },
+      });
+    },
+    keys: () => Promise.resolve([...this.stores.keys()]),
+    delete: (name: string) => Promise.resolve(this.stores.delete(name)),
+  };
+}
+
+export const browserCaches = new MemoryCaches();
+
+/**
+ * Serves the reader file on `fetch`. `stallAt`: the share of the bytes sent before the body
+ * waits, so a test can see the download on its way; `finish` sends the rest.
+ */
+export function serveReaderFiles(stallAt: number | null = null): { finish: () => void } {
+  const waiting: (() => void)[] = [];
+  const handler = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    if (!String(input).endsWith(READER_URL)) return Promise.reject(new TypeError('offline'));
+    if (stallAt === null) return Promise.resolve(new Response(READER_FILE));
+    const sent = Math.round(READER_BYTES * stallAt);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(READER_FILE.slice(0, sent));
+        waiting.push(() => {
+          controller.enqueue(READER_FILE.slice(sent));
+          controller.close();
+        });
+        init?.signal?.addEventListener('abort', () =>
+          controller.error(new DOMException('Aborted', 'AbortError')),
+        );
+      },
+    });
+    return Promise.resolve(new Response(body));
+  };
+  vi.stubGlobal('fetch', vi.fn(handler));
+  return { finish: () => waiting.splice(0).forEach((send) => send()) };
+}
+
+/** Size of every decoded picture: small, so the real preparation steps take no time. */
+const PICTURE_SIDE = 4;
+
+/** A 2D context that draws nothing and reads back white pixels. */
+function fakeContext(): CanvasRenderingContext2D {
+  const imageData = (width: number, height: number) => ({
+    width,
+    height,
+    data: new Uint8ClampedArray(width * height * 4).fill(255),
+    colorSpace: 'srgb',
+  });
+  const known: Record<string, unknown> = {
+    getImageData: (_x: number, _y: number, w: number, h: number) => imageData(w, h),
+    createImageData: (w: number, h: number) => imageData(w, h),
+    measureText: (text: string) => ({ width: text.length * 6 }),
+  };
+  return new Proxy(known, {
+    get: (target, key: string) => (key in target ? target[key] : () => undefined),
+    set: () => true,
+  }) as unknown as CanvasRenderingContext2D;
+}
+
+/**
+ * Stands in for the picture tools jsdom lacks (decode, canvas, PNG) and for Cache Storage, with
+ * the reader files on the device. Undo with `vi.unstubAllGlobals()` and `vi.restoreAllMocks()`.
+ */
+export function installBrowserPictures(): void {
+  browserCaches.clear();
+  browserCaches.readerOnDevice();
+  vi.stubGlobal('caches', browserCaches.storage);
+  vi.stubGlobal(
+    'createImageBitmap',
+    vi.fn(() =>
+      Promise.resolve({ width: PICTURE_SIDE, height: PICTURE_SIDE, close: () => undefined }),
+    ),
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+    () => fakeContext() as never,
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function toBlob(callback) {
+    callback(new Blob(['png'], { type: 'image/png' }));
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
 // The image pipeline
 
-/** The image pipeline: a small WebP of the photo, with no metadata. */
-export async function fakePrepare(file: Blob): Promise<PreparedImage> {
-  const bytes = new TextEncoder().encode(`RIFF....WEBP ${String(file.size)}`);
-  const digest = createHash('sha256')
-    .update(bytes)
-    .update(await file.text())
-    .digest('hex');
+const WEBP = 'RIFF....WEBP ';
+
+/** The picked file's text, from a picture the fake pipeline made. */
+const fromPrepared = (text: string) =>
+  text.startsWith(WEBP) ? (text.slice(WEBP.length).split('\n')[0] ?? '') : text;
+
+/** While closed, the image pipeline waits before it gives a picture (the photos are prepared). */
+export const imagePipeline = new Gate();
+
+/**
+ * The image pipeline: a WebP that carries the text of the picked file, with no metadata. It has
+ * one byte for each pixel of its longest side, so a smaller side makes a smaller file.
+ */
+export async function fakePrepare(
+  file: Blob,
+  options: { maxSide: number } = { maxSide: 1600 },
+): Promise<PreparedImage> {
+  await imagePipeline.pass();
+  const text = `${WEBP}${await file.text()}\n${'.'.repeat(options.maxSide)}`;
+  const bytes = new TextEncoder().encode(text);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
   return {
     blob: new Blob([bytes], { type: 'image/webp' }),
     width: 800,
     height: 1200,
     bytes: bytes.length,
     mime: 'image/webp',
-    sha256: digest,
+    sha256,
   };
 }

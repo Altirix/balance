@@ -1,21 +1,26 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ScanDraft } from '@balance/schema';
-import { createMemoryRouter } from '../src/app/router';
+import { SCAN_QUOTA_CODE, type ScanDraft } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
-import { getScanStatus } from '../src/api/scan';
-import { prepareImage } from '../src/features/attachments/image';
+import { ApiError } from '../src/api/client';
 import { saveReviewDraft } from '../src/features/scan/draft-slot';
-import { runOnePhoto, type StitchOutcome, runStitch } from '../src/features/scan/stitch/run';
 import { reviewFromScan } from '../src/features/scan/review';
-import { runScan, type ScanLimits, type ScanOutcome } from '../src/features/scan/run';
+import type { ScanLimits } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
-import { fakePrepared } from './attachments-support';
 import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
+import {
+  deviceOcr,
+  HOSTED,
+  installBrowserPictures,
+  ONE_PHOTO,
+  scanServer,
+  serverAnswers,
+  TEA_ROOM,
+  useScanClock,
+} from './scan-edges';
+import { choosePhotos, photo, readOnServerOnly, renderScan } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
 import {
   backToScanned,
@@ -29,48 +34,29 @@ import {
 } from './scanned-support';
 
 /*
- * Compare of the two readings (device and server) with fake readers: the entry in both
- * directions, the missing photos, the words before the photos go to the server, the choices and
- * the footer sums, the marks of the review, the confirm on edits and on saving, and the failure
- * and cancel of the second reading. The alignment and the checks are tested in core.
+ * Compare of the two readings (device and server): the entry in both directions, the missing
+ * photos, the words before the photos go to the server, the choices and the footer sums, the
+ * marks of the review, and the failure and cancel of the second reading. Only the edges are
+ * fakes: the scan server, the OCR engine of the device, and the image pipeline. The alignment
+ * and the checks are tested in core.
  */
 
-vi.mock('../src/api/scan', () => ({
-  getScanStatus: vi.fn(),
-  startScan: vi.fn(),
-  readScanJob: vi.fn(),
-}));
+vi.mock('../src/api/scan', () => import('./scan-edges').then((m) => m.scanApi));
+vi.mock('../src/features/scan/ocr/paddle-engine', () =>
+  import('./scan-edges').then((m) => m.paddleModule),
+);
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
-  prepareImage: vi.fn(),
-}));
-vi.mock('../src/features/scan/stitch/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/stitch/run')>()),
-  runOnePhoto: vi.fn(),
-  runStitch: vi.fn(),
-}));
-vi.mock('../src/features/scan/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/run')>()),
-  runScan: vi.fn(),
+  prepareImage: (await import('./scan-edges')).fakePrepare,
 }));
 
 const s = en.scan;
 const c = s.compare;
-const status = vi.mocked(getScanStatus);
-const scan = vi.mocked(runScan);
-const device = vi.mocked(runOnePhoto);
 
-const BASE: ScanLimits = {
-  enabled: true,
-  max_image_bytes: 2_097_152,
-  max_image_side: 4096,
-  scans_per_group_per_day: 20,
-};
-const HOSTED: ScanLimits = { ...BASE, provider: 'anthropic', max_photos: 4 };
-const LOCAL: ScanLimits = { ...BASE, provider: 'example', max_photos: 1 };
+const LOCAL: ScanLimits = { ...ONE_PHOTO, provider: 'example', max_photos: 1 };
 
-/** The device reading: 5.00 + 2.00 + 1.40 tax = 8.40. It balances. */
-const DEVICE: ScanDraft = gbpDraft();
+/** The device reading (the tea room receipt): 5.00 + 2.00 + 1.40 tax = 8.40. It balances. */
+const DEVICE_PAGE = TEA_ROOM;
 /** The server reading: Cake costs 2.50, and it has a Scone. It does not balance. */
 const SERVER: ScanDraft = gbpDraft({
   items: [
@@ -87,36 +73,18 @@ beforeEach(async () => {
   resetScanStatus();
   window.localStorage.clear();
   window.sessionStorage.clear();
-  status.mockReset().mockResolvedValue(HOSTED);
-  scan.mockReset();
-  device.mockReset();
-  vi.mocked(prepareImage)
-    .mockReset()
-    .mockImplementation(() => fakePrepared());
+  scanServer.reset(HOSTED);
+  deviceOcr.reset();
+  installBrowserPictures();
+  useScanClock();
   URL.createObjectURL = vi.fn(() => 'blob:test/1');
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   await resetAll();
-});
-
-function renderScan() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/group/scan'] });
-  render(<App router={router} />);
-  return router;
-}
-
-const photo = (name = 'receipt.jpg') => new File([name], name, { type: 'image/jpeg' });
-const deviceDone = (draft: ScanDraft = DEVICE): StitchOutcome => ({
-  kind: 'done',
-  draft,
-  warnings: [],
-  info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
-});
-const serverDone = (draft: ScanDraft = SERVER): ScanOutcome => ({
-  kind: 'done',
-  draft,
-  warnings: [],
 });
 
 async function review() {
@@ -124,24 +92,32 @@ async function review() {
 }
 
 /** The review of a device reading, with the server scan on. */
-async function openDeviceReview(files = [photo()]) {
-  device.mockResolvedValueOnce(deviceDone());
+async function openDeviceReview() {
+  deviceOcr.reads(DEVICE_PAGE);
   const router = renderScan();
-  await userEvent.upload(await screen.findByTestId('scan-file-input'), files);
+  await choosePhotos(photo());
   await review();
   return router;
 }
 
 /** The review of a server reading, from a server that reads one photo. */
 async function openServerReview() {
-  status.mockResolvedValue(LOCAL);
-  scan.mockResolvedValueOnce(serverDone());
+  scanServer.reset(LOCAL);
+  scanServer.reads(SERVER);
   renderScan();
-  // External LLM only: turn it on, then turn on-device OCR off.
-  await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
-  await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
-  await userEvent.upload(screen.getByTestId('scan-file-input'), photo());
+  await readOnServerOnly();
+  await choosePhotos(photo());
+  await serverAnswers();
   await review();
+}
+
+/** The compare view, open. */
+const compareView = () => screen.findByRole('region', { name: c.view.title });
+
+/** Sends the photos after the words, and waits for the server's reading. */
+async function sendForCompare() {
+  await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
+  await serverAnswers();
 }
 
 const rowName = (label: string) => new RegExp(`^${label}`);
@@ -151,13 +127,20 @@ const toDevice = () => screen.findByRole('button', { name: rowName(sc.compareDev
 /** Opens the compare view of the device review, sending the photos after the words. */
 async function openCompareView() {
   await openDeviceReview();
-  scan.mockResolvedValueOnce(serverDone());
+  scanServer.reads(SERVER);
   await userEvent.click(await toServer());
-  await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
-  await screen.findByTestId('compare-view');
+  await sendForCompare();
+  await compareView();
 }
 
 const radio = (name: string) => screen.getByRole('radio', { name });
+
+/** The row of the compare view about this line. */
+const lineGroup = (name: string) =>
+  screen.getByRole('group', { name: new RegExp(`\\b${name}\\b`) });
+
+/** The live sum under the compare view: the lines against the printed total. */
+const compareFooter = () => screen.getByText(/lines add up to/);
 
 describe('the entry on the review', () => {
   it('offers the server reading to a device draft, and the device reading to a server draft', async () => {
@@ -167,43 +150,34 @@ describe('the entry on the review', () => {
   });
 
   it('is not offered to a device draft when no server scan is on', async () => {
-    status.mockResolvedValue({ enabled: false });
+    scanServer.reset({ enabled: false });
     await openDeviceReview();
     expect(screen.queryByRole('button', { name: rowName(sc.compareServer) })).toBeNull();
   });
 
   it('offers the device reading to a server draft and reads on the device with no consent step', async () => {
     await openServerReview();
-    device.mockResolvedValueOnce(deviceDone());
+    deviceOcr.reads(DEVICE_PAGE);
     await userEvent.click(await toDevice());
-    expect(await screen.findByTestId('compare-view')).toBeVisible();
-    expect(device).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('compare-consent')).toBeNull();
-    expect(scan).toHaveBeenCalledTimes(1);
+    expect(await compareView()).toBeVisible();
+    expect(screen.queryByRole('region', { name: c.consent.title })).toBeNull();
+    expect(scanServer.received).toHaveLength(1);
   });
 });
 
 describe("the server reading with this device's OCR lines", () => {
   it('sends the OCR lines of the device reading with the photos', async () => {
-    const ocr = {
-      lines: ['LATTE 3.50', 'TOTAL 3.50'],
-      places: [
-        { photo: 0, box: { x0: 0.1, y0: 0.1, x1: 0.9, y1: 0.2 } },
-        { photo: 0, box: { x0: 0.1, y0: 0.3, x1: 0.9, y1: 0.4 } },
-      ],
-    };
-    const read = deviceDone();
-    const sent = serverDone();
-    if (read.kind !== 'done' || sent.kind !== 'done') throw new Error('expected drafts');
-    device.mockResolvedValueOnce({ ...read, ocr });
-    renderScan();
-    await userEvent.upload(await screen.findByTestId('scan-file-input'), [photo()]);
-    await review();
-    scan.mockResolvedValueOnce({ ...sent, itemLines: [[0]] });
+    scanServer.reset({ ...HOSTED, reads_ocr: true });
+    await openDeviceReview();
+    scanServer.reads(SERVER, [], [[0, 1], [2], []]);
+
     await userEvent.click(await toServer());
-    await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
-    await screen.findByTestId('compare-view');
-    expect(scan).toHaveBeenCalledWith(expect.objectContaining({ ocr: ocr.lines }));
+    await sendForCompare();
+
+    await compareView();
+    expect(scanServer.received).toEqual([
+      { photos: ['receipt.jpg'], ocr: DEVICE_PAGE.lines.map((l) => l.text) },
+    ]);
   });
 });
 
@@ -211,64 +185,49 @@ describe('before the photos go to the server', () => {
   it('shows the hosted words and sends nothing until the tap', async () => {
     await openDeviceReview();
     await userEvent.click(await toServer());
-    const consent = await screen.findByTestId('compare-consent');
-    const text = within(consent).getByTestId('compare-privacy').textContent ?? '';
-    expect(text).toBe(s.capture.privacyHosted);
-    expect(text).toMatch(/Anthropic's Claude API/);
-    expect(scan).not.toHaveBeenCalled();
+    const consent = await screen.findByRole('region', { name: c.consent.title });
+    expect(within(consent).getByText(s.capture.privacyHosted)).toBeVisible();
+    expect(s.capture.privacyHosted).toMatch(/Anthropic's Claude API/);
     await userEvent.click(within(consent).getByRole('button', { name: en.common.notNow }));
     await review();
-    expect(scan).not.toHaveBeenCalled();
+    expect(scanServer.received).toEqual([]);
   });
 
   it('keeps the generic words for a provider other than the Claude API', async () => {
-    status.mockResolvedValue({ ...LOCAL, max_photos: 2 });
+    scanServer.reset({ ...LOCAL, max_photos: 2 });
     await openDeviceReview();
     await userEvent.click(await toServer());
-    expect(await screen.findByTestId('compare-privacy')).toHaveTextContent(s.capture.privacy);
-    expect(screen.getByTestId('compare-privacy')).not.toHaveTextContent('Anthropic');
+    expect(await screen.findByText(s.capture.privacy)).toBeVisible();
+    expect(screen.queryByText(/Anthropic/)).toBeNull();
   });
 
   it('sends the photos as a normal scan, then opens the compare view', async () => {
     await openDeviceReview();
-    let finish: (o: ScanOutcome) => void = () => undefined;
-    scan.mockImplementationOnce(
-      (input) =>
-        new Promise((resolve) => {
-          finish = resolve;
-          input.onStage('uploading');
-        }),
-    );
+    scanServer.upload.close();
+    scanServer.reads(SERVER);
     await userEvent.click(await toServer());
+
     await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
+
     expect(await screen.findByText(s.progress.uploading)).toBeVisible();
-    expect(scan.mock.calls[0]?.[0].files).toHaveLength(1);
-    finish(serverDone());
-    expect(await screen.findByTestId('compare-view')).toBeVisible();
+    scanServer.upload.open();
+    await serverAnswers();
+    expect(await compareView()).toBeVisible();
+    expect(scanServer.received.map((scan) => scan.photos)).toEqual([['receipt.jpg']]);
   });
 
   it('says so when the server takes fewer photos than were taken', async () => {
-    status.mockResolvedValue({ ...HOSTED, max_photos: 2 });
-    vi.mocked(runStitch).mockResolvedValueOnce({
-      kind: 'done',
-      draft: DEVICE,
-      warnings: [],
-      info: { checkItems: [], checkLines: [], notes: [], suggestServer: false },
-      merge: { photos: 3, unreadable: [], messages: [] },
-    });
+    scanServer.reset({ ...HOSTED, max_photos: 2 });
+    deviceOcr.reads(DEVICE_PAGE, DEVICE_PAGE, DEVICE_PAGE);
     renderScan();
-    await userEvent.upload(await screen.findByTestId('scan-file-input'), [
-      photo('a.jpg'),
-      photo('b.jpg'),
-      photo('c.jpg'),
-    ]);
+    await choosePhotos(photo('a.jpg'), photo('b.jpg'), photo('c.jpg'));
     await review();
-    scan.mockResolvedValueOnce(serverDone());
+    scanServer.reads(SERVER);
     await userEvent.click(await toServer());
     expect(await screen.findByText(c.consent.fewer(2))).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: c.consent.send }));
-    await screen.findByTestId('compare-view');
-    expect(scan.mock.calls[0]?.[0].files).toHaveLength(2);
+    await sendForCompare();
+    await compareView();
+    expect(scanServer.received.map((scan) => scan.photos)).toEqual([['a.jpg', 'b.jpg']]);
     expect(screen.getByText(s.stitch.limitDropped(2, 2))).toBeVisible();
   });
 });
@@ -276,18 +235,19 @@ describe('before the photos go to the server', () => {
 describe('a failure or a cancel of the second reading', () => {
   it('goes back to the review as it was and names the reason', async () => {
     await openDeviceReview();
-    scan.mockResolvedValueOnce({ kind: 'failed', failure: { kind: 'unknown' } });
+    // An answer the app cannot read.
+    scanServer.refuses(new ApiError('response', 200, 'bad_response'));
     await userEvent.click(await toServer());
     await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
     await review();
     expect(await screen.findByText(new RegExp(s.failure.unknown.title))).toBeVisible();
     expect(itemRowNames()).toHaveLength(2);
-    expect(screen.queryByTestId('compare-view')).toBeNull();
+    expect(screen.queryByRole('region', { name: c.view.title })).toBeNull();
   });
 
   it('goes back to the review when the member cancels the scan', async () => {
     await openDeviceReview();
-    scan.mockImplementationOnce(() => new Promise(() => undefined));
+    scanServer.holds();
     await userEvent.click(await toServer());
     await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
@@ -297,21 +257,19 @@ describe('a failure or a cancel of the second reading', () => {
 
   it('counts a refusal of the server like any scan (the quota)', async () => {
     await openDeviceReview();
-    scan.mockResolvedValueOnce({
-      kind: 'failed',
-      failure: { kind: 'quota', retryAfter: 60 } as never,
-    });
+    scanServer.refuses(new ApiError('http', 429, SCAN_QUOTA_CODE, 60));
     await userEvent.click(await toServer());
     await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
     await review();
-    expect(screen.queryByTestId('compare-view')).toBeNull();
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByRole('region', { name: c.view.title })).toBeNull();
   });
 });
 
 describe('photos that are gone after a reload', () => {
   it('says so, offers to pick them again, and reads both ways', async () => {
     const state = reviewFromScan(
-      DEVICE,
+      gbpDraft(),
       [],
       { date: '2026-01-01', payerId: 'm1', currency: 'GBP' },
       {
@@ -325,62 +283,68 @@ describe('photos that are gone after a reload', () => {
     renderScan();
     await review();
     await userEvent.click(await screen.findByRole('button', { name: c.entry.toServer }));
-    expect(await screen.findByTestId('compare-gone')).toHaveTextContent(c.entry.gone);
-    expect(scan).not.toHaveBeenCalled();
-    device.mockResolvedValueOnce(deviceDone());
-    scan.mockResolvedValueOnce(serverDone());
+    expect(await screen.findByText(c.entry.gone)).toBeVisible();
+    deviceOcr.reads(DEVICE_PAGE);
+    scanServer.reads(SERVER);
+    // The input is hidden behind "Choose the photos again".
     await userEvent.upload(screen.getByTestId('compare-photos-input'), photo());
-    await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
-    expect(await screen.findByTestId('compare-view')).toBeVisible();
-    expect(device).toHaveBeenCalledTimes(1);
-    expect(scan).toHaveBeenCalledTimes(1);
+    await sendForCompare();
+    expect(await compareView()).toBeVisible();
+    expect(screen.getByRole('region', { name: en.common.onDeviceOcr })).toHaveTextContent(
+      c.view.lines(2),
+    );
+    expect(scanServer.received).toHaveLength(1);
   });
 });
 
 describe('the compare view', () => {
   it('shows a header for each reading with its lines, sums, and balance', async () => {
     await openCompareView();
-    const dev = screen.getByTestId('compare-head-device');
+    const dev = screen.getByRole('region', { name: en.common.onDeviceOcr });
     expect(dev).toHaveTextContent(c.view.lines(2));
-    expect(dev).toHaveTextContent(en.common.onDeviceOcr);
-    expect(screen.getByTestId('compare-head-device-state')).toHaveTextContent(c.view.balanced);
-    expect(screen.getByTestId('compare-head-device-state')).toHaveAttribute('data-state', 'ok');
-    const srv = screen.getByTestId('compare-head-server');
+    expect(dev).toHaveTextContent(c.view.balanced);
+    const srv = screen.getByRole('region', { name: en.common.externalLlm });
     expect(srv).toHaveTextContent(c.view.lines(3));
     expect(srv).toHaveTextContent(/Printed total .*8\.40/);
-    expect(screen.getByTestId('compare-head-server-state')).toHaveAttribute('data-state', 'bad');
-    expect(screen.getByTestId('compare-head-server-state')).toHaveTextContent(/Off by .*2\.00/);
-    expect(screen.getByTestId('compare-suggestion')).toHaveTextContent(c.view.suggestA);
+    expect(srv).toHaveTextContent(/Off by .*2\.00/);
+    expect(screen.getByText(c.view.suggestA)).toBeVisible();
   });
 
   it('collapses the lines that agree and keeps the differences visible', async () => {
     await openCompareView();
-    const agree = screen.getByTestId('compare-agree');
-    const toggle = within(agree).getByRole('button', { name: c.view.agree(1) });
+    const toggle = screen.getByRole('button', { name: c.view.agree(1) });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getAllByTestId('compare-row')).toHaveLength(2);
+    expect(lineGroup('Cake')).toBeVisible();
+    expect(lineGroup('Scone')).toBeVisible();
+    expect(screen.queryByRole('group', { name: /\bTea\b/ })).toBeNull();
+    expect(screen.getByText('Tea')).not.toBeVisible();
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(within(agree).getByText('Tea')).toBeVisible();
+    expect(screen.getByText('Tea')).toBeVisible();
   });
 
   it('marks differing fields with an icon and words, and one-sided rows by where they are', async () => {
     await openCompareView();
-    const [cake, scone] = screen.getAllByTestId('compare-row');
-    expect(within(cake as HTMLElement).getByText(en.common.readersDiffer)).toBeVisible();
-    const price = (cake as HTMLElement).querySelectorAll('[data-field="price"]');
-    expect(price).toHaveLength(2);
-    expect(price[0]?.textContent).toContain('≠');
-    expect(price[0]?.textContent).toContain(c.fields.price);
-    expect(within(scone as HTMLElement).getByText(c.view.onlyServer)).toBeVisible();
-    expect(within(scone as HTMLElement).getByText(c.notFound(c.deviceLower))).toBeVisible();
+    const cake = within(lineGroup('Cake'));
+    expect(cake.getByText(en.common.readersDiffer)).toBeVisible();
+    // Both sides mark the price: an icon and the words.
+    const marks = cake.getAllByText((_, el) =>
+      el?.children.length === 0 ? false : (el?.textContent ?? '').startsWith(`≠`),
+    );
+    expect(marks.map((m) => m.textContent)).toEqual([
+      expect.stringContaining(c.fields.price),
+      expect.stringContaining(c.fields.price),
+    ]);
+    const scone = within(lineGroup('Scone'));
+    expect(scone.getByText(c.view.onlyServer)).toBeVisible();
+    expect(scone.getByText(c.notFound(c.deviceLower))).toBeVisible();
   });
 
   it('starts on the side that balances, with accessible radios, and a live footer', async () => {
     await openCompareView();
     expect(radio(c.view.choiceName('Cake', c.view.useDevice))).toBeChecked();
     expect(radio(c.view.choiceName('Scone', c.view.leaveLine))).toBeChecked();
-    const footer = screen.getByTestId('compare-footer');
+    const footer = compareFooter();
     expect(footer).toHaveTextContent(
       /lines add up to .*8\.40\. Printed total .*8\.40\. They match\./,
     );
@@ -397,10 +361,10 @@ describe('the compare view', () => {
     await userEvent.click(screen.getByRole('button', { name: c.view.useAllServer }));
     expect(radio(c.view.choiceName('Cake', c.view.useServer))).toBeChecked();
     expect(radio(c.view.choiceName('Scone', c.view.keepLine(c.serverLower)))).toBeChecked();
-    expect(screen.getByTestId('compare-footer')).toHaveTextContent(/lines add up to .*10\.40\./);
+    expect(compareFooter()).toHaveTextContent(/lines add up to .*10\.40\./);
     await userEvent.click(screen.getByRole('button', { name: c.view.useAllDevice }));
     expect(radio(c.view.choiceName('Cake', c.view.useDevice))).toBeChecked();
-    expect(screen.getByTestId('compare-footer')).toHaveTextContent(/lines add up to .*8\.40\./);
+    expect(compareFooter()).toHaveTextContent(/lines add up to .*8\.40\./);
   });
 
   it('keeps what was typed in the form when the result is used', async () => {
@@ -408,10 +372,10 @@ describe('the compare view', () => {
     await useItems();
     await userEvent.type(screen.getByLabelText(en.common.description), 'Tea shop');
     await backToScanned();
-    scan.mockResolvedValueOnce(serverDone());
+    scanServer.reads(SERVER);
     await userEvent.click(await toServer());
-    await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
-    await screen.findByTestId('compare-view');
+    await sendForCompare();
+    await compareView();
     await userEvent.click(radio(c.view.choiceName('Cake', c.view.useServer)));
     await userEvent.click(screen.getByRole('button', { name: c.view.use }));
     await review();
@@ -431,10 +395,10 @@ describe('the compare view', () => {
   it('keeps the lines the member edited by hand when the result is used, with no question', async () => {
     await openDeviceReview();
     await renameFirst('My tea');
-    scan.mockResolvedValueOnce(serverDone());
+    scanServer.reads(SERVER);
     await userEvent.click(await toServer());
-    await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
-    await screen.findByTestId('compare-view');
+    await sendForCompare();
+    await compareView();
     await userEvent.click(radio(c.view.choiceName('Cake', c.view.useServer)));
     await userEvent.click(screen.getByRole('button', { name: c.view.use }));
     await review();
@@ -512,26 +476,30 @@ describe('the flags after a compare (board ScanItemsFlags)', () => {
 /** Text with the narrow gap after the currency symbol read as a plain space. */
 const spaced = (text: string | null) => (text ?? '').replace(/\u202f/g, ' ');
 
-/** The dashed lines only one reader found, as their text reads. */
+/** The dashed lines only one reader found (each with its Add), as their text reads. */
 function ghostRows(): string[] {
-  return [...document.querySelectorAll('.ghost-line')].map((g) => spaced(g.textContent));
+  // Each has a button that reads "Add" and is named "Add <line>".
+  const adds = screen.queryAllByRole('button').filter((b) => b.textContent === sc.add);
+  return adds.map((add) => spaced(add.closest('li')?.textContent ?? ''));
 }
 
 describe('the totals and the tax table', () => {
   const SERVER_TOTALS: ScanDraft = {
     ...SERVER,
-    items: DEVICE.items,
+    items: gbpDraft().items,
     tip_minor: 100,
     total_minor: 940,
   };
 
   it('marks the totals when they differ and switches them in place', async () => {
     await openDeviceReview();
-    scan.mockResolvedValueOnce(serverDone(SERVER_TOTALS));
+    scanServer.reads(SERVER_TOTALS);
     await userEvent.click(await toServer());
-    await userEvent.click(await screen.findByRole('button', { name: c.consent.send }));
-    await screen.findByTestId('compare-view');
-    expect(screen.getByTestId('compare-totals')).toHaveTextContent(c.view.totalsDiffer);
+    await sendForCompare();
+    await compareView();
+    expect(screen.getByRole('group', { name: en.common.totalsAndTaxTable })).toHaveTextContent(
+      c.view.totalsDiffer,
+    );
     await userEvent.click(screen.getByRole('button', { name: c.view.use }));
     await review();
     await userEvent.click(
@@ -545,7 +513,11 @@ describe('the totals and the tax table', () => {
       within(screen.getByRole('region', { name: sc.charges })).getByText('1.00'),
     ).toBeVisible();
     expect(footerText()).toBe('Items £ 9.40 · receipt total £ 9.40');
-    expect(document.querySelector('.compare-mark')).toHaveAttribute('data-state', 'resolved');
+    expect(
+      screen.getByRole('button', {
+        name: c.review.markName(c.review.checked, en.common.totalsAndTaxTable),
+      }),
+    ).toBeVisible();
   });
 });
 
@@ -562,11 +534,10 @@ describe('both readers on: read both ways and compare', () => {
   });
 
   it('is not shown when the server scan is off', async () => {
-    status.mockResolvedValue({ enabled: false });
+    scanServer.reset({ enabled: false });
     renderScan();
-    await screen.findByTestId('scan-file-input');
+    expect(await screen.findByText(s.capture.modeDeviceHint)).toBeVisible();
     expect(screen.queryByRole('button', { name: en.common.externalLlm })).toBeNull();
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeDeviceHint);
   });
 
   it('never has no reader: the last one on stays on when pressed', async () => {
@@ -587,52 +558,48 @@ describe('both readers on: read both ways and compare', () => {
   it('says what happens for each selection in one line', async () => {
     renderScan();
     const server = await screen.findByRole('button', { name: en.common.externalLlm });
-    const line = screen.getByTestId('scan-privacy');
-    expect(line).toHaveTextContent(s.capture.modeDeviceHint);
+    expect(screen.getByText(s.capture.modeDeviceHint)).toBeVisible();
     await userEvent.click(server);
-    expect(line).toHaveTextContent(s.capture.modeBothHintHosted);
+    expect(screen.getByText(s.capture.modeBothHintHosted)).toBeVisible();
+    expect(screen.queryByText(s.capture.modeDeviceHint)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: en.common.onDeviceOcr }));
-    expect(line).toHaveTextContent(s.capture.modeServerHintHosted);
+    expect(screen.getByText(s.capture.modeServerHintHosted)).toBeVisible();
   });
 
   it('uses the generic words for both on when the server reads the photos itself', async () => {
-    status.mockResolvedValue({
-      enabled: true,
-      max_image_bytes: 2_097_152,
-      max_image_side: 4096,
-      scans_per_group_per_day: 20,
-    });
+    scanServer.reset(ONE_PHOTO);
     renderScan();
     await userEvent.click(await screen.findByRole('button', { name: en.common.externalLlm }));
-    expect(screen.getByTestId('scan-privacy')).toHaveTextContent(s.capture.modeBothHint);
-    expect(screen.getByTestId('scan-privacy')).not.toHaveTextContent('Anthropic');
+    expect(screen.getByText(s.capture.modeBothHint)).toBeVisible();
+    expect(screen.queryByText(/Anthropic/)).toBeNull();
   });
 
   it('reads on the device first, asks after the same words, then opens the compare view', async () => {
-    device.mockResolvedValueOnce(deviceDone());
-    scan.mockResolvedValueOnce(serverDone());
+    deviceOcr.reads(DEVICE_PAGE);
+    scanServer.reads(SERVER);
     renderScan();
     await userEvent.click(await screen.findByRole('button', { name: en.common.externalLlm }));
-    await userEvent.upload(screen.getByTestId('scan-file-input'), photo());
-    const consent = await screen.findByTestId('compare-consent');
-    expect(device).toHaveBeenCalledTimes(1);
-    expect(scan).not.toHaveBeenCalled();
-    expect(within(consent).getByTestId('compare-privacy')).toHaveTextContent(
-      s.capture.privacyHosted,
-    );
+    await choosePhotos(photo());
+    const consent = await screen.findByRole('region', { name: c.consent.title });
+    expect(scanServer.received).toEqual([]);
+    expect(within(consent).getByText(s.capture.privacyHosted)).toBeVisible();
     await userEvent.click(within(consent).getByRole('button', { name: c.consent.send }));
-    expect(await screen.findByTestId('compare-view')).toBeVisible();
-    expect(scan).toHaveBeenCalledTimes(1);
+    await serverAnswers();
+    expect(await compareView()).toBeVisible();
+    expect(screen.getByRole('region', { name: en.common.onDeviceOcr })).toHaveTextContent(
+      c.view.lines(2),
+    );
+    expect(scanServer.received).toHaveLength(1);
   });
 
   it('keeps the device reading when the member says not now', async () => {
-    device.mockResolvedValueOnce(deviceDone());
+    deviceOcr.reads(DEVICE_PAGE);
     renderScan();
     await userEvent.click(await screen.findByRole('button', { name: en.common.externalLlm }));
-    await userEvent.upload(screen.getByTestId('scan-file-input'), photo());
+    await choosePhotos(photo());
     await userEvent.click(await screen.findByRole('button', { name: en.common.notNow }));
     await review();
     expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
-    expect(scan).not.toHaveBeenCalled();
+    expect(scanServer.received).toEqual([]);
   });
 });
