@@ -230,7 +230,7 @@ describe('delete with refunds', () => {
     });
     renderAt(`/expenses/${refund.entity_id}`);
     await userEvent.click(await screen.findByRole('button', { name: e.detail.delete }));
-    expect(screen.getByRole('alertdialog', { name: e.detail.confirmTitle })).toBeVisible();
+    expect(await screen.findByRole('alertdialog', { name: e.detail.confirmTitle })).toBeVisible();
     // The link back to the original stays on screen while the delete step is open.
     await userEvent.click(screen.getByRole('link', { name: r.refundOf('Dinner') }));
     await expectHeading({ level: 1, name: 'Dinner' });

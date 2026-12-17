@@ -426,7 +426,7 @@ STRYKER_SHARD=split-balance pnpm mutation --mutate packages/core/src/money/money
 
 ### 10.5 Flaky tests
 
-CI runs the unit tests in two halves on two runners (`unit` job, `--shard`, Vitest blob reports), and the `coverage` job merges them (`vitest run --merge-reports --coverage`): one test report and the coverage floor over both. It runs them with `--retry 2`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.
+CI runs the unit tests in two halves on two runners (`unit` job, `--shard`, Vitest blob reports), and the `coverage` job merges them (`vitest run --merge-reports --coverage`): one test report and the coverage floor over both. It runs them with `--retry 2`, and in a shuffled order (`--sequence.shuffle`) seeded with the run ID, so a test that depends on another test fails or shows as flaky ([TR8](testing-rules.md#tr8-independent)). To replay that order, run `pnpm vitest run --sequence.shuffle --sequence.seed=<run ID>`. A test that passes only on a retry does not fail the run. The run summary lists it under "Flaky tests", and `test-results/flaky.json` is in the `coverage` artifact.
 
 A flaky test is a bug in the test or in the code. Fix it. Do not add retries to it.
 

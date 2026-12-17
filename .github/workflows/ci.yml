@@ -212,10 +212,13 @@ jobs:
         run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
 
       # --retry 2: a test that passes only on a retry is listed as flaky by the coverage job.
+      # --sequence.shuffle: files and tests run in a new order on each run, so a test that leans on
+      # another one fails (TR8). Replay the order locally with --sequence.seed=<the run ID>.
       # Half the tests cover about 73% of the lines: the floor is checked on the merged report.
       - name: Unit tests with coverage, half ${{ matrix.shard }} of 2
         run: >-
           pnpm vitest run --shard=${{ matrix.shard }}/2 --reporter=blob --retry 2 --coverage
+          --sequence.shuffle --sequence.seed=${{ github.run_id }}
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
 

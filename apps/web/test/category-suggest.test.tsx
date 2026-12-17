@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
-import { categoryRow, chosenCategory } from './category-row-support';
+import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
@@ -41,7 +41,7 @@ const list = () => screen.getByRole('listbox', { name: pk.chooser(en.common.cate
 
 /** Opens the sheet from the field that shows `shown` and taps the option `name` in it. */
 async function pick(shown: string, name: string): Promise<void> {
-  await userEvent.click(openFrom(shown));
+  await openCategorySheet(openFrom(shown));
   await userEvent.click(within(list()).getByRole('option', { name }));
   expect(sheet()).toBeNull();
 }
@@ -71,7 +71,7 @@ describe('category suggestion in the expense form', () => {
     expect(mark()?.closest('button')).toBe(chosen('Utilities › Water'));
     expect(chosen('Utilities › Water')).toHaveAccessibleDescription(en.common.suggested);
     // The sheet ticks the suggested sub-category under its parent.
-    await userEvent.click(openFrom('Utilities › Water'));
+    await openCategorySheet(openFrom('Utilities › Water'));
     // The sheet loads on first use.
     await screen.findByRole('dialog', { name: en.common.category });
     const utilities = within(list()).getByRole('group', { name: 'Utilities' });
@@ -160,13 +160,13 @@ describe('category suggestion in the expense form', () => {
     expect(chosen('Food')).toBeInTheDocument();
 
     // The close button, then Escape, then a tap on the backdrop: none is a pick.
-    await userEvent.click(openFrom('Food'));
+    await openCategorySheet(openFrom('Food'));
     await userEvent.click(screen.getByRole('button', { name: en.common.close }));
     expect(sheet()).toBeNull();
-    await userEvent.click(openFrom('Food'));
+    await openCategorySheet(openFrom('Food'));
     await userEvent.keyboard('{Escape}');
     expect(sheet()).toBeNull();
-    await userEvent.click(openFrom('Food'));
+    await openCategorySheet(openFrom('Food'));
     const backdrop = sheet()?.parentElement;
     if (backdrop == null) throw new Error('expected the sheet backdrop');
     await userEvent.click(backdrop);
