@@ -38,7 +38,7 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import type { CategoryVisual } from '../../features/categories/visual';
-import { Avatar, MoneyField, SwitchRow } from '../../screens/expenses/fields';
+import { MoneyField, SwitchRow } from '../../screens/expenses/fields';
 import '../../styles/split-card.css';
 import '../../styles/sheet.css';
 import '../../styles/category-tile.css';
@@ -415,11 +415,11 @@ function ChipsPart() {
       <State name="Member chip (Assign items)">
         <div className="parts__line">
           <button type="button" className="chip assign-chip" aria-pressed="true">
-            <Avatar letter="A" />
+            <MemberAvatar name="Ana" index={0} size="row" />
             <span className="assign-chip__name">Ana</span>
           </button>
           <button type="button" className="chip assign-chip" aria-pressed="false">
-            <Avatar letter="B" />
+            <MemberAvatar name="Ben" index={1} size="row" />
             <span className="assign-chip__name">Ben</span>
           </button>
         </div>
@@ -444,6 +444,20 @@ function AvatarsPart() {
         <div className="parts__line">
           {MEMBERS.map((m, i) => (
             <MemberAvatar key={m} name={m} index={i} />
+          ))}
+        </div>
+      </State>
+      <State name="MemberAvatar: row size">
+        <div className="parts__line">
+          {MEMBERS.map((m, i) => (
+            <MemberAvatar key={m} name={m} index={i} size="row" />
+          ))}
+        </div>
+      </State>
+      <State name="MemberAvatar: mini size">
+        <div className="parts__line">
+          {MEMBERS.map((m, i) => (
+            <MemberAvatar key={m} name={m} index={i} size="mini" />
           ))}
         </div>
       </State>

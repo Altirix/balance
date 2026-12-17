@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Card } from '../../components/Card';
 import { Link, useLocation, useNavigate } from '../../app/router';
 import { ChevronRightIcon } from '../../components/icons';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { memberTones } from '../../group/local';
 import { PageHeader } from '../../components/PageHeader';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { amountToInputText, formatWithBase } from '../../features/currency/format';
@@ -35,7 +37,7 @@ function dateOf(p: PaymentItem, today: string) {
   );
 }
 
-/** Compact rows that open the payment; `fromAll` brings Back to the full list. */
+/** Compact rows with the payer's avatar that open the payment; `fromAll` brings Back to the full list. */
 function PaymentRows({
   g,
   payments,
@@ -45,6 +47,7 @@ function PaymentRows({
   payments: PaymentItem[];
   fromAll?: boolean;
 }) {
+  const tones = memberTones(g.state);
   return (
     <ul className="payment-list">
       {payments.map((p) => {
@@ -57,6 +60,12 @@ function PaymentRows({
               state={fromAll ? { from: 'all' } : {}}
               aria-label={t.balances.openPayment(line)}
             >
+              <MemberAvatar
+                name={p.fromName}
+                index={tones.get(p.record.data.from_member_id) ?? 0}
+                size="row"
+                className="payment-row__avatar"
+              />
               <span className="payment-row__line">{line}</span>
               <span className="payment-row__date">{dateOf(p, g.today)}</span>
               <ChevronRightIcon className="payment-row__chevron" />

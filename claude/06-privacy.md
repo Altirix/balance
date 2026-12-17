@@ -100,7 +100,7 @@ After any scan, Scanned receipt offers "Keep the photos with the expense". Kept 
 
 | What can it show? | The shop, the items and prices, the totals, and what is printed between them. |
 | What is left out by default? | Everything under the totals: the payment slip, card digits, merchant and membership numbers. When the reader found no totals, the whole receipt is kept and the screen says so. "Keep the whole receipt" keeps it all. The part above the first item is left out too. |
-| How is it stored? | As photos of the expense: at most 1600 px a side, WebP or JPEG, with all metadata removed, through the normal photo checks and limits. The expense records which photos are receipt pictures and where each line sits on them. |
+| How is it stored? | As photos of the expense: one picture of the receipt, at most 1600 px wide (12,000 px long), WebP or JPEG, with all metadata removed, through the normal photo checks and limits. The expense records which photos are receipt pictures and where each line sits on them. |
 | Who can see it? | Every member of the group (anyone with the link and the PIN, when set) and the server operator. |
 | Can it be removed? | A member removes it like any photo. The lines then show no peek. A JSON restore does not bring pictures back. |
 | Can it be turned off? | Yes. "Keep the photos with the expense" off keeps no picture. |

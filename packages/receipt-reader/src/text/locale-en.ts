@@ -284,6 +284,7 @@ export const RECEIPT_TEXT_EN: ReceiptTextLocaleTable = {
     coupons: ['coupon', 'coupons'],
     taxTableHeader: ['vat', 'tax', 'code', 'rate', 'net', 'gross', 'excl', 'incl', 'amount'],
     taxWords: ['vat', 'tax', 'gst'],
-    exclWords: ['excl', 'exclusive', 'excluding', 'net', 'subtotal', 'sub'],
+    // `EXC` and `EX` as Costco prints them (`TOTAL(EXC.VAT`, `TOTAL EX VAT`): a total before tax.
+    exclWords: ['excl', 'exc', 'ex', 'exclusive', 'excluding', 'net', 'subtotal', 'sub'],
   },
 };

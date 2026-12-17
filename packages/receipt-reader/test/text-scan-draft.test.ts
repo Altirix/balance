@@ -225,3 +225,20 @@ describe('layoutScanDraft rules', () => {
     expect(r.warnings).toEqual([{ code: 'no_items' }, { code: 'total_missing' }]);
   });
 });
+
+describe('layoutScanDraft items to check', () => {
+  const read = (lines: readonly LayoutLine[]) =>
+    layoutScanDraft({ lines, totals: totals({}) }, GBP).check_items;
+
+  it('checks an item whose two readings of the amount the printed numbers did not settle', () => {
+    expect(read([line(399, null, { altLineMinor: 349 }), line(500, null)])).toEqual([0]);
+  });
+
+  it('checks an item with fewer than three letters of name', () => {
+    expect(read([line(3301, null, { name: 'mc' }), line(500, null)])).toEqual([0]);
+  });
+
+  it('does not check an item read clearly with one amount', () => {
+    expect(read([line(500, null, { confidence: 95 })])).toEqual([]);
+  });
+});

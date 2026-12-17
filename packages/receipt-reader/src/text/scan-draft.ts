@@ -94,6 +94,7 @@ const MERGE_ONLY = new Set<ReceiptLayoutWarning['code']>([
   'seam_line_kept',
   'seam_line_dropped',
   'seam_line_split',
+  'line_not_item',
   'line_amount_repaired',
   'totals_inconsistent',
   'payment_mismatch',
@@ -448,18 +449,27 @@ export function layoutScanDraft(
   };
 }
 
+/** Fewer letters than this in an item name and the item is checked as one with no name. */
+const NAME_MIN_LETTERS = 3;
+
 /** The items to check and the mean confidence of the lines read. */
 function confidenceOf(
   lines: readonly LayoutLine[],
   itemLines: readonly (readonly number[])[],
   draft: ScanDraft,
 ): Pick<LayoutScanDraft, 'check_items' | 'mean_confidence'> {
+  // Low OCR confidence, letters read as digits, or a second reading of the amount that the
+  // printed numbers did not settle (`3.49 3.99` on a line of one).
   const doubt = (line: LayoutLine | undefined): boolean =>
     line !== undefined &&
     ((line.confidence !== null && line.confidence < SCAN_TEXT_LOW_CONFIDENCE) ||
-      line.corrected === true);
+      line.corrected === true ||
+      (line.altLineMinor !== null && line.altLineMinor !== line.lineMinor));
+  // A name of fewer than three letters is no name (`mc`, a stray `I`).
+  const nameless = (name: string | undefined): boolean =>
+    (name ?? '').replace(/[^\p{L}]/gu, '').length < NAME_MIN_LETTERS;
   const checkItems = itemLines.flatMap((indexes, i) =>
-    draft.items[i]?.name === '' || indexes.some((k) => doubt(lines[k])) ? [i] : [],
+    nameless(draft.items[i]?.name) || indexes.some((k) => doubt(lines[k])) ? [i] : [],
   );
   const known = lines.flatMap((l) => (l.confidence === null ? [] : [l.confidence]));
   const mean =

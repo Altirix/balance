@@ -36,6 +36,9 @@
 .item-sheet__peek {
   margin: 0;
   overflow: hidden;
+  /* A sideways swipe is the cut-out's own; up and down still scroll the sheet. */
+  touch-action: pan-y;
+  user-select: none;
   border-radius: var(--radius-card);
   background: var(--color-surface);
 }
