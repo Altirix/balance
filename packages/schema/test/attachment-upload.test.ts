@@ -4,27 +4,36 @@ import {
   AttachmentAddedPayload,
   AttachmentUploadResponse,
   MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_LONG_SIDE,
+  MAX_ATTACHMENT_PIXELS,
   MAX_ATTACHMENT_SIDE,
   newId,
 } from '../src/index';
 
 describe('attachment upload contract', () => {
-  it('keeps the side limit in step with the attachment.added payload', () => {
-    const base = {
-      owner_type: 'expense',
-      owner_id: newId(),
-      mime: 'image/webp',
-      bytes: 1000,
-      sha256: 'a'.repeat(64),
-    };
-    expect(
-      AttachmentAddedPayload.safeParse({ ...base, width: MAX_ATTACHMENT_SIDE, height: 1 }).success,
-    ).toBe(true);
-    expect(
-      AttachmentAddedPayload.safeParse({ ...base, width: MAX_ATTACHMENT_SIDE + 1, height: 1 })
-        .success,
-    ).toBe(false);
+  const picture = {
+    owner_type: 'expense',
+    owner_id: newId(),
+    mime: 'image/webp',
+    bytes: 1000,
+    sha256: 'a'.repeat(64),
+  };
+  const fits = (width: number, height: number) =>
+    AttachmentAddedPayload.safeParse({ ...picture, width, height }).success;
+
+  it('accepts a photo up to the side limit on both sides', () => {
+    expect(fits(MAX_ATTACHMENT_SIDE, MAX_ATTACHMENT_SIDE)).toBe(true);
+    expect(fits(MAX_ATTACHMENT_SIDE + 1, MAX_ATTACHMENT_SIDE + 1)).toBe(false);
     expect(MAX_ATTACHMENT_BYTES).toBe(2 * 1024 * 1024);
+  });
+
+  it('accepts a tall receipt picture up to the long side and pixel limits', () => {
+    const tallest = MAX_ATTACHMENT_PIXELS / MAX_ATTACHMENT_SIDE;
+    expect(fits(MAX_ATTACHMENT_SIDE, tallest)).toBe(true);
+    expect(fits(MAX_ATTACHMENT_SIDE, tallest + 1)).toBe(false);
+    expect(fits(600, MAX_ATTACHMENT_LONG_SIDE)).toBe(true);
+    expect(fits(600, MAX_ATTACHMENT_LONG_SIDE + 1)).toBe(false);
+    expect(fits(MAX_ATTACHMENT_LONG_SIDE, 600)).toBe(true);
   });
 
   it('names the hash header', () => {
@@ -42,6 +51,11 @@ describe('attachment upload contract', () => {
     };
     expect(AttachmentUploadResponse.safeParse(ok).success).toBe(true);
     expect(AttachmentUploadResponse.safeParse({ ...ok, extra: 1 }).success).toBe(false);
-    expect(AttachmentUploadResponse.safeParse({ ...ok, width: 1601 }).success).toBe(false);
+    expect(AttachmentUploadResponse.safeParse({ ...ok, width: 1601, height: 1601 }).success).toBe(
+      false,
+    );
+    expect(AttachmentUploadResponse.safeParse({ ...ok, width: null, height: null }).success).toBe(
+      true,
+    );
   });
 });

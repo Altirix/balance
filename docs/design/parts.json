@@ -287,7 +287,7 @@
       "id": "avatars",
       "name": "Member avatars and category tiles",
       "board": "PartAvatars",
-      "what": "A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. Both are decorative: the name is always written beside them.",
+      "what": "A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Both are decorative: the name is always written beside them.",
       "components": [
         {
           "name": "MemberAvatar",
@@ -303,6 +303,11 @@
         {
           "label": "Avatar",
           "selector": "#part-avatars .member-avatar",
+          "props": ["width", "height", "font-size"]
+        },
+        {
+          "label": "Avatar (row)",
+          "selector": "#part-avatars .member-avatar[data-size=\"row\"]",
           "props": ["width", "height", "font-size"]
         },
         {
@@ -712,12 +717,6 @@
       "followUp": "Avatar resized to 56px on Member: MemberAvatar size lg."
     },
     {
-      "file": "src/styles/filter-sheet.css",
-      "class": "member-avatar",
-      "part": "avatars",
-      "followUp": "Avatar resized to 32px: MemberAvatar size sm."
-    },
-    {
       "file": "src/styles/group-card.css",
       "class": "member-avatar",
       "part": "avatars",
@@ -734,18 +733,6 @@
       "class": "member-avatar",
       "part": "avatars",
       "followUp": "Avatar resized to 48px: snap to lg."
-    },
-    {
-      "file": "src/styles/expenses.css",
-      "class": "avatar",
-      "part": "avatars",
-      "followUp": "Own 28px .avatar (fields.tsx Avatar) with other tones: use MemberAvatar."
-    },
-    {
-      "file": "src/styles/receipt.css",
-      "class": "avatar",
-      "part": "avatars",
-      "followUp": "Stacked .avatar in Assign items: use MemberAvatar xs."
     },
     {
       "file": "src/styles/category-picker.css",

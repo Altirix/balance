@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { memberTones } from '../../group/local';
 import { useParams } from '../../app/router';
 import { receiptFees, type ReceiptAssignView } from '@balance/core';
 import type { ItemFee } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { t } from '../../i18n';
-import { initialOf, memberName } from '../../features/expenses/members';
+import { memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { extraRows, serviceRow } from '../../features/receipt-assign/extras';
 import { useAssignController } from '../../features/receipt-assign/controller';
@@ -19,7 +20,7 @@ import {
   statusText,
   type ItemInputs,
 } from '../../features/receipt-assign/model';
-import { Avatar } from '../expenses/fields';
+import { MemberAvatar } from '../../components/MemberAvatar';
 import { LineRow } from './LineRow';
 import { storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
@@ -231,6 +232,7 @@ function AssignScreen(props: {
   const mine = chosen.id === ctx.memberId;
   const everyone = everyoneIds(ctx.state, record);
   const nameOf = (id: string) => memberName(ctx.state, id);
+  const tones = memberTones(ctx.state);
   const listed = new Set(members.map((m) => m.id));
   const unassignedCount = view.unassigned.length;
   const onChosen = lines.filter((l) => l.assignees.some((a) => a.memberId === chosen.id)).length;
@@ -272,7 +274,7 @@ function AssignScreen(props: {
               title={m.name}
               onClick={() => setChosenId(m.id)}
             >
-              <Avatar letter={initialOf(m.name)} />
+              <MemberAvatar name={m.name} index={tones.get(m.id) ?? 0} size="row" />
               <span className="assign-chip__name" aria-hidden="true" dir="auto">
                 {m.name}
               </span>
@@ -292,6 +294,7 @@ function AssignScreen(props: {
             currency={currency}
             chosen={chosen}
             members={members}
+            tones={tones}
             open={openLine === line.id}
             disabled={false}
             onToggle={() => controller.toggle(line.id, chosen.id)}
@@ -303,7 +306,7 @@ function AssignScreen(props: {
 
       <Extras inputs={inputs} view={view} currency={currency} nameOf={nameOf} />
 
-      <Totals view={view} currency={currency} nameOf={nameOf} listed={listed} />
+      <Totals view={view} currency={currency} nameOf={nameOf} tones={tones} listed={listed} />
 
       <div className="assign-actions">
         <button

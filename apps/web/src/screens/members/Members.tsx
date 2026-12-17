@@ -1,14 +1,14 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { MemberRecord } from '@balance/core';
 import { IsoDate, MAX_MEMBERS_PER_GROUP, normalizeLabel } from '@balance/schema';
-import { AddRow } from '../../components/Card';
+import { ActionRow, AddRow, Rows } from '../../components/Card';
+import { MemberAvatar } from '../../components/MemberAvatar';
 import { Field } from '../../components/Field';
-import { ChevronRightIcon, UsersIcon } from '../../components/icons';
+import { UsersIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PageHeader } from '../../components/PageHeader';
 import { setSelectedMember } from '../../db/identity';
 import { linkOf, useMemberLinks } from '../../features/account/links';
-import { initialOf } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { useAccountsAvailable } from '../../features/instance';
 import {
@@ -19,12 +19,12 @@ import {
   type PeriodChange,
 } from '../../features/roster';
 import { dateInZone } from '../../group/events';
+import { memberTones } from '../../group/local';
 import { addMember, saveMember } from '../../group/queue';
 import { useGroupSession } from '../../group/session';
 import { shareGroupLink } from '../../group/share';
 import { t } from '../../i18n';
 import { ClaimBanner } from '../account/ClaimBanner';
-import { Avatar } from '../expenses/fields';
 import { ImpactStep } from './ImpactStep';
 import { MemberDetail } from './MemberDetail';
 import { checkMemberName, DateField, NameField, statusText } from './parts';
@@ -84,6 +84,7 @@ export function Members() {
   const { active, archived } = rosterOf(ctx.state);
   const everyone = [...active, ...archived];
   const names = Object.fromEntries(everyone.map((x) => [x.id, x.data.name]));
+  const tones = memberTones(ctx.state);
   const today = dateInZone(ctx.timeZone);
   const open = (id: string) => {
     say(null);
@@ -92,6 +93,7 @@ export function Members() {
   const row = (m: MemberRecord, status: string) => (
     <MemberRow
       member={m}
+      tone={tones.get(m.id) ?? 0}
       you={m.id === ctx.memberId}
       linked={linkOf(links, m.id) !== undefined}
       status={status}
@@ -221,13 +223,16 @@ function MemberLists({
           )}
         </Field>
       ) : null}
-      <ul className="member-list" aria-label={m.listLabel}>
-        {shown.map((member) => (
-          <li key={member.id} className="member-item">
-            {row(member, statusText(memberStatus(member, today), today))}
-          </li>
-        ))}
-      </ul>
+      <div className="split-card">
+        <Rows label={m.listLabel}>
+          {shown.map((member) => (
+            <li key={member.id} className="split-line">
+              {row(member, statusText(memberStatus(member, today), today))}
+            </li>
+          ))}
+        </Rows>
+        {adding ? null : <AddRow label={t.common.addAMember} onClick={() => setAdding(true)} />}
+      </div>
       {filtering && search.trim() !== '' && shown.length + shownArchived.length === 0 ? (
         <p role="status" className="field__hint">
           {t.common.noMatch}
@@ -243,28 +248,28 @@ function MemberLists({
           onAdded={() => setDraft({ name: '', moveIn: today })}
           onClose={() => setAdding(false)}
         />
-      ) : (
-        <AddRow label={t.common.addAMember} onClick={() => setAdding(true)} />
-      )}
+      ) : null}
       {shownArchived.length === 0 ? null : (
         <section aria-labelledby="archived-title" className="stack">
           <h2 id="archived-title">{t.common.archived}</h2>
-          <ul className="member-list" aria-label={m.archive.listLabel}>
-            {shownArchived.map((member) => (
-              <li key={member.id} className="member-item">
-                {row(member, t.common.archived)}
-                <button
-                  type="button"
-                  className="button"
-                  aria-label={m.archive.restoreShort(member.data.name)}
-                  disabled={busy !== null}
-                  onClick={() => void restore(member)}
-                >
-                  {m.archive.restore}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="split-card">
+            <Rows label={m.archive.listLabel}>
+              {shownArchived.map((member) => (
+                <li key={member.id} className="split-line">
+                  {row(member, t.common.archived)}
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    aria-label={m.archive.restoreShort(member.data.name)}
+                    disabled={busy !== null}
+                    onClick={() => void restore(member)}
+                  >
+                    {m.archive.restore}
+                  </button>
+                </li>
+              ))}
+            </Rows>
+          </div>
         </section>
       )}
     </>
@@ -273,6 +278,8 @@ function MemberLists({
 
 interface MemberRowProps {
   member: MemberRecord;
+  /** Avatar tone: place in join order. */
+  tone: number;
   you: boolean;
   /** Linked to an account (D52). */
   linked: boolean;
@@ -280,26 +287,23 @@ interface MemberRowProps {
   onOpen: (memberId: string) => void;
 }
 
-/** One row of the roster: the whole row opens the member. */
-function MemberRow({ member, you, linked, status, onOpen }: MemberRowProps) {
+/** One row of the roster (board Members): avatar, name and badges, status; the row opens the member. */
+function MemberRow({ member, tone, you, linked, status, onOpen }: MemberRowProps) {
+  const name = member.data.name;
   return (
-    <button
-      type="button"
-      className="member-row member-row--open"
-      aria-label={t.members.manage(member.data.name)}
-      onClick={() => onOpen(member.id)}
-    >
-      <Avatar letter={initialOf(member.data.name)} />
-      <span className="member-row__main">
-        <span className="member-row__name">
-          {member.data.name}
+    <ActionRow
+      lead={<MemberAvatar name={name} index={tone} size="row" />}
+      label={
+        <>
+          {name}
           {you ? <span className="badge">{t.common.you}</span> : null}
           {linked ? <span className="badge">{t.members.linkedBadge}</span> : null}
-        </span>
-        <span className="member-row__status">{status}</span>
-      </span>
-      <ChevronRightIcon className="member-row__chevron" />
-    </button>
+        </>
+      }
+      sub={status}
+      name={t.members.manage(name)}
+      onClick={() => onOpen(member.id)}
+    />
   );
 }
 

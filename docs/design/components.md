@@ -10,7 +10,7 @@ and open `/parts.html`), which draws each part with the real components and CSS.
 
 New screen work uses these parts. `pnpm style:check` fails when a screen stylesheet restyles a part or adds
 its own chip, pill, tabs, avatar, notice or footer; the known ones are the follow-ups below
-(46 now). Screens: [Board vs app](README.md).
+(43 now). Screens: [Board vs app](README.md).
 
 - [Card and section label](#part-card) · 7 follow-ups
 - [Text rows](#part-rows) · 2 follow-ups
@@ -18,7 +18,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Tabs and Segments](#part-tabs) · 2 follow-ups
 - [Buttons](#part-buttons) · 6 follow-ups
 - [Chips](#part-chips) · 3 follow-ups
-- [Member avatars and category tiles](#part-avatars) · 8 follow-ups
+- [Member avatars and category tiles](#part-avatars) · 5 follow-ups
 - [Text field](#part-fields) · 2 follow-ups
 - [Amount field and amount hero](#part-amounts) · 2 follow-ups
 - [Copy pill](#part-pills)
@@ -117,7 +117,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: screens/account (4), screens/categories (2), screens/create-group, screens/expenses (7), screens/export, screens/import (5), screens/members (4), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 37 files: screens/account (4), screens/categories (2), screens/create-group, screens/expenses (7), screens/export, screens/import (5), screens/members (5), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -252,12 +252,13 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
 | `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
 | `tile?` | `'primary' \| 'plain'` | The icon in a 40px round tile, for a short list of ways to start something (board ScanReceipt): `primary` fills it with the accent, for the way most people take. |
+| `lead?` | `ReactNode` | A mark of its own in place of the icon, such as a member's avatar (board Members). |
 | `to` | `string` |  |
 | `disabled?` | `boolean` | Shown muted and not a link, such as Open the summary while the period runs backwards. |
 
 ### `ActionRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 10 files: screens/account (4), screens/export, screens/members (2), screens/pay, screens/scan, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 11 files: screens/account (4), screens/export, screens/members (3), screens/pay, screens/scan, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -266,6 +267,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
 | `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
 | `tile?` | `'primary' \| 'plain'` | The icon in a 40px round tile, for a short list of ways to start something (board ScanReceipt): `primary` fills it with the accent, for the way most people take. |
+| `lead?` | `ReactNode` | A mark of its own in place of the icon, such as a member's avatar (board Members). |
 | `End?` | `ComponentType<{ className?: string }> \| null` | The mark on the right: › by default, a download arrow for a file, none for a step done here. |
 | `danger?` | `boolean` | Red: a step that removes something, such as Delete account. |
 | `disabled?` | `boolean` |  |
@@ -283,6 +285,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
 | `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
 | `tile?` | `'primary' \| 'plain'` | The icon in a 40px round tile, for a short list of ways to start something (board ScanReceipt): `primary` fills it with the accent, for the way most people take. |
+| `lead?` | `ReactNode` | A mark of its own in place of the icon, such as a member's avatar (board Members). |
 
 ### `PickRow`
 
@@ -417,7 +420,7 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 | Spacing | Measured in the app |
 | --- | --- |
 | Chip | min-height auto · padding 0px 16px 0px 12px · font-size 13px |
-| Member chip | min-height 44px · padding 0px 16px 0px 7px · font-size 14px |
+| Member chip | min-height 44px · padding 0px 16px 0px 5px · font-size 14px |
 | Search chip | min-height auto · padding 0px 4px 0px 0px · font-size 13px |
 
 No component yet: screens write the classes above by hand.
@@ -436,7 +439,7 @@ No component yet: screens write the classes above by hand.
 
 <a id="part-avatars"></a>
 
-A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. Both are decorative: the name is always written beside them.
+A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Both are decorative: the name is always written beside them.
 
 Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, `.cat-tile`.
 
@@ -446,16 +449,18 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 | Spacing | Measured in the app |
 | --- | --- |
 | Avatar | width 40px · height 40px · font-size 15px |
+| Avatar (row) | width 32px · height 32px · font-size 13px |
 | Category tile (row) | width 36px · height 36px |
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 11 files: screens/More.tsx, screens/activity, screens/balances (3), screens/expenses (5), screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 19 files: screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (6), screens/members, screens/receipt-assign (4), screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
 | `name` | `string` |  |
 | `index` | `number` | Position of the member in join order: picks the tone, so a member keeps one colour. |
+| `size?` | `'row' \| 'mini'` | `row`: the tile at the start of a list row or chip (Balances, Payments, Members, Assign items). `mini`: the overlapping marks of who has a receipt line. |
 | `className?` | `string` |  |
 
 ### `CategoryTile`
@@ -471,12 +476,9 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 - [ ] `styles/activity.css` `.member-avatar`: Avatar resized to 32px: give MemberAvatar a size prop (sm 32).
 - [ ] `styles/balances.css` `.member-avatar`: Avatar resized to 56px on Member: MemberAvatar size lg.
-- [ ] `styles/filter-sheet.css` `.member-avatar`: Avatar resized to 32px: MemberAvatar size sm.
 - [ ] `styles/group-card.css` `.member-avatar`: Avatar resized to 34px: snap to sm 32.
 - [ ] `styles/items-view.css` `.member-avatar`: Avatars resized to 32px and 22px: sizes sm and xs.
 - [ ] `styles/settle-up.css` `.member-avatar`: Avatar resized to 48px: snap to lg.
-- [ ] `styles/expenses.css` `.avatar`: Own 28px .avatar (fields.tsx Avatar) with other tones: use MemberAvatar.
-- [ ] `styles/receipt.css` `.avatar`: Stacked .avatar in Assign items: use MemberAvatar xs.
 
 ## Text field
 

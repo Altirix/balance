@@ -1,9 +1,10 @@
 import { useRef, type ReactNode } from 'react';
+import { memberTones } from '../../group/local';
 import { Link } from '../../app/router';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
 import { formatAmount, formatDeduction } from '../../features/expenses/format';
-import { initialOf, memberName } from '../../features/expenses/members';
+import { memberName } from '../../features/expenses/members';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
 import {
@@ -13,7 +14,7 @@ import {
   safeAssignView,
   whoText,
 } from '../../features/receipt-assign/model';
-import { Avatar } from '../expenses/fields';
+import { MemberAvatar } from '../../components/MemberAvatar';
 import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 import { StoredReceiptViewer, storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
@@ -29,6 +30,7 @@ export function ReceiptSummary(props: {
   groupId?: string;
 }) {
   const { state, record } = props;
+  const tones = memberTones(state);
   const source = readReceipt(state, record.id);
   const stored = useStoredPictures(
     props.groupId ?? '',
@@ -108,7 +110,11 @@ export function ReceiptSummary(props: {
               .map((m) => (
                 <li key={m.member_id} className="card__row">
                   <span className="card__who">
-                    <Avatar letter={initialOf(memberName(state, m.member_id))} />
+                    <MemberAvatar
+                      name={memberName(state, m.member_id)}
+                      index={tones.get(m.member_id) ?? 0}
+                      size="row"
+                    />
                     {memberName(state, m.member_id)}
                   </span>
                   <span>{money(m.total)}</span>
