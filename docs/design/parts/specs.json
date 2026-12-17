@@ -89,7 +89,7 @@
     },
     "Member chip": {
       "min-height": "44px",
-      "padding": "0px 16px 0px 7px",
+      "padding": "0px 16px 0px 5px",
       "font-size": "14px"
     },
     "Search chip": {
@@ -103,6 +103,11 @@
       "width": "40px",
       "height": "40px",
       "font-size": "15px"
+    },
+    "Avatar (row)": {
+      "width": "32px",
+      "height": "32px",
+      "font-size": "13px"
     },
     "Category tile (row)": {
       "width": "36px",
@@ -177,6 +182,16 @@
     },
     "Title": {
       "font-size": "18px"
+    }
+  },
+  "dropdown": {
+    "Panel": {
+      "padding": "4px 0px",
+      "border-radius": "12px"
+    },
+    "Option": {
+      "padding": "8px 16px",
+      "font-size": "14px"
     }
   }
 }

@@ -1,5 +1,13 @@
 /** The expense search: operators, chips, hints, the filter sheets and the "Filter instead?" card. */
-export { memberHandles, queryContextOf, queryDocOf, queryDocs, queryMatcher } from './doc';
+export {
+  asksForPayments,
+  memberHandles,
+  paymentDocOf,
+  queryContextOf,
+  queryDocOf,
+  queryDocs,
+  queryMatcher,
+} from './doc';
 export type { QueryContext, QueryDoc } from './keys';
 export { parseSearch, type ParsedQuery, type QueryHint, type QueryNode } from './parse';
 export * from './sheets';

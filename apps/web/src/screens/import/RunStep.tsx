@@ -1,10 +1,6 @@
 import { Link } from '../../app/router';
-import {
-  OPEN_LIMIT_CODE,
-  SETTINGS_PATH,
-  type ImportCapacity,
-  type RunOutcome,
-} from '../../features/import';
+import { OPEN_LIMIT_CODE, type ImportCapacity, type RunOutcome } from '../../features/import';
+import { EXPORT_PATH } from '../../features/export/constants';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
 
@@ -79,8 +75,8 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
                 {s.discard}
               </button>
             )}
-            <Link className="button button--secondary" to={SETTINGS_PATH}>
-              {t.common.backToSettings}
+            <Link className="button button--secondary" to={EXPORT_PATH}>
+              {t.common.backToYourData}
             </Link>
           </div>
         </>

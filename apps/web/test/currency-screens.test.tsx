@@ -510,7 +510,7 @@ describe('settle up in another currency', () => {
 describe('group currency', () => {
   it('shows the group currency in settings, read only', async () => {
     await seedWithDan();
-    renderAt('/more/settings');
+    renderAt('/more');
     // A plain row with the code and no › (card-reuse sheet 02).
     const row = await screen.findByText(en.common.groupCurrency);
     expect(row.closest('.more__row')).toHaveTextContent('GBP');

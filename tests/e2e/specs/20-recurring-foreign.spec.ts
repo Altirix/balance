@@ -43,6 +43,8 @@ test('a EUR recurring bill in a GBP group posts at the rate of its run date, and
   await expect(a.page.getByRole('button', { name: 'Enter my own rate' })).toHaveCount(0);
   await a.page.getByLabel('Amount', { exact: true }).fill('40.00');
   await a.page.getByLabel('Description').fill('Gym');
+  // A new bill splits among nobody until people are added.
+  await a.page.getByRole('button', { name: 'Add everyone to the split' }).click();
   await pickFormDate(a.page, today, 'First date');
   await a.page.getByRole('button', { name: 'Save recurring bill' }).click();
   await expect(a.page.getByText('The recurring bill Gym was saved.')).toBeVisible();

@@ -5,16 +5,19 @@ import {
   getRecord,
   planRollback,
   undoTarget,
+  type BatchRecord,
   type EntityRecord,
   type FieldChange,
   type ProjectionState,
   type RollbackPlan,
   type RollbackTarget,
+  type Revision,
 } from '@balance/core';
 import { ClientEvent, newId } from '@balance/schema';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { dateInZone } from '../../group/events';
 import { buildEnvelope, type EventAuthor } from '../../group/envelope';
+import { queueOutbox } from '../../group/local';
 import { queueEvent, type Who } from '../../group/queue';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
@@ -302,10 +305,17 @@ export interface PreparedBatchRollback {
   batchId: string;
   /** Version of the batch record: the `base_version` of the event. */
   version: number;
+  /** True for a backup restore: the undo also brings back what the restore replaced. */
+  restore: boolean;
   expenses: number;
   payments: number;
   /** Members that the import added. They are archived, never deleted (D14). */
   members: number;
+  /** Expenses and payments of the group that the undo brings back (a backup restore). */
+  backExpenses: number;
+  backPayments: number;
+  /** The rollbacks after `batch.rolled_back`, in the order they are sent. */
+  steps: UndoBody[];
   /** Names of items that were edited after the import. They are removed too. */
   edited: string[];
   effects: EffectRow[];
@@ -320,10 +330,75 @@ const batchUndoBody = (eventId: string, batchId: string, version: number): UndoB
   payload: { target_batch_id: batchId },
 });
 
+/** Where an entity stood before a backup restore first changed it. */
+interface Touched {
+  entityId: string;
+  entityType: string;
+  /** Version that the restore's first event on this entity replaced, or null when it made it. */
+  earlier: Revision | null;
+  /** Position of that first event in the commit's list: undo goes in reverse. */
+  order: number;
+}
+
+/**
+ * The group's own entities that a backup restore changed outside its batch (`replaced` of the
+ * commit), with the version each had before. Entities the batch created are left out: the
+ * `batch.rolled_back` retires them.
+ */
+function touchedByRestore(state: ProjectionState, batch: BatchRecord): Touched[] {
+  const replaced = batch.data?.replaced ?? [];
+  const order = new Map(replaced.map((id, i) => [id as string, i]));
+  const own = new Set(batch.entities.map((ref) => ref.id));
+  const touched: Touched[] = [];
+  for (const [entityId, revisions] of Object.entries(state.history)) {
+    if (own.has(entityId)) continue;
+    const first = revisions.findIndex((r) => order.has(r.record.lastEventId));
+    if (first < 0) continue;
+    const at = revisions[first] as Revision;
+    const earlier = revisions.slice(0, first).findLast((r) => r.direct) ?? null;
+    touched.push({
+      entityId,
+      entityType: at.eventType.split('.')[0] as string,
+      earlier,
+      order: order.get(at.record.lastEventId) as number,
+    });
+  }
+  return touched.sort((a, b) => b.order - a.order);
+}
+
+/** The undo of one touched entity on `state`: a rollback, a cleared budget, or nothing. */
+function undoTouched(state: ProjectionState, t: Touched): UndoBody | null {
+  const id = newId();
+  if (t.earlier !== null) {
+    const target = {
+      id: t.earlier.record.lastEventId,
+      entity_type: t.entityType,
+      entity_id: t.entityId,
+    } as RollbackTarget;
+    try {
+      return { ...planRollback(state, target, { eventId: id }).event, id };
+    } catch {
+      return null; // Already back as it was, or changed so that it can no longer go back.
+    }
+  }
+  const budget = t.entityType === 'budget' ? state.budgets[t.entityId] : undefined;
+  if (budget === undefined || budget.cleared) return null;
+  return {
+    id,
+    entity_id: t.entityId,
+    base_version: budget.version,
+    type: 'budget.cleared',
+    entity_type: 'budget',
+    payload: {},
+  };
+}
+
 /**
  * Plans `batch.rolled_back` for one import on the optimistic state (confirmed plus pending), and
- * words it for the confirm step. Null when the batch is unknown or already rolled back. The
- * balance effect is the difference of the balances before and after the planned event.
+ * words it for the confirm step. For a backup restore, the rollbacks that bring back the group's
+ * own data follow, each planned on the state the earlier ones leave. Null when the batch is
+ * unknown or already rolled back. The balance effect is the difference of the balances before
+ * and after every planned event.
  */
 export function prepareBatchRollback(
   state: ProjectionState,
@@ -334,10 +409,19 @@ export function prepareBatchRollback(
   if (batch === undefined || batch.rolledBack || state.groupId === null) return null;
   const eventId = newId();
   const author = { groupId: state.groupId, deviceId: 'preview-device', authorMemberId: newId() };
-  const view = applyPending(state, [
+  let view = applyPending(state, [
     undoEvent(author, batchUndoBody(eventId, batchId, batch.version)),
   ]);
   if (view.failed.length > 0) return null;
+  const steps: UndoBody[] = [];
+  for (const touched of touchedByRestore(state, batch)) {
+    const body = undoTouched(view.state, touched);
+    if (body === null) continue;
+    const next = applyPending(view.state, [undoEvent(author, body)]);
+    if (next.failed.length > 0) continue;
+    steps.push(body);
+    view = next;
+  }
   const ctx: LineContext = { state, today: dateInZone(timeZone) };
   const edited = entitiesEditedAfterBatch(state, batchId).map((ref) => {
     const record = getRecord(state, ref.type, ref.id);
@@ -350,23 +434,48 @@ export function prepareBatchRollback(
     (after.get(memberId) ?? 0) - was,
   ]);
   const countOf = (type: string) => batch.entities.filter((ref) => ref.type === type).length;
+  const backOf = (type: string) => steps.filter((step) => step.entity_type === type).length;
   return {
     eventId,
     batchId,
     version: batch.version,
+    restore: batch.data?.source === 'backup',
     expenses: countOf('expense'),
     payments: countOf('settlement'),
     members: countOf('member'),
+    backExpenses: backOf('expense'),
+    backPayments: backOf('settlement'),
+    steps,
     edited,
     effects: effectRows(state, changes),
   };
 }
 
-/** Puts `batch.rolled_back` in the outbox. */
-export function submitBatchRollback(
+/** The events of a batch undo by `author`: `batch.rolled_back`, then the restore's rollbacks. */
+export function batchRollbackEvents(
+  author: EventAuthor,
+  prepared: PreparedBatchRollback,
+): ClientEvent[] {
+  return [
+    batchUndoBody(prepared.eventId, prepared.batchId, prepared.version),
+    ...prepared.steps,
+  ].map((body) => undoEvent(author, body));
+}
+
+/** Puts `batch.rolled_back` in the outbox, then the rollbacks of a backup restore. */
+export async function submitBatchRollback(
   who: Who,
   prepared: PreparedBatchRollback,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
-  return sendUndo(who, batchUndoBody(prepared.eventId, prepared.batchId, prepared.version), db);
+  const sent = await sendUndo(
+    who,
+    batchUndoBody(prepared.eventId, prepared.batchId, prepared.version),
+    db,
+  );
+  if (prepared.steps.length > 0) {
+    const author = { groupId: who.groupId, deviceId: sent.device_id, authorMemberId: who.memberId };
+    await queueOutbox(db, who.groupId, batchRollbackEvents(author, prepared).slice(1));
+  }
+  return sent;
 }

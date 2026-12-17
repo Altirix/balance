@@ -16,9 +16,11 @@ import { formatShortDate } from '../../group/format';
 import { buildGroupLink } from '../../group/link';
 import { shareGroupLink } from '../../group/share';
 import { loadLazyCopy, t } from '../../i18n';
-import { PaymentDetail, PaymentList, PaymentsAll } from './Payments';
+import { PaymentDetail, PaymentList } from './Payments';
 import { MyTransfer, OtherLine, settlePath, useGroupView, type GroupView } from './shared';
 import { ChevronRightIcon } from '../../components/icons';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { memberTones } from '../../group/local';
 import '../../styles/balances.css';
 
 /** Groups of this many members or fewer show every balance row; bigger ones show this many. */
@@ -34,7 +36,7 @@ const Recently = lazy(() => loadLazyCopy().then(() => import('./Recently')));
 /**
  * Group home (Balances tab, boards Main, BalancesOwed, BalancesSquare, Settled, NewGroup): where
  * I stand, everyone's balance, my transfers, the Recently card and the payments. One payment
- * (`?payment=<id>`) and all payments (`?payments=all`) open from the query.
+ * (`?payment=<id>`) opens from the query; all payments open in Expenses (`is:payment`).
  */
 export function GroupHome() {
   const g = useGroupView();
@@ -44,7 +46,6 @@ export function GroupHome() {
   }
   const paymentId = params.get('payment');
   if (paymentId !== null) return <PaymentDetail g={g} id={paymentId} />;
-  if (params.get('payments') === 'all') return <PaymentsAll g={g} />;
   return <HomeBody g={g} />;
 }
 
@@ -104,7 +105,12 @@ function HomeBody({ g }: { g: GroupView }) {
           {t.receipt.homeNotice(open.length)}
         </Link>
       ) : null}
-      <BalanceList rows={view.rows} currency={view.currency} fresh={fresh} />
+      <BalanceList
+        rows={view.rows}
+        currency={view.currency}
+        fresh={fresh}
+        tones={memberTones(g.state)}
+      />
       {wide ? (
         <Side>
           <Suspense fallback={null}>
@@ -181,10 +187,16 @@ function Hero({ g, fresh }: { g: GroupView; fresh: boolean }) {
 }
 
 /**
- * Everyone's balance: number, name, state in words, signed amount and a chevron; the row opens
+ * Everyone's balance: avatar, name, state in words, signed amount and a chevron; the row opens
  * the member (D46, D47). A big group shows the largest five and the rest behind "Show all".
  */
-function BalanceList(props: { rows: readonly BalanceRow[]; currency: string; fresh: boolean }) {
+function BalanceList(props: {
+  rows: readonly BalanceRow[];
+  currency: string;
+  fresh: boolean;
+  /** Avatar tones by member, in join order. */
+  tones: ReadonlyMap<string, number>;
+}) {
   const s = t.balances;
   const [all, setAll] = useState(false);
   const big = props.rows.length > SHOWN_ROWS;
@@ -203,6 +215,11 @@ function BalanceList(props: { rows: readonly BalanceRow[]; currency: string; fre
                 className="balance-row"
                 direction={row.direction}
               >
+                <MemberAvatar
+                  name={row.name}
+                  index={props.tones.get(row.memberId) ?? 0}
+                  size="row"
+                />
                 <span className="balance-row__name">
                   {row.name}
                   {row.isMe ? ` (${t.common.you})` : ''}

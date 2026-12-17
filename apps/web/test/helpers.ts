@@ -1,5 +1,6 @@
 import type { DemoInfo, StoredEvent } from '@balance/schema';
-import { screen, waitFor, type ByRoleOptions } from '@testing-library/react';
+import { screen, waitFor, within, type ByRoleOptions } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/schema';
@@ -83,4 +84,18 @@ export function json(body: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+/**
+ * Picks an option of the app's dropdown (components/Dropdown): taps the trigger, then the option
+ * by its words, as a person does.
+ */
+export async function chooseOption(
+  trigger: HTMLElement,
+  option: string | RegExp,
+  user: Pick<UserEvent, 'click'> = userEvent,
+): Promise<void> {
+  await user.click(trigger);
+  const list = await screen.findByRole('listbox');
+  await user.click(within(list).getByRole('option', { name: option }));
 }

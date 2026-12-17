@@ -295,15 +295,6 @@ export function UploadIcon({ className }: IconProps) {
   );
 }
 
-/** Settings and privacy: a shield. */
-export function ShieldIcon({ className }: IconProps) {
-  return (
-    <Icon className={className}>
-      <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
-    </Icon>
-  );
-}
-
 /** Link: two chain links (Share group link, the invite card). */
 export function LinkIcon({ className }: IconProps) {
   return (

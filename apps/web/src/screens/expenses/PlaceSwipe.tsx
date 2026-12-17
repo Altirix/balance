@@ -39,12 +39,20 @@ export function PlaceSwipe(props: {
           aria-label={t.sheets.item.peek}
           onPointerDown={(e) => {
             from.current = e.clientX;
+            // A mouse drag keeps reporting here even when it leaves the cut-out.
+            e.currentTarget.setPointerCapture?.(e.pointerId);
           }}
           onPointerUp={(e) => {
             const dx = e.clientX - (from.current ?? e.clientX);
             from.current = null;
             if (Math.abs(dx) >= SWIPE) go(index + (dx < 0 ? 1 : -1));
           }}
+          onPointerCancel={() => {
+            from.current = null;
+          }}
+          // A mouse drag on the picture would start the browser's own image drag, which ends the
+          // pointer events before the swipe is seen (the person, on Windows: cannot swipe).
+          onDragStart={(e) => e.preventDefault()}
         >
           {peek}
         </figure>

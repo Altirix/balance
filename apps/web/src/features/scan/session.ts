@@ -26,6 +26,7 @@ import {
 import { SCAN_MAX_PHOTOS } from './constants';
 import { clearReviewDraft, saveReviewDraft } from './draft-slot';
 import { loadReviewDraft, loadScanForm, loadScanStep } from './draft-store';
+import { dropScanMemory, keepScanMemory, scanMemory } from './tab-memory';
 import { scanDraftOf, type ScanHandOff } from './hand-off';
 import { carryForm, rebaseForm } from './rebase';
 import type { ScanFailure } from './failure';
@@ -250,6 +251,8 @@ export class ScanSession {
     this.env = env;
     this.restoredDraft = loadReviewDraft(env.ctx.groupId);
     const onForm = this.restoredDraft !== null && loadScanStep(env.ctx.groupId) === 'form';
+    // Back on the screen in the same page: the photos and readings of the draft are still here.
+    const memory = this.restoredDraft === null ? null : scanMemory(env.ctx.groupId);
     this.state = {
       phase:
         this.restoredDraft === null
@@ -262,16 +265,17 @@ export class ScanSession {
         this.restoredDraft === null
           ? null
           : (loadScanForm(env.ctx.groupId) ?? this.formOf(this.restoredDraft)),
-      list: emptyPhotoList,
-      pieces: null,
-      readings: noReadings,
+      list: memory?.list ?? emptyPhotoList,
+      pieces: memory?.pieces ?? null,
+      readings: memory?.readings ?? noReadings,
       compare: null,
       compareNotes: [],
       notice: null,
-      photo: null,
-      lastFile: null,
-      prepared: new Map(),
+      photo: memory?.photo ?? null,
+      lastFile: memory?.lastFile ?? null,
+      prepared: memory?.prepared ?? new Map(),
     };
+    this.fresh = memory?.fresh ?? null;
     this.snapshot = this.snapshotOf();
     // The kept draft is written again as it reads now.
     if (this.restoredDraft !== null) {
@@ -890,6 +894,19 @@ export class ScanSession {
 
   /** Leaving the screen stops the read. A server job is not cancelled (it has no route). */
   dispose = () => {
+    const { review, list, pieces, prepared, photo, lastFile, readings } = this.state;
+    const groupId = this.env.ctx.groupId;
+    if (review === null) dropScanMemory(groupId);
+    else
+      keepScanMemory(groupId, {
+        list,
+        pieces,
+        prepared,
+        photo,
+        lastFile,
+        readings,
+        fresh: this.fresh,
+      });
     this.stopRun();
     void deviceReader.terminate();
   };

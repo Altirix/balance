@@ -18,11 +18,7 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
 import { currencySymbol } from '../../features/currency/format';
-import {
-  defaultParticipantIds,
-  type MemberOption,
-  selectableMembers,
-} from '../../features/expenses/members';
+import { type MemberOption, selectableMembers } from '../../features/expenses/members';
 import { newPayersDraft } from '../../features/expenses/payers-draft';
 import { draftFromSplit } from '../../features/expenses/split-draft';
 import { type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/state';
@@ -43,7 +39,7 @@ import {
   updateRecurring,
 } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
+import { shortDatesFor } from '../../group/format';
 import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { DetailsCard } from '../expenses/DetailsCard';
@@ -104,7 +100,8 @@ function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']):
     currency: ctx.currency,
     date,
     payerId,
-    participantIds: defaultParticipantIds(ctx.state, date),
+    // A new bill's split starts with nobody: who shares a bill is picked, not assumed.
+    participantIds: [],
   });
 }
 
@@ -239,7 +236,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           onChange={patch}
         />
 
-        <RunPreview payload={evaluation.payload} bill={bill} state={state} today={today} />
+        <RunPreview rule={evaluation.rule} bill={bill} state={state} today={today} />
 
         <Notice tone="error" role="alert">
           {attempted && !evaluation.valid && f.fixErrors}
@@ -364,18 +361,18 @@ function firstProblemId(evaluation: RecurringEvaluation): string {
 
 /** Past runs and the next dates. */
 function runNotice(
-  payload: RecurringEvaluation['payload'],
+  rule: RecurringEvaluation['rule'],
   bill: RecurringRecord | undefined,
   lastPosted: string | null,
   today: string,
 ): { past: PastRuns | null; dates: string[] } {
-  if (payload === null) return { past: null, dates: [] };
+  if (rule === null) return { past: null, dates: [] };
   const status = bill
     ? { paused: bill.paused, resumeFrom: bill.resumeFrom }
     : { paused: false, resumeFrom: null };
   return {
-    past: pastRuns(payload, status, lastPosted, today),
-    dates: previewDates(payload, lastPosted, today),
+    past: pastRuns(rule, status, lastPosted, today),
+    dates: previewDates(rule, lastPosted, today),
   };
 }
 
@@ -419,25 +416,28 @@ function splitErrorOf(
   const f = t.recurring.form;
   if (draft.presetId !== null) return evaluation.presetError ? f.errors.preset : null;
   if (evaluation.total === null) return attempted ? f.errors.needAmount : null;
+  // A new bill starts with nobody: that is no problem until Save.
+  if (draft.split.included.length === 0 && !attempted) return null;
   return splitProblem(evaluation.split, draft.currency);
 }
 
 interface RunPreviewProps {
-  /** The bill as it would be saved, or null while it cannot be. */
-  payload: RecurringEvaluation['payload'];
+  /** The bill's schedule, or null while its dates are not valid. */
+  rule: RecurringEvaluation['rule'];
   bill: RecurringRecord | undefined;
   state: ProjectionState;
   today: string;
 }
 
 /** Runs that post at once, and the next dates of the bill, from core and the draft as it is now. */
-function RunPreview({ payload, bill, state, today }: RunPreviewProps) {
+function RunPreview({ rule, bill, state, today }: RunPreviewProps) {
   const f = t.recurring.form;
   const lastPosted = bill ? lastPostedRun(state, bill.id) : null;
   const { past, dates } = useMemo(
-    () => runNotice(payload, bill, lastPosted, today),
-    [payload, bill, lastPosted, today],
+    () => runNotice(rule, bill, lastPosted, today),
+    [rule, bill, lastPosted, today],
   );
+  const day = shortDatesFor(dates, today);
   return (
     <>
       {past !== null && past.count > 0 ? (
@@ -446,13 +446,13 @@ function RunPreview({ payload, bill, state, today }: RunPreviewProps) {
           {past.capped ? ` ${f.pastCapped(MAX_RECURRING_CATCH_UP)}` : ''}
         </Notice>
       ) : null}
-      {payload !== null ? (
+      {rule !== null ? (
         <Card id="recurring-preview-title" title={f.previewHeading}>
           <Rows label={f.previewLabel}>
             {dates.length === 0 ? (
               <Row label={f.previewNone} />
             ) : (
-              dates.map((d) => <Row key={d} label={formatShortDate(d, today)} />)
+              dates.map((d) => <Row key={d} label={day(d)} />)
             )}
           </Rows>
         </Card>

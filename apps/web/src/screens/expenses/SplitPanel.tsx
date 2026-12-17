@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { DropdownPanel } from '../../components/Dropdown';
 import type { SplitMethod } from '@balance/schema';
 import { CloseIcon } from '../../components/icons';
 import { currencySymbol, MONEY_GAP } from '../../features/currency/format';
@@ -66,6 +67,7 @@ export function SplitPanel(props: SplitPanelProps) {
   const order = props.members.map((m) => m.id);
   const rows = props.members.filter((m) => split.included.includes(m.id));
   const [menu, setMenu] = useState(false);
+  const closeMenu = useCallback(() => setMenu(false), []);
   const pillRef = useRef<HTMLButtonElement>(null);
   const choose = (method: SplitMethod) =>
     props.onChange(selectMethod(split, method, { total, currency }));
@@ -100,9 +102,9 @@ export function SplitPanel(props: SplitPanelProps) {
         }
       >
         {menu ? (
-          <PresetDropdown pillRef={pillRef} onClose={() => setMenu(false)}>
+          <DropdownPanel triggerRef={pillRef} className="preset-menu" onClose={closeMenu}>
             {props.presetMenu?.(() => setMenu(false))}
-          </PresetDropdown>
+          </DropdownPanel>
         ) : null}
         {props.presetNotes}
         <MethodTabs methods={methods} method={split.method} onChoose={choose} />
@@ -113,7 +115,7 @@ export function SplitPanel(props: SplitPanelProps) {
         >
           {isItem ? (
             props.items
-          ) : (
+          ) : rows.length === 0 ? null : (
             <ul aria-label={c.rows} className="split-card__rows">
               {rows.map((m) => (
                 <li key={m.id} className="split-line">
@@ -162,6 +164,7 @@ export function SplitPanel(props: SplitPanelProps) {
           everyone={props.members.length}
           counts={props.counts}
           tones={props.tones}
+          startOpen={rows.length === 0}
           onAdd={add}
         />
       </Card>
@@ -190,43 +193,6 @@ function tabIdOf(
 ): string {
   const focus = methods.includes(chosen) ? chosen : methods[0];
   return method === focus ? FIELD_IDS.split : `split-card-tab-${method}`;
-}
-
-/**
- * The Preset ▾ menu, anchored under the pill over the split rows, which stay in place. Escape or a
- * tap outside closes it and gives focus back to the pill.
- */
-export function PresetDropdown(props: {
-  pillRef: RefObject<HTMLButtonElement | null>;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const { pillRef, onClose } = props;
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
-    const outside = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (ref.current?.contains(target) || pillRef.current?.contains(target)) return;
-      onClose();
-    };
-    document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
-  }, [onClose, pillRef]);
-  return (
-    <div
-      ref={ref}
-      className="preset-menu"
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        onClose();
-        pillRef.current?.focus();
-      }}
-    >
-      {props.children}
-    </div>
-  );
 }
 
 /** The split card's tabs: the editor's methods, then Items (G108, board AddExpenseItemsNew). */
@@ -263,10 +229,12 @@ function AddMembers(props: {
   everyone: number;
   counts: ReadonlyMap<string, number>;
   tones: ReadonlyMap<string, number>;
+  /** A split with nobody in it (a new recurring bill) shows the chips at once. */
+  startOpen: boolean;
   onAdd: (ids: readonly string[]) => void;
 }) {
   const c = t.sheets.split;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(props.startOpen);
   if (props.addable.length === 0) return null;
   if (!open) {
     return <AddRow label={t.common.addAMember} onClick={() => setOpen(true)} />;

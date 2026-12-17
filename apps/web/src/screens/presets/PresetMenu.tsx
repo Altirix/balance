@@ -58,7 +58,7 @@ export default function PresetMenu(props: PresetMenuProps) {
   }
   return (
     <>
-      <p className="preset-menu__title" aria-hidden="true">
+      <p className="dropdown__title" aria-hidden="true">
         {t.common.presets}
       </p>
       <div role="group" aria-label={t.common.presets} className="preset-menu__list">

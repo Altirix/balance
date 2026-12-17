@@ -19,10 +19,10 @@ const USAGE = `usage:
   pnpm design:docs [--shots <dir>] [--page-only]
       The Board vs app page (docs/design/README.md), with new app pictures, those in <dir>,
       or (--page-only) the committed ones.
-  pnpm design:drift --shots <dir> | --log <file> [--accept]
+  pnpm design:drift --shots <dir> | --log <file> [--log <file>] [--accept]
       Drift scores of every app picture against its board (spec 49 writes <dir>/scores.json;
-      a CI e2e job log carries them too), worst first; --accept writes failing ones into
-      docs/design/drift.json for review. CI is the gate: accept from its log.
+      the CI e2e job logs carry them too, pass both halves), worst first; --accept writes
+      failing ones into docs/design/drift.json for review. CI is the gate: accept from its logs.
   pnpm design:parts [--page-only]
       The shared parts page (docs/design/components.md): pictures and spacing of every part from
       the parts gallery (apps/web/parts.html), or (--page-only) the committed ones.
@@ -42,7 +42,7 @@ const OPTIONS = {
   notes: { type: 'string' },
   out: { type: 'string' },
   shots: { type: 'string' },
-  log: { type: 'string' },
+  log: { type: 'string', multiple: true },
   'page-only': { type: 'boolean', default: false },
   accept: { type: 'boolean', default: false },
   check: { type: 'boolean', default: false },
@@ -79,12 +79,12 @@ const list = (value: string | undefined) =>
     .filter((v) => v !== '');
 
 /** `pnpm design:drift`. */
-function drift(shots: string | undefined, log: string | undefined, accept: boolean): void {
-  if (shots === undefined && log === undefined) throw new Error(USAGE);
+function drift(shots: string | undefined, logs: string[] | undefined, accept: boolean): void {
+  if (shots === undefined && logs === undefined) throw new Error(USAGE);
   const lines =
-    log === undefined
+    logs === undefined
       ? designDrift(typed(shots ?? ''), accept)
-      : designDriftFromLog(typed(log), accept);
+      : designDriftFromLog(logs.map(typed), accept);
   for (const line of lines) console.log(line);
 }
 

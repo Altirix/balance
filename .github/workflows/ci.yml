@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Google Chrome that the GitHub Ubuntu runner image ships, for checks that need a browser but no
+  # pinned build. Pictures (boards, e2e) still use Playwright's own Chromium.
+  RUNNER_CHROME: /usr/bin/google-chrome
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -28,25 +33,15 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Format check
-        run: pnpm format:check
-
-      - name: Lint
-        run: pnpm lint
-
-      # Unused files and dependencies fail; unused exports are listed as warnings.
-      - name: Dead code
-        run: pnpm knip
-
-      - name: Duplication
-        run: pnpm duplication
-
-      # Run-time import cycles and the layer rules on the resolved module graph.
-      - name: Module graph
-        run: pnpm depcruise
-
-      - name: Typecheck
-        run: pnpm typecheck
+      # Side by side on the runner's 4 cores (one group each in the log): lint and typecheck take
+      # about 40 seconds each, one after the other they took over 100. Dead code: unused files and
+      # dependencies fail, unused exports are warnings. Module graph: run-time import cycles and
+      # the layer rules on the resolved module graph.
+      - name: Format, lint, dead code, duplication, module graph, typecheck
+        run: >-
+          tools/ci/parallel.sh 'Format check=pnpm format:check' 'Lint=pnpm lint'
+          'Dead code=pnpm knip' 'Duplication=pnpm duplication' 'Module graph=pnpm depcruise'
+          'Typecheck=pnpm typecheck'
 
       # A schema change with no migration would reach a server as a missing column.
       - name: Migrations match the schema
@@ -73,11 +68,23 @@ jobs:
           pnpm --filter @balance/web exec vite build --sourcemap --outDir "$RUNNER_TEMP/web-map" --emptyOutDir
           pnpm --filter @balance/tools-ci chunk-sources --dir "$RUNNER_TEMP/web-map/assets"
 
-      - name: Install Chromium for the request audit
-        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
-
+      # The runner's own Google Chrome: the audit only lists the requests a page makes, so it needs
+      # no pinned build, and the job skips the Playwright download (BALANCE_CHROMIUM, tools/ci/src/chromium.ts).
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
+        env:
+          BALANCE_CHROMIUM: ${{ env.RUNNER_CHROME }}
+
+  # The board pictures, beside the other jobs: drawing them takes a minute and a half, which made
+  # `check` the longest job of a pull request that changes them.
+  boards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
+          fetch-depth: 2
 
       # On a pull request, only when it changes the boards or what draws them. Always on main and
       # at release.
@@ -94,8 +101,17 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
 
+      - uses: ./.github/actions/setup
+        if: ${{ steps.boards-changed.outputs.run == 'true' }}
+
       # The board pictures in docs/design/boards are drawn from their sources in docs/design/canvas
       # (design-map.md). On failure: pnpm design:boards, or the Design pictures workflow.
+      # The boards are pictures, so they are drawn with Playwright's pinned Chromium and its fonts.
+
+      - name: Install Chromium for the board pictures
+        if: ${{ steps.boards-changed.outputs.run == 'true' }}
+        uses: ./.github/actions/playwright
+
       - name: Design boards match their pictures
         if: ${{ steps.boards-changed.outputs.run == 'true' }}
         run: pnpm design:boards --check
@@ -178,7 +194,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm --filter @balance/tools-docs lint:docs
         env:
-          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+          PUPPETEER_EXECUTABLE_PATH: ${{ env.RUNNER_CHROME }}
 
       # The report is attached to each release.
       - name: Licences of the production dependencies
@@ -194,13 +210,14 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # The unit tests in two halves on two runners, each with coverage, kept as Vitest blob reports.
+  # The unit tests in five parts of about the same length (by tools/ci/unit-timings.json, see
+  # tools/ci/src/unit-shards.ts) on five runners, each with coverage, kept as Vitest blob reports.
   unit:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -208,19 +225,21 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Install Chromium for browser tests
-        run: pnpm --filter @balance/tools-ci exec playwright install --with-deps chromium
-
       # --retry 2: a test that passes only on a retry is listed as flaky by the coverage job.
-      # --sequence.shuffle: files and tests run in a new order on each run, so a test that leans on
-      # another one fails (TR8). Replay the order locally with --sequence.seed=<the run ID>.
-      # Half the tests cover about 73% of the lines: the floor is checked on the merged report.
-      - name: Unit tests with coverage, half ${{ matrix.shard }} of 2
+      # --sequence.shuffle: the tests of each file run in a new order on each run, so a test that
+      # leans on another one fails (TR8). Replay the order locally with --sequence.seed=<the run ID>.
+      # The files run longest first (tools/ci/src/unit-shards.ts), each in a fresh worker.
+      # A part of the tests covers only some of the lines: the floor is checked on the merged report.
+      - name: Unit tests with coverage, part ${{ matrix.shard }} of 5
         run: >-
-          pnpm vitest run --shard=${{ matrix.shard }}/2 --reporter=blob --retry 2 --coverage
+          pnpm vitest run --shard=${{ matrix.shard }}/5 --reporter=blob --retry 2 --coverage
           --sequence.shuffle --sequence.seed=${{ github.run_id }}
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
+        env:
+          # Only the request audit tests open a browser: the runner's own Chrome saves the
+          # Playwright download and its apt packages, about 45 seconds a part.
+          BALANCE_CHROMIUM: ${{ env.RUNNER_CHROME }}
 
       - name: Upload the blob report
         if: ${{ !cancelled() }}
@@ -232,7 +251,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-  # Merges the two halves: one test report, the coverage thresholds, and the coverage reports.
+  # Merges the five parts: one test report, the coverage thresholds, and the coverage reports.
   coverage:
     needs: unit
     if: ${{ !cancelled() }}
@@ -253,7 +272,7 @@ jobs:
           path: .vitest/blob
           merge-multiple: true
 
-      # Fails when a test failed in either half or the coverage is under the thresholds.
+      # Fails when a test failed in any part or the coverage is under the thresholds.
       - name: Merge the unit test reports
         run: pnpm vitest run --merge-reports --coverage
 
@@ -281,14 +300,29 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Two halves on two runners. Spec 49 is one long test (about 3 minutes), so one runner takes
-  # over 6 minutes and becomes the longest job of a pull request.
+  # Six jobs. Spec 49 runs in parts (about a minute each), and the scan specs each worker on a
+  # harness of its own, so both run in parallel.
   e2e:
+    name: e2e (${{ matrix.part }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        # By Playwright project (tests/e2e/playwright.config.ts), each in two, so each job gets
+        # work of about the same length: spec 49's parts (one a worker), the scan specs, the rest.
+        include:
+          - part: design-1
+            args: --project design --shard 1/2
+          - part: design-2
+            args: --project design --shard 2/2
+          - part: scan-1
+            args: --project scan --shard 1/2
+          - part: scan-2
+            args: --project scan --shard 2/2
+          - part: main-1
+            args: --project main --shard 1/2
+          - part: main-2
+            args: --project main --shard 2/2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -297,14 +331,17 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Install Chromium for Playwright
-        run: pnpm --filter @balance/e2e exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
 
       - name: Build web app
         run: pnpm --filter @balance/web build
 
-      - name: End-to-end tests, half ${{ matrix.shard }} of 2
-        run: pnpm --filter @balance/e2e exec playwright test --trace off --shard=${{ matrix.shard }}/2
+      - name: End-to-end tests, ${{ matrix.part }}
+        run: |
+          read -ra args <<< "$ARGS"
+          pnpm --filter @balance/e2e exec playwright test --trace off "${args[@]}"
         env:
+          ARGS: ${{ matrix.args }}
           CI: 'true'
           E2E_SKIP_BUILD: '1'
           # Spec 49 scores the screens against the boards (docs/design/drift.json) and saves
@@ -314,19 +351,26 @@ jobs:
           DESIGN_COMPARE_DIR: ${{ github.workspace }}/test-results/design-compare
 
       # One line of JSON in the log: the drift limits are set from CI's own scores (its browser
-      # draws text a little differently from a dev box). `pnpm design:drift --log <job log> --accept`.
-      # The dark scores are in the logs of main and release runs.
+      # draws text a little differently from a dev box), from the two design jobs' logs:
+      # `pnpm design:drift --log <job 1 log> --log <job 2 log> --accept`. The dark scores are in the logs of main and
+      # release runs. The file is named per job, so a joined design-compare artifact keeps every
+      # job's (`pnpm design:drift --shots` reads them all).
       - name: Print drift scores
         if: ${{ !cancelled() }}
         run: |
           f=test-results/design-compare/scores.json
-          if [ -f "$f" ]; then echo "DESIGN_DRIFT_SCORES $(jq -c . "$f")"; fi
+          if [ -f "$f" ]; then
+            echo "DESIGN_DRIFT_SCORES $(jq -c . "$f")"
+            mv "$f" "test-results/design-compare/scores-$PART.json"
+          fi
+        env:
+          PART: ${{ matrix.part }}
 
       - name: Upload app and design side by side
         if: ${{ github.event_name == 'pull_request' && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: design-compare-${{ matrix.shard }}
+          name: design-compare-${{ matrix.part }}
           path: test-results/design-compare
           retention-days: 14
           if-no-files-found: ignore
@@ -340,11 +384,11 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.part }}
           path: tests/e2e/playwright-report
           retention-days: 7
 
-  # Joins the pictures of both e2e halves into the one `design-compare` artifact of the pull request.
+  # Joins the pictures of the e2e jobs into the one `design-compare` artifact of the pull request.
   design-compare:
     needs: e2e
     if: ${{ github.event_name == 'pull_request' && !cancelled() }}

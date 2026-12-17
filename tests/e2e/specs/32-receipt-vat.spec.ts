@@ -94,10 +94,11 @@ test('a receipt with VAT codes: scanned, assigned, and a member of zero rated li
   const shampoo = await openScannedItem(page, 'Shampoo');
   await expect(shampoo.getByRole('textbox', { name: 'Discount' })).toHaveValue('1.00');
   await expect(shampoo.getByRole('textbox', { name: 'Total' })).toHaveValue('5.00');
-  await expect(shampoo.getByLabel('Tax')).toHaveValue('A');
+  // The Tax row shows the rate of the line's code: A is 20%, Z is 0%.
+  await expect(shampoo.getByLabel('Tax')).toHaveText('20%');
   await shampoo.getByRole('button', { name: 'Done' }).click();
   const chicken = await openScannedItem(page, 'Chicken');
-  await expect(chicken.getByLabel('Tax')).toHaveValue('Z');
+  await expect(chicken.getByLabel('Tax')).toHaveText('0%');
   await chicken.getByRole('button', { name: 'Done' }).click();
 
   // Everything adds up: no total card, and the footer shows both totals.

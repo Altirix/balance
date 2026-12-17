@@ -24,6 +24,13 @@ describe('design map', () => {
     expect(routes).toEqual(['/a', '/expenses/:expenseId/assign', '*']);
   });
 
+  it('leaves out a route that only redirects, since it shows no screen', () => {
+    const routes = appRoutes(
+      `[{ path: '/a' }, { path: '/old', element: <Navigate to="/a" replace /> }]`,
+    );
+    expect(routes).toEqual(['/a']);
+  });
+
   it('fails a route with neither a board nor a gap, and asks for the board first', () => {
     const map: DesignMap = { screens: [screen('/a')], gaps: [] };
     expect(designMapProblems(map, ['/a', '/b'], () => true)).toEqual([

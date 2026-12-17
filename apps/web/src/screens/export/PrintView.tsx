@@ -46,7 +46,7 @@ export function PrintView() {
       <LoadingScreen
         title={s.title}
         backTo={EXPORT_PATH}
-        backLabel={t.common.backToExport}
+        backLabel={t.common.backToYourData}
         className="print stack"
         text={s.loading}
       />
@@ -59,7 +59,7 @@ export function PrintView() {
         <PageHeader
           title={model.groupName}
           backTo={EXPORT_PATH}
-          backLabel={t.common.backToExport}
+          backLabel={t.common.backToYourData}
         />
         <button type="button" className="button" onClick={() => window.print()}>
           {s.printButton}

@@ -1,5 +1,5 @@
 import { z } from 'zod/mini';
-import { AttachmentMime } from './events/attachment';
+import { AttachmentMime, MAX_ATTACHMENT_LONG_SIDE, attachmentSizeFits } from './events/attachment';
 import { UuidV7 } from './ids';
 import { Sha256Hex } from './primitives';
 
@@ -7,9 +7,6 @@ import { Sha256Hex } from './primitives';
  * Wire contract of the attachment upload API (D19, 02 Architecture section 5.6). The web client and
  * the API share these names. The upload is a raw body: `PUT /v1/groups/{id}/attachments/{attId}`.
  */
-
-/** Longest side of an attachment in pixels (D19). The same value caps `width` and `height`. */
-export const MAX_ATTACHMENT_SIDE = 1600;
 
 /** Request header that carries the lower-case hex SHA-256 the client computed of the body. */
 export const ATTACHMENT_SHA256_HEADER = 'X-Attachment-Sha256';
@@ -24,7 +21,7 @@ export const ATTACHMENT_INVALID_CODE = 'attachment_invalid';
 export const ATTACHMENT_HASH_MISMATCH_CODE = 'attachment_hash_mismatch';
 /** Error code (422): the file has EXIF, XMP, ICC, a comment, or other non-picture data. */
 export const ATTACHMENT_METADATA_CODE = 'attachment_has_metadata';
-/** Error code (422): a side is over `MAX_ATTACHMENT_SIDE` or zero. */
+/** Error code (422): the picture size is zero or over the limits of `attachmentSizeFits`. */
 export const ATTACHMENT_DIMENSIONS_CODE = 'attachment_dimensions';
 /**
  * Error code (422): a PDF holds active content: a script, an action that runs on open, a launch
@@ -49,13 +46,23 @@ export const ATTACHMENT_TIMEOUT_CODE = 'attachment_timeout';
 export const ATTACHMENT_MISSING_CODE = 'ATTACHMENT_MISSING';
 
 /** Body of a successful upload: 201 for a new file, 200 for a repeat of the same file. */
-export const AttachmentUploadResponse = z.strictObject({
-  attachment_id: UuidV7,
-  mime: AttachmentMime,
-  bytes: z.int().check(z.gte(1)),
-  /** The picture size of a photo. Null for a PDF: the server does not draw it. */
-  width: z.nullable(z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_SIDE))),
-  height: z.nullable(z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_SIDE))),
-  sha256: Sha256Hex,
-});
+export const AttachmentUploadResponse = z
+  .strictObject({
+    attachment_id: UuidV7,
+    mime: AttachmentMime,
+    bytes: z.int().check(z.gte(1)),
+    /** The picture size of a photo. Null for a PDF: the server does not draw it. */
+    width: z.nullable(z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_LONG_SIDE))),
+    height: z.nullable(z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_LONG_SIDE))),
+    sha256: Sha256Hex,
+  })
+  .check(
+    z.refine(
+      (r) => r.width === null || r.height === null || attachmentSizeFits(r.width, r.height),
+      {
+        message: 'The picture is over the stored picture limits',
+        path: ['height'],
+      },
+    ),
+  );
 export type AttachmentUploadResponse = z.infer<typeof AttachmentUploadResponse>;

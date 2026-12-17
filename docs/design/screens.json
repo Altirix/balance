@@ -21,7 +21,7 @@
         },
         {
           "role": "link",
-          "name": "Restore from a file"
+          "name": "Restore a backup"
         },
         {
           "text": "Scan a receipt, split it by item"
@@ -60,7 +60,7 @@
         },
         {
           "role": "link",
-          "name": "Restore from a file"
+          "name": "Restore a backup"
         },
         {
           "role": "button",
@@ -1218,6 +1218,32 @@
       ]
     },
     {
+      "id": "expenses-payments",
+      "route": "/expenses",
+      "state": "searched for is:payment: every payment, from All payments or View payments",
+      "boards": {
+        "light": "ExpensesPayments",
+        "dark": "ExpensesPaymentsDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Remove filter Payments"
+        },
+        {
+          "role": "link",
+          "name": "/^Dan paid Chloe /"
+        },
+        {
+          "role": "link",
+          "name": "/^Dan paid Ben /"
+        },
+        {
+          "text": "2 payments"
+        }
+      ]
+    },
+    {
       "id": "expenses-filter-category",
       "route": "/expenses",
       "state": "the Category sheet, a category ticked",
@@ -1765,23 +1791,44 @@
           "name": "/^Recurring bills/"
         },
         {
-          "role": "link",
-          "name": "Export and import"
+          "text": "Group currency"
         },
         {
           "role": "link",
-          "name": "/^Import from another app Splitwise or Settle Up CSV$/"
+          "name": "/^Your data Backup, restore, import, spreadsheets$/"
         },
         {
-          "role": "link",
-          "name": "/^Settings and privacy Theme, this device$/"
+          "role": "heading",
+          "level": 2,
+          "name": "Access"
         },
         {
-          "text": "/^\\d+ members · [A-Z]{3} · you are /"
+          "role": "button",
+          "name": "/^You are Ana/"
+        },
+        {
+          "role": "button",
+          "name": "/^Group PIN/"
+        },
+        {
+          "role": "button",
+          "name": "/^Group link/"
         },
         {
           "role": "link",
           "name": "/^Your account/"
+        },
+        {
+          "role": "heading",
+          "level": 2,
+          "name": "Leave or delete"
+        },
+        {
+          "role": "button",
+          "name": "/^Delete group/"
+        },
+        {
+          "text": "/^\\d+ members · [A-Z]{3} · you are /"
         }
       ]
     },
@@ -1841,7 +1888,7 @@
     {
       "id": "who-are-you-from-settings",
       "route": "/who",
-      "state": "opened from Settings to switch",
+      "state": "opened from More to switch",
       "boards": {
         "light": "JoinFromSettings",
         "dark": "JoinFromSettingsDark"
@@ -1896,7 +1943,8 @@
       "boards": {
         "light": "Restore",
         "dark": "RestoreDark"
-      }
+      },
+      "state": "from the start page: makes a new group"
     },
     {
       "id": "restore-preview",
@@ -1906,6 +1954,115 @@
         "light": "RestorePreview",
         "dark": "RestorePreviewDark"
       }
+    },
+    {
+      "id": "restore-into",
+      "route": "/more/restore",
+      "state": "Your data › Restore a backup: pick a file",
+      "boards": {
+        "light": "RestoreInto",
+        "dark": "RestoreIntoDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Restore a backup"
+        },
+        {
+          "text": "/replaces this group’s expenses/"
+        }
+      ]
+    },
+    {
+      "id": "restore-into-check",
+      "route": "/more/restore",
+      "state": "step 1: what the file holds and what it replaces here",
+      "boards": {
+        "light": "RestoreIntoCheck",
+        "dark": "RestoreIntoCheckDark"
+      },
+      "elements": [
+        {
+          "text": "Step 1 of 2 · Balance backup"
+        },
+        {
+          "role": "heading",
+          "name": "In the file"
+        },
+        {
+          "role": "heading",
+          "name": "Replaced in Flat 12"
+        },
+        {
+          "role": "heading",
+          "name": "Balances after the restore"
+        },
+        {
+          "role": "button",
+          "name": "Next"
+        }
+      ]
+    },
+    {
+      "id": "restore-into-members",
+      "route": "/more/restore",
+      "state": "step 2: match the members",
+      "boards": {
+        "light": "RestoreIntoMembers",
+        "dark": "RestoreIntoMembersDark"
+      },
+      "elements": [
+        {
+          "text": "Step 2 of 2 · Balance backup"
+        },
+        {
+          "role": "heading",
+          "name": "Match the members"
+        },
+        {
+          "role": "button",
+          "name": "Replace Flat 12’s data"
+        }
+      ]
+    },
+    {
+      "id": "restore-into-confirm",
+      "route": "/more/restore",
+      "state": "the red confirm sheet",
+      "boards": {
+        "light": "RestoreIntoConfirm",
+        "dark": "RestoreIntoConfirmDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Replace Flat 12’s data?"
+        },
+        {
+          "role": "button",
+          "name": "Replace for everyone"
+        }
+      ]
+    },
+    {
+      "id": "restore-into-done",
+      "route": "/more/restore",
+      "state": "the restore went out",
+      "boards": {
+        "light": "RestoreIntoDone",
+        "dark": "RestoreIntoDoneDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Backup restored"
+        },
+        {
+          "role": "link",
+          "name": "Open Activity"
+        }
+      ]
     },
     {
       "id": "scan-receipt",
@@ -2737,52 +2894,9 @@
       ]
     },
     {
-      "id": "settings",
-      "route": "/more/settings",
-      "boards": {
-        "light": "Settings",
-        "dark": "SettingsDark"
-      },
-      "elements": [
-        {
-          "role": "heading",
-          "name": "This device",
-          "level": 2
-        },
-        {
-          "role": "button",
-          "name": "/^You are Ana/"
-        },
-        {
-          "text": "GBP"
-        },
-        {
-          "role": "button",
-          "name": "/^Group PIN/"
-        },
-        {
-          "role": "button",
-          "name": "/^Group link/"
-        },
-        {
-          "role": "link",
-          "name": "Export and import"
-        },
-        {
-          "role": "heading",
-          "name": "Leave or delete",
-          "level": 2
-        },
-        {
-          "role": "button",
-          "name": "/^Delete group/"
-        }
-      ]
-    },
-    {
       "id": "settings-pin",
-      "route": "/more/settings",
-      "state": "the Group PIN row: the PIN sheet, no PIN yet",
+      "route": "/more",
+      "state": "the Group PIN row on More: the PIN sheet, no PIN yet",
       "boards": {
         "light": "SettingsPin",
         "dark": "SettingsPinDark"
@@ -2808,8 +2922,8 @@
     },
     {
       "id": "settings-link",
-      "route": "/more/settings",
-      "state": "the Group link row: the new link sheet",
+      "route": "/more",
+      "state": "the Group link row on More: the new link sheet",
       "boards": {
         "light": "SettingsLink",
         "dark": "SettingsLinkDark"
@@ -2827,8 +2941,8 @@
     },
     {
       "id": "settings-leave",
-      "route": "/more/settings",
-      "state": "the Leave row: the leave confirm sheet",
+      "route": "/more",
+      "state": "the Leave row on More: the leave confirm sheet",
       "boards": {
         "light": "SettingsLeave",
         "dark": "SettingsLeaveDark"
@@ -2849,8 +2963,8 @@
     },
     {
       "id": "settings-delete",
-      "route": "/more/settings",
-      "state": "the Delete row: the delete confirm sheet",
+      "route": "/more",
+      "state": "the Delete row on More: the delete confirm sheet",
       "boards": {
         "light": "SettingsDelete",
         "dark": "SettingsDeleteDark"
@@ -2877,8 +2991,8 @@
     },
     {
       "id": "settings-pin-set",
-      "route": "/more/settings",
-      "state": "the Group PIN row with a PIN: change it",
+      "route": "/more",
+      "state": "the Group PIN row on More with a PIN: change it",
       "boards": {
         "light": "SettingsPinSet",
         "dark": "SettingsPinSetDark"
@@ -2911,8 +3025,8 @@
     },
     {
       "id": "settings-pin-remove",
-      "route": "/more/settings",
-      "state": "the Group PIN row with a PIN: remove it",
+      "route": "/more",
+      "state": "the Group PIN row on More with a PIN: remove it",
       "boards": {
         "light": "SettingsPinRemove",
         "dark": "SettingsPinRemoveDark"

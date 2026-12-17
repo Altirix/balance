@@ -327,7 +327,7 @@ describe('link rotation', () => {
 describe('Settings', () => {
   it('sets a PIN and keeps this device unlocked; honest wording', async () => {
     const db = await deviceB();
-    renderAt('/more/settings');
+    renderAt('/more');
     const user = userEvent.setup();
     // The Group PIN row says None, and opens the PIN sheet (card-reuse sheet 02).
     const pinRow = await screen.findByRole('button', { name: /^Group PIN/ });
@@ -358,7 +358,7 @@ describe('Settings', () => {
 
   it('gets a new link from its sheet and shows it', async () => {
     const db = await deviceB();
-    renderAt('/more/settings');
+    renderAt('/more');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /^Group link/ }));
     // The sheet asks once (board SettingsLink); the × keeps the old link.
@@ -377,7 +377,7 @@ describe('Settings', () => {
     const db = await deviceB();
     await queue(db, settle(300));
     const deviceId = (await db.meta.get('device_id'))?.value;
-    const router = renderAt('/more/settings');
+    const router = renderAt('/more');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /^Leave group on this device/ }));
     expect(await screen.findByText(sec.leave.confirmUnsynced(1))).toBeVisible();

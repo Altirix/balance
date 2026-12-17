@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { Card } from '../../components/Card';
-import { Link, useLocation, useNavigate } from '../../app/router';
+import { Link, useLocation } from '../../app/router';
+import { readOrigin, useGoUp } from '../../features/navigation/up';
 import { ChevronRightIcon } from '../../components/icons';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { memberTones } from '../../group/local';
 import { PageHeader } from '../../components/PageHeader';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { amountToInputText, formatWithBase } from '../../features/currency/format';
 import { saveSettlement } from '../../features/settlements/actions';
 import { readAmount, type PaymentItem } from '../../features/settlements/model';
-import { formatShortDate } from '../../group/format';
+import { formatShortDate, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
-import { AmountField, amountError, type GroupView } from './shared';
+import { ALL_PAYMENTS, AmountField, amountError, type GroupView } from './shared';
 import { FieldError } from '../../components/Notice';
 
 /** Payments on the home screen before the "All payments" link. */
@@ -26,25 +29,23 @@ function lineOf(p: PaymentItem, baseCurrency: string): string {
   );
 }
 
-function dateOf(p: PaymentItem, today: string) {
+function dateOf(p: PaymentItem, day: (isoDate: string) => string) {
   return (
     <>
-      {formatShortDate(p.record.data.settled_date, today)}
+      {day(p.record.data.settled_date)}
       {p.provisional ? <ProvisionalMark /> : null}
     </>
   );
 }
 
-/** Compact rows that open the payment; `fromAll` brings Back to the full list. */
-function PaymentRows({
-  g,
-  payments,
-  fromAll,
-}: {
-  g: GroupView;
-  payments: PaymentItem[];
-  fromAll?: boolean;
-}) {
+/** Compact rows with the payer's avatar that open the payment. */
+function PaymentRows({ g, payments }: { g: GroupView; payments: PaymentItem[] }) {
+  // The rows' dates show the year on all or none of them.
+  const day = shortDatesFor(
+    payments.map((p) => p.record.data.settled_date),
+    g.today,
+  );
+  const tones = memberTones(g.state);
   return (
     <ul className="payment-list">
       {payments.map((p) => {
@@ -54,11 +55,16 @@ function PaymentRows({
             <Link
               className="payment-row"
               to={`/group?payment=${encodeURIComponent(p.record.id)}`}
-              state={fromAll ? { from: 'all' } : {}}
               aria-label={t.balances.openPayment(line)}
             >
+              <MemberAvatar
+                name={p.fromName}
+                index={tones.get(p.record.data.from_member_id) ?? 0}
+                size="row"
+                className="payment-row__avatar"
+              />
               <span className="payment-row__line">{line}</span>
-              <span className="payment-row__date">{dateOf(p, g.today)}</span>
+              <span className="payment-row__date">{dateOf(p, day)}</span>
               <ChevronRightIcon className="payment-row__chevron" />
             </Link>
           </li>
@@ -68,7 +74,7 @@ function PaymentRows({
   );
 }
 
-/** The latest three payments on the home screen, then a link to all of them. */
+/** The latest three payments on the home screen, then a link to all of them in Expenses. */
 export function PaymentList({ g }: { g: GroupView }) {
   const { payments } = g.view;
   if (payments.length === 0) return null;
@@ -78,7 +84,7 @@ export function PaymentList({ g }: { g: GroupView }) {
         <PaymentRows g={g} payments={payments.slice(0, RECENT_PAYMENTS)} />
       </Card>
       {payments.length > RECENT_PAYMENTS ? (
-        <Link className="button button--secondary button--block" to="/group?payments=all">
+        <Link className="button button--secondary button--block" {...ALL_PAYMENTS}>
           {t.balances.allPayments(payments.length)}
         </Link>
       ) : null}
@@ -86,46 +92,34 @@ export function PaymentList({ g }: { g: GroupView }) {
   );
 }
 
-/** Every payment, newest first. */
-export function PaymentsAll({ g }: { g: GroupView }) {
-  return (
-    <section aria-labelledby="screen-title" className="balances">
-      <PageHeader title={t.common.payments} backTo="/group" backLabel={t.common.backToBalances} />
-      {g.view.payments.length === 0 ? (
-        <p className="field__hint">{t.balances.noPayments}</p>
-      ) : (
-        <PaymentRows g={g} payments={g.view.payments} fromAll />
-      )}
-    </section>
-  );
-}
-
-/** One payment: who paid whom, the date, photos, and Edit and Delete with a confirm. */
+/**
+ * One payment: who paid whom, the date, photos, and Edit and Delete with a confirm. Back goes to
+ * Balances, or to the screen that opened it (an Expenses row or search).
+ */
 export function PaymentDetail({ g, id }: { g: GroupView; id: string }) {
   const s = t.balances;
-  const fromAll = (useLocation().state as { from?: string } | null)?.from === 'all';
-  const back = fromAll ? '/group?payments=all' : '/group';
+  const fromElsewhere = readOrigin(useLocation().state) !== null;
   const payment = g.view.payments.find((p) => p.record.id === id);
   return (
     <section aria-labelledby="screen-title" className="balances payment-detail">
       <PageHeader
         title={t.common.payment}
-        backTo={back}
-        backLabel={fromAll ? s.paymentsBack : t.common.backToBalances}
+        backTo="/group"
+        backLabel={fromElsewhere ? t.common.back : t.common.backToBalances}
       />
       {payment === undefined ? (
         <p className="notice">{s.paymentMissing}</p>
       ) : (
-        <PaymentBody g={g} payment={payment} back={back} />
+        <PaymentBody g={g} payment={payment} />
       )}
     </section>
   );
 }
 
-function PaymentBody({ g, payment, back }: { g: GroupView; payment: PaymentItem; back: string }) {
+function PaymentBody({ g, payment }: { g: GroupView; payment: PaymentItem }) {
   const s = t.balances;
   const c = t.common;
-  const navigate = useNavigate();
+  const goUp = useGoUp('/group');
   const { record } = payment;
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
   const [failed, setFailed] = useState(false);
@@ -148,7 +142,7 @@ function PaymentBody({ g, payment, back }: { g: GroupView; payment: PaymentItem;
     <div className="stack">
       <div className="card payment-detail__summary">
         <p className="payment-detail__line">{line}</p>
-        <p className="payment-row__date">{dateOf(payment, g.today)}</p>
+        <p className="payment-row__date">{dateOf(payment, (d) => formatShortDate(d, g.today))}</p>
       </div>
       <PhotoSection
         groupId={g.who.groupId}
@@ -207,9 +201,7 @@ function PaymentBody({ g, payment, back }: { g: GroupView; payment: PaymentItem;
               type="button"
               className="button button--danger"
               disabled={busy}
-              onClick={() =>
-                void run({ kind: 'deleted', record }, () => void navigate(back, { replace: true }))
-              }
+              onClick={() => void run({ kind: 'deleted', record }, goUp)}
             >
               {s.deleteConfirm}
             </button>

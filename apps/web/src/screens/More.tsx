@@ -7,18 +7,18 @@ import type { ProjectionState } from '@balance/core';
 import { useAccountsAvailable } from '../features/instance';
 import { t } from '../i18n';
 import { PageHeader } from '../components/PageHeader';
-import { NavRow, RowGroup } from '../components/Card';
+import { InfoRow, NavRow, RowGroup } from '../components/Card';
 import { MemberAvatar } from '../components/MemberAvatar';
 import {
+  ArchiveIcon,
+  BanknoteIcon,
   BookmarkIcon,
-  DownloadIcon,
-  KeyIcon,
   RepeatIcon,
-  ShieldIcon,
   TagIcon,
-  UploadIcon,
   UsersIcon,
 } from '../components/icons';
+import { EXPORT_PATH } from '../features/export/constants';
+import { GroupSettings } from './settings/GroupSettings';
 
 interface Row {
   to: string;
@@ -46,61 +46,26 @@ function recurringLine(state: ProjectionState, today: string): string {
   return paused === 0 ? m.recurringActive(active) : m.recurringPaused(active, paused);
 }
 
-/** The account row (D52), shown only when the server offers accounts. */
-const ACCOUNT_ROW: Row = {
-  to: '/account',
-  label: t.common.yourAccount,
-  sub: t.account.moreSub,
-  Icon: KeyIcon,
-};
-
-function sections(
-  recurring: string | undefined,
-  accounts: boolean,
-): { id: string; heading: string; rows: Row[] }[] {
+function groupRows(recurring: string | undefined): Row[] {
   return [
-    {
-      id: 'group',
-      heading: t.common.group,
-      rows: [
-        { to: '/more/members', label: t.common.members, Icon: UsersIcon },
-        { to: '/more/categories', label: t.common.categories, Icon: TagIcon },
-        { to: '/more/presets', label: t.common.presets, Icon: BookmarkIcon },
-        { to: '/more/recurring', label: t.recurring.title, sub: recurring, Icon: RepeatIcon },
-      ],
-    },
-    {
-      id: 'data',
-      heading: m.dataHeading,
-      rows: [
-        { to: '/more/export', label: t.common.exportAndImport, Icon: DownloadIcon },
-        {
-          to: '/more/import',
-          label: t.common.importFromAnotherApp,
-          sub: m.importOtherSub,
-          Icon: UploadIcon,
-        },
-      ],
-    },
-    {
-      id: 'settings',
-      heading: t.common.settings,
-      rows: [
-        ...(accounts ? [ACCOUNT_ROW] : []),
-        {
-          to: '/more/settings',
-          label: t.common.settingsAndPrivacy,
-          sub: m.settingsSub,
-          Icon: ShieldIcon,
-        },
-      ],
-    },
+    { to: '/more/members', label: t.common.members, Icon: UsersIcon },
+    { to: '/more/categories', label: t.common.categories, Icon: TagIcon },
+    { to: '/more/presets', label: t.common.presets, Icon: BookmarkIcon },
+    { to: '/more/recurring', label: t.recurring.title, sub: recurring, Icon: RepeatIcon },
   ];
 }
 
+const YOUR_DATA: Row = {
+  to: EXPORT_PATH,
+  label: t.common.yourData,
+  sub: m.yourDataSub,
+  Icon: ArchiveIcon,
+};
+
 /**
- * The More tab (board More): a card with the group's people, then grouped rows. The whole row is
- * the link. "Your account" leads Settings when the server offers accounts (gap answer 39).
+ * The More tab (board More): a card with the group's people, then grouped rows: Group (with the
+ * group currency), Data ("Your data"), Access and Leave or delete. The whole row is the link.
+ * "Your account" ends Access when the server offers accounts (gap answer 39).
  */
 export function More() {
   const ctx = useExpenseScreenContext();
@@ -112,15 +77,31 @@ export function More() {
     <section aria-labelledby="screen-title" className="more">
       <PageHeader title={t.common.moreText} />
       {ctx && today ? <GroupCard state={ctx.state} memberId={ctx.memberId} today={today} /> : null}
-      {sections(recurring, accounts).map((section) => (
-        <RowGroup key={section.id} id={`more-${section.id}`} heading={section.heading}>
-          {section.rows.map((row) => (
-            <li key={row.to}>
-              <NavRow {...row} />
-            </li>
-          ))}
-        </RowGroup>
-      ))}
+      <RowGroup id="more-group" heading={t.common.group}>
+        {groupRows(recurring).map((row) => (
+          <li key={row.to}>
+            <NavRow {...row} />
+          </li>
+        ))}
+        {ctx ? (
+          <li>
+            <InfoRow label={t.common.groupCurrency} value={ctx.currency} Icon={BanknoteIcon} />
+          </li>
+        ) : null}
+      </RowGroup>
+      <RowGroup id="more-data" heading={m.dataHeading}>
+        <li>
+          <NavRow {...YOUR_DATA} />
+        </li>
+      </RowGroup>
+      {ctx ? (
+        <GroupSettings
+          groupId={ctx.groupId}
+          memberId={ctx.memberId}
+          state={ctx.state}
+          accounts={accounts}
+        />
+      ) : null}
     </section>
   );
 }

@@ -19,7 +19,7 @@ import {
   type PeriodChange,
 } from '../../features/roster';
 import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
+import { shortDatesFor } from '../../group/format';
 import { saveMember } from '../../group/queue';
 import { t } from '../../i18n';
 import { DateRow, TextRow } from '../expenses/DetailsCard';
@@ -92,6 +92,10 @@ function DetailsCard({ ctx, member, locked, onReview }: MemberDetailProps & { lo
   const { periods } = member.data;
   const lastDay = lastDayOf(periods);
   const leaving = periods.some((p) => p.leave_date === null);
+  const periodDay = shortDatesFor(
+    periods.flatMap((p) => (p.leave_date === null ? [p.join_date] : [p.join_date, p.leave_date])),
+    today,
+  );
   const [errors, setErrors] = useState<Partial<Record<PeriodKind | 'last', string>>>({});
   const named = useNameDraft(ctx, member);
 
@@ -127,8 +131,8 @@ function DetailsCard({ ctx, member, locked, onReview }: MemberDetailProps & { lo
               {periods.map((p) => (
                 <span key={p.join_date}>
                   {d.period(
-                    formatShortDate(p.join_date, today),
-                    p.leave_date === null ? null : formatShortDate(p.leave_date, today),
+                    periodDay(p.join_date),
+                    p.leave_date === null ? null : periodDay(p.leave_date),
                   )}
                 </span>
               ))}

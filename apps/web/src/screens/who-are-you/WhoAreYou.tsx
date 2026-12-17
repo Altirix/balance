@@ -20,7 +20,7 @@ import { signedIn } from '../../features/account/session';
 import { FieldError } from '../../components/Notice';
 import './who-are-you.css';
 
-/** Route state that Settings sets so a device with a chosen member can pick again. */
+/** Route state that More sets so a device with a chosen member can pick again. */
 export interface WhoAreYouState {
   change?: boolean;
 }
@@ -31,7 +31,7 @@ interface MemberList {
 }
 
 const s = t.screens.whoAreYou;
-const SETTINGS_PATH = '/more/settings';
+const MORE_PATH = '/more';
 
 async function readMembers(groupId: string): Promise<MemberList> {
   const state = await loadState(groupId);
@@ -53,7 +53,7 @@ function withArticle(name: string): string {
 /**
  * "Who are you?" (D02; boards Join, JoinAddMe, JoinAddMeError, JoinNoMatch, JoinFromSettings).
  * Tap a member to store the choice for this device, or add yourself. A device that already has a
- * choice skips this screen, except when Settings sends it here to switch.
+ * choice skips this screen, except when More sends it here to switch.
  */
 export function WhoAreYou() {
   const session = useGroupSession();
@@ -75,7 +75,7 @@ export function WhoAreYou() {
 interface PickerProps {
   group: GroupRow;
   changing: boolean;
-  /** The member this device is now, when Settings opened the screen. */
+  /** The member this device is now, when More opened the screen. */
   current: string | null;
 }
 
@@ -88,7 +88,7 @@ function MemberPicker({ group, changing, current }: PickerProps) {
   const [query, setQuery] = useState('');
   // A member linked to another account is not for this device (D52): it could not write as it.
   const links = useMemberLinks(group);
-  const done = () => void navigate(changing ? SETTINGS_PATH : '/group', { replace: true });
+  const done = () => void navigate(changing ? MORE_PATH : '/group', { replace: true });
 
   async function choose(memberId: string) {
     setBusy(true);
@@ -186,13 +186,13 @@ function MemberPicker({ group, changing, current }: PickerProps) {
 interface WhoHeadProps {
   changing: boolean;
   groupName: string;
-  /** This device's member, when Settings opened the screen. */
+  /** This device's member, when More opened the screen. */
   me: string | null;
   /** Member count, said when the list is long enough for search. */
   count: number | null;
 }
 
-/** Eyebrow, "Who are you?" and the hint; from Settings also "‹ Settings" in the header. */
+/** Eyebrow, "Who are you?" and the hint; from More also "‹ More" in the header. */
 function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
   const hint = [
     changing && me !== null ? s.youAreNow(me) : null,
@@ -204,9 +204,9 @@ function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
     <>
       {changing ? (
         <ScreenBar>
-          <Link className="screen-bar__text-back" to={SETTINGS_PATH} replace>
+          <Link className="screen-bar__text-back" to={MORE_PATH} replace>
             <ChevronLeftIcon className="screen-bar__text-back-icon" />
-            {t.common.settings}
+            {t.common.moreText}
           </Link>
         </ScreenBar>
       ) : null}
@@ -227,7 +227,7 @@ interface MemberRowProps {
   member: MemberChoice;
   /** Short join date. */
   since: string;
-  /** The member this device is now (opened from Settings). */
+  /** The member this device is now (opened from More). */
   current: boolean;
   /** Linked to another account (D52): this device cannot write as it. */
   locked: boolean;

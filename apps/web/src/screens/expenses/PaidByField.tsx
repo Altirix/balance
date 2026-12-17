@@ -13,6 +13,7 @@ import {
   type PayersEvaluation,
 } from '../../features/expenses/payers-draft';
 import { CloseIcon } from '../../components/icons';
+import { Dropdown } from '../../components/Dropdown';
 import { MoneyField } from './fields';
 import { payersProblem } from './messages';
 import '../../styles/split.css';
@@ -106,23 +107,17 @@ export function PaidByField(props: PaidByFieldProps) {
           const error = first ? props.error : null;
           return (
             <li key={index} className="payer-row" data-payer={id || undefined}>
-              <select
+              <Dropdown
                 id={first ? props.pickerId : `${props.pickerId}-${index + 1}`}
-                className="input"
-                {...(first
-                  ? { 'aria-labelledby': labelId }
-                  : { 'aria-label': p.payerN(index + 1) })}
+                className="input dropdown-field"
+                {...(first ? { labelledBy: labelId } : { label: p.payerN(index + 1) })}
                 value={id}
-                onChange={(e) => (m === null ? add(e.target.value) : swap(id, e.target.value))}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? `${props.pickerId}-error` : undefined}
-              >
-                {options.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+                options={options.map((o) => o.id)}
+                name={(o) => options.find((x) => x.id === o)?.name ?? ''}
+                onChange={(next) => (m === null ? add(next) : swap(id, next))}
+                invalid={Boolean(error)}
+                describedBy={error ? `${props.pickerId}-error` : undefined}
+              />
               {several && m !== null && evaluation !== null ? (
                 <div className="payer-row__amount">
                   <MoneyField
@@ -192,20 +187,16 @@ function AddPayerRow({ id, candidates, onAdd }: AddPayerRowProps) {
   const p = t.expenses.form.payers;
   return (
     <li className="payer-row">
-      <select
+      <Dropdown
         id={id}
-        className="input paid-by__add"
-        aria-label={t.common.addAPayer}
+        className="input dropdown-field paid-by__add"
+        label={t.common.addAPayer}
         value=""
-        onChange={(e) => onAdd(e.target.value)}
-      >
-        <option value="">{p.addPerson}</option>
-        {candidates.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name}
-          </option>
-        ))}
-      </select>
+        options={['', ...candidates.map((m) => m.id)]}
+        name={(o) => (o === '' ? p.addPerson : (candidates.find((m) => m.id === o)?.name ?? ''))}
+        optionDisabled={(o) => o === ''}
+        onChange={onAdd}
+      />
     </li>
   );
 }

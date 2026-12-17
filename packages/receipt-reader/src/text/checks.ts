@@ -253,6 +253,8 @@ type Choice =
   | { readonly kind: 'doubtful'; readonly index: number }
   /** A second copy of a line where two photos meet: left out unless the numbers need it. */
   | { readonly kind: 'extra'; readonly index: number }
+  /** A line that only looks like an item (see `looseLine`): kept unless the numbers rule it out. */
+  | { readonly kind: 'loose'; readonly index: number }
   | { readonly kind: 'alt'; readonly index: number };
 
 /** The lines for a set of choices (the indexes of the choices taken). */
@@ -269,7 +271,7 @@ function apply(
       return;
     }
     if (!taken.has(k)) return;
-    if (c.kind === 'doubtful') drop.add(c.index);
+    if (c.kind === 'doubtful' || c.kind === 'loose') drop.add(c.index);
     else alt.add(c.index);
   });
   const out: LayoutLine[] = [];
@@ -329,7 +331,7 @@ function choiceDelta(
   const line = lines[choice.index] as LayoutLine;
   return parts.map((part) => {
     const now = partOf(part, line, line.lineMinor);
-    if (choice.kind === 'doubtful') return -now;
+    if (choice.kind === 'doubtful' || choice.kind === 'loose') return -now;
     if (choice.kind === 'extra') return now;
     return partOf(part, line, line.altLineMinor ?? line.lineMinor) - now;
   });
@@ -471,6 +473,24 @@ function repairLookalikes(
   return { lines: out, lookalikes };
 }
 
+/**
+ * True when a line only looks like an item: a price with no name, or the receipt's own total or
+ * payment read again as a line (`Amount 17.88` of the card slip, `MC 33.01`) next to other items.
+ * Such a line stays unless the printed numbers agree only without it.
+ */
+function looseLine(line: LayoutLine, totals: LayoutTotals, items: number): boolean {
+  if (line.lineMinor <= 0) return false;
+  if (letterCount(line.name) === 0) return true;
+  const printed = [totals.totalMinor, totals.paymentMinor];
+  return items > 1 && printed.includes(line.lineMinor);
+}
+
+function letterCount(text: string): number {
+  let n = 0;
+  for (const ch of text) if (ch.toLowerCase() !== ch.toUpperCase()) n += 1;
+  return n;
+}
+
 /** The open choices of the line repair: extra and doubtful lines, then second readings. */
 function lineChoices(lines: readonly LayoutLine[]): Choice[] {
   const choices: Choice[] = [];
@@ -486,6 +506,63 @@ function lineChoices(lines: readonly LayoutLine[]): Choice[] {
   return choices;
 }
 
+/** The loose lines (see `looseLine`) as choices. */
+function looseChoices(lines: readonly LayoutLine[], totals: LayoutTotals): Choice[] {
+  const items = lines.filter((l) => l.lineMinor > 0).length;
+  return lines.flatMap((line, index): Choice[] =>
+    looseLine(line, totals, items) ? [{ kind: 'loose', index }] : [],
+  );
+}
+
+/** The names of the checks that pass, in each tax mode. */
+function passing(lines: readonly LayoutLine[], totals: LayoutTotals): Set<string> {
+  const out = new Set<string>();
+  for (const mode of [false, true]) {
+    for (const c of evaluate(lines, totals, mode)) {
+      if (c.ok) out.add(`${String(mode)}:${c.name}:${c.taxCode ?? ''}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * When the numbers force nothing (a line is misread somewhere), the doubtful and loose lines that
+ * still cannot all be on the receipt: the lines add up to more than the printed total (in either
+ * tax mode), and leaving them out, the last first, brings the sum to the total or under it with
+ * no check that passed now failing. A copy of a line at a seam, or the total read as an item, is
+ * the usual cause. When leaving them all out still overshoots, the cause is elsewhere: none goes.
+ */
+function overshootDrops(
+  lines: readonly LayoutLine[],
+  choices: readonly Choice[],
+  taken: ReadonlySet<number>,
+  totals: LayoutTotals,
+): number[] {
+  const targets = [lineTarget(totals, false), lineTarget(totals, true)];
+  const known = targets.filter((t): t is number => t !== null);
+  if (known.length === 0) return [];
+  const ceiling = Math.max(...known);
+  const now = apply(lines, choices, taken);
+  let sum = sumsOf(now).lineSum;
+  if (sum <= ceiling) return [];
+  const before = passing(now, totals);
+  const drops: number[] = [];
+  const open = choices
+    .map((c, k) => ({ c, k }))
+    .filter(({ c, k }) => (c.kind === 'doubtful' || c.kind === 'loose') && !taken.has(k))
+    .reverse();
+  for (const { c, k } of open) {
+    if (sum <= ceiling) break;
+    const amount = (lines[c.index] as LayoutLine).lineMinor;
+    if (amount <= 0) continue;
+    drops.push(k);
+    sum -= amount;
+  }
+  if (sum > ceiling) return [];
+  const after = passing(apply(lines, choices, new Set([...taken, ...drops])), totals);
+  return [...before].every((name) => after.has(name)) ? drops : [];
+}
+
 /** Index of each input line in the repaired list (dropped lines have none). */
 function movedIndexes(
   lines: readonly LayoutLine[],
@@ -496,7 +573,9 @@ function movedIndexes(
   const dropped = new Set(
     choices
       .filter((c, k) =>
-        c.kind === 'doubtful' ? taken.has(k) : c.kind === 'extra' && !taken.has(k),
+        c.kind === 'doubtful' || c.kind === 'loose'
+          ? taken.has(k)
+          : c.kind === 'extra' && !taken.has(k),
       )
       .map((c) => c.index),
   );
@@ -516,8 +595,12 @@ function choiceWarning(
   line: LayoutLine,
   where: { line?: number },
   exponent: number,
+  over = false,
 ): ReceiptLayoutWarning | null {
   const money = (minor: number): string => formatDecimalMinor(minor, exponent);
+  const why = over
+    ? 'with it the lines add up to more than the printed total'
+    : 'the printed numbers agree only without it';
   if (c.kind === 'extra') {
     if (!take) return null;
     return {
@@ -527,11 +610,20 @@ function choiceWarning(
       pages: [line.page],
     };
   }
+  if (c.kind === 'loose') {
+    if (!take) return null;
+    return {
+      code: 'line_not_item',
+      message: `${lineLabel(line, exponent)}: ${line.name === '' ? 'a price with no name' : 'the amount of the total'}; left out, because ${why}.`,
+      ...where,
+      pages: [line.page],
+    };
+  }
   if (c.kind === 'doubtful') {
     return {
       code: take ? 'seam_line_dropped' : 'seam_line_kept',
       message: take
-        ? `${lineLabel(line, exponent)}: seen in only one of two overlapping photos; dropped, because the printed numbers agree only without it.`
+        ? `${lineLabel(line, exponent)}: seen in only one of two overlapping photos; dropped, because ${why}.`
         : `${lineLabel(line, exponent)}: seen in only one of two overlapping photos; kept. Check it.`,
       ...where,
       pages: [line.page],
@@ -559,23 +651,47 @@ function repairLines(
   exponent: number,
   warnings: ReceiptLayoutWarning[],
 ): LayoutLine[] {
-  const choices = lineChoices(lines);
-  const taken = settleChoices(lines, choices, totals);
-  const repaired = apply(lines, choices, taken);
-  const moved = movedIndexes(lines, choices, taken);
+  // The seam copies and second readings first; the loose lines only on what that leaves, so a
+  // price with no name never stands in for a misread amount.
+  const first = repairPass(lines, lineChoices(lines), totals, exponent);
+  const second = repairPass(first.lines, looseChoices(first.lines, totals), totals, exponent);
   for (const w of lookalikes) {
-    const at = w.line === undefined ? undefined : moved[w.line];
+    const mid = w.line === undefined ? undefined : first.moved[w.line];
+    const at = mid === undefined ? undefined : second.moved[mid];
     const rest: ReceiptLayoutWarning = { ...w };
     delete (rest as { line?: number }).line;
     warnings.push(at === undefined ? rest : { ...rest, line: at });
   }
+  for (const w of first.warnings) {
+    const at = w.line === undefined ? undefined : second.moved[w.line];
+    const rest: ReceiptLayoutWarning = { ...w };
+    delete (rest as { line?: number }).line;
+    warnings.push(at === undefined ? rest : { ...rest, line: at });
+  }
+  warnings.push(...second.warnings);
+  return linkLayoutCoupons(second.lines);
+}
+
+/** One round of the line repair: the choices the numbers force, then those an overshoot drops. */
+function repairPass(
+  lines: readonly LayoutLine[],
+  choices: readonly Choice[],
+  totals: LayoutTotals,
+  exponent: number,
+): { lines: LayoutLine[]; moved: (number | undefined)[]; warnings: ReceiptLayoutWarning[] } {
+  const taken = settleChoices(lines, choices, totals);
+  const over = new Set(overshootDrops(lines, choices, taken, totals));
+  for (const k of over) taken.add(k);
+  const moved = movedIndexes(lines, choices, taken);
+  const warnings: ReceiptLayoutWarning[] = [];
   choices.forEach((c, k) => {
     const at = moved[c.index];
     const where = at === undefined ? {} : { line: at };
-    const w = choiceWarning(c, taken.has(k), lines[c.index] as LayoutLine, where, exponent);
+    const line = lines[c.index] as LayoutLine;
+    const w = choiceWarning(c, taken.has(k), line, where, exponent, over.has(k));
     if (w !== null) warnings.push(w);
   });
-  return linkLayoutCoupons(repaired);
+  return { lines: apply(lines, choices, taken), moved, warnings };
 }
 
 /** The lines whose code the table settles, in either tax mode when the mode is unknown. */

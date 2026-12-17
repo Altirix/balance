@@ -343,7 +343,7 @@ describe('screens', () => {
   it('deletes from settings after the name is typed, then shows the deleted screen', async () => {
     const db = await activeGroup();
     const calls = api();
-    const router = renderAt('/more/settings');
+    const router = renderAt('/more');
     const user = userEvent.setup();
     await user.click(await openButton());
     const dialog = await screen.findByRole('alertdialog');
@@ -371,7 +371,7 @@ describe('screens', () => {
   it('shows the server refusal and keeps the group', async () => {
     const db = await activeGroup();
     api({ deleteStatus: 422 });
-    renderAt('/more/settings');
+    renderAt('/more');
     const user = userEvent.setup();
     await user.click(await openButton());
     await user.type(await screen.findByLabelText(en.common.groupName), 'Flat 12');

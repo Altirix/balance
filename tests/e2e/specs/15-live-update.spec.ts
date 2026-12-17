@@ -55,6 +55,8 @@ test('live update: an expense, a worker post, and a new link reach the other pho
   await a.page.getByRole('button', { name: 'New recurring bill' }).click();
   await a.page.getByLabel('Amount', { exact: true }).fill('90.00');
   await a.page.getByLabel('Description').fill('Rent');
+  // A new bill splits among nobody until people are added.
+  await a.page.getByRole('button', { name: 'Add everyone to the split' }).click();
   // The first date starts at today.
   await a.page.getByRole('button', { name: 'Save recurring bill' }).click();
   await expect(a.page.getByText('The recurring bill Rent was saved.')).toBeVisible();
@@ -73,7 +75,6 @@ test('live update: an expense, a worker post, and a new link reach the other pho
   // Expected in this test: the 401 answers to B's old link, logged by the browser.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 401/);
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
   await a.page.getByRole('button', { name: /^Group link/ }).click();
   await a.page.getByRole('button', { name: 'Yes, get a new link' }).click();
   await expect(a.page.getByText(/^New link ready\./)).toBeVisible();

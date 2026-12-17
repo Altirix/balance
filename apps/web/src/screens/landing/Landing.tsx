@@ -17,7 +17,7 @@ const s = t.screens.landing;
  * Start screen. A device without groups gets the first visit (boards Landing, LandingDesktop):
  * what the app does, "Create group", "Try the demo" and restore. A device with groups gets them
  * as a list (boards LandingReturning, LandingDesktopReturning). The header pill holds the brand
- * and the theme toggle; on desktop "Restore from a file" moves into it.
+ * and the theme toggle; on desktop "Restore a backup" moves into it.
  *
  * On a server where only the operator creates groups (D36), restore is hidden and the screens
  * follow boards LandingClosed and LandingReturningClosed.
@@ -30,7 +30,7 @@ export function Landing() {
   if (groups === undefined) return null;
   const restore = closed ? null : (
     <ChildLink className={wide ? 'landing-bar__restore' : 'landing__restore'} to={IMPORT_PATH}>
-      {t.common.restoreFromAFile}
+      {t.common.restoreABackup}
     </ChildLink>
   );
   return (
