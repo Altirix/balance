@@ -21,7 +21,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-recovery-code.dark": {
-      "max": 9,
+      "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-recovery-code.light": {
@@ -53,11 +53,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-signed-out.dark": {
-      "max": 24,
+      "max": 18,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "account-signed-out.light": {
-      "max": 24,
+      "max": 18,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "activity-empty.dark": {
@@ -265,7 +265,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "category-budget.light": {
-      "max": 17,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "category-detail-yours.dark": {
@@ -301,11 +301,11 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "create-group.dark": {
-      "max": 20,
+      "max": 16,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "create-group.light": {
-      "max": 20,
+      "max": 16,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "deleted-item.dark": {
@@ -618,14 +618,6 @@
     },
     "member-detail.light": {
       "max": 19,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "member-payment-pick.dark": {
-      "max": 7,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "member-payment-pick.light": {
-      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "member-payment-value.dark": {
