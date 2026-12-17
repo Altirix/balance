@@ -11,6 +11,7 @@ import { getDb, type AttachmentRow, type BalanceDb } from '../../db/schema';
 import { buildEnvelope, type EventAuthor } from '../../group/envelope';
 import { saveEvent } from '../expenses/save';
 import { prepareImage, sha256Hex, type PreparedImage } from './image';
+import { looksLikePdf, preparePdf, type PreparedPdf } from './pdf-file';
 
 /*
  * The photos of expenses and settlements on this device (docs/02 section 6b): one `attachments`
@@ -142,10 +143,18 @@ export interface PhotoOwner {
   ownerId: string;
 }
 
+/** A picked file ready to store: a shrunk photo, or a PDF kept as it came. */
+export type PreparedFile = PreparedImage | PreparedPdf;
+
+/** A PDF (a bill) is checked and kept as it came; anything else is prepared as a photo. */
+export async function prepareFile(file: Blob): Promise<PreparedFile> {
+  return (await looksLikePdf(file)) ? preparePdf(file) : prepareImage(file);
+}
+
 /**
  * Prepares a picked file and stores it at once, file and facts in one transaction, so it works
  * offline and survives a reload. A `draft` waits for `releaseDrafts` (its form is not saved
- * yet). Throws `ImageError` when the file is not a usable photo; nothing is stored then.
+ * yet). Throws `ImageError` when the file is not a usable photo or PDF; nothing is stored then.
  */
 export async function addPhoto(
   owner: PhotoOwner,
@@ -153,14 +162,14 @@ export async function addPhoto(
   options: {
     draft: boolean;
     db?: BalanceDb;
-    prepare?: (f: Blob) => Promise<PreparedImage>;
+    prepare?: (f: Blob) => Promise<PreparedFile>;
     now?: () => number;
     /** The ID of the new photo, when the caller names it first (a receipt picture). */
     id?: string;
   },
 ): Promise<PhotoRow> {
   const db = options.db ?? getDb();
-  const prepared = await (options.prepare ?? prepareImage)(file);
+  const prepared = await (options.prepare ?? prepareFile)(file);
   const row: PhotoRow = {
     id: options.id ?? newId(),
     group_id: owner.groupId,
