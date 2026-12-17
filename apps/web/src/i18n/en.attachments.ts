@@ -1,7 +1,8 @@
 /** Strings of the attachment image pipeline and the photo screens. Merged into `en` as `attachments`. */
 export const attachments = {
   errors: {
-    'not-image': 'This file is not a photo. Pick a JPEG, PNG, WebP, or GIF image.',
+    'not-image':
+      'This file is not a photo or a PDF. Pick a JPEG, PNG, WebP, or GIF image, or a PDF.',
     'too-large': 'This file is too big. Pick a smaller photo.',
     dimensions: 'This photo has too many pixels. Pick a smaller photo.',
     'decode-failed': 'We could not read this photo. Try another one.',
@@ -9,6 +10,11 @@ export const attachments = {
     'output-too-large': 'This photo is still too big after we shrank it. Try another one.',
     'metadata-left': 'We could not clean this photo. Try another one.',
     unsupported: 'This browser cannot prepare photos.',
+    'pdf-too-large': 'This PDF is over 5 MB. Pick a smaller one.',
+    'pdf-active':
+      'This PDF holds scripts, actions or attached files, so it cannot be kept. Print it to a new PDF and pick that one.',
+    'pdf-locked': 'This PDF is locked with a password. Pick a copy without one.',
+    'pdf-damaged': 'We could not read this PDF. It may be damaged. Try another one.',
   },
   section: {
     title: 'Photos',

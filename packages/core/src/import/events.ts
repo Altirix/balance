@@ -230,10 +230,43 @@ function expenseEvent<R extends SourceRow>(
   }
 }
 
-/** The `member.added` events of the members the import creates. */
-function memberEvents(sink: EventSink, members: readonly PlannedMember[], joinDate: string): void {
-  for (const m of members) {
-    if (m.action !== 'create' || m.memberId === null || m.name === null) continue;
+/**
+ * The first row date on which each member index pays, shares or is part of a payment. A member
+ * then joins on the day history first names them, so no imported row shows them as not active.
+ */
+function firstUseByIndex<R extends SourceRow>(built: readonly BuiltRow<R>[]): Map<number, string> {
+  const first = new Map<number, string>();
+  const note = (index: number, date: string) => {
+    const known = first.get(index);
+    if (known === undefined || date < known) first.set(index, date);
+  };
+  for (const b of built) {
+    if (b.transfer !== undefined) {
+      note(b.transfer.from, b.row.date);
+      note(b.transfer.to, b.row.date);
+    } else if (b.expense !== undefined) {
+      const { paid, owed } = b.expense;
+      paid.forEach((p, i) => {
+        if (p !== 0 || owed[i] !== 0) note(i, b.row.date);
+      });
+    }
+  }
+  return first;
+}
+
+/**
+ * The `member.added` events of the members the import creates. Each joins on their first use in
+ * the file, or on `fileStart` when no row names them.
+ */
+function memberEvents<R extends SourceRow>(
+  sink: EventSink,
+  members: readonly PlannedMember[],
+  built: readonly BuiltRow<R>[],
+  fileStart: string,
+): void {
+  const firstUse = firstUseByIndex(built);
+  members.forEach((m, i) => {
+    if (m.action !== 'create' || m.memberId === null || m.name === null) return;
     sink.push(
       m.memberId,
       {
@@ -241,13 +274,13 @@ function memberEvents(sink: EventSink, members: readonly PlannedMember[], joinDa
         entity_type: 'member',
         payload: {
           name: m.name,
-          periods: [{ join_date: joinDate, leave_date: null }],
+          periods: [{ join_date: firstUse.get(i) ?? fileStart, leave_date: null }],
           payment_handles: [],
         },
       },
       null,
     );
-  }
+  });
 }
 
 /** The event of each built row, in file order. Sets the split kind of expense preview rows. */
@@ -371,12 +404,12 @@ function countsOf<R extends SourceRow>(
 function eventsOf<R extends SourceRow>(
   parts: PlanParts<R>,
   rows: PlannedRow[],
-  joinDate: string,
+  fileStart: string,
   repeats: readonly PlannedRepeat[],
 ): EventSink | null {
   const { options, out, members } = parts;
   const sink = new EventSink(options, parts.batchId, out);
-  memberEvents(sink, members, joinDate);
+  memberEvents(sink, members, parts.built, fileStart);
   const kept = repeats.filter((r) => r.keep).map((r) => ({ series: r, billId: options.nextId() }));
   const runs = new Map<number, RunLink>();
   for (const { series, billId } of kept) {
