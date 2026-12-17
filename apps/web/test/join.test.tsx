@@ -298,7 +298,7 @@ describe('settings: this device', () => {
   it('shows who you are and lets you change it', async () => {
     await seedGroup({ log });
     const user = userEvent.setup();
-    renderAt('/more/settings');
+    renderAt('/more');
     const t = en.screens.settings;
     expect(await screen.findByText(t.youAre('Ana'))).toBeVisible();
 
@@ -337,7 +337,7 @@ describe('landing', () => {
       'href',
       '/new',
     );
-    expect(screen.getByRole('link', { name: en.common.restoreFromAFile })).toBeVisible();
+    expect(screen.getByRole('link', { name: en.common.restoreABackup })).toBeVisible();
   });
 
   it('returning: lists the groups on this device with the balance, and opens one', async () => {

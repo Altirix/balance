@@ -74,7 +74,7 @@ test('a backup ZIP holds the photo, and a restore from it brings the photo back'
   expect(strFromU8(entries['balance.json'] as Uint8Array)).not.toContain(link.token);
 
   // Restore the ZIP into a new group.
-  await a.page.getByRole('link', { name: 'Restore a group' }).click();
+  await a.page.getByRole('link', { name: 'Restore a backup' }).click();
   await a.page.getByLabel('File', { exact: true }).setInputFiles({
     name: zip.name,
     mimeType: 'application/zip',

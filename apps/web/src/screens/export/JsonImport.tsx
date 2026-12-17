@@ -210,9 +210,9 @@ export function JsonImport() {
     return (
       <section aria-labelledby="screen-title" className="export-rows stack">
         <PageHeader
-          title={t.common.restoreAGroup}
+          title={t.common.restoreABackup}
           backTo={EXPORT_PATH}
-          backLabel={t.common.backToExport}
+          backLabel={t.common.backToYourData}
         />
         <p role="status" className="notice notice--info">
           {s.creationClosed}
@@ -224,9 +224,9 @@ export function JsonImport() {
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
       <PageHeader
-        title={t.common.restoreAGroup}
+        title={t.common.restoreABackup}
         backTo={EXPORT_PATH}
-        backLabel={t.common.backToExport}
+        backLabel={t.common.backToYourData}
       />
 
       {phase.name === 'pick' || phase.name === 'checking' ? (

@@ -45,13 +45,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('settings entry point', () => {
-  it('has an Export and import row that opens the export screen', async () => {
+describe('More entry point', () => {
+  it('has a Your data row that opens Your data', async () => {
     const { log, ana } = richLog();
     await seedLog(log, ana);
-    renderAt('/more/settings');
-    await userEvent.click(await screen.findByRole('link', { name: en.common.exportAndImport }));
-    await expectHeading({ level: 1, name: en.common.exportAndImport });
+    renderAt('/more');
+    await userEvent.click(
+      await screen.findByRole('link', { name: new RegExp(`^${en.common.yourData}`) }),
+    );
+    await expectHeading({ level: 1, name: en.common.yourData });
   });
 });
 

@@ -589,12 +589,11 @@ export async function saveExpense(page: Page, title: string): Promise<void> {
   await expect(expenseRow(page, title)).toBeVisible();
 }
 
-/** Opens Settings, then the export screen. */
+/** Opens More, then Your data. */
 export async function openExport(page: Page): Promise<void> {
   await openTab(page, 'More');
-  await page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await page.getByRole('link', { name: 'Export and import' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Export and import' })).toBeVisible();
+  await page.getByRole('link', { name: /^Your data/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
 }
 
 /** Clicks a download button and returns the file name and text. */

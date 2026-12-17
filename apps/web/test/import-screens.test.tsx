@@ -42,27 +42,23 @@ afterEach(() => {
 });
 
 describe('entry points', () => {
-  it('has a section in settings and a link in the export screen', async () => {
-    await seedWorld();
-    renderAt('/more/settings');
-    await userEvent.click(
-      await screen.findByRole('link', { name: new RegExp(`^${en.common.importFromAnotherApp}`) }),
-    );
-    await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
-  });
-
-  it('links from the export screen', async () => {
+  it('opens from Your data, under its own heading', async () => {
     await seedWorld();
     renderAt('/more/export');
-    const link = await screen.findByRole('link', {
-      name: new RegExp(`^${en.common.importFromAnotherApp}`),
+    expect(
+      await screen.findByRole('heading', { level: 2, name: en.common.importFromAnotherApp }),
+    ).toBeVisible();
+    const link = screen.getByRole('link', {
+      name: new RegExp(`^${en.exportData.screen.importRow}`),
     });
     expect(link).toHaveAttribute('href', '/more/import');
+    await userEvent.click(link);
+    await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
   });
 
   it('puts "Restore from a file" on the landing page', async () => {
     renderAt('/');
-    const link = await screen.findByRole('link', { name: en.common.restoreFromAFile });
+    const link = await screen.findByRole('link', { name: en.common.restoreABackup });
     expect(link).toHaveAttribute('href', '/import');
   });
 });
@@ -306,7 +302,7 @@ describe('steps 5 and 6, import and done', () => {
     // A reload: new screen, same device data.
     cleanup();
     online = true;
-    renderAt('/more/settings');
+    renderAt('/more/export');
     expect(await screen.findByText(s.entry.unfinished)).toBeVisible();
     await userEvent.click(screen.getByRole('link', { name: new RegExp(`^${s.entry.continue}`) }));
     expect(
@@ -321,7 +317,7 @@ describe('leave group', () => {
     const { log, ana } = richLog();
     await seedLog(log, ana);
     window.localStorage.setItem(`balance:last-currency:${log.groupId}`, 'EUR');
-    renderAt('/more/settings');
+    renderAt('/more');
     await userEvent.click(
       await screen.findByRole('button', { name: /^Leave group on this device/ }),
     );

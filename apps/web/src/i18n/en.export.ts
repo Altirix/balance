@@ -67,7 +67,7 @@ export const exportData = {
     periodSub: 'This month, last month, this year, all or custom',
     pdfOpen: 'Open the summary',
     pdfOpenSub: 'Choose Save as PDF there',
-    jsonTitle: 'Full copy',
+    backupTitle: 'Backup',
     zipDownload: 'Download with photos',
     zipSub: 'ZIP: the history and every photo',
     zipWorking: (done: number, total: number) => `Getting the photos: ${done} of ${total}.`,
@@ -81,8 +81,9 @@ export const exportData = {
       n === 1
         ? '1 change has not reached the server yet. It is in the file.'
         : `${n} changes have not reached the server yet. They are in the file.`,
-    restoreSub: 'Make a new group from a copy',
-    otherApps: 'Other apps',
+    restoreSub: 'ZIP or JSON · makes a new group',
+    importRow: 'Splitwise or Settle Up',
+    importSub: 'CSV export · added to this group',
     failed: 'The file could not be made. Try again.',
     loading: 'Loading the group.',
   },

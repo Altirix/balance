@@ -49,8 +49,8 @@ test('CSV download, then a JSON copy restores into a new group with the same bal
   expect(parsed.events.length).toBeGreaterThanOrEqual(6);
 
   // Restore on the same phone: a new group with a new link.
-  await a.page.getByRole('link', { name: 'Restore a group' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Restore a group' })).toBeVisible();
+  await a.page.getByRole('link', { name: 'Restore a backup' }).click();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Restore a backup' })).toBeVisible();
   await a.page.getByLabel('File', { exact: true }).setInputFiles({
     name: json.name,
     mimeType: 'application/json',

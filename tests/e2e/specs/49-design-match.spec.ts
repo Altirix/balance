@@ -94,7 +94,7 @@ async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<voi
 
 /** Import from another app with the fixture's file: step 2, matching the members. */
 async function importMembers(page: Page): Promise<void> {
-  await moreLink(page, 'Import from another app');
+  await openImport(page);
   await page.getByLabel('File', { exact: true }).setInputFiles({
     name: basename(FIXTURE.importFile.path),
     mimeType: 'text/csv',
@@ -136,11 +136,17 @@ async function moreLink(page: Page, name: string): Promise<void> {
   await page.getByRole('heading', { level: 1 }).first().waitFor();
 }
 
-/** More › Settings and privacy. */
+/** The More tab, which holds the group's settings rows. */
 async function openSettings(page: Page): Promise<void> {
   await tab(page, 'More');
-  await page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await page.getByRole('heading', { level: 1, name: 'Settings and privacy' }).waitFor();
+  await page.getByRole('heading', { level: 1, name: 'More' }).waitFor();
+}
+
+/** Your data › Import from another app (Splitwise or Settle Up). */
+async function openImport(page: Page): Promise<void> {
+  await moreLink(page, 'Your data');
+  await page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
+  await page.getByRole('heading', { level: 1, name: 'Import from another app' }).waitFor();
 }
 
 /** The Summary tab with its period control: an opened view closes first (gap 98). */
@@ -648,9 +654,6 @@ const REACH: Record<string, Reach> = {
     await summaryPeriods(page);
     await page.getByRole('button', { name: 'Custom' }).click();
   },
-  settings: async (page) => {
-    await openSettings(page);
-  },
   // More's own pages, reached the app's way so their lazy styles load.
   members: async (page) => {
     await moreLink(page, 'Members');
@@ -674,15 +677,15 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Description').fill('Rent');
   },
   export: async (page) => {
-    await moreLink(page, 'Export and import');
+    await moreLink(page, 'Your data');
   },
   'print-summary': async (page) => {
-    await moreLink(page, 'Export and import');
+    await moreLink(page, 'Your data');
     await page.getByRole('link', { name: /^Open the summary/ }).click();
     await page.getByRole('button', { name: 'Print or save as PDF' }).waitFor();
   },
   'import-other': async (page) => {
-    await moreLink(page, 'Import from another app');
+    await openImport(page);
   },
   'who-are-you-from-settings': async (page) => {
     await openSettings(page);
@@ -735,7 +738,7 @@ const REACH: Record<string, Reach> = {
     await page.getByText('The check passed. The balances match the file.').waitFor();
   },
   'import-repeats': async (page) => {
-    await moreLink(page, 'Import from another app');
+    await openImport(page);
     await page.getByLabel('File', { exact: true }).setInputFiles({
       name: basename(FIXTURE.importRepeatsFile.path),
       mimeType: 'text/csv',
@@ -1215,7 +1218,7 @@ const NO_GROUP: Record<string, Reach> = {
   },
   restore: async (page) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Restore from a file' }).click();
+    await page.getByRole('link', { name: 'Restore a backup' }).click();
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
   'restore-preview': async (page) => {
@@ -1646,9 +1649,9 @@ async function photosOnGroceries(page: Page): Promise<void> {
   if (!wanted('expense-detail-photos') && !wanted('expense-photos')) await expenseWithPhotos(page);
 }
 
-/** Downloads the group's backup ZIP with its photos (Export and import). */
+/** Downloads the group's backup ZIP with its photos (Your data). */
 async function downloadPhotosZip(page: Page): Promise<{ name: string; bytes: Buffer }> {
-  await moreLink(page, 'Export and import');
+  await moreLink(page, 'Your data');
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download with photos' }).click(),
@@ -1756,7 +1759,7 @@ const RESTORED: Record<string, Reach> = {
 async function restoreWithBill(device: Device): Promise<void> {
   const page = device.page;
   await page.goto('/');
-  await page.getByRole('link', { name: 'Restore from a file' }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   await page.getByLabel('File', { exact: true }).setInputFiles({
     name: photosZip.name,
     mimeType: 'application/zip',
@@ -2085,7 +2088,7 @@ test('the app shows what each design board shows', async ({
   for (const expense of FIXTURE.expenses) await addExpense(page, expense);
   // The full copy that the restore boards read: the fixture group as the boards draw it, before
   // the screens below add members, expenses and photos.
-  await moreLink(page, 'Export and import');
+  await moreLink(page, 'Your data');
   fullCopy = await downloadFile(page, 'Download without photos');
   groupLink = link.url;
 

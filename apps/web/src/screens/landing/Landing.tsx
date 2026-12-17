@@ -30,7 +30,7 @@ export function Landing() {
   if (groups === undefined) return null;
   const restore = closed ? null : (
     <ChildLink className={wide ? 'landing-bar__restore' : 'landing__restore'} to={IMPORT_PATH}>
-      {t.common.restoreFromAFile}
+      {t.common.restoreABackup}
     </ChildLink>
   );
   return (

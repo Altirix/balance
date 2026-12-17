@@ -116,18 +116,26 @@ describe('inside the demo group (D36)', () => {
     expect(screen.queryByTestId('demo-notice')).toBeNull();
   });
 
-  it('settings offer no PIN, new link, import, or delete, and say why', async () => {
+  it('More offers no PIN, new link or delete, and says why', async () => {
     stub({});
     await seedGroup({ demo: DEMO });
-    renderAt('/more/settings');
-    // The PIN and link rows both say why, and none of the four rows opens anything.
+    renderAt('/more');
+    // The PIN and link rows both say why, and none of the three rows opens anything.
     expect(await screen.findAllByText(d.refused.security)).toHaveLength(2);
-    expect(screen.getByText(d.refused.import)).toBeVisible();
     expect(screen.getByText(d.refused.delete)).toBeVisible();
     for (const name of [en.common.groupPin, en.common.groupLink, en.common.deleteGroup]) {
       expect(screen.queryByRole('button', { name: new RegExp(`^${name}`) })).toBeNull();
     }
-    expect(screen.queryByRole('link', { name: /^Import from another app/ })).toBeNull();
+  });
+
+  it('Your data offers no import, and says why', async () => {
+    stub({});
+    await seedGroup({ demo: DEMO });
+    renderAt('/more/export');
+    expect(await screen.findByText(d.refused.import)).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: new RegExp(`^${en.exportData.screen.importRow}`) }),
+    ).toBeNull();
   });
 
   it('the photo row has no add tile, and says why in its place', async () => {
