@@ -2218,7 +2218,8 @@
       "boards": {
         "light": "BillCheck",
         "dark": "BillCheckDark"
-      }
+      },
+      "uncaptured": "Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill."
     },
     {
       "id": "bill-check-differs",
@@ -2227,7 +2228,8 @@
       "boards": {
         "light": "BillCheckDiffers",
         "dark": "BillCheckDiffersDark"
-      }
+      },
+      "uncaptured": "Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill."
     },
     {
       "id": "bill-check-line",
@@ -2236,7 +2238,8 @@
       "boards": {
         "light": "BillCheckLine",
         "dark": "BillCheckLineDark"
-      }
+      },
+      "uncaptured": "Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill."
     },
     {
       "id": "deleted-item",

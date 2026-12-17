@@ -1278,8 +1278,8 @@ Route `/expenses/:expenseId/bill` · a bill PDF read, its lines add up, the esti
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/BillCheck.png" width="180" alt="Board BillCheck"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckDark.png" width="180" alt="Board BillCheckDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BillCheck.png" width="180" alt="Board BillCheck"></td><td><em>Not captured by spec 49: Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckDark.png" width="180" alt="Board BillCheckDark"></td><td><em>Not captured by spec 49: Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill.</em></td><td></td></tr>
 </table>
 
 ### bill-check-differs
@@ -1288,8 +1288,8 @@ Route `/expenses/:expenseId/bill` · a fixed line no longer adds up: Save off, S
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/BillCheckDiffers.png" width="180" alt="Board BillCheckDiffers"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckDiffersDark.png" width="180" alt="Board BillCheckDiffersDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BillCheckDiffers.png" width="180" alt="Board BillCheckDiffers"></td><td><em>Not captured by spec 49: Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckDiffersDark.png" width="180" alt="Board BillCheckDiffersDark"></td><td><em>Not captured by spec 49: Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill.</em></td><td></td></tr>
 </table>
 
 ### bill-check-line
@@ -1298,8 +1298,8 @@ Route `/expenses/:expenseId/bill` · fix a line sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/BillCheckLine.png" width="180" alt="Board BillCheckLine"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckLineDark.png" width="180" alt="Board BillCheckLineDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BillCheckLine.png" width="180" alt="Board BillCheckLine"></td><td><em>Not captured by spec 49: Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BillCheckLineDark.png" width="180" alt="Board BillCheckLineDark"></td><td><em>Not captured by spec 49: Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill.</em></td><td></td></tr>
 </table>
 
 ## Deleted
