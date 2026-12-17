@@ -4,6 +4,7 @@ import { getDb, type BalanceDb, type OutboxRow } from '../../db/schema';
 import {
   countWaiting,
   loadOutbox,
+  queueOutbox,
   refreshPendingCount,
   saveGroup,
   toStoredEvent,
@@ -119,36 +120,6 @@ export async function syncOutbox(
   await refreshPendingCount(db);
   onProgress(Math.max(0, total - end.waiting - end.refused), total);
   return end;
-}
-
-/** Writes events to the outbox as `pending` rows after any rows that exist, in push order. */
-export async function queueOutbox(
-  db: BalanceDb,
-  groupId: string,
-  events: readonly ClientEvent[],
-): Promise<void> {
-  const last = await db.outbox
-    .where('[group_id+local_order]')
-    .between([groupId, 0], [groupId, Number.MAX_SAFE_INTEGER], true, true)
-    .last();
-  let order = last?.local_order ?? 0;
-  for (let start = 0; start < events.length; start += IMPORT_QUEUE_CHUNK) {
-    const chunk = events.slice(start, start + IMPORT_QUEUE_CHUNK);
-    await db.outbox.bulkPut(
-      chunk.map((event): OutboxRow => {
-        order += 1;
-        return {
-          id: event.id,
-          group_id: groupId,
-          local_order: order,
-          state: 'pending',
-          error: null,
-          event,
-        };
-      }),
-    );
-  }
-  await refreshPendingCount(db);
 }
 
 /**
