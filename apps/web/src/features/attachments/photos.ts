@@ -1,6 +1,6 @@
 import {
   ClientEvent,
-  MAX_ATTACHMENT_BYTES,
+  maxAttachmentBytes,
   newId,
   type AttachmentAddedPayload,
 } from '@balance/schema';
@@ -407,7 +407,7 @@ async function fetchAndStore(
   // Never trust the bytes: the type, the size, and the hash must match the event.
   const { mime, bytes, sha256 } = photo.data;
   const typeOk = blob.type === '' || blob.type === mime;
-  if (!typeOk || blob.size < 1 || blob.size > MAX_ATTACHMENT_BYTES || blob.size !== bytes) {
+  if (!typeOk || blob.size < 1 || blob.size > maxAttachmentBytes(mime) || blob.size !== bytes) {
     return 'error';
   }
   if ((await sha256Hex(new Uint8Array(await blob.arrayBuffer()))) !== sha256) return 'error';

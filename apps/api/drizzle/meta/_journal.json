@@ -85,6 +85,13 @@
       "when": 1797160312279,
       "tag": "0011_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797488509619,
+      "tag": "0012_pdf_attachments",
+      "breakpoints": true
     }
   ]
 }

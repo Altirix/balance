@@ -27,7 +27,8 @@ export const BACKUP_FILES_DIR = 'files/';
 export const BACKUP_FILE_EXTENSIONS = {
   'image/webp': 'webp',
   'image/jpeg': 'jpg',
-} as const satisfies Record<z.infer<typeof AttachmentMime>, string>;
+  'application/pdf': 'pdf',
+} as const satisfies Record<AttachmentMime, string>;
 
 /**
  * Smallest part of a file that tells a reader if it can read the rest: the format name and the
