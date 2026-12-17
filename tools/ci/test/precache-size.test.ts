@@ -2,9 +2,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkPrecache, precacheSize, precacheUrls } from '../src/precache-size.js';
-
-const budget = { limitKb: 2, targetKb: 1 };
+import { precacheSize, precacheUrls, targetGap } from '../src/precache-size.js';
 
 describe('precache size', () => {
   it('reads the manifest URLs of a built sw.js', () => {
@@ -27,18 +25,8 @@ describe('precache size', () => {
     await expect(precacheSize(dir)).rejects.toThrow('No precache entries');
   });
 
-  it('passes under the limit and reports the gap to the target', () => {
-    expect(checkPrecache(1500, 3, budget)).toEqual({
-      ok: true,
-      message: 'Precache: 1.5 kB in 3 files, under the 2 kB limit (0.5 kB over the 1 kB target).',
-    });
-    expect(checkPrecache(800, 3, budget).message).toContain('within the 1 kB target');
-  });
-
-  it('fails over the limit and says how to fix it', () => {
-    const result = checkPrecache(2500, 3, budget);
-    expect(result.ok).toBe(false);
-    expect(result.message).toContain('over the 2 kB limit');
-    expect(result.message).toContain('precache-size.config.json');
+  it('reports the gap to the target, or that the size is within it', () => {
+    expect(targetGap(1500, 1)).toBe('0.5 kB over the 1 kB target');
+    expect(targetGap(800, 1)).toBe('within the 1 kB target');
   });
 });

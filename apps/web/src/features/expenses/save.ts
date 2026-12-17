@@ -1,5 +1,4 @@
 import { ClientEvent } from '@balance/schema';
-import Dexie from 'dexie';
 import { pushEvents } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { setPendingCount, setStorageFull, syncInputs } from '../../state/sync-status';
@@ -37,7 +36,7 @@ export async function saveEvent(event: ClientEvent, db: BalanceDb = getDb()): Pr
   } catch (error) {
     if (!isStorageFull(error)) throw error;
     setStorageFull(true);
-    if (Dexie.currentTransaction !== null) throw new StorageFullError();
+    if (db.inTransaction) throw new StorageFullError();
     await sendWithoutStoring(valid, db);
     return valid;
   }

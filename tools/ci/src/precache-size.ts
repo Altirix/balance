@@ -1,12 +1,14 @@
 /*
  * Precache size: the raw total of the files the service worker (dist/sw.js) downloads on
- * install. Fails above the limit in precache-size.config.json and reports the gap to the target.
+ * install. Limit and target in precache-size.config.json; warns near the limit like the
+ * bundle budgets (size-budget.ts) and reports the gap to the target.
  * Usage: tsx src/precache-size.ts --dir <built app>
  */
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { runIfMain, toolConfig } from './config.js';
+import { judge, report, warnAt } from './size-budget.js';
 
 interface PrecacheBudget {
   /** CI fails above this, in kB (1 kB = 1,000 bytes, as size-limit counts). */
@@ -28,35 +30,28 @@ export async function precacheSize(dir: string): Promise<{ files: number; bytes:
   return { files: urls.length, bytes };
 }
 
-/** The report line, and whether the size is within the limit. */
-export function checkPrecache(bytes: number, files: number, budget: PrecacheBudget) {
+/** The gap to the target, for the log. */
+export function targetGap(bytes: number, targetKb: number): string {
   const kb = bytes / 1000;
-  const size = `Precache: ${kb.toFixed(1)} kB in ${files} files`;
-  const target =
-    kb > budget.targetKb
-      ? `${(kb - budget.targetKb).toFixed(1)} kB over the ${budget.targetKb} kB target`
-      : `within the ${budget.targetKb} kB target`;
-  if (kb > budget.limitKb) {
-    return {
-      ok: false,
-      message:
-        `${size}, over the ${budget.limitKb} kB limit (${target}). ` +
-        'Keep new assets out of the precache (workbox globPatterns in apps/web/pwa.config.ts) ' +
-        'or raise limitKb in tools/ci/precache-size.config.json with a reason.',
-    };
-  }
-  return { ok: true, message: `${size}, under the ${budget.limitKb} kB limit (${target}).` };
+  return kb > targetKb
+    ? `${(kb - targetKb).toFixed(1)} kB over the ${targetKb} kB target`
+    : `within the ${targetKb} kB target`;
 }
 
 runIfMain(import.meta.url, async () => {
   const { values } = parseArgs({ options: { dir: { type: 'string' } } });
   if (values.dir === undefined) throw new Error('Usage: precache-size --dir <built app>');
   const { files, bytes } = await precacheSize(values.dir);
-  const result = checkPrecache(
-    bytes,
-    files,
-    toolConfig<PrecacheBudget>('precache-size.config.json'),
+  const budget = toolConfig<PrecacheBudget>('precache-size.config.json');
+  const ratio = warnAt();
+  const judged = judge(
+    { name: `Precache (raw, ${files} files)`, bytes, limitBytes: budget.limitKb * 1000 },
+    ratio,
   );
-  console[result.ok ? 'log' : 'error'](result.message);
-  if (!result.ok) process.exitCode = 1;
+  const fix =
+    'Keep new assets out of the precache (workbox globPatterns in apps/web/pwa.config.ts) ' +
+    'or raise limitKb in tools/ci/precache-size.config.json with a reason.';
+  const ok = report('Precache size (raw)', [judged], ratio, fix);
+  console.log(targetGap(bytes, budget.targetKb));
+  if (!ok) process.exitCode = 1;
 });
