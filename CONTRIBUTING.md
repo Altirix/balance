@@ -35,7 +35,7 @@ CI runs these. Run them before you open a pull request:
 | Coverage floor, flaky tests          | `pnpm test:coverage`                                                                                          |
 | Dead code                            | `pnpm knip`                                                                                                   |
 | Duplication                          | `pnpm duplication`                                                                                            |
-| Bundle size                          | `pnpm --filter @balance/web build`, then `pnpm --filter @balance/web size`                                    |
+| Bundle size                          | `pnpm --filter @balance/web build`, then `pnpm --filter @balance/tools-ci bundle-size`                        |
 
 Run one package with `pnpm vitest run --project @balance/core`. Section 10 of the [developer guide](docs/guide/developer-guide.md#10-code-quality-checks) explains each quality check, and section 11 the release.
 

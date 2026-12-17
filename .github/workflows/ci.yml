@@ -64,7 +64,7 @@ jobs:
       - name: Bundle size
         id: bundle-size
         run: |
-          pnpm --filter @balance/web size
+          pnpm --filter @balance/tools-ci bundle-size --dir "$GITHUB_WORKSPACE/apps/web"
           pnpm --filter @balance/tools-ci precache-size --dir "$GITHUB_WORKSPACE/apps/web/dist"
 
       - name: Start chunk sources (when the bundle size check fails)

@@ -71,6 +71,15 @@ export default {
       to: { path: '^(apps/api|apps/worker|tools)/' },
     },
     {
+      name: 'app-source-no-dev-dependency',
+      comment:
+        'App source that loads a devDependency ships it, usually in the start chunk (dexie did ' +
+        'in PR 197: +27 kB brotli). Move it to dependencies on purpose, or keep it in tests.',
+      severity: 'error',
+      from: { path: '^(apps|packages)/[^/]+/src/' },
+      to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
+    },
+    {
       name: 'workspace-import-resolves',
       comment:
         'A @balance/ import that does not resolve: the package is not a dependency of the ' +

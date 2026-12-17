@@ -11,6 +11,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "audit:requests": "tsx src/request-audit.ts",
+    "bundle-size": "tsx src/bundle-size.ts",
     "precache-size": "tsx src/precache-size.ts",
     "chunk-sources": "tsx src/chunk-sources.ts",
     "icons": "tsx src/make-icons.ts",
