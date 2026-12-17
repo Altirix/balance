@@ -748,6 +748,8 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('heading', { name: 'Match the members' }).waitFor();
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('heading', { name: 'Repeat bills' }).waitFor();
+    // The bills show once the file is checked ("Checking the file" until then).
+    await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
   },
   'import-check-repeats': async (page) => {
     await REACH['import-repeats']!(page);
@@ -1648,12 +1650,16 @@ let fullCopy = { name: '', text: '' };
 /** The group's backup ZIP with photos, taken once the Groceries photos are sent. */
 let photosZip = { name: '', bytes: Buffer.alloc(0) as Buffer };
 
+/** The screens this test has reached so far (each part of spec 49 is a test of its own). */
+const reached = new Set<string>();
+
 /**
- * The Groceries photos for the backup: the photo screens of this run put them there already, and
- * a run of only some screens puts them there now.
+ * The Groceries photos for the backup: the photo screens of this test put them there already, and
+ * a test that did not reach them (another part, or a run of only some screens) puts them there now.
  */
 async function photosOnGroceries(page: Page): Promise<void> {
-  if (!wanted('expense-detail-photos') && !wanted('expense-photos')) await expenseWithPhotos(page);
+  if (!reached.has('expense-detail-photos') && !reached.has('expense-photos'))
+    await expenseWithPhotos(page);
 }
 
 /** Downloads the group's backup ZIP with its photos (Your data). */
@@ -2110,144 +2116,198 @@ test('every screen is taken, or says why not', () => {
   ).toEqual([]);
 });
 
-test('the app shows what each design board shows', async ({
-  browser,
-  newDevice,
-  watch,
-  runWorkerTick,
-}) => {
-  test.setTimeout(1_200_000);
-  const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
-  secondPhone = b.page;
-  billPdf = await drawBillPdf(browser);
-  // The boards show no provider rates (docs/design/fixture.json has none). The API's rate table
-  // is shared by every spec of the run, so rates another spec seeded are dropped here: the
-  // screens then look the same whichever specs ran before, in one run or in shards.
-  await a.page.context().route('**/v1/rates?**', async (route) => {
-    const response = await route.fetch();
-    const reply = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({ response, json: { ...reply, rates: {} } });
-  });
-  // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
-  watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
-  // The long-names phone's server refuses its pushes (board Stress: changes wait unsent).
-  watch.allowConsole.push(
-    /^\[L\] Failed to load resource: the server responded with a status of 503/,
-  );
-  const page = a.page;
-  await openTab(page, 'Expenses');
-  for (const expense of FIXTURE.expenses) await addExpense(page, expense);
-  // The full copy that the restore boards read: the fixture group as the boards draw it, before
-  // the screens below add members, expenses and photos.
-  await moreLink(page, 'Your data');
-  fullCopy = await downloadFile(page, 'Download without photos');
-  groupLink = link.url;
+/**
+ * The screens are taken in parts that run in parallel, each on a group of its own made the same
+ * way: one long test took about 4 minutes. Parts 1 and 2 take the screens of the fixture group
+ * in their order, split in two; part 3 grows the group for the late screens; part 4 takes the
+ * other phones that have groups of their own; part 5 the other phones in the fixture group.
+ */
+const PARTS = 5;
 
-  const late = LATE.map((id) => checked.find((s) => s.id === id)).filter((s) => s !== undefined);
-  let grown = false;
-  for (const screen of [...checked.filter((s) => !LATE.includes(s.id)), ...late]) {
-    const reach = REACH[screen.id];
-    if (reach === undefined || !wanted(screen.id)) continue;
-    if (LATE.includes(screen.id) && !grown) {
-      // The backup with photos is taken before the group grows: the boards show three members.
-      if (wanted('expense-detail-files') || wanted('expense-photos-pdf')) {
-        await photosOnGroceries(page);
-        photosZip = await downloadPhotosZip(page);
-      }
-      await growGroup(page);
-      grown = true;
-    }
-    await test.step(screen.id, async () => {
+/**
+ * Screens whose changes to the group the screens after them show. A part that does not take them
+ * makes the same changes first, with no picture, so its screens match one long run.
+ */
+const GROUP_CHANGES = [
+  // Saves the "Everyone equally" preset (Presets, the Preset pill of later forms and sheets).
+  'add-expense-more',
+  // Edits Groceries to 52.00 (Summary, the expense detail, Pay and the balances after it).
+  'activity-undo',
+];
+
+for (let part = 1; part <= PARTS; part++)
+  test(`the app shows what each design board shows, part ${part} of ${PARTS}`, async ({
+    browser,
+    newDevice,
+    watch,
+    runWorkerTick,
+  }) => {
+    test.setTimeout(1_200_000);
+    // Set by the late screens of this run, or taken below.
+    photosZip = { name: '', bytes: Buffer.alloc(0) };
+    reached.clear();
+    const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
+    secondPhone = b.page;
+    billPdf = await drawBillPdf(browser);
+    // The boards show no provider rates (docs/design/fixture.json has none). The API's rate table
+    // is shared by every spec of the run, so rates another spec seeded are dropped here: the
+    // screens then look the same whichever specs ran before, in one run or in shards.
+    await a.page.context().route('**/v1/rates?**', async (route) => {
+      const response = await route.fetch();
+      const reply = (await response.json()) as Record<string, unknown>;
+      await route.fulfill({ response, json: { ...reply, rates: {} } });
+    });
+    // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
+    watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
+    // The long-names phone's server refuses its pushes (board Stress: changes wait unsent).
+    watch.allowConsole.push(
+      /^\[L\] Failed to load resource: the server responded with a status of 503/,
+    );
+    const page = a.page;
+    await openTab(page, 'Expenses');
+    for (const expense of FIXTURE.expenses) await addExpense(page, expense);
+    // The full copy that the restore boards read: the fixture group as the boards draw it, before
+    // the screens below add members, expenses and photos.
+    await moreLink(page, 'Your data');
+    fullCopy = await downloadFile(page, 'Download without photos');
+    groupLink = link.url;
+
+    const taken = (s: DesignScreen) => REACH[s.id] !== undefined && wanted(s.id);
+    const early = checked.filter((s) => !LATE.includes(s.id) && taken(s));
+    const late = LATE.map((id) => checked.find((s) => s.id === id)).filter(
+      (s): s is DesignScreen => s !== undefined && taken(s),
+    );
+    const half = Math.ceil(early.length / 2);
+    // The last part makes the late screens' changes with no picture (the other phones in the
+    // fixture group see it as they leave it), then takes those phones.
+    const screens = [early.slice(0, half), early.slice(half), late, []][part - 1] ?? late;
+    const take = part <= 3;
+    // Part 4 takes the phones with groups of their own, part 5 those in the fixture group.
+    const inFixtureGroup = part === PARTS;
+    /** Reaches a screen, takes it (unless only its changes to the group are wanted), and leaves. */
+    const visit = async (screen: DesignScreen, take: boolean) => {
+      const reach = REACH[screen.id];
+      if (reach === undefined) return;
       if (screen.wide === true) await page.setViewportSize(DESKTOP);
       const undo = await reach(page);
-      await checkScreen(page, screen);
-      await sideBySide(browser, page, screen);
+      reached.add(screen.id);
+      if (take) {
+        await checkScreen(page, screen);
+        await sideBySide(browser, page, screen);
+      }
       if ((await openSheets(page)) > 0) await page.keyboard.press('Escape');
       if (undo !== undefined) await undo();
       if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
       if (screen.wide === true) await page.setViewportSize(PHONE);
-    });
-  }
+    };
+    // What the screens of the earlier parts leave in the group, made here too.
+    const first = screens[0] === undefined ? -1 : early.indexOf(screens[0]);
+    for (const id of GROUP_CHANGES) {
+      const earlier = early.find((s) => s.id === id);
+      if (earlier === undefined || screens.includes(earlier)) continue;
+      if (first !== -1 && early.indexOf(earlier) > first) continue;
+      await test.step(`${id} (its changes only)`, () => visit(earlier, false));
+    }
+    let grown = false;
+    for (const screen of screens) {
+      if (LATE.includes(screen.id) && !grown) {
+        // The backup with photos is taken before the group grows: the boards show three members.
+        if (wanted('expense-detail-files') || wanted('expense-photos-pdf')) {
+          await photosOnGroceries(page);
+          photosZip = await downloadPhotosZip(page);
+        }
+        await growGroup(page);
+        grown = true;
+      }
+      await test.step(take ? screen.id : `${screen.id} (its changes only)`, () =>
+        visit(screen, take),
+      );
+    }
 
-  // A run of only some screens may skip the late ones: the backup is then taken here.
-  if (
-    photosZip.bytes.length === 0 &&
-    (wanted('expense-detail-files') || wanted('expense-photos-pdf'))
-  ) {
-    await photosOnGroceries(page);
-    photosZip = await downloadPhotosZip(page);
-  }
+    // The other phones, in the last part only.
+    if (take) return;
 
-  // A device with no group (the first visit), one that opened the link but picked no name, and
-  // one whose group has only its own member.
-  const alone = async (device: Device) => {
-    const { name, you } = FIXTURE.aloneGroup;
-    await createGroup(device, { group: name, you, others: [] }, watch);
-  };
-  const group = async (device: Device, g: { name: string; you: string; others: string[] }) => {
-    await createGroup(device, { group: g.name, you: g.you, others: g.others }, watch);
-  };
-  // The big group is made on another phone; this one opens its link with no name picked yet.
-  const bigGroup = async () => {
-    const maker: Device = await newDevice('N');
-    bigGroupLink = (
-      await createGroup(
-        maker,
-        {
-          group: FIXTURE.bigGroup.name,
-          you: FIXTURE.bigGroup.you,
-          others: FIXTURE.bigGroup.others,
-        },
-        watch,
-      )
-    ).url;
-  };
-  const asAna = (device: Device) => joinAs(device, link, FIXTURE.group.you);
-  let removePin: (() => Promise<void>) | undefined;
-  const pinned = async () => {
-    removePin = await setPin(page);
-  };
-  for (const [name, flow, start] of [
-    ['D', NO_GROUP, undefined],
-    ['C', FRESH_PHONE, undefined],
-    ['F', ALONE, alone],
-    ['K', BALANCES, (device: Device) => group(device, FIXTURE.balancesGroup)],
-    ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup)],
-    ['M', BIG_GROUP, bigGroup],
-    ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick)],
-    ['P', RESTORED, restoreWithBill],
-    ['R', RESTORE_INTO, (device: Device) => groupToRestoreInto(device, watch)],
-    ['Q', OPEN_RECEIPT, (device: Device) => group(device, FIXTURE.group)],
-    ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device))],
-    ['I', DESK_SCAN, asAna],
-    // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.
-    ['G', PIN_PHONE, pinned],
-  ] as const) {
-    if (!Object.keys(flow).some(wanted)) continue;
-    const device: Device = await newDevice(name);
-    if (start !== undefined) await start(device);
-    for (const [id, reach] of Object.entries(flow)) {
+    // A run of only some screens may skip the late ones: the backup is then taken here.
+    if (
+      photosZip.bytes.length === 0 &&
+      (wanted('expense-detail-files') || wanted('expense-photos-pdf'))
+    ) {
+      await photosOnGroceries(page);
+      photosZip = await downloadPhotosZip(page);
+    }
+
+    // A device with no group (the first visit), one that opened the link but picked no name, and
+    // one whose group has only its own member.
+    const alone = async (device: Device) => {
+      const { name, you } = FIXTURE.aloneGroup;
+      await createGroup(device, { group: name, you, others: [] }, watch);
+    };
+    const group = async (device: Device, g: { name: string; you: string; others: string[] }) => {
+      await createGroup(device, { group: g.name, you: g.you, others: g.others }, watch);
+    };
+    // The big group is made on another phone; this one opens its link with no name picked yet.
+    const bigGroup = async () => {
+      const maker: Device = await newDevice('N');
+      bigGroupLink = (
+        await createGroup(
+          maker,
+          {
+            group: FIXTURE.bigGroup.name,
+            you: FIXTURE.bigGroup.you,
+            others: FIXTURE.bigGroup.others,
+          },
+          watch,
+        )
+      ).url;
+    };
+    const asAna = (device: Device) => joinAs(device, link, FIXTURE.group.you);
+    let removePin: (() => Promise<void>) | undefined;
+    const pinned = async () => {
+      removePin = await setPin(page);
+    };
+    // The last of each: whether the phone is in the fixture group (its link or its PIN).
+    for (const [name, flow, start, fixtureGroup] of [
+      ['D', NO_GROUP, undefined, false],
+      ['C', FRESH_PHONE, undefined, true],
+      ['F', ALONE, alone, false],
+      ['K', BALANCES, (device: Device) => group(device, FIXTURE.balancesGroup), false],
+      ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup), false],
+      ['M', BIG_GROUP, bigGroup, false],
+      ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick), false],
+      ['P', RESTORED, restoreWithBill, false],
+      ['R', RESTORE_INTO, (device: Device) => groupToRestoreInto(device, watch), false],
+      ['Q', OPEN_RECEIPT, (device: Device) => group(device, FIXTURE.group), false],
+      ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device)), true],
+      ['I', DESK_SCAN, asAna, true],
+      // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.
+      ['G', PIN_PHONE, pinned, true],
+    ] as const) {
+      if (fixtureGroup !== inFixtureGroup || !Object.keys(flow).some(wanted)) continue;
+      const device: Device = await newDevice(name);
+      if (start !== undefined) await start(device);
+      for (const [id, reach] of Object.entries(flow)) {
+        const screen = checked.find((s) => s.id === id);
+        if (screen === undefined || !wanted(id)) continue;
+        await test.step(id, async () => {
+          const undo = await reach(device.page);
+          await checkScreen(device.page, screen);
+          await sideBySide(browser, device.page, screen);
+          if (undo !== undefined) await undo();
+        });
+      }
+    }
+
+    if (removePin !== undefined) await removePin();
+    if (inFixtureGroup) return;
+
+    const accountDevice: Device = await newDevice('E');
+    for (const [id, reach] of Object.entries(ACCOUNT_FLOW)) {
       const screen = checked.find((s) => s.id === id);
       if (screen === undefined || !wanted(id)) continue;
       await test.step(id, async () => {
-        const undo = await reach(device.page);
-        await checkScreen(device.page, screen);
-        await sideBySide(browser, device.page, screen);
-        if (undo !== undefined) await undo();
+        await reach(accountDevice.page);
+        await checkScreen(accountDevice.page, screen);
+        await sideBySide(browser, accountDevice.page, screen);
       });
     }
-  }
-
-  if (removePin !== undefined) await removePin();
-
-  const accountDevice: Device = await newDevice('E');
-  for (const [id, reach] of Object.entries(ACCOUNT_FLOW)) {
-    const screen = checked.find((s) => s.id === id);
-    if (screen === undefined || !wanted(id)) continue;
-    await test.step(id, async () => {
-      await reach(accountDevice.page);
-      await checkScreen(accountDevice.page, screen);
-      await sideBySide(browser, accountDevice.page, screen);
-    });
-  }
-});
+  });

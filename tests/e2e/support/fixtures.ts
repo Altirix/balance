@@ -1,6 +1,7 @@
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import type { ScanCall, ScanControl, TickResult } from '../harness/control-server.ts';
 import { ENV_API_URL, ENV_BASE_URL, ENV_CONTROL_URL, required } from '../harness/paths.ts';
+import { startServers } from '../harness/start-servers.ts';
 
 /** Phone viewport of every device. */
 export const PHONE = { width: 390, height: 844 } as const;
@@ -60,8 +61,8 @@ interface Fixtures {
    * Sets the fake scan runtime of the harness. The scan is OFF unless a test turns it on:
    * `setScan({ on: true, answer: '{"items":[...]}' })`. The fake model returns `answer` for every
    * image. `failure` (a reason code) fails jobs, and `delayMs` keeps them running. The scan goes
-   * back to off when the test ends. The API of the harness is shared by parallel tests, so a spec
-   * that turns the scan on should be the only one that reads the scan state.
+   * back to off when the test ends. A spec that turns the scan on goes in the `scan` project
+   * (playwright.config.ts), whose workers each have their own harness.
    */
   setScan: (control: ScanControl) => Promise<void>;
   /** The photos (types and byte sizes) of each scan that the fake runtime read since `setScan`. */
@@ -74,6 +75,27 @@ interface Fixtures {
   /** Replaces the demo group now, as `balance-admin demo reset` does. Returns the new group ID. */
   resetDemo: () => Promise<{ groupId: string; replaced: string | null }>;
 }
+
+/** The addresses of the harness a test talks to. */
+interface Harness {
+  web: string;
+  api: string;
+  control: string;
+}
+
+interface WorkerFixtures {
+  /**
+   * Each worker of the project starts its own harness process (database, API, fake scan runtime)
+   * instead of sharing the one of the global setup. The scan specs set it: the fake scan runtime
+   * is one state a process, so with a harness each they run in parallel.
+   */
+  ownHarness: boolean;
+  /** The harness of this worker: the shared one, or its own with `ownHarness`. */
+  harness: Harness;
+}
+
+/** The worker options that playwright.config.ts may set for a project. */
+export type HarnessOptions = Pick<WorkerFixtures, 'ownHarness'>;
 
 // Runs in every page before any script: report CSP violations as console errors.
 const CSP_REPORTER = `
@@ -110,22 +132,36 @@ async function freezeClock(context: BrowserContext, at: string): Promise<void> {
   });
 }
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Fixtures, WorkerFixtures>({
+  ownHarness: [false, { option: true, scope: 'worker' }],
+  harness: [
+    async ({ ownHarness }, use) => {
+      if (!ownHarness) {
+        await use({
+          web: required(ENV_BASE_URL),
+          api: required(ENV_API_URL),
+          control: required(ENV_CONTROL_URL),
+        });
+        return;
+      }
+      const own = await startServers();
+      const at = (port: number) => `http://127.0.0.1:${port}`;
+      await use({ web: at(own.web), api: at(own.api), control: at(own.control) });
+      await own.stop();
+    },
+    { scope: 'worker' },
+  ],
   frozenClock: [undefined, { option: true }],
   phone: [PHONE, { option: true }],
-  // Playwright needs an object pattern as the first argument, even when it is empty.
-  // eslint-disable-next-line no-empty-pattern
-  appUrl: async ({}, use) => {
-    await use(required(ENV_BASE_URL));
+  appUrl: async ({ harness }, use) => {
+    await use(harness.web);
   },
-  // eslint-disable-next-line no-empty-pattern
-  apiUrl: async ({}, use) => {
-    await use(required(ENV_API_URL));
+  apiUrl: async ({ harness }, use) => {
+    await use(harness.api);
   },
 
-  // eslint-disable-next-line no-empty-pattern
-  runWorkerTick: async ({}, use) => {
-    const control = required(ENV_CONTROL_URL);
+  runWorkerTick: async ({ harness }, use) => {
+    const { control } = harness;
     await use(async (now, groupId) => {
       const query = new URLSearchParams({ now, group: groupId });
       const response = await fetch(`${control}/tick?${query}`, {
@@ -136,9 +172,8 @@ export const test = base.extend<Fixtures>({
     });
   },
 
-  // eslint-disable-next-line no-empty-pattern
-  seedRates: async ({}, use) => {
-    const control = required(ENV_CONTROL_URL);
+  seedRates: async ({ harness }, use) => {
+    const { control } = harness;
     await use(async (days) => {
       const response = await fetch(`${control}/rates`, {
         method: 'POST',
@@ -148,9 +183,8 @@ export const test = base.extend<Fixtures>({
     });
   },
 
-  // eslint-disable-next-line no-empty-pattern
-  setScan: async ({}, use) => {
-    const control = required(ENV_CONTROL_URL);
+  setScan: async ({ harness }, use) => {
+    const { control } = harness;
     const send = async (body: ScanControl): Promise<void> => {
       const response = await fetch(`${control}/scan`, {
         method: 'POST',
@@ -163,9 +197,8 @@ export const test = base.extend<Fixtures>({
     await send({ on: false });
   },
 
-  // eslint-disable-next-line no-empty-pattern
-  scanCalls: async ({}, use) => {
-    const control = required(ENV_CONTROL_URL);
+  scanCalls: async ({ harness }, use) => {
+    const { control } = harness;
     await use(async () => {
       const response = await fetch(`${control}/scan`);
       if (!response.ok)
@@ -174,9 +207,8 @@ export const test = base.extend<Fixtures>({
     });
   },
 
-  // eslint-disable-next-line no-empty-pattern
-  setDemo: async ({}, use) => {
-    const control = required(ENV_CONTROL_URL);
+  setDemo: async ({ harness }, use) => {
+    const { control } = harness;
     const send = async (on: boolean): Promise<void> => {
       const response = await fetch(`${control}/demo`, {
         method: 'POST',
@@ -188,9 +220,8 @@ export const test = base.extend<Fixtures>({
     await send(false);
   },
 
-  // eslint-disable-next-line no-empty-pattern
-  resetDemo: async ({}, use) => {
-    const control = required(ENV_CONTROL_URL);
+  resetDemo: async ({ harness }, use) => {
+    const { control } = harness;
     await use(async () => {
       const response = await fetch(`${control}/demo/reset`, { method: 'POST' });
       if (!response.ok) throw new Error(`resetting the demo failed with status ${response.status}`);
