@@ -122,14 +122,22 @@ export const expenses = {
     search: 'Search expenses',
     /** Shown count of the filtered list. */
     resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
-    /** Count and total of the filtered list: "7 expenses, £212.40". */
-    resultLine: (n: number, total: string) =>
-      `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}`,
+    /** Count and total of the filtered list: "7 expenses, £212.40", then " · 2 payments" if any. */
+    resultLine: (n: number, total: string, payments = 0) =>
+      `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}` +
+      (payments === 0 ? '' : payments === 1 ? ' · 1 payment' : ` · ${payments} payments`),
+    /** A payment row (mirrored row, 16 Dec): "Ana → Ben". */
+    paymentTitle: (from: string, to: string) => `${from} → ${to}`,
+    /** A payment row's second line: whose side the viewer is on. */
+    paymentMeta: {
+      paid: 'Payment · you paid',
+      got: 'Payment · to you',
+      other: 'Payment',
+    },
     showMore: (shown: number, total: number) => `Show more expenses (${shown} of ${total})`,
   },
   form: {
     titleAdd: 'New expense',
-    amountHint: 'Numbers only. Use a dot or a comma for decimals.',
     /** Title of the card with Description, Date and Category. */
     details: 'Details',
     /** Placeholder of the description field (the visible label stays). */

@@ -179,3 +179,47 @@ export function savedItemList(data: ExpenseCreatedPayload): SavedItemList | null
     charges: data.items.filter((i) => i.kind !== 'item'),
   };
 }
+
+/** A payment between two members, as a row of the Expenses list (mirrored row, 16 Dec pick B). */
+export interface PaymentRow {
+  id: string;
+  date: string;
+  fromName: string;
+  toName: string;
+  /** Minor units in the payment currency, above 0. */
+  amount: number;
+  currency: string;
+  /** Minor units in the group currency. */
+  baseAmount: number;
+  baseCurrency: string;
+  /** True while the rate is a provisional rate from an offline device (D13). */
+  provisional: boolean;
+  /** The given member's side of the payment, or null when it is between two others. */
+  yourSide: 'paid' | 'got' | null;
+  /** True while the last change waits in the outbox. */
+  pending: boolean;
+}
+
+/** Payments that are not deleted, newest date first. Same date: the later entry first. */
+export function listPaymentRows(state: ProjectionState, memberId: string): PaymentRow[] {
+  const baseCurrency = state.group?.data.base_currency ?? 'GBP';
+  return Object.values(state.settlements)
+    .filter((s) => !s.deleted)
+    .sort(
+      (a, b) => b.data.settled_date.localeCompare(a.data.settled_date) || b.id.localeCompare(a.id),
+    )
+    .map(({ id, data, lastSeq }) => ({
+      id,
+      date: data.settled_date,
+      fromName: memberName(state, data.from_member_id),
+      toName: memberName(state, data.to_member_id),
+      amount: data.amount,
+      currency: data.currency,
+      baseAmount: data.base_amount,
+      baseCurrency,
+      provisional: data.currency !== baseCurrency && data.rate_source === 'provisional',
+      yourSide:
+        data.from_member_id === memberId ? 'paid' : data.to_member_id === memberId ? 'got' : null,
+      pending: lastSeq === null,
+    }));
+}

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add expense, add a member, big group, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+@font-face{font-family:"Maple Mono";font-weight:400;font-style:normal;src:url(/_blob/f4dbc63d12b5f2d0bd90ca8e16697c4e) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:500;font-style:normal;src:url(/_blob/78f519821bf0776491eb2c9381498e1c) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:700;font-style:normal;src:url(/_blob/c5a14fec729509674a5eedeb49103b5d) format("woff2")}
+body{margin:0}
+:where(a,button,input,[tabindex]):focus-visible{outline:2px solid #7a68a6;outline-offset:2px}
+.row-link:hover{background:#f0edf6}
+a{color:#c2b6e6}a:hover{color:#55467f}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; background: #141317; color: #ecebef; font-family: Inter, system-ui, sans-serif; font-size: 15px">
+<header style="margin: 12px 12px 0; height: 56px; box-sizing: border-box; padding: 0 5px; display: flex; align-items: center; gap: 10px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 28px">
+<a href="BalancesDark.dc.html" aria-label="Back to balances" style="width: 44px; height: 44px; border-radius: 22px; background: #25232a; border: 1px solid #2e2c35; color: #ecebef; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>
+<span style="font-family: 'Maple Mono', monospace; font-weight: 500; font-size: 16px; flex: 1">New expense</span>
+<a href="ScanDark.dc.html" style="text-decoration: none; height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #3a3349; background: #221f2b; color: #55467f; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8"/></svg>Scan</a>
+</header>
+
+<section style="padding: 22px 24px 0; text-align: center">
+<label for="amount" style="display: block; font-family: 'Maple Mono', monospace; font-size: 12px; letter-spacing: 0.08em; color: #a9a6b3">AMOUNT</label>
+<div style="margin-top: 6px; display: flex; align-items: baseline; justify-content: center; gap: 8px">
+<span style="font-family: 'Maple Mono', monospace; font-size: 26px; color: #a9a6b3">€</span>
+<input id="amount" value="38.00" inputmode="decimal" style="width: 160px; border: 0; background: transparent; font-family: 'Maple Mono', monospace; font-weight: 700; font-size: 46px; color: #ecebef; text-align: center; font-variant-numeric: tabular-nums; outline: none">
+</div>
+<button type="button" style="margin-top: 4px; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid #2e2c35; background: #1d1c22; font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3">EUR ▾</button>
+</section>
+
+<section style="margin: 18px 24px 0; display: flex; flex-direction: column; gap: 12px">
+<div>
+<label for="desc" style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: #c4c2cb">Description</label>
+<input id="desc" value="Cocktails in Bairro Alto" style="width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px; border: 1px solid #36343d; border-radius: 24px; background: #1d1c22; font: inherit; color: #ecebef">
+</div>
+<div style="display: flex; gap: 10px">
+<div style="flex: 1">
+<label for="date" style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: #c4c2cb">Date</label>
+<input id="date" value="6 Dec" style="width: 100%; box-sizing: border-box; height: 48px; padding: 0 12px; border: 1px solid #36343d; border-radius: 24px; background: #1d1c22; font-family: 'Maple Mono', monospace; font-size: 14px; color: #ecebef">
+</div>
+</div>
+</section>
+
+<section style="margin: 12px 24px 0; padding: 12px 16px 4px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 20px; color: #ecebef"><div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; font-family: 'Maple Mono', monospace; font-size: 13px"><span style="white-space: nowrap"><strong>Paid by</strong> <span style="color: #a9a6b3">· 1 person</span></span></div><button id="paid" type="button" style="width: 100%; border: 0; padding: 0; background: transparent; font: inherit; color: inherit; display: flex; align-items: center; gap: 10px; height: 44px; text-align: left"><span style="flex: 1">Marta</span><span style="font-family: 'Maple Mono', monospace; font-weight: 500">€38.00</span><span style="color: #a9a6b3; margin-left: 2px">▾</span></button><div style="border-top: 1px solid #27252d; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 10px"><span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3">Add a payer:</span><span style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #36343d; background: #1d1c22; color: #ecebef; font-size: 13px; display: inline-flex; align-items: center">+ Tiago</span><span style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #36343d; background: #1d1c22; color: #ecebef; font-size: 13px; display: inline-flex; align-items: center">+ Ines</span><span style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #36343d; background: #1d1c22; color: #ecebef; font-size: 13px; display: inline-flex; align-items: center">+ Jonas</span></div></section>
+
+<section style="margin: 16px 24px 0">
+<p style="margin: 0 0 8px; font-size: 13px; font-weight: 500; color: #c4c2cb">Category</p>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{ cats }}" as="c" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{ c.pressed }}" style="height: 36px; padding: 0 12px 0 10px; border-radius: 18px; border: 1px solid {{ c.border }}; background: {{ c.bg }}; color: {{ c.fg }}; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ c.icon }}"/></svg>{{ c.label }}</button>
+</sc-for>
+<a href="CategoryPickerDark.dc.html" style="height: 36px; box-sizing: border-box; padding: 0 12px; border-radius: 18px; border: 1px dashed #36343d; color: #c2b6e6; font-size: 13px; font-weight: 500; text-decoration: none; display: flex; align-items: center">More…</a>
+</div>
+</section>
+
+<section style="margin: 16px 24px 0; padding: 12px 16px 6px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px"><p id="split-label" style="margin: 0; font-family: 'Maple Mono', monospace; font-size: 13px"><strong>Split</strong> <span style="color: #a9a6b3">· {{ countLabel }}</span></p><button type="button" style="height: 30px; padding: 0 12px; border-radius: 15px; border: 0; background: #f0edf6; color: #c2b6e6; font: inherit; font-family: 'Maple Mono', monospace; font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 4px">Preset<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button></div>
+<div role="radiogroup" aria-labelledby="split-label" style="display: flex; padding: 3px; gap: 2px; border-radius: 17px; margin-bottom: 10px; background: #27252d; font-family: 'Maple Mono', monospace; font-size: 12px">
+<sc-for list="{{ modes }}" as="m" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{ m.on }}" onClick="{{ m.pick }}" style="cursor: pointer; flex: 1; height: 30px; padding: 0 7px; border: 0; border-radius: 14px; font: inherit; background: {{ m.bg }}; color: {{ m.fg }}; box-shadow: {{ m.shadow }}">{{ m.label }}</button>
+</sc-for>
+</div>
+<sc-for list="{{ shares }}" as="s" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 10px; height: 44px; border-top: 1px solid #27252d">
+<label for="{{ s.id }}" style="flex: 1">{{ s.name }}</label>
+<sc-if value="{{ s.money }}" hint-placeholder-val="{{ true }}">
+<span style="height: 34px; width: 96px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 2px; border-radius: 10px; background: #141317; border: 1px solid #2e2c35; font-family: 'Maple Mono', monospace; font-weight: 500"><span style="color: #a9a6b3">€</span><input id="{{ s.id }}" inputmode="decimal" value="{{ s.amount }}" style="width: 100%; min-width: 0; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-align: right; font-variant-numeric: tabular-nums; outline: none"></span>
+</sc-if>
+<sc-if value="{{ s.stepper }}" hint-placeholder-val="{{ false }}">
+<span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; text-align: right; line-height: 1.25">{{ s.pct }}<br>€{{ s.amount }}</span>
+<span role="group" aria-label="{{ s.groupLabel }}" style="height: 34px; display: flex; align-items: center; border-radius: 10px; background: #141317; border: 1px solid #2e2c35; font-family: 'Maple Mono', monospace; font-weight: 500">
+<button type="button" aria-label="{{ s.lessLabel }}" onClick="{{ s.less }}" style="width: 32px; height: 32px; border: 0; padding: 0; background: transparent; color: #c2b6e6; font: inherit; font-size: 16px; cursor: pointer">−</button>
+<input id="{{ s.id }}" inputmode="numeric" value="{{ s.count }}" style="width: 30px; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-align: center; font-variant-numeric: tabular-nums; outline: none">
+<button type="button" aria-label="{{ s.moreLabel }}" onClick="{{ s.more }}" style="width: 32px; height: 32px; border: 0; padding: 0; background: transparent; color: #c2b6e6; font: inherit; font-size: 16px; cursor: pointer">+</button>
+</span>
+</sc-if>
+<button type="button" aria-label="{{ s.removeLabel }}" onClick="{{ s.remove }}" style="width: 44px; height: 44px; margin: 0 -14px 0 -6px; flex: none; border: 0; padding: 0; background: transparent; color: #a9a6b3; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{ sharesMode }}" hint-placeholder-val="{{ false }}">
+<div style="border-top: 1px solid #27252d; padding: 8px 0 6px">
+<div style="display: flex; align-items: center; justify-content: space-between; font-family: 'Maple Mono', monospace; font-size: 13px">
+<strong>Total</strong>
+<span style="font-variant-numeric: tabular-nums"><strong>{{ totalShares }}</strong> <span style="color: #a9a6b3">· 100%</span></span>
+</div>
+<p style="margin: 4px 0 0; font-size: 12px; color: #a9a6b3">{{ shareTip }}</p>
+</div>
+</sc-if>
+<div style="border-top: 1px solid #27252d; min-height: 44px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 0">
+<sc-if value="{{ notAdding }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ startAdding }}" style="height: 36px; padding: 0; border: 0; background: transparent; color: #c2b6e6; font: inherit; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add a member</button>
+</sc-if>
+<sc-if value="{{ adding }}" hint-placeholder-val="{{ false }}">
+<span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3">Add a member:</span>
+
+<sc-for list="{{ addable }}" as="a" hint-placeholder-count="1">
+<button type="button" onClick="{{ a.add }}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #36343d; background: #1d1c22; color: inherit; font: inherit; font-size: 13px; cursor: pointer">+ {{ a.name }}</button>
+</sc-for>
+<a href="AddExpenseMembersDark.dc.html" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed #4a4852; background: transparent; color: #c2b6e6; font-size: 13px; font-weight: 500; display: flex; align-items: center; text-decoration: none">All 14 members…</a>
+
+
+</sc-if>
+</div>
+</section>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 24px 28px; background: #141317; border-top: 1px solid #2e2c35">
+<p style="margin: 0 0 10px; text-align: center; font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3">{{ summary }}</p>
+<a href="BalancesDark.dc.html" style="height: 52px; border-radius: 26px; background: #b3a5d9; color: #17151c; display: flex; align-items: center; justify-content: center; font-weight: 600; text-decoration: none">Save expense</a>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["Equal","Shares","Exact"],"default":"Equal","label":"Split mode"},"startWith":{"editor":"enum","options":["everyone","just me"],"default":"everyone","label":"Split starts with"},"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { out: [false, false, true, true, true, true, true, true, true, true, true, true, true, true], adding: true, mode: null, counts: [1,1,1,1,1,1,1,1,1,1,1,1,1,1] }; }
+renderVals() {
+const people = ['Marta', 'Tiago', 'Ines', 'Jonas', 'Rui', 'Sofia', 'Bea', 'Duarte', 'Leonor', 'Pedro', 'Ana', 'Hugo', 'Carla', 'Nuno'];
+const start = (this.props.startWith ?? 'everyone') === 'just me' ? [false, true, true, true] : [false, false, false, true];
+const out = this.state.out ?? start;
+const n = out.filter((x) => !x).length;
+const each = n === 0 ? '0.00' : (Math.round(3800 / n) / 100).toFixed(2);
+const flip = (i) => () => { const next = out.slice(); next[i] = !next[i]; this.setState({ out: next, adding: false }); };
+const mode = this.state.mode ?? this.props.mode ?? 'Equal';
+const sharesMode = mode === 'Shares';
+const counts = this.state.counts;
+const total = counts.reduce((sum, c, i) => sum + (out[i] ? 0 : c), 0);
+const pctOf = (c) => (total === 0 ? 0 : Math.round((c * 1000) / total) / 10);
+const amountOf = (c) => (total === 0 ? '0.00' : (Math.round((3800 * c) / total) / 100).toFixed(2));
+const alloc = (w) => { const t = w.reduce((a, b) => a + b, 0); if (!t) return w.map(() => '0.00'); const exact = w.map((x) => (3800 * x) / t); const base = exact.map(Math.floor); let left = 3800 - base.reduce((a, b) => a + b, 0); w.map((x, i) => i).filter((i) => w[i] > 0).sort((a, b) => (exact[b] - base[b]) - (exact[a] - base[a]) || a - b).forEach((i) => { if (left > 0) { base[i] += 1; left -= 1; } }); return base.map((c) => (c / 100).toFixed(2)); };
+const shareAmounts = alloc(counts.map((c, i) => (out[i] ? 0 : c)));
+const equalAmounts = alloc(out.map((x) => (x ? 0 : 1)));
+const inEqual = equalAmounts.filter((a, i) => !out[i]);
+const eachText = inEqual.length && Math.min(...inEqual) !== Math.max(...inEqual) ? '€' + Math.max(...inEqual).toFixed(2) + ' or €' + Math.min(...inEqual).toFixed(2) + ' each' : '€' + each + ' each';
+const bump = (i, by) => () => { const next = counts.slice(); next[i] = Math.max(0, next[i] + by); this.setState({ counts: next }); };
+const cat = (label, icon, on) => ({ label, icon, pressed: on ? 'true' : 'false', bg: on ? '#b3a5d9' : '#1d1c22', fg: on ? '#1d1c22' : '#c4c2cb', border: on ? '#b3a5d9' : '#36343d' });
+return {
+cats: [cat('Eating out › Drinks', 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2.2 1.3-3 3.6-3 7h3', true), cat('Groceries', 'M3 4h2l2.4 11h10.2L20 7H6.2M9 20h.01M17 20h.01', false), cat('Transport › Taxi', 'M5 16h14v-4l-2-5H7l-2 5zM5 12h14M7 19v-3M17 19v-3', false)],
+shares: people.map((name, i) => ({ name, id: 'share-' + i, out: out[i], removeLabel: 'Remove ' + name + ' from the split', remove: flip(i), amount: sharesMode ? shareAmounts[i] : equalAmounts[i], money: !sharesMode, stepper: sharesMode, count: String(counts[i]), pct: pctOf(counts[i]) + '%', groupLabel: name + ' shares', lessLabel: 'One share less for ' + name, moreLabel: 'One share more for ' + name, less: bump(i, -1), more: bump(i, 1) })).filter((s) => !s.out),
+addable: people.map((name, i) => ({ name, add: flip(i), out: out[i] })).filter((a) => a.out).slice(0, 3),
+adding: this.state.adding, notAdding: !this.state.adding,
+startAdding: () => this.setState({ adding: true }),
+countLabel: n === 1 ? '1 person' : n + ' people',
+summary: sharesMode ? '€38.00 · ' + total + ' shares · €' + amountOf(1) + ' a share' : '€38.00 · ' + (n <= 1 ? 'one person' : 'split ' + n + ' ways · ' + eachText),
+sharesMode,
+totalShares: total === 1 ? '1 share' : total + ' shares',
+shareTip: total === 100 ? 'Shares add up to 100, so each one is 1%.' : 'Make the shares add up to 100 to split by percent.',
+modes: ['Equal', 'Shares', 'Exact', 'Items'].map((label, i) => ({ label, pick: () => this.setState({ mode: label }), on: label === mode ? 'true' : 'false', bg: label === mode ? '#1d1c22' : 'transparent', fg: label === mode ? '#ecebef' : '#a9a6b3', shadow: label === mode ? '0 1px 2px rgba(20, 18, 30, 0.12)' : 'none' })),
+};
+}
+}
+</script>
+</body>
+</html>

@@ -6,8 +6,9 @@ import { decodeInput, isBlank, readAmount, readCsvFile, readRows, rowError } fro
 import type { SplitwiseMember } from '../splitwise';
 
 /**
- * Columns of a Settle Up "Export to CSV" file, as far as known (04 Algorithms section 11.2).
- * The format was NOT checked against a real export. Header names are matched without case,
+ * Columns of a Settle Up "Export to CSV" file (04 Algorithms section 11.2), checked against a
+ * real export in Dec 2026: UTF-16 LE with a byte order mark, every cell quoted, and a
+ * `Timezone` column (read as known, not used: the date part is kept as written). Header names are matched without case,
  * spaces, and punctuation, and `&` reads as "and", so `Date & time`, `date and time`, and
  * `DATE_AND_TIME` are the same column.
  */
@@ -24,6 +25,7 @@ export const SETTLEUP_COLUMNS = [
   'convertedAmount',
   'type',
   'receipt',
+  'timeZone',
 ] as const;
 
 /** One known Settle Up column. */
@@ -52,6 +54,7 @@ const COLUMN_NAMES: Readonly<Record<SettleUpColumn, readonly string[]>> = {
   convertedAmount: ['convertedamount'],
   type: ['type'],
   receipt: ['receipt', 'receipturl'],
+  timeZone: ['timezone'],
 };
 
 /** Separator of several names or amounts inside one cell. */
@@ -335,10 +338,10 @@ export function firstRecord(
  *
  * The CSV layer, the byte and row limits, and the never-evaluate rule are the ones of the
  * Splitwise reader. The header must name Who paid, Amount, Currency, For whom, and Date & time;
- * Split amounts, Purpose, Category, Exchange rate, Converted amount, Type, and Receipt are
- * optional; unknown columns are listed in `ignoredColumns`. A problem in one row leaves the row
- * out with a row error. Members are the union of the names, at most `MAX_MEMBERS_PER_GROUP`.
- * The format was not checked against a real export. Never throws.
+ * Split amounts, Purpose, Category, Exchange rate, Converted amount, Type, Receipt, and Timezone
+ * are optional; unknown columns are listed in `ignoredColumns`. A problem in one row leaves the
+ * row out with a row error. Members are the union of the names, at most `MAX_MEMBERS_PER_GROUP`.
+ * UTF-8 and UTF-16 (with a byte order mark) files are read. Never throws.
  */
 export function parseSettleUpCsv(
   input: string | Uint8Array,

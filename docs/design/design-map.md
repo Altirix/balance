@@ -1,11 +1,12 @@
 # Design map
 
-The app's look comes from the design canvas "Balance redesign mockup". This folder ties the app to it.
+The app's look comes from the design boards in `canvas/`. The design canvas "Balance redesign mockup" shows the same files: this folder is their source, and the canvas is published again from main after a change. This folder ties the app to the boards.
 
 | File           | What it holds                                                                                |
 | -------------- | -------------------------------------------------------------------------------------------- |
 | `screens.json` | Every route of the web app, paired with its boards, or listed under `gaps` with the board it needs. |
-| `boards/`      | A picture of each board, exported from the canvas, in `<light\|dark>/<mobile\|desktop>/`.   |
+| `canvas/`      | The boards themselves: `boards/<Board>.dc.html` (one page each), `canvas.json` (where each sits on the canvas) and `assets/` (fonts and pictures the pages load). |
+| `boards/`      | A picture of each board, drawn from `canvas/` by `pnpm design:boards`, in `<light\|dark>/<mobile\|desktop>/`. |
 | `fixture.json` | The data every board and app picture shows: group, people, expenses, the frozen clock and the window sizes. |
 | `drift.json`   | Pairs whose app picture is known to differ from the board, each with how much and why.       |
 
@@ -17,6 +18,7 @@ The app's look comes from the design canvas "Balance redesign mockup". This fold
 | The app shows what each board shows                 | e2e spec `49-design-match.spec.ts`               | An element of a board is missing in the app, or an element marked `drift` now shows.         |
 | The app looks like its board                        | e2e spec `49-design-match.spec.ts`, light and dark | A pair drifts more than `drift.json` accepts (or than `default` when unlisted), or a listed pair drifts much less (lower its entry). |
 | App and board side by side                          | e2e job on pull requests                         | Never. It uploads one picture per screen and `scores.json` as the `design-compare` artifact, for review. |
+| Board pictures match their boards                   | CI build job (`pnpm design:boards --check`); `pnpm test` (`tools/ci/test/design-boards.test.ts`) | A picture in `boards/` is stale or missing, a board is not the phone or desktop window size, a light board has no dark one, or a picture has no board (lists under `boards` in `review.config.json`). |
 | The Board vs app page is current                    | `pnpm test` (`tools/ci/test/design-docs.test.ts`) | `docs/design/README.md` does not match `screens.json`, the boards and the app pictures, or the pictures are over their size budget. |
 
 ## Elements and drift
@@ -47,11 +49,29 @@ pnpm design:drift --shots /tmp/shots --accept   # write failing scores into drif
 
 ## A screen with no board
 
-A new route, or a new state of a screen that the canvas does not show, needs its board first. Add the board to the canvas, export its picture to `boards/`, and pair it in `screens.json`. Until then the route stays under `gaps`, with the board it needs.
+A new route, or a new state of a screen that the boards do not show, needs its board first. Add it to `canvas/` (below), draw its picture, and pair it in `screens.json`. Until then the route stays under `gaps`, with the board it needs.
 
-## Refresh a board picture
+## Change a board
 
-Export the board from the canvas at its own size (phone 390 by 900, desktop 1280 by 1080 or 900), and save it as `boards/<theme>/<mobile|desktop>/<Board name>.png`.
+Boards change in a pull request, like code. Edit or add `canvas/boards/<Board>.dc.html` (a dark board is named `<Board>Dark`; the Balances pair is `Main` and `BalancesDark`), give it a place in `canvas.json`, then draw the pictures:
+
+```bash
+pnpm design:boards                    # draw every board whose picture changed
+pnpm design:boards --boards Main,BalancesDark
+pnpm design:boards --check            # what CI runs: fails on a stale picture or a wrong size
+```
+
+A board is the phone window (390 by 900) or the desktop window (1280 by 1080) of `fixture.json`, unless it is listed under `ownSize` in `review.config.json` (shared parts, tokens, and the long full-page boards). Fonts and pictures come from `canvas/assets` and the app's Inter files, never the network, and Chromium sees only the system fonts in `tools/ci/board-fonts`, so every machine draws the same picture. A committed picture counts as stale when its drift score against a new drawing is above `staleAbove`. Pictures are drawn with Playwright's own Chromium build, the version in `boards.chromium` (CI installs it). Another build draws text differently, so `--check` stops with a message when it runs on one. Where Playwright cannot download its build, take the same Chrome for Testing headless shell and point `BALANCE_CHROMIUM` at it:
+
+```bash
+curl -sSo /tmp/hs.zip https://storage.googleapis.com/chrome-for-testing-public/160.0.8195.19/linux64/chrome-headless-shell-linux64.zip
+unzip -qo /tmp/hs.zip -d /tmp/cft
+BALANCE_CHROMIUM=/tmp/cft/chrome-headless-shell-linux64/chrome-headless-shell pnpm design:boards
+```
+
+After a Playwright upgrade, set `boards.chromium` to its Chromium version and redraw every board.
+
+After the pull request merges, the canvas is published again from main: the changed `.dc.html` files and `canvas.json`, with the canvas's own paths `project/<file>`. A change made on the canvas directly is copied back into `canvas/` in a pull request, or it is lost at the next publish.
 
 ## Board vs app page
 

@@ -7,8 +7,9 @@ import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
 import { downloadAttachment, uploadAttachment } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
-import { MAX_ATTACHMENTS_PER_OWNER } from '@balance/schema';
-import { ImageError, prepareImage } from '../src/features/attachments/image';
+import { MAX_ATTACHMENTS_PER_OWNER, PDF_MIME } from '@balance/schema';
+import { ImageError, prepareImage, sha256Hex } from '../src/features/attachments/image';
+import { pdfPagePicture } from '../src/features/attachments/pdf-view';
 import { addPhoto } from '../src/features/attachments/photos';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { en } from '../src/i18n/en';
@@ -25,6 +26,13 @@ import { resetAll } from './helpers';
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
   prepareImage: vi.fn(),
+}));
+vi.mock('../src/features/attachments/pdf-view', () => ({
+  // pdf.js does not run in the test DOM: a drawn page is a stand-in picture.
+  pdfPagePicture: vi.fn(async (_id: string, _file: Blob, index: number) => ({
+    picture: new Blob([`page ${index + 1}`], { type: 'image/png' }),
+    pages: 3,
+  })),
 }));
 vi.mock('../src/api/attachments', () => ({
   uploadAttachment: vi.fn(),
@@ -242,6 +250,51 @@ describe('photos on the expense detail', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(thumb).toHaveFocus();
+  });
+
+  it('shows a bill PDF by its pages, with a PDF tag, and offers it as a download', async () => {
+    // A made-up file: only its type and hash matter here, pdf.js is not run.
+    const bytes = new TextEncoder().encode('%PDF-1.4 made-up bill %%EOF');
+    const pdf = {
+      blob: new Blob([bytes], { type: PDF_MIME }),
+      mime: PDF_MIME,
+      bytes: bytes.length,
+      width: 595,
+      height: 842,
+      sha256: await sha256Hex(bytes),
+    };
+    const { expenseId } = await storedExpenseWithPhoto(g, pdf as never, 'Electricity');
+    download.mockResolvedValue(pdf.blob);
+    renderAt(`/expenses/${expenseId}`);
+
+    expect(await screen.findByText(a.section.titleFiles)).toBeVisible();
+    const tile = await screen.findByRole('button', { name: a.section.openPdf(1, 1) });
+    await waitFor(() => expect(tile.querySelector('img')).not.toBeNull());
+    expect(screen.getByText(a.pdf.kind)).toBeInTheDocument();
+
+    await userEvent.click(tile);
+    const sheet = await screen.findByRole('dialog', { name: a.section.title });
+    expect(await within(sheet).findByRole('img', { name: a.pdf.alt(1, 3) })).toBeVisible();
+    expect(within(sheet).getByText(a.pdf.page(1, 3))).toBeVisible();
+    // The pager turns the pages of the PDF, and stops at its last page when nothing follows.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(await within(sheet).findByRole('img', { name: a.pdf.alt(2, 3) })).toBeVisible();
+    await userEvent.click(within(sheet).getByRole('button', { name: en.common.next }));
+    expect(await within(sheet).findByText(a.pdf.page(3, 3))).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: en.common.next })).toBeDisabled();
+    expect(vi.mocked(pdfPagePicture).mock.calls.map((call) => call[2])).toContain(2);
+
+    // A PDF cannot be retaken: Download PDF hands the stored file to the browser.
+    expect(within(sheet).queryByRole('button', { name: a.viewer.retake(1) })).toBeNull();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await userEvent.click(within(sheet).getByRole('button', { name: a.pdf.download }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    const link = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.download).toBe('electricity.pdf');
+    click.mockRestore();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: a.viewer.remove }));
+    expect(screen.getByRole('alertdialog', { name: a.pdf.confirmTitle })).toBeVisible();
   });
 
   it('says "This photo is not available." for a 404', async () => {

@@ -393,8 +393,6 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
             unit=""
             prefix={currencySymbol(currency)}
             placeholder="0.00"
-            hint={f.amountHint}
-            hintWhen="focus"
             value={draft.amount}
             onChange={(amount) => patch({ amount })}
             error={errors.amount}

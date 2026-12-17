@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New group, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+@font-face{font-family:"Maple Mono";font-weight:400;font-style:normal;src:url(/_blob/f4dbc63d12b5f2d0bd90ca8e16697c4e) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:500;font-style:normal;src:url(/_blob/78f519821bf0776491eb2c9381498e1c) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:700;font-style:normal;src:url(/_blob/c5a14fec729509674a5eedeb49103b5d) format("woff2")}
+body{margin:0}
+:where(a,button,input,[tabindex]):focus-visible{outline:2px solid #b3a5d9;outline-offset:2px}
+.row-link:hover{background:#2d2838}
+a{color:#c2b6e6}a:hover{color:#d3c9f1}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; background: #141317; color: #ecebef; font-family: Inter, system-ui, sans-serif; font-size: 15px">
+<header style="margin: 12px 12px 0; height: 56px; box-sizing: border-box; padding: 0 5px 0 18px; display: flex; align-items: center; gap: 10px; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 28px">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #b3a5d9"></span>
+<span style="font-family: 'Maple Mono', monospace; font-weight: 500; font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Flat 12</span>
+<span role="status" style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #d3c9f1; display: flex; align-items: center; gap: 6px; padding: 0 10px; height: 28px; border-radius: 14px; background: #2d2838; white-space: nowrap"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="14 12"/></svg>syncing</span>
+<button type="button" aria-label="Share group link" style="width: 44px; height: 44px; border: 1px solid #2e2c35; border-radius: 22px; background: #25232a; color: #ecebef; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
+</header>
+
+<section style="padding: 28px 24px 0">
+<p style="margin: 0 0 10px; font-family: 'Maple Mono', monospace; font-size: 12px; letter-spacing: 0.08em; color: #a9a6b3">{{ meta }}</p>
+<h1 style="margin: 0; font-family: 'Maple Mono', monospace; font-weight: 400; font-size: 34px; line-height: 1.15">Hi, <em style="font-style: normal; color: #b3a5d9">Marta</em></h1>
+<p style="margin: 6px 0 0; font-family: 'Maple Mono', monospace; color: #a9a6b3; font-size: 14px">no expenses yet</p>
+</section>
+
+
+<div style="margin: 20px 24px 0; display: flex; gap: 10px">
+<a href="AddExpenseDark.dc.html" style="flex: 1; height: 52px; border-radius: 26px; background: #b3a5d9; color: #17151c; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add expense</a>
+</div>
+
+<section style="margin: 24px 24px 0">
+<p style="margin: 0 0 4px; font-family: 'Maple Mono', monospace; font-size: 13px; color: #a9a6b3">Balances</p>
+<sc-for list="{{ members }}" as="m" hint-placeholder-count="4">
+<a class="row-link" href="PersonDark.dc.html" aria-label="{{ m.label }}" style="margin: 0 -8px; padding: 0 8px; display: flex; align-items: center; gap: 12px; height: 54px; border-bottom: 1px solid #2e2c35; border-radius: 12px; color: inherit; text-decoration: none">
+<span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3; width: 20px">{{ m.n }}</span>
+<span style="flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ m.name }}</span>
+<span style="font-family: 'Maple Mono', monospace; font-size: 12px; color: #a9a6b3">{{ m.state }}</span>
+<span style="font-family: 'Maple Mono', monospace; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 92px; flex: none; text-align: right; color: {{ m.color }}">{{ m.amount }}</span>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #a9a6b3"><path d="M9 6l6 6-6 6"/></svg>
+</a>
+</sc-for>
+</section>
+
+<section style="margin: 20px 24px 0; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start; background: #1d1c22; border: 1px solid #2e2c35; border-radius: 20px"><span aria-hidden="true" style="width: 36px; height: 36px; flex: none; border-radius: 18px; background: #221f2b; color: #d3c9f1; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span><div style="flex: 1; min-width: 0"><p style="margin: 0; font-weight: 600">Invite the others</p><p style="margin: 2px 0 0; font-size: 14px; color: #a9a6b3">Anyone with the link can join from their browser. No account needed.</p><button type="button" aria-label="Copy group link, balance.example/g/7Kx2-qP9w" style="margin-top: 10px; width: 100%; height: 44px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 22px; background: #141317; border: 1px solid #2e2c35; color: #ecebef; cursor: pointer; text-align: left"><span style="flex: 1; min-width: 0; font-family: 'Maple Mono', monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">balance.example/g/7Kx2-qP9w</span><span aria-hidden="true" style="width: 32px; height: 32px; flex: none; border-radius: 16px; color: #c2b6e6; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg></span></button><p role="status" style="margin: 6px 0 0; font-size: 12px; color: #a9a6b3">Tap the link to copy it</p></div></section>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0">
+<dc-import name="TabBar" dark="{{ true }}" active="balances" hint-size="390px,96px"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const owes = '#f08a73', owed = '#6fc795';
+return {
+members: [
+{ n: '01', name: 'Marta (you)', state: '', amount: '€0.00', color: '#a9a6b3', label: 'Marta (you),  €0.00' },
+{ n: '02', name: 'Sam', state: '', amount: '€0.00', color: '#a9a6b3', label: 'Sam,  €0.00' },
+{ n: '03', name: 'Priya', state: '', amount: '€0.00', color: '#a9a6b3', label: 'Priya,  €0.00' },
+],
+meta: '3 PEOPLE · EUR · TODAY',
+meta: '4 PEOPLE · EUR · SINCE 2 JUN',
+};
+}
+}
+</script>
+</body>
+</html>

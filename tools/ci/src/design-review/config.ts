@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { REPO_ROOT } from '../config.js';
 import type { DriftCells } from '../design-drift.js';
+import type { BoardsConfig } from './boards.js';
 
 /** Settings of `pnpm design:review`, read from docs/design/review.config.json. */
 export interface ReviewConfig {
@@ -22,6 +23,8 @@ export interface ReviewConfig {
   docs: DocsConfig;
   /** `pnpm design:parts`: the shared parts page. */
   parts: PartsConfig;
+  /** `pnpm design:boards`: the board pictures drawn from docs/design/canvas. */
+  boards: BoardsConfig;
 }
 
 export interface PartsConfig {

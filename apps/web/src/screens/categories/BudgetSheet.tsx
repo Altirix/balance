@@ -167,7 +167,7 @@ export function BudgetSheet(props: BudgetSheetProps) {
       busy={busy}
       onClose={props.onClose}
     >
-      <p className="budget-sheet__intro">{group ? s.groupIntro : s.intro(props.name)}</p>
+      {group ? <p className="budget-sheet__intro">{s.groupIntro}</p> : null}
       <form onSubmit={save} noValidate>
         <MonthlyAmount
           id={`${uid}-amount`}

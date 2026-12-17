@@ -6,6 +6,7 @@ Thank you for helping. This page lists what a change needs before review.
 
 - Read the [developer guide](docs/guide/developer-guide.md). It says what is where and how to run and test it.
 - For a large change, open an issue first, so that we can agree on the approach.
+- Follow the [testing rules](docs/guide/testing-rules.md). Test behaviour, not implementation, and never add a test only to pass CI.
 - Report a security problem privately, as [SECURITY.md](SECURITY.md) says. Do not open a public issue for it.
 
 ## Set up
