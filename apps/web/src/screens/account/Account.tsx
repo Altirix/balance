@@ -1,5 +1,8 @@
-import { useState } from 'react';
-import { Link, useNavigate } from '../../app/router';
+import { useEffect, useState } from 'react';
+import type { SsoResult } from '@balance/schema';
+import { Link, useLocation, useNavigate } from '../../app/router';
+import { Notice } from '../../components/Notice';
+import { finishSso, ssoResultIn } from '../../features/account/sso';
 import { PageHeader } from '../../components/PageHeader';
 import { Toast, useToast } from '../../components/Toast';
 import {
@@ -10,7 +13,7 @@ import {
 } from '../../features/account/account';
 import { signedIn } from '../../features/account/session';
 import { pendingApprove, pendingClaim } from '../../features/account/pending';
-import { useAccountsAvailable } from '../../features/instance';
+import { useAccountsAvailable, useSso } from '../../features/instance';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ApproveDevice, ScanCode, ShowCode } from './Codes';
@@ -19,6 +22,9 @@ import { RecoverForm, SignedOut, redeemPairCode } from './SignedOut';
 import { SignedIn } from './SignedIn';
 
 const HOME: AccountView = { kind: 'home' };
+
+/** The SSO results that worked (D53); the others are problems. */
+const SSO_WORKED = new Set<SsoResult>(['signed_in', 'created', 'linked']);
 
 /** The title of each view; `show` depends on the side. */
 function titleOf(view: AccountView, isSignedIn: boolean): string {
@@ -42,6 +48,7 @@ export function Account() {
   const a = t.account;
   const navigate = useNavigate();
   const available = useAccountsAvailable();
+  const sso = useSso();
   const isSignedIn = signedIn.use();
   const claim = pendingClaim.use();
   const approve = pendingApprove.use();
@@ -52,6 +59,14 @@ export function Account() {
   const view = opened.signedIn === isSignedIn ? opened.view : HOME;
   const toast = useToast();
   const { run, alert } = useStep(a.pair.expired);
+  const location = useLocation();
+  // Back from the SSO provider (D53): `?sso=<result>`. Read once, then taken out of the address.
+  const [ssoReturn] = useState<SsoResult | null>(() => ssoResultIn(location.search));
+  useEffect(() => {
+    if (ssoReturn === null) return;
+    void finishSso(ssoReturn).finally(() => void navigate('/account', { replace: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the address it opened with
+  }, []);
 
   // A scanned approve link opened this page: approve it once signed in.
   const shown: AccountView =
@@ -82,7 +97,7 @@ export function Account() {
     const d = a.device;
     if (code !== null) return <RecoveryCodeView code={code} onDone={() => setCode(null)} />;
     if (!available) return <p className="notice notice--info">{a.unavailable}</p>;
-    if (!isSignedIn && !passkeysSupported() && shown.kind === 'home') {
+    if (!isSignedIn && sso === null && !passkeysSupported() && shown.kind === 'home') {
       return <p className="notice notice--warning">{a.unsupported}</p>;
     }
     switch (shown.kind) {
@@ -125,6 +140,11 @@ export function Account() {
         backLabel={t.common.back}
       />
       {alert}
+      {ssoReturn === null || code !== null ? null : (
+        <Notice tone={SSO_WORKED.has(ssoReturn) ? 'info' : 'error'} role="status">
+          {a.sso.results[ssoReturn](sso?.name ?? t.account.sso.section)}
+        </Notice>
+      )}
       {isSignedIn && claim !== null && code === null ? (
         <Link
           className="button"

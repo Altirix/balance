@@ -20,13 +20,16 @@ export type AccountView =
 
 /** The text of each problem. `code` is a wrong recovery code unless the screen says otherwise. */
 export function problemText(problem: AccountProblem): string {
-  const { errors: e, recover, passkeys, offline } = t.account;
+  const { errors: e, recover, passkeys, offline, sso } = t.account;
   const texts: Record<AccountProblem, string> = {
     cancelled: e.cancelled,
     passkey: e.passkey,
     session: e.session,
     code: recover.wrong,
     last_passkey: passkeys.last,
+    last_way_in: sso.lastWayIn,
+    sso_only: sso.only,
+    sso_unavailable: sso.unavailable,
     busy: e.busy,
     offline,
     failed: e.failed,

@@ -21,7 +21,7 @@ export interface SsoChecks {
 }
 
 /** A checked identity: SHA-256 of the issuer and `sub`, and the groups the token named. */
-export interface SsoIdentity {
+interface SsoIdentity {
   identityHash: Uint8Array;
   groups: string[];
 }
@@ -37,7 +37,7 @@ export class SsoError extends Error {
 }
 
 /** SHA-256 of an issuer and a subject, with a separator neither can hold. */
-export function identityHash(issuer: string, subject: string): Uint8Array {
+function identityHash(issuer: string, subject: string): Uint8Array {
   return new Uint8Array(createHash('sha256').update(`${issuer}\n${subject}`, 'utf8').digest());
 }
 
