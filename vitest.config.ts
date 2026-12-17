@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import TimedSequencer from './tools/ci/src/unit-shards.ts';
 
 export default defineConfig({
   test: {
@@ -10,6 +11,9 @@ export default defineConfig({
     ],
     // `flaky-reporter` lists tests that passed only on a retry (CI runs with `--retry 2`).
     reporters: ['default', './tools/ci/src/flaky-reporter.ts'],
+    // CI runs the files in parts of about the same length (`--shard`), by the times in
+    // tools/ci/unit-timings.json (`pnpm test:timings`).
+    sequence: { sequencer: TimedSequencer },
     // `pnpm test:coverage`. The thresholds are a floor just under the coverage of December 2026:
     // a change may not lower it. Raise them when coverage goes up (docs/guide/developer-guide.md, 10.1).
     coverage: {

@@ -15,11 +15,15 @@ import type { HarnessOptions } from './support/fixtures.ts';
  */
 const SCAN_SPECS = /\/(27|28|29|32|33|34|35|36|37|38)-[^/]+\.spec\.ts$/;
 
+/** Spec 49, the app against the design boards: its parts run in a CI job of their own. */
+const DESIGN_SPEC = /\/49-design-match\.spec\.ts$/;
+
 export default defineConfig<object, HarnessOptions>({
   testDir: 'specs',
   testMatch: '*.spec.ts',
   projects: [
-    { name: 'main', testIgnore: SCAN_SPECS },
+    { name: 'main', testIgnore: [SCAN_SPECS, DESIGN_SPEC] },
+    { name: 'design', testMatch: DESIGN_SPEC },
     { name: 'scan', testMatch: SCAN_SPECS, use: { ownHarness: true } },
   ],
   globalSetup: './harness/global-setup.ts',

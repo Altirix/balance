@@ -195,13 +195,14 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # The unit tests in three parts on three runners, each with coverage, kept as Vitest blob reports.
+  # The unit tests in four parts of about the same length (by tools/ci/unit-timings.json, see
+  # tools/ci/src/unit-shards.ts) on four runners, each with coverage, kept as Vitest blob reports.
   unit:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -213,9 +214,9 @@ jobs:
       # --sequence.shuffle: files and tests run in a new order on each run, so a test that leans on
       # another one fails (TR8). Replay the order locally with --sequence.seed=<the run ID>.
       # A part of the tests covers only some of the lines: the floor is checked on the merged report.
-      - name: Unit tests with coverage, part ${{ matrix.shard }} of 3
+      - name: Unit tests with coverage, part ${{ matrix.shard }} of 4
         run: >-
-          pnpm vitest run --shard=${{ matrix.shard }}/3 --reporter=blob --retry 2 --coverage
+          pnpm vitest run --shard=${{ matrix.shard }}/4 --reporter=blob --retry 2 --coverage
           --sequence.shuffle --sequence.seed=${{ github.run_id }}
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
@@ -234,7 +235,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-  # Merges the three parts: one test report, the coverage thresholds, and the coverage reports.
+  # Merges the four parts: one test report, the coverage thresholds, and the coverage reports.
   coverage:
     needs: unit
     if: ${{ !cancelled() }}
@@ -283,14 +284,25 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Two halves on two runners. Spec 49 runs in parts (about a minute and a half each), and the
-  # scan specs each worker on a harness of its own, so both run in parallel.
+  # Four jobs. Spec 49 runs in parts (about a minute each), and the scan specs each worker on a
+  # harness of its own, so both run in parallel.
   e2e:
+    name: e2e (${{ matrix.part }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        # By Playwright project (tests/e2e/playwright.config.ts), so each job gets work of about
+        # the same length: spec 49's parts (one a worker), the scan specs, the rest in two.
+        include:
+          - part: design
+            args: --project design --workers 5
+          - part: scan
+            args: --project scan
+          - part: main-1
+            args: --project main --shard 1/2
+          - part: main-2
+            args: --project main --shard 2/2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -304,9 +316,10 @@ jobs:
       - name: Build web app
         run: pnpm --filter @balance/web build
 
-      - name: End-to-end tests, half ${{ matrix.shard }} of 2
-        run: pnpm --filter @balance/e2e exec playwright test --trace off --shard=${{ matrix.shard }}/2
+      - name: End-to-end tests, ${{ matrix.part }}
+        run: pnpm --filter @balance/e2e exec playwright test --trace off $ARGS
         env:
+          ARGS: ${{ matrix.args }}
           CI: 'true'
           E2E_SKIP_BUILD: '1'
           # Spec 49 scores the screens against the boards (docs/design/drift.json) and saves
@@ -316,26 +329,26 @@ jobs:
           DESIGN_COMPARE_DIR: ${{ github.workspace }}/test-results/design-compare
 
       # One line of JSON in the log: the drift limits are set from CI's own scores (its browser
-      # draws text a little differently from a dev box). Spec 49 runs in parts that may land in
-      # either half: `pnpm design:drift --log <half 1 log> --log <half 2 log> --accept`.
-      # The dark scores are in the logs of main and release runs. The file is renamed per half so
-      # the joined design-compare artifact keeps both (`pnpm design:drift --shots` reads them).
+      # draws text a little differently from a dev box), from the design job's log:
+      # `pnpm design:drift --log <job log> --accept`. The dark scores are in the logs of main and
+      # release runs. The file is named per job, so a joined design-compare artifact keeps every
+      # job's (`pnpm design:drift --shots` reads them all).
       - name: Print drift scores
         if: ${{ !cancelled() }}
         run: |
           f=test-results/design-compare/scores.json
           if [ -f "$f" ]; then
             echo "DESIGN_DRIFT_SCORES $(jq -c . "$f")"
-            mv "$f" "test-results/design-compare/scores-$SHARD.json"
+            mv "$f" "test-results/design-compare/scores-$PART.json"
           fi
         env:
-          SHARD: ${{ matrix.shard }}
+          PART: ${{ matrix.part }}
 
       - name: Upload app and design side by side
         if: ${{ github.event_name == 'pull_request' && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: design-compare-${{ matrix.shard }}
+          name: design-compare-${{ matrix.part }}
           path: test-results/design-compare
           retention-days: 14
           if-no-files-found: ignore
@@ -349,11 +362,11 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.part }}
           path: tests/e2e/playwright-report
           retention-days: 7
 
-  # Joins the pictures of both e2e halves into the one `design-compare` artifact of the pull request.
+  # Joins the pictures of the e2e jobs into the one `design-compare` artifact of the pull request.
   design-compare:
     needs: e2e
     if: ${{ github.event_name == 'pull_request' && !cancelled() }}
