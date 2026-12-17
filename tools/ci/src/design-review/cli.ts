@@ -7,6 +7,7 @@ import { fromRoot, loadReviewConfig, type ReviewConfig } from './config.js';
 import { designDocs } from './docs.js';
 import { designDrift, designDriftFromLog } from './drift.js';
 import { designParts } from './parts.js';
+import { designReceipts } from './receipts.js';
 import { designReview, type Notes } from './run.js';
 
 const USAGE = `usage:
@@ -29,6 +30,9 @@ const USAGE = `usage:
       Draws every board of docs/design/canvas into its picture in docs/design/boards; --check
       fails on a stale or missing picture, a board of the wrong size, a light board with no dark
       one, or a picture with no board.
+  pnpm design:receipts
+      Draws the fixture's receipts (docs/design/fixture.json) as the PNGs in docs/design/receipts
+      that spec 49 scans and the scan boards show. Run it after changing a receipt's rows.
 Settings: docs/design/review.config.json. More: docs/design/design-map.md.`;
 
 const OPTIONS = {
@@ -107,6 +111,9 @@ const COMMANDS: Record<string, (values: Values, config: ReviewConfig) => Promise
     );
     for (const line of lines) console.log(line);
     if (!ok) process.exitCode = 1;
+  },
+  receipts: async () => {
+    for (const file of await designReceipts()) console.log(file);
   },
   parts: async (values, config) => {
     console.log(await designParts({ pageOnly: values['page-only'] }, config));

@@ -417,6 +417,16 @@ export function PencilIcon({ className }: IconProps) {
   );
 }
 
+/** Camera (Lucide `camera`, ISC): Take a photo on the scan screen (board ScanReceipt). */
+export function CameraIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" />
+      <circle cx="12" cy="13" r="3" />
+    </Icon>
+  );
+}
+
 /** Scan (Lucide `scan-line`): the Scan pill of New expense (board AddExpense). */
 export function ScanIcon({ className }: IconProps) {
   return (

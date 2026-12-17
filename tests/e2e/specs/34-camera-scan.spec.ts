@@ -209,7 +209,7 @@ test('the guided camera takes three overlapping photos of a long receipt and rea
       .first()
       .click();
     await page.getByRole('link', { name: 'Scan receipt' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Read a receipt' })).toBeVisible();
 
     // The camera opens, finds the paper, and takes the first photo by itself.
     await page.getByRole('button', { name: 'Scan with camera' }).click();

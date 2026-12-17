@@ -1,5 +1,12 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { loadDesignFixture } from '../src/design-map.js';
+import {
+  RECEIPTS_INDEX,
+  fixtureReceipts,
+  loadDesignFixture,
+  receiptPictures,
+  receiptRowsHash,
+} from '../src/design-map.js';
 
 type Row = [string, string];
 
@@ -45,6 +52,23 @@ describe('design fixture receipts', () => {
       const items = lines.filter(([label]) => label !== 'Tax');
       const itemSum = items.reduce((all, [, price]) => all + (pence(price) ?? 0), 0);
       expect(subtotal === undefined ? itemSum : pence(subtotal)).toBe(itemSum);
+    });
+  }
+});
+
+describe('design fixture receipt pictures', () => {
+  const drawn = JSON.parse(readFileSync(RECEIPTS_INDEX, 'utf8')) as Record<string, string>;
+
+  for (const [name, receipt] of fixtureReceipts(loadDesignFixture())) {
+    it(`${name}: each photo is drawn from the fixture's rows as they are now`, () => {
+      const pictures = receiptPictures(name, receipt.photos.length);
+      for (const [i, rows] of receipt.photos.entries()) {
+        const file = `${name}-${i + 1}.png`;
+        expect(existsSync(pictures[i] ?? ''), `${file}: run pnpm design:receipts`).toBe(true);
+        expect(drawn[file], `${file} shows other rows: run pnpm design:receipts`).toBe(
+          receiptRowsHash(rows),
+        );
+      }
     });
   }
 });

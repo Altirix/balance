@@ -168,7 +168,7 @@ describe('reading several photos', () => {
     renderScan();
     await choosePhotos(photo('a.jpg'), photo('b.jpg'));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
-    await expectHeading({ name: en.common.scanReceipt });
+    await expectHeading({ name: en.scan.capture.title });
     expect(photosRow()).toBeNull();
   });
 

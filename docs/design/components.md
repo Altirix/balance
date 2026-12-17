@@ -116,7 +116,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 35 files: screens/account (4), screens/categories (2), screens/create-group, screens/expenses (7), screens/export, screens/import (5), screens/members (4), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (2), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: screens/account (4), screens/categories (2), screens/create-group, screens/expenses (7), screens/export, screens/import (5), screens/members (4), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -250,12 +250,13 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `sub?` | `ReactNode` |  |
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
 | `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
+| `tile?` | `'primary' \| 'plain'` | The icon in a 40px round tile, for a short list of ways to start something (board ScanReceipt): `primary` fills it with the accent, for the way most people take. |
 | `to` | `string` |  |
 | `disabled?` | `boolean` | Shown muted and not a link, such as Open the summary while the period runs backwards. |
 
 ### `ActionRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 9 files: screens/account (4), screens/export, screens/members (2), screens/pay, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 10 files: screens/account (4), screens/export, screens/members (2), screens/pay, screens/scan, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -263,6 +264,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `sub?` | `ReactNode` |  |
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
 | `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
+| `tile?` | `'primary' \| 'plain'` | The icon in a 40px round tile, for a short list of ways to start something (board ScanReceipt): `primary` fills it with the accent, for the way most people take. |
 | `End?` | `ComponentType<{ className?: string }> \| null` | The mark on the right: › by default, a download arrow for a file, none for a step done here. |
 | `danger?` | `boolean` | Red: a step that removes something, such as Delete account. |
 | `disabled?` | `boolean` |  |
@@ -279,6 +281,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `sub?` | `ReactNode` |  |
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
 | `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
+| `tile?` | `'primary' \| 'plain'` | The icon in a 40px round tile, for a short list of ways to start something (board ScanReceipt): `primary` fills it with the accent, for the way most people take. |
 
 ### `PickRow`
 

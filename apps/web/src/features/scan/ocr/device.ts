@@ -147,3 +147,47 @@ export function useReaderState(): ReaderState {
   }, []);
   return state;
 }
+
+/** The reader's first download while the scan screen is open: its share, or that it is done. */
+export interface ReaderDownload {
+  /** From 0 to 1 while the files come; null when no download runs. */
+  share: number | null;
+  /** The files are on the device now. */
+  done: boolean;
+}
+
+/**
+ * Gets the reader's files as soon as the scan screen shows that they are missing (board
+ * ScanReceipt: "Reader 13 of 21 MB" under the ways to scan), so a photo is read at once. Only
+ * when `wanted` (online, reading on this device, and the browser does not ask to save data).
+ * Leaving the screen stops it; the scan then gets what is still missing itself.
+ */
+export function useReaderDownload(state: ReaderState, wanted: boolean): ReaderDownload {
+  const [share, setShare] = useState<number | null>(null);
+  const [done, setDone] = useState(false);
+  const start = state === 'missing' && wanted && !saveData();
+  useEffect(() => {
+    if (!start) return undefined;
+    const stop = new AbortController();
+    setShare(0);
+    deviceReader
+      .download({ signal: stop.signal, onProgress: setShare })
+      .then(() => {
+        if (!stop.signal.aborted) setDone(true);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!stop.signal.aborted) setShare(null);
+      });
+    return () => {
+      stop.abort();
+    };
+  }, [start]);
+  return { share, done };
+}
+
+/** The browser's Data Saver: then the reader waits for the first photo. */
+function saveData(): boolean {
+  const connection = (navigator as { connection?: { saveData?: boolean } }).connection;
+  return connection?.saveData === true;
+}

@@ -58,7 +58,7 @@ test('with the server scan off the scan button still shows, with no error and no
   await expect(a.page.getByRole('link', { name: 'Scan receipt' })).toBeVisible();
   await a.page.getByRole('link', { name: 'Scan receipt' }).click();
   expect(await (await answered).json()).toEqual({ enabled: false });
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Read a receipt' })).toBeVisible();
   await expect(a.page.getByRole('radio')).toHaveCount(0);
   await expect(a.page.getByRole('alert')).toHaveCount(0);
 });
@@ -71,7 +71,7 @@ test('Back from Scan receipt and then from Add expense lands on the expenses lis
   await openAddExpense(a.page);
   await a.page.getByLabel('Description').fill('Taxi');
   await a.page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Read a receipt' })).toBeVisible();
   await a.page.getByRole('link', { name: 'Back to add expense' }).click();
   await expect(a.page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
   // Back popped to the same form: what was typed is still there.
@@ -94,7 +94,7 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
   // Phone A scans the receipt.
   await openAddExpense(a.page);
   await a.page.getByRole('link', { name: 'Scan receipt' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Read a receipt' })).toBeVisible();
   // The camera input asks for the back camera. The gallery input takes the fixture.
   await expect(a.page.getByTestId('scan-camera-input')).toHaveAttribute('capture', 'environment');
   // External LLM only: turn it on, then turn on-device OCR off.
@@ -225,7 +225,7 @@ test('a quota refusal and a busy refusal say what to do and let the member enter
   const busy = a.page.getByRole('alert').filter({ hasText: 'Many people are scanning' });
   await expect(busy).toContainText('Try again in about 15 seconds.');
   await a.page.getByRole('button', { name: 'Try again' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Read a receipt' })).toBeVisible();
   // "Try again" keeps the choice: External LLM only.
   await expect(a.page.getByRole('button', { name: 'External LLM' })).toHaveAttribute(
     'aria-pressed',

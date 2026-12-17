@@ -284,7 +284,7 @@ describe('several photos on the server', () => {
     await readOnServerOnly();
     await choosePhotos(photo('a.jpg'), photo('b.jpg'));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
-    await expectHeading({ level: 1, name: en.common.scanReceipt });
+    await expectHeading({ level: 1, name: en.scan.capture.title });
   });
 
   it('reads one photo on a many photo server and keeps "Keep the photo"', async () => {
