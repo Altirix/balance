@@ -1,5 +1,5 @@
 import { useNavigate } from '../../app/router';
-import { useArrivalNotice } from '../../components/useArrivalNotice';
+import { Toast, useToast } from '../../components/Toast';
 import type { PresetRecord } from '@balance/core';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { PageHeader } from '../../components/PageHeader';
@@ -14,7 +14,7 @@ import { t } from '../../i18n';
  */
 export function Presets() {
   const ctx = useExpenseScreenContext();
-  const notice = useArrivalNotice();
+  const toast = useToast();
   const navigate = useNavigate();
   const p = t.presets;
 
@@ -39,12 +39,6 @@ export function Presets() {
     <section aria-labelledby="screen-title" className="stack">
       <PageHeader title={t.common.presets} backTo="/more" />
 
-      {notice !== null ? (
-        <p role="status" className="notice notice--success">
-          {notice}
-        </p>
-      ) : null}
-
       <Card id="presets-card-title" title={t.common.presets}>
         <Rows label={p.listLabel}>
           {presets.map((preset) => (
@@ -63,6 +57,7 @@ export function Presets() {
         </Rows>
       </Card>
       <p className="card-hint">{p.hint}</p>
+      <Toast message={toast.message} onDone={toast.clear} />
     </section>
   );
 }

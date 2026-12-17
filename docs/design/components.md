@@ -640,9 +640,9 @@ Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`.
 
 <a id="part-notices"></a>
 
-A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. The header's sync pill and notice cards are on board HeaderNotices.
+A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short "done" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices.
 
-Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.field__error`, `.sync-pill`, `.sync-notices`, `.app-notices`, `.update-banner`, `.sync-pill-wrap`.
+Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast-region`, `.toast`, `.field__error`, `.sync-pill`, `.sync-notices`, `.app-notices`, `.update-banner`, `.sync-pill-wrap`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/notices.light.webp" width="300" alt="Notices and errors, light"></td><td><img src="parts/notices.dark.webp" width="300" alt="Notices and errors, dark"></td></tr></table>
@@ -671,6 +671,15 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.field
 | --- | --- | --- |
 | `children?` | `ReactNode` |  |
 | `id?` | `string` |  |
+
+### `Toast`
+
+[components/Toast.tsx](../../apps/web/src/components/Toast.tsx). 6 files: screens/account, screens/categories (2), screens/members, screens/presets, screens/recurring.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `message` | `string \| null` |  |
+| `onDone` | `() => void` |  |
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 

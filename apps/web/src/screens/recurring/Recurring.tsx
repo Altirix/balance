@@ -1,6 +1,6 @@
 import type { ProjectionState, RecurringRecord } from '@balance/core';
 import { useNavigate } from '../../app/router';
-import { useArrivalNotice } from '../../components/useArrivalNotice';
+import { Toast, useToast } from '../../components/Toast';
 import { formatAmount } from '../../features/currency/format';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import {
@@ -24,7 +24,7 @@ import { t } from '../../i18n';
  */
 export function Recurring() {
   const ctx = useExpenseScreenContext();
-  const notice = useArrivalNotice();
+  const toast = useToast();
   const navigate = useNavigate();
   const r = t.recurring;
 
@@ -38,12 +38,6 @@ export function Recurring() {
   return (
     <section aria-labelledby="screen-title" className="stack">
       <PageHeader title={r.title} backTo="/more" />
-
-      {notice !== null ? (
-        <p role="status" className="notice notice--success">
-          {notice}
-        </p>
-      ) : null}
 
       <Card id="bills-card-title" title={r.title}>
         <Rows label={r.listLabel}>
@@ -69,6 +63,7 @@ export function Recurring() {
         </Rows>
       </Card>
       <p className="card-hint">{r.hint}</p>
+      <Toast message={toast.message} onDone={toast.clear} />
     </section>
   );
 }

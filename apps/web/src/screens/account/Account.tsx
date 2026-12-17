@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from '../../app/router';
 import { PageHeader } from '../../components/PageHeader';
+import { Toast, useToast } from '../../components/Toast';
 import {
   codeInLink,
   offerDeviceCode,
@@ -49,7 +50,7 @@ export function Account() {
   // A view belongs to the side it was opened on: signing in or out goes back home.
   const [opened, setOpened] = useState({ view: HOME, signedIn: isSignedIn });
   const view = opened.signedIn === isSignedIn ? opened.view : HOME;
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const { run, alert } = useStep(a.pair.expired);
 
   // A scanned approve link opened this page: approve it once signed in.
@@ -59,7 +60,7 @@ export function Account() {
       : view;
 
   function go(next: AccountView) {
-    setNotice(null);
+    toast.clear();
     if (shown.kind === 'approve') pendingApprove.set(null);
     setOpened({ view: next, signedIn: isSignedIn });
   }
@@ -100,7 +101,7 @@ export function Account() {
       case 'approve': {
         const done = (message: string | null) => {
           go(HOME);
-          setNotice(message);
+          if (message !== null) toast.show(message);
         };
         return <ApproveDevice code={shown.code} onDone={done} />;
       }
@@ -123,11 +124,6 @@ export function Account() {
         onBack={() => (back ? void navigate(-1) : go(HOME))}
         backLabel={t.common.back}
       />
-      {notice === null ? null : (
-        <p role="status" className="notice notice--success">
-          {notice}
-        </p>
-      )}
       {alert}
       {isSignedIn && claim !== null && code === null ? (
         <Link
@@ -139,6 +135,7 @@ export function Account() {
         </Link>
       ) : null}
       {body()}
+      <Toast message={toast.message} onDone={toast.clear} />
     </section>
   );
 }
