@@ -1,4 +1,4 @@
-import { IMPORT_QUEUE_CHUNK, type ClientEvent } from '@balance/schema';
+import type { ClientEvent } from '@balance/schema';
 import { ApiError, createGroup as createGroupCall, type CreateGroupResult } from '../../api/client';
 import { getDb, type BalanceDb, type OutboxRow } from '../../db/schema';
 import {
