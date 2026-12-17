@@ -90,7 +90,7 @@ export const exportData = {
   /** Restore a backup into the group that is open: it replaces this group's data. */
   into: {
     intro:
-      "Pick a ZIP or JSON file that Balance exported. Its data replaces this group's expenses, payments, own categories, presets and recurring bills. You can undo it in Activity.",
+      'Pick a ZIP or JSON file that Balance exported. Its data replaces this group’s expenses, payments, own categories, presets and recurring bills. You can undo it in Activity.',
     step: (n: number) => `Step ${n} of 2 · Balance backup`,
     replacedTitle: (group: string) => `Replaced in ${group}`,
     ownCategories: 'Own categories',

@@ -68,7 +68,7 @@ export function suggestBackupChoices(
 }
 
 /** How many entries of the group the restore deletes. */
-export interface ReplacedCounts {
+interface ReplacedCounts {
   readonly expenses: number;
   readonly payments: number;
   readonly categories: number;

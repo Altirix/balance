@@ -56,7 +56,7 @@ describe('entry points', () => {
     await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
   });
 
-  it('puts "Restore from a file" on the landing page', async () => {
+  it('puts "Restore a backup" on the landing page', async () => {
     renderAt('/');
     const link = await screen.findByRole('link', { name: en.common.restoreABackup });
     expect(link).toHaveAttribute('href', '/import');

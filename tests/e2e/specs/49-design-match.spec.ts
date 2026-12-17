@@ -1755,6 +1755,49 @@ const RESTORED: Record<string, Reach> = {
   },
 };
 
+/**
+ * Restore a backup into a group of its own phone (Your data › Restore a backup): the fixture
+ * group with one expense of its own, then `fullCopy` replaces its data, step by step.
+ */
+const RESTORE_INTO: Record<string, Reach> = {
+  'restore-into': async (page) => {
+    await moreLink(page, 'Your data');
+    await page.getByRole('link', { name: /^Restore a backup/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Restore a backup' }).waitFor();
+  },
+  'restore-into-check': async (page) => {
+    await page.getByLabel('File', { exact: true }).setInputFiles({
+      name: fullCopy.name,
+      mimeType: 'application/json',
+      buffer: Buffer.from(fullCopy.text, 'utf8'),
+    });
+    await page.getByText('Step 1 of 2 · Balance backup').waitFor();
+  },
+  'restore-into-members': async (page) => {
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('heading', { name: 'Match the members' }).waitFor();
+  },
+  'restore-into-confirm': async (page) => {
+    await page.getByRole('button', { name: /^Replace .+’s data$/ }).click();
+    await page.getByRole('alertdialog').waitFor();
+  },
+  'restore-into-done': async (page) => {
+    await page.getByRole('button', { name: 'Replace for everyone' }).click();
+    await page.getByRole('heading', { name: 'Backup restored' }).waitFor();
+  },
+};
+
+/** The fixture group on this phone, with one expense of its own for the restore to replace. */
+async function groupToRestoreInto(
+  device: Device,
+  watch: Parameters<typeof createGroup>[2],
+): Promise<void> {
+  const { name, you, others } = FIXTURE.group;
+  await createGroup(device, { group: name, you, others }, watch);
+  await openTab(device.page, 'Expenses');
+  await addExpense(device.page, FIXTURE.expenses[0]!);
+}
+
 /** Restores `photosZip`, with the bill in place of a photo, into a new group on this phone. */
 async function restoreWithBill(device: Device): Promise<void> {
   const page = device.page;
@@ -2023,6 +2066,7 @@ function reachable(id: string): boolean {
     STRESS,
     BIG_GROUP,
     RESTORED,
+    RESTORE_INTO,
     OPEN_RECEIPT,
     PIN_PHONE,
     PHOTO_SCAN,
@@ -2165,6 +2209,7 @@ test('the app shows what each design board shows', async ({
     ['M', BIG_GROUP, bigGroup],
     ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick)],
     ['P', RESTORED, restoreWithBill],
+    ['R', RESTORE_INTO, (device: Device) => groupToRestoreInto(device, watch)],
     ['Q', OPEN_RECEIPT, (device: Device) => group(device, FIXTURE.group)],
     ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device))],
     ['I', DESK_SCAN, asAna],
