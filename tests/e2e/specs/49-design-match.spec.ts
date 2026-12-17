@@ -1046,6 +1046,9 @@ const REACH: Record<string, Reach> = {
       await openCategories(page);
     }
     await expect(full, 'the fixture names enough categories to reach the limit').toBeVisible();
+    // The new categories still go to the server, and the header shows "N waiting" until they
+    // have: wait for that, or the picture depends on how fast the server answers.
+    await expect(pill(page)).toHaveText('Synced');
   },
   'categories-deleted': async (page) => {
     await openCategories(page);

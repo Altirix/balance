@@ -445,14 +445,18 @@
       "id": "empty",
       "name": "Empty state",
       "board": "PartEmpty",
-      "what": "A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card).",
+      "what": "A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned.",
       "components": [
         {
           "name": "EmptyState",
           "file": "apps/web/src/components/EmptyState.tsx"
+        },
+        {
+          "name": "StatusPage",
+          "file": "apps/web/src/components/StatusPage.tsx"
         }
       ],
-      "css": ["empty-state"],
+      "css": ["empty-state", "status-page"],
       "measure": [
         {
           "label": "Tile",

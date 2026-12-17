@@ -321,13 +321,32 @@
   margin-top: var(--space-1);
 }
 
-.activity-deleted__note {
-  color: var(--color-text-muted);
+/* A deleted expense or payment (board DeletedItem): who deleted it, then the item as its detail
+   screen draws it (.expense-detail). */
+.deleted-item__note {
+  padding: 14px var(--space-4);
 }
 
-.activity-deleted__kind {
+.expense-detail > .deleted-item__note + .amount-hero-text {
+  margin-top: var(--space-6);
+}
+.deleted-item__note p {
   margin: 0;
-  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+.deleted-item__note .deleted-item__by {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.deleted-item__title {
+  margin: var(--space-5) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+  text-decoration: line-through;
 }
 
 /* Confirm step of an undo (modal dialog). */
