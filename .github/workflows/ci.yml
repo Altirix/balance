@@ -205,13 +205,13 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # The unit tests in two halves on two runners, each with coverage, kept as Vitest blob reports.
+  # The unit tests in three parts on three runners, each with coverage, kept as Vitest blob reports.
   unit:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -222,16 +222,16 @@ jobs:
       # --retry 2: a test that passes only on a retry is listed as flaky by the coverage job.
       # --sequence.shuffle: files and tests run in a new order on each run, so a test that leans on
       # another one fails (TR8). Replay the order locally with --sequence.seed=<the run ID>.
-      # Half the tests cover about 73% of the lines: the floor is checked on the merged report.
-      - name: Unit tests with coverage, half ${{ matrix.shard }} of 2
+      # A part of the tests covers only some of the lines: the floor is checked on the merged report.
+      - name: Unit tests with coverage, part ${{ matrix.shard }} of 3
         run: >-
-          pnpm vitest run --shard=${{ matrix.shard }}/2 --reporter=blob --retry 2 --coverage
+          pnpm vitest run --shard=${{ matrix.shard }}/3 --reporter=blob --retry 2 --coverage
           --sequence.shuffle --sequence.seed=${{ github.run_id }}
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
         env:
           # Only the request audit tests open a browser: the runner's own Chrome saves the
-          # Playwright download and its apt packages, about 45 seconds a half.
+          # Playwright download and its apt packages, about 45 seconds a part.
           BALANCE_CHROMIUM: ${{ env.RUNNER_CHROME }}
 
       - name: Upload the blob report
@@ -244,7 +244,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-  # Merges the two halves: one test report, the coverage thresholds, and the coverage reports.
+  # Merges the three parts: one test report, the coverage thresholds, and the coverage reports.
   coverage:
     needs: unit
     if: ${{ !cancelled() }}
@@ -265,7 +265,7 @@ jobs:
           path: .vitest/blob
           merge-multiple: true
 
-      # Fails when a test failed in either half or the coverage is under the thresholds.
+      # Fails when a test failed in any part or the coverage is under the thresholds.
       - name: Merge the unit test reports
         run: pnpm vitest run --merge-reports --coverage
 
