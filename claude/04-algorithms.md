@@ -449,7 +449,7 @@ flowchart TD
 |---|---|
 | `draft` | Same fields and limits as `ScanDraft`: items (`name`, `quantity`, `unit_minor`, `line_minor`), `tax_minor`, `tax_included`, `service_minor`, `tip_minor`, `discount_minor`, `total_minor`. Checked by the `ScanDraft` schema. |
 | `warnings` | Server codes where they fit, and five new codes (table below). `index` is the item, `line` the input line. |
-| `confidence` | `mean` (0 to 100), `low_lines`, `check_items`, `check_lines`: the UI says "Check these lines". |
+| `confidence` | `mean` (0 to 100), `low_lines`, `check_items`, `check_lines`: the UI says "Hard to read". An item is checked when its name has fewer than 3 letters, a line of it is under `SCAN_TEXT_LOW_CONFIDENCE`, letters were read as digits, or the facts did not settle two readings of its amount. A row is as sure as its least sure segment of 3 characters or more. A blurred `1x` or tax code beside clear words does not count. |
 | `item_lines` | The input lines of each item, for highlights. |
 
 #### Rules
@@ -773,7 +773,9 @@ The merge keeps one list of lines, the consensus. Each line holds the readings t
 
 A beam of up to 16 candidate lists goes through the photos. Each candidate keeps up to 2 placements of each photo within 4 points of the best. At the end every candidate is checked against the printed facts. These are the item count, the tax group sums, the total, and the savings. The candidate with the most facts that agree wins. On a tie, the best score wins, then the most lines.
 
-Lines read on two photos vote for their text and amount. A doubtful line is kept or dropped by the facts. When the facts cannot decide, it is kept and flagged for the member to check.
+Lines read on two photos vote for their text and amount. A doubtful line is kept or dropped by the facts. When the facts cannot decide, it is kept and flagged for the member to check. One fact still holds then: the lines cannot add up to more than the printed total. When they do, doubtful lines go, the last first, until the sum is at or under the total. This happens only when no fact that agreed stops agreeing (the item count, say). If dropping them all still leaves the sum too high, the cause is elsewhere and none goes. A short receipt taken twice gives such a copy, because one line is too little to place a photo.
+
+Some lines only look like items. They are a price with no name, or the total or payment read again next to other items (`Amount 17.88` of a card slip). The facts decide them after the copies and second readings, so a price with no name never stands in for a misread amount. Such a line stays unless the facts agree only without it ("not an item").
 
 Equal lines are not always copies. The same item is often bought twice in a row, or again further down. Rules:
 
