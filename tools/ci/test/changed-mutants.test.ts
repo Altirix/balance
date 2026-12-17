@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { mutateRanges, shardModules } from '../src/changed-mutants';
+import { inModules, mutateRanges, shardModules } from '../src/changed-mutants';
 import { readJson, REPO_ROOT } from '../src/config';
 
 const modules = shardModules({
@@ -34,6 +34,21 @@ describe('changed mutants', () => {
     ]);
   });
 
+  it('takes a changed line of a module named at any depth, and only of that part', () => {
+    const nested = shardModules({
+      'projection-apply': ['projection/apply', 'projection/stamp'],
+    });
+    const changed = new Map([
+      ['packages/core/src/projection/apply/batch.ts', new Set([4])],
+      ['packages/core/src/projection/stamp.ts', new Set([9])],
+      ['packages/core/src/projection/state.ts', new Set([7])],
+    ]);
+    expect(mutateRanges(changed, nested)).toEqual([
+      'packages/core/src/projection/apply/batch.ts:4-4',
+      'packages/core/src/projection/stamp.ts:9-9',
+    ]);
+  });
+
   it('gives nothing when no shard line changed', () => {
     expect(mutateRanges(new Map(), modules)).toEqual([]);
   });
@@ -46,5 +61,31 @@ describe('changed mutants', () => {
       (m) => !existsSync(path.join(src, m)) && !existsSync(path.join(src, `${m}.ts`)),
     );
     expect(missing).toEqual([]);
+  });
+
+  // A folder split over several shards lists every part. A file added to it later must land in
+  // a shard, and a file in two shards would be mutated twice.
+  it('puts each file of a split folder in exactly one shard', () => {
+    const shards = readJson<Record<string, unknown>>(path.join(REPO_ROOT, 'stryker.shards.json'));
+    const src = path.join(REPO_ROOT, 'packages/core/src');
+    const perShard = Object.entries(shards)
+      .filter(([name]) => !name.startsWith('_'))
+      .map(([name, modules]) => [name, shardModules({ [name]: modules })] as const);
+    const splitFolders = new Set(
+      [...shardModules(shards)].filter((m) => m.includes('/')).map((m) => m.split('/')[0] ?? ''),
+    );
+    const files = [...splitFolders].flatMap((folder) =>
+      readdirSync(path.join(src, folder), { recursive: true, encoding: 'utf8' })
+        .filter((f) => f.endsWith('.ts') && !['index.ts', 'types.ts'].includes(path.basename(f)))
+        .map((f) => [folder, ...f.split(path.sep)]),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    const wrong = files
+      .map((parts) => ({
+        file: parts.join('/'),
+        shards: perShard.filter(([, modules]) => inModules(parts, modules)).map(([n]) => n),
+      }))
+      .filter((f) => f.shards.length !== 1);
+    expect(wrong, 'add the file to one shard in stryker.shards.json').toEqual([]);
   });
 });

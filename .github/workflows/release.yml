@@ -60,20 +60,38 @@ jobs:
     needs: version
     uses: ./.github/workflows/database.yml
 
+  # The mutation shards named in stryker.shards.json, so the job list below follows that file.
+  mutation-shards:
+    needs: version
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.read.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: stryker.shards.json
+          sparse-checkout-cone-mode: false
+
+      - name: Read the shard names
+        id: read
+        run: echo "shards=$(jq -c '[keys_unsorted[] | select(startswith("_") | not)]' stryker.shards.json)" >> "$GITHUB_OUTPUT"
+
   # Mutation testing of the money logic in packages/core (stryker.config.mjs). One job a shard,
-  # in parallel. The incremental file is cached, so a release after a small change only tests the
-  # mutants of the changed code and tests.
+  # in parallel; each shard is sized to finish in about 40 minutes on a GitHub runner, so a
+  # release takes about an hour. The incremental file is cached, so a release after a small
+  # change only tests the mutants of the changed code and tests.
   # Runs on GitHub's runners unless the repository variable RELEASE_RUNNER_LABELS names a
   # self-hosted runner, as a JSON list such as ["self-hosted", "balance-release"]. Only people
   # with write access can start this workflow, so no pull request code reaches that machine.
   mutation:
-    needs: version
+    needs: [version, mutation-shards]
     runs-on: ${{ vars.RELEASE_RUNNER_LABELS && fromJSON(vars.RELEASE_RUNNER_LABELS) || 'ubuntu-latest' }}
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        shard: [split-balance, fx-payment-budget, recurrence-suggest, projection]
+        shard: ${{ fromJSON(needs.mutation-shards.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,6 +1,6 @@
 // Mutation testing of the money logic in packages/core (docs/guide/developer-guide.md, section 10.4).
 // Slow: the release workflow runs it in shards, one STRYKER_SHARD a job. Locally:
-//   STRYKER_SHARD=split-balance pnpm mutation
+//   STRYKER_SHARD=split pnpm mutation
 // A pull request mutates only the lines it changes: STRYKER_MUTATE holds `file:from-to` ranges,
 // one a line, from tools/ci/src/changed-mutants.ts. Its reports are named `changed`.
 // Error message texts are not mutated: no test reads them word for word, on purpose.
@@ -21,7 +21,7 @@ const SHARDS = Object.fromEntries(
 
 /** Changed line ranges of a pull request, or null for a whole shard. */
 const changed = (process.env.STRYKER_MUTATE ?? '').split('\n').filter((l) => l.trim() !== '');
-const shard = changed.length > 0 ? 'changed' : (process.env.STRYKER_SHARD ?? 'split-balance');
+const shard = changed.length > 0 ? 'changed' : (process.env.STRYKER_SHARD ?? 'split');
 /** Test runners at once. Unset or empty: Stryker's default, one per CPU core less one. */
 const concurrency = Number(process.env.STRYKER_CONCURRENCY) || undefined;
 const modules = SHARDS[shard];

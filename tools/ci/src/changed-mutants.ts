@@ -15,7 +15,8 @@ const SKIPPED = new Set(['index.ts', 'types.ts']);
 
 /**
  * Modules of packages/core that the shards mutate, from stryker.shards.json. A module is a folder
- * of `packages/core/src` or a single file there, named without `.ts`.
+ * of `packages/core/src` or a single file there, named without `.ts`, at any depth
+ * (`projection/apply`, `projection/state`).
  */
 export function shardModules(shards: Record<string, unknown>): Set<string> {
   const out = new Set<string>();
@@ -26,9 +27,14 @@ export function shardModules(shards: Record<string, unknown>): Set<string> {
   return out;
 }
 
-/** The module of a path under `packages/core/src`: its folder, or the file name without `.ts`. */
-function moduleOf(parts: string[]): string {
-  return parts.length === 1 ? (parts[0] ?? '').replace(/\.ts$/, '') : (parts[0] ?? '');
+/**
+ * Whether a file under `packages/core/src`, given as its path parts, is in one of the modules: the
+ * file itself without `.ts`, or one of the folders it is in.
+ */
+export function inModules(parts: string[], modules: Set<string>): boolean {
+  const file = parts.join('/').replace(/\.ts$/, '');
+  if (modules.has(file)) return true;
+  return parts.slice(0, -1).some((_, i) => modules.has(parts.slice(0, i + 1).join('/')));
 }
 
 /** Stryker ranges of the changed lines in the shard modules, one run of lines each. */
@@ -37,7 +43,7 @@ export function mutateRanges(changed: Map<string, Set<number>>, modules: Set<str
   for (const [file, lines] of [...changed].sort(([a], [b]) => a.localeCompare(b))) {
     if (!file.startsWith(CORE_SRC) || !file.endsWith('.ts')) continue;
     const parts = file.slice(CORE_SRC.length).split('/');
-    if (!modules.has(moduleOf(parts)) || SKIPPED.has(parts.at(-1) ?? '')) continue;
+    if (!inModules(parts, modules) || SKIPPED.has(parts.at(-1) ?? '')) continue;
     const sorted = [...lines].sort((a, b) => a - b);
     for (const r of ranges(sorted)) out.push(`${file}:${r.includes('-') ? r : `${r}-${r}`}`);
   }
