@@ -146,8 +146,8 @@ describe('retry text', () => {
 
 describe('assign route', () => {
   it('fills in the route that the router registers', () => {
-    expect(assignPath('abc')).toBe('/group/expenses/abc/assign');
-    expect(ASSIGN_ROUTE_PATTERN).toBe('/group/expenses/:expenseId/assign');
+    expect(assignPath('abc')).toBe('/expenses/abc/assign');
+    expect(ASSIGN_ROUTE_PATTERN).toBe('/expenses/:expenseId/assign');
   });
 });
 

@@ -31,7 +31,7 @@ describe('assign screen message', () => {
     const { routes: limitedRoutes } = await import('../src/app/routes');
     const g = await seedReceipt();
     const router = createMemoryRouter(limitedRoutes, {
-      initialEntries: [`/group/expenses/${g.expenseId}/assign`],
+      initialEntries: [`/expenses/${g.expenseId}/assign`],
     });
     render(<LimitedApp router={router} />);
     const user = userEvent.setup();

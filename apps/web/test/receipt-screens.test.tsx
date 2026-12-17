@@ -34,10 +34,20 @@ describe('expense list', () => {
     expect(row.querySelector('.expense-row__meta[data-assign="true"]')).toHaveTextContent(
       /items? to assign$/,
     );
-    expect(row).toHaveAttribute('href', `/group/expenses/${g.expenseId}/assign`);
+    expect(row).toHaveAttribute('href', `/expenses/${g.expenseId}/assign`);
     await userEvent.click(row);
-    expect(router.state.location.pathname).toBe(`/group/expenses/${g.expenseId}/assign`);
+    expect(router.state.location.pathname).toBe(`/expenses/${g.expenseId}/assign`);
     expect(await screen.findByRole('button', { name: /^Pizza, / })).toBeVisible();
+  });
+
+  it('keeps the Expenses tab lit on the assign screen, wherever it was opened from', async () => {
+    const g = await seedReceipt();
+    renderAt(`/expenses/${g.expenseId}/assign`);
+    await screen.findByRole('button', { name: /^Pizza, / });
+    const tabs = screen.getByRole('navigation', { name: en.common.group });
+    expect(within(tabs).getByRole('link', { current: 'page' })).toHaveAccessibleName(
+      en.common.expenses,
+    );
   });
 
   it('a receipt with every line assigned has no badge and opens the detail', async () => {
@@ -76,7 +86,7 @@ describe('expense detail', () => {
     expect(screen.queryByRole('heading', { name: en.common.shares })).toBeNull();
     expect(screen.getByText(r.detail.notAssigned)).toBeVisible();
     const link = screen.getByRole('link', { name: r.detail.assignButton });
-    expect(link).toHaveAttribute('href', `/group/expenses/${g.expenseId}/assign`);
+    expect(link).toHaveAttribute('href', `/expenses/${g.expenseId}/assign`);
   });
 
   it('counted receipt: the shares of each member, the counted note, and Assign items', async () => {
@@ -114,7 +124,7 @@ describe('group home', () => {
     const g = await seedReceipt();
     renderAt('/group');
     const notice = await screen.findByRole('link', { name: r.homeNotice(1) });
-    expect(notice).toHaveAttribute('href', `/group/expenses/${g.expenseId}/assign`);
+    expect(notice).toHaveAttribute('href', `/expenses/${g.expenseId}/assign`);
   });
 
   it('with several open receipts the notice counts them and opens the list', async () => {
