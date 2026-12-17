@@ -19,7 +19,8 @@ import { groups } from './groups';
  * the upload transaction, before the object. A file with no `attachment.added` event after a
  * grace time is an orphan and is deleted by `collectOrphanAttachments`. The group delete cascades
  * to these rows; the objects go by prefix. The limits below match `MAX_ATTACHMENT_BYTES`,
- * `MAX_ATTACHMENT_SIDE`, and `AttachmentMime` in packages/schema.
+ * `MAX_PDF_ATTACHMENT_BYTES`, `MAX_ATTACHMENT_SIDE`, and `AttachmentMime` in packages/schema. A
+ * PDF has no picture size: its `width` and `height` are null, and a photo always has both.
  */
 export const attachmentObjects = pgTable(
   'attachment_objects',
@@ -31,16 +32,27 @@ export const attachmentObjects = pgTable(
     bytes: integer('bytes').notNull(),
     sha256: bytea('sha256').notNull(),
     mime: text('mime').notNull(),
-    width: integer('width').notNull(),
-    height: integer('height').notNull(),
+    width: integer('width'),
+    height: integer('height'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     primaryKey({ name: 'attachment_objects_pkey', columns: [t.groupId, t.attachmentId] }),
     index('attachment_objects_created_at_idx').on(t.createdAt),
-    check('attachment_objects_bytes_range', sql`${t.bytes} between 1 and 2097152`),
+    check('attachment_objects_bytes_range', sql`${t.bytes} between 1 and 5242880`),
+    check(
+      'attachment_objects_photo_bytes',
+      sql`${t.mime} = 'application/pdf' or ${t.bytes} <= 2097152`,
+    ),
     check('attachment_objects_sha256_len', sql`octet_length(${t.sha256}) = 32`),
-    check('attachment_objects_mime_known', sql`${t.mime} in ('image/webp', 'image/jpeg')`),
+    check(
+      'attachment_objects_mime_known',
+      sql`${t.mime} in ('image/webp', 'image/jpeg', 'application/pdf')`,
+    ),
+    check(
+      'attachment_objects_size_by_type',
+      sql`(${t.mime} = 'application/pdf') = (${t.width} is null and ${t.height} is null)`,
+    ),
     check('attachment_objects_width_range', sql`${t.width} between 1 and 1600`),
     check('attachment_objects_height_range', sql`${t.height} between 1 and 1600`),
   ],
