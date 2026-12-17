@@ -1020,7 +1020,7 @@ Route `/who`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Join.png" width="320" alt="Board Join"></td><td><img src="app/light/mobile/who-are-you.webp" width="320" alt="App, who-are-you, light"></td><td>4.5%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Join.png" width="320" alt="Board Join"></td><td><img src="app/light/mobile/who-are-you.webp" width="320" alt="App, who-are-you, light"></td><td>4.5%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/JoinDark.png" width="320" alt="Board JoinDark"></td><td><img src="app/dark/mobile/who-are-you.webp" width="320" alt="App, who-are-you, dark"></td><td>4.5%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
@@ -1030,7 +1030,7 @@ Route `/who` · adding yourself
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMe.png" width="320" alt="Board JoinAddMe"></td><td><img src="app/light/mobile/who-are-you-add-me.webp" width="320" alt="App, who-are-you-add-me, light"></td><td>11.7%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMe.png" width="320" alt="Board JoinAddMe"></td><td><img src="app/light/mobile/who-are-you-add-me.webp" width="320" alt="App, who-are-you-add-me, light"></td><td>11.7%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeDark.png" width="320" alt="Board JoinAddMeDark"></td><td><img src="app/dark/mobile/who-are-you-add-me.webp" width="320" alt="App, who-are-you-add-me, dark"></td><td>11.7%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
@@ -1040,7 +1040,7 @@ Route `/who` · the typed name is taken
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMeError.png" width="320" alt="Board JoinAddMeError"></td><td><img src="app/light/mobile/who-are-you-name-taken.webp" width="320" alt="App, who-are-you-name-taken, light"></td><td>13.2%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/JoinAddMeError.png" width="320" alt="Board JoinAddMeError"></td><td><img src="app/light/mobile/who-are-you-name-taken.webp" width="320" alt="App, who-are-you-name-taken, light"></td><td>13.2%<br>accepted 15%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/JoinAddMeErrorDark.png" width="320" alt="Board JoinAddMeErrorDark"></td><td><img src="app/dark/mobile/who-are-you-name-taken.webp" width="320" alt="App, who-are-you-name-taken, dark"></td><td>13.2%<br>accepted 19%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
@@ -1060,7 +1060,7 @@ Route `/who` · opened from Settings to switch
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/JoinFromSettings.png" width="320" alt="Board JoinFromSettings"></td><td><img src="app/light/mobile/who-are-you-from-settings.webp" width="320" alt="App, who-are-you-from-settings, light"></td><td>6.5%<br>accepted 13%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/JoinFromSettings.png" width="320" alt="Board JoinFromSettings"></td><td><img src="app/light/mobile/who-are-you-from-settings.webp" width="320" alt="App, who-are-you-from-settings, light"></td><td>6.5%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/JoinFromSettingsDark.png" width="320" alt="Board JoinFromSettingsDark"></td><td><img src="app/dark/mobile/who-are-you-from-settings.webp" width="320" alt="App, who-are-you-from-settings, dark"></td><td>6.5%<br>accepted 12%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
