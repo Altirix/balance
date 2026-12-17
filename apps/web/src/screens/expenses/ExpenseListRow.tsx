@@ -1,7 +1,7 @@
 import { Link } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
-import { CategoryTile } from '../../components/CategoryTile';
-import { RepeatIcon, UndoIcon } from '../../components/icons';
+import { CategoryTile, PaymentTile } from '../../components/CategoryTile';
+import { RepeatIcon } from '../../components/icons';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { PAYMENT_FROM_EXPENSES } from '../../features/layout/panels';
 import { useWide } from '../../features/layout/wide';
@@ -162,9 +162,7 @@ export function PaymentListRow({ row, today }: { row: PaymentRow; today: string 
       to={wide ? paymentPath(row.id) : `/group?payment=${encodeURIComponent(row.id)}`}
       aria-label={label}
     >
-      <span className="cat-tile" data-tone="group" data-size="row" aria-hidden="true">
-        <UndoIcon className="cat-tile__icon" />
-      </span>
+      <PaymentTile />
       <span className="expense-row__main" aria-hidden="true">
         <span className="expense-row__head">
           {row.pending ? <WaitMark /> : null}

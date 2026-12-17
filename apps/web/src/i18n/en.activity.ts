@@ -19,10 +19,12 @@ export const activity = {
   you: YOU,
   /** Short facts on a row, before the time. */
   meta: {
-    to: (amount: string, payee: string) => `${amount} to ${payee}`,
-    fromTo: (amount: string, payer: string, payee: string) => `${amount} from ${payer} to ${payee}`,
+    to: (payee: string) => `to ${payee}`,
+    fromTo: (payer: string, payee: string) => `${payer} to ${payee}`,
     splitWays: (n: number) => `split ${n} ways`,
     recurring: 'recurring bill',
+    /** The own date of an imported item ("dated 3 Mar 2024"). */
+    dated: (date: string) => `dated ${date}`,
     notSynced: 'not synced',
     /** Accessible text of the row preview of an edit. */
     previewLabel: (from: string, to: string) => `was ${from}, now ${to}`,
@@ -68,6 +70,8 @@ export const activity = {
     expenseDeleted: (who: string, title: string) => `${who} deleted ${title}`,
     expenseRestored: (who: string, title: string) => `${who} restored ${title}`,
     paymentRecorded: (who: string) => `${who} recorded a payment`,
+    importedExpense: (who: string, title: string) => `${who} imported ${title}`,
+    importedPayment: (who: string) => `${who} imported a payment`,
     paymentEdited: (who: string) => `${who} edited a payment`,
     paymentRate: (who: string) => `${who} confirmed the rate of a payment`,
     paymentDeleted: (who: string) => `${who} deleted a payment`,

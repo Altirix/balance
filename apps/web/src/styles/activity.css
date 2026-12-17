@@ -60,30 +60,42 @@
   margin-top: var(--space-4);
 }
 
-/* One entry: avatar, the sentence over a mono line of facts, and the end of the row. Like the
-   expense rows, the row's shape reaches 8px past the text on both sides, so a tinted (picked) row
-   keeps the avatar off its edge; the rule under it stays as wide as the text. */
+/* One entry, in the Expenses list's language (board Activity): the tile, the sentence over a mono
+   line of facts, and the amount at the end. No rules between rows, as on Expenses; the row's shape
+   reaches 8px past the text on both sides, so a tinted (picked) row keeps the tile off its edge. */
 .activity-row {
   position: relative;
   display: flex;
+  align-items: flex-start;
   gap: var(--space-3);
+  min-height: 62px;
   margin-inline: calc(-1 * var(--space-2));
   padding: var(--space-3) var(--space-2);
   border-radius: var(--radius-row);
   overflow-wrap: break-word;
 }
 
-.activity-row::after {
-  position: absolute;
-  inset: auto var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
-  content: '';
+/* The sentence and its facts, with the amount beside them like an expense row's money. */
+.activity-row__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
 }
 
+.activity-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-row__money {
+  padding-top: 1px;
+}
+
+/* As big as the category tile of a list row, so every row leads with the same size. */
 .member-avatar.activity-row__avatar,
 .activity-row__avatar {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   font-size: var(--text-xs);
 }
 
@@ -425,10 +437,6 @@
    the "What changed" card in the side column. */
 .app-shell--wide .activity-row[data-open='true'] {
   background: var(--color-sunken);
-}
-
-.app-shell--wide .activity-row[data-open='true']::after {
-  display: none;
 }
 
 /* The card already has its inset: the lines start where every card row starts. */

@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { UndoIcon } from './icons';
 import { LINE_ICONS, type LineIconKey } from '../features/categories/line-icons';
 import type { CategoryVisual } from '../features/categories/visual';
 import '../styles/category-tile.css';
@@ -42,6 +43,18 @@ export function CategoryTile({
   return (
     <span className="cat-tile" data-tone={visual.tone} data-size={size} aria-hidden="true">
       <LineIcon name={visual.icon} className="cat-tile__icon" />
+    </span>
+  );
+}
+
+/**
+ * The tile of a payment (16 Dec pick B): the group tone with the back arrow, so money paid back
+ * reads apart from the category tiles of expenses. Decorative.
+ */
+export function PaymentTile() {
+  return (
+    <span className="cat-tile" data-tone="group" data-size="row" aria-hidden="true">
+      <UndoIcon className="cat-tile__icon" />
     </span>
   );
 }

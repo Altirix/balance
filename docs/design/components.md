@@ -465,7 +465,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `CategoryTile`
 
-[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 10 files: components (2), screens/categories (5), screens/expenses (2), screens/summary.
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 11 files: components (2), screens/activity, screens/categories (5), screens/expenses (2), screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
