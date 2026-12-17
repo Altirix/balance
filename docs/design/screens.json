@@ -1874,11 +1874,11 @@
     {
       "id": "open-link",
       "route": "/g",
+      "state": "the wait while the group is fetched; the board also draws both failures, which the app shows one at a time",
       "boards": {
         "light": "OpenLink",
         "dark": "OpenLinkDark"
-      },
-      "uncaptured": "The board draws the loading and the failed state together; the app shows one at a time."
+      }
     },
     {
       "id": "unlock",
@@ -2400,12 +2400,11 @@
     {
       "id": "member-account",
       "route": "/more/members",
-      "state": "a member opened, server with accounts (the e2e server has accounts off, so not checked here; unit tests cover it)",
+      "state": "a member opened, on a server with accounts: you are linked and the admin, Ben is not linked",
       "boards": {
         "light": "MemberAccount",
         "dark": "MemberAccountDark"
-      },
-      "uncaptured": "The e2e server runs with accounts off; unit tests cover the screen."
+      }
     },
     {
       "id": "members-alone",

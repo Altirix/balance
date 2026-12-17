@@ -255,20 +255,20 @@ async function openWho(page: Page, item: string): Promise<Locator> {
   return who;
 }
 
-/** The detail of Groceries with two saved photos (board ExpenseDetailPhotos). */
+/**
+ * The detail of Groceries with its bill kept as two photos (board ExpenseDetailPhotos): the
+ * fixture's `groceries` receipt, drawn as the boards draw it.
+ */
 async function expenseWithPhotos(page: Page): Promise<void> {
   await openExpense(page, 'Groceries');
-  await page.evaluate(installImageFixtures);
+  const photos = FIXTURE.receipts.groceries.photos;
   // Screens share one group, so the photos of an earlier screen may be there already.
   const saved = page.getByRole('button', { name: /^Open photo / });
-  for (let n = (await saved.count()) + 1; n <= 2; n++) {
-    const bytes = await page.evaluate(async () =>
-      Array.from(await window.imageFixtures.jpeg({ width: 600, height: 800, orientation: 1 })),
-    );
+  for (let n = (await saved.count()) + 1; n <= photos.length; n++) {
     await page.getByTestId('photo-file-input').setInputFiles({
-      name: `receipt-${n}.jpg`,
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from(bytes),
+      name: `receipt-${n}.png`,
+      mimeType: 'image/png',
+      buffer: await drawReceipt(page, photos[n - 1] ?? []),
     });
     await page.getByRole('button', { name: `Open photo ${n} of ${n}` }).waitFor();
   }
@@ -711,10 +711,10 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
   'landing-returning-closed': async (page) => {
-    await operatorOnly(page);
+    const undo = await serverSays(page, { group_creation: 'operator' });
     await page.goto('/');
     await page.getByRole('heading', { level: 1 }).waitFor();
-    return () => page.unroute('**/v1/instance');
+    return undo;
   },
   'import-members': importMembers,
   'import-rates': importRates,
@@ -841,14 +841,11 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('heading', { level: 1, name: 'Groceries' }).waitFor();
   },
   more: async (page) => {
-    // Board More is drawn for a server with accounts on (D52): the instance answer says so, and
-    // the app is reloaded to read it.
-    await page.route('**/v1/instance', async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({ response, json: { ...(await response.json()), accounts: true } });
-    });
+    // Board More is drawn for a server with accounts on (D52); the screens after it are not.
+    const undo = await serverSays(page, { accounts: true });
     await page.goto('/group');
     await tab(page, 'More');
+    return undo;
   },
   'member-payment-pick': async (page) => {
     await tab(page, 'More');
@@ -892,6 +889,36 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'More');
     await page.getByRole('link', { name: 'Members' }).click();
     await page.getByRole('button', { name: 'Manage Ben' }).click();
+  },
+  'member-account': async (page) => {
+    // Board MemberAccount: a server with accounts on, where you (Ana) are linked and the admin,
+    // and Ben is not linked yet. The e2e server has accounts off, so the group's answer says so.
+    await tab(page, 'Balances');
+    const row = page.getByRole('link', { name: new RegExp(`^${FIXTURE.group.you} \\(you\\)`) });
+    const you = (await row.first().getAttribute('href'))?.split('/').pop() ?? '';
+    const undoServer = await serverSays(page, { accounts: true });
+    const groupUrl = '**/v1/groups/*';
+    await page.route(groupUrl, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const group = (await response.json()) as Record<string, unknown>;
+      await route.fulfill({
+        response,
+        json: {
+          ...group,
+          member_links: [{ member_id: you, linked_on: '2026-11-02' }],
+          acting_member_id: you,
+          admins: [you],
+        },
+      });
+    });
+    await page.goto('/more/members');
+    await page.getByRole('button', { name: 'Manage Ben' }).click();
+    await page.getByRole('heading', { name: 'Account' }).waitFor();
+    return async () => {
+      await page.unroute(groupUrl);
+      await undoServer();
+    };
   },
   categories: async (page) => {
     await openCategories(page);
@@ -1100,15 +1127,18 @@ const FRESH_PHONE: Record<string, Reach> = {
 
 /** Screens of a device that has no group at all: the first visit, then a restore. */
 const NO_GROUP: Record<string, Reach> = {
+  // The Landing boards are drawn for a server that offers the demo group: "Try the demo" shows.
   landing: async (page) => {
+    const undo = await serverSays(page, { demo: true });
     await page.goto('/');
-    await page.getByRole('heading', { level: 1 }).waitFor();
+    await page.getByText('Try the demo').waitFor();
+    return undo;
   },
   'landing-closed': async (page) => {
-    await operatorOnly(page);
+    const undo = await serverSays(page, { demo: true, group_creation: 'operator' });
     await page.goto('/');
-    await page.getByRole('heading', { level: 1 }).waitFor();
-    return () => page.unroute('**/v1/instance');
+    await page.getByText('Try the demo').waitFor();
+    return undo;
   },
   'group-deleted': async (page) => {
     await page.goto('/deleted');
@@ -1126,6 +1156,23 @@ const NO_GROUP: Record<string, Reach> = {
       buffer: Buffer.from(fullCopy.text, 'utf8'),
     });
     await page.getByRole('heading', { name: 'In the file' }).waitFor();
+  },
+  // Board OpenLink draws the wait and, under "If it fails", both failures. The app shows one of
+  // them at a time: this is the wait, held while the server's answer is kept back.
+  'open-link': async (page) => {
+    const groupUrl = '**/v1/groups/*';
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(groupUrl, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(groupLink);
+    await page.getByText('Opening the group').waitFor();
+    return async () => {
+      release();
+      await page.unroute(groupUrl);
+    };
   },
 };
 
@@ -1413,15 +1460,25 @@ async function setPin(page: Page): Promise<() => Promise<void>> {
 let groupLink = '';
 let fullCopy = { name: '', text: '' };
 
-/** The server answers that only its operator makes groups. */
-async function operatorOnly(page: Page): Promise<void> {
-  await page.route('**/v1/instance', async (route) => {
+/**
+ * The e2e server runs with the demo group and accounts off, and lets anyone make a group. A board
+ * drawn for another setting gets the server's instance answer with that setting changed. The app
+ * reads the answer once per load, so the step it returns puts the real answer back and reloads.
+ */
+async function serverSays(
+  page: Page,
+  settings: { demo?: boolean; accounts?: boolean; group_creation?: 'operator' },
+): Promise<() => Promise<void>> {
+  const url = '**/v1/instance';
+  await page.route(url, async (route) => {
     const response = await route.fetch();
-    await route.fulfill({
-      response,
-      json: { ...(await response.json()), group_creation: 'operator' },
-    });
+    await route.fulfill({ response, json: { ...(await response.json()), ...settings } });
   });
+  return async () => {
+    await page.unroute(url);
+    await page.reload();
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+  };
 }
 
 /** The account an answered `/v1/accounts/...` route returns: two passkeys. */
@@ -1440,10 +1497,7 @@ const ACCOUNT = {
  * accounts off, so this device answers the account routes itself: no passkey is needed.
  */
 async function answerAccountRoutes(page: Page): Promise<void> {
-  await page.route('**/v1/instance', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), accounts: true } });
-  });
+  await serverSays(page, { accounts: true });
   await page.route('**/v1/accounts/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/device-code/claim')) {
@@ -1674,6 +1728,11 @@ test('the app shows what each design board shows', async ({
   const page = a.page;
   await openTab(page, 'Expenses');
   for (const expense of FIXTURE.expenses) await addExpense(page, expense);
+  // The full copy that the restore boards read: the fixture group as the boards draw it, before
+  // the screens below add members, expenses and photos.
+  await moreLink(page, 'Export and import');
+  fullCopy = await downloadFile(page, 'Download without photos');
+  groupLink = link.url;
 
   const late = LATE.map((id) => checked.find((s) => s.id === id)).filter((s) => s !== undefined);
   let grown = false;
@@ -1695,11 +1754,6 @@ test('the app shows what each design board shows', async ({
       if (screen.wide === true) await page.setViewportSize(PHONE);
     });
   }
-
-  // The full copy that the restore boards read.
-  await moreLink(page, 'Export and import');
-  fullCopy = await downloadFile(page, 'Download without photos');
-  groupLink = link.url;
 
   // A device with no group (the first visit), one that opened the link but picked no name, and
   // one whose group has only its own member.

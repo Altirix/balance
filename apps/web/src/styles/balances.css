@@ -323,6 +323,10 @@ a.shared-row:hover {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
 }
+/* Empty until the link is copied: no gap under the pill. */
+.home-card__note:empty {
+  margin: 0;
+}
 
 /* Balance rows (board Main): 01, 02 (Maple Mono 12, muted), name, state, amount, chevron. */
 .balance-list {

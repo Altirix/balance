@@ -27,7 +27,7 @@ describe('LinkPill', () => {
     const pill = screen.getByRole('button', { name: 'Copy group link' });
     expect(pill).toHaveTextContent(LINK);
     expect(pill.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent(en.app.linkTapToCopy);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     await user.click(pill);
     expect(writeText).toHaveBeenCalledWith(LINK);
     expect(screen.getByRole('status')).toHaveTextContent('Link copied.');

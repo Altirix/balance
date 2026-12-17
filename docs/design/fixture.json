@@ -81,7 +81,7 @@
   },
   "newcomer": "Rui",
   "receipts": {
-    "$comment": "Receipts drawn as photos and read by the real on-device reader: `desk` for the desktop scan boards (ScanItemsDesk*), `phone` (two overlapping photos) for ScanItemsList.",
+    "$comment": "Receipts drawn as photos and read by the real on-device reader: `desk` for the desktop scan boards (ScanItemsDesk*), `phone` (two overlapping photos) for ScanItemsList. `groceries` (two overlapping photos) is the bill kept with the Groceries expense (ExpenseDetailPhotos, ExpensePhotos and the bill PDF boards).",
     "desk": {
       "photos": [
         [
@@ -256,6 +256,98 @@
           [
             "TOTAL",
             "25.76"
+          ]
+        ]
+      ]
+    },
+    "groceries": {
+      "photos": [
+        [
+          [
+            "CORNER SHOP",
+            ""
+          ],
+          [
+            "",
+            ""
+          ],
+          [
+            "Milk",
+            "1.45"
+          ],
+          [
+            "Bread",
+            "1.60"
+          ],
+          [
+            "Eggs x12",
+            "3.85"
+          ],
+          [
+            "Chicken",
+            "7.50"
+          ],
+          [
+            "Rice 2kg",
+            "3.20"
+          ],
+          [
+            "Tomatoes",
+            "2.10"
+          ],
+          [
+            "Pasta",
+            "1.25"
+          ]
+        ],
+        [
+          [
+            "Pasta",
+            "1.25"
+          ],
+          [
+            "Cheddar",
+            "4.30"
+          ],
+          [
+            "Olive oil",
+            "6.95"
+          ],
+          [
+            "Coffee",
+            "5.40"
+          ],
+          [
+            "Apples",
+            "2.80"
+          ],
+          [
+            "Washing up",
+            "1.95"
+          ],
+          [
+            "Bin bags",
+            "3.15"
+          ],
+          [
+            "Yoghurt",
+            "2.40"
+          ],
+          [
+            "Bananas",
+            "1.10"
+          ],
+          [
+            "Butter",
+            "3.00"
+          ],
+          [
+            "",
+            ""
+          ],
+          [
+            "TOTAL",
+            "52.00"
           ]
         ]
       ]

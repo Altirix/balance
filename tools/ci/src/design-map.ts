@@ -121,7 +121,7 @@ export interface DesignFixture {
    * Receipts drawn as photos (rows of left and right text) and read by the real on-device reader:
    * `desk` for the desktop scan boards, `phone` (two overlapping photos) for the phone list.
    */
-  receipts: Record<'desk' | 'phone', { photos: [string, string][][] }>;
+  receipts: Record<'desk' | 'phone' | 'groceries', { photos: [string, string][][] }>;
   /** A group of one, for the empty and alone boards, on a phone of its own. */
   aloneGroup: { name: string; you: string };
   /**

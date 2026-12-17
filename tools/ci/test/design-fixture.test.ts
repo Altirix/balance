@@ -31,7 +31,7 @@ function joinedRows(photos: Row[][]): Row[] {
 describe('design fixture receipts', () => {
   const { receipts } = loadDesignFixture();
 
-  for (const name of ['desk', 'phone'] as const) {
+  for (const name of ['desk', 'phone', 'groceries'] as const) {
     const receipt = receipts[name];
     it(`${name}: the lines add up to the TOTAL line`, () => {
       const rows = joinedRows(receipt.photos);

@@ -316,7 +316,7 @@ function InviteCard({ groupId, token }: { groupId: string; token: string }) {
   const s = t.balances;
   const link = buildGroupLink(groupId, token);
   const shown = link.replace(/^https?:\/\//, '');
-  const [note, setNote] = useState<string>(s.copyHint);
+  const [note, setNote] = useState<string>('');
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
