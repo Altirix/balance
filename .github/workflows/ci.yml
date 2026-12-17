@@ -77,6 +77,11 @@ jobs:
       - name: Request audit
         run: pnpm --filter @balance/tools-ci audit:requests --dir "$GITHUB_WORKSPACE/apps/web/dist"
 
+      # The board pictures in docs/design/boards are drawn from their sources in docs/design/canvas
+      # (design-map.md). On failure: pnpm design:boards, or the Design pictures workflow.
+      - name: Design boards match their pictures
+        run: pnpm design:boards --check
+
   # Workflows, secrets, dependencies, licences and the Dockerfile (docs/guide/developer-guide.md,
   # 10.8). The tools are pinned in tools/ci/audit. About a minute, beside the other jobs.
   audit:
