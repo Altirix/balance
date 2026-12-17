@@ -13,7 +13,7 @@ import {
   type PaddleErrorCode,
   type PaddleFiles,
   type PaddleFromWorker,
-} from './paddle-engine';
+} from './paddle-messages';
 
 /*
  * The inside of the PaddleOCR worker, apart from the worker globals so a test can drive it. One runtime and one pair of model sessions are made at the first picture and kept for the

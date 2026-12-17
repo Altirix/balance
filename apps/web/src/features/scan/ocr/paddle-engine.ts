@@ -1,10 +1,8 @@
-import { PADDLE_READING, type OcrLine, type OcrPage } from '@balance/receipt-reader';
+import { PADDLE_READING, type OcrPage } from '@balance/receipt-reader';
 import { OcrError } from '../failure';
 import type { ReaderFileSet } from './assets';
-import { isRecord, isRequestId } from '../../../workers/owner-message';
 import type { DeviceFacts, OcrEngine, ReaderModule, RecognizeOptions } from './device';
 import {
-  PADDLE_BASE_PATH,
   PADDLE_CACHE_NAME,
   PADDLE_DET_LIMIT,
   PADDLE_DET_LIMIT_LOW_MEMORY,
@@ -12,11 +10,27 @@ import {
   PADDLE_LOW_MEMORY_GB,
   PADDLE_MAX_THREADS,
 } from './paddle-constants';
+import {
+  PADDLE_KEYS,
+  paddleUrls,
+  type PaddleFromWorker,
+  type PaddleToWorker,
+} from './paddle-messages';
+
+export {
+  isPaddleRead,
+  paddleFiles,
+  paddleUrls,
+  type PaddleErrorCode,
+  type PaddleFiles,
+  type PaddleFromWorker,
+  type PaddleToWorker,
+} from './paddle-messages';
 
 /*
  * The PaddleOCR reader of the device: PP-OCRv4 mobile models in ONNX Runtime Web, run in a module
- * worker so the page stays responsive. Below: the messages between page and worker, the files,
- * and the engine.
+ * worker so the page stays responsive. The messages between page and worker, and the files, are
+ * in paddle-messages.ts.
  */
 
 /** A run is stopped after this long (worker start and reading). */
@@ -24,70 +38,6 @@ const RUN_TIMEOUT_MS = 120_000;
 
 /** The worker is ended after this long idle, so its memory goes back. */
 const IDLE_TERMINATE_MS = 30_000;
-
-type PaddleFile = keyof typeof PADDLE_FILES;
-
-const PADDLE_KEYS = Object.keys(PADDLE_FILES) as PaddleFile[];
-
-function byFile<T>(value: (key: PaddleFile) => T): Record<PaddleFile, T> {
-  return Object.fromEntries(PADDLE_KEYS.map((key) => [key, value(key)])) as Record<PaddleFile, T>;
-}
-
-/**
- * The reader files: URLs of the app's own origin and their pins. The worker makes this itself
- * from the constants and its own origin. No message gives it a URL or a pin.
- */
-export interface PaddleFiles {
-  readonly urls: Readonly<Record<PaddleFile, string>>;
-  /** Checked by the worker before it uses the bytes. */
-  readonly sha256: Readonly<Record<PaddleFile, string>>;
-  /** Read first, then the network of the same origin. */
-  readonly cacheName: string;
-}
-
-export interface PaddleToWorker {
-  readonly type: 'read';
-  readonly id: number;
-  /** The picture to read (PNG or any type the browser decodes). It stays in memory. */
-  readonly image: Blob;
-  /** Threads for ONNX Runtime: 1 unless the page is cross-origin isolated. */
-  readonly threads: number;
-  /** Longest side of the detector input. */
-  readonly detLimit: number;
-}
-
-const isWhole = (value: unknown, min: number, max: number): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
-
-/** Whether a message has the shape of a read request. The worker drops any other message. */
-export function isPaddleRead(data: unknown): data is PaddleToWorker {
-  return (
-    isRecord(data) &&
-    data.type === 'read' &&
-    isRequestId(data.id) &&
-    data.image instanceof Blob &&
-    isWhole(data.threads, 1, PADDLE_MAX_THREADS) &&
-    isWhole(data.detLimit, 1, PADDLE_DET_LIMIT)
-  );
-}
-
-/** Why the worker failed: the files or the runtime would not start, memory, or anything else. */
-export type PaddleErrorCode = 'load' | 'memory' | 'failed';
-
-export type PaddleFromWorker =
-  | { readonly type: 'loading'; readonly id: number }
-  | { readonly type: 'progress'; readonly id: number; readonly share: number }
-  | { readonly type: 'done'; readonly id: number; readonly lines: OcrLine[] }
-  | {
-      readonly type: 'error';
-      readonly id: number;
-      readonly code: PaddleErrorCode;
-      readonly message: string;
-    };
-
-export function paddleUrls(origin: string): Record<PaddleFile, string> {
-  return byFile((key) => new URL(`${PADDLE_BASE_PATH}/${PADDLE_FILES[key].file}`, origin).href);
-}
 
 export function paddleFileSet(origin: string): ReaderFileSet {
   const urls = paddleUrls(origin);
@@ -130,15 +80,6 @@ function makeRealWorker(): PaddleWorkerLike {
 export function paddleThreads(isolated: boolean, cores: number | undefined): number {
   if (!isolated) return 1;
   return Math.max(1, Math.min(PADDLE_MAX_THREADS, cores ?? 1));
-}
-
-/** The reader files of an origin. The worker calls it with its own origin. */
-export function paddleFiles(origin: string): PaddleFiles {
-  return {
-    urls: paddleUrls(origin),
-    sha256: byFile((key) => PADDLE_FILES[key].sha256),
-    cacheName: PADDLE_CACHE_NAME,
-  };
 }
 
 /** Threads for this page. */

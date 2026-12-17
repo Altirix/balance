@@ -1,5 +1,5 @@
 import { fromOwnerPage } from '../../../workers/owner-message';
-import type { PaddleFromWorker } from './paddle-engine';
+import type { PaddleFromWorker } from './paddle-messages';
 import { createPaddleWorker } from './paddle-worker-core';
 
 // Entry of the PaddleOCR worker: a module worker of the app's own origin (worker-src 'self', no
