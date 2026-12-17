@@ -1033,7 +1033,10 @@ const REACH: Record<string, Reach> = {
     const { parent, names } = FIXTURE.categoryNames;
     await openCategories(page);
     const full = page.getByRole('heading', { name: /^Your categories · (\d+) of \1$/ });
+    // The count, read once the heading is drawn: a check before then would add one too many.
+    const heading = page.getByRole('heading', { name: /^Your categories( · \d+ of \d+)?$/ });
     for (const name of names) {
+      await heading.waitFor();
       if ((await full.count()) > 0) break;
       await page.getByRole('link', { name: new RegExp(`^${parent}`) }).click();
       await page.getByRole('link', { name: `Add a sub-category to ${parent}` }).click();
