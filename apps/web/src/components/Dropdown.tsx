@@ -19,17 +19,22 @@ export function DropdownPanel(props: {
   triggerRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   className?: string;
+  /** Scroll the panel and its chosen option into view when it opens. */
+  scrollTo?: boolean;
   children: ReactNode;
 }) {
-  const { triggerRef, onClose } = props;
+  const { triggerRef, onClose, scrollTo } = props;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const first =
       ref.current?.querySelector<HTMLElement>('[aria-selected="true"]') ??
       ref.current?.querySelector<HTMLElement>('[role="option"], button, input');
     first?.focus({ preventScroll: true });
-    first?.scrollIntoView?.({ block: 'nearest' });
-    ref.current?.scrollIntoView?.({ block: 'nearest' });
+    if (scrollTo === true) {
+      // A long list (currencies, days) shows its chosen option, and the panel itself is in view.
+      first?.scrollIntoView?.({ block: 'nearest' });
+      ref.current?.scrollIntoView?.({ block: 'nearest' });
+    }
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
       if (ref.current?.contains(target) || triggerRef.current?.contains(target)) return;
@@ -48,7 +53,7 @@ export function DropdownPanel(props: {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', escape, true);
     };
-  }, [onClose, triggerRef]);
+  }, [onClose, triggerRef, scrollTo]);
   return (
     <div
       ref={ref}
@@ -124,7 +129,7 @@ export function Dropdown<T extends string>(props: DropdownProps<T>) {
         {props.children ?? props.name(props.value)}
       </button>
       {open ? (
-        <DropdownPanel triggerRef={triggerRef} onClose={close}>
+        <DropdownPanel triggerRef={triggerRef} onClose={close} scrollTo>
           <DropdownList {...props} listId={listId} onPick={pick} onClose={close} />
         </DropdownPanel>
       ) : null}

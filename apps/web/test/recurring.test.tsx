@@ -187,7 +187,12 @@ describe('recurring bill form', () => {
     await userEvent.type(screen.getByLabelText(en.common.amount, { selector: 'input' }), '900.00');
     expect(screen.getByRole('heading', { name: /split/i })).toBeVisible();
     expect(screen.queryByRole('list', { name: en.sheets.split.rows })).toBeNull();
+    // The next dates show from the schedule alone, before anyone is in the split.
+    expect(screen.getByRole('list', { name: f.previewLabel })).toBeVisible();
+    const card = screen.getByRole('heading', { name: /split/i }).closest('section');
+    expect(card).not.toHaveTextContent(en.expenses.split.errors.NO_PARTICIPANTS);
     await userEvent.click(screen.getByRole('button', { name: f.save }));
+    expect(card).toHaveTextContent(en.expenses.split.errors.NO_PARTICIPANTS);
     expect(await outboxEvents()).toEqual([]);
     expect(screen.getByRole('button', { name: en.sheets.split.everyoneLabel })).toBeVisible();
   });

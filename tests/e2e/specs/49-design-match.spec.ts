@@ -1276,6 +1276,8 @@ async function addBill(page: Page, bill: DesignBill): Promise<void> {
   await page.getByRole('button', { name: 'Save recurring bill' }).waitFor();
   await page.getByLabel('Amount', { exact: true }).fill(bill.amount);
   await page.getByLabel('Description').fill(bill.title);
+  // A new bill splits among nobody until people are added.
+  await page.getByRole('button', { name: 'Add everyone to the split' }).click();
   await pickFormDate(page, bill.first, 'First date');
   if (bill.steps !== undefined) {
     await page.getByRole('tab', { name: 'Steps' }).click();

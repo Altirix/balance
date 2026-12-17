@@ -236,7 +236,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           onChange={patch}
         />
 
-        <RunPreview payload={evaluation.payload} bill={bill} state={state} today={today} />
+        <RunPreview rule={evaluation.rule} bill={bill} state={state} today={today} />
 
         <Notice tone="error" role="alert">
           {attempted && !evaluation.valid && f.fixErrors}
@@ -361,18 +361,18 @@ function firstProblemId(evaluation: RecurringEvaluation): string {
 
 /** Past runs and the next dates. */
 function runNotice(
-  payload: RecurringEvaluation['payload'],
+  rule: RecurringEvaluation['rule'],
   bill: RecurringRecord | undefined,
   lastPosted: string | null,
   today: string,
 ): { past: PastRuns | null; dates: string[] } {
-  if (payload === null) return { past: null, dates: [] };
+  if (rule === null) return { past: null, dates: [] };
   const status = bill
     ? { paused: bill.paused, resumeFrom: bill.resumeFrom }
     : { paused: false, resumeFrom: null };
   return {
-    past: pastRuns(payload, status, lastPosted, today),
-    dates: previewDates(payload, lastPosted, today),
+    past: pastRuns(rule, status, lastPosted, today),
+    dates: previewDates(rule, lastPosted, today),
   };
 }
 
@@ -416,24 +416,26 @@ function splitErrorOf(
   const f = t.recurring.form;
   if (draft.presetId !== null) return evaluation.presetError ? f.errors.preset : null;
   if (evaluation.total === null) return attempted ? f.errors.needAmount : null;
+  // A new bill starts with nobody: that is no problem until Save.
+  if (draft.split.included.length === 0 && !attempted) return null;
   return splitProblem(evaluation.split, draft.currency);
 }
 
 interface RunPreviewProps {
-  /** The bill as it would be saved, or null while it cannot be. */
-  payload: RecurringEvaluation['payload'];
+  /** The bill's schedule, or null while its dates are not valid. */
+  rule: RecurringEvaluation['rule'];
   bill: RecurringRecord | undefined;
   state: ProjectionState;
   today: string;
 }
 
 /** Runs that post at once, and the next dates of the bill, from core and the draft as it is now. */
-function RunPreview({ payload, bill, state, today }: RunPreviewProps) {
+function RunPreview({ rule, bill, state, today }: RunPreviewProps) {
   const f = t.recurring.form;
   const lastPosted = bill ? lastPostedRun(state, bill.id) : null;
   const { past, dates } = useMemo(
-    () => runNotice(payload, bill, lastPosted, today),
-    [payload, bill, lastPosted, today],
+    () => runNotice(rule, bill, lastPosted, today),
+    [rule, bill, lastPosted, today],
   );
   const day = shortDatesFor(dates, today);
   return (
@@ -444,7 +446,7 @@ function RunPreview({ payload, bill, state, today }: RunPreviewProps) {
           {past.capped ? ` ${f.pastCapped(MAX_RECURRING_CATCH_UP)}` : ''}
         </Notice>
       ) : null}
-      {payload !== null ? (
+      {rule !== null ? (
         <Card id="recurring-preview-title" title={f.previewHeading}>
           <Rows label={f.previewLabel}>
             {dates.length === 0 ? (

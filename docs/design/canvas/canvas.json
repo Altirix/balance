@@ -621,7 +621,7 @@
    "y": 0
   },
   "RecurringEditor.dc.html": {
-   "h": 1715,
+   "h": 1674,
    "is_interactive": true,
    "page": "recurringeditor",
    "title": "Recurring editor",
@@ -630,7 +630,7 @@
    "y": 0
   },
   "RecurringEditorDark.dc.html": {
-   "h": 1715,
+   "h": 1674,
    "is_interactive": true,
    "page": "recurringeditor",
    "title": "Recurring editor, dark",
@@ -3446,6 +3446,14 @@
    "title": "Part: bottom sheet",
    "page": "parts"
   },
+  "PartDropdown.dc.html": {
+   "x": 3760,
+   "y": 1380,
+   "w": 390,
+   "h": 420,
+   "title": "Part: dropdown",
+   "page": "parts"
+  },
   "PartCardDark.dc.html": {
    "x": 0,
    "y": 2700,
@@ -3572,6 +3580,14 @@
    "w": 390,
    "h": 437,
    "title": "Part: bottom sheet, dark",
+   "page": "parts"
+  },
+  "PartDropdownDark.dc.html": {
+   "x": 3760,
+   "y": 4080,
+   "w": 390,
+   "h": 420,
+   "title": "Part: dropdown, dark",
    "page": "parts"
   },
   "ExpensesWaiting.dc.html": {
@@ -4124,6 +4140,7 @@
   "spec-PartDayList",
   "spec-PartFooter",
   "spec-PartSheet",
+  "spec-PartDropdown",
   "page-parts",
   "parts-intro",
   "parts-new",
@@ -5555,6 +5572,15 @@
    "size": "s",
    "text": "Spacing (measured in the app)\nSheet: padding 10px 20px 24px · border-top-left-radius 28px\nTitle: font-size 18px\nComponent: BottomSheet, ConfirmSheet\n4 screens still copy or restyle it (docs/design/components.md)."
   },
+  "spec-PartDropdown": {
+   "x": 3760,
+   "y": 1840,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nPanel: padding 4px 0px · border-radius 12px\nOption: padding 8px 16px · font-size 14px\nComponent: Dropdown, SelectRow\nPaid by, Period, Day of month, From / To and currency open this list; Preset ▾ uses the same panel."
+  },
   "page-parts": {
    "kind": "title1",
    "maxW": 3700,
@@ -5995,6 +6021,7 @@
   "PartDayList.dc.html",
   "PartFooter.dc.html",
   "PartSheet.dc.html",
+  "PartDropdown.dc.html",
   "PartCardDark.dc.html",
   "PartRowsDark.dc.html",
   "PartIconRowsDark.dc.html",
@@ -6011,6 +6038,7 @@
   "PartDayListDark.dc.html",
   "PartFooterDark.dc.html",
   "PartSheetDark.dc.html",
+  "PartDropdownDark.dc.html",
   "ExpensesWaiting.dc.html",
   "ExpensesWaitingDark.dc.html",
   "PayCopySheet.dc.html",

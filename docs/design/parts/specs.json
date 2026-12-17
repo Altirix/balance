@@ -178,5 +178,15 @@
     "Title": {
       "font-size": "18px"
     }
+  },
+  "dropdown": {
+    "Panel": {
+      "padding": "4px 0px",
+      "border-radius": "12px"
+    },
+    "Option": {
+      "padding": "8px 16px",
+      "font-size": "14px"
+    }
   }
 }

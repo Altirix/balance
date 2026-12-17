@@ -19,7 +19,7 @@ test('a dinner with two payers syncs and both phones show the same balances', as
   await a.page.getByLabel('Amount', { exact: true }).fill('60.00');
   await a.page.getByLabel('Description').fill('Dinner');
   // One payer to start, in the Paid by card; Ben's chip adds him.
-  await expect(a.page.getByLabel('Paid by', { exact: true })).toHaveValue(/.+/);
+  await expect(a.page.getByLabel('Paid by', { exact: true })).toHaveText('Ana');
   await expect(a.page.getByRole('button', { name: /as payer$/ })).toHaveCount(0);
   await a.page.getByRole('button', { name: 'Add Ben as a payer' }).click();
   await expect(a.page.getByRole('heading', { name: /^Paid by · 2 people/ })).toBeVisible();

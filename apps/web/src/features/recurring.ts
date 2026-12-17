@@ -210,8 +210,16 @@ export interface RecurringEvaluation {
   ruleError: RecurrenceErrorCode | null;
   /** The payload to save, or null while anything is not valid. */
   payload: RecurringCreatedPayload | null;
+  /**
+   * The schedule alone, once its dates are valid: the form previews runs from it before the rest
+   * (the split of a new bill) is filled in.
+   */
+  rule: BillRule | null;
   valid: boolean;
 }
+
+/** The schedule part of a bill, as core reads it. */
+export type BillRule = Parameters<typeof dueOccurrencesOn>[0]['rule'];
 
 function parseDay(text: string): number | null | 'invalid' {
   const trimmed = text.trim();
@@ -360,6 +368,15 @@ export function evaluateRecurring(
     split,
     ruleError: bill.ruleError,
     payload: bill.payload,
+    rule:
+      anchorError || dayError !== null || endError !== null || day === 'invalid'
+        ? null
+        : {
+            frequency: draft.frequency,
+            anchor_date: draft.anchor,
+            day_of_month: day,
+            end_date: endText === '' ? null : endText,
+          },
     valid: bill.payload !== null,
   };
 }
@@ -580,7 +597,7 @@ export interface PastRuns {
  * date in the past this is the number of expenses that appear. The cap is the worker's cap.
  */
 export function pastRuns(
-  rule: Parameters<typeof dueOccurrencesOn>[0]['rule'],
+  rule: BillRule,
   status: { paused: boolean; resumeFrom: string | null },
   lastPosted: string | null,
   today: string,
@@ -599,11 +616,7 @@ export function pastRuns(
  * The next three dates for the form preview: runs on or after `today`, after the last posted
  * run. Runs before today are in the past runs note, not here.
  */
-export function previewDates(
-  rule: Parameters<typeof dueOccurrencesOn>[0]['rule'],
-  lastPosted: string | null,
-  today: string,
-): string[] {
+export function previewDates(rule: BillRule, lastPosted: string | null, today: string): string[] {
   const all = nextOccurrences(rule, lastPosted, MAX_RECURRING_CATCH_UP);
   return all.filter((d) => d >= today).slice(0, 3);
 }
