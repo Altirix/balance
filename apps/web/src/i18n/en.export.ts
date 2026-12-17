@@ -81,11 +81,60 @@ export const exportData = {
       n === 1
         ? '1 change has not reached the server yet. It is in the file.'
         : `${n} changes have not reached the server yet. They are in the file.`,
-    restoreSub: 'ZIP or JSON · makes a new group',
+    restoreSub: 'ZIP or JSON · replaces this group’s data',
     importRow: 'Splitwise or Settle Up',
     importSub: 'CSV export · added to this group',
     failed: 'The file could not be made. Try again.',
     loading: 'Loading the group.',
+  },
+  /** Restore a backup into the group that is open: it replaces this group's data. */
+  into: {
+    intro:
+      "Pick a ZIP or JSON file that Balance exported. Its data replaces this group's expenses, payments, own categories, presets and recurring bills. You can undo it in Activity.",
+    step: (n: number) => `Step ${n} of 2 · Balance backup`,
+    replacedTitle: (group: string) => `Replaced in ${group}`,
+    ownCategories: 'Own categories',
+    next: 'Next',
+    matchTitle: 'Match the members',
+    matchLabel: 'Members of the backup',
+    choiceLabel: (name: string) => `Member for ${name}`,
+    optionNew: (name: string) => `New member: ${name}`,
+    optionTaken: (name: string) => `${name} (chosen above)`,
+    twice: 'Two members of the backup use the same member. Change one.',
+    matchHint:
+      'Names that match a member are already chosen. Members who are not in the backup stay in the group.',
+    replace: (group: string) => `Replace ${group}’s data`,
+    confirmTitle: (group: string) => `Replace ${group}’s data?`,
+    confirmBody: (group: string, what: string, others: string | null) =>
+      `This deletes ${what} now in ${group}${others === null ? '' : `, with ${others}`}, then adds what the backup holds. It changes the group for every member.`,
+    nothingNow: 'nothing',
+    expenses: (n: number) => (n === 1 ? 'the 1 expense' : `the ${n} expenses`),
+    payments: (n: number) => (n === 1 ? '1 payment' : `${n} payments`),
+    categories: (n: number) => (n === 1 ? 'own category' : `${n} own categories`),
+    its: (things: string) => `its ${things}`,
+    presets: (n: number) => (n === 1 ? 'preset' : `${n} presets`),
+    bills: (n: number) => (n === 1 ? 'recurring bill' : `${n} recurring bills`),
+    and: (a: string, b: string) => `${a} and ${b}`,
+    confirmKeep: 'Members, the group link and the PIN stay. To go back, undo it in Activity.',
+    confirmYes: 'Replace for everyone',
+    failed: 'The restore could not start. Try again.',
+    working: (done: number, total: number) => `Replacing the data: ${done} of ${total}.`,
+    stalled:
+      'The restore is not complete yet. What was sent is on this device. Check your connection and try again.',
+    refused: (n: number) =>
+      n === 1
+        ? 'The server refused 1 change. The group may be incomplete. You can undo the restore in Activity.'
+        : `The server refused ${n} changes. The group may be incomplete. You can undo the restore in Activity.`,
+    doneTitle: 'Backup restored',
+    doneBody: (group: string) =>
+      `${group} now holds the backup’s data. To go back, undo the restore in Activity.`,
+    openActivity: 'Open Activity',
+    errors: {
+      currency: (file: string, here: string) =>
+        `The backup is in ${file} and this group is in ${here}. A backup can only replace a group with the same currency.`,
+      tooLarge: 'The backup and this group have too many entries to replace in one go.',
+      replay: 'The backup does not fit this group. Nothing was changed.',
+    },
   },
   import: {
     intro:

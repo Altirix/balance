@@ -78,6 +78,9 @@ const JsonImport = lazyScreen(() =>
 const PrintView = lazyScreen(() =>
   import('../screens/export/PrintView').then((m) => ({ default: m.PrintView })),
 );
+const RestoreInto = lazyScreen(() =>
+  import('../screens/export/RestoreInto').then((m) => ({ default: m.RestoreInto })),
+);
 const ReceiptAssign = lazyScreen(() =>
   import('../screens/receipt-assign').then((m) => ({ default: m.ReceiptAssign })),
 );
@@ -153,6 +156,7 @@ export const routes: RouteObject[] = [
           { path: '/more/settings', element: <Navigate to="/more" replace /> },
           { path: '/more/export', element: <Export /> },
           { path: '/more/export/print', element: <PrintView /> },
+          { path: '/more/restore', element: <RestoreInto /> },
           { path: '/more/import', element: <SplitwiseImport /> },
         ],
       },

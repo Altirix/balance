@@ -204,6 +204,36 @@ export async function runImport(
 }
 
 /**
+ * Sends a restore of a backup into this group (`planReplace`): the deletes, the batch with its
+ * commit, then the archives and budgets, through the outbox in that order. A call with the same
+ * plan after a failure queues only what the outbox does not hold yet, so nothing goes twice.
+ * Throws `ImportError('send')` when a sync round fails.
+ */
+export async function replaceGroup(
+  plan: {
+    readonly groupId: string;
+    readonly before: readonly ClientEvent[];
+    readonly batch: readonly ClientEvent[];
+    readonly after: readonly ClientEvent[];
+  },
+  onProgress: Progress = () => {},
+  deps: ImportDeps = {},
+): Promise<OutboxTally> {
+  const send = sendDeps(deps);
+  const events = [...plan.before, ...plan.batch, ...plan.after];
+  const held = await send.db.outbox.bulkGet(events.map((e): string => e.id));
+  await queueOutbox(
+    send.db,
+    plan.groupId,
+    events.filter((_, i) => held[i] === undefined),
+  );
+  const ids = new Set<string>(events.map((e) => e.id));
+  return syncOutbox(plan.groupId, { total: events.length, onProgress }, send, (row) =>
+    ids.has(row.id),
+  );
+}
+
+/**
  * Longest time without a photo done that a restore keeps sending, in milliseconds. The upload
  * budget of a group refills over a minute, so a long restore waits out rate limits within it.
  */

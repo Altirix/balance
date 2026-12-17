@@ -102,10 +102,18 @@ describe('restore a backup into this group', () => {
     expect(Object.values(state.settlements).filter((s) => !s.deleted)).toHaveLength(
       Object.values(backup.state.settlements).filter((s) => !s.deleted).length,
     );
-    expect(Object.values(state.presets).filter((p) => !p.deleted).map((p) => p.data.name)).toEqual([
-      'Even',
-    ]);
-    expect(plan.replaced).toEqual({ expenses: 1, payments: 1, categories: 1, presets: 1, bills: 0 });
+    expect(
+      Object.values(state.presets)
+        .filter((p) => !p.deleted)
+        .map((p) => p.data.name),
+    ).toEqual(['Even']);
+    expect(plan.replaced).toEqual({
+      expenses: 1,
+      payments: 1,
+      categories: 1,
+      presets: 1,
+      bills: 0,
+    });
   });
 
   it('keeps the group, its members and its link: matched members are not added again', () => {
@@ -116,8 +124,11 @@ describe('restore a backup into this group', () => {
 
     const result = planReplace(backup, log.state, choices, who, SHA);
     if (!result.ok) throw new Error(`${result.code} ${result.detail ?? ''}`);
-    const state = send(log, [...result.plan.before, ...result.plan.batch, ...result.plan.after])
-      .state;
+    const state = send(log, [
+      ...result.plan.before,
+      ...result.plan.batch,
+      ...result.plan.after,
+    ]).state;
 
     expect(state.group?.data.name).toBe('Flat 12');
     const names = Object.values(state.members).map((m) => m.data.name);
@@ -141,9 +152,7 @@ describe('restore a backup into this group', () => {
     expect(commit?.type).toBe('import.committed');
     const payload = commit?.payload as { source: string; replaced?: string[] };
     expect(payload.source).toBe('backup');
-    expect(payload.replaced).toEqual(
-      expect.arrayContaining(result.plan.before.map((e) => e.id)),
-    );
+    expect(payload.replaced).toEqual(expect.arrayContaining(result.plan.before.map((e) => e.id)));
   });
 
   it('gives new IDs each time, so the same backup can be restored twice', () => {

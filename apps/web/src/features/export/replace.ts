@@ -96,6 +96,8 @@ export interface ReplacePlan {
 export type ReplaceRefusal =
   /** The backup's group currency is not this group's. */
   | 'currency'
+  /** Two members of the backup are matched to the same member of this group. */
+  | 'members'
   /** The backup does not fit in one import batch. */
   | 'too-large'
   /** An event would not apply to this group (for example a member's periods). */
@@ -187,6 +189,8 @@ export function planReplace(
   if (prepared.file.group.base_currency !== current.group?.data.base_currency) {
     return { ok: false, code: 'currency' };
   }
+  const picked = [...choices.values()].flatMap((c) => (c.kind === 'existing' ? [c.memberId] : []));
+  if (new Set(picked).size < picked.length) return { ok: false, code: 'members' };
   const batchId = newId();
   const all = [...prepared.create, ...prepared.replay];
   const ids = buildIdMap(

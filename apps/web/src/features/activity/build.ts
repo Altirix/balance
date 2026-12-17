@@ -663,7 +663,9 @@ function sessionEntry(group: readonly Item[], feed: Feed): ActivityEntry | null 
  * restore that lists it as `replaced` (its deletes and archives show in the restore's entry).
  */
 function batchOf(e: LooseEvent, replacedBy: ReadonlyMap<string, string>): string | null {
-  return e.batch_id ?? (e.type === 'import.committed' ? e.entity_id : replacedBy.get(e.id) ?? null);
+  return (
+    e.batch_id ?? (e.type === 'import.committed' ? e.entity_id : (replacedBy.get(e.id) ?? null))
+  );
 }
 
 /** Batch ID of each event that a committed backup restore sent outside its batch. */

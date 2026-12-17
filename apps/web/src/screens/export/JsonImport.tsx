@@ -1,25 +1,18 @@
 import { useRef, useState } from 'react';
-import { Card, FileRow, Row, Rows } from '../../components/Card';
+import { Card, Row, Rows } from '../../components/Card';
 import { useNavigate } from '../../app/router';
-import { MAX_BACKUP_FILE_BYTES, MAX_EXPORT_FILE_BYTES, newId } from '@balance/schema';
-import { getDeviceId } from '../../db/identity';
-import { GROUP_CREATION_CLOSED_CODE } from '@balance/schema';
+import { GROUP_CREATION_CLOSED_CODE, newId } from '@balance/schema';
 import { markGroupCreationClosed, useKnownGroupCreationClosed } from '../../features/instance';
 import {
   EXPORT_PATH,
   ImportError,
-  looksLikeZip,
-  matchBackupPhotos,
   planImport,
-  prepareImport,
-  readBackupZip,
-  restorePhotos,
   runImport,
-  type ImportErrorCode,
   type ImportPlan,
-  type ImportRefusal,
   type PreparedImport,
 } from '../../features/export';
+import { check, refusalText, sendPhotos, type BackupPhotos } from './backup-file';
+import { PickStep } from './BackupParts';
 import { formatSigned } from '../../features/currency/format';
 import { buildGroupLink } from '../../group/link';
 import { newGroupToken } from '../../group/token';
@@ -28,14 +21,6 @@ import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { ShareStep } from '../create-group/ShareStep';
 import '../../styles/export.css';
-
-const BYTES_PER_MB = 1024 * 1024;
-
-/** Bytes read to tell a zip from a JSON file. */
-const HEAD_BYTES = 4;
-
-/** The photo files of a backup zip that match the file, or null for a JSON file. */
-type BackupPhotos = Awaited<ReturnType<typeof matchBackupPhotos>> | null;
 
 /** Progress of a restore: the history, then the photos of a zip. */
 type Running = { sent: number; total: number; creating: boolean; photos: boolean };
@@ -54,63 +39,6 @@ type Phase =
     }
   | { name: 'create-failed'; prepared: PreparedImport }
   | { name: 'done'; groupName: string; link: string; photoNote: string | null };
-
-/**
- * Sends the photos of a backup ZIP after the history. Photos the run cannot send stay queued,
- * and the app sends them later on its own. Returns a sentence for photos that did not all reach
- * the server, or null when they did or the file had none.
- */
-async function sendPhotos(
-  plan: ImportPlan,
-  photos: BackupPhotos,
-  onProgress: (sent: number, total: number) => void,
-): Promise<string | null> {
-  if (photos === null) return null;
-  const tally = await restorePhotos(plan, photos.blobs, onProgress);
-  const s = t.exportData.import;
-  const parts = [
-    tally.waiting > 0 ? s.photosWaiting(tally.waiting) : null,
-    tally.refused > 0 ? s.photosRefused(tally.refused) : null,
-  ].filter((part) => part !== null);
-  return parts.length === 0 ? null : parts.join(' ');
-}
-
-/** Sentence for a refused file. */
-function refusalText(refusal: ImportRefusal): string {
-  const e = t.exportData.import.errors;
-  const messages: Record<ImportErrorCode, string> = {
-    'too-large': e.tooLarge(Math.floor((refusal.limit ?? MAX_EXPORT_FILE_BYTES) / BYTES_PER_MB)),
-    'not-json': e.notJson,
-    'not-zip': e.notZip,
-    'not-export': e.notExport,
-    'newer-version': e.newerVersion,
-    'too-many-events': e.tooManyEvents(refusal.limit ?? 0),
-    invalid: e.invalid,
-    replay: e.replay,
-    balances: e.balances,
-    creator: e.creator,
-    author: e.author,
-  };
-  return messages[refusal.code];
-}
-
-/** The checked file, and the matching photo files when it is a zip. */
-async function check(
-  file: File,
-): Promise<{ result: PreparedImport | ImportRefusal; photos: BackupPhotos }> {
-  const zip = looksLikeZip(new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()));
-  const limit = zip ? MAX_BACKUP_FILE_BYTES : MAX_EXPORT_FILE_BYTES;
-  if (file.size > limit) return { result: { ok: false, code: 'too-large', limit }, photos: null };
-  if (!zip) {
-    const result = prepareImport(await file.text(), file.size, await getDeviceId());
-    return { result, photos: null };
-  }
-  const contents = await readBackupZip(new Uint8Array(await file.arrayBuffer()));
-  if (!contents.ok) return { result: contents, photos: null };
-  const result = prepareImport(contents.jsonText, contents.jsonBytes, await getDeviceId());
-  if (!result.ok) return { result, photos: null };
-  return { result, photos: await matchBackupPhotos(result.photos, contents.files) };
-}
 
 /**
  * Restore screen: pick a backup zip or JSON file that Balance exported, see what it holds, and
@@ -230,7 +158,12 @@ export function JsonImport() {
       />
 
       {phase.name === 'pick' || phase.name === 'checking' ? (
-        <PickStep checking={phase.name === 'checking'} error={error} onFile={onFile} />
+        <PickStep
+          intro={s.intro}
+          checking={phase.name === 'checking'}
+          error={error}
+          onFile={onFile}
+        />
       ) : null}
 
       {'prepared' in phase ? (
@@ -245,46 +178,6 @@ export function JsonImport() {
         </>
       ) : null}
     </section>
-  );
-}
-
-interface PickStepProps {
-  checking: boolean;
-  error: string | null;
-  onFile: (file: File) => Promise<void>;
-}
-
-/** Pick the file, with the check running and the refusal. */
-function PickStep({ checking, error, onFile }: PickStepProps) {
-  const s = t.exportData.import;
-  return (
-    <>
-      <Card id="restore-file-title" title={s.fileTitle}>
-        <Rows>
-          <FileRow
-            id="import-file"
-            label={s.fileLabel}
-            sub={s.fileSub}
-            value={s.choose}
-            accept=".zip,.json,application/zip,application/json"
-            disabled={checking}
-            onFile={(file) => void onFile(file)}
-          />
-        </Rows>
-      </Card>
-      <p>{s.intro}</p>
-      <p className="notice notice--info">{s.photosNote}</p>
-      {checking ? (
-        <p role="status" className="field__hint">
-          {s.checking}
-        </p>
-      ) : null}
-      {error === null ? null : (
-        <p role="alert" className="field__error">
-          {error}
-        </p>
-      )}
-    </>
   );
 }
 

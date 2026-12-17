@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from '../../db/live';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import {
-  IMPORT_PATH,
   PRINT_PATH,
+  RESTORE_PATH,
   PRINT_QUERY,
   buildBalancesCsv,
   buildBackupZip,
@@ -172,12 +172,20 @@ export function Export() {
           />
         </li>
         <li>
-          <NavRow
-            to={IMPORT_PATH}
-            label={t.common.restoreABackup}
-            sub={s.restoreSub}
-            Icon={RestoreIcon}
-          />
+          {demo ? (
+            <InfoRow
+              label={t.common.restoreABackup}
+              sub={t.demo.refused.restore}
+              Icon={RestoreIcon}
+            />
+          ) : (
+            <NavRow
+              to={RESTORE_PATH}
+              label={t.common.restoreABackup}
+              sub={s.restoreSub}
+              Icon={RestoreIcon}
+            />
+          )}
         </li>
       </RowGroup>
       {zip?.name === 'working' && zip.total > 0 ? (
