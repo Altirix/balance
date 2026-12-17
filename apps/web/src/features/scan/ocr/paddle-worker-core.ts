@@ -7,11 +7,12 @@ import {
   type OcrPicture,
 } from '@balance/receipt-reader';
 import { sha256Hex } from './assets';
-import type {
-  PaddleErrorCode,
-  PaddleFromWorker,
-  PaddleSetup,
-  PaddleToWorker,
+import {
+  isPaddleRead,
+  paddleFiles,
+  type PaddleErrorCode,
+  type PaddleFiles,
+  type PaddleFromWorker,
 } from './paddle-engine';
 
 /*
@@ -60,8 +61,8 @@ interface PaddleWorkerDeps {
   /** The picture as grey pixels. */
   decode?: (image: Blob) => Promise<OcrPicture>;
   digest?: (bytes: ArrayBuffer) => Promise<string>;
-  /** The worker's own origin: every reader file must come from it. */
-  origin?: string;
+  /** The reader files. By default the pinned files of the worker's own origin. */
+  files?: PaddleFiles;
 }
 
 /** A reader file that would not load, or not the pinned bytes. */
@@ -81,9 +82,6 @@ async function readFileDefault(url: string, cacheName: string): Promise<ArrayBuf
   }
   if (response === undefined) {
     try {
-      // CodeQL js/client-side-request-forgery (dismissed as a false positive): the URL comes in
-      // the start message, which only the page that made this dedicated worker can send, and
-      // `ownUrl` below refuses any URL that is not of the worker's own origin before this runs.
       response = await fetch(url);
     } catch (error) {
       throw new PaddleLoadError(`network ${url}`, { cause: error });
@@ -128,50 +126,41 @@ interface Started {
 export function createPaddleWorker(
   post: (message: PaddleFromWorker) => void,
   deps: PaddleWorkerDeps = {},
-): { handle(message: PaddleToWorker): Promise<void> } {
+): { handle(message: unknown): Promise<void> } {
   const importRuntime =
     deps.importRuntime ?? ((url: string) => import(/* @vite-ignore */ url) as Promise<OrtLike>);
   const readFile = deps.readFile ?? readFileDefault;
   const decode = deps.decode ?? decodeDefault;
   const digest = deps.digest ?? sha256Hex;
-  const origin = deps.origin ?? globalThis.location.origin;
+  // The URLs and pins never come from a message: a message can only pick the threads, the
+  // detector size and the picture (claude/reviews/codeql-17-dec.md).
+  const files = deps.files ?? paddleFiles(globalThis.location.origin);
   let started: Promise<Started> | null = null;
 
-  /**
-   * A file URL of the setup, once it is known to be of the worker's own origin. The page is the
-   * only sender, but the worker does not take that on trust: a URL elsewhere is never fetched or
-   * imported.
-   */
-  const ownUrl = (setup: PaddleSetup, key: keyof PaddleSetup['urls']): string => {
-    const url = setup.urls[key];
-    if (new URL(url, origin).origin !== origin) throw new PaddleLoadError(`origin ${key}`);
-    return url;
-  };
-
-  const pinned = async (setup: PaddleSetup, key: keyof PaddleSetup['urls']) => {
-    const bytes = await readFile(ownUrl(setup, key), setup.cacheName);
-    if ((await digest(bytes)) !== setup.sha256[key]) {
-      throw new PaddleLoadError(`integrity ${setup.urls[key]}`);
+  const pinned = async (key: keyof PaddleFiles['urls']) => {
+    const bytes = await readFile(files.urls[key], files.cacheName);
+    if ((await digest(bytes)) !== files.sha256[key]) {
+      throw new PaddleLoadError(`integrity ${files.urls[key]}`);
     }
     return new Uint8Array(bytes);
   };
 
-  async function start(setup: PaddleSetup): Promise<Started> {
+  async function start(threads: number): Promise<Started> {
     // The runtime file is checked before it runs: its bytes come from the cache, and the module
     // is then loaded from the same URL (the service worker or the HTTP cache answers it).
-    await pinned(setup, 'runtime');
-    const ort = await importRuntime(ownUrl(setup, 'runtime'));
+    await pinned('runtime');
+    const ort = await importRuntime(files.urls.runtime);
     const [wasm, det, rec] = await Promise.all([
-      pinned(setup, 'wasm'),
-      pinned(setup, 'detector'),
-      pinned(setup, 'recogniser'),
+      pinned('wasm'),
+      pinned('detector'),
+      pinned('recogniser'),
     ]);
     // The runtime gets its WebAssembly from here, so it makes no fetch of its own. The path is
     // set anyway: it is of the app's origin, never a CDN default. (No `mjs` path: this build
     // has its loader inside, and a path would make it import that file as the loader.)
     ort.env.wasm.wasmBinary = wasm;
-    ort.env.wasm.wasmPaths = { wasm: setup.urls.wasm };
-    ort.env.wasm.numThreads = Math.max(1, setup.threads);
+    ort.env.wasm.wasmPaths = { wasm: files.urls.wasm };
+    ort.env.wasm.numThreads = Math.max(1, threads);
     ort.env.wasm.proxy = false;
     ort.env.logLevel = 'error';
     const options = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
@@ -187,7 +176,8 @@ export function createPaddleWorker(
 
   return {
     async handle(message) {
-      if (message.type !== 'read') return;
+      // Any other message is dropped unanswered: it has no id to answer.
+      if (!isPaddleRead(message)) return;
       const { id } = message;
       const fail = (error: unknown, starting: boolean) =>
         post({
@@ -200,7 +190,7 @@ export function createPaddleWorker(
       try {
         if (started === null) {
           post({ type: 'loading', id });
-          started = start(message.setup);
+          started = start(message.threads);
         }
         state = await started;
       } catch (error) {

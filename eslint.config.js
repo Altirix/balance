@@ -290,6 +290,37 @@ export default tseslint.config(
     },
   },
 
+  // apps/web workers trust only the page that made them (claude/reviews/codeql-17-dec.md). That
+  // holds only while no other context can post to them: no shared workers, no message ports or
+  // channels, and a dedicated worker made in a known file only.
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...['SharedWorker', 'MessageChannel', 'MessagePort'].map((name) => ({
+          name,
+          message: 'The workers trust only the page that made them: no shared worker or port.',
+        })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Worker']",
+          message: 'Make a worker only in a file listed in eslint.config.js (worker trust).',
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'apps/web/src/features/import/runner.ts',
+      'apps/web/src/features/scan/ocr/paddle-engine.ts',
+      'apps/web/src/features/scan/pdf/lib.ts',
+    ],
+    rules: { 'no-restricted-syntax': 'off' },
+  },
+
   // Code quality signals (docs/guide/developer-guide.md, section 10). Hits that existed when a rule came
   // in are listed in eslint-suppressions.json: new code must pass. Fixing an old hit shrinks the
   // list (`pnpm lint:prune`). Never add to the list by hand.

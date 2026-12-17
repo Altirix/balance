@@ -15,6 +15,7 @@ import {
 } from '@balance/core';
 import { newId } from '@balance/schema';
 import { sha256Hex } from '../attachments/image';
+import { isRecord, isRequestId } from '../../workers/owner-message';
 
 /** A parsed file of any source the wizard reads. */
 export type ImportFile = SplitwiseFile | SettleUpFile;
@@ -128,6 +129,28 @@ export type WorkerWork =
   | { readonly kind: 'plan'; readonly file: ImportFile; readonly input: PlanInput };
 
 export type WorkerRequest = WorkerWork & { readonly id: number };
+
+function isSourceId(value: unknown): value is SourceId {
+  return typeof value === 'string' && Object.hasOwn(IMPORT_SOURCES, value);
+}
+
+/**
+ * Whether a message has the shape of a request. The worker drops any other message unanswered.
+ * The file and the plan input are checked at the top only: a bad one inside makes the work
+ * throw, which gives a `failed` answer.
+ */
+export function isWorkerRequest(data: unknown): data is WorkerRequest {
+  if (!isRecord(data) || !isRequestId(data.id)) return false;
+  if (data.kind === 'parse') {
+    return (
+      data.bytes instanceof ArrayBuffer && (data.source === undefined || isSourceId(data.source))
+    );
+  }
+  if (data.kind === 'plan') {
+    return isRecord(data.file) && isRecord(data.input) && isSourceId(data.input.source);
+  }
+  return false;
+}
 
 /** What the worker answers. `failed` means the work threw, which a clean run never does. */
 export type WorkerResponse =
