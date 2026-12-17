@@ -1,7 +1,25 @@
 {
-  "_doc": "Mutation testing shards: shard name to the modules of packages/core that it mutates, each a folder of packages/core/src or a single file there named without .ts (docs/guide/developer-guide.md, 10.4). Read by stryker.config.mjs and by tools/ci/src/changed-mutants.ts. Keys that start with an underscore are comments.",
-  "split-balance": ["split", "balance", "money", "refund"],
+  "_doc": "Mutation testing shards: shard name to the modules of packages/core that it mutates, each a folder of packages/core/src or a single file there named without .ts, at any depth (projection/apply). A folder split over several shards lists every part, and a test checks that no file of it is left out (docs/guide/developer-guide.md, 10.4). Read by stryker.config.mjs and by tools/ci/src/changed-mutants.ts. Keys that start with an underscore are comments.",
+  "split": ["split"],
+  "balance-money-refund": ["balance", "money", "refund"],
   "fx-payment-budget": ["fx", "payment", "budget", "preset", "roster", "summary"],
   "recurrence-suggest": ["recurrence", "suggest"],
-  "projection": ["projection"]
+  "projection-apply": ["projection/apply", "projection/stamp", "projection/project"],
+  "projection-invariants": [
+    "projection/invariants",
+    "projection/state-invariants",
+    "projection/state",
+    "projection/rate-claims",
+    "projection/errors",
+    "projection/records",
+    "projection/history"
+  ],
+  "projection-draft": [
+    "projection/draft",
+    "projection/rollback",
+    "projection/confirm-rates",
+    "projection/pending",
+    "projection/category-rules",
+    "projection/constants"
+  ]
 }

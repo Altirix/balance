@@ -290,7 +290,7 @@ BALANCE_TEST_POSTGRES_URL=postgres://postgres:postgres@localhost:5432/postgres p
 
 Each pull request runs these checks in CI. Each one has a command, so you can run it before you push.
 
-A pull request runs only the checks that are fast or that its changes can break, so it starts few jobs and waits less for a free runner. The rest wait for `main` and the release:
+A pull request runs only the checks that are fast or that its changes can break. So it starts few jobs and waits less for a free runner. The rest wait for `main` and the release:
 
 | Check | Pull request | Push to `main` and release |
 |---|---|---|
@@ -387,19 +387,24 @@ ESLint checks each import as it is written (section 2). dependency-cruiser check
 
 Stryker changes the money logic of `packages/core` one small edit at a time. Then it runs the core tests. A change that no test notices is a "survived" mutant: a test is missing or too weak.
 
-Each shard names modules of `packages/core/src`. A module is a folder, or a single file named without `.ts`. A test fails when a module in `stryker.shards.json` no longer exists, so a moved file cannot drop out unseen.
+Each shard names modules of `packages/core/src`. A module is a folder, or a single file named without `.ts`, at any depth (`projection/apply`). A test fails when a module in `stryker.shards.json` no longer exists, so a moved file cannot drop out unseen. A folder split over shards lists every part. A test fails when a file of it is in no shard, or in two.
+
+The release runs one job a shard, all at the same time, on GitHub's runners. Each shard takes about 40 minutes or less, so the release takes about an hour. When a shard grows past that, split it: add a shard to `stryker.shards.json` and the release picks it up.
 
 | Shard | Modules of `packages/core/src` |
 |---|---|
-| `split-balance` | split, balance, money, refund |
+| `split` | split |
+| `balance-money-refund` | balance, money, refund |
 | `fx-payment-budget` | fx, payment, budget, preset, roster, summary |
 | `recurrence-suggest` | recurrence, suggest |
-| `projection` | projection |
+| `projection-apply` | projection/apply, stamp, project |
+| `projection-invariants` | projection/invariants, state-invariants, state, rate-claims, errors, records, history |
+| `projection-draft` | projection/draft, rollback, confirm-rates, pending, category-rules, constants |
 
 Run one shard on your machine. It takes from 20 minutes to 2 hours on 4 cores:
 
 ```bash
-STRYKER_SHARD=split-balance pnpm mutation
+STRYKER_SHARD=split pnpm mutation
 ```
 
 The report is `reports/mutation/<shard>.html`. A shard fails under a score of 75%. Error message texts are not changed, because no test reads them word for word.
@@ -421,7 +426,7 @@ The shard folders live in `stryker.shards.json`.
 To check a few files quickly, run Stryker on those files only, with a throwaway incremental file:
 
 ```bash
-STRYKER_SHARD=split-balance pnpm mutation --mutate packages/core/src/money/money.ts --incrementalFile /tmp/stryker.json
+STRYKER_SHARD=split pnpm mutation --mutate packages/core/src/money/money.ts --incrementalFile /tmp/stryker.json
 ```
 
 ### 10.5 Flaky tests
@@ -445,7 +450,7 @@ The Badges workflow (`.github/workflows/badges.yml`) writes them. It runs after 
 | Badge | Source | Updated by |
 |---|---|---|
 | Coverage | Line coverage in `coverage-summary.json` | CI on `main` |
-| Mutation score | All four shard reports of section 10.4 | Release |
+| Mutation score | All the shard reports of section 10.4 | Release |
 | Lighthouse performance, accessibility | Lowest median score of the pages in `lighthouserc.json` | Release |
 
 `tools/ci/src/badges.ts` turns the reports into one JSON file a badge. `tools/ci/publish-badges.sh` commits the files to the `badges` branch. Labels and colour steps are in `tools/ci/badges.config.json`. A report that is missing leaves its badge as it was.
@@ -495,7 +500,7 @@ The tag starts the Release workflow. Its name is `v` and then a version such as 
 | `version` | Reads the version from the tag and checks its format. |
 | `ci` | Runs every job of the CI workflow, with both themes of spec 49 and the board pictures check. |
 | `database` | Runs the Database workflow: migrations on Postgres 17 and 19, and the major upgrade. |
-| `mutation` | Runs the four mutation shards of section 10.4 at the same time. |
+| `mutation` | Runs every mutation shard of section 10.4 (`stryker.shards.json`) at the same time. |
 | `lighthouse` | Builds the web app and packs it. Runs Lighthouse three times on the start page and on Create group. Budgets are in `lighthouserc.json`. |
 | `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile` and saves each one as a file. Nothing is pushed to a registry. Scans each image with Trivy and writes its SBOM (section 10.8). |
 | `secrets-history` | Runs gitleaks over every commit. |
