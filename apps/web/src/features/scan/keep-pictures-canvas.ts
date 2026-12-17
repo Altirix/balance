@@ -1,3 +1,4 @@
+import { fitPicture } from '../attachments/image';
 import { canvasPng, releaseCanvas } from './canvas';
 
 /*
@@ -52,9 +53,12 @@ export async function joinStrips(parts: readonly JoinPart[], aspect: number): Pr
   const canvas = document.createElement('canvas');
   try {
     for (const part of parts) bitmaps.push(await createImageBitmap(part.image));
-    const width = Math.max(1, ...bitmaps.map((b) => b.width));
+    const widest = Math.max(1, ...bitmaps.map((b) => b.width));
+    // Drawn straight at the stored size, so a long receipt never needs a canvas over the limits.
+    const size = fitPicture({ width: widest, height: Math.max(1, Math.round(aspect * widest)) });
+    const width = size.width;
     canvas.width = width;
-    canvas.height = Math.max(1, Math.round(aspect * width));
+    canvas.height = size.height;
     const ctx = canvas.getContext('2d');
     if (ctx === null) throw new Error('no canvas');
     parts.forEach((part, i) => {

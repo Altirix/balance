@@ -585,6 +585,27 @@ describe('digital receipt layouts in the coded reader (D4, D6 to D11)', () => {
     expect(page.totals.totalExclMinor).toBeNull();
   });
 
+  it('D12: an invoice row keeps its count, price before VAT and VAT out of the name', () => {
+    const { page, built } = coded([
+      'Description   Quantity   Price (ex VAT)   VAT   Price',
+      'Home Broadband   1   £20.83   £4.17   £25.00',
+      'Router hire   2   £2.50   £0.50   £6.00',
+      'Total   £31.00',
+    ]);
+    expect(page.lines.map((l) => [l.name, l.quantity, l.unitMinor, l.lineMinor])).toEqual([
+      ['Home Broadband', 1, null, 2500],
+      ['Router hire', 2, null, 600],
+    ]);
+    expect(built.draft.items.map((i) => i.name)).toEqual(['Home Broadband', 'Router hire']);
+  });
+
+  it('D12: a column that gives the line with the count is the unit price', () => {
+    const { page } = coded(['Desk lamp   2   £12.00   £0.00   £24.00', 'Total   £24.00']);
+    expect(page.lines.map((l) => [l.name, l.quantity, l.unitMinor, l.lineMinor])).toEqual([
+      ['Desk lamp', 2, 1200, 2400],
+    ]);
+  });
+
   it('D4: a size such as 4x40 in a name is no quantity when the columns say otherwise', () => {
     const { page } = coded([
       'Wood screws 4x40   2   £4.10   20%   £8.20',

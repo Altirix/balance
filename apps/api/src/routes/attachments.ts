@@ -11,6 +11,9 @@ import {
   ATTACHMENT_TIMEOUT_CODE,
   ATTACHMENT_TOO_LARGE_CODE,
   MAX_ATTACHMENT_SIDE,
+  MAX_ATTACHMENT_LONG_SIDE,
+  MAX_ATTACHMENT_PIXELS,
+  attachmentSizeFits,
   PDF_MIME,
   STORAGE_UNAVAILABLE_CODE,
   Sha256Hex,
@@ -140,8 +143,8 @@ function checkUpload(bytes: Uint8Array, declared: FileFormat, declaredSha: strin
   if (report.malformed || report.width < 1 || report.height < 1) {
     return { ok: false, code: ATTACHMENT_INVALID_CODE, text: NOT_VALID_IMAGE };
   }
-  if (report.width > MAX_ATTACHMENT_SIDE || report.height > MAX_ATTACHMENT_SIDE) {
-    const text = `A side of the image is over ${MAX_ATTACHMENT_SIDE} pixels.`;
+  if (!attachmentSizeFits(report.width, report.height)) {
+    const text = `The image is over ${MAX_ATTACHMENT_SIDE} pixels on its shorter side, ${MAX_ATTACHMENT_LONG_SIDE} on its longer side, or ${MAX_ATTACHMENT_PIXELS} pixels in all.`;
     return { ok: false, code: ATTACHMENT_DIMENSIONS_CODE, text };
   }
   return { ok: true, format: report.format, width: report.width, height: report.height };
@@ -156,7 +159,7 @@ function checkUpload(bytes: Uint8Array, declared: FileFormat, declaredSha: strin
  * (`image/webp`, `image/jpeg` or `application/pdf`), `X-Attachment-Sha256` header, a body slot of the process and
  * of the client IP (else 429 with no body read, S1), size and the body deadline (while
  * streaming, never trusting `Content-Length`; late gives 408), magic bytes equal to the type, SHA-256 equal to the header, only
- * picture data in the file (no EXIF, XMP, ICC, comment), declared size at most 1600 on a side.
+ * picture data in the file (no EXIF, XMP, ICC, comment), declared size inside `attachmentSizeFits`.
  * Only then one short transaction (`reserveAttachment`) and the object put. The credentials are
  * checked again inside that transaction, because the body can arrive after a rotation or a PIN
  * change (PIN review, R2).

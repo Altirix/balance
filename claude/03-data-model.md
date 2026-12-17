@@ -109,8 +109,8 @@ erDiagram
     int bytes "1 to 2 MiB"
     bytea sha256
     text mime "image/webp or image/jpeg"
-    int width "1 to 1600"
-    int height "1 to 1600"
+    int width "1 to 12000, shorter side 1600, 10.24 MP"
+    int height "1 to 12000, shorter side 1600, 10.24 MP"
     timestamptz created_at
   }
   fx_rates {

@@ -690,7 +690,7 @@ The kept crop runs over the joined strips:
 | Bottom | The lower of the end of the totals and the bottom of the last item, plus the same margin |
 | No totals | No crop: the whole receipt is kept |
 | Each strip | The part of the crop that falls on it. A strip with less than 1% of its height in the crop is left out. |
-| More strips than 5 | Neighbouring strips are joined into one picture, in their places of the joined view, while the picture stays at most 1600 / 600 widths tall (taller when its strips are narrower than 600 px). Pictures past 5 are left out. |
+| Joining strips | All strips are joined into one picture, in their places of the joined view, while the picture keeps 600 px of width inside the picture limits: at most 20 widths tall (taller when its strips are narrower than 600 px). Only a longer receipt makes more pictures; pictures past 5 are left out. |
 | Stored positions | Each box is moved and scaled to the cut strip, then to its place on the kept picture, then stored in whole ten-thousandths. The `top` of each picture is its new start in the joined view. A line on a strip that is not kept has no position. |
 
 ---
@@ -741,6 +741,7 @@ Some shops send the receipt as a PDF or show it in their app. The scan reads the
 | D9 | A number of up to 3 digits that ends a name right before the amount is part of the name (`Tomatoes 400`). A longer one is a product code and is dropped. A discount row's percent is never a count. |
 | D10 | The reader can set a gap inside a number of a screenshot (`1.5 8`). A one decimal number followed by one digit is joined (`1.58`). In a row with no other amount, this is done only at the end of the row. In a row with other amounts the gap may part two columns, so the join needs a check from the row. The joined amount equals another amount of the row (`1x 3.49 3.4 9 Z`, `8.00 -8.0 0 Z`), or it is zero at the end of the row (`VAT 0% 25.80 0.0 0`). A rebate row keeps its minus sign this way. |
 | D11 | The reader can also set a gap after the first digits of a total (`TOTAL 45 4.75`). A total or payment row keeps the short number joined in front (454.75) only when the printed parts confirm it: the total before tax plus the tax, or the gross of every tax group. A rate read with the letter O (`O%`) is a rate of 0. |
+| D12 | An invoice table: description, quantity, price before VAT, VAT, price (`Home Broadband 1 £20.83 £4.17 £25.00`). Two or more prices before the line amount are columns, never part of the name; a bare count before them is the quantity. A column is the unit price only when the count times it gives the line. |
 
 A total printed twice (at the top and on the payment line) counts once. Numbers that are not money (distances, times, dates) have no currency form and are not amounts.
 
