@@ -317,7 +317,9 @@ jobs:
         run: pnpm --filter @balance/web build
 
       - name: End-to-end tests, ${{ matrix.part }}
-        run: pnpm --filter @balance/e2e exec playwright test --trace off $ARGS
+        run: |
+          read -ra args <<< "$ARGS"
+          pnpm --filter @balance/e2e exec playwright test --trace off "${args[@]}"
         env:
           ARGS: ${{ matrix.args }}
           CI: 'true'
