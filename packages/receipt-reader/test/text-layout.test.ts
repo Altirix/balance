@@ -90,6 +90,8 @@ describe('readReceiptLayout on the clean receipt text', () => {
       tipMinor: null,
       serviceMinor: null,
       discountMinor: null,
+      openingBalanceMinor: null,
+      closingBalanceMinor: null,
       taxIncludedStated: null,
       taxGroups: [
         { code: 'A', rateBasisPoints: 2000, netMinor: 16374, taxMinor: 3274, grossMinor: 19648 },

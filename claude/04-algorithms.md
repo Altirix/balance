@@ -744,6 +744,14 @@ Some shops send the receipt as a PDF or show it in their app. The scan reads the
 
 A total printed twice (at the top and on the payment line) counts once. Numbers that are not money (distances, times, dates) have no currency form and are not amounts.
 
+**Rules for bills.** A supplier's bill (broadband, phone, energy) read as a PDF has its own shapes. These rules are in the layout reader too.
+
+| Rule | What it does |
+|---|---|
+| B1 | Account balances are not payments. "Balance brought forward", "previous balance" and "opening balance" give the balance before the bill. "Balance", "new balance", "closing balance" and "carried forward" give the balance after it. A balance with "credit" or "CR" on its row is a credit. Suppliers print the opening balance's sign their own way, so only the sums tell a credit from a debt. When the opening balance less the bill's total is the credit left after it, the credit paid the bill. The credit used becomes a discount of the whole bill, and the total is what was left to pay. A £25.00 bill on an account £49.88 in credit, leaving £24.88 of credit, is £0.00 to pay. A debt brought forward leaves the total as printed. |
+| B2 | A row with a price before and after its discounts (`£49.00 £25.00`, the first struck through), with discount rows under it that add up to the gap, is the price before them. The discount rows are that line's discounts. Neither amount is a second reading to choose from. |
+| B3 | "Detail" and "details" are column header words (`Detail Amount`). Rows right above a column header are headings of the table (`Talk`) and are never names. A note under a line ("Offer end date: 29th August 2027", "valid until", "credit goes towards") is neither an item nor part of a name. |
+
 ### 3.14 Joining the photos of a long receipt
 
 A long receipt is read from several photos. `mergeReceiptPages` in the receipt reader joins their lines into one list. Code: `packages/receipt-reader/src/text/merge.ts` and `align.ts`. Tests: `merge.test.ts` and `merge-simulation.test.ts`.
