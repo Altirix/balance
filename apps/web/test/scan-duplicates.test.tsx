@@ -1,17 +1,21 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import type { ScanDraft } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
-import { getScanStatus } from '../src/api/scan';
 import { resetScanStatus } from '../src/features/scan/status';
-import { runScan } from '../src/features/scan/run';
 import { en } from '../src/i18n/en';
 import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
-import { closeItem, itemRowNames, openItem, sc } from './scanned-support';
+import { scanServer, serverAnswers, useScanClock } from './scan-edges';
+import { choosePhotos, photo, readOnServerOnly, renderScan } from './scan-screen-support';
+import {
+  closeItem,
+  expectScanned,
+  itemRowNames,
+  openItem,
+  sc,
+  totalCheckSentence,
+} from './scanned-support';
 
 /*
  * Lines read twice (board ScanItemsFlags): a stretch of lines read twice from two photos of the
@@ -20,29 +24,24 @@ import { closeItem, itemRowNames, openItem, sc } from './scanned-support';
  * the lines.
  */
 
-vi.mock('../src/api/scan', () => ({
-  getScanStatus: vi.fn(),
-  startScan: vi.fn(),
-  readScanJob: vi.fn(),
-}));
-vi.mock('../src/features/scan/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/run')>()),
-  runScan: vi.fn(),
+vi.mock('../src/api/scan', () => import('./scan-edges').then((m) => m.scanApi));
+vi.mock('../src/features/attachments/image', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
+  prepareImage: (await import('./scan-edges')).fakePrepare,
 }));
 
 beforeEach(async () => {
   await seedWithDan();
   resetScanStatus();
+  scanServer.reset();
+  useScanClock();
   window.localStorage.clear();
   window.sessionStorage.clear();
-  vi.mocked(getScanStatus).mockReset().mockResolvedValue({
-    enabled: true,
-    max_image_bytes: 2_097_152,
-    max_image_side: 4096,
-    scans_per_group_per_day: 20,
-  });
 });
-afterEach(resetAll);
+afterEach(async () => {
+  vi.useRealTimers();
+  await resetAll();
+});
 
 const item = (name: string, minor: number) => ({
   name,
@@ -64,16 +63,12 @@ function draftOf(names: readonly [string, number][], total: number): ScanDraft {
 }
 
 async function openReview(draft: ScanDraft) {
-  vi.mocked(runScan).mockResolvedValue({ kind: 'done', draft, warnings: [] });
-  render(<App router={createMemoryRouter(routes, { initialEntries: ['/group/scan'] })} />);
-  // External LLM only: turn it on, then turn on-device OCR off.
-  await userEvent.click(await screen.findByRole('button', { name: 'External LLM' }));
-  await userEvent.click(screen.getByRole('button', { name: 'On-device OCR' }));
-  await userEvent.upload(
-    await screen.findByTestId('scan-file-input'),
-    new File(['x'], 'r.jpg', { type: 'image/jpeg' }),
-  );
-  await screen.findByRole('heading', { level: 1, name: en.scan.scanned.title });
+  scanServer.reads(draft);
+  renderScan();
+  await readOnServerOnly();
+  await choosePhotos(photo('r.jpg'));
+  await serverAnswers();
+  await expectScanned();
 }
 
 const A: [string, number] = ['Milk 2L', 150];
@@ -93,7 +88,7 @@ describe('lines read twice', () => {
       'Cheese 4.50',
     ]);
     // The lines come to £ 4.20 more than the printed total: the red total card says so.
-    expect(totalCard()).toHaveTextContent('£ 4.20');
+    expect(totalCheckSentence()).toBe(sc.totalCheck.more('£ 4.20'));
     const user = userEvent.setup();
     for (const name of ['Bread', 'Eggs 12']) {
       const sheet = await openItem(name, user);
@@ -107,7 +102,7 @@ describe('lines read twice', () => {
       'Apples 2.50',
       'Cheese 4.50',
     ]);
-    expect(document.querySelector('.total-check')).toBeNull();
+    expect(totalCheckSentence()).toBeNull();
   }, 20_000);
 
   it('flags the copies even when the printed total agrees with the lines as they are', async () => {
@@ -118,7 +113,7 @@ describe('lines read twice', () => {
       `Eggs 12 ×2${sc.flags.twice} 6.00`,
       'Apples 2.50',
     ]);
-    expect(document.querySelector('.total-check')).toBeNull();
+    expect(totalCheckSentence()).toBeNull();
   }, 20_000);
 
   it('does not flag one item bought twice', async () => {
@@ -154,7 +149,7 @@ describe('a copy in the item sheet', () => {
       'Apples 2.50',
       'Cheese 4.50',
     ]);
-    expect(document.querySelector('.total-check')).toBeNull();
+    expect(totalCheckSentence()).toBeNull();
   }, 20_000);
 
   it('keeps both, and asks no more', async () => {
@@ -215,10 +210,3 @@ describe('the places of a combined item', () => {
     expect(itemRowNames()).toEqual(['Milk 2L ×2 4.00', 'Bread 1.20']);
   }, 20_000);
 });
-
-/** The red card of a printed total that the lines do not reach (board ScanItemsFlags). */
-function totalCard(): HTMLElement {
-  const card = document.querySelector<HTMLElement>('.total-check');
-  if (card === null) throw new Error('no total card');
-  return card;
-}

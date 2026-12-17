@@ -1,42 +1,61 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { getDb } from '../src/db/schema';
+import { buildGroupLink } from '../src/group/link';
 import { en } from '../src/i18n/en';
 import { GroupLinkSheet } from '../src/screens/security/GroupLinkSheet';
+import { resetAll } from './helpers';
+import { makeDevice, makeWorld, SYNC_TOKEN, type World } from './sync/support';
+
+/*
+ * The "Get a new link?" sheet with the real database and rotation. Only the server is a fake: it
+ * takes the new token, and sends everything else to the sync fake server. The stored row moves
+ * on a moment after the server answers, so the sheet must not take the row it still has for the
+ * new one.
+ */
 
 const s = en.security.link;
-const GROUP = 'group-1';
 
-/** The stored group row as the live query gives it. The test moves it on by hand. */
-const stored = vi.hoisted(() => ({ row: { token: 'old-token', pin_set: false } }));
+let w: World;
 
-vi.mock('../src/db/live', () => ({ useLiveQuery: () => stored.row }));
-vi.mock('../src/db/schema', () => ({ getDb: () => ({}) }));
-vi.mock('../src/group/security', () => ({
-  rotateLink: () => Promise.resolve({ kind: 'done', pinSet: false }),
-}));
-
-afterEach(() => {
-  stored.row = { token: 'old-token', pin_set: false };
+beforeEach(async () => {
+  await resetAll();
+  w = makeWorld();
+  await makeDevice(w, w.ben, 'device-b', getDb());
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    new URL(String(input), 'http://local').pathname.endsWith('/link')
+      ? Promise.resolve(Response.json({ pin_set: false }))
+      : w.server.fetch(input, init),
+  );
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** Every text the page showed from now on, one entry per change of the page. */
+function watchPage(): string[] {
+  const seen: string[] = [];
+  const observer = new MutationObserver(() => seen.push(document.body.textContent ?? ''));
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+  onTestFinished(() => observer.disconnect());
+  return seen;
+}
+
 describe('group link sheet', () => {
-  it('never shows the replaced link as the new one while the stored row lags', async () => {
+  it('shows only the new link, never the replaced one, once the link is changed', async () => {
+    render(<GroupLinkSheet groupId={w.groupId} returnRef={{ current: null }} onClose={() => {}} />);
     const user = userEvent.setup();
-    const view = render(
-      <GroupLinkSheet groupId={GROUP} returnRef={{ current: null }} onClose={() => {}} />,
-    );
-    await user.click(screen.getByRole('button', { name: s.confirm }));
+    const seen = watchPage();
 
-    // The rotation is done, but the live query still gives the old row.
-    expect(screen.queryByRole('button', { name: s.copy })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: s.confirm }));
 
-    stored.row = { token: 'new-token', pin_set: false };
-    view.rerender(
-      <GroupLinkSheet groupId={GROUP} returnRef={{ current: null }} onClose={() => {}} />,
-    );
     const pill = await screen.findByRole('button', { name: s.copy });
-    expect(pill.textContent).toContain('new-token');
-    expect(pill.textContent).not.toContain('old-token');
+    const row = await getDb().groups.get(w.groupId);
+    expect(row?.token).not.toBe(SYNC_TOKEN);
+    expect(pill).toHaveTextContent(buildGroupLink(w.groupId, String(row?.token)));
+    const oldLink = buildGroupLink(w.groupId, SYNC_TOKEN);
+    expect(seen.filter((text) => text.includes(oldLink))).toEqual([]);
   });
 });

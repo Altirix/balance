@@ -1,20 +1,30 @@
 import { emptyState } from '@balance/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveReviewDraft } from '../src/features/scan/draft-slot';
 import { loadReviewDraft, loadScanForm } from '../src/features/scan/draft-store';
 import { emptyReview } from '../src/features/scan/review';
-import { runScan, type ScanLimits } from '../src/features/scan/run';
+import type { ScanLimits } from '../src/features/scan/run';
 import { ScanSession, type ScanEnv } from '../src/features/scan/session';
 import { addPhotos, emptyPhotoList } from '../src/features/scan/stitch/photos';
+import { scanServer, serverAnswers, useScanClock } from './scan-edges';
 import { restaurantDraft } from './scan-support';
 
-vi.mock('../src/features/scan/run', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/features/scan/run')>()),
-  runScan: vi.fn(),
+// The edges: the scan server and the image pipeline.
+vi.mock('../src/api/scan', () => import('./scan-edges').then((m) => m.scanApi));
+vi.mock('../src/features/attachments/image', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
+  prepareImage: (await import('./scan-edges')).fakePrepare,
 }));
 
 const GROUP = 'g-session';
-const limits = { provider: 'anthropic', max_photos: 3 } as unknown as ScanLimits;
+const limits: ScanLimits = {
+  enabled: true,
+  max_image_bytes: 2_097_152,
+  max_image_side: 4096,
+  scans_per_group_per_day: 20,
+  provider: 'anthropic',
+  max_photos: 3,
+};
 
 function envOf(over: Partial<ScanEnv> = {}): ScanEnv {
   return {
@@ -35,9 +45,13 @@ function envOf(over: Partial<ScanEnv> = {}): ScanEnv {
 
 const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg' });
 
+beforeEach(() => {
+  scanServer.reset();
+  useScanClock();
+});
 afterEach(() => {
+  vi.useRealTimers();
   sessionStorage.clear();
-  vi.mocked(runScan).mockReset();
 });
 
 describe('scan session', () => {
@@ -80,18 +94,15 @@ describe('scan session', () => {
 
   it('reads photos on the server and goes back to the review as it was on a cancel', async () => {
     const session = new ScanSession(envOf({ limits, serverMax: 3 }));
-    vi.mocked(runScan).mockResolvedValueOnce({
-      kind: 'done',
-      draft: restaurantDraft(),
-      warnings: [],
-    });
+    scanServer.reads(restaurantDraft());
     session.pick([photo('a.jpg'), photo('b.jpg')], { mode: 'server', both: false });
     expect(session.get().phase).toMatchObject({ kind: 'working', path: 'server', photos: 2 });
+    await serverAnswers();
     await vi.waitFor(() => expect(session.get().phase.kind).toBe('review'));
     const read = session.get().review;
     expect(read).toMatchObject({ scanned: true, serverPhotos: 2 });
 
-    vi.mocked(runScan).mockReturnValueOnce(new Promise(() => {}));
+    scanServer.holds();
     session.send(addPhotos(session.get().list, [photo('c.jpg')], 3).list);
     expect(session.get().phase.kind).toBe('working');
     session.cancel();

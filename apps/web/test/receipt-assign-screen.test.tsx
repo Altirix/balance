@@ -1,11 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, type RouteObject } from '../src/app/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { deleteExpense, updateExpense } from '../src/features/expenses/actions';
-import { saveAssignments } from '../src/features/receipt-assign/actions';
 import { ASSIGN_ROUTE_PATTERN, LONG_PRESS_MS } from '../src/features/receipt-assign/constants';
 import { ReceiptAssign } from '../src/screens/receipt-assign';
 import { en } from '../src/i18n/en';
@@ -13,17 +12,10 @@ import { outboxEvents } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import { receiptPayload, seedReceipt } from './receipt-support';
 
-// The real writer, watched: a tap that the screen sends to the outbox goes through it.
-vi.mock('../src/features/receipt-assign/actions', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/features/receipt-assign/actions')>();
-  return { ...actual, saveAssignments: vi.fn(actual.saveAssignments) };
+afterEach(async () => {
+  vi.useRealTimers();
+  await resetAll();
 });
-const writes = vi.mocked(saveAssignments);
-
-beforeEach(() => {
-  writes.mockClear();
-});
-afterEach(resetAll);
 
 const s = en.receipt.assign;
 
@@ -49,8 +41,8 @@ function renderAssign(expenseId: string, tapWindowMs?: number) {
 
 /**
  * Closes the screen. The tap queue writes what still waits when the screen goes away, and its
- * writer starts in the next microtask, so after this every tap that was not discarded has
- * reached `saveAssignments`. No wait on the clock.
+ * writer starts in the next microtask, so after this every tap that was not discarded is on
+ * its way to the outbox. No wait on the clock.
  */
 async function closeScreen(router: { unmount: () => void }) {
   await act(async () => {
@@ -271,10 +263,14 @@ describe('assign screen: tapping', () => {
     renderAssign(g.expenseId);
     await screen.findByRole('button', { name: /^Salad, / });
     const salad = line('Salad');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
     fireEvent.pointerDown(salad);
-    await act(() => new Promise((r) => setTimeout(r, LONG_PRESS_MS + 80)));
+    act(() => vi.advanceTimersByTime(LONG_PRESS_MS + 80));
     fireEvent.pointerUp(salad);
     fireEvent.click(salad);
+    vi.useRealTimers();
+
     expect(screen.getByRole('group', { name: s.sharesGroup('Salad') })).toBeVisible();
     expect(line('Salad')).toHaveAttribute('aria-pressed', 'false');
     // A short press still toggles. Its event is the only one: the long press queued nothing.
@@ -422,7 +418,6 @@ describe('assign screen: offline and a receipt that changes under it', () => {
       '/expenses',
     );
     await closeScreen(router);
-    expect(writes).toHaveBeenCalledTimes(1);
     expect(await tapEvents()).toHaveLength(1);
   });
 
@@ -437,7 +432,6 @@ describe('assign screen: offline and a receipt that changes under it', () => {
     await expectHeading({ name: s.deletedTitle });
     // Closing the screen writes every tap that still waits: the discarded one must not be among them.
     await closeScreen(router);
-    expect(writes).not.toHaveBeenCalled();
     expect(await tapEvents()).toHaveLength(0);
   });
 
