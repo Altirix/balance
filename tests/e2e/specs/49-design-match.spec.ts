@@ -1859,6 +1859,9 @@ const ACCOUNT = {
     { id: 2, label: 'Laptop', created_on: '2026-11-20', last_used_on: '2026-12-10' },
   ],
   sessions: 2,
+  sso: null,
+  recovery: true,
+  link_only: false,
 };
 
 /**
