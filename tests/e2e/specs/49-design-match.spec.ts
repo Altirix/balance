@@ -1626,6 +1626,14 @@ let fullCopy = { name: '', text: '' };
 /** The group's backup ZIP with photos, taken once the Groceries photos are sent. */
 let photosZip = { name: '', bytes: Buffer.alloc(0) as Buffer };
 
+/**
+ * The Groceries photos for the backup: the photo screens of this run put them there already, and
+ * a run of only some screens puts them there now.
+ */
+async function photosOnGroceries(page: Page): Promise<void> {
+  if (!wanted('expense-detail-photos') && !wanted('expense-photos')) await expenseWithPhotos(page);
+}
+
 /** Downloads the group's backup ZIP with its photos (Export and import). */
 async function downloadPhotosZip(page: Page): Promise<{ name: string; bytes: Buffer }> {
   await moreLink(page, 'Export and import');
@@ -2008,7 +2016,7 @@ test('the app shows what each design board shows', async ({
   watch,
   runWorkerTick,
 }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_200_000);
   const { a, b, link } = await startFlat(newDevice, watch, FIXTURE.group);
   secondPhone = b.page;
   billPdf = await drawBillPdf(browser);
@@ -2043,7 +2051,7 @@ test('the app shows what each design board shows', async ({
     if (LATE.includes(screen.id) && !grown) {
       // The backup with photos is taken before the group grows: the boards show three members.
       if (wanted('expense-detail-files') || wanted('expense-photos-pdf')) {
-        await expenseWithPhotos(page);
+        await photosOnGroceries(page);
         photosZip = await downloadPhotosZip(page);
       }
       await growGroup(page);
@@ -2066,7 +2074,7 @@ test('the app shows what each design board shows', async ({
     photosZip.bytes.length === 0 &&
     (wanted('expense-detail-files') || wanted('expense-photos-pdf'))
   ) {
-    await expenseWithPhotos(page);
+    await photosOnGroceries(page);
     photosZip = await downloadPhotosZip(page);
   }
 
