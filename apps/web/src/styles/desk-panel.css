@@ -22,8 +22,11 @@
 .desk-panel--modal {
   position: fixed;
   z-index: 21;
-  inset: var(--space-3) var(--space-3) var(--space-3) auto;
-  width: 460px;
+  /* Its right edge lines up with the header pill's (desktop.css --size-content-max), so it opens
+     over the page it came from, not at the far edge of a wide window. */
+  inset: var(--space-3) max(var(--space-6), calc((100vw - var(--size-content-max)) / 2))
+    var(--space-3) auto;
+  width: min(560px, calc(100vw - 2 * var(--space-3)));
   overflow-y: auto;
   padding: var(--space-3) var(--space-6) 0;
   border-radius: var(--radius-card);

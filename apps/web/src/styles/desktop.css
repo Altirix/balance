@@ -6,6 +6,8 @@
  */
 .app-shell--wide {
   --size-content-max: 1180px;
+  /* The tabs are in the header: no tab bar to keep room for at the bottom. */
+  --size-nav-space: 0px;
 }
 
 .app-shell--wide .app-header {
@@ -46,9 +48,19 @@
   content: '/ ';
 }
 
+/* The screen's one action (share, +) sits in a slot kept at the pill's end on every screen, so the
+   tabs stay in the same place whether a screen has an action or not. */
+.app-shell--wide .app-header__inner {
+  position: relative;
+  padding-inline-end: calc(var(--space-1) + var(--size-touch) + var(--space-3));
+}
+
 .app-shell--wide .app-header .screen-bar > .page-header__action,
 .app-shell--wide .app-header .screen-bar > .icon-button {
-  order: 3;
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  top: 50%;
+  translate: 0 -50%;
 }
 
 /* Summary's period is part of the title, "/ summary · Dec 2026", not an action at the far end. */

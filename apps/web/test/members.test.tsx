@@ -133,13 +133,11 @@ describe('members screen', () => {
     const field = await screen.findByLabelText(en.common.name);
     await userEvent.clear(field);
     await userEvent.type(field, 'Benjamin');
-    await userEvent.click(screen.getByRole('button', { name: m.detail.saveName }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
 
     expect(await screen.findByText(m.detail.renamed('Benjamin'))).toBeVisible();
     // Saved: nothing is left to save, so the footer's Save goes.
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: m.detail.saveName })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: en.common.save })).toBeNull());
     const [event] = await outboxEvents();
     expect(event).toMatchObject({
       type: 'member.updated',
@@ -153,6 +151,11 @@ describe('members screen', () => {
     renderMembers();
     await manage('Chloe');
     await pickFormDate('2025-11-15', m.detail.leaveLabel);
+
+    // The picked day waits in its row for the footer's Save, like a typed name.
+    expect(screen.getByLabelText(m.detail.leaveLabel)).toHaveTextContent('15 Nov');
+    expect(screen.queryByRole('heading', { name: m.impact.title })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
 
     // Confirm step: nothing is saved yet.
     await expectHeading({ name: m.impact.title });
@@ -189,6 +192,7 @@ describe('members screen', () => {
     renderMembers();
     await manage('Ben');
     await pickFormDate('2025-12-31', m.detail.leaveLabel);
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     expect(await screen.findByText(m.impact.none)).toBeVisible();
     expect(screen.queryByText(/still owes|still owed/)).toBeNull();
   });
@@ -209,6 +213,7 @@ describe('members screen', () => {
     renderMembers();
     await manage('Chloe');
     await pickFormDate('2025-11-15', m.detail.leaveLabel);
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     await userEvent.click(await screen.findByRole('button', { name: m.impact.confirm }));
     await screen.findByText(m.impact.saved('Chloe'));
 
@@ -218,6 +223,7 @@ describe('members screen', () => {
     expect(screen.getByText(m.errors.PERIODS_OVERLAP)).toBeVisible();
 
     await pickFormDate('2026-01-05', m.detail.rejoinLabel);
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     expect(await screen.findByText(/^Chloe will be active again from 5 Jan/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
@@ -238,6 +244,7 @@ describe('members screen', () => {
     renderMembers();
     await manage('Chloe');
     await pickFormDate('2025-11-15', m.detail.leaveLabel);
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     await userEvent.click(await screen.findByRole('button', { name: m.impact.confirm }));
     await screen.findByText(m.impact.saved('Chloe'));
 
@@ -247,6 +254,7 @@ describe('members screen', () => {
     expect(screen.getByText(m.errors.LEAVE_BEFORE_JOIN)).toBeVisible();
 
     await pickFormDate('2025-12-20', m.detail.leaveLabel);
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     expect(
       await screen.findByText(/^Chloe will be active up to and including 20 Dec/),
     ).toBeVisible();
@@ -257,6 +265,7 @@ describe('members screen', () => {
     await userEvent.click(screen.getByLabelText(m.detail.leaveLabel));
     const sheet = await screen.findByRole('dialog', { name: m.detail.leaveLabel });
     await userEvent.click(within(sheet).getByRole('button', { name: m.detail.removeLeave }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
     expect(await screen.findByText(m.impact.leaveRemoved('Chloe'))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(3));
