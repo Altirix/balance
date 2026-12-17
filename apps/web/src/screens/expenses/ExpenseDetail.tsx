@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Link, useParams } from '../../app/router';
 import {
   isOpenReceipt,
@@ -7,19 +6,15 @@ import {
   type ExpenseRecord,
   type ProjectionState,
 } from '@balance/core';
-import { AmountHero, Money } from '../../components/AmountHero';
 import { SectionLabel } from '../../components/Card';
 import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
-import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { PencilIcon, UndoIcon } from '../../components/icons';
-import { useRateDirection } from '../../features/currency/rate-direction';
-import { ratePair, sourceText } from '../../features/currency/rate-text';
 import { formatWithBase } from '../../features/currency/format';
 import { formatAmount } from '../../features/expenses/format';
-import { inactiveOnDate, initialOf, memberName } from '../../features/expenses/members';
+import { inactiveOnDate, memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext } from '../../features/expenses/state';
-import { categoryDisplay, payerNamesOf } from '../../features/expenses/view';
+import { payerNamesOf } from '../../features/expenses/view';
 import { billOfExpense, estimateBasis } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
 import { formatShortDate, joinNames } from '../../group/format';
@@ -29,8 +24,7 @@ import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
 import { DeleteAction } from './DeleteAction';
 import { RESTORE_LIST } from './ExpensesList';
 import { NotFound } from './NotFound';
-import { Avatar } from './fields';
-import { RatePair } from './RatePair';
+import { Fields, Hero, Rows, type MoneyLine } from './detail-parts';
 
 /**
  * Expense detail (board ExpenseDetail): the edit pencil, the title and the big amount, a card of
@@ -161,137 +155,6 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
   );
 }
 
-type Refunded = Exclude<NonNullable<ReturnType<typeof refundStatus>>, { kind: 'none' }>;
-
-/** The title as the hero's label (the screen's heading), the amount and its marks. */
-function Hero(props: {
-  record: ExpenseRecord;
-  refunded: Refunded | null;
-  both: (n: number, baseN: number) => string;
-  foreign: boolean;
-}) {
-  const { record, refunded, both, foreign } = props;
-  const { data } = record;
-  return (
-    <>
-      <AmountHero label={data.title} labelKind={{ title: 'screen-title' }}>
-        <Money
-          text={
-            data.estimate === true
-              ? t.expenses.list.rowApprox(both(data.amount, data.base_amount))
-              : both(data.amount, data.base_amount)
-          }
-        />
-        {foreign && data.rate_source === 'provisional' ? <ProvisionalMark /> : null}
-        {data.amount < 0 ? <span className="badge">{t.common.refund}</span> : null}
-        {refunded ? (
-          <span className="badge">
-            {refunded.kind === 'full' ? t.common.refunded : t.refunds.tagPartial}
-          </span>
-        ) : null}
-        {record.lastSeq === null ? (
-          <span className="badge">{t.expenses.common.pendingBadge}</span>
-        ) : null}
-      </AmountHero>
-      {refunded ? (
-        <p className="detail-refund-state">
-          {refunded.kind === 'full'
-            ? t.common.refunded
-            : t.refunds.partly(
-                formatAmount(refunded.refunded, data.currency),
-                formatAmount(refunded.amount, data.currency),
-              )}
-        </p>
-      ) : null}
-    </>
-  );
-}
-
-/** The fields: refund of, paid by, date, rate, category, bill and split. */
-function Fields(props: {
-  state: ProjectionState;
-  record: ExpenseRecord;
-  original: ReturnType<typeof refundOriginal>;
-  base: string;
-  payerNames: readonly string[];
-  today: string;
-}) {
-  const { state, record, original, base, payerNames, today } = props;
-  const { data } = record;
-  const foreign = data.currency !== base;
-  const direction = useRateDirection();
-  return (
-    <dl className="detail-list">
-      {original === undefined ? null : (
-        <Field label={t.common.refundOf}>
-          {original.deleted ? (
-            t.refunds.originalDeleted(original.data.title)
-          ) : (
-            <Link to={`/expenses/${original.id}`}>{t.refunds.refundOf(original.data.title)}</Link>
-          )}
-        </Field>
-      )}
-      <Field label={t.common.paidBy}>
-        {data.payers.length > 1 ? t.expenses.list.severalPaid(payerNames) : payerNames[0]}
-      </Field>
-      <Field label={t.common.date}>{formatShortDate(data.expense_date, today)}</Field>
-      {foreign ? (
-        <>
-          <Field label={t.common.exchangeRate}>
-            <RatePair
-              text={ratePair(
-                { status: 'ready', rate: data.rate, source: data.rate_source, rateDate: null },
-                data.currency,
-                base,
-                direction,
-              )}
-            />
-          </Field>
-          <Field label={t.common.rateSource}>{sourceText(data.rate_source)}</Field>
-          <Field label={t.currency.rate.detailDate}>
-            {data.rate_date === undefined
-              ? t.currency.rate.dateNone
-              : formatShortDate(data.rate_date, today)}
-          </Field>
-        </>
-      ) : null}
-      <Field label={t.common.category}>{categoryDisplay(state, data.category_id).label}</Field>
-      <BillField bill={billOfExpense(state, record)} />
-      <Field label={t.common.split}>
-        {t.expenses.detail.splitLine(t.expenses.methods[data.split.method], data.shares.length)}
-      </Field>
-    </dl>
-  );
-}
-
-type MoneyLine = { member_id: string; amount: number; base_amount: number };
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-/** Repeats (16 Dec): the bill the expense is a run of, how often, and whether it varies. */
-function BillField({ bill }: { bill: ReturnType<typeof billOfExpense> }) {
-  if (bill === null) return null;
-  const r = t.recurring;
-  return (
-    <Field label={r.repeatsLabel}>
-      {bill.title === null ? (
-        r.markDeleted
-      ) : (
-        <Link to={`/more/recurring/${bill.id}`} aria-label={r.detailLink(bill.title)}>
-          {r.repeatsLine(bill.title, r.everyWord[bill.frequency], bill.varies)}
-        </Link>
-      )}
-    </Field>
-  );
-}
-
 /** A run that counts an estimate: what it is, and the way to put in the real bill. */
 function EstimateNotice(props: { state: ProjectionState; record: ExpenseRecord }) {
   const { record } = props;
@@ -309,29 +172,6 @@ function EstimateNotice(props: { state: ProjectionState; record: ExpenseRecord }
         </div>
       </div>
     </div>
-  );
-}
-
-/** A titled card of members with an amount each: the payers or the shares. */
-function Rows(props: {
-  title: string;
-  rows: readonly { id: string; name: string; who: string; amount: string }[];
-}) {
-  return (
-    <section className="card-section">
-      <SectionLabel>{props.title}</SectionLabel>
-      <ul className="card__rows card detail-shares">
-        {props.rows.map((row) => (
-          <li key={row.id} className="card__row">
-            <span className="card__who">
-              <Avatar letter={initialOf(row.name)} />
-              {row.who}
-            </span>
-            <span className="detail-shares__amount">{row.amount}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

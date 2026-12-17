@@ -50,6 +50,15 @@
   color: var(--color-text-muted);
 }
 
+[data-tone='deleted'] .amount-hero__title {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+[data-tone='deleted'] .amount-hero__amount {
+  color: var(--color-text-muted);
+}
+
 [data-tone='owes'] .amount-hero__amount {
   color: var(--color-error);
 }

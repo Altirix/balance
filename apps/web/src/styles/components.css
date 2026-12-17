@@ -863,6 +863,78 @@ button.more__row:hover {
   margin-top: var(--space-5);
 }
 
+/* A page that stands for an event (boards GroupDeleted, NotFound): mark, heading, one line,
+   one full-width action. Left-aligned, unlike .empty-state. */
+.status-page {
+  display: grid;
+  justify-items: start;
+  margin-top: var(--space-6);
+}
+
+.status-page__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-lg);
+  background: var(--color-track);
+  color: var(--color-text-soft);
+}
+
+.status-page__tile .icon {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.8;
+}
+
+.status-page__code {
+  margin: var(--space-4) 0 0;
+  color: var(--color-accent-soft-border);
+  font-family: var(--font-mono);
+  font-size: 4.5rem;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.status-page__title {
+  margin: 18px 0 0;
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.status-page__code + .status-page__title {
+  margin-top: var(--space-1);
+}
+
+.status-page__text {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.status-page__text > p {
+  margin: 0;
+}
+
+.status-page__text > * + * {
+  margin-top: var(--space-2);
+}
+
+.status-page > .button,
+.status-page__actions {
+  justify-self: stretch;
+  margin-top: 28px;
+}
+
+.status-page__actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
 /* Nothing in a card or a sheet list: one muted line (sweep 03). */
 .empty-line {
   margin: 0;

@@ -7,6 +7,7 @@ import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getDeviceId } from '../src/db/identity';
 import { getDb } from '../src/db/schema';
+import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { activityRows, entriesOf, entryOf } from './activity-support';
 import { FOOD, LogBuilder } from './activity-seed';
@@ -587,7 +588,7 @@ describe('open an entry', () => {
     expect(router.state.location.pathname).toMatch(/^\/expenses\//);
   });
 
-  it('opens a read-only view of a deleted expense', async () => {
+  it('opens a deleted expense read-only, and restores it from there', async () => {
     const log = new LogBuilder();
     log.createGroup();
     const taxi = log.expense('Taxi', 2000, 'Ben', ['Ana', 'Ben'], {
@@ -606,15 +607,20 @@ describe('open an entry', () => {
     const item = entryOf(list, 'You deleted Taxi');
     await userEvent.click(within(item).getByRole('button', { expanded: false }));
     await userEvent.click(within(item).getByRole('link', { name: a.links.viewDeleted('Taxi') }));
-    expect(
-      await screen.findByRole('heading', { name: a.deleted.title('Taxi') }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(a.deleted.readOnly)).toBeInTheDocument();
-    expect(screen.getByText('Amount £ 20.00')).toBeInTheDocument();
-    expect(screen.getByText('Paid by Ben')).toBeInTheDocument();
-    expect(screen.getByText(a.deleted.deletedBy('Ana', '22 Nov 11:00'))).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    const view = await screen.findByRole('region', { name: 'Taxi' });
+    expect(within(view).getByText(a.deleted.readOnly)).toBeInTheDocument();
+    expect(within(view).getByText(a.deleted.deletedBy('You', '22 Nov 11:00'))).toBeInTheDocument();
+    expect(view).toHaveTextContent('£ 20.00');
+    expect(view).toHaveTextContent(/Paid by\s*Ben/);
     expect(screen.queryByRole('link', { name: /edit/i })).not.toBeInTheDocument();
+
+    await userEvent.click(within(view).getByRole('button', { name: a.deleted.restoreExpense }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: a.deleted.restoreExpense }));
+    await waitFor(async () => {
+      const state = await loadState(log.groupId);
+      expect(state.expenses[taxi.entity_id]?.deleted).toBe(false);
+    });
   });
 });
 
