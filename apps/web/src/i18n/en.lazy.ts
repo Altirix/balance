@@ -1,5 +1,6 @@
 import { account } from './en.account';
 import { assign } from './en.assign';
+import { billCheck } from './en.bill-check';
 import { exportData } from './en.export';
 import { splitwise } from './en.import';
 import { members } from './en.members';
@@ -15,6 +16,7 @@ import { summary } from './en.summary';
 export const lazyCopy = {
   account,
   assign,
+  billCheck,
   exportData,
   members,
   pictures,

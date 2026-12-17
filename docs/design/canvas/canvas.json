@@ -3857,6 +3857,60 @@
    "w": 390,
    "x": 470,
    "y": 3800
+  },
+  "BillCheck.dc.html": {
+   "h": 1008,
+   "is_interactive": true,
+   "page": "billcheck",
+   "title": "Check the bill: lines add up, the estimate replaced",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "BillCheckDark.dc.html": {
+   "h": 1008,
+   "is_interactive": true,
+   "page": "billcheck",
+   "title": "Check the bill: lines add up, the estimate replaced, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "BillCheckDiffers.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "billcheck",
+   "title": "Check the bill: a fixed line no longer adds up, Save anyway",
+   "w": 390,
+   "x": 940,
+   "y": 0
+  },
+  "BillCheckDiffersDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "billcheck",
+   "title": "Check the bill: a fixed line no longer adds up, Save anyway, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 0
+  },
+  "BillCheckLine.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "billcheck",
+   "title": "Check the bill: fix a line sheet",
+   "w": 390,
+   "x": 1880,
+   "y": 0
+  },
+  "BillCheckLineDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "billcheck",
+   "title": "Check the bill: fix a line sheet, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 0
   }
  },
  "createdOnFiles": {
@@ -5938,7 +5992,13 @@
   "ScanItemsDeskCheck.dc.html",
   "ScanItemsDeskCheckDark.dc.html",
   "ScanItemsDeskCheckFolded.dc.html",
-  "ScanItemsDeskCheckFoldedDark.dc.html"
+  "ScanItemsDeskCheckFoldedDark.dc.html",
+  "BillCheck.dc.html",
+  "BillCheckDark.dc.html",
+  "BillCheckDiffers.dc.html",
+  "BillCheckDiffersDark.dc.html",
+  "BillCheckLine.dc.html",
+  "BillCheckLineDark.dc.html"
  ],
  "pages": [
   {
@@ -5980,6 +6040,10 @@
   {
    "id": "expensedetail",
    "name": "Expense details"
+  },
+  {
+   "id": "billcheck",
+   "name": "Check the bill"
   },
   {
    "id": "refund",

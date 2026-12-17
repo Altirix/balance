@@ -2231,6 +2231,36 @@
       }
     },
     {
+      "id": "bill-check",
+      "route": "/expenses/:expenseId/bill",
+      "state": "a bill PDF read, its lines add up, the estimate replaced",
+      "boards": {
+        "light": "BillCheck",
+        "dark": "BillCheckDark"
+      },
+      "uncaptured": "Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill."
+    },
+    {
+      "id": "bill-check-differs",
+      "route": "/expenses/:expenseId/bill",
+      "state": "a fixed line no longer adds up: Save off, Save anyway",
+      "boards": {
+        "light": "BillCheckDiffers",
+        "dark": "BillCheckDiffersDark"
+      },
+      "uncaptured": "Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill."
+    },
+    {
+      "id": "bill-check-line",
+      "route": "/expenses/:expenseId/bill",
+      "state": "fix a line sheet",
+      "boards": {
+        "light": "BillCheckLine",
+        "dark": "BillCheckLineDark"
+      },
+      "uncaptured": "Needs a recurring bill with an estimate run and a bill PDF to read; drawn from the app with a made-up bill."
+    },
+    {
       "id": "deleted-item",
       "route": "/activity/deleted/:entityId",
       "boards": {

@@ -65,7 +65,9 @@
       "MemberPaymentsMany",
       "MemberPaymentsManyDark",
       "RecurringEditor",
-      "RecurringEditorDark"
+      "RecurringEditorDark",
+      "BillCheck",
+      "BillCheckDark"
     ],
     "noDark": {
       "TabBar": "A part other boards show; its dark prop draws it dark.",
