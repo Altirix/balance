@@ -8,6 +8,20 @@ export function escapeRegExp(text: string): string {
 }
 
 /** The sync pill (`role=status`, named "Sync status"). */
+/**
+ * Picks an option of the app's dropdown (Paid by, Currency, Match for …): taps the field, then the
+ * option by its words.
+ */
+export async function chooseOption(trigger: Locator, option: string | RegExp): Promise<void> {
+  await trigger.click();
+  const exact = typeof option === 'string' ? { exact: true } : {};
+  await trigger
+    .page()
+    .getByRole('listbox')
+    .getByRole('option', { name: option, ...exact })
+    .click();
+}
+
 export function pill(page: Page): Locator {
   return page.getByRole('status', { name: 'Sync status' });
 }
@@ -125,7 +139,10 @@ export async function createGroup(
   await page.getByRole('link', { name: 'Create group' }).click();
   await page.getByLabel('Group name').fill(input.group);
   if (input.currency !== undefined) {
-    await page.getByLabel('Currency', { exact: true }).selectOption(input.currency);
+    await chooseOption(
+      page.getByLabel('Currency', { exact: true }),
+      new RegExp(`^${input.currency}\\b`),
+    );
   }
   await page.getByLabel('Your name').fill(input.you);
   // "Add a member" adds the first row; Enter in the last one adds the next (docs/05 flow a).
@@ -284,7 +301,7 @@ export async function addExpense(page: Page, input: ExpenseInput): Promise<void>
   await page.getByLabel('Amount', { exact: true }).fill(input.amount);
   await page.getByLabel('Description').fill(input.title);
   if (input.paidBy !== undefined)
-    await page.getByLabel('Paid by', { exact: true }).selectOption({ label: input.paidBy });
+    await chooseOption(page.getByLabel('Paid by', { exact: true }), input.paidBy);
   if (input.shares !== undefined) {
     // The split card on the form (board AddExpenseShares): no Apply step.
     await page.getByRole('tab', { name: 'Shares' }).click();
@@ -324,7 +341,7 @@ export async function enterReceiptByHand(
   await page.getByRole('button', { name: 'Use these items' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
   await page.getByLabel('Description').fill(title);
-  await page.getByLabel('Paid by', { exact: true }).selectOption({ label: paidBy });
+  await chooseOption(page.getByLabel('Paid by', { exact: true }), paidBy);
 }
 
 /** The open item sheet (board ScanItemsSheet): its name and total, then closed. */

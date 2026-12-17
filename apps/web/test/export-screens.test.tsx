@@ -12,7 +12,7 @@ import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
 import { ImportServer } from './export-server';
 import { blobText, LogMaker, richLog, seedLog } from './export-support';
-import { resetAll, TOKEN, expectHeading } from './helpers';
+import { resetAll, TOKEN, expectHeading, chooseOption } from './helpers';
 
 const s = en.exportData;
 
@@ -154,7 +154,7 @@ describe('export screen', () => {
     renderAt('/more/export');
     const open = await screen.findByRole('link', { name: new RegExp(`^${s.screen.pdfOpen}`) });
     expect(open).toHaveAttribute('href', '/more/export/print');
-    await userEvent.selectOptions(screen.getByLabelText(s.screen.period), 'custom');
+    await chooseOption(screen.getByLabelText(s.screen.period), en.summary.ranges.custom);
     await userEvent.type(screen.getByLabelText(en.common.from), '2026-01-05');
     await userEvent.type(screen.getByLabelText(en.common.to), '2026-01-31');
     expect(screen.getByRole('link', { name: new RegExp(`^${s.screen.pdfOpen}`) })).toHaveAttribute(

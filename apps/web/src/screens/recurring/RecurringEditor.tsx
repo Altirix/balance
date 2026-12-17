@@ -18,11 +18,7 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
 import { currencySymbol } from '../../features/currency/format';
-import {
-  defaultParticipantIds,
-  type MemberOption,
-  selectableMembers,
-} from '../../features/expenses/members';
+import { type MemberOption, selectableMembers } from '../../features/expenses/members';
 import { newPayersDraft } from '../../features/expenses/payers-draft';
 import { draftFromSplit } from '../../features/expenses/split-draft';
 import { type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/state';
@@ -104,7 +100,8 @@ function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']):
     currency: ctx.currency,
     date,
     payerId,
-    participantIds: defaultParticipantIds(ctx.state, date),
+    // A new bill's split starts with nobody: who shares a bill is picked, not assumed.
+    participantIds: [],
   });
 }
 

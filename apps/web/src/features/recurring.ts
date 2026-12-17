@@ -105,7 +105,7 @@ export interface RecurringDraft {
   estimateFrom: EstimateFrom;
 }
 
-/** A new bill: monthly from `date`, equal split among the given members. */
+/** A new bill: monthly from `date`, equal split among the given members (the form gives none). */
 export function newRecurringDraft(input: {
   currency: string;
   date: string;

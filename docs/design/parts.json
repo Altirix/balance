@@ -601,6 +601,35 @@
           "props": ["font-size"]
         }
       ]
+    },
+    {
+      "id": "dropdown",
+      "name": "Dropdown",
+      "board": "PartDropdown",
+      "what": "The app's own list for a choice (Paid by, Period, Day of month, From / To, currency): a raised card under the row with a tick on the chosen option, instead of the browser's select. Preset ▾ uses the same panel.",
+      "components": [
+        {
+          "name": "Dropdown",
+          "file": "apps/web/src/components/Dropdown.tsx"
+        },
+        {
+          "name": "SelectRow",
+          "file": "apps/web/src/components/Card.tsx"
+        }
+      ],
+      "css": ["dropdown", "dropdown-field"],
+      "measure": [
+        {
+          "label": "Panel",
+          "selector": "#part-dropdown .dropdown",
+          "props": ["padding", "border-radius"]
+        },
+        {
+          "label": "Option",
+          "selector": "#part-dropdown .dropdown__option",
+          "props": ["padding", "font-size"]
+        }
+      ]
     }
   ],
   "oneOffs": [

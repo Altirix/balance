@@ -12,7 +12,7 @@ import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/e
 import { diffLines } from '../src/features/activity/lines';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { resetAll } from './helpers';
+import { chooseOption, resetAll } from './helpers';
 import { pickFormDate } from './date-sheet-support';
 import { outboxEvents, seedMember, seedWithDan } from './expenses-support';
 
@@ -71,21 +71,23 @@ function offeredChips(): string[] {
     .map((b) => (b.textContent ?? '').replace(/^\+ /, ''));
 }
 
-/** The names a payer dropdown offers. */
-function offered(select: HTMLElement): string[] {
-  return within(select)
+/** The names a payer dropdown offers: opens it, reads them, and closes it again. */
+async function offered(trigger: HTMLElement): Promise<string[]> {
+  await userEvent.click(trigger);
+  const names = within(screen.getByRole('listbox'))
     .getAllByRole('option')
-    .map((o) => o.textContent ?? '');
+    .map((o) => o.textContent?.replace('✓', '') ?? '');
+  await userEvent.keyboard('{Escape}');
+  return names;
 }
 
 describe('add expense with several payers', () => {
   it('keeps one payer as the default, in the Paid by card with chips to add more', async () => {
-    const g = await seedWithDan();
+    await seedWithDan();
     renderAt('/group/add');
     const paidBy = await screen.findByLabelText(en.common.paidBy);
-    expect(paidBy.tagName).toBe('SELECT');
-    expect(paidBy).toHaveValue(g.ana);
-    expect(offered(paidBy)).toEqual(['Ana', 'Ben', 'Chloe', 'Dan']);
+    expect(paidBy).toHaveTextContent('Ana');
+    expect(await offered(paidBy)).toEqual(['Ana', 'Ben', 'Chloe', 'Dan']);
     // One payer (G122): "Paid by · 1 person", no total, no amount field, no x.
     const card = screen.getByRole('heading', { name: /^Paid by/ });
     expect(card).toHaveTextContent('1 person');
@@ -102,8 +104,8 @@ describe('add expense with several payers', () => {
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Dinner');
     const paidBy = screen.getByLabelText(en.common.paidBy);
-    await userEvent.selectOptions(paidBy, 'Ben');
-    expect(paidBy).toHaveValue(g.ben);
+    await chooseOption(paidBy, 'Ben');
+    expect(paidBy).toHaveTextContent('Ben');
     expect(paidBy).toHaveFocus();
     // Still one payer.
     expect(screen.getByRole('heading', { name: /^Paid by/ })).toHaveTextContent('1 person');
@@ -148,7 +150,7 @@ describe('add expense with several payers', () => {
 
     await userEvent.click(screen.getByRole('button', { name: p.remove('Ana') }));
     const paidBy = screen.getByLabelText(en.common.paidBy);
-    expect(paidBy).toHaveValue(g.ben);
+    expect(paidBy).toHaveTextContent('Ben');
     expect(screen.queryByRole('button', { name: /as payer$/ })).toBeNull();
     expect(screen.queryByLabelText(p.amountLabel('Ben'))).toBeNull();
     expect(document.getElementById('expense-payers-status')).toBeNull();
@@ -346,7 +348,7 @@ describe('edit, list, detail and activity with several payers', () => {
     expect(screen.queryByText(/Saving keeps one payer/)).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: p.remove('Ana') }));
-    expect(screen.getByLabelText(en.common.paidBy)).toHaveValue(g.ben);
+    expect(screen.getByLabelText(en.common.paidBy)).toHaveTextContent('Ben');
     await userEvent.click(screen.getByRole('button', { name: e.form.saveChanges }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(2));
     const events = await outboxEvents();
