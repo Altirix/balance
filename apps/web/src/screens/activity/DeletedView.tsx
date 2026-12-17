@@ -1,4 +1,5 @@
 import '../../styles/activity.css';
+import { memberTones } from '../../group/local';
 import '../../styles/expenses.css';
 import '../../styles/form-actions.css';
 import { useState } from 'react';
@@ -139,7 +140,7 @@ function DeletedExpense(props: {
         today={today}
         noSplit
       />
-      <Rows title={t.common.shares} rows={shares} />
+      <Rows title={t.common.shares} rows={shares} tones={memberTones(state)} />
     </>
   );
 }

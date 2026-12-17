@@ -252,20 +252,29 @@ describe('upload: validation', () => {
     expect(await rows()).toEqual([]);
   });
 
-  it('refuses a side over 1600 pixels, and accepts exactly 1600', async () => {
+  it('refuses a picture over the size limits, and accepts one at them', async () => {
     const g = await createGroup(app);
     for (const [bytes, type] of [
-      [f.webp(1601, 100), 'image/webp'],
-      [f.webp(100, 1601), 'image/webp'],
-      [f.jpeg(1601, 100), 'image/jpeg'],
-      [f.jpeg(100, 4000), 'image/jpeg'],
-      [f.webpLossless(1601, 10), 'image/webp'],
+      // Both sides over 1600: a photo is never stored this big.
+      [f.webp(1601, 1601), 'image/webp'],
+      [f.jpeg(1601, 2000), 'image/jpeg'],
+      // A tall receipt picture over the long side, or over the pixel count.
+      [f.webp(600, 12_001), 'image/webp'],
+      [f.jpeg(1600, 6401), 'image/jpeg'],
+      [f.webpLossless(12_001, 10), 'image/webp'],
     ] as const) {
       const res = await put(app, g, newId(), bytes, { type });
       expect(res.status).toBe(422);
       expect(await code(res)).toBe('attachment_dimensions');
     }
     expect((await put(app, g, newId(), f.webp(1600, 1600))).status).toBe(201);
+    // A long receipt kept as one picture.
+    const tall = await put(app, g, newId(), f.webp(1600, 6400));
+    expect(tall.status).toBe(201);
+    expect(await tall.json()).toMatchObject({ width: 1600, height: 6400 });
+    expect((await put(app, g, newId(), f.jpeg(600, 12_000), { type: 'image/jpeg' })).status).toBe(
+      201,
+    );
     // A zero size is a broken file, not a big one.
     const zero = await put(app, g, newId(), f.jpeg(0, 10), { type: 'image/jpeg' });
     expect(zero.status).toBe(422);

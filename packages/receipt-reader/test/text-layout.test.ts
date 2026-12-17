@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  layoutScanDraft,
   mergeReceiptPages,
   parseReceiptText,
   readReceiptLayout,
@@ -514,5 +515,94 @@ describe('checkReceiptLayout', () => {
     );
     expect(r.lines.map((l) => l.discountOf)).toEqual([null, null, 1]);
     expect(r.warnings.map((w) => w.code)).toEqual(['total_missing', 'coupon_unlinked']);
+  });
+});
+
+describe('lines read twice, or that only look like items', () => {
+  const draftOf = (pages: readonly (string | OcrPage)[]) => {
+    const read = pages.map((p, i) => readReceiptLayout(p, GBP, i));
+    return layoutScanDraft(mergeReceiptPages(read, GBP), GBP);
+  };
+
+  it('gives the one item of a short receipt once when it is photographed twice', () => {
+    // The fee is not read, so no printed number balances and none can choose the join.
+    const ticket = ['RAIL TICKETS', '1 Adult Ticket price 22.15', 'TOTAL 22.54'].join('\n');
+    const built = draftOf([ticket, ticket]);
+    expect(built.draft.items.map((i) => i.line_minor)).toEqual([2215]);
+  });
+
+  it('leaves out the card slip amount of a second photo when the items already make the total', () => {
+    const items = ['SHOP', 'Bread 1.50 A', 'Cheese 3.50 A', 'TOTAL 5.00'].join('\n');
+    const slip = ['Contactless SALE', 'Amount 5.00', 'Verification Not Required'].join('\n');
+    const built = draftOf([items, slip]);
+    expect(built.draft.items.map((i) => i.name)).toEqual(['Bread', 'Cheese']);
+    expect(built.mergeWarnings.map((w) => w.code)).toContain('line_not_item');
+  });
+
+  it('reads "TOTAL EXC VAT" as the total before tax, wherever it is printed', () => {
+    const page = readReceiptLayout(
+      [
+        'TV 1x 136.40 136.40 A',
+        'TOTAL INCL. VAT 163.68',
+        'VAT Amount 27.28',
+        'TOTAL(EXC .VAT 136.40',
+      ].join('\n'),
+      GBP,
+    );
+    expect(page.totals.taxMinor).toBe(2728);
+    expect(page.totals.totalExclMinor).toBe(13640);
+  });
+});
+
+describe('checkReceiptLayout on lines that only look like items', () => {
+  const line = (lineMinor: number, extra: Partial<LayoutLine> = {}): LayoutLine => ({
+    name: 'ITEM',
+    itemNumber: null,
+    quantity: 1,
+    unitMinor: null,
+    lineMinor,
+    altLineMinor: null,
+    taxCode: null,
+    discountOf: null,
+    confidence: null,
+    sourceLines: [],
+    page: 0,
+    doubtful: false,
+    ...extra,
+  });
+  const paid = (totalMinor: number, over: Partial<LayoutTotals> = {}): LayoutTotals => ({
+    ...EMPTY_TOTALS,
+    totalMinor,
+    ...over,
+  });
+
+  it('leaves out a price with no name when the total agrees only without it', () => {
+    const r = checkReceiptLayout([line(300), line(121, { name: '' }), line(200)], paid(500), GBP);
+    expect(r.lines.map((l) => l.lineMinor)).toEqual([300, 200]);
+    expect(r.warnings.map((w) => w.code)).toEqual(['line_not_item']);
+  });
+
+  it('keeps a price with no name when the total needs it', () => {
+    const r = checkReceiptLayout([line(300), line(121, { name: '' })], paid(421), GBP);
+    expect(r.lines.map((l) => l.lineMinor)).toEqual([300, 121]);
+  });
+
+  it('keeps a price with no name when no printed number tells', () => {
+    const r = checkReceiptLayout([line(300), line(121, { name: '' })], EMPTY_TOTALS, GBP);
+    expect(r.lines).toHaveLength(2);
+  });
+
+  it('drops a seam copy that takes the lines over the total, though no line set balances', () => {
+    const r = checkReceiptLayout([line(2215), line(2215, { doubtful: true })], paid(2254), GBP);
+    expect(r.lines.map((l) => l.lineMinor)).toEqual([2215]);
+    expect(r.warnings.find((w) => w.code === 'seam_line_dropped')?.message).toContain(
+      'more than the printed total',
+    );
+  });
+
+  it('keeps a seam copy over the total when the printed item count needs it', () => {
+    const lines = [line(899), line(899, { doubtful: true })];
+    const r = checkReceiptLayout(lines, paid(1700, { itemsSold: 2 }), GBP);
+    expect(r.lines).toHaveLength(2);
   });
 });

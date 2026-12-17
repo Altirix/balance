@@ -126,8 +126,8 @@ select.input {
 }
 
 /* A chip that starts with an avatar: as much room left of it as above and below (Assign items). */
-.chip:has(> .avatar:first-child) {
-  padding-inline-start: calc((var(--size-touch) - 28px) / 2 - 1px);
+.chip:has(> .member-avatar:first-child) {
+  padding-inline-start: calc((var(--size-touch) - 32px) / 2 - 1px);
 }
 
 /* A chosen filter chip is the dark pill. */
@@ -135,25 +135,6 @@ select.input {
   border-color: var(--color-pill-dark-bg);
   background: var(--color-pill-dark-bg);
   color: var(--color-pill-dark-text);
-}
-
-.avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--color-pill-bg);
-  color: var(--color-pill-text);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
-.chip[aria-pressed='true'] .avatar {
-  background: var(--color-on-primary);
-  color: var(--color-accent-text);
 }
 
 /* Cards */
@@ -784,15 +765,6 @@ a.expense-row:hover {
 
 .detail-shares > .card__row {
   padding-block: var(--space-3);
-}
-
-.detail-shares .avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--color-track);
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
 }
 
 /* The edit pencil in the header pill is the board's small line icon. */

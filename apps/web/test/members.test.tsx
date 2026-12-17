@@ -68,6 +68,21 @@ describe('members screen', () => {
     expect(rows[2]).toHaveTextContent('Chloe');
   });
 
+  it("starts each row with the member's avatar in their tone, as on Balances", async () => {
+    await seedFlat();
+    renderMembers();
+    const list = await screen.findByRole('list', { name: m.listLabel });
+    const tones = within(list)
+      .getAllByRole('listitem')
+      .map((row) =>
+        row.querySelector('.member-avatar[aria-hidden="true"]')?.getAttribute('data-tone'),
+      );
+    // Join order picks the tone (memberTones), so a member keeps one colour on every screen.
+    expect(tones).toEqual(['0', '1', '2']);
+    // Decorative: the button is still named by the member alone.
+    expect(screen.getByRole('button', { name: m.manage('Ben') })).toBeInTheDocument();
+  });
+
   it('adds a member who moves in on a chosen date', async () => {
     await seedFlat();
     renderMembers();

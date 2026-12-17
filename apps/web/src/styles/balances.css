@@ -330,13 +330,7 @@ a.shared-row:hover {
   margin: 0;
 }
 
-/* Balance rows (board Main): 01, 02 (Maple Mono 12, muted), name, state, amount, chevron. */
-.balance-list {
-  counter-reset: balance-row;
-}
-.balance-item {
-  counter-increment: balance-row;
-}
+/* Balance rows (board Main): avatar, name, state, amount, chevron. */
 .balance-row {
   display: flex;
   align-items: center;
@@ -344,14 +338,6 @@ a.shared-row:hover {
 }
 .balance-item + .balance-item .balance-row {
   border-top: 1px solid var(--color-border);
-}
-.balance-row::before {
-  content: counter(balance-row, decimal-leading-zero);
-  flex: none;
-  width: 20px;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
 }
 .balance-row__name {
   flex: 1;
@@ -427,21 +413,25 @@ a.shared-row:hover {
 }
 .payment-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px;
+  grid-template-columns: auto minmax(0, 1fr) 20px;
   align-items: center;
   gap: 0 var(--space-3);
   padding-block: var(--space-2);
 }
+.payment-row__avatar {
+  grid-row: 1 / span 2;
+}
 .payment-row__line {
+  grid-column: 2;
   overflow-wrap: break-word;
 }
 .payment-row__date {
-  grid-column: 1;
+  grid-column: 2;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 .payment-row__chevron {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1 / span 2;
   width: 20px;
   height: 20px;
