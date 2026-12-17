@@ -14,6 +14,17 @@ export function formatShortDate(isoDate: string, today: string): string {
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
+/** Month and year of a `YYYY-MM-DD` date: "Aug 2023". Formatted as UTC. */
+export function formatMonthYear(isoDate: string): string {
+  const at = Date.parse(isoDate);
+  if (Number.isNaN(at)) return isoDate;
+  return new Intl.DateTimeFormat('en-GB', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(at));
+}
+
 /** Whole days from `older` to `newer`, both `YYYY-MM-DD`. */
 export function daysBetween(older: string, newer: string): number {
   return Math.round((Date.parse(newer) - Date.parse(older)) / 86_400_000);

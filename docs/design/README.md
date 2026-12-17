@@ -53,11 +53,11 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Balances](#balances) (7)
 - [Add](#add) (16)
 - [Settle](#settle) (9)
-- [Expenses](#expenses) (17)
+- [Expenses](#expenses) (18)
 - [Activity](#activity) (4)
 - [Summary](#summary) (7)
 - [Edit](#edit) (6)
-- [Expense](#expense) (6)
+- [Expense](#expense) (7)
 - [Member](#member) (7)
 - [Assign](#assign) (2)
 - [Summaries](#summaries) (1)
@@ -77,7 +77,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Preset](#preset) (1)
 - [Categories](#categories) (4)
 - [Category](#category) (5)
-- [Recurring](#recurring) (2)
+- [Recurring](#recurring) (6)
 - [Settings](#settings) (7)
 - [Export](#export) (1)
 - [Print](#print) (1)
@@ -635,6 +635,16 @@ Route `/expenses` · a group with no expenses yet
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesEmptyDark.png" width="180" alt="Board ExpensesEmptyDark"></td><td><img src="app/dark/mobile/expenses-empty.webp" width="180" alt="App, expenses-empty, dark"></td><td>2.5%</td></tr>
 </table>
 
+### expenses-estimate
+
+Route `/expenses` · runs of recurring bills, the newest Energy run an estimate
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesEstimate.png" width="180" alt="Board ExpensesEstimate"></td><td><img src="app/light/mobile/expenses-estimate.webp" width="180" alt="App, expenses-estimate, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesEstimateDark.png" width="180" alt="Board ExpensesEstimateDark"></td><td><img src="app/dark/mobile/expenses-estimate.webp" width="180" alt="App, expenses-estimate, dark"></td><td></td></tr>
+</table>
+
 ## Activity
 
 ### activity-desktop
@@ -871,6 +881,16 @@ Route `/expenses/:expenseId` · a thumbnail tapped: the Photos sheet
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotos.png" width="180" alt="Board ExpensePhotos"></td><td><img src="app/light/mobile/expense-photos.webp" width="180" alt="App, expense-photos, light"></td><td>49.3%<br>accepted 50%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosDark.png" width="180" alt="Board ExpensePhotosDark"></td><td><img src="app/dark/mobile/expense-photos.webp" width="180" alt="App, expense-photos, dark"></td><td>50.9%<br>accepted 51%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+### expense-detail-estimate
+
+Route `/expenses/:expenseId` · a run that counts an estimate
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailEstimate.png" width="180" alt="Board ExpenseDetailEstimate"></td><td><img src="app/light/mobile/expense-detail-estimate.webp" width="180" alt="App, expense-detail-estimate, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailEstimateDark.png" width="180" alt="Board ExpenseDetailEstimateDark"></td><td><img src="app/dark/mobile/expense-detail-estimate.webp" width="180" alt="App, expense-detail-estimate, dark"></td><td></td></tr>
 </table>
 
 ## Member
@@ -1459,8 +1479,48 @@ Route `/more/recurring/:billId`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditor.png" width="180" alt="Board RecurringEditor"></td><td><img src="app/light/mobile/recurring-editor.webp" width="180" alt="App, recurring-editor, light"></td><td>20.8%<br>accepted 21%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDark.png" width="180" alt="Board RecurringEditorDark"></td><td><img src="app/dark/mobile/recurring-editor.webp" width="180" alt="App, recurring-editor, dark"></td><td>20.9%<br>accepted 21%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditor.png" width="180" alt="Board RecurringEditor"></td><td><img src="app/light/mobile/recurring-editor.webp" width="180" alt="App, recurring-editor, light"></td><td>20.8%<br>accepted 9%:<br><em>Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDark.png" width="180" alt="Board RecurringEditorDark"></td><td><img src="app/dark/mobile/recurring-editor.webp" width="180" alt="App, recurring-editor, dark"></td><td>20.9%<br>accepted 9%:<br><em>Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet.</em></td></tr>
+</table>
+
+### recurring-bills
+
+Route `/more/recurring` · bills that ran a few times, one whose amount varies
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringBills.png" width="180" alt="Board RecurringBills"></td><td><img src="app/light/mobile/recurring-bills.webp" width="180" alt="App, recurring-bills, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringBillsDark.png" width="180" alt="Board RecurringBillsDark"></td><td><img src="app/dark/mobile/recurring-bills.webp" width="180" alt="App, recurring-bills, dark"></td><td></td></tr>
+</table>
+
+### recurring-editor-steps
+
+Route `/more/recurring/:billId` · a bill whose amount changes from a date (Steps)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorSteps.png" width="180" alt="Board RecurringEditorSteps"></td><td><img src="app/light/mobile/recurring-editor-steps.webp" width="180" alt="App, recurring-editor-steps, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorStepsDark.png" width="180" alt="Board RecurringEditorStepsDark"></td><td><img src="app/dark/mobile/recurring-editor-steps.webp" width="180" alt="App, recurring-editor-steps, dark"></td><td></td></tr>
+</table>
+
+### recurring-editor-varies
+
+Route `/more/recurring/:billId` · a bill whose amount varies, estimate from the last bills
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorVaries.png" width="180" alt="Board RecurringEditorVaries"></td><td><img src="app/light/mobile/recurring-editor-varies.webp" width="180" alt="App, recurring-editor-varies, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorVariesDark.png" width="180" alt="Board RecurringEditorVariesDark"></td><td><img src="app/dark/mobile/recurring-editor-varies.webp" width="180" alt="App, recurring-editor-varies, dark"></td><td></td></tr>
+</table>
+
+### recurring-editor-varies-set
+
+Route `/more/recurring/:billId` · a bill whose amount varies, estimate from a set amount (a Direct Debit)
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorVariesSet.png" width="180" alt="Board RecurringEditorVariesSet"></td><td><img src="app/light/mobile/recurring-editor-varies-set.webp" width="180" alt="App, recurring-editor-varies-set, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorVariesSetDark.png" width="180" alt="Board RecurringEditorVariesSetDark"></td><td><img src="app/dark/mobile/recurring-editor-varies-set.webp" width="180" alt="App, recurring-editor-varies-set, dark"></td><td></td></tr>
 </table>
 
 ## Settings

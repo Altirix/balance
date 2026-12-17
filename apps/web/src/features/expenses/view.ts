@@ -43,6 +43,8 @@ export interface ExpenseRow {
   pending: boolean;
   /** The recurring bill that made this expense, or null for a manual expense. */
   recurringBillId: string | null;
+  /** A run of a varying bill that counts its estimate until the real bill is put in (16 Dec). */
+  estimate: boolean;
   /** True for an item split with a line that has no member: it counts 0 until all are assigned. */
   openReceipt: boolean;
   /** Linked refunds of this expense (D39): `full`, `partial`, or null when there is none. */
@@ -100,6 +102,7 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     yourShare: mine === undefined || mine.amount === 0 ? null : mine.amount,
     pending: record.lastSeq === null,
     recurringBillId: data.recurring_bill_id,
+    estimate: data.estimate === true,
     openReceipt: isOpenReceipt(data.split),
     refunded: refundedKind(state, record.id),
     items: itemCounts(data.split, memberId),

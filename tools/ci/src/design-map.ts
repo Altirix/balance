@@ -124,6 +124,33 @@ export interface DesignFixture {
   receipts: Record<'desk' | 'phone', { photos: [string, string][][] }>;
   /** A group of one, for the empty and alone boards, on a phone of its own. */
   aloneGroup: { name: string; you: string };
+  /**
+   * A group with recurring bills, on a phone of its own: made at `since` (so its members are
+   * active before the first runs), runs posted at `firstTick`, real Energy bills put in on those
+   * runs, then the rest posted at the fixture's clock.
+   */
+  billsGroup: {
+    name: string;
+    you: string;
+    others: string[];
+    since: string;
+    firstTick: string;
+    bills: DesignBill[];
+  };
+}
+
+/** A recurring bill of the fixture's `billsGroup`, typed in on the bill editor. */
+export interface DesignBill {
+  title: string;
+  amount: string;
+  /** The first date (`YYYY-MM-DD`). */
+  first: string;
+  /** Amount steps: from each date, this amount. */
+  steps?: { from: string; amount: string }[];
+  /** The amount changes with each bill: each run counts an estimate. */
+  varies?: boolean;
+  /** The real bill put in on a run, by its run date. */
+  realBills?: Record<string, string>;
 }
 
 const FIXTURE_PATH = join(DESIGN_DIR, 'fixture.json');

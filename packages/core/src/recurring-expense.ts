@@ -442,7 +442,7 @@ function runTerms(
 ): RecurringCreatedPayload {
   const terms = termsOn(bill, date);
   if (bill.varies !== true) return terms;
-  const amount = estimateOf(recent, terms.amount);
+  const amount = bill.estimate_from === 'amount' ? terms.amount : estimateOf(recent, terms.amount);
   if (amount === terms.amount || terms.split?.method !== 'exact') return { ...terms, amount };
   const rows = terms.split.inputs.participants;
   const ids = rows.map((r) => r.member_id);

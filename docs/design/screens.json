@@ -2644,6 +2644,83 @@
       }
     },
     {
+      "id": "recurring-bills",
+      "route": "/more/recurring",
+      "state": "bills that ran a few times, one whose amount varies",
+      "boards": {
+        "light": "RecurringBills",
+        "dark": "RecurringBillsDark"
+      },
+      "elements": [
+        { "text": "/\\d+ runs since /" },
+        { "text": "/amount varies/" }
+      ]
+    },
+    {
+      "id": "recurring-editor-steps",
+      "route": "/more/recurring/:billId",
+      "state": "a bill whose amount changes from a date (Steps)",
+      "boards": {
+        "light": "RecurringEditorSteps",
+        "dark": "RecurringEditorStepsDark"
+      },
+      "elements": [
+        { "role": "tab", "name": "Steps" },
+        { "role": "button", "name": "Change the amount from a date" }
+      ]
+    },
+    {
+      "id": "recurring-editor-varies",
+      "route": "/more/recurring/:billId",
+      "state": "a bill whose amount varies, estimate from the last bills",
+      "boards": {
+        "light": "RecurringEditorVaries",
+        "dark": "RecurringEditorVariesDark"
+      },
+      "elements": [
+        { "role": "tab", "name": "Last bills" },
+        { "text": "Average of the last 3 bills" }
+      ]
+    },
+    {
+      "id": "recurring-editor-varies-set",
+      "route": "/more/recurring/:billId",
+      "state": "a bill whose amount varies, estimate from a set amount (a Direct Debit)",
+      "boards": {
+        "light": "RecurringEditorVariesSet",
+        "dark": "RecurringEditorVariesSetDark"
+      },
+      "elements": [
+        { "role": "tab", "name": "Set amount" },
+        { "text": "The amount above, such as a Direct Debit" }
+      ]
+    },
+    {
+      "id": "expenses-estimate",
+      "route": "/expenses",
+      "state": "runs of recurring bills, the newest Energy run an estimate",
+      "boards": {
+        "light": "ExpensesEstimate",
+        "dark": "ExpensesEstimateDark"
+      },
+      "elements": [
+        { "role": "link", "name": "/^Energy, .*Estimate/" }
+      ]
+    },
+    {
+      "id": "expense-detail-estimate",
+      "route": "/expenses/:expenseId",
+      "state": "a run that counts an estimate",
+      "boards": {
+        "light": "ExpenseDetailEstimate",
+        "dark": "ExpenseDetailEstimateDark"
+      },
+      "elements": [
+        { "role": "link", "name": "Put in the real bill" },
+        { "text": "/^Estimate: /" }
+      ]
+    },
+    {
       "id": "settings",
       "route": "/more/settings",
       "boards": {

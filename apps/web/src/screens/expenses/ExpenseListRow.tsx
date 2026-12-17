@@ -35,8 +35,9 @@ function rowPart(row: ExpenseRow): string {
   return s.rowShare(shown(row.yourShare, row.currency));
 }
 
-/** The row's second line (board ExpensesRowStates). */
+/** The row's second line (board ExpensesRowStates); an estimate asks for the real bill. */
 function rowMeta(row: ExpenseRow): string {
+  if (row.estimate) return t.expenses.list.rowEstimate;
   return `${rowPaid(row)} · ${rowPart(row)}`;
 }
 
@@ -53,6 +54,7 @@ function rowLabel(row: ExpenseRow, today: string): string {
     row.refunded === 'full' ? t.common.refunded : null,
     row.refunded === 'partial' ? t.refunds.tagPartial : null,
     row.recurringBillId !== null ? t.recurring.mark : null,
+    row.estimate ? t.expenses.list.rowEstimate : null,
     row.provisional ? t.common.provisionalRate : null,
     row.pending ? t.expenses.common.pendingBadge : null,
   ]
@@ -95,7 +97,7 @@ export function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string 
           {row.recurringBillId !== null ? <RepeatIcon className="icon expense-row__mark" /> : null}
           {row.pending ? <WaitMark /> : null}
         </span>
-        <span className="expense-row__meta" data-assign={row.openReceipt}>
+        <span className="expense-row__meta" data-assign={row.openReceipt || row.estimate}>
           {rowMeta(row)}
         </span>
       </span>
@@ -110,6 +112,7 @@ function RowMoney({
 }: {
   row: Pick<ExpenseRow, 'amount' | 'currency' | 'baseAmount' | 'baseCurrency' | 'provisional'> & {
     refunded?: ExpenseRow['refunded'];
+    estimate?: ExpenseRow['estimate'];
   };
 }) {
   const s = t.expenses.list;
@@ -119,7 +122,12 @@ function RowMoney({
   });
   return (
     <span className="expense-row__money" aria-hidden="true">
-      <span className="expense-row__amount">{shown(row.amount, row.currency)}</span>
+      <span className="expense-row__amount">
+        {row.estimate
+          ? s.rowApprox(shown(row.amount, row.currency))
+          : shown(row.amount, row.currency)}
+      </span>
+      {row.estimate ? <span className="expense-row__under">{s.rowEstimateUnder}</span> : null}
       {foreign ? (
         <span className="expense-row__under">{row.provisional ? s.rowApprox(base) : base}</span>
       ) : null}

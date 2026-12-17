@@ -621,7 +621,7 @@
    "y": 0
   },
   "RecurringEditor.dc.html": {
-   "h": 1503,
+   "h": 1715,
    "is_interactive": true,
    "page": "recurringeditor",
    "title": "Recurring editor",
@@ -630,7 +630,7 @@
    "y": 0
   },
   "RecurringEditorDark.dc.html": {
-   "h": 1503,
+   "h": 1715,
    "is_interactive": true,
    "page": "recurringeditor",
    "title": "Recurring editor, dark",
@@ -3713,6 +3713,114 @@
    "w": 390,
    "h": 900,
    "title": "Assign items: Add to the receipt menu, tip already added, dark"
+  },
+  "RecurringBills.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurring",
+   "title": "Recurring bills, runs and an amount that varies",
+   "w": 390,
+   "x": 0,
+   "y": 1200
+  },
+  "RecurringBillsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurring",
+   "title": "Recurring bills, runs and an amount that varies, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1200
+  },
+  "RecurringEditorSteps.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, amount steps",
+   "w": 390,
+   "x": 0,
+   "y": 2103
+  },
+  "RecurringEditorStepsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, amount steps, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2103
+  },
+  "RecurringEditorVaries.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, varies, from the last bills",
+   "w": 390,
+   "x": 0,
+   "y": 3303
+  },
+  "RecurringEditorVariesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, varies, from the last bills, dark",
+   "w": 390,
+   "x": 470,
+   "y": 3303
+  },
+  "RecurringEditorVariesSet.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, varies, from a set amount",
+   "w": 390,
+   "x": 0,
+   "y": 4503
+  },
+  "RecurringEditorVariesSetDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, varies, from a set amount, dark",
+   "w": 390,
+   "x": 470,
+   "y": 4503
+  },
+  "ExpensesEstimate.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, a run that counts an estimate",
+   "w": 390,
+   "x": 0,
+   "y": 15020
+  },
+  "ExpensesEstimateDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, a run that counts an estimate, dark",
+   "w": 390,
+   "x": 470,
+   "y": 15020
+  },
+  "ExpenseDetailEstimate.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details, estimate",
+   "w": 390,
+   "x": 0,
+   "y": 3800
+  },
+  "ExpenseDetailEstimateDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details, estimate, dark",
+   "w": 390,
+   "x": 470,
+   "y": 3800
   }
  },
  "createdOnFiles": {
