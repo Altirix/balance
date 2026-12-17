@@ -720,14 +720,6 @@
       "max": 17,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "recurring-editor.dark": {
-      "max": 21,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "recurring-editor.light": {
-      "max": 21,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "recurring.dark": {
       "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
