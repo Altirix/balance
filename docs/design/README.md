@@ -297,8 +297,8 @@ Route `/group/add` · Add item on the Items tab: two items typed in, the third o
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsSheet.png" width="180" alt="Board ScanItemsSheet"></td><td><img src="app/light/mobile/add-expense-items-typing.webp" width="180" alt="App, add-expense-items-typing, light"></td><td>11.9%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsSheetDark.png" width="180" alt="Board ScanItemsSheetDark"></td><td><img src="app/dark/mobile/add-expense-items-typing.webp" width="180" alt="App, add-expense-items-typing, dark"></td><td>29%<br>accepted 31%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseItemsTyping.png" width="180" alt="Board AddExpenseItemsTyping"></td><td><img src="app/light/mobile/add-expense-items-typing.webp" width="180" alt="App, add-expense-items-typing, light"></td><td>11.9%<br>accepted 18%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseItemsTypingDark.png" width="180" alt="Board AddExpenseItemsTypingDark"></td><td><img src="app/dark/mobile/add-expense-items-typing.webp" width="180" alt="App, add-expense-items-typing, dark"></td><td>29%<br>accepted 31%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-items-edit
@@ -327,8 +327,8 @@ Route `/group/add` · Assign items: the menu of Add tax, tip or charge, the tip 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsChargeMenu.png" width="180" alt="Board ScanItemsChargeMenu"></td><td><img src="app/light/mobile/add-expense-items-extras.webp" width="180" alt="App, add-expense-items-extras, light"></td><td>29.8%<br>accepted 30%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsChargeMenuDark.png" width="180" alt="Board ScanItemsChargeMenuDark"></td><td><img src="app/dark/mobile/add-expense-items-extras.webp" width="180" alt="App, add-expense-items-extras, dark"></td><td>30%<br>accepted 30%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseItemsExtras.png" width="180" alt="Board AddExpenseItemsExtras"></td><td><img src="app/light/mobile/add-expense-items-extras.webp" width="180" alt="App, add-expense-items-extras, light"></td><td>29.8%<br>accepted 30%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseItemsExtrasDark.png" width="180" alt="Board AddExpenseItemsExtrasDark"></td><td><img src="app/dark/mobile/add-expense-items-extras.webp" width="180" alt="App, add-expense-items-extras, dark"></td><td>30%<br>accepted 30%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### add-expense-items-charges

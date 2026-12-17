@@ -552,8 +552,8 @@
       "route": "/group/add",
       "state": "Add item on the Items tab: two items typed in, the third opened in its item sheet with its name typed",
       "boards": {
-        "light": "ScanItemsSheet",
-        "dark": "ScanItemsSheetDark"
+        "light": "AddExpenseItemsTyping",
+        "dark": "AddExpenseItemsTypingDark"
       },
       "elements": [
         {
@@ -649,8 +649,8 @@
       "route": "/group/add",
       "state": "Assign items: the menu of Add tax, tip or charge, the tip already added",
       "boards": {
-        "light": "ScanItemsChargeMenu",
-        "dark": "ScanItemsChargeMenuDark"
+        "light": "AddExpenseItemsExtras",
+        "dark": "AddExpenseItemsExtrasDark"
       },
       "elements": [
         {
