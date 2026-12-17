@@ -31,6 +31,7 @@ import { checkMemberName, DateField, NameField, statusText } from './parts';
 import { SecurityLog } from './SecurityLog';
 import { EmptyState } from '../../components/EmptyState';
 import { FieldError, Notice } from '../../components/Notice';
+import { Toast, useToast } from '../../components/Toast';
 
 type View =
   | { kind: 'list' }
@@ -42,7 +43,13 @@ export function Members() {
   const ctx = useExpenseScreenContext();
   const session = useGroupSession();
   const [view, setView] = useState<View>({ kind: 'list' });
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
+  const [problem, setProblem] = useState<string | null>(null);
+  const say = (message: string | null) => {
+    setProblem(null);
+    if (message === null) toast.clear();
+    else toast.show(message);
+  };
   const links = useMemberLinks(session.status === 'ready' ? session.group : null);
   const accounts = useAccountsAvailable();
 
@@ -51,7 +58,7 @@ export function Members() {
   }
   const member = view.kind === 'list' ? undefined : ctx.state.members[view.id];
   const toList = (message: string) => {
-    setNotice(message);
+    say(message);
     setView({ kind: 'list' });
   };
   if (view.kind === 'confirm' && member !== undefined) {
@@ -79,7 +86,7 @@ export function Members() {
   const names = Object.fromEntries(everyone.map((x) => [x.id, x.data.name]));
   const today = dateInZone(ctx.timeZone);
   const open = (id: string) => {
-    setNotice(null);
+    say(null);
     setView({ kind: 'member', id });
   };
   const row = (m: MemberRecord, status: string) => (
@@ -101,29 +108,22 @@ export function Members() {
       g.name,
       t.balances.shareMessage(g.name),
     );
-    setNotice(
-      result === 'copied'
-        ? t.common.linkCopied
-        : result === 'failed'
-          ? t.members.shareFailed
-          : null,
-    );
+    say(result === 'copied' ? t.common.linkCopied : null);
+    if (result === 'failed') setProblem(t.members.shareFailed);
   }
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
       <PageHeader title={t.common.members} backTo="/more" />
-      {notice === null ? null : (
-        <p role="status" className="notice notice--success">
-          {notice}
-        </p>
-      )}
+      <Notice tone="error" role="alert">
+        {problem}
+      </Notice>
       <ClaimBanner
         group={session.group}
         names={names}
         onClaimed={(id) => {
           void setSelectedMember(session.group.group_id, id);
-          setNotice(t.account.claim.done(names[id] ?? ''));
+          say(t.account.claim.done(names[id] ?? ''));
         }}
       />
       {everyone.length === 1 ? (
@@ -145,9 +145,11 @@ export function Members() {
         row={row}
         ctx={ctx}
         names={everyone.map((x) => x.data.name)}
-        onNotice={setNotice}
+        onNotice={say}
+        onProblem={setProblem}
       />
       {accounts ? <SecurityLog group={session.group} names={names} /> : null}
+      <Toast message={toast.message} onDone={toast.clear} />
     </section>
   );
 }
@@ -161,6 +163,8 @@ interface MemberListsProps {
   ctx: ExpenseScreenContext;
   names: readonly string[];
   onNotice: (message: string | null) => void;
+  /** A failure, shown in the page (red) rather than as a toast. */
+  onProblem: (message: string) => void;
 }
 
 /** The members, the add row (or the add form in its place), then the archived members. */
@@ -173,6 +177,7 @@ function MemberLists({
   ctx,
   names,
   onNotice,
+  onProblem,
 }: MemberListsProps) {
   const m = t.members;
   const [search, setSearch] = useState('');
@@ -192,7 +197,7 @@ function MemberLists({
       await saveMember(ctx, member, { type: 'member.restored', payload: {} });
       onNotice(m.archive.restored(member.data.name));
     } catch {
-      onNotice(m.archive.restoreFailed);
+      onProblem(m.archive.restoreFailed);
     } finally {
       setBusy(null);
     }

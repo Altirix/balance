@@ -413,7 +413,7 @@
       "id": "notices",
       "name": "Notices and errors",
       "board": "PartNotices",
-      "what": "A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. The header's sync pill and notice cards are on board HeaderNotices.",
+      "what": "A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short \"done\" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices.",
       "components": [
         {
           "name": "Notice",
@@ -422,10 +422,16 @@
         {
           "name": "FieldError",
           "file": "apps/web/src/components/Notice.tsx"
+        },
+        {
+          "name": "Toast",
+          "file": "apps/web/src/components/Toast.tsx"
         }
       ],
       "css": [
         "notice",
+        "toast-region",
+        "toast",
         "field__error",
         "sync-pill",
         "sync-notices",
