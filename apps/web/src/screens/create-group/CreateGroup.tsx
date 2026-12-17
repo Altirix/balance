@@ -308,7 +308,6 @@ export function CreateGroup() {
         <FieldProblems
           problems={problemsOf([{ id: 'other-members', error: errors.otherMembers }])}
         />
-        <p className="field__hint">{s.otherMembersHint}</p>
 
         <Notice tone="error" role="alert">
           {errors.form}

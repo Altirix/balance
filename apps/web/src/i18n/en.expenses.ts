@@ -129,7 +129,6 @@ export const expenses = {
   },
   form: {
     titleAdd: 'New expense',
-    amountHint: 'Numbers only. Use a dot or a comma for decimals.',
     /** Title of the card with Description, Date and Category. */
     details: 'Details',
     /** Placeholder of the description field (the visible label stays). */

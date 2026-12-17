@@ -127,7 +127,6 @@ function NameStep(props: { state: ProjectionState; first: string; onAdd: (name: 
       >
         {e.add}
       </button>
-      <p className="cat-sheet__foot">{e.addHint}</p>
     </div>
   );
 }

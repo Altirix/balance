@@ -17,7 +17,6 @@ export const account = {
   create: {
     heading: 'Lock your member',
     label: 'Name for this passkey',
-    labelHint: 'It helps you tell your passkeys apart.',
     submit: 'Create account with a passkey',
   },
   signIn: {

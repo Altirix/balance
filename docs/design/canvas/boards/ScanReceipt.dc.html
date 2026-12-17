@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scan receipt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+@font-face{font-family:"Maple Mono";font-weight:400;font-style:normal;src:url(/_blob/f4dbc63d12b5f2d0bd90ca8e16697c4e) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:500;font-style:normal;src:url(/_blob/78f519821bf0776491eb2c9381498e1c) format("woff2")}
+@font-face{font-family:"Maple Mono";font-weight:700;font-style:normal;src:url(/_blob/c5a14fec729509674a5eedeb49103b5d) format("woff2")}
+body{margin:0}
+:where(a,button,input,select,[tabindex]):focus-visible{outline:2px solid #7a68a6;outline-offset:2px}
+.row-link:hover{background:#f0edf6}
+a{color:#6b5a9e}a:hover{color:#55467f}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; background: #fafaf8; color: #26252b; font-family: Inter, system-ui, sans-serif; font-size: 15px">
+<header style="margin: 12px 12px 0; height: 56px; box-sizing: border-box; padding: 0 5px; display: flex; align-items: center; gap: 10px; background: #ffffff; border: 1px solid #ebe9e4; border-radius: 28px"><a href="AddExpense.dc.html" aria-label="Back" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #f5f4f1; border: 1px solid #ebe9e4; color: #26252b; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a><span style="font-family: 'Maple Mono', monospace; font-weight: 500; font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Scan receipt</span></header>
+<h1 style="margin: 26px 24px 0; font-family: 'Maple Mono', monospace; font-weight: 400; font-size: 28px; line-height: 1.15">Read a receipt</h1>
+<p style="margin: 8px 24px 0; color: #66646e; line-height: 1.45; font-size: 14px">Lay the receipt flat in good light. Processed on this device, and works offline once the reader is downloaded.</p>
+<section style="margin: 20px 16px 0; padding: 4px 16px; background: #ffffff; border: 1px solid #ebe9e4; border-radius: 20px"><a class="row-link" href="#" style="min-height: 56px; padding: 8px 0; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none"><span aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 20px; background: #7a68a6; color: #ffffff; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8"/></svg></span><span style="flex: 1; min-width: 0"><span style="display: block">Scan with camera</span><span style="display: block; margin-top: 2px; font-family: 'Maple Mono', monospace; font-size: 12px; color: #66646e">Guides you down a long receipt</span></span><span style="color: #66646e; display: flex"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a><a class="row-link" href="#" style="border-top: 1px solid #f0eee9; min-height: 56px; padding: 8px 0; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none"><span aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 20px; background: #f5f3f9; color: #6b5a9e; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></span><span style="flex: 1; min-width: 0"><span style="display: block">Take a photo</span><span style="display: block; margin-top: 2px; font-family: 'Maple Mono', monospace; font-size: 12px; color: #66646e">One photo, then add more</span></span><span style="color: #66646e; display: flex"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a><a class="row-link" href="#" style="border-top: 1px solid #f0eee9; min-height: 56px; padding: 8px 0; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none"><span aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 20px; background: #f5f3f9; color: #6b5a9e; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg></span><span style="flex: 1; min-width: 0"><span style="display: block">Photo or PDF</span><span style="display: block; margin-top: 2px; font-family: 'Maple Mono', monospace; font-size: 12px; color: #66646e">From your photos or the shop's app</span></span><span style="color: #66646e; display: flex"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a></section>
+<p style="margin: 12px 24px 0; font-size: 13px; line-height: 1.45; color: #66646e">Long receipt? Overlap each photo with the last by a few lines. Any order works.</p>
+<div style="margin: 18px 24px 0; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #66646e"><span style="flex: 1; height: 4px; border-radius: 2px; background: #f0eee9; overflow: hidden"><span style="display: block; width: 62%; height: 100%; background: #7a68a6"></span></span><span style="font-family: 'Maple Mono', monospace; font-size: 12px">Reader 13 of 21 MB</span></div><div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 24px 28px; background: #fafaf8; border-top: 1px solid #ebe9e4"><a href="Scan.dc.html" style="margin: 0; height: 52px; border-radius: 26px; background: #ffffff; border: 1px solid #ebe9e4; color: #26252b; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>Enter the items by hand</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
