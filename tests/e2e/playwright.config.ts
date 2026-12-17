@@ -30,5 +30,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   outputDir: 'test-results',
-  use: { trace: 'off', launchOptions: chromiumLaunchOptions() },
+  use: {
+    trace: 'off',
+    // Text at fractional widths, as the design boards are drawn (pnpm design:boards): with font
+    // hinting each glyph rounds to whole pixels and the app's text runs wider than its board's.
+    launchOptions: { ...chromiumLaunchOptions(), args: ['--font-render-hinting=none'] },
+  },
 });

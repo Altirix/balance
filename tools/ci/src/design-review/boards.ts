@@ -369,6 +369,10 @@ export async function designBoards(
   const lines: string[] = [];
   const browser = await chromium.launch({
     ...chromiumLaunchOptions(),
+    // The boards were snapped from the app with fractional text widths. With font hinting on,
+    // Chromium rounds each glyph's advance to whole pixels: Inter 11px "Balances" is 53px, not
+    // 47.8, so labels in the boards' fixed-width boxes cut off ("Da…") or wrap ("Ben →/Ana").
+    args: ['--font-render-hinting=none'],
     env: { ...process.env, FONTCONFIG_FILE: fromRoot(boards.fonts) },
   });
   if (browser.version() !== boards.chromium) {
