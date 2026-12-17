@@ -53,7 +53,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Balances](#balances) (7)
 - [Add](#add) (16)
 - [Settle](#settle) (9)
-- [Expenses](#expenses) (18)
+- [Expenses](#expenses) (19)
 - [Activity](#activity) (4)
 - [Summary](#summary) (7)
 - [Edit](#edit) (6)
@@ -514,6 +514,16 @@ Route `/expenses` · operators typed, shown as chips
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpensesSearchFiltered.png" width="320" alt="Board ExpensesSearchFiltered"></td><td><img src="app/light/mobile/expenses-search-filtered.webp" width="320" alt="App, expenses-search-filtered, light"></td><td>4.2%<br>accepted 4%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesSearchFilteredDark.png" width="320" alt="Board ExpensesSearchFilteredDark"></td><td><img src="app/dark/mobile/expenses-search-filtered.webp" width="320" alt="App, expenses-search-filtered, dark"></td><td>4.4%<br>accepted 4%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+### expenses-payments
+
+Route `/expenses` · searched for is:payment: every payment, from All payments or View payments
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesPayments.png" width="320" alt="Board ExpensesPayments"></td><td><img src="app/light/mobile/expenses-payments.webp" width="320" alt="App, expenses-payments, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesPaymentsDark.png" width="320" alt="Board ExpensesPaymentsDark"></td><td><img src="app/dark/mobile/expenses-payments.webp" width="320" alt="App, expenses-payments, dark"></td><td></td></tr>
 </table>
 
 ### expenses-filter-category

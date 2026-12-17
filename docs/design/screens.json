@@ -1218,6 +1218,32 @@
       ]
     },
     {
+      "id": "expenses-payments",
+      "route": "/expenses",
+      "state": "searched for is:payment: every payment, from All payments or View payments",
+      "boards": {
+        "light": "ExpensesPayments",
+        "dark": "ExpensesPaymentsDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Remove filter Payments"
+        },
+        {
+          "role": "link",
+          "name": "/^Dan paid Chloe /"
+        },
+        {
+          "role": "link",
+          "name": "/^Dan paid Ben /"
+        },
+        {
+          "text": "2 payments"
+        }
+      ]
+    },
+    {
       "id": "expenses-filter-category",
       "route": "/expenses",
       "state": "the Category sheet, a category ticked",

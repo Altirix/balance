@@ -18,7 +18,9 @@ import {
   type PaymentRow,
 } from '../../features/expenses/view';
 import {
+  asksForPayments,
   noResultsText,
+  paymentDocOf,
   parseSearch,
   queryContextOf,
   queryDocs,
@@ -82,12 +84,8 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     () => queryContextOf(ctx.state, ctx.memberId, today),
     [ctx.state, ctx.memberId, today],
   );
-  const rowsFor = useRowsFor(ctx.state, rows, queryCtx);
-  // Payments sit between the expenses while nothing is searched or filtered (16 Dec pick B).
-  const filtered = useMemo(
-    () => (query.trim() === '' ? mergeEntries(rows, payments) : rowsFor(query)),
-    [rowsFor, query, rows, payments],
-  );
+  const rowsFor = useRowsFor(ctx.state, rows, payments, queryCtx);
+  const filtered = useMemo(() => rowsFor(query), [rowsFor, query]);
   const days = useMemo(() => groupDays(filtered.slice(0, limit), filtered), [filtered, limit]);
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
@@ -222,19 +220,34 @@ function useKeptPlace(
 }
 
 /**
- * The rows a query shows. The search data of every row is built on the first search, and again
- * only when the list changes.
+ * The rows a query shows. With no search, payments sit between the expenses (16 Dec pick B). A
+ * search looks at expenses only, unless it asks for `is:payment`: then payments join it. The
+ * search data of every row is built on the first search, and again only when the lists change.
  */
-function useRowsFor(state: ProjectionState, rows: readonly ExpenseRow[], ctx: QueryContext) {
-  const built = useRef<{ rows: readonly ExpenseRow[]; docs: ReadonlyMap<string, QueryDoc> }>(null);
+function useRowsFor(
+  state: ProjectionState,
+  rows: readonly ExpenseRow[],
+  payments: readonly PaymentRow[],
+  ctx: QueryContext,
+) {
+  const built = useRef<{
+    rows: readonly ExpenseRow[];
+    payments: readonly PaymentRow[];
+    docs: ReadonlyMap<string, QueryDoc>;
+  }>(null);
   return useCallback(
-    (query: string): readonly ExpenseRow[] => {
+    (query: string): readonly ListEntry[] => {
       const parsed = parseSearch(query, ctx);
-      if (parsed.terms.length === 0) return rows;
-      if (built.current?.rows !== rows) built.current = { rows, docs: queryDocs(state, rows) };
-      return rows.filter(queryMatcher(built.current.docs, parsed));
+      if (parsed.terms.length === 0) return mergeEntries(rows, payments);
+      if (built.current?.rows !== rows || built.current.payments !== payments) {
+        const docs = queryDocs(state, rows);
+        for (const p of payments) docs.set(p.id, paymentDocOf(p));
+        built.current = { rows, payments, docs };
+      }
+      const entries = asksForPayments(parsed) ? mergeEntries(rows, payments) : rows;
+      return entries.filter(queryMatcher(built.current.docs, parsed));
     },
-    [state, rows, ctx],
+    [state, rows, payments, ctx],
   );
 }
 

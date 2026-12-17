@@ -187,6 +187,8 @@ export function savedItemList(data: ExpenseCreatedPayload): SavedItemList | null
 export interface PaymentRow {
   id: string;
   date: string;
+  fromId: string;
+  toId: string;
   fromName: string;
   toName: string;
   /** Minor units in the payment currency, above 0. */
@@ -214,6 +216,8 @@ export function listPaymentRows(state: ProjectionState, memberId: string): Payme
     .map(({ id, data, lastSeq }) => ({
       id,
       date: data.settled_date,
+      fromId: data.from_member_id,
+      toId: data.to_member_id,
       fromName: memberName(state, data.from_member_id),
       toName: memberName(state, data.to_member_id),
       amount: data.amount,

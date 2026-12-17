@@ -28,7 +28,13 @@ import { PhotoSection } from '../attachments/PhotoSection';
 import { photoItems, usePhotoFile, type Item } from '../attachments/usePhotoFile';
 import { MoneyField } from '../expenses/fields';
 import { RateSection } from '../expenses/RateSection';
-import { usePaymentForm, useGroupView, type GroupView, type PaymentForm } from './shared';
+import {
+  ALL_PAYMENTS,
+  usePaymentForm,
+  useGroupView,
+  type GroupView,
+  type PaymentForm,
+} from './shared';
 import { FieldError } from '../../components/Notice';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
@@ -477,7 +483,7 @@ function SettledState({ g }: { g: GroupView }) {
         </section>
       )}
       <div className="form-actions">
-        <Link className="button button--secondary button--block" to="/group?payments=all">
+        <Link className="button button--secondary button--block" {...ALL_PAYMENTS}>
           {s.viewPayments}
         </Link>
       </div>

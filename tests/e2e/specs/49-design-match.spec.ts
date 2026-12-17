@@ -1393,6 +1393,10 @@ const BALANCES: Record<string, Reach> = {
     }
     await expect(pill(page)).toHaveText('Synced');
   },
+  'expenses-payments': async (page) => {
+    // Every payment, as Balances "All payments" and Settle up "View payments" open it.
+    await search(page, 'is:payment');
+  },
 };
 
 /** The fixture's `stressGroup`: long names, large amounts, and expenses the server refuses. */
