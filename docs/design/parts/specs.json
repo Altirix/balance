@@ -104,6 +104,11 @@
       "height": "40px",
       "font-size": "15px"
     },
+    "Avatar (row)": {
+      "width": "32px",
+      "height": "32px",
+      "font-size": "13px"
+    },
     "Category tile (row)": {
       "width": "36px",
       "height": "36px"

@@ -447,6 +447,13 @@ function AvatarsPart() {
           ))}
         </div>
       </State>
+      <State name="MemberAvatar: row size">
+        <div className="parts__line">
+          {MEMBERS.map((m, i) => (
+            <MemberAvatar key={m} name={m} index={i} size="row" />
+          ))}
+        </div>
+      </State>
       <State name="CategoryTile: tones">
         <div className="parts__line">
           {CATEGORY_VISUALS.map((v) => (

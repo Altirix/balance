@@ -1125,6 +1125,13 @@ details[open] > summary::after {
   font-weight: 700;
 }
 
+/* The tile at the start of a list row: Balances, Payments, Members, the filter sheet. */
+.member-avatar[data-size='row'] {
+  width: 32px;
+  height: 32px;
+  font-size: var(--text-label);
+}
+
 .member-avatar[data-tone='1'] {
   background: var(--color-avatar-1-bg);
   color: var(--color-avatar-1-text);

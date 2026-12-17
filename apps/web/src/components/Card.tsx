@@ -194,6 +194,8 @@ interface RowTextProps {
    * ScanReceipt): `primary` fills it with the accent, for the way most people take.
    */
   tile?: 'primary' | 'plain';
+  /** A mark of its own in place of the icon, such as a member's avatar (board Members). */
+  lead?: ReactNode;
 }
 
 interface NavRowProps extends RowTextProps {
@@ -203,10 +205,20 @@ interface NavRowProps extends RowTextProps {
 }
 
 /** The icon, label, second line and value of a More-style row. */
-function RowText({ label, sub, value, subId, Icon, tile }: RowTextProps & { subId?: string }) {
+function RowText({
+  label,
+  sub,
+  value,
+  subId,
+  Icon,
+  tile,
+  lead,
+}: RowTextProps & { subId?: string }) {
   return (
     <>
-      {Icon === null ? null : Icon === undefined ? (
+      {lead !== undefined ? (
+        lead
+      ) : Icon === null ? null : Icon === undefined ? (
         <span className="more__row-icon" aria-hidden="true" />
       ) : tile === undefined ? (
         <Icon className="icon more__row-icon" />
