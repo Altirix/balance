@@ -65,7 +65,8 @@ export const splitwise = {
       'One rate for each currency, used for every row in it. Balances in the original currency do not depend on it.',
     tableLabel: 'Rates',
     label: (from: string, to: string) => `1 ${from} = how many ${to}`,
-    hint: 'For example 0.85',
+    /** Placeholder of a rate box: an example rate only, since "For example" does not fit. */
+    hint: '0.85',
     aboutFile: (base: string) =>
       `The file has amounts in other currencies. By default the exchange rates written in the file are used, and the rows are converted into ${base}. Currencies with no usable rate in the file need a rate from you.`,
     ownRates: 'Enter my own rates',

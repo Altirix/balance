@@ -3057,7 +3057,6 @@
     },
     {
       "id": "account-show-code",
-      "mask": [".qr-code", ".account-code__code"],
       "route": "/account",
       "boards": {
         "light": "AccountShowCode",
@@ -3142,7 +3141,6 @@
     },
     {
       "id": "account-device-code",
-      "mask": [".qr-code", ".account-code__code"],
       "route": "/account",
       "boards": {
         "light": "AccountDeviceCode",

@@ -1592,24 +1592,58 @@ async function answerAccountRoutes(page: Page): Promise<void> {
   });
 }
 
+/**
+ * The codes the account boards show. The app makes its codes from crypto.getRandomValues, so the
+ * run hands it these instead: the same code and QR code on every run, like the boards.
+ */
+const BOARD_CODES = {
+  showCode: 'VRG72783',
+  deviceCode: 'WD9RAAZR',
+  recoveryCode: 'XG6A44W0MEZDGG5D0MV34TF0M',
+};
+
+/** The symbols of account codes (RECOVERY_CODE_ALPHABET of @balance/schema, Crockford base 32). */
+const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/** The next code the app makes (a random draw as long as `code`) comes out as `code`. */
+async function nextCodeIs(page: Page, code: string): Promise<void> {
+  await page.evaluate(
+    ([wanted, alphabet]) => {
+      const random = crypto.getRandomValues.bind(crypto);
+      crypto.getRandomValues = ((array: Uint8Array<ArrayBuffer>) => {
+        if (array instanceof Uint8Array && array.length === wanted.length) {
+          crypto.getRandomValues = random;
+          array.set(Array.from(wanted, (symbol) => alphabet.indexOf(symbol)));
+          return array;
+        }
+        return random(array);
+      }) as typeof crypto.getRandomValues;
+    },
+    [code, CODE_ALPHABET] as const,
+  );
+}
+
 const ACCOUNT_FLOW: Record<string, (page: Page) => Promise<void>> = {
   'account-signed-out': async (page) => {
     await answerAccountRoutes(page);
     await page.goto('/account');
   },
   'account-show-code': async (page) => {
+    await nextCodeIs(page, BOARD_CODES.showCode);
     await page.getByRole('button', { name: /^Show a code/ }).click();
   },
   'account-recovery-code': async (page) => {
     await page.getByRole('button', { name: 'Back' }).click();
     await page.getByRole('button', { name: /^Use your recovery code/ }).click();
     await page.getByRole('textbox', { name: 'Recovery code' }).fill('K7QDM2XP9HTR4WCFJB6NAAAAA');
+    await nextCodeIs(page, BOARD_CODES.recoveryCode);
     await page.getByRole('button', { name: 'Sign in with the code' }).click();
   },
   'account-signed-in': async (page) => {
     await page.getByRole('button', { name: 'I saved it' }).click();
   },
   'account-device-code': async (page) => {
+    await nextCodeIs(page, BOARD_CODES.deviceCode);
     await page.getByRole('button', { name: /^Show a code/ }).click();
   },
   'account-scan': async (page) => {
