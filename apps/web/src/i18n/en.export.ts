@@ -100,7 +100,6 @@ export const exportData = {
     previewPhotos: (n: number) =>
       n === 1 ? '1 photo will not be restored.' : `${n} photos will not be restored.`,
     confirm: 'Make a new group',
-    confirmHint: 'Nothing is saved before you tap this button.',
     working: (done: number, total: number) => `Sending the history: ${done} of ${total}.`,
     creating: 'Making the new group.',
     stalled:
