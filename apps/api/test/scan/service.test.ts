@@ -77,6 +77,7 @@ function make(o: Opts): ScanService {
 
 afterEach(() => {
   for (const s of services.splice(0)) s.close();
+  vi.useRealTimers();
 });
 
 function submit(s: ScanService, group = 'g1', n = 1, ip = IP_A) {
@@ -198,10 +199,13 @@ describe('scan service failures', () => {
   });
 
   it('ends a job that runs past the timeout as failed, and aborts the runtime', async () => {
+    vi.useFakeTimers();
     const { runtime, calls } = manualRuntime();
     const s = make({ runtime, timeoutMs: 40 });
     const id = submit(s);
-    await new Promise((ok) => setTimeout(ok, 120));
+
+    await vi.advanceTimersByTimeAsync(40);
+
     expect(calls[0]?.signal.aborted).toBe(true);
     expect(s.read('g1', id)).toEqual({ status: 'failed', reason: 'timeout' });
     expect(s.stats().images).toBe(0);
@@ -211,22 +215,28 @@ describe('scan service failures', () => {
     const runtime: Pick<ScanRuntime, 'infer'> = {
       infer: () => new Promise<string>(() => undefined),
     };
+    vi.useFakeTimers();
     const s = make({ runtime, timeoutMs: 40 });
     const id = submit(s);
-    await new Promise((ok) => setTimeout(ok, 120));
+
+    await vi.advanceTimersByTimeAsync(40);
+
     expect(s.read('g1', id)).toEqual({ status: 'failed', reason: 'timeout' });
     expect(s.stats()).toMatchObject({ running: 0, images: 0 });
   });
 
   it('starts the next queued job after a timeout', async () => {
+    vi.useFakeTimers();
     const { runtime, calls } = manualRuntime();
     const s = make({ runtime, timeoutMs: 60 });
     submit(s);
     const second = submit(s);
-    await new Promise((ok) => setTimeout(ok, 90));
+    await vi.advanceTimersByTimeAsync(60);
     expect(calls).toHaveLength(2);
+
     calls[1]?.resolve(GOOD);
-    await flush();
+    await vi.advanceTimersByTimeAsync(0);
+
     expect(s.read('g1', second)?.status).toBe('done');
   });
 });
@@ -400,19 +410,16 @@ describe('scan service time limit and shutdown', () => {
 
   it('sweeps on its own timer', async () => {
     vi.useFakeTimers();
-    try {
-      const { runtime } = manualRuntime();
-      let t = 5_000_000;
-      const s = make({ runtime, now: () => t, limits: { jobTtlSeconds: 30 }, queueLength: 2 });
-      // `stats` sweeps by itself, so read the size through a second view: a closed job table.
-      submit(s);
-      submit(s);
-      t += 31_000;
-      vi.advanceTimersByTime(30_000);
-      expect(s.stats().jobs).toBe(0);
-    } finally {
-      vi.useRealTimers();
-    }
+    const { runtime } = manualRuntime();
+    let t = 5_000_000;
+    const s = make({ runtime, now: () => t, limits: { jobTtlSeconds: 30 }, queueLength: 2 });
+    submit(s);
+    submit(s);
+
+    t += 31_000;
+    vi.advanceTimersByTime(30_000);
+
+    expect(s.stats().jobs).toBe(0);
   });
 
   it('close drops every job, aborts the running one, and turns the scan off', async () => {

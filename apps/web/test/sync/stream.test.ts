@@ -1,6 +1,7 @@
 import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SyncEngine, SyncEngineOptions } from '../../src/sync/engine';
+import { STREAM_RETRY_DEFAULT_MS } from '../../src/sync/constants';
+import { backoffDelay, type SyncEngine, type SyncEngineOptions } from '../../src/sync/engine';
 import { FakeStream, fakeWindow, until } from './fake-stream';
 import {
   engineFor,
@@ -27,8 +28,27 @@ beforeEach(async () => {
 
 afterEach(() => {
   stopEngines();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+
+/** Fake time for the backoff waits. IndexedDB (fake-indexeddb) uses setImmediate, which stays real. */
+function useFakeClock(): void {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+  });
+}
+
+/** Waits for `check`, moving fake time on 50 ms per step, up to 60 fake seconds. */
+async function eventually(check: () => boolean): Promise<void> {
+  for (let step = 0; step < 1_200; step += 1) {
+    if (check()) return;
+    await vi.advanceTimersByTimeAsync(50);
+    // Let IndexedDB work finish; it runs on the real setImmediate.
+    await new Promise((r) => setImmediate(r));
+  }
+  throw new Error('condition not met within 60 fake seconds');
+}
 
 const pulls = () => w.server.requests.filter((r) => r.kind === 'pull').length;
 const settle = () => new Promise((r) => setTimeout(r, 60));
@@ -121,43 +141,67 @@ describe('live update stream in the sync engine', () => {
     expect(await log(dev.db, w.groupId)).toHaveLength(6);
   });
 
-  it('a broken stream falls back to pulls and reconnects with backoff', async () => {
-    const engine = await live({ random: () => 0 });
-    stream.script = ['offline'];
+  it('a broken stream falls back to pulls', async () => {
+    const engine = await live();
+    const before = pulls();
+    remoteExpense();
+
     stream.current?.break();
-    await until(() => !engine.status.get().live);
-    // The first new open fails without an answer, the next one (after backoff) works.
-    await until(() => stream.opens.length === 3 && engine.status.get().live, 5_000);
-    const [, second, third] = stream.opens;
-    expect(second?.channel).toBeNull();
-    expect((third?.at ?? 0) - (second?.at ?? 0)).toBeGreaterThanOrEqual(400);
+
+    await until(async () => (await log(dev.db, w.groupId)).length === 6);
+    expect(engine.status.get().live).toBe(false);
+    expect(pulls()).toBeGreaterThan(before);
+  });
+
+  it('waits longer before each new open while opens keep failing', async () => {
+    const engine = await live({ random: () => 0 });
+    useFakeClock();
+    stream.script = ['offline', 'offline', 'offline', 'offline'];
+
+    stream.current?.break();
+    await eventually(() => stream.opens.length === 6 && engine.status.get().live);
+
+    const at = stream.opens.slice(1).map((o) => o.at);
+    const gaps = at.slice(1).map((t, i) => t - (at[i] ?? 0));
+    const expected = [2, 3, 4, 5].map((n) =>
+      Math.max(
+        STREAM_RETRY_DEFAULT_MS,
+        backoffDelay(n, () => 0),
+      ),
+    );
+    expect(gaps).toEqual(expected);
   });
 
   it('a 429 waits for Retry-After and does not pull', async () => {
-    stream.script = [{ status: 429, code: 'rate_limited', retryAfter: 1 }];
+    useFakeClock();
+    stream.script = [{ status: 429, code: 'rate_limited', retryAfter: 20 }];
     const engine = engineFor(w, dev, { stream: stream.fn });
     engine.start();
     await engine.syncNow('manual');
     const before = pulls();
-    await settle();
+
+    await vi.advanceTimersByTimeAsync(19_000);
     expect(stream.opens).toHaveLength(1);
     expect(pulls()).toBe(before);
-    await until(() => engine.status.get().live, 3_000);
+    await eventually(() => engine.status.get().live);
+
     const [first, second] = stream.opens;
-    expect((second?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(950);
+    expect((second?.at ?? 0) - (first?.at ?? 0)).toBe(20_000);
   });
 
   it('a rotated link: the stream ends, the pull gets 401, the engine shows Held and stops', async () => {
     const engine = await live({ recover: async () => false });
     w.server.token = 'BBBBBBBBBBBBBBBBBBBBBB';
     stream.script = [{ status: 401 }];
+    useFakeClock();
     stream.current?.end();
-    await until(() => engine.status.get().linkInvalid);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(engine.status.get().live).toBe(false);
+    await eventually(() => engine.status.get().linkInvalid);
     // At most the one open that raced with the pull; nothing after Held.
     const opens = stream.opens.length;
-    await new Promise((r) => setTimeout(r, 300));
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(engine.status.get().live).toBe(false);
     expect(stream.opens.length).toBe(opens);
   });
 
