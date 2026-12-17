@@ -301,6 +301,30 @@ a.expense-row:hover {
   white-space: nowrap;
 }
 
+/* A payment (16 Dec pick B): the same row mirrored, so the money flows the other way. Tile on
+   the right, names right-aligned, the amount on the left in the accent colour. */
+.expense-row--payment {
+  flex-direction: row-reverse;
+}
+
+.expense-row--payment .expense-row__main {
+  text-align: right;
+}
+
+.expense-row--payment .expense-row__head {
+  justify-content: flex-end;
+}
+
+.expense-row--payment .expense-row__money {
+  margin-right: auto;
+  margin-left: 0;
+  text-align: left;
+}
+
+.expense-row--payment .expense-row__amount {
+  color: var(--color-accent-text);
+}
+
 .expense-row__head {
   display: flex;
   align-items: center;

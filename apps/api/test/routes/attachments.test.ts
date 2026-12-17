@@ -4,6 +4,7 @@ import {
   ATTACHMENT_SHA256_HEADER,
   AttachmentUploadResponse,
   MAX_ATTACHMENT_BYTES,
+  MAX_PDF_ATTACHMENT_BYTES,
   newId,
 } from '@balance/schema';
 import type { Hono } from 'hono';
@@ -884,3 +885,72 @@ describe('repeat upload keeps no orphan object (S10)', () => {
 
 // Keep the imports that only some cases use.
 void and;
+
+/** A small made-up PDF. `body` goes between the header and the end marker. */
+function pdf(body = '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj', size = 0): Uint8Array {
+  const text = `%PDF-1.4\n${body}\n${' '.repeat(size)}\ntrailer << /Root 1 0 R >>\n%%EOF\n`;
+  return new TextEncoder().encode(text);
+}
+
+describe('PDF attachments (bill PDFs of recurring runs)', () => {
+  it('stores a PDF with no picture size and serves it as a sandboxed download', async () => {
+    const g = await createGroup(app);
+    const id = newId();
+    const file = pdf();
+    const res = await put(app, g, id, file, { type: 'application/pdf' });
+    expect(res.status).toBe(201);
+    expect(AttachmentUploadResponse.parse(await res.json())).toEqual({
+      attachment_id: id,
+      mime: 'application/pdf',
+      bytes: file.length,
+      width: null,
+      height: null,
+      sha256: f.sha256(file),
+    });
+    const [row] = await rows(g.id);
+    expect(row).toMatchObject({ mime: 'application/pdf', width: null, height: null });
+
+    const back = await get(app, g, id);
+    expect(new Uint8Array(await back.arrayBuffer())).toEqual(file);
+    expect(back.headers.get('content-type')).toBe('application/pdf');
+    expect(back.headers.get('content-disposition')).toBe('attachment; filename="attachment.pdf"');
+    expect(back.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+    expect(back.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('takes a PDF over the photo limit, up to MAX_PDF_ATTACHMENT_BYTES, and no further', async () => {
+    const g = await createGroup(app);
+    const fits = pdf(undefined, MAX_ATTACHMENT_BYTES + 1000);
+    expect((await put(app, g, newId(), fits, { type: 'application/pdf' })).status).toBe(201);
+    const over = pdf(undefined, MAX_PDF_ATTACHMENT_BYTES);
+    const res = await put(app, g, newId(), over, { type: 'application/pdf' });
+    expect(res.status).toBe(413);
+    expect(await code(res)).toBe('attachment_too_large');
+    // A photo keeps its own, smaller limit.
+    const photo = await put(app, g, newId(), oversized(MAX_ATTACHMENT_BYTES + 2));
+    expect(photo.status).toBe(413);
+  });
+
+  it('refuses a PDF with active content, a cut-off PDF, and a photo sent as a PDF', async () => {
+    const g = await createGroup(app);
+    for (const body of [
+      '1 0 obj << /OpenAction 2 0 R >> endobj',
+      '2 0 obj << /S /JavaScript /JS (app.alert(1)) >> endobj',
+      '3 0 obj << /S /J#61vaScript >> endobj',
+      '4 0 obj << /Type /EmbeddedFile >> endobj',
+      '5 0 obj << /S /Launch /F (calc.exe) >> endobj',
+    ]) {
+      const res = await put(app, g, newId(), pdf(body), { type: 'application/pdf' });
+      expect(res.status, body).toBe(422);
+      expect(await code(res), body).toBe('attachment_active_content');
+    }
+    const cut = pdf().slice(0, 40);
+    const res = await put(app, g, newId(), cut, { type: 'application/pdf' });
+    expect(await code(res)).toBe('attachment_invalid');
+    const photo = await put(app, g, newId(), f.webp(), { type: 'application/pdf' });
+    expect(await code(photo)).toBe('attachment_invalid');
+    const asPhoto = await put(app, g, newId(), pdf(), { type: 'image/jpeg' });
+    expect(await code(asPhoto)).toBe('attachment_invalid');
+    expect(await rows()).toEqual([]);
+  });
+});

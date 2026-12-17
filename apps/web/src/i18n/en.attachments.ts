@@ -12,6 +12,8 @@ export const attachments = {
   },
   section: {
     title: 'Photos',
+    /** The title when a PDF (a bill) is among the photos. */
+    titleFiles: 'Photos · Files',
     add: 'Add a photo',
     take: 'Take photo',
     empty: 'No photos yet.',
@@ -20,6 +22,22 @@ export const attachments = {
     draftNote: 'Photos upload after you save the expense.',
     draftNoteSettlement: 'Photos upload after you mark the payment as paid.',
     open: (n: number, total: number) => `Open photo ${n} of ${total}`,
+    openPdf: (n: number, total: number) => `Open PDF ${n} of ${total}`,
+  },
+  /** A PDF attachment, such as a bill: its first page on the tile, its pages in the sheet. */
+  pdf: {
+    kind: 'PDF',
+    page: (n: number, total: number) => `Page ${n} of ${total}`,
+    alt: (n: number, total: number) => `PDF, page ${n} of ${total}`,
+    download: 'Download PDF',
+    loading: 'Loading PDF',
+    failed: 'We could not show this PDF. Download it to open it in another app.',
+    confirmTitle: 'Remove this PDF?',
+    confirmBody:
+      'The PDF is hidden from this expense. If you change your mind, a member can bring it back from the activity log by undoing the change.',
+    confirmBodySettlement:
+      'The PDF is hidden from this payment. If you change your mind, a member can bring it back from the activity log by undoing the change.',
+    keep: 'Keep PDF',
   },
   states: {
     draft: 'Saves with the expense',

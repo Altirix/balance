@@ -401,7 +401,7 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 
 The device id travels in the event envelope (`device_id`) and in the unlock, PIN, and link bodies. CORS allows an `X-Device-Id` header, but the client does not send it.
 
-There is no server export route. CSV, print summary, and JSON export are all made on the device. The CSV files are expenses and payments, balances, and budgets. The print summary has a Budgets table.
+There is no server export route. CSV, print summary, JSON export, and the backup ZIP are all made on the device. The ZIP holds the JSON export as `balance.json`, with `attachments.mode` set to `files`. It also holds each photo that the group shows as `files/<attachment ID>.<extension>`. A photo comes from this device, or else from the server. A restore from a ZIP checks the size and SHA-256 of each file against its event. It replays the history first. Then the photos go through the normal upload queue with new IDs, and their `attachment.added` events follow. The CSV files are expenses and payments, balances, and budgets. The print summary has a Budgets table.
 
 ### 5.7 Answers and error codes
 

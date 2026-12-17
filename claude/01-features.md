@@ -310,8 +310,8 @@ flowchart LR
 |---|---|
 | Goal | Attach photos to an expense as proof. |
 | User story | As a member, I add a receipt photo. Others see it later. |
-| In scope | Camera or file pick. Resize. EXIF removal. Storage quota. |
-| Out of scope (v1) | Video. PDF upload. Photo editing. |
+| In scope | Camera or file pick. Resize. EXIF removal. Storage quota. Showing a bill PDF that came in with a backup or an import (first page on the tile, its pages in the Photos sheet, Download PDF). |
+| Out of scope (v1) | Video. Picking a PDF in the app. Photo editing. |
 | Decisions | D19, D25 |
 | Depends on | F03, F10 |
 
@@ -322,6 +322,7 @@ flowchart LR
 | F09-A3 | A photo added offline uploads after the device reconnects. |
 | F09-A4 | The server refuses an upload that exceeds the group storage quota. |
 | F09-A5 | A member can open the photo from the expense. |
+| F09-A6 | A PDF attachment shows its first page with a PDF tag, and the section reads "Photos · Files". The Photos sheet turns its pages ("Page 1 of 3") before the next photo, and offers Download PDF in place of Retake. pdf.js draws the pages with no scripting or forms. |
 
 ### F10 Offline and PWA
 
@@ -397,7 +398,7 @@ sequenceDiagram
 |---|---|
 | Goal | Let a group take its data out and bring data in. |
 | User story | As a member, I click once to get a CSV. I import my Splitwise or Settle Up history. |
-| In scope | CSV, PDF, and JSON export. Splitwise and Settle Up CSV import. Import preview. |
+| In scope | CSV, PDF, and JSON export. A backup ZIP with the photos. Splitwise and Settle Up CSV import. Import preview. |
 | Out of scope (v1) | Importers for other apps. Scheduled export. |
 | Decisions | D04, D09 |
 | Depends on | Event log |
@@ -409,6 +410,7 @@ sequenceDiagram
 | F13-A3 | A JSON export contains the full event log. |
 | F13-A4 | A Splitwise CSV import shows a preview before it saves. |
 | F13-A5 | After import, the balances equal the balances in the Splitwise file. |
+| F13-A6 | A backup ZIP holds the JSON export and the file of every photo that the group shows. A restore from it uploads the photos again. |
 
 ### F14 Receipt scan
 

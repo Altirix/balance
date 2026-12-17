@@ -621,7 +621,7 @@
    "y": 0
   },
   "RecurringEditor.dc.html": {
-   "h": 1503,
+   "h": 1715,
    "is_interactive": true,
    "page": "recurringeditor",
    "title": "Recurring editor",
@@ -630,7 +630,7 @@
    "y": 0
   },
   "RecurringEditorDark.dc.html": {
-   "h": 1503,
+   "h": 1715,
    "is_interactive": true,
    "page": "recurringeditor",
    "title": "Recurring editor, dark",
@@ -3130,6 +3130,42 @@
    "x": 1410,
    "y": 2600
   },
+  "ExpenseDetailFiles.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with a bill PDF next to the photos",
+   "w": 390,
+   "x": 0,
+   "y": 3900
+  },
+  "ExpenseDetailFilesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with a bill PDF next to the photos (dark)",
+   "w": 390,
+   "x": 470,
+   "y": 3900
+  },
+  "ExpensePhotosPdf.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Photos sheet on a bill PDF: its pages, Download PDF",
+   "w": 390,
+   "x": 940,
+   "y": 3900
+  },
+  "ExpensePhotosPdfDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Photos sheet on a bill PDF (dark)",
+   "w": 390,
+   "x": 1410,
+   "y": 3900
+  },
   "SettingsPinSet.dc.html": {
    "h": 900,
    "is_interactive": true,
@@ -3645,6 +3681,146 @@
    "w": 390,
    "h": 900,
    "title": "Add expense, add a member, big group (109), dark"
+  },
+  "AddExpenseItemsTyping.dc.html": {
+   "page": "scanitems",
+   "x": 1980,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, Items tab: item sheet of a typed item, Croissant ×3"
+  },
+  "AddExpenseItemsTypingDark.dc.html": {
+   "page": "scanitems",
+   "x": 2450,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, Items tab: item sheet of a typed item, Croissant ×3, dark"
+  },
+  "AddExpenseItemsExtras.dc.html": {
+   "page": "scanitems",
+   "x": 4700,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items: Add to the receipt menu, tip already added"
+  },
+  "AddExpenseItemsExtrasDark.dc.html": {
+   "page": "scanitems",
+   "x": 5170,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items: Add to the receipt menu, tip already added, dark"
+  },
+  "RecurringBills.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurring",
+   "title": "Recurring bills, runs and an amount that varies",
+   "w": 390,
+   "x": 0,
+   "y": 1200
+  },
+  "RecurringBillsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurring",
+   "title": "Recurring bills, runs and an amount that varies, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1200
+  },
+  "RecurringEditorSteps.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, amount steps",
+   "w": 390,
+   "x": 0,
+   "y": 2103
+  },
+  "RecurringEditorStepsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, amount steps, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2103
+  },
+  "RecurringEditorVaries.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, varies, from the last bills",
+   "w": 390,
+   "x": 0,
+   "y": 3303
+  },
+  "RecurringEditorVariesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, varies, from the last bills, dark",
+   "w": 390,
+   "x": 470,
+   "y": 3303
+  },
+  "RecurringEditorVariesSet.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, varies, from a set amount",
+   "w": 390,
+   "x": 0,
+   "y": 4503
+  },
+  "RecurringEditorVariesSetDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, varies, from a set amount, dark",
+   "w": 390,
+   "x": 470,
+   "y": 4503
+  },
+  "ExpensesEstimate.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, a run that counts an estimate",
+   "w": 390,
+   "x": 0,
+   "y": 15020
+  },
+  "ExpensesEstimateDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, a run that counts an estimate, dark",
+   "w": 390,
+   "x": 470,
+   "y": 15020
+  },
+  "ExpenseDetailEstimate.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details, estimate",
+   "w": 390,
+   "x": 0,
+   "y": 3800
+  },
+  "ExpenseDetailEstimateDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details, estimate, dark",
+   "w": 390,
+   "x": 470,
+   "y": 3800
   },
   "BillCheck.dc.html": {
    "h": 1008,
@@ -5638,7 +5814,9 @@
   "ScanItemsList.dc.html",
   "ScanItemsListDark.dc.html",
   "ScanItemsSheet.dc.html",
+  "AddExpenseItemsTyping.dc.html",
   "ScanItemsSheetDark.dc.html",
+  "AddExpenseItemsTypingDark.dc.html",
   "ScanItemsCombine.dc.html",
   "ScanItemsCombineDark.dc.html",
   "ScanItemsForm.dc.html",
@@ -5709,6 +5887,10 @@
   "ExpenseDetailPhotosDark.dc.html",
   "ExpensePhotos.dc.html",
   "ExpensePhotosDark.dc.html",
+  "ExpenseDetailFiles.dc.html",
+  "ExpenseDetailFilesDark.dc.html",
+  "ExpensePhotosPdf.dc.html",
+  "ExpensePhotosPdfDark.dc.html",
   "SettingsPinSet.dc.html",
   "SettingsPinSetDark.dc.html",
   "SettingsPinRemove.dc.html",
@@ -5716,7 +5898,9 @@
   "ScanItemsChargesTwo.dc.html",
   "ScanItemsChargesTwoDark.dc.html",
   "ScanItemsChargeMenu.dc.html",
+  "AddExpenseItemsExtras.dc.html",
   "ScanItemsChargeMenuDark.dc.html",
+  "AddExpenseItemsExtrasDark.dc.html",
   "ScanItemsChargeNew.dc.html",
   "ScanItemsChargeNewDark.dc.html",
   "ScanItemsChargeService.dc.html",

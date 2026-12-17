@@ -76,7 +76,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   expect(csv.text).toContain('EUR');
   expect(csv.text).toContain('5.00');
   expect(csv.text).not.toContain(link.token);
-  const json = await downloadFile(a.page, 'Download full copy');
+  const json = await downloadFile(a.page, 'Download without photos');
   expect(json.text).not.toContain(link.token);
   const copy = JSON.parse(json.text) as {
     events: { type: string; payload: { currency?: string } }[];

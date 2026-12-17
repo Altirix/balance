@@ -145,14 +145,8 @@ describe('add expense form', () => {
     // The example is a placeholder, not the label.
     expect(description).toHaveAttribute('placeholder', e.form.descriptionHint);
     expect(screen.queryByText(e.form.descriptionHint)).toBeNull();
-    // The hero amount hint stays linked but is never drawn: the board has none, and showing it on
-    // focus shifted the split card under the pointer.
-    const hintId = amount.getAttribute('aria-describedby') ?? '';
-    const hint = document.getElementById(hintId) as HTMLElement;
-    expect(hint).toHaveTextContent(e.form.amountHint);
-    expect(hint).toHaveClass('sr-only');
-    await userEvent.click(amount);
-    expect(hint).toHaveClass('sr-only');
+    // The hero amount has no hint: the big empty "0.00" already says what goes there.
+    expect(amount).not.toHaveAttribute('aria-describedby');
     // Scan receipt is a link whose description is the hint.
     expect(screen.getByRole('link', { name: en.common.scanReceipt })).toHaveAccessibleDescription(
       en.expenses.scanEntry.hint,

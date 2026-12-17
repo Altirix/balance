@@ -14,9 +14,9 @@ export const MAX_ATTACHMENT_SIDE = 1600;
 /** Request header that carries the lower-case hex SHA-256 the client computed of the body. */
 export const ATTACHMENT_SHA256_HEADER = 'X-Attachment-Sha256';
 
-/** Error code (415): the `Content-Type` is not `image/webp` or `image/jpeg`. */
+/** Error code (415): the `Content-Type` is not `image/webp`, `image/jpeg` or `application/pdf`. */
 export const UNSUPPORTED_MEDIA_TYPE_CODE = 'unsupported_media_type';
-/** Error code (413): the body is over `MAX_ATTACHMENT_BYTES`. */
+/** Error code (413): the body is over the limit of its type (`maxAttachmentBytes`). */
 export const ATTACHMENT_TOO_LARGE_CODE = 'attachment_too_large';
 /** Error code (422): the bytes are not a well formed file of the declared type. */
 export const ATTACHMENT_INVALID_CODE = 'attachment_invalid';
@@ -26,6 +26,11 @@ export const ATTACHMENT_HASH_MISMATCH_CODE = 'attachment_hash_mismatch';
 export const ATTACHMENT_METADATA_CODE = 'attachment_has_metadata';
 /** Error code (422): a side is over `MAX_ATTACHMENT_SIDE` or zero. */
 export const ATTACHMENT_DIMENSIONS_CODE = 'attachment_dimensions';
+/**
+ * Error code (422): a PDF holds active content: a script, an action that runs on open, a launch
+ * or form action, an embedded file, rich media or an XFA form (`readPdfFile`).
+ */
+export const ATTACHMENT_ACTIVE_CONTENT_CODE = 'attachment_active_content';
 /** Error code (409): the attachment ID holds a file with another hash. IDs are never reused. */
 export const ATTACHMENT_CONFLICT_CODE = 'attachment_conflict';
 /** Error code (503): the object store did not take or give the file. Try again later. */
@@ -48,8 +53,9 @@ export const AttachmentUploadResponse = z.strictObject({
   attachment_id: UuidV7,
   mime: AttachmentMime,
   bytes: z.int().check(z.gte(1)),
-  width: z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_SIDE)),
-  height: z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_SIDE)),
+  /** The picture size of a photo. Null for a PDF: the server does not draw it. */
+  width: z.nullable(z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_SIDE))),
+  height: z.nullable(z.int().check(z.gte(1), z.lte(MAX_ATTACHMENT_SIDE))),
   sha256: Sha256Hex,
 });
 export type AttachmentUploadResponse = z.infer<typeof AttachmentUploadResponse>;

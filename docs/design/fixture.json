@@ -265,5 +265,50 @@
     "title": "Taxi home",
     "amount": "18.00",
     "paidBy": "Ana"
+  },
+  "billsGroup": {
+    "$comment": "A group with recurring bills, on a phone of its own (boards RecurringBills, RecurringEditorSteps, RecurringEditorVaries*, ExpensesEstimate, ExpenseDetailEstimate). The group is made with the phone's clock at `since`, so its members are active before the first runs. The worker posts the runs due at `firstTick`; the real bills of Energy go on those runs; a second tick at the fixture's clock posts the rest, so the last Energy run counts the average of the real ones.",
+    "name": "Flat 12",
+    "you": "Ana",
+    "others": [
+      "Ben",
+      "Chloe"
+    ],
+    "since": "2026-06-01",
+    "firstTick": "2026-10-27",
+    "bills": [
+      {
+        "title": "Rent",
+        "amount": "1350.00",
+        "first": "2026-06-19",
+        "steps": [
+          {
+            "from": "2026-10-19",
+            "amount": "1395.00"
+          }
+        ]
+      },
+      {
+        "title": "Council tax",
+        "amount": "162.00",
+        "first": "2026-07-01"
+      },
+      {
+        "title": "Internet",
+        "amount": "32.50",
+        "first": "2026-08-08"
+      },
+      {
+        "title": "Energy",
+        "amount": "120.00",
+        "first": "2026-08-26",
+        "varies": true,
+        "realBills": {
+          "2026-08-26": "138.40",
+          "2026-09-26": "121.20",
+          "2026-10-26": "129.51"
+        }
+      }
+    ]
   }
 }

@@ -1,5 +1,5 @@
 import { SEED_CATEGORIES, type ClientEvent } from '@balance/schema';
-import type { PreparedImport } from './restore';
+import type { LivePhoto, PreparedImport } from './restore';
 
 /**
  * Keys that hold an ID, in an event envelope or in a payload. Only the value under one of these
@@ -63,21 +63,35 @@ export interface ImportPlan {
   readonly replay: readonly ClientEvent[];
   /** Old member ID to new member ID. */
   readonly memberIds: ReadonlyMap<string, string>;
+  /**
+   * Photos of the file with their new IDs. `sourceId` is the attachment ID of the file, which
+   * names its file in a backup zip. A restore from a zip uploads them after the replay.
+   */
+  readonly photos: readonly (LivePhoto & { readonly sourceId: string })[];
 }
 
 /** Maps every ID of a prepared file to a new one for the new group (see `buildIdMap`). */
 export function planImport(prepared: PreparedImport, newGroupId: string): ImportPlan {
   const all = [...prepared.create, ...prepared.replay];
-  const ids = buildIdMap(all.flatMap(idsOf), prepared.file.group.id, newGroupId);
+  const photoIds = prepared.photos.flatMap((p) => [p.id, p.eventId]);
+  const ids = buildIdMap([...all.flatMap(idsOf), ...photoIds], prepared.file.group.id, newGroupId);
   const newId = (id: string) => ids.get(id) ?? id;
   const mapEvent = (event: ClientEvent) => mapIds(event, newId) as ClientEvent;
   const members = all.filter((e) => e.type === 'member.added').map((e) => e.entity_id);
+  const photos = prepared.photos.map((p) => ({
+    sourceId: p.id,
+    id: newId(p.id),
+    eventId: newId(p.eventId),
+    authorMemberId: newId(p.authorMemberId),
+    payload: { ...p.payload, owner_id: newId(p.payload.owner_id) },
+  }));
   return {
     groupId: newGroupId,
     creatorId: newId(prepared.creatorId),
     create: prepared.create.map(mapEvent),
     replay: prepared.replay.map(mapEvent),
     memberIds: new Map(members.map((id) => [id, newId(id)])),
+    photos,
   };
 }
 

@@ -148,6 +148,8 @@ pnpm --filter @balance/tools-docs lint:docs
 
 [CONTRIBUTING.md](../../CONTRIBUTING.md) lists every check that CI runs.
 
+Read the [testing rules](testing-rules.md) before you write or review a test. They end with a checklist for a sweep of the suite.
+
 ## 5. Where to start reading
 
 | To understand | Read | Then the code |
@@ -163,6 +165,7 @@ pnpm --filter @balance/tools-docs lint:docs
 | Document | Question it answers |
 |---|---|
 | [Contributing](../../CONTRIBUTING.md) | What does a change need before review? |
+| [Testing rules](testing-rules.md) | What makes a good test, and how do I check one? |
 
 ## 7. Tech stack
 
@@ -348,10 +351,10 @@ Where each budget should get to:
 
 | Budget | Limit | Target |
 |---|---|---|
-| Start page script | 199.6 kB | 150 kB |
+| Start page script | 200.8 kB | 150 kB |
 | Start page styles | 13.9 kB | 10 kB |
-| Receipt scan script | 80.3 kB | 60 kB |
-| All app scripts, without the PDF and OCR libraries | 492.2 kB | 350 kB |
+| Receipt scan script | 60.5 kB | 60 kB |
+| All app scripts, without the PDF and OCR libraries | 504.0 kB | 350 kB |
 | Precache (raw) | 2,179 kB | 1,500 kB |
 
 Lower a limit when a change brings its size down, so the gain stays.
