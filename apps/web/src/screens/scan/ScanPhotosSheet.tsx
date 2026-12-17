@@ -71,7 +71,7 @@ export function ScanPhotosSheet({
           {photo.read?.kind === 'bad' ? <p className="field__hint">{s.couldNotRead}</p> : null}
           <p className="field__hint">{s.tip}</p>
           {list.photos.length >= max ? <p className="field__hint">{s.limit(max)}</p> : null}
-          {toServer ? <p className="field__hint">{s.serverResend(reader.hosted)}</p> : null}
+          {toServer ? <p className="field__hint">{s.serverResend(reader.sentTo)}</p> : null}
         </>
       }
       edit={{

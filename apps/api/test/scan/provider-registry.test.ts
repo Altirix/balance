@@ -57,6 +57,7 @@ function fakeProvider() {
       const config: FakeConfig = {
         provider: 'fake',
         model: 'fake-1',
+        sentTo: null,
         maxPhotos: 2,
         endpoint,
         ...shared,
@@ -110,7 +111,7 @@ describe('a server provider added through the registry', () => {
 
     // The list of the error comes from the registry.
     expect(read({ SCAN_PROVIDER: 'nope' }, registry).issues).toEqual([
-      'SCAN_PROVIDER must be one of: anthropic, fake',
+      `SCAN_PROVIDER must be one of: ${[...SCAN_PROVIDER_REGISTRY.keys(), 'fake'].join(', ')}`,
     ]);
     // Its own check, a key of another provider, and its key with the scan off.
     expect(read({ SCAN_PROVIDER: 'fake' }, registry).issues).toEqual([

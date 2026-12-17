@@ -88,7 +88,7 @@ test('several photos go to the server in one multipart request, with the hosted 
   await a.page.getByTestId('scan-file-input').setInputFiles([SHOP, DINER, CAFE]);
   await expectScanned(a.page);
   await expect(a.page.getByTestId('scan-server-photos')).toHaveText('3 photos');
-  await expect(receiptCard(a.page)).toHaveAccessibleName(/Anthropic’s Claude API/);
+  await expect(receiptCard(a.page)).toHaveAccessibleName(/Anthropic's Claude API/);
   await expect(photosRow(a.page)).toContainText('3 photos');
   await expect(scannedRows(a.page)).toHaveCount(3);
 

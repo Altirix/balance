@@ -1,4 +1,5 @@
 import { z } from 'zod/mini';
+import { hasForbiddenChars } from './text';
 import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_SCAN_IMAGE_BYTES,
@@ -68,6 +69,15 @@ export const SCAN_TOO_MANY_PHOTOS_CODE = 'scan_too_many_photos';
  */
 export const ScanProviderId = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,31}$/));
 export type ScanProviderId = z.infer<typeof ScanProviderId>;
+
+/** Most characters of `sent_to` of the scan status. */
+export const SCAN_SENT_TO_MAX_LENGTH = 60;
+/** Words that name where the photos go: one line, no control or invisible characters. */
+export const ScanSentTo = z.string().check(
+  z.minLength(1),
+  z.maxLength(SCAN_SENT_TO_MAX_LENGTH),
+  z.refine((t) => !hasForbiddenChars(t, false), 'Control or invisible characters'),
+);
 
 /**
  * Body type of a scan upload with several photos of one receipt: `multipart/form-data` with one
@@ -394,6 +404,12 @@ export const ScanStatusResponse = z.discriminatedUnion('enabled', [
     scans_per_group_per_day: z.int().check(z.gte(1)),
     /** Who reads the photo. Absent from an older server: the server itself. */
     provider: z.optional(ScanProviderId),
+    /**
+     * Where the server sends the photos on to, in words the app shows members before they send,
+     * such as "Anthropic's Claude API". Absent: the server reads them itself, or an older server
+     * (then `provider` `anthropic` still means the Claude API).
+     */
+    sent_to: z.optional(ScanSentTo),
     /** Most photos in one job. Absent from an older server: 1. */
     max_photos: z.optional(z.int().check(z.gte(1), z.lte(SCAN_MAX_PHOTOS))),
     /** Most bytes of all photos of one job. Absent from an older server: `max_image_bytes`. */
