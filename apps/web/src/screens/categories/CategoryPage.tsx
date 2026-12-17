@@ -5,6 +5,7 @@ import type { ProjectionState } from '@balance/core';
 import { categoryById, isSeedCategory, seedSubcategories } from '@balance/schema';
 import { CategoryTile } from '../../components/CategoryTile';
 import { PageHeader } from '../../components/PageHeader';
+import { Toast, useToast } from '../../components/Toast';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PencilIcon, PlusIcon } from '../../components/icons';
 import { liveSubcategories } from '../../features/categories';
@@ -140,11 +141,8 @@ function CategoryDetail({
   budgets: MonthBudgets;
 }) {
   const p = t.categories.pages;
-  const location = useLocation();
   const [sheet, setSheet] = useState(false);
-  const [notice, setNotice] = useState<string | null>(
-    () => (location.state as { notice?: string } | null)?.notice ?? null,
-  );
+  const toast = useToast();
   const spent = spentThisMonth(state, budgets, id);
   const line = budgets.byCategory.get(id);
   const record = line === undefined ? null : (state.budgets[line.budgetId] ?? null);
@@ -171,11 +169,6 @@ function CategoryDetail({
           ) : null
         }
       />
-      {notice !== null ? (
-        <p role="status" className="notice notice--success cat-page__notice">
-          {notice}
-        </p>
-      ) : null}
       <div className="cat-page__head">
         <CategoryTile visual={categoryVisual(state, id)} size="hero" />
         <span className="cat-page__text">
@@ -235,12 +228,13 @@ function CategoryDetail({
           target={storedBudget(who, id, record)}
           spent={spent}
           onDone={(message) => {
-            setNotice(message);
+            toast.show(message);
             setSheet(false);
           }}
           onClose={() => setSheet(false)}
         />
       ) : null}
+      <Toast message={toast.message} onDone={toast.clear} />
     </section>
   );
 }

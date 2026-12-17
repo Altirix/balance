@@ -1,9 +1,10 @@
 import { SectionLabel } from '../../components/Card';
 import { useMemo, useState } from 'react';
-import { Link, useLocation } from '../../app/router';
+import { Link } from '../../app/router';
 import { MAX_CUSTOM_CATEGORIES } from '@balance/schema';
 import { CategoryTile } from '../../components/CategoryTile';
 import { PageHeader } from '../../components/PageHeader';
+import { Toast, useToast } from '../../components/Toast';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PlusIcon, WalletIcon } from '../../components/icons';
 import { builtInRows, groupRowMeta, monthBudgets, ownRows } from '../../features/categories/pages';
@@ -27,10 +28,7 @@ export function Categories() {
   const ctx = useExpenseScreenContext();
   const c = t.categories;
   const p = c.pages;
-  const location = useLocation();
-  const [notice, setNotice] = useState<string | null>(
-    () => (location.state as { notice?: string } | null)?.notice ?? null,
-  );
+  const toast = useToast();
   const [groupSheet, setGroupSheet] = useState(false);
   const state = ctx?.state;
   const budgets = useMemo(() => (state ? monthBudgets(state, todayOf(state)) : null), [state]);
@@ -73,11 +71,6 @@ export function Categories() {
           )
         }
       />
-      {notice !== null ? (
-        <p role="status" className="notice notice--success cat-page__notice">
-          {notice}
-        </p>
-      ) : null}
 
       <SectionLabel id="categories-group">{t.common.groupBudget}</SectionLabel>
       <RowCard labelledBy="categories-group">
@@ -120,7 +113,7 @@ export function Categories() {
         ))}
       </RowCard>
 
-      <DeletedList state={state} who={who} onNotice={setNotice} />
+      <DeletedList state={state} who={who} onNotice={toast.show} />
 
       {groupSheet ? (
         <BudgetSheet
@@ -130,12 +123,13 @@ export function Categories() {
           target={storedBudget(who, null, groupRecord)}
           spent={budgets.month.total}
           onDone={(message) => {
-            setNotice(message);
+            toast.show(message);
             setGroupSheet(false);
           }}
           onClose={() => setGroupSheet(false)}
         />
       ) : null}
+      <Toast message={toast.message} onDone={toast.clear} />
     </section>
   );
 }

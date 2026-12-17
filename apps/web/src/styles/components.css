@@ -790,6 +790,32 @@ button.more__row:hover {
   }
 }
 
+/* Toast: a short "done" message that floats above the tab bar (no tab bar: above the bottom
+   edge) and leaves after a few seconds. Fixed, so it never moves the page under it. */
+.toast-region {
+  position: fixed;
+  left: var(--size-nav-gap);
+  right: var(--size-nav-gap);
+  bottom: calc(var(--size-nav-space) + var(--space-4) + env(safe-area-inset-bottom));
+  z-index: 10;
+  max-width: calc(var(--size-content-max) - 2 * var(--size-nav-gap));
+  margin-inline: auto;
+  pointer-events: none;
+}
+
+.toast {
+  box-shadow: var(--shadow-menu);
+  pointer-events: auto;
+  animation: toast-in 160ms ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 /* Banners (update, sync notices). In the page flow above the content: never fixed, so
    they cannot cover the floating button or the bottom navigation. */
 .update-banner {
