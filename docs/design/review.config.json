@@ -28,7 +28,7 @@
     "page": "docs/design/README.md",
     "appDir": "docs/design/app",
     "quality": 0.9,
-    "width": 180,
+    "width": 320,
     "keepBelow": 0.003,
     "maxAppBytes": 7000000
   },

@@ -6,6 +6,8 @@
 .payment-list,
 .shared-list {
   display: grid;
+  /* One column no wider than the card: a long name is cut, not pushed past the screen. */
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -322,6 +324,10 @@ a.shared-row:hover {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-xs);
+}
+/* Empty until the link is copied: no gap under the pill. */
+.home-card__note:empty {
+  margin: 0;
 }
 
 /* Balance rows (board Main): 01, 02 (Maple Mono 12, muted), name, state, amount, chevron. */

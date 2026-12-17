@@ -31,7 +31,6 @@ export function MemberRows({ rows, currency }: MemberRowsProps) {
           ))}
         </tbody>
       </table>
-      <p className="summary-card__note">{s.shareNote}</p>
     </>
   );
 }
