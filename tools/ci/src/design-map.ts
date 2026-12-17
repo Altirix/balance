@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { REPO_ROOT } from './config.js';
@@ -121,7 +122,7 @@ export interface DesignFixture {
    * Receipts drawn as photos (rows of left and right text) and read by the real on-device reader:
    * `desk` for the desktop scan boards, `phone` (two overlapping photos) for the phone list.
    */
-  receipts: Record<'desk' | 'phone' | 'groceries', { photos: [string, string][][] }>;
+  receipts: Record<'desk' | 'phone' | 'groceries', { photos: ReceiptRow[][] }>;
   /** A group of one, for the empty and alone boards, on a phone of its own. */
   aloneGroup: { name: string; you: string };
   /**
@@ -183,6 +184,28 @@ const FIXTURE_PATH = join(DESIGN_DIR, 'fixture.json');
 
 export function loadDesignFixture(path = FIXTURE_PATH): DesignFixture {
   return JSON.parse(readFileSync(path, 'utf8')) as DesignFixture;
+}
+
+/** One line of a drawn receipt: the text on the left and the price on the right. */
+export type ReceiptRow = [string, string];
+
+/** The fixture receipts drawn as PNGs (`pnpm design:receipts`), and the rows each was drawn from. */
+export const RECEIPTS_DIR = join(DESIGN_DIR, 'receipts');
+export const RECEIPTS_INDEX = join(RECEIPTS_DIR, 'receipts.json');
+
+/** The PNG of each photo of a fixture receipt: `<name>-1.png`, `<name>-2.png`... */
+export function receiptPictures(name: string, photos: number): string[] {
+  return Array.from({ length: photos }, (_, i) => join(RECEIPTS_DIR, `${name}-${i + 1}.png`));
+}
+
+/** The fixture's receipts by name (its `$comment` left out). */
+export function fixtureReceipts(fixture: DesignFixture): [string, { photos: ReceiptRow[][] }][] {
+  return Object.entries(fixture.receipts).filter(([name]) => !name.startsWith('$'));
+}
+
+/** What receipts.json keeps for a picture: a hash of the rows it was drawn from. */
+export function receiptRowsHash(rows: readonly ReceiptRow[]): string {
+  return createHash('sha256').update(JSON.stringify(rows)).digest('hex').slice(0, 16);
 }
 
 /** A path the fixture names (from the repository root), made absolute. */

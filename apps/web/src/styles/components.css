@@ -222,6 +222,14 @@ a.app-brand:hover {
     transform 0.12s;
 }
 
+/* A line icon before the words, such as the pencil of Enter the items by hand (board ScanReceipt). */
+.button > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
 .button:hover {
   border-color: var(--color-primary-hover);
   background: var(--color-primary-hover);
@@ -561,6 +569,30 @@ button.more__row:hover {
   height: 19px;
   margin-inline: var(--space-0-5);
   color: var(--color-accent-text);
+  stroke-width: 1.8;
+}
+
+/* The icon in a round tile (ActionRow `tile`, board ScanReceipt). */
+.more__row-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+}
+
+.more__row-tile--primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.more__row-tile .icon {
+  width: 18px;
+  height: 18px;
   stroke-width: 1.8;
 }
 

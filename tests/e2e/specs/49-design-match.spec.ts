@@ -5,6 +5,7 @@ import {
   fixtureDaysAgo,
   fixtureFile,
   loadDesignFixture,
+  receiptPictures,
   type DesignBill,
   type DesignExpense,
   loadDesignMap,
@@ -258,19 +259,15 @@ async function openWho(page: Page, item: string): Promise<Locator> {
 
 /**
  * The detail of Groceries with its bill kept as two photos (board ExpenseDetailPhotos): the
- * fixture's `groceries` receipt, drawn as the boards draw it.
+ * fixture's `groceries` receipt (docs/design/receipts).
  */
 async function expenseWithPhotos(page: Page): Promise<void> {
   await openExpense(page, 'Groceries');
-  const photos = FIXTURE.receipts.groceries.photos;
+  const photos = receiptPictures('groceries', FIXTURE.receipts.groceries.photos.length);
   // Screens share one group, so the photos of an earlier screen may be there already.
   const saved = page.getByRole('button', { name: /^Open photo / });
   for (let n = (await saved.count()) + 1; n <= photos.length; n++) {
-    await page.getByTestId('photo-file-input').setInputFiles({
-      name: `receipt-${n}.png`,
-      mimeType: 'image/png',
-      buffer: await drawReceipt(page, photos[n - 1] ?? []),
-    });
+    await page.getByTestId('photo-file-input').setInputFiles(photos[n - 1] ?? '');
     await page.getByRole('button', { name: `Open photo ${n} of ${n}` }).waitFor();
   }
   // Saved photos: wait until both are sent, then back to the top of the screen.
@@ -285,11 +282,11 @@ async function reopenScan(page: Page): Promise<void> {
   await scanFromForm(page);
   const heading = page.getByRole('heading', {
     level: 1,
-    name: /^(Scanned receipt|New expense|Scan receipt)$/,
+    name: /^(Scanned receipt|New expense|Read a receipt)$/,
   });
   await expect(heading).toBeVisible();
   // The first time, the draft is typed by hand (the photo scan boards use a phone of their own).
-  if ((await heading.textContent()) === 'Scan receipt') await scannedByHand(page);
+  if ((await heading.textContent()) === 'Read a receipt') await scannedByHand(page);
 }
 
 /** Expenses with this text in the search box. */
@@ -1402,7 +1399,7 @@ const BILLS: Record<string, Reach> = {
  */
 const PHOTO_SCAN: Record<string, Reach> = {
   'scan-scanned': async (page) => {
-    await scanPhotos(page, FIXTURE.receipts.phone.photos);
+    await scanPhotos(page, 'phone');
   },
 };
 
@@ -1413,7 +1410,7 @@ const PHOTO_SCAN: Record<string, Reach> = {
 const DESK_SCAN: Record<string, Reach> = {
   'scan-desk': async (page) => {
     await page.setViewportSize(FIXTURE.viewports.desktop);
-    await scanPhotos(page, FIXTURE.receipts.desk.photos);
+    await scanPhotos(page, 'desk');
     // The whole receipt beside the list loads with the first wide view.
     await page.locator('.receipt-pane').waitFor();
     await picturesReady(page);
@@ -1437,45 +1434,31 @@ const DESK_SCAN: Record<string, Reach> = {
   },
 };
 
-/** Draws each photo (rows of left and right text, like a till receipt) as a PNG in the page. */
-async function drawReceipt(page: Page, rows: [string, string][]): Promise<Buffer> {
-  const url = await page.evaluate((lines) => {
-    const width = 1000;
-    const row = 90;
-    const top = 50;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = row * lines.length + 2 * top;
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) throw new Error('no canvas');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#000000';
-    ctx.font = '52px "DejaVu Sans Mono", "Courier New", monospace';
-    ctx.textBaseline = 'top';
-    lines.forEach(([left, right], i) => {
-      ctx.textAlign = 'left';
-      ctx.fillText(left, 40, top + i * row);
-      ctx.textAlign = 'right';
-      ctx.fillText(right, width - 40, top + i * row);
-    });
-    return canvas.toDataURL('image/png');
-  }, rows);
-  return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+/**
+ * The board ScanItemsList is drawn with the server scan on: its Receipt card offers "Compare with
+ * the LLM". The scan state of the harness is shared by parallel specs (only the scan project may
+ * turn it on), so this phone alone is told the server scans; nothing is sent to it here.
+ */
+async function serverScans(device: Device): Promise<void> {
+  await device.context.route('**/v1/scan/status', (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        max_image_bytes: 3_000_000,
+        max_image_side: 2000,
+        scans_per_group_per_day: 20,
+        max_photos: 4,
+      },
+    }),
+  );
 }
 
-/** A new expense, Scan receipt, and the drawn photos read on the device. */
-async function scanPhotos(page: Page, photos: [string, string][][]): Promise<void> {
+/** A new expense, Scan receipt, and the fixture receipt's photos read on the device. */
+async function scanPhotos(page: Page, receipt: 'phone' | 'desk'): Promise<void> {
   await newExpense(page);
   await scanFromForm(page);
-  const files = [];
-  for (const [i, rows] of photos.entries()) {
-    files.push({
-      name: `receipt-${i + 1}.png`,
-      mimeType: 'image/png',
-      buffer: await drawReceipt(page, rows),
-    });
-  }
+  // The PNGs the scan boards show (docs/design/receipts, drawn by `pnpm design:receipts`).
+  const files = receiptPictures(receipt, FIXTURE.receipts[receipt].photos.length);
   await page.getByTestId('scan-file-input').setInputFiles(files);
   // The real reader takes about 4 s for two photos here; the rest is room for a slow CI box.
   await expect(page.getByRole('heading', { level: 1, name: 'Scanned receipt' })).toBeVisible({
@@ -1914,7 +1897,7 @@ test('the app shows what each design board shows', async ({
     ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup)],
     ['M', BIG_GROUP, bigGroup],
     ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick)],
-    ['H', PHOTO_SCAN, asAna],
+    ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device))],
     ['I', DESK_SCAN, asAna],
     // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.
     ['G', PIN_PHONE, pinned],

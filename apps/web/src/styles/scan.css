@@ -8,6 +8,61 @@
   margin-top: var(--space-2);
 }
 
+/* The start of a scan (board ScanReceipt): its own title under the header pill, the ways to scan
+   in one card, and Enter the items by hand at the foot of the screen. */
+.scan--start {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: calc(100dvh - var(--size-nav-space) - env(safe-area-inset-bottom));
+}
+
+.scan--start > .stack {
+  margin-top: var(--space-5);
+}
+
+.scan--start > .form-actions {
+  margin-top: auto;
+}
+
+.scan__title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  line-height: var(--leading-tight);
+}
+
+.scan__lead {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.scan__tip {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  line-height: var(--leading-body);
+}
+
+/* The reader's first download: a thin bar, then "Reader 13 of 21 MB". */
+.scan__reader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.scan__reader-bar {
+  flex: 1;
+  height: 4px;
+  accent-color: var(--color-primary);
+}
+
 .scan-progress {
   width: 100%;
   height: var(--space-3);

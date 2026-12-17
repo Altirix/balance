@@ -1142,8 +1142,8 @@ Route `/group/scan`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>31.6%<br>accepted 35%:<br><em>The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>31.6%<br>accepted 34%:<br><em>The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>31.6%<br>accepted 21%:<br><em>Built to the board (PR 202). The reader's download bar is at a different point in each run (13% locally, 20.6% in CI in two runs), and the icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>31.6%<br>accepted 34%:<br><em>Built to the board (PR 202). The reader's download bar is at a different point in each run (13% locally, 20.6% in CI in two runs), and the icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
 </table>
 
 ### scan-scanned
@@ -1152,8 +1152,8 @@ Route `/group/scan` · Scanned receipt read from two drawn photos: Latte, Croiss
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="320" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, light"></td><td>27%<br>accepted 28%:<br><em>The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="320" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, dark"></td><td>27.7%<br>accepted 29%:<br><em>The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="320" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, light"></td><td>27%<br>accepted 13%:<br><em>Board redrawn from the app on the fixture receipt (PR 202): 0.2% locally, 12.8% in CI, where the real reader's photo strips come out differently, the same in two CI runs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="320" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, dark"></td><td>27.7%<br>accepted 29%:<br><em>Board redrawn from the app on the fixture receipt (PR 202): 0.2% locally, 12.8% in CI, where the real reader's photo strips come out differently, the same in two CI runs.</em></td></tr>
 </table>
 
 ### scan-scanned-clear

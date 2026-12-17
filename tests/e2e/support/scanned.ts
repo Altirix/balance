@@ -77,7 +77,7 @@ export async function scannedLines(page: Page): Promise<ScannedLine[]> {
 export async function clearAll(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Clear all' }).click();
   await page.getByRole('button', { name: 'Yes, clear all' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Scan receipt' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Read a receipt' })).toBeVisible();
 }
 
 /** The Receipt card, named for how it was read: "Receipt · read with on-device OCR". */

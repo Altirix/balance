@@ -172,7 +172,7 @@ describe('entry', () => {
       renderScan();
       await userEvent.click(await screen.findByRole('button', { name: en.common.scanWithCamera }));
       expect(await screen.findByRole('alert')).toHaveTextContent(text);
-      expect(screen.getByRole('heading', { level: 1, name: en.common.scanReceipt })).toBeVisible();
+      expect(screen.getByRole('heading', { level: 1, name: en.scan.capture.title })).toBeVisible();
       expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
       expect(screen.getByRole('button', { name: en.scan.pdf.choose })).toBeVisible();
     },
@@ -460,7 +460,7 @@ describe('the camera turns off', () => {
 
     // Cancel: off, back on the capture view.
     tap(screen.getByRole('button', { name: c.back }));
-    await until(() => screen.getByRole('heading', { level: 1, name: en.common.scanReceipt }));
+    await until(() => screen.getByRole('heading', { level: 1, name: en.scan.capture.title }));
     expect(camera.stopped).toBe(2);
 
     // Again, then leave the route.

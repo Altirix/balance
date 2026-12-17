@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { ExpenseCreatedPayload, SCAN_BUSY_CODE, SCAN_QUOTA_CODE } from '@balance/schema';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
@@ -119,7 +119,7 @@ describe('Back between add expense and scan (no loop)', () => {
     expect(router.state.location.pathname).toBe('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.description), 'Taxi');
     await userEvent.click(await screen.findByRole('link', { name: en.common.scanReceipt }));
-    await expectHeading({ level: 1, name: en.common.scanReceipt });
+    await expectHeading({ level: 1, name: en.scan.capture.title });
 
     // Back on Scan pops to the same Add entry: the form still holds the description.
     await userEvent.click(screen.getByRole('link', { name: s.capture.back }));
@@ -162,7 +162,7 @@ describe('the entry on the add expense screen', () => {
     expect(link).toHaveAttribute('href', '/group/scan');
     await userEvent.click(link);
     expect(router.state.location.pathname).toBe('/group/scan');
-    await expectHeading({ level: 1, name: en.common.scanReceipt });
+    await expectHeading({ level: 1, name: en.scan.capture.title });
   });
 
   it('shows the button, with no error, when the server scan is off', async () => {
@@ -240,7 +240,7 @@ describe('capture and progress', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
 
-    await expectHeading({ name: en.common.scanReceipt });
+    await expectHeading({ name: en.scan.capture.title });
     scanServer.release(gbpDraft());
     await nextPoll();
     await nextPoll();
@@ -257,6 +257,44 @@ describe('capture and progress', () => {
       await screen.findByText(/^Getting the reader ready, about \d+ MB, once\.$/),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: s.capture.byHand })).toBeVisible();
+  });
+
+  it('gets the missing reader while the scan screen is open, with how much has come', async () => {
+    browserCaches.clear();
+    const files = serveReaderFiles(0.4);
+    renderAt('/group/scan');
+
+    expect(await screen.findByText('Reader 1 of 3 MB')).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: 'Reader 1 of 3 MB' })).toHaveAttribute(
+      'value',
+      '40',
+    );
+    files.finish();
+    expect(await screen.findByText(s.capture.readerReady)).toBeVisible();
+  });
+
+  it('waits for the first photo to get the reader when the browser saves data', async () => {
+    browserCaches.clear();
+    const files = serveReaderFiles(0.4);
+    // Data Saver on (Chromium's Network Information API; jsdom has none).
+    Object.defineProperty(navigator, 'connection', {
+      value: { saveData: true },
+      configurable: true,
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(navigator, 'connection');
+    });
+    renderAt('/group/scan');
+
+    expect(
+      await screen.findByText(/^Getting the reader ready, about \d+ MB, once\.$/),
+    ).toBeVisible();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    const readerAsked = vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => String(url).includes('/ocr/'));
+    expect(readerAsked).toEqual([]);
+    files.finish();
   });
 
   it('offline with no reader on the device: says so and offers hand entry', async () => {
@@ -354,7 +392,7 @@ describe('the reader on the device', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
 
-    await expectHeading({ name: en.common.scanReceipt });
+    await expectHeading({ name: en.scan.capture.title });
     await waitFor(() => expect(deviceOcr.terminated).toBeGreaterThan(0));
   });
 });
@@ -444,7 +482,7 @@ describe('messages for every refusal and failure', () => {
     renderAt('/group/scan');
     await pickForServer();
     await userEvent.click(await screen.findByRole('button', { name: s.failure.tryAgain }));
-    await expectHeading({ name: en.common.scanReceipt });
+    await expectHeading({ name: en.scan.capture.title });
   });
 
   it('opens hand entry when the status of the server cannot be read', async () => {
@@ -678,7 +716,7 @@ describe('the Scanned receipt screen', () => {
     expect(itemRowNames()).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: sc.clearAll }));
     await user.click(screen.getByRole('button', { name: sc.clearYes }));
-    await expectHeading({ name: en.common.scanReceipt });
+    await expectHeading({ name: en.scan.capture.title });
     expect(loadScanForm(world.groupId)).toBeNull();
   });
 });

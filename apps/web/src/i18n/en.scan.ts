@@ -7,14 +7,15 @@ export const scan = {
   compare,
   pdf,
   capture: {
-    intro: 'Lay the receipt flat in good light. Take a photo of the whole receipt.',
+    title: 'Read a receipt',
+    intro: 'Lay the receipt flat in good light.',
     take: 'Take a photo',
     byHand: 'Enter the items by hand',
     privacy: 'The photos are uploaded to this server to be read.',
     privacyHosted:
       "The photos are uploaded to this server and sent on to Anthropic's Claude API to be read.",
     modeLegend: 'How should we read the receipt?',
-    modeDeviceHint: 'Processed on this device. Works offline once the reader is downloaded.',
+    modeDeviceHint: 'Processed on this device, and works offline once the reader is downloaded.',
     modeServerHint: 'Better with hard receipts. Uploaded to this server to be read.',
     modeBothHint:
       'Read with on-device OCR first. After you confirm, the photos are uploaded to this server to be read, and you see both readings together.',
@@ -30,9 +31,12 @@ export const scan = {
     readerUnsupported: 'The reader does not run on this device. You can enter the items by hand.',
     inputLabel: 'Photo of the receipt',
     back: 'Back to add expense',
-    longReceipt:
-      'Long receipt? Read one photo, then add more. You can also choose several at once.',
-    cameraHint: 'The camera guides you down a long receipt and takes the photos by itself.',
+    longReceipt: 'Long receipt?',
+    /** Take a photo when a receipt can take several: the scan asks for the next after it. */
+    takeSub: 'One photo, then add more',
+    /** The reader's first download, under the ways to scan (board ScanReceipt). */
+    readerProgress: (done: number, total: number) => `Reader ${done} of ${total} MB`,
+    cameraHint: 'Guides you down a long receipt',
     cameraMissing:
       'This browser cannot open the camera from the app. Take a photo or choose one instead.',
     cameraRefused:

@@ -5,7 +5,7 @@
 export const pdf = {
   /** The file input of the capture screen. */
   choose: 'Photo or PDF',
-  chooseHint: "Got the receipt as a PDF from the shop's app? Pick the file.",
+  chooseHint: "From your photos or the shop's app",
   /** The summary above the review of a PDF. */
   summary: (pages: number, items: number) =>
     `PDF, ${pages} ${pages === 1 ? 'page' : 'pages'}, ${items} ${items === 1 ? 'item' : 'items'}`,

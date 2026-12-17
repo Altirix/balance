@@ -842,11 +842,11 @@
     },
     "scan-receipt.dark": {
       "max": 34,
-      "why": "The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet."
+      "why": "Built to the board (PR 202). The reader's download bar is at a different point in each run (13% locally, 20.6% in CI in two runs), and the icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset."
     },
     "scan-receipt.light": {
-      "max": 35,
-      "why": "The app still has the older scan start (buttons with paragraphs under them); the board is the redrawn start with card rows, a 'Read a receipt' title and a reader progress bar. Not built yet."
+      "max": 21,
+      "why": "Built to the board (PR 202). The reader's download bar is at a different point in each run (13% locally, 20.6% in CI in two runs), and the icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset."
     },
     "scan-scanned-clear.dark": {
       "max": 19,
@@ -858,11 +858,11 @@
     },
     "scan-scanned.dark": {
       "max": 29,
-      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "why": "Board redrawn from the app on the fixture receipt (PR 202): 0.2% locally, 12.8% in CI, where the real reader's photo strips come out differently, the same in two CI runs."
     },
     "scan-scanned.light": {
-      "max": 28,
-      "why": "The app reads two drawn photos (Photos row, delivery fee, £25.76); the board was drawn typed by hand (£22.77). Redraw the board from the fixture. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "max": 13,
+      "why": "Board redrawn from the app on the fixture receipt (PR 202): 0.2% locally, 12.8% in CI, where the real reader's photo strips come out differently, the same in two CI runs."
     },
     "scan-who-add.dark": {
       "max": 29,
