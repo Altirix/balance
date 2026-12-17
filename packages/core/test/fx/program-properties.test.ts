@@ -546,14 +546,54 @@ describe('planRateConfirmations over random programs (04 section 4.5, D13)', () 
         for (const r of [...Object.values(before.expenses), ...Object.values(before.settlements)]) {
           if (r.deleted) expect(plan.some((p) => p.entity_id === r.id)).toBe(false);
         }
-        // A settlement whose base rounds to 0 cannot apply; every other live record does.
-        const stuck = Object.values(before.settlements).filter(
-          (r) =>
-            !r.deleted &&
-            r.data.rate_source === 'provisional' &&
-            !plan.some((p) => p.entity_id === r.id),
-        ).length;
-        expect(countProvisionalRates(copy.state)).toBe(stuck);
+        // Only a record that cannot convert at the final rate stays provisional: a settlement
+        // whose base rounds to 0 (I08), or a base past the money range. A provisional rate can
+        // keep a base in range that the final rate takes out of it, for expenses too.
+        const lockedRate = (date: string, from: string) =>
+          (lockRate({ table: all, expenseDate: date, from, to: world.base }) as { rate: string })
+            .rate;
+        const cannotConvert = [
+          ...Object.values(before.expenses)
+            .filter((r) => !r.deleted && r.data.rate_source === 'provisional')
+            .filter((r) => {
+              const e = r.data;
+              const rate = lockedRate(e.expense_date, e.currency);
+              const converted = inRange(() =>
+                convertExpenseLines({
+                  amount: e.amount,
+                  currency: e.currency,
+                  baseCurrency: world.base,
+                  rate: ratesEqual(e.rate, rate) ? e.rate : rate,
+                  payers: e.payers,
+                  shares: e.shares,
+                }),
+              );
+              return converted === undefined;
+            }),
+          ...Object.values(before.settlements)
+            .filter((r) => !r.deleted && r.data.rate_source === 'provisional')
+            .filter((r) => {
+              const d = r.data;
+              const rate = lockedRate(d.settled_date, d.currency);
+              const b = inRange(() =>
+                convertMinor(
+                  d.amount,
+                  ratesEqual(d.rate, rate) ? d.rate : rate,
+                  d.currency,
+                  world.base,
+                ),
+              );
+              return b === undefined || b <= 0;
+            }),
+        ].map((r) => r.id);
+        const left = [
+          ...Object.values(copy.state.expenses),
+          ...Object.values(copy.state.settlements),
+        ]
+          .filter((r) => !r.deleted && r.data.rate_source === 'provisional')
+          .map((r) => r.id);
+        expect(left.sort()).toEqual(cannotConvert.sort());
+        expect(countProvisionalRates(copy.state)).toBe(cannotConvert.length);
         expect(validateStateInvariants(copy.state)).toEqual([]);
         expect(planRateConfirmations(copy.state, all)).toEqual([]);
       }),

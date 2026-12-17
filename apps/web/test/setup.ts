@@ -42,6 +42,22 @@ if (typeof window !== 'undefined') {
     }) as MediaQueryList;
 }
 
+// jsdom's Blob has no `stream()`, which Node's `Response` calls on a body it is given. Browsers
+// have it; the app keeps downloaded reader files as `new Response(blob)`.
+if (typeof Blob !== 'undefined' && !('stream' in Blob.prototype)) {
+  Object.defineProperty(Blob.prototype, 'stream', {
+    configurable: true,
+    value(this: Blob) {
+      return new ReadableStream<Uint8Array>({
+        start: async (controller) => {
+          controller.enqueue(new Uint8Array(await this.arrayBuffer()));
+          controller.close();
+        },
+      });
+    },
+  });
+}
+
 afterEach(() => {
   cleanup();
 });

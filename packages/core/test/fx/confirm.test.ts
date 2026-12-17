@@ -5,6 +5,7 @@ import {
   computeShares,
   convertExpenseLines,
   convertMinor,
+  countProvisionalRates,
   lockRate,
   nearestCachedRate,
   planRateConfirmations,
@@ -363,6 +364,40 @@ describe('planRateConfirmations (section 4.5)', () => {
       base_amount: 1000,
     });
     expect(planRateConfirmations(state, TABLE)).toEqual([]);
+  });
+
+  it('leaves an expense provisional when the final rate takes its base out of range', () => {
+    // Regression (release mutation dry run, FC_SEED=2072452658): the cached rate kept the base
+    // in range, the provider rate pushes it past MAX_MINOR_AMOUNT. The record cannot convert,
+    // so it stays provisional; the rest of the plan still confirms.
+    const { log, ana, ben } = flatGroup();
+    const big = uid(KIND.entity, 38);
+    const small = uid(KIND.entity, 39);
+    log.add(
+      big,
+      body('expense.created', usdExpense(ana, ben, 9_000_000_000_000, '1', 'provisional')),
+    );
+    log.add(small, body('expense.created', usdExpense(ana, ben, 100, '1', 'provisional')));
+    // 0.5 USD per EUR: the final rate is 2, so the big expense would be 18,000,000,000,000.
+    const halfDollar: RateTable = { pivot: 'EUR', days: { '2026-01-10': { USD: '0.5' } } };
+    expect(log.state.expenses[big]?.data.base_amount).toBe(9_000_000_000_000);
+
+    const plan = planRateConfirmations(log.state, halfDollar);
+
+    expect(plan.map((p) => p.entity_id)).toEqual([small]);
+    for (const p of plan) {
+      log.add(p.entity_id, body(p.type, p.payload), { baseVersion: p.base_version });
+    }
+    expect(log.state.expenses[small]?.data).toMatchObject({
+      rate_source: 'provider',
+      base_amount: 200,
+    });
+    expect(log.state.expenses[big]?.data).toMatchObject({
+      rate: '1',
+      rate_source: 'provisional',
+      base_amount: 9_000_000_000_000,
+    });
+    expect(countProvisionalRates(log.state)).toBe(1);
   });
 
   it('a second confirmation of the same record (another device) changes nothing', () => {
