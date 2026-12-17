@@ -11,6 +11,8 @@ function labelFor(status: SyncStatus): string {
     case 'pending':
       return t.sync.pending(status.count);
     case 'offline':
+      // A full device cannot keep new changes offline: that matters more than the count.
+      if (status.storageFull) return `${t.sync.offline}, ${t.sync.storageFull}`;
       // Docs 05 flow e: "Offline, 1 change waiting". The count must stay visible offline.
       return status.count > 0
         ? `${t.sync.offline}, ${t.sync.pending(status.count)}`
@@ -41,7 +43,9 @@ export function SyncPill() {
     status.kind === 'error'
       ? t.sync.errorHint
       : status.kind === 'offline'
-        ? t.sync.offlineHint
+        ? status.storageFull
+          ? t.sync.storageFullHint
+          : t.sync.offlineHint
         : undefined;
 
   return (

@@ -178,6 +178,8 @@ export const expenses = {
     save: 'Save expense',
     saveChanges: 'Save changes',
     saveFailed: 'The expense was not saved. Try again. Your entries are still here.',
+    saveFailedStorageFull:
+      "Not saved: this phone's storage is full. Connect to the internet to save, or free up space.",
     fixErrors: 'Fix the marked fields, then save again.',
     errors: {
       amountEmpty: 'Amount: enter a number above 0.',
