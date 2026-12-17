@@ -1989,8 +1989,8 @@ function ssoFlow(): Record<string, (page: Page) => Promise<void>> {
   }
   async function signInWithKanidm(page: Page, next: SsoAccount): Promise<void> {
     account = next;
-    await page.getByRole('button', { name: 'Continue with Kanidm' }).click();
-    await page.getByText('Signed in with Kanidm.').waitFor();
+    await page.getByRole('button', { name: 'Continue with Kanidm' }).click({ timeout: 15_000 });
+    await page.getByText('Signed in with Kanidm.').waitFor({ timeout: 15_000 });
     await page.waitForURL((url) => url.pathname === '/account' && url.search === '');
     // The notice of the return is its own board; the next boards show the screen after it.
     await page.reload();
@@ -2030,6 +2030,8 @@ function ssoFlow(): Record<string, (page: Page) => Promise<void>> {
     },
     'account-sso-only-signed-out': async (page) => {
       await page.getByRole('button', { name: 'Sign out on this device' }).click();
+      // Signed out first: a reload while the sign-out is still on its way keeps the session.
+      await expect(page.getByRole('button', { name: 'Continue with Kanidm' })).toBeVisible();
       await serve(page, true);
       await page.reload();
     },
