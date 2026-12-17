@@ -1577,8 +1577,8 @@ Route `/more/import` · repeat bills: rows that come back each month become recu
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ImportRepeats.png" width="180" alt="Board ImportRepeats"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ImportRepeatsDark.png" width="180" alt="Board ImportRepeatsDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ImportRepeats.png" width="180" alt="Board ImportRepeats"></td><td><em>Not captured by spec 49: Needs an import file with monthly rows; the design fixture file has none. Drawn from the app with a made-up file.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ImportRepeatsDark.png" width="180" alt="Board ImportRepeatsDark"></td><td><em>Not captured by spec 49: Needs an import file with monthly rows; the design fixture file has none. Drawn from the app with a made-up file.</em></td><td></td></tr>
 </table>
 
 ### import-check
@@ -1597,8 +1597,8 @@ Route `/more/import` · the check with recurring bills and their runs counted
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ImportCheckRepeats.png" width="180" alt="Board ImportCheckRepeats"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ImportCheckRepeatsDark.png" width="180" alt="Board ImportCheckRepeatsDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ImportCheckRepeats.png" width="180" alt="Board ImportCheckRepeats"></td><td><em>Not captured by spec 49: Needs an import file with monthly rows; the design fixture file has none. Drawn from the app with a made-up file.</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ImportCheckRepeatsDark.png" width="180" alt="Board ImportCheckRepeatsDark"></td><td><em>Not captured by spec 49: Needs an import file with monthly rows; the design fixture file has none. Drawn from the app with a made-up file.</em></td><td></td></tr>
 </table>
 
 ## Not
