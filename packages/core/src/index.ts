@@ -17,4 +17,5 @@ export * from './receipt/index';
 export * from './refund/index';
 export * from './suggest/index';
 export * from './recurring-expense';
+export * from './bill-spread';
 export * from './first-events';
