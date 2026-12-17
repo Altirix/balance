@@ -502,10 +502,11 @@ export async function transferCount(page: Page): Promise<number> {
 /** Names in the "Paid by" list of Add expense: the members this device sees. */
 export async function memberNames(page: Page): Promise<string[]> {
   await clickAddExpense(page);
-  const names = await page
-    .getByLabel('Paid by', { exact: true })
-    .locator('option')
-    .allTextContents();
+  await page.getByLabel('Paid by', { exact: true }).click();
+  const texts = await page.getByRole('listbox').getByRole('option').allTextContents();
+  // The chosen one also holds its tick.
+  const names = texts.map((text) => text.replace('✓', '').trim());
+  await page.keyboard.press('Escape');
   // Back is a link up to where Add expense was opened from (features/navigation/up.ts).
   await page.getByRole('link', { name: 'Back', exact: true }).click();
   return names.sort();
