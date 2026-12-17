@@ -287,11 +287,25 @@ class FakeDeviceOcr {
   /** Pictures the engine was given. */
   pictures = 0;
   terminated = 0;
+  private readonly reading = new Gate();
+  private pauseAt = 0;
 
   reset(): void {
     this.queue = [];
     this.pictures = 0;
     this.terminated = 0;
+    this.goOn();
+  }
+
+  /** The engine stops at picture `n` (from 1), half read, until `goOn`. */
+  waitAtPicture(n: number): void {
+    this.pauseAt = n;
+    this.reading.close();
+  }
+
+  goOn(): void {
+    this.pauseAt = 0;
+    this.reading.open();
   }
 
   /** The next pictures read as these pages, in order. */
@@ -313,8 +327,12 @@ class FakeDeviceOcr {
     id: 'paddle',
     reading: PADDLE_READING,
     alive: false,
-    recognize: (_image, options) => {
+    recognize: async (_image, options) => {
       this.pictures += 1;
+      if (this.pictures === this.pauseAt) {
+        options.onReading?.(0.5);
+        await this.reading.pass();
+      }
       const next = this.queue.shift() ?? { lines: [] };
       if (next === 'hold') {
         return new Promise((_resolve, reject) => {
@@ -420,7 +438,45 @@ export function serveReaderFiles(stallAt: number | null = null): { finish: () =>
 /** Size of every decoded picture: small, so the real preparation steps take no time. */
 const PICTURE_SIDE = 4;
 
-/** A 2D context that draws nothing and reads back white pixels. */
+/**
+ * A photo of paper on a dark table, with rows of print: big enough for the real preparation to
+ * find the paper and straighten it (about 0.2 s a photo), so only tests of the receipt pictures
+ * ask for it.
+ */
+const PAPER = { width: 300, height: 500, margin: 30 };
+let paperPhotos = false;
+
+/** From now on, each photo decodes to paper on a table (until `installBrowserPictures`). */
+export function photosShowPaper(): void {
+  paperPhotos = true;
+}
+
+function paperPixels(): Uint8ClampedArray {
+  const { width, height, margin } = PAPER;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const paper = x >= margin && x < width - margin && y >= margin && y < height - margin;
+      const print = paper && y % 12 < 3 && x > margin + 10 && x < width / 2;
+      const v = !paper ? 60 : print ? 30 : 235;
+      data.fill(v, (y * width + x) * 4, (y * width + x) * 4 + 3);
+      data[(y * width + x) * 4 + 3] = 255;
+    }
+  }
+  return data;
+}
+
+/** A picture drawn on a canvas: the rows of its source that were drawn, and its height. */
+export interface CanvasDraw {
+  top: number;
+  rows: number;
+  height: number;
+}
+
+/** What the app drew from a picture onto a canvas, in order (a crop draws part of its rows). */
+export const canvasDraws: CanvasDraw[] = [];
+
+/** A 2D context that keeps what is drawn from a picture and reads back white pixels. */
 function fakeContext(): CanvasRenderingContext2D {
   const imageData = (width: number, height: number) => ({
     width,
@@ -429,9 +485,17 @@ function fakeContext(): CanvasRenderingContext2D {
     colorSpace: 'srgb',
   });
   const known: Record<string, unknown> = {
-    getImageData: (_x: number, _y: number, w: number, h: number) => imageData(w, h),
+    getImageData: (_x: number, _y: number, w: number, h: number) =>
+      paperPhotos && w === PAPER.width && h === PAPER.height
+        ? { ...imageData(0, 0), width: w, height: h, data: paperPixels() }
+        : imageData(w, h),
     createImageData: (w: number, h: number) => imageData(w, h),
     measureText: (text: string) => ({ width: text.length * 6 }),
+    drawImage: (source: { height: number }, ...rest: number[]) => {
+      // drawImage(source, dx, dy, ...) draws all of it; with 8 numbers the source rows are cut.
+      const [, sy = 0, , sh = source.height] = rest.length === 8 ? rest : [];
+      canvasDraws.push({ top: sy, rows: sh, height: source.height });
+    },
   };
   return new Proxy(known, {
     get: (target, key: string) => (key in target ? target[key] : () => undefined),
@@ -444,13 +508,18 @@ function fakeContext(): CanvasRenderingContext2D {
  * the reader files on the device. Undo with `vi.unstubAllGlobals()` and `vi.restoreAllMocks()`.
  */
 export function installBrowserPictures(): void {
+  canvasDraws.length = 0;
+  paperPhotos = false;
   browserCaches.clear();
   browserCaches.readerOnDevice();
   vi.stubGlobal('caches', browserCaches.storage);
   vi.stubGlobal(
     'createImageBitmap',
     vi.fn(() =>
-      Promise.resolve({ width: PICTURE_SIDE, height: PICTURE_SIDE, close: () => undefined }),
+      Promise.resolve({
+        ...(paperPhotos ? PAPER : { width: PICTURE_SIDE, height: PICTURE_SIDE }),
+        close: () => undefined,
+      }),
     ),
   );
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(

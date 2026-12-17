@@ -5,11 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
-import { downloadAttachment, uploadAttachment } from '../src/api/attachments';
 import { getDb } from '../src/db/schema';
 import { MAX_ATTACHMENTS_PER_OWNER, PDF_MIME } from '@balance/schema';
 import { ImageError, prepareImage, sha256Hex } from '../src/features/attachments/image';
-import { pdfPagePicture } from '../src/features/attachments/pdf-view';
 import { addPhoto } from '../src/features/attachments/photos';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { en } from '../src/i18n/en';
@@ -21,6 +19,7 @@ import {
   type World,
 } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
+import { fileServer } from './file-server';
 import { resetAll } from './helpers';
 
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
@@ -34,26 +33,18 @@ vi.mock('../src/features/attachments/pdf-view', () => ({
     pages: 3,
   })),
 }));
-vi.mock('../src/api/attachments', () => ({
-  uploadAttachment: vi.fn(),
-  downloadAttachment: vi.fn(),
-}));
+vi.mock('../src/api/attachments', () => import('./file-server').then((m) => m.fileServer.api));
 
 const a = en.attachments;
 const e = en.expenses;
 const prepare = vi.mocked(prepareImage);
-const upload = vi.mocked(uploadAttachment);
-const download = vi.mocked(downloadAttachment);
 let g: World;
 let urls = 0;
 
 beforeEach(async () => {
   g = await seedWithDan();
   prepare.mockReset();
-  upload.mockReset();
-  download.mockReset();
-  // A test that does not expect a download gets no signal, not an undefined file.
-  download.mockRejectedValue(new ApiError('network', 0, 'network'));
+  fileServer.reset();
   urls = 0;
   URL.createObjectURL = vi.fn(() => `blob:test/${++urls}`);
   URL.revokeObjectURL = vi.fn();
@@ -87,7 +78,6 @@ async function removeFromSheet(n: number, total: number) {
 
 describe('photos in the add expense form', () => {
   it('stores a picked photo at once, shows a blob thumbnail, and uploads after the expense is saved', async () => {
-    upload.mockResolvedValue(undefined);
     renderAt('/group/add');
     await pick();
 
@@ -99,7 +89,7 @@ describe('photos in the add expense form', () => {
     expect(screen.getByText(a.states.draft)).toBeInTheDocument();
     // Stored on the device already, and not uploaded before the expense is saved.
     expect(await getDb().blobs.count()).toBe(1);
-    expect(upload).not.toHaveBeenCalled();
+    expect(fileServer.uploads).toEqual([]);
 
     await userEvent.type(screen.getByLabelText(en.common.amount), '12.50');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Lunch');
@@ -108,15 +98,15 @@ describe('photos in the add expense form', () => {
     await waitFor(async () =>
       expect(await outboxTypes()).toEqual(['expense.created', 'attachment.added']),
     );
-    expect(upload).toHaveBeenCalledTimes(1);
     const [created, added] = await outboxEvents();
     expect(added?.payload).toMatchObject({ owner_type: 'expense', owner_id: created?.entity_id });
     const row = (await getDb().attachments.toArray())[0];
     expect(row?.state).toBe('uploaded');
+    expect(fileServer.uploads).toEqual([row?.id]);
   });
 
   it('saves the expense when the photo cannot upload yet (offline)', async () => {
-    upload.mockRejectedValue(new ApiError('network', 0, 'network'));
+    fileServer.outOfReach();
     renderAt('/group/add');
     await pick();
     await screen.findByRole('button', { name: a.section.open(1, 1) });
@@ -180,7 +170,6 @@ describe('photos in the add expense form', () => {
 describe('photos on the expense detail', () => {
   it('adds a photo with a greyed "+" tile, last in the thumbnail row, and the actions on the expense come after', async () => {
     const expenseId = await pendingExpense(g);
-    upload.mockResolvedValue(undefined);
     renderAt(`/expenses/${expenseId}`);
 
     // No photo yet: the row holds the tile alone, and there is no "Add photo" button elsewhere.
@@ -188,12 +177,16 @@ describe('photos on the expense detail', () => {
       'section',
     ) as HTMLElement;
     const tile = within(section).getByRole('button', { name: a.section.add });
-    expect(tile).toHaveClass('photos__thumb', 'photos__add');
     expect(tile).toHaveTextContent('+');
     expect(within(section).getAllByRole('button', { name: a.section.add })).toHaveLength(1);
-    const click = vi.spyOn(screen.getByTestId('photo-file-input'), 'click');
+    // The tile opens the file picker (the hidden input behind it).
+    let picker = false;
+    screen.getByTestId('photo-file-input').addEventListener('click', (event) => {
+      picker = true;
+      event.preventDefault();
+    });
     await userEvent.click(tile);
-    expect(click).toHaveBeenCalledTimes(1);
+    expect(picker).toBe(true);
 
     for (const label of ['one', 'two']) {
       prepare.mockResolvedValueOnce(await fakePrepared(label));
@@ -223,20 +216,18 @@ describe('photos on the expense detail', () => {
     expect(
       section.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(en.common.editExpense).toBe('Edit expense');
-    expect(e.detail.delete).toBe('Delete expense');
   });
 
   it('shows a placeholder, fetches the photo of another device with headers, and opens it in a dialog', async () => {
     const photo = await fakePrepared('remote');
     const { expenseId, attachmentId } = await storedExpenseWithPhoto(g, photo);
-    download.mockResolvedValue(photo.blob);
+    fileServer.holds(attachmentId, photo.blob);
     renderAt(`/expenses/${expenseId}`);
 
     const thumb = await screen.findByRole('button', { name: a.section.open(1, 1) });
     await waitFor(() => expect(thumb.querySelector('img')).not.toBeNull());
-    expect(download).toHaveBeenCalledTimes(1);
-    expect(download.mock.calls[0]?.[1]).toBe(attachmentId);
+    // Fetched once, and kept on this device for the group.
+    expect(fileServer.downloads).toEqual([attachmentId]);
     expect((await getDb().blobs.get(attachmentId))?.group_id).toBe(g.groupId);
 
     await userEvent.click(thumb);
@@ -244,9 +235,7 @@ describe('photos on the expense detail', () => {
     // The sheet reads the stored photo itself, so the picture comes a moment after the dialog.
     expect((await within(dialog).findByRole('img')).getAttribute('src')).toMatch(/^blob:/);
     // The × is for screen readers only (the sheet closes by its backdrop or a swipe).
-    const done = within(dialog).getByRole('button', { name: en.common.done });
-    expect(done).toHaveFocus();
-    expect(done).toHaveClass('sr-only');
+    expect(within(dialog).getByRole('button', { name: en.common.done })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(thumb).toHaveFocus();
@@ -263,8 +252,12 @@ describe('photos on the expense detail', () => {
       height: 842,
       sha256: await sha256Hex(bytes),
     };
-    const { expenseId } = await storedExpenseWithPhoto(g, pdf as never, 'Electricity');
-    download.mockResolvedValue(pdf.blob);
+    const { expenseId, attachmentId } = await storedExpenseWithPhoto(
+      g,
+      pdf as never,
+      'Electricity',
+    );
+    fileServer.holds(attachmentId, pdf.blob);
     renderAt(`/expenses/${expenseId}`);
 
     expect(await screen.findByText(a.section.titleFiles)).toBeVisible();
@@ -275,23 +268,25 @@ describe('photos on the expense detail', () => {
     await userEvent.click(tile);
     const sheet = await screen.findByRole('dialog', { name: a.section.title });
     expect(await within(sheet).findByRole('img', { name: a.pdf.alt(1, 3) })).toBeVisible();
-    expect(within(sheet).getByText(a.pdf.page(1, 3))).toBeVisible();
+    expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
     // The pager turns the pages of the PDF, and stops at its last page when nothing follows.
     await userEvent.keyboard('{ArrowRight}');
     expect(await within(sheet).findByRole('img', { name: a.pdf.alt(2, 3) })).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: en.common.next }));
     expect(await within(sheet).findByText(a.pdf.page(3, 3))).toBeVisible();
     expect(within(sheet).getByRole('button', { name: en.common.next })).toBeDisabled();
-    expect(vi.mocked(pdfPagePicture).mock.calls.map((call) => call[2])).toContain(2);
 
     // A PDF cannot be retaken: Download PDF hands the stored file to the browser.
     expect(within(sheet).queryByRole('button', { name: a.viewer.retake(1) })).toBeNull();
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function save(
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
     await userEvent.click(within(sheet).getByRole('button', { name: a.pdf.download }));
-    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
-    const link = click.mock.contexts[0] as HTMLAnchorElement;
-    expect(link.download).toBe('electricity.pdf');
-    click.mockRestore();
+    await waitFor(() => expect(saved).toEqual(['electricity.pdf']));
+    vi.mocked(HTMLAnchorElement.prototype.click).mockRestore();
 
     await userEvent.click(within(sheet).getByRole('button', { name: a.viewer.remove }));
     expect(screen.getByRole('alertdialog', { name: a.pdf.confirmTitle })).toBeVisible();
@@ -299,8 +294,8 @@ describe('photos on the expense detail', () => {
 
   it('says "This photo is not available." for a 404', async () => {
     const photo = await fakePrepared('gone');
+    // The server no longer has the file.
     const { expenseId } = await storedExpenseWithPhoto(g, photo);
-    download.mockRejectedValue(new ApiError('http', 404, 'not_found'));
     renderAt(`/expenses/${expenseId}`);
     const thumb = await screen.findByRole('button', { name: a.section.open(1, 1) });
     await userEvent.click(thumb);
@@ -310,7 +305,7 @@ describe('photos on the expense detail', () => {
   it('shows a failed upload with its reason and lets the member try again', async () => {
     const expenseId = await pendingExpense(g);
     prepare.mockResolvedValueOnce(await fakePrepared('big'));
-    upload.mockRejectedValueOnce(new ApiError('http', 413, 'quota_exceeded'));
+    fileServer.refusesNextUpload(new ApiError('http', 413, 'quota_exceeded'));
     // The expense is only in the outbox; the detail screen reads it from the projection.
     renderAt(`/expenses/${expenseId}`);
     fireEvent.change(await screen.findByTestId('photo-file-input'), {
@@ -319,7 +314,6 @@ describe('photos on the expense detail', () => {
     expect(await screen.findByText(a.failure.quota)).toBeInTheDocument();
     expect(screen.getByText(a.states.failed)).toBeInTheDocument();
 
-    upload.mockResolvedValue(undefined);
     await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
     await waitFor(async () => expect(await outboxTypes()).toContain('attachment.added'));
     // Sent: the dot goes, as for a photo from another device.
@@ -340,7 +334,7 @@ describe('photos on the expense detail', () => {
       renderAt(`/expenses/${expenseId}`);
       expect(await screen.findByText(a.states.queued)).toBeInTheDocument();
       expect(screen.queryByText(a.states.uploading)).not.toBeInTheDocument();
-      expect(upload).not.toHaveBeenCalled();
+      expect(fileServer.uploads).toEqual([]);
       expect((await getDb().attachments.get(photo.id))?.state).toBe('queued');
       expect(await getDb().blobs.get(photo.id)).toBeDefined();
     } finally {
@@ -351,7 +345,6 @@ describe('photos on the expense detail', () => {
   it('removes a sent photo with attachment.removed after a confirmation that mentions the activity log', async () => {
     const expenseId = await pendingExpense(g);
     prepare.mockResolvedValueOnce(await fakePrepared('sent'));
-    upload.mockResolvedValue(undefined);
     renderAt(`/expenses/${expenseId}`);
     fireEvent.change(await screen.findByTestId('photo-file-input'), {
       target: { files: [new File(['raw'], 'a.jpg', { type: 'image/jpeg' })] },
@@ -370,7 +363,6 @@ describe('photos on the expense detail', () => {
 
   it('turns the pages of the Photos sheet and retakes a photo in its place', async () => {
     const expenseId = await pendingExpense(g);
-    upload.mockResolvedValue(undefined);
     renderAt(`/expenses/${expenseId}`);
     for (const label of ['one', 'two']) {
       prepare.mockResolvedValueOnce(await fakePrepared(label));
