@@ -37,7 +37,7 @@ A new state that needs other data adds it to `fixture.json` and draws its board 
 
 Each app picture is scored against its board: the share of 6-pixel cells where a pixel has no close match within one pixel in the other picture (settings under `drift` in `review.config.json`). Anti-aliasing does not count; a move of two pixels or more does. Scores vary by about 0.2 between runs.
 
-`drift.json` holds the accepted drift per `<screen>.<theme>`: `max` and `why`. A pair passes up to `max` plus `tolerance`; an unlisted pair up to `default`. A listed pair more than `tighten` under its `max` fails too, so the list keeps up as the app catches up.
+`drift.json` holds the accepted drift per `<screen>.<theme>`: `max` and `why`. A pair passes up to `max` plus `tolerance`; an unlisted pair up to `default`. A listed pair more than `tighten` under its `max` passes with a warning (a GitHub annotation and `WARNS` in `pnpm design:drift`), so the limit can be lowered by the next `--accept`; it never fails a run.
 
 ```bash
 DESIGN_SHOTS_DIR=/tmp/shots DESIGN_THEMES=light,dark pnpm --filter @balance/e2e exec playwright test specs/49-design-match.spec.ts

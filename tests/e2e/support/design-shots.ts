@@ -5,6 +5,7 @@ import { BOARDS_DIR, boardFile, type DesignScreen } from '@balance/tools-ci/desi
 import {
   driftKey,
   driftProblem,
+  driftSlack,
   driftScore,
   loadDriftCells,
   loadDriftList,
@@ -144,6 +145,10 @@ export async function captureDesign(
       driftScores[key] = score;
       const problem = driftProblem(key, score, DRIFT);
       expect.soft(problem, `drift of ${key}`).toBeUndefined();
+      // Drifting well under the limit only warns: a GitHub annotation, picked up by the next accept.
+      const slack = driftSlack(key, score, DRIFT);
+      if (slack !== undefined)
+        console.warn(`::warning title=Design drift limit can be lowered::${slack}`);
     }
     if (SHOTS_DIR !== '') {
       mkdirSync(SHOTS_DIR, { recursive: true });

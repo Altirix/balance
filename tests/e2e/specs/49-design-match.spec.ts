@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
-import type { Browser, Locator, Page } from '@playwright/test';
+import type { Browser, Locator, Page, Route } from '@playwright/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import {
   fixtureDaysAgo,
@@ -751,12 +751,26 @@ const REACH: Record<string, Reach> = {
     await page.getByText('The check passed. The balances match the file.').waitFor();
   },
   'scan-receipt': async (page) => {
+    // The board shows the reader part way down. Hold its third file until the picture is taken,
+    // so the bar stops at the same point in every run instead of wherever the download got to.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const holdReader = async (route: Route) => {
+      await held;
+      await route.continue();
+    };
+    await page.route('**/det.onnx', holdReader);
     await newExpense(page);
     await scanFromForm(page);
     // The scan screen is a lazy chunk: picture it once it is drawn, not the shell before it.
     await expect(page.getByRole('button', { name: 'Enter the items by hand' })).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: /^Reader 14 of 21 MB$/ }),
+    ).toBeVisible();
     // Back from the scan goes to the form, itself a sheet: one step here, the form's after.
     return async () => {
+      // The held file goes on now; the route stays, letting every later request straight through.
+      release();
       await page.getByRole('banner').getByRole('link', { name: /^Back/ }).first().click();
       await expect(page.getByRole('heading', { name: 'New expense' })).toBeVisible();
     };

@@ -4,6 +4,7 @@ import {
   acceptScores,
   driftKey,
   driftProblem,
+  driftSlack,
   loadDriftList,
   staleDriftEntries,
   UNREVIEWED,
@@ -31,9 +32,12 @@ describe('drift allow-list', () => {
     expect(driftProblem('expenses.light', 4.1, LIST)).toMatch(/unlisted pairs may drift 3%/);
   });
 
-  it('asks to lower an entry once the app catches up', () => {
-    expect(driftProblem('balances.light', 6.9, LIST)).toMatch(/lower its max .* from 10\.$/);
-    expect(driftProblem('balances.light', 2, LIST)).toMatch(/or remove the entry/);
+  it('passes, with a warning to lower the entry, once the app catches up', () => {
+    expect(driftProblem('balances.light', 6.9, LIST)).toBeUndefined();
+    expect(driftSlack('balances.light', 6.9, LIST)).toMatch(/lower its max .* from 10\.$/);
+    expect(driftSlack('balances.light', 2, LIST)).toMatch(/or remove the entry/);
+    expect(driftSlack('balances.light', 7.5, LIST)).toBeUndefined();
+    expect(driftSlack('expenses.light', 1, LIST)).toBeUndefined();
   });
 
   it('accepts scores: raises or lowers entries, keeps reasons, drops caught-up pairs', () => {
