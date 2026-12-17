@@ -268,11 +268,11 @@ function ChangePanel({ id, open, entry, ownDevice, undo, link }: PanelProps) {
       {ownDevice ? line(t.common.thisDevice, 'device') : null}
       {entry.laterBy === null ? null : line(a.panel.editedLater(entry.laterBy), 'later')}
       {undo === null && conflict.length === 0 && link === null ? null : (
-        <p className="activity-panel__links">
+        <p className="activity-panel__links button-row">
           {undo === null ? null : (
             <button
               type="button"
-              className="activity-link"
+              className="button button--secondary"
               aria-label={undo.label}
               onClick={() => undo.onUndo(entry)}
             >
@@ -283,7 +283,7 @@ function ChangePanel({ id, open, entry, ownDevice, undo, link }: PanelProps) {
           {conflict.length === 0 ? null : (
             <button
               type="button"
-              className="activity-link"
+              className="button button--secondary"
               aria-expanded={versionsOpen}
               aria-controls={versionsId}
               onClick={() => setVersionsOpen(!versionsOpen)}
@@ -292,7 +292,7 @@ function ChangePanel({ id, open, entry, ownDevice, undo, link }: PanelProps) {
             </button>
           )}
           {link === null ? null : (
-            <ChildLink className="activity-link" to={link.path} aria-label={link.label}>
+            <ChildLink className="button button--secondary" to={link.path} aria-label={link.label}>
               {link.kind === 'open' ? a.panel.openExpense : a.panel.viewDeleted}
             </ChildLink>
           )}

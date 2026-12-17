@@ -136,6 +136,10 @@ describe('members screen', () => {
     await userEvent.click(screen.getByRole('button', { name: m.detail.saveName }));
 
     expect(await screen.findByText(m.detail.renamed('Benjamin'))).toBeVisible();
+    // Saved: nothing is left to save, so the footer's Save goes.
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: m.detail.saveName })).toBeNull(),
+    );
     const [event] = await outboxEvents();
     expect(event).toMatchObject({
       type: 'member.updated',

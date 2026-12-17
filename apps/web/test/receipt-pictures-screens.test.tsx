@@ -256,7 +256,7 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     expect(screen.getByRole('switch', { name: p.keep.whole })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: p.keep.originals })).not.toBeChecked();
     // One choice: no second "keep" switch of its own.
-    expect(screen.getAllByRole('switch', { name: /^Keep the photo/ })).toHaveLength(1);
+    expect(screen.getAllByRole('switch', { name: r.keepPhoto })).toHaveLength(1);
     await userEvent.click(screen.getByRole('switch', { name: p.keep.originals }));
     await userEvent.click(keep);
     expect(screen.queryByRole('switch', { name: p.keep.whole })).toBeNull();

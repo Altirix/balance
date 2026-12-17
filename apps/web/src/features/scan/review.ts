@@ -197,11 +197,11 @@ function baseState(defaults: ReviewDefaults) {
     merge: null as ReviewMerge | null,
     /** Photos the server read for this draft. 0 when the draft did not come from the server. */
     serverPhotos: 0,
-    /** "Keep the photos with the expense": the processed strips of the device reading. */
+    /** "Keep the scanned lines": the processed strips of the device reading. */
     keepPicture: true,
-    /** "Keep the whole receipt": no crop to the items and totals. */
+    /** "Keep the whole redacted receipt": no crop to the items and totals. */
     keepWhole: false,
-    /** "Keep the original photos too". */
+    /** "Keep the original receipt". */
     keepOriginals: false,
     title: '',
     date: defaults.date,

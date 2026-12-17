@@ -302,7 +302,7 @@ export const scan = {
     taxIncluded: 'Prices include tax',
     totalsHeading: 'What the receipt adds up to',
     titleHint: 'For example: Dinner at Luigi',
-    keepPhoto: 'Keep the photos with the expense',
+    keepPhoto: 'Keep the scanned lines',
     keepPhotoHint:
       'They are uploaded and stored on the server with the expense, so the group can view them later from the expense.',
     save: 'Save and choose who had what',
