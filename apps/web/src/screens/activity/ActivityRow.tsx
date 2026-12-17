@@ -75,7 +75,10 @@ function undoOf(entry: ActivityEntry, onUndo: OnUndo) {
   if (undo === null || undo.kind === 'done' || onUndo === undefined) return null;
   const u = t.activity.undo;
   if (undo.kind === 'batch') {
-    return { text: t.common.undoImport, label: t.splitwise.undo.actionLabel(entry.sentence) };
+    const s = t.splitwise.undo;
+    return undo.restore
+      ? { text: s.restoreConfirm, label: s.restoreActionLabel(entry.sentence) }
+      : { text: t.common.undoImport, label: s.actionLabel(entry.sentence) };
   }
   return undo.newest
     ? { text: t.common.undoThisChange, label: u.actionLabel(entry.sentence) }

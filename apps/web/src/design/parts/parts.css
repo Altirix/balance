@@ -94,3 +94,8 @@ body:has(.parts--assets) {
 .parts--assets .parts__state:last-child {
   margin-bottom: 0;
 }
+
+/* Room under the card for the open dropdown list. */
+.parts__dropdown {
+  padding-bottom: 200px;
+}

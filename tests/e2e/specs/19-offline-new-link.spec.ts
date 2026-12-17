@@ -33,7 +33,6 @@ test('a phone offline through a link rotation keeps its pending expenses and sen
 
   // Meanwhile A gets a new link. The old link stops at once.
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
   await a.page.getByRole('button', { name: /^Group link/ }).click();
   await a.page.getByRole('button', { name: 'Yes, get a new link' }).click();
   await expect(a.page.getByText(/^New link ready\./)).toBeVisible();

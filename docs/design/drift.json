@@ -828,6 +828,22 @@
       "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "restore-into-check.light": {
+      "max": 8,
+      "why": "Board drawn from the app on 17 Dec (PR 222) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
+    },
+    "restore-into-confirm.light": {
+      "max": 7,
+      "why": "Board drawn from the app on 17 Dec (PR 222) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
+    },
+    "restore-into-members.light": {
+      "max": 6,
+      "why": "Board drawn from the app on 17 Dec (PR 222) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
+    },
+    "restore-into.light": {
+      "max": 10,
+      "why": "Board drawn from the app on 17 Dec (PR 222) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
+    },
     "restore-preview.dark": {
       "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
@@ -978,14 +994,6 @@
     },
     "settings-link.light": {
       "max": 4,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "settings.dark": {
-      "max": 10,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "settings.light": {
-      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "settle-up-currency.dark": {

@@ -1,4 +1,5 @@
 import { Link } from '../../app/router';
+import { ChildLink } from '../../components/ChildLink';
 import { CategoryTile } from '../../components/CategoryTile';
 import { RepeatIcon, UndoIcon } from '../../components/icons';
 import { assignPath } from '../../features/receipt-assign/constants';
@@ -145,8 +146,8 @@ function RowMoney({
 /**
  * A payment in the Expenses list (16 Dec pick B): the shared row mirrored, so the money visibly
  * flows the other way. Amount on the left, the names and "Payment" line right-aligned, and a
- * back-arrow tile on the right. It opens the payment on Balances, or on a wide window in the side
- * panel beside the list.
+ * back-arrow tile on the right. It opens the payment on Balances, whose Back returns here, or on a
+ * wide window in the side panel beside the list.
  */
 export function PaymentListRow({ row, today }: { row: PaymentRow; today: string }) {
   const s = t.expenses.list;
@@ -156,7 +157,7 @@ export function PaymentListRow({ row, today }: { row: PaymentRow; today: string 
   // The ≈ and the waiting mark show on the row; the name says who paid whom, how much, when.
   const label = `${t.balances.paymentLine(row.fromName, row.toName, both)}, ${formatShortDate(row.date, today)}`;
   return (
-    <Link
+    <ChildLink
       className="expense-row expense-row--payment"
       to={wide ? paymentPath(row.id) : `/group?payment=${encodeURIComponent(row.id)}`}
       aria-label={label}
@@ -172,7 +173,7 @@ export function PaymentListRow({ row, today }: { row: PaymentRow; today: string 
         <span className="expense-row__meta">{s.paymentMeta[row.yourSide ?? 'other']}</span>
       </span>
       <RowMoney row={row} />
-    </Link>
+    </ChildLink>
   );
 }
 

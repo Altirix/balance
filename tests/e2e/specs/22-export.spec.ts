@@ -1,16 +1,18 @@
 import {
+  activityEntry,
   addExpense,
   downloadFile as download,
   expectBalances,
+  expenseRow,
   openExport,
   openTab,
+  pill,
   readBalances,
-  shownLink,
   startFlat,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
-test('CSV download, then a JSON copy restores into a new group with the same balances', async ({
+test('CSV download, then a JSON copy replaces the group data, and Activity undoes it', async ({
   newDevice,
   watch,
 }) => {
@@ -48,26 +50,40 @@ test('CSV download, then a JSON copy restores into a new group with the same bal
   expect(parsed.format).toBe('balance-export');
   expect(parsed.events.length).toBeGreaterThanOrEqual(6);
 
-  // Restore on the same phone: a new group with a new link.
-  await a.page.getByRole('link', { name: 'Restore a group' }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Restore a group' })).toBeVisible();
+  // A later expense, then the backup replaces the group's data on the same phone.
+  await openTab(a.page, 'Expenses');
+  await addExpense(a.page, { title: 'Late snack', amount: '9.00', paidBy: 'Chloe' });
+  await openExport(a.page);
+  await a.page.getByRole('link', { name: /^Restore a backup/ }).click();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Restore a backup' })).toBeVisible();
   await a.page.getByLabel('File', { exact: true }).setInputFiles({
     name: json.name,
     mimeType: 'application/json',
     buffer: Buffer.from(json.text, 'utf8'),
   });
-  await expect(a.page.getByRole('heading', { name: 'In the file' })).toBeVisible();
-  await a.page.getByRole('button', { name: 'Make a new group' }).click();
-  await expect(a.page.getByRole('heading', { name: 'Group created' })).toBeVisible();
-
-  const shown = await shownLink(a.page);
-  watch.secrets.add(new URLSearchParams(new URL(shown).hash.slice(1)).get('t') ?? shown);
-  expect(shown).not.toBe(link.url);
-  expect(shown).not.toContain(link.groupId);
-
-  await a.page.getByRole('button', { name: 'Continue to group' }).click();
-  await expect(a.page.getByRole('heading', { name: 'Who are you?' })).toBeVisible();
-  await a.page.getByRole('button', { name: /^Ana, member since/ }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
+  await expect(a.page.getByText('Step 1 of 2 · Balance backup')).toBeVisible();
+  await expect(a.page.getByRole('heading', { name: 'Replaced in Flat 12' })).toBeVisible();
+  await a.page.getByRole('button', { name: 'Next' }).click();
+  await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
+  await a.page.getByRole('button', { name: 'Replace Flat 12’s data' }).click();
+  const confirm = a.page.getByRole('alertdialog', { name: 'Replace Flat 12’s data?' });
+  await confirm.getByRole('button', { name: 'Replace for everyone' }).click();
+  await expect(a.page.getByRole('heading', { name: 'Backup restored' })).toBeVisible();
+  await expect(pill(a.page)).toHaveText('Synced');
+  await openTab(a.page, 'Balances');
   await expectBalances(a.page, before);
+
+  // Undo in Activity brings the group's own data back, the later expense with it.
+  await openTab(a.page, 'Activity');
+  const row = activityEntry(a.page, /^You restored a backup/);
+  await expect(row).toHaveCount(1);
+  await row.click();
+  await a.page.getByRole('button', { name: /^Undo restore/ }).click();
+  const dialog = a.page.getByRole('dialog', { name: 'Undo this restore?' });
+  await dialog.getByRole('button', { name: 'Undo restore' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(pill(a.page)).toHaveText('Synced');
+  await openTab(a.page, 'Expenses');
+  await expect(expenseRow(a.page, 'Late snack')).toBeVisible();
+  await expect(expenseRow(a.page, 'Taxi')).toHaveCount(1);
 });

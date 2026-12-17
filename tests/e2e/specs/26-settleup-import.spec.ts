@@ -9,6 +9,7 @@ import {
   serverLog,
   startFlat,
   syncByReload,
+  chooseOption,
 } from '../support/app.ts';
 
 const FIXTURE = resolve(import.meta.dirname, '../../fixtures/settleup/transfers.csv');
@@ -22,8 +23,8 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
   const buffer = await readFile(FIXTURE);
 
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await a.page.getByRole('link', { name: 'Import from another app' }).click();
+  await a.page.getByRole('link', { name: /^Your data/ }).click();
+  await a.page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
   await expect(
     a.page.getByRole('heading', { level: 1, name: 'Import from another app' }),
   ).toBeVisible();
@@ -38,7 +39,7 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
   // The app is detected from the header. Cleo is mapped to the existing member Chloe.
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
   await expect(a.page.getByText('Step 2 of 4 · Settle Up file')).toBeVisible();
-  await a.page.getByLabel('Match for Cleo').selectOption({ label: 'Chloe' });
+  await chooseOption(a.page.getByLabel('Match for Cleo'), 'Chloe');
   await a.page.getByRole('button', { name: 'Next' }).click();
   // The repeat bills step: nothing in this file comes back each month.
   await expect(a.page.getByRole('heading', { name: 'Repeat bills' })).toBeVisible();

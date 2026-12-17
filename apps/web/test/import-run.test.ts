@@ -115,7 +115,7 @@ describe('a small import', () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]?.eventIds).toHaveLength(plan.events.length);
-    expect(rows[0]?.undo).toEqual({ kind: 'batch', batchId: plan.batchId });
+    expect(rows[0]?.undo).toEqual({ kind: 'batch', batchId: plan.batchId, restore: false });
     expect(rows[0]?.lines).toEqual(['3 expenses, 2 payments, 1 member']);
   });
 });

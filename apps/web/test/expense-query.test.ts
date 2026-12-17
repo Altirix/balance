@@ -1,11 +1,13 @@
 import { emptyState, type ProjectionState } from '@balance/core';
 import { describe, expect, it } from 'vitest';
 import {
+  asksForPayments,
   filterLabel,
   hintText,
   memberHandles,
   noResultsText,
   parseSearch,
+  paymentDocOf,
   queryChips,
   queryContextOf,
   queryDocOf,
@@ -18,7 +20,7 @@ import {
 } from '../src/features/expenses/query';
 import { lex } from '../src/features/expenses/query/parse';
 import { parseDateRange, parseDateValue } from '../src/features/expenses/query/values';
-import type { ExpenseRow } from '../src/features/expenses/view';
+import type { ExpenseRow, PaymentRow } from '../src/features/expenses/view';
 
 /** A Sunday. */
 const TODAY = '2026-12-13';
@@ -283,6 +285,7 @@ describe('query chips', () => {
       'Not synced',
       'Refunds',
     ]);
+    expect(chips('is:payment')).toEqual(['Payments']);
   });
 
   it('labels dates and amounts as the boards do', () => {
@@ -463,6 +466,9 @@ describe('query no-results text (gap 57)', () => {
     expect(say('is:refund date:dec').text).toBe(
       'No refunds in Dec. Remove a filter, or clear the search.',
     );
+    expect(say('is:payment paid:tiago').text).toBe(
+      'No payments paid by Tiago. Remove a filter, or clear the search.',
+    );
     expect(say('@me is:recurring amount:10..20').text).toBe(
       'No recurring expenses of yours of €\u202f10–€\u202f20. Remove a filter, or clear the search.',
     );
@@ -472,5 +478,57 @@ describe('query no-results text (gap 57)', () => {
     expect(say('taxi >20')).toEqual({ kind: 'other', text: 'Nothing matches your search.' });
     expect(say('(in:food >20) OR paid:me').kind).toBe('other');
     expect(say('-paid:me').kind).toBe('other');
+  });
+});
+
+describe('payments in the search (is:payment)', () => {
+  /** Tiago paid Marta (me) €30.00 on 5 Dec. */
+  const payment: PaymentRow = {
+    id: 'pay-1',
+    date: '2026-12-05',
+    fromId: 'tiago',
+    toId: 'me',
+    fromName: 'Tiago',
+    toName: 'Marta',
+    amount: 3000,
+    currency: 'EUR',
+    baseAmount: 3000,
+    baseCurrency: 'EUR',
+    provisional: false,
+    yourSide: 'got',
+    pending: false,
+  };
+  const finds = (query: string, row: PaymentRow = payment) =>
+    queryMatcher(new Map([[row.id, paymentDocOf(row)]]), parse(query))(row);
+
+  it('finds a payment by is:payment, and narrows it with the other filters', () => {
+    expect(finds('is:payment')).toBe(true);
+    expect(finds('is:payment paid:tiago')).toBe(true);
+    expect(finds('is:payment paid:me')).toBe(false);
+    expect(finds('is:payment with:me')).toBe(true);
+    expect(finds('is:payment @me')).toBe(true);
+    expect(finds('is:payment @ines.s')).toBe(false);
+    expect(finds('is:payment date:dec >20')).toBe(true);
+    expect(finds('is:payment before:1dec')).toBe(false);
+    expect(finds('is:payment tiago')).toBe(true);
+  });
+
+  it('keeps a payment out of expense-only filters', () => {
+    expect(finds('is:payment in:food')).toBe(false);
+    expect(finds('is:payment is:refund')).toBe(false);
+    expect(finds('is:payment has:receipt')).toBe(false);
+    expect(finds('is:payment is:pending')).toBe(false);
+    expect(finds('is:payment is:pending', { ...payment, pending: true })).toBe(true);
+  });
+
+  it('brings payments into a search only when the query asks for them', () => {
+    const asks = (query: string) => asksForPayments(parse(query));
+    expect(asks('is:payment')).toBe(true);
+    expect(asks('taxi OR is:payment')).toBe(true);
+    expect(asks('(is:payment paid:me)')).toBe(true);
+    expect(asks('')).toBe(false);
+    expect(asks('tiago')).toBe(false);
+    expect(asks('paid:tiago')).toBe(false);
+    expect(asks('-is:payment')).toBe(false);
   });
 });

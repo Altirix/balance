@@ -10,7 +10,7 @@ import { en } from '../src/i18n/en';
 import { pickFormDate, pickInSheet } from './date-sheet-support';
 import { outboxEvents } from './expenses-support';
 import { openEntry } from './activity-support';
-import { resetAll, expectHeading } from './helpers';
+import { resetAll, expectHeading, chooseOption } from './helpers';
 import { postRun, saveBill, seedFlat } from './recurring-support';
 
 const r = en.recurring;
@@ -34,9 +34,11 @@ function renderAt(path: string) {
 
 const setDate = (label: string, value: string) => pickFormDate(value, label);
 
+/** A new bill splits among nobody until people are added: + Everyone adds them all. */
 async function fillBasics(title = 'Rent', amount = '900.00') {
   await userEvent.type(await screen.findByLabelText(en.common.description), title);
   await userEvent.type(screen.getByLabelText(en.common.amount, { selector: 'input' }), amount);
+  await userEvent.click(screen.getByRole('button', { name: en.sheets.split.everyoneLabel }));
 }
 
 /** Opens a bill from the list: its editor holds Pause, Resume, and Delete. */
@@ -178,6 +180,23 @@ describe('recurring bill form', () => {
     expect(screen.queryByText(r.saved('Rent'))).toBeNull();
   });
 
+  it('starts a new bill with nobody in the split and asks for someone on save', async () => {
+    await seedFlat();
+    renderAt('/more/recurring/new');
+    await userEvent.type(await screen.findByLabelText(en.common.description), 'Rent');
+    await userEvent.type(screen.getByLabelText(en.common.amount, { selector: 'input' }), '900.00');
+    expect(screen.getByRole('heading', { name: /split/i })).toBeVisible();
+    expect(screen.queryByRole('list', { name: en.sheets.split.rows })).toBeNull();
+    // The next dates show from the schedule alone, before anyone is in the split.
+    expect(screen.getByRole('list', { name: f.previewLabel })).toBeVisible();
+    const card = screen.getByRole('heading', { name: /split/i }).closest('section');
+    expect(card).not.toHaveTextContent(en.expenses.split.errors.NO_PARTICIPANTS);
+    await userEvent.click(screen.getByRole('button', { name: f.save }));
+    expect(card).toHaveTextContent(en.expenses.split.errors.NO_PARTICIPANTS);
+    expect(await outboxEvents()).toEqual([]);
+    expect(screen.getByRole('button', { name: en.sheets.split.everyoneLabel })).toBeVisible();
+  });
+
   it('creates a monthly bill and warns about past runs', async () => {
     await seedFlat();
     renderAt('/more/recurring/new');
@@ -190,7 +209,7 @@ describe('recurring bill form', () => {
       within(preview)
         .getAllByRole('listitem')
         .map((x) => x.textContent),
-    ).toEqual(['15 Dec', '15 Jan 2027', '15 Feb 2027']);
+    ).toEqual(['15 Dec 2026', '15 Jan 2027', '15 Feb 2027']);
     await userEvent.click(screen.getByRole('button', { name: f.save }));
     expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
     const [event] = await outboxEvents();
@@ -280,7 +299,7 @@ describe('recurring bill form', () => {
     await seedFlat();
     renderAt('/more/recurring/new');
     await fillBasics();
-    await userEvent.selectOptions(screen.getByLabelText(f.dayOfMonth), '31');
+    await chooseOption(screen.getByLabelText(f.dayOfMonth), '31');
     await setDate(f.endDate, '2027-06-30');
     expect(screen.getByLabelText(f.endDate)).toHaveTextContent('30 Jun 2027');
     await userEvent.click(screen.getByLabelText(f.endDate));

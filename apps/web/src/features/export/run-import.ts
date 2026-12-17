@@ -1,9 +1,10 @@
-import { IMPORT_QUEUE_CHUNK, type ClientEvent } from '@balance/schema';
+import type { ClientEvent } from '@balance/schema';
 import { ApiError, createGroup as createGroupCall, type CreateGroupResult } from '../../api/client';
 import { getDb, type BalanceDb, type OutboxRow } from '../../db/schema';
 import {
   countWaiting,
   loadOutbox,
+  queueOutbox,
   refreshPendingCount,
   saveGroup,
   toStoredEvent,
@@ -121,36 +122,6 @@ export async function syncOutbox(
   return end;
 }
 
-/** Writes events to the outbox as `pending` rows after any rows that exist, in push order. */
-export async function queueOutbox(
-  db: BalanceDb,
-  groupId: string,
-  events: readonly ClientEvent[],
-): Promise<void> {
-  const last = await db.outbox
-    .where('[group_id+local_order]')
-    .between([groupId, 0], [groupId, Number.MAX_SAFE_INTEGER], true, true)
-    .last();
-  let order = last?.local_order ?? 0;
-  for (let start = 0; start < events.length; start += IMPORT_QUEUE_CHUNK) {
-    const chunk = events.slice(start, start + IMPORT_QUEUE_CHUNK);
-    await db.outbox.bulkPut(
-      chunk.map((event): OutboxRow => {
-        order += 1;
-        return {
-          id: event.id,
-          group_id: groupId,
-          local_order: order,
-          state: 'pending',
-          error: null,
-          event,
-        };
-      }),
-    );
-  }
-  await refreshPendingCount(db);
-}
-
 /**
  * Makes the new group of a JSON restore and replays the log into it: `POST /v1/groups` with the
  * create events and a token made on this device, then the group is saved here and every other
@@ -201,6 +172,36 @@ export async function runImport(
   const total = plan.replay.length;
   const tally = await syncOutbox(plan.groupId, { total, onProgress }, send);
   return { groupId: plan.groupId, ...tally };
+}
+
+/**
+ * Sends a restore of a backup into this group (`planReplace`): the deletes, the batch with its
+ * commit, then the archives and budgets, through the outbox in that order. A call with the same
+ * plan after a failure queues only what the outbox does not hold yet, so nothing goes twice.
+ * Throws `ImportError('send')` when a sync round fails.
+ */
+export async function replaceGroup(
+  plan: {
+    readonly groupId: string;
+    readonly before: readonly ClientEvent[];
+    readonly batch: readonly ClientEvent[];
+    readonly after: readonly ClientEvent[];
+  },
+  onProgress: Progress = () => {},
+  deps: ImportDeps = {},
+): Promise<OutboxTally> {
+  const send = sendDeps(deps);
+  const events = [...plan.before, ...plan.batch, ...plan.after];
+  const held = await send.db.outbox.bulkGet(events.map((e): string => e.id));
+  await queueOutbox(
+    send.db,
+    plan.groupId,
+    events.filter((_, i) => held[i] === undefined),
+  );
+  const ids = new Set<string>(events.map((e) => e.id));
+  return syncOutbox(plan.groupId, { total: events.length, onProgress }, send, (row) =>
+    ids.has(row.id),
+  );
 }
 
 /**

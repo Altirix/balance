@@ -6,7 +6,7 @@ import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { costcoDraft } from './costco-support';
 import { seedWithDan } from './expenses-support';
-import { resetAll } from './helpers';
+import { resetAll, chooseOption } from './helpers';
 import { scanServer, serverAnswers, useScanClock } from './scan-edges';
 import { choosePhotos, photo, readOnServerOnly, renderScan } from './scan-screen-support';
 import {
@@ -73,19 +73,19 @@ describe('Scanned receipt with tax codes (Costco UK)', () => {
     expect(sheet.getByRole('textbox', { name: item.total })).toHaveValue('8.98');
     expect(sheet.getByRole('textbox', { name: item.discount })).toHaveValue('9.00');
     expect(sheet.getByRole('textbox', { name: item.eachLabel })).toHaveValue('8.99');
-    expect(sheet.getByRole('combobox', { name: item.tax })).toHaveDisplayValue(item.taxRate('0'));
+    expect(sheet.getByRole('combobox', { name: item.tax })).toHaveTextContent(item.taxRate('0'));
     await closeItem();
     expect(
       (await openItem('PURINA ONE 7.5KG')).getByRole('combobox', { name: item.tax }),
-    ).toHaveDisplayValue(item.taxRate('20'));
+    ).toHaveTextContent(item.taxRate('20'));
   });
 
   it('moves an item to another tax code', async () => {
     await openReview(costcoDraft());
     const user = userEvent.setup();
     const sheet = await openItem('PURINA ONE 7.5KG', user);
-    await user.selectOptions(sheet.getByRole('combobox', { name: item.tax }), 'Z');
-    expect(sheet.getByRole('combobox', { name: item.tax })).toHaveDisplayValue(item.taxRate('0'));
+    await chooseOption(sheet.getByRole('combobox', { name: item.tax }), item.taxRate('0'), user);
+    expect(sheet.getByRole('combobox', { name: item.tax })).toHaveTextContent(item.taxRate('0'));
   });
 
   it('lists the tax of each code in the Charges card', async () => {
@@ -99,9 +99,9 @@ describe('Scanned receipt with tax codes (Costco UK)', () => {
     const user = userEvent.setup();
     const sheet = await openItem('MEDIUM EGGS 5 DZN', user);
     const tax = sheet.getByRole('combobox', { name: item.tax });
-    expect(tax).toHaveDisplayValue(item.noTax);
-    await user.selectOptions(tax, 'Z');
-    expect(tax).toHaveDisplayValue(item.taxRate('0'));
+    expect(tax).toHaveTextContent(item.noTax);
+    await chooseOption(tax, item.taxRate('0'), user);
+    expect(tax).toHaveTextContent(item.taxRate('0'));
   });
 });
 

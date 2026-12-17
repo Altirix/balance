@@ -495,11 +495,6 @@ a.app-brand:hover {
   gap: var(--space-4);
 }
 
-/* Settings starts a step lower than More (board Settings). */
-.more--settings {
-  padding-top: var(--space-3);
-}
-
 /* Rows reach the card's edges on hover, the text stays in line with the card's padding. */
 .more__row {
   display: flex;
