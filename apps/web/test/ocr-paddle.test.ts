@@ -4,10 +4,11 @@ import { EN_CHARSET } from '@balance/receipt-reader';
 import { OcrError } from '../src/features/scan/ocr/device';
 import {
   createPaddleEngine,
-  paddleSetup,
+  isPaddleRead,
+  paddleFiles,
   paddleThreads,
+  type PaddleFiles,
   type PaddleFromWorker,
-  type PaddleSetup,
   type PaddleToWorker,
   type PaddleWorkerLike,
 } from '../src/features/scan/ocr/paddle-engine';
@@ -58,14 +59,14 @@ function timers() {
   };
 }
 
-const setup = (): PaddleSetup => paddleSetup(ORIGIN);
+const threads = () => 1;
 
 describe('the PaddleOCR engine of the page', () => {
   it('starts one worker, reports loading and progress, and keeps it for the next photo', async () => {
     const f = fakeWorker();
     const makeWorker = vi.fn(() => f.worker);
     const t = timers();
-    const engine = createPaddleEngine({ makeWorker, setup, ...t, detLimit: 1280 });
+    const engine = createPaddleEngine({ makeWorker, threads, ...t, detLimit: 1280 });
     expect(engine.id).toBe('paddle');
     const stages: string[] = [];
     const run = engine.recognize(image, {
@@ -75,10 +76,8 @@ describe('the PaddleOCR engine of the page', () => {
     });
     await tick();
     const request = f.sent[0];
-    expect(request).toMatchObject({ type: 'read', detLimit: 1280, image });
-    for (const url of Object.values(request?.setup.urls ?? {})) {
-      expect(url.startsWith(`${ORIGIN}${PADDLE_BASE_PATH}/`)).toBe(true);
-    }
+    expect(request).toEqual({ type: 'read', id: request?.id, image, threads: 1, detLimit: 1280 });
+    expect(isPaddleRead(request)).toBe(true);
     const id = request?.id ?? 0;
     f.answer({ type: 'loading', id });
     f.answer({ type: 'progress', id, share: 0.5 });
@@ -104,7 +103,7 @@ describe('the PaddleOCR engine of the page', () => {
 
   it('a cancel ends the worker at once', async () => {
     const f = fakeWorker();
-    const engine = createPaddleEngine({ makeWorker: () => f.worker, setup, ...timers() });
+    const engine = createPaddleEngine({ makeWorker: () => f.worker, threads, ...timers() });
     const controller = new AbortController();
     const run = engine.recognize(image, { signal: controller.signal });
     await tick();
@@ -117,7 +116,7 @@ describe('the PaddleOCR engine of the page', () => {
   it('a timeout ends the worker', async () => {
     const f = fakeWorker();
     const t = timers();
-    const engine = createPaddleEngine({ makeWorker: () => f.worker, setup, ...t });
+    const engine = createPaddleEngine({ makeWorker: () => f.worker, threads, ...t });
     const run = engine.recognize(image, { signal: new AbortController().signal });
     await tick();
     t.fire([...t.live.keys()][0] as number);
@@ -128,7 +127,7 @@ describe('the PaddleOCR engine of the page', () => {
   it('passes the worker error codes on, and a worker that will not start is a load failure', async () => {
     for (const code of ['load', 'memory', 'failed'] as const) {
       const f = fakeWorker();
-      const engine = createPaddleEngine({ makeWorker: () => f.worker, setup, ...timers() });
+      const engine = createPaddleEngine({ makeWorker: () => f.worker, threads, ...timers() });
       const run = engine.recognize(image, { signal: new AbortController().signal });
       await tick();
       f.answer({ type: 'error', id: f.sent[0]?.id ?? 0, code, message: 'x' });
@@ -136,7 +135,7 @@ describe('the PaddleOCR engine of the page', () => {
       expect(f.terminate).toHaveBeenCalled();
     }
     const f = fakeWorker();
-    const engine = createPaddleEngine({ makeWorker: () => f.worker, setup, ...timers() });
+    const engine = createPaddleEngine({ makeWorker: () => f.worker, threads, ...timers() });
     const run = engine.recognize(image, { signal: new AbortController().signal });
     await tick();
     f.worker.onerror?.({ message: 'script', preventDefault: () => undefined } as ErrorEvent);
@@ -149,7 +148,14 @@ describe('the PaddleOCR engine of the page', () => {
     expect(paddleThreads(true, 8)).toBe(4);
     expect(paddleThreads(true, 2)).toBe(2);
     expect(paddleThreads(true, undefined)).toBe(1);
-    expect(setup().sha256.wasm).toBe(PADDLE_FILES.wasm.sha256);
+  });
+
+  it('builds the reader files of one origin only, with their pins', () => {
+    const files = paddleFiles(ORIGIN);
+    for (const url of Object.values(files.urls)) {
+      expect(url.startsWith(`${ORIGIN}${PADDLE_BASE_PATH}/`)).toBe(true);
+    }
+    expect(files.sha256.wasm).toBe(PADDLE_FILES.wasm.sha256);
   });
 });
 
@@ -218,9 +224,9 @@ const bytesFor = {
   recogniser: 'c',
 };
 
-function workerSetup(): PaddleSetup {
+function workerFiles(): PaddleFiles {
   const urls = { runtime: 'u/r', wasm: 'u/w', detector: 'u/d', recogniser: 'u/c' };
-  return { urls, sha256: { ...bytesFor }, cacheName: 'c', threads: 1 };
+  return { urls, sha256: { ...bytesFor }, cacheName: 'c' };
 }
 
 describe('the PaddleOCR worker', () => {
@@ -230,6 +236,7 @@ describe('the PaddleOCR worker', () => {
     const posted: PaddleFromWorker[] = [];
     const imported: string[] = [];
     const worker = createPaddleWorker((m) => posted.push(m), {
+      files: workerFiles(),
       importRuntime: (url) => {
         imported.push(url);
         return Promise.resolve(fake.ort);
@@ -249,7 +256,7 @@ describe('the PaddleOCR worker', () => {
     type: 'read',
     id,
     image,
-    setup: workerSetup(),
+    threads: 1,
     detLimit: 64,
   });
 
@@ -284,6 +291,50 @@ describe('the PaddleOCR worker', () => {
     const again = start();
     await again.worker.handle(read(2));
     expect(again.posted.at(-1)).toMatchObject({ type: 'done', id: 2 });
+  });
+
+  it('takes no URL or pin from a message: a URL in it is never fetched or imported', async () => {
+    const fetched: string[] = [];
+    const fake = fakeOrt();
+    const imported: string[] = [];
+    const worker = createPaddleWorker(() => undefined, {
+      files: workerFiles(),
+      importRuntime: (url) => {
+        imported.push(url);
+        return Promise.resolve(fake.ort);
+      },
+      readFile: (url) => {
+        fetched.push(url);
+        return Promise.resolve(new TextEncoder().encode(url.slice(2)).buffer as ArrayBuffer);
+      },
+      digest: (bytes) => Promise.resolve(new TextDecoder().decode(bytes)),
+      decode: () => Promise.resolve(picture),
+    });
+    await worker.handle({
+      ...read(1),
+      setup: { urls: { runtime: 'https://elsewhere.test/r' }, sha256: { runtime: 'x' } },
+    });
+    expect(imported).toEqual(['u/r']);
+    expect(fetched.every((url) => url.startsWith('u/'))).toBe(true);
+  });
+
+  it('drops a message of another shape unanswered', async () => {
+    const { worker, posted, imported } = start();
+    const bad: unknown[] = [
+      null,
+      'read',
+      { ...read(1), type: 'other' },
+      { ...read(1), id: -1 },
+      { ...read(1), id: 1.5 },
+      { ...read(1), image: 'not a blob' },
+      { ...read(1), threads: 0 },
+      { ...read(1), threads: 99 },
+      { ...read(1), detLimit: 1e9 },
+    ];
+    for (const message of bad) await worker.handle(message);
+    expect(posted).toEqual([]);
+    expect(imported).toEqual([]);
+    expect(bad.some(isPaddleRead)).toBe(false);
   });
 
   it('names memory errors by their text, start failures load, the rest failed', () => {

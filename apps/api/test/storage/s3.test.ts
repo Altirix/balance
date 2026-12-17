@@ -292,4 +292,22 @@ describe('S3 adapter timeout (S11)', () => {
     await expect(s.get(`${G}/${A1}`)).rejects.toBeInstanceOf(StorageError);
     await expect(s.head(`${G}/${A1}`)).rejects.toBeInstanceOf(StorageError);
   });
+
+  it('drops the closing slashes of the endpoint, however many', async () => {
+    const urls: string[] = [];
+    const record = ((url: string | URL) => {
+      urls.push(String(url));
+      return Promise.resolve(new Response(null, { status: 404 }));
+    }) as typeof fetch;
+    const s = createS3Storage({
+      endpoint: `http://store.test${'/'.repeat(50_000)}`,
+      bucket: BUCKET,
+      region: REGION,
+      accessKey: ACCESS,
+      secretKey: SECRET,
+      fetch: record,
+    });
+    await s.head(`${G}/${A1}`);
+    expect(urls[0]?.startsWith(`http://store.test/${BUCKET}/`)).toBe(true);
+  });
 });

@@ -1,9 +1,8 @@
-import { PADDLE_READING, type OcrLine, type OcrPage } from '@balance/receipt-reader';
+import { PADDLE_READING, type OcrPage } from '@balance/receipt-reader';
 import { OcrError } from '../failure';
 import type { ReaderFileSet } from './assets';
 import type { DeviceFacts, OcrEngine, ReaderModule, RecognizeOptions } from './device';
 import {
-  PADDLE_BASE_PATH,
   PADDLE_CACHE_NAME,
   PADDLE_DET_LIMIT,
   PADDLE_DET_LIMIT_LOW_MEMORY,
@@ -11,11 +10,26 @@ import {
   PADDLE_LOW_MEMORY_GB,
   PADDLE_MAX_THREADS,
 } from './paddle-constants';
+import {
+  PADDLE_KEYS,
+  paddleUrls,
+  type PaddleFromWorker,
+  type PaddleToWorker,
+} from './paddle-messages';
+
+export {
+  isPaddleRead,
+  paddleFiles,
+  paddleUrls,
+  type PaddleFiles,
+  type PaddleFromWorker,
+  type PaddleToWorker,
+} from './paddle-messages';
 
 /*
  * The PaddleOCR reader of the device: PP-OCRv4 mobile models in ONNX Runtime Web, run in a module
- * worker so the page stays responsive. Below: the messages between page and worker, the files,
- * and the engine.
+ * worker so the page stays responsive. The messages between page and worker, and the files, are
+ * in paddle-messages.ts.
  */
 
 /** A run is stopped after this long (worker start and reading). */
@@ -23,53 +37,6 @@ const RUN_TIMEOUT_MS = 120_000;
 
 /** The worker is ended after this long idle, so its memory goes back. */
 const IDLE_TERMINATE_MS = 30_000;
-
-type PaddleFile = keyof typeof PADDLE_FILES;
-
-const PADDLE_KEYS = Object.keys(PADDLE_FILES) as PaddleFile[];
-
-function byFile<T>(value: (key: PaddleFile) => T): Record<PaddleFile, T> {
-  return Object.fromEntries(PADDLE_KEYS.map((key) => [key, value(key)])) as Record<PaddleFile, T>;
-}
-
-/** What the worker needs to start: the file URLs (same origin), their pins, and its threads. */
-export interface PaddleSetup {
-  readonly urls: Readonly<Record<PaddleFile, string>>;
-  /** Checked by the worker before it uses the bytes. */
-  readonly sha256: Readonly<Record<PaddleFile, string>>;
-  /** Read first, then the network of the same origin. */
-  readonly cacheName: string;
-  /** 1 unless the page is cross-origin isolated. */
-  readonly threads: number;
-}
-
-export interface PaddleToWorker {
-  readonly type: 'read';
-  readonly id: number;
-  /** The picture to read (PNG or any type the browser decodes). It stays in memory. */
-  readonly image: Blob;
-  readonly setup: PaddleSetup;
-  /** Longest side of the detector input. */
-  readonly detLimit: number;
-}
-
-/** Why the worker failed: the files or the runtime would not start, memory, or anything else. */
-export type PaddleErrorCode = 'load' | 'memory' | 'failed';
-
-export type PaddleFromWorker =
-  | { readonly type: 'loading'; readonly id: number }
-  | { readonly type: 'progress'; readonly id: number; readonly share: number }
-  | { readonly type: 'done'; readonly id: number; readonly lines: OcrLine[] }
-  | {
-      readonly type: 'error';
-      readonly id: number;
-      readonly code: PaddleErrorCode;
-      readonly message: string;
-    };
-
-export function paddleUrls(origin: string): Record<PaddleFile, string> {
-  return byFile((key) => new URL(`${PADDLE_BASE_PATH}/${PADDLE_FILES[key].file}`, origin).href);
-}
 
 export function paddleFileSet(origin: string): ReaderFileSet {
   const urls = paddleUrls(origin);
@@ -95,7 +62,7 @@ export interface PaddleWorkerLike {
 /** Seams. Production defaults start the real worker. */
 interface PaddleEngineDeps {
   makeWorker?: () => PaddleWorkerLike;
-  setup?: () => PaddleSetup;
+  threads?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (id: unknown) => void;
   detLimit?: number;
@@ -114,16 +81,12 @@ export function paddleThreads(isolated: boolean, cores: number | undefined): num
   return Math.max(1, Math.min(PADDLE_MAX_THREADS, cores ?? 1));
 }
 
-export function paddleSetup(origin: string = location.origin): PaddleSetup {
-  return {
-    urls: paddleUrls(origin),
-    sha256: byFile((key) => PADDLE_FILES[key].sha256),
-    cacheName: PADDLE_CACHE_NAME,
-    threads: paddleThreads(
-      typeof crossOriginIsolated === 'boolean' && crossOriginIsolated,
-      typeof navigator === 'undefined' ? undefined : navigator.hardwareConcurrency,
-    ),
-  };
+/** Threads for this page. */
+export function pageThreads(): number {
+  return paddleThreads(
+    typeof crossOriginIsolated === 'boolean' && crossOriginIsolated,
+    typeof navigator === 'undefined' ? undefined : navigator.hardwareConcurrency,
+  );
 }
 
 export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
@@ -176,7 +139,7 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
         type: 'read',
         id,
         image,
-        setup: (deps.setup ?? paddleSetup)(),
+        threads: (deps.threads ?? pageThreads)(),
         detLimit: deps.detLimit ?? PADDLE_DET_LIMIT,
       });
     });
