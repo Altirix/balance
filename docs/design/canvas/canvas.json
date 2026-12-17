@@ -1,0 +1,5942 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "Activity.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "activity",
+   "title": "Activity",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "ActivityDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "activity",
+   "title": "Activity, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "AddExpense.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Add expense",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "AddExpenseDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Add expense, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "BalancesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Desktop.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, desktop",
+   "w": 1280,
+   "x": 940,
+   "y": 0
+  },
+  "DesktopDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, desktop, dark",
+   "w": 1280,
+   "x": 2300,
+   "y": 0
+  },
+  "Expenses.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "ExpensesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "ExpensesSearchOpen.dc.html": {
+   "h": 900,
+   "page": "expenses",
+   "title": "Expenses, search open",
+   "w": 390,
+   "x": 940,
+   "y": 0
+  },
+  "Join.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "join",
+   "title": "Who are you? (join)",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "JoinDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "join",
+   "title": "Who are you? (join), dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Landing.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "landing",
+   "title": "Landing",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "LandingDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "landing",
+   "title": "Landing, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "LandingDesktop.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "landing",
+   "title": "Landing, desktop",
+   "w": 1280,
+   "x": 940,
+   "y": 0
+  },
+  "LandingDesktopDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "landing",
+   "title": "Landing, desktop, dark",
+   "w": 1280,
+   "x": 2300,
+   "y": 0
+  },
+  "Main.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "More.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "MoreDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "NewGroup.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "New group",
+   "w": 390,
+   "x": 0,
+   "y": 1700
+  },
+  "NewGroupDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "New group, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1700
+  },
+  "Person.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person: Ines",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "PersonDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person: Ines, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "SettleUp.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "Settle up",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "SettleUpDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "Settle up, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Settled.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "All square",
+   "w": 390,
+   "x": 940,
+   "y": 1700
+  },
+  "SettledDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "All square, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 1700
+  },
+  "Stress.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Long names, big amounts",
+   "w": 390,
+   "x": 1880,
+   "y": 1700
+  },
+  "StressDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Long names, big amounts, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 1700
+  },
+  "Summaries.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "summary",
+   "title": "Summary",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "SummariesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "summary",
+   "title": "Summary, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "TabBar.dc.html": {
+   "h": 96,
+   "page": "components",
+   "title": "Tab bar component",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "Tokens.dc.html": {
+   "h": 2900,
+   "page": "components",
+   "title": "Tokens and states",
+   "w": 1280,
+   "x": 470,
+   "y": 0
+  },
+  "LandingReturning.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "landing",
+   "title": "Phone, light",
+   "w": 390,
+   "x": 0,
+   "y": 1700
+  },
+  "LandingReturningDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "landing",
+   "title": "Phone, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1700
+  },
+  "LandingDesktopReturning.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "landing",
+   "title": "Desktop, light",
+   "w": 1280,
+   "x": 940,
+   "y": 1700
+  },
+  "LandingDesktopReturningDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "landing",
+   "title": "Desktop, dark",
+   "w": 1280,
+   "x": 2300,
+   "y": 1700
+  },
+  "CategoryPicker.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Category picker",
+   "w": 390,
+   "x": 0,
+   "y": 1200
+  },
+  "CategoryPickerDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Category picker, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1200
+  },
+  "CreateGroup.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "creategroup",
+   "title": "Create group",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "CreateGroupDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "creategroup",
+   "title": "Create group, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "OpenLink.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "openlink",
+   "title": "Open a group link",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "OpenLinkDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "openlink",
+   "title": "Open a group link, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Unlock.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "unlock",
+   "title": "Group PIN",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "UnlockDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "unlock",
+   "title": "Group PIN, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "GroupDeleted.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "groupdeleted",
+   "title": "Group deleted",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "GroupDeletedDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "groupdeleted",
+   "title": "Group deleted, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Restore.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore from a file",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "RestoreDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore from a file, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "ScanReceipt.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "scanreceipt",
+   "title": "Scan receipt",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "ScanReceiptDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "scanreceipt",
+   "title": "Scan receipt, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Pay.dc.html": {
+   "h": 1047,
+   "is_interactive": true,
+   "page": "pay",
+   "title": "Pay: every way as one list, suggested first",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "PayDark.dc.html": {
+   "h": 1047,
+   "is_interactive": true,
+   "page": "pay",
+   "title": "Pay: every way as one list, suggested first, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "ExpenseDetail.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "ExpenseDetailDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Refund.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "refund",
+   "title": "Refund",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "RefundDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "refund",
+   "title": "Refund, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "DeletedItem.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "deleteditem",
+   "title": "Deleted item",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "DeletedItemDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "deleteditem",
+   "title": "Deleted item, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Members.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "members",
+   "title": "Members",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "MembersDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "members",
+   "title": "Members, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Presets.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "presets",
+   "title": "Presets",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "PresetsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "presets",
+   "title": "Presets, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "PresetEditor.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "preseteditor",
+   "title": "Preset editor",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "PresetEditorDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "preseteditor",
+   "title": "Preset editor, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Categories.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "categories",
+   "title": "Categories",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "CategoriesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "categories",
+   "title": "Categories, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Recurring.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurring",
+   "title": "Recurring bills",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "RecurringDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurring",
+   "title": "Recurring bills, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "RecurringEditor.dc.html": {
+   "h": 1503,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "RecurringEditorDark.dc.html": {
+   "h": 1503,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Settings.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings and privacy",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "SettingsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings and privacy, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Export.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "export",
+   "title": "Export and import",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "ExportDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "export",
+   "title": "Export and import, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "PrintSummary.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "printsummary",
+   "title": "Print summary",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "PrintSummaryDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "printsummary",
+   "title": "Print summary, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "ImportOther.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import from another app",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "ImportOtherDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import from another app, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "NotFound.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "notfound",
+   "title": "Page not found",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "NotFoundDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "notfound",
+   "title": "Page not found, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "ExpensesSearchTyping.dc.html": {
+   "h": 900,
+   "page": "expenses",
+   "title": "Expenses, typing an operator",
+   "w": 390,
+   "x": 1410,
+   "y": 0
+  },
+  "ExpensesSearchFiltered.dc.html": {
+   "h": 900,
+   "page": "expenses",
+   "title": "Expenses, operators applied",
+   "w": 390,
+   "x": 1880,
+   "y": 0
+  },
+  "AddExpenseShares.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Add expense, shares",
+   "w": 390,
+   "x": 0,
+   "y": 3200
+  },
+  "AddExpenseSharesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Add expense, shares, dark",
+   "w": 390,
+   "x": 470,
+   "y": 3200
+  },
+  "AccountSignedOut.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, signed out",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "AccountSignedOutDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, signed out, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "AccountRecoveryCode.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your recovery code",
+   "w": 390,
+   "x": 0,
+   "y": 1200
+  },
+  "AccountRecoveryCodeDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your recovery code, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1200
+  },
+  "AccountSignedIn.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, signed in",
+   "w": 390,
+   "x": 0,
+   "y": 2400
+  },
+  "AccountSignedInDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Your account, signed in, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2400
+  },
+  "AccountDeviceCode.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Add a device, show a code",
+   "w": 390,
+   "x": 0,
+   "y": 3600
+  },
+  "AccountDeviceCodeDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Add a device, show a code, dark",
+   "w": 390,
+   "x": 470,
+   "y": 3600
+  },
+  "AccountScan.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Scan a code",
+   "w": 390,
+   "x": 0,
+   "y": 4800
+  },
+  "AccountScanDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Scan a code, dark",
+   "w": 390,
+   "x": 470,
+   "y": 4800
+  },
+  "AccountShowCode.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Sign in, show a code",
+   "w": 390,
+   "x": 0,
+   "y": 6000
+  },
+  "AccountShowCodeDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Sign in, show a code, dark",
+   "w": 390,
+   "x": 470,
+   "y": 6000
+  },
+  "AccountApprove.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Approve a new device",
+   "w": 390,
+   "x": 0,
+   "y": 7200
+  },
+  "AccountApproveDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "account",
+   "title": "Approve a new device, dark",
+   "w": 390,
+   "x": 470,
+   "y": 7200
+  },
+  "MemberAccount.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "members",
+   "title": "Member, account",
+   "w": 390,
+   "x": 0,
+   "y": 1200
+  },
+  "MemberAccountDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "members",
+   "title": "Member, account, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1200
+  },
+  "BalancesOwed.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, you are owed",
+   "w": 390,
+   "x": 0,
+   "y": 2900
+  },
+  "BalancesOwedDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, you are owed, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2900
+  },
+  "BalancesSquare.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, you are square",
+   "w": 390,
+   "x": 0,
+   "y": 4200
+  },
+  "BalancesSquareDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, you are square, dark",
+   "w": 390,
+   "x": 470,
+   "y": 4200
+  },
+  "PersonSeveral.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person, several transfers",
+   "w": 390,
+   "x": 0,
+   "y": 1440
+  },
+  "PersonSeveralDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person, several transfers, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1440
+  },
+  "AddExpenseMore.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Add expense, more options",
+   "w": 390,
+   "x": 0,
+   "y": 4400
+  },
+  "AddExpenseMoreDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Add expense, more options, dark",
+   "w": 390,
+   "x": 470,
+   "y": 4400
+  },
+  "AddExpenseExact.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Add expense, exact amounts",
+   "w": 390,
+   "x": 0,
+   "y": 5700
+  },
+  "AddExpenseExactDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Add expense, exact amounts, dark",
+   "w": 390,
+   "x": 470,
+   "y": 5700
+  },
+  "EditExpense.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Edit expense",
+   "w": 390,
+   "x": 0,
+   "y": 7000
+  },
+  "EditExpenseDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Edit expense, dark",
+   "w": 390,
+   "x": 470,
+   "y": 7000
+  },
+  "SettleUpPick.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "Settle up, choose a payment",
+   "w": 390,
+   "x": 0,
+   "y": 1440
+  },
+  "SettleUpPickDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "Settle up, choose a payment, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1440
+  },
+  "ExpensesEmpty.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, empty group",
+   "w": 390,
+   "x": 0,
+   "y": 1440
+  },
+  "ExpensesEmptyDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, empty group, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1440
+  },
+  "ExpensesNoResults.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, no results",
+   "w": 390,
+   "x": 0,
+   "y": 2740
+  },
+  "ExpensesNoResultsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, no results, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2740
+  },
+  "ActivityUndo.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "activity",
+   "title": "Activity, undo a change",
+   "w": 390,
+   "x": 0,
+   "y": 1440
+  },
+  "ActivityUndoDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "activity",
+   "title": "Activity, undo a change, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1440
+  },
+  "SummaryYear.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "summary",
+   "title": "Summary, this year",
+   "w": 390,
+   "x": 0,
+   "y": 1440
+  },
+  "SummaryYearDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "summary",
+   "title": "Summary, this year, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1440
+  },
+  "HeaderNotices.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "components",
+   "title": "Headers, sync pill and notices",
+   "w": 390,
+   "x": 0,
+   "y": 3200
+  },
+  "HeaderNoticesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "components",
+   "title": "Headers, sync pill and notices, dark",
+   "w": 390,
+   "x": 470,
+   "y": 3200
+  },
+  "BalancesPayments.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, scrolled to payments",
+   "w": 390,
+   "x": 0,
+   "y": 5400
+  },
+  "BalancesPaymentsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, scrolled to payments, dark",
+   "w": 390,
+   "x": 470,
+   "y": 5400
+  },
+  "BalancesBig.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, big group",
+   "w": 390,
+   "x": 0,
+   "y": 6600
+  },
+  "BalancesBigDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "balances",
+   "title": "Balances, big group, dark",
+   "w": 390,
+   "x": 470,
+   "y": 6600
+  },
+  "PaymentsAll.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "payments",
+   "title": "All payments",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "PaymentsAllDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "payments",
+   "title": "All payments, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "PaymentDetail.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "payments",
+   "title": "Payment",
+   "w": 390,
+   "x": 0,
+   "y": 1200
+  },
+  "PaymentDetailDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "payments",
+   "title": "Payment, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1200
+  },
+  "SummaryScrolled.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "summary",
+   "title": "Summary, scrolled down",
+   "w": 390,
+   "x": 0,
+   "y": 2640
+  },
+  "SummaryScrolledDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "summary",
+   "title": "Summary, scrolled down, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2640
+  },
+  "DesktopExpenses.dc.html": {
+   "page": "expenses",
+   "x": 0,
+   "y": 3940,
+   "w": 1280,
+   "h": 1080,
+   "title": "Expenses, desktop",
+   "is_interactive": true
+  },
+  "DesktopExpensesDark.dc.html": {
+   "page": "expenses",
+   "x": 1400,
+   "y": 3940,
+   "w": 1280,
+   "h": 1080,
+   "title": "Expenses, desktop, dark",
+   "is_interactive": true
+  },
+  "DesktopSummary.dc.html": {
+   "page": "summary",
+   "x": 0,
+   "y": 3840,
+   "w": 1280,
+   "h": 1080,
+   "title": "Summary, desktop",
+   "is_interactive": true
+  },
+  "DesktopSummaryDark.dc.html": {
+   "page": "summary",
+   "x": 1400,
+   "y": 3840,
+   "w": 1280,
+   "h": 1080,
+   "title": "Summary, desktop, dark",
+   "is_interactive": true
+  },
+  "DesktopActivity.dc.html": {
+   "page": "activity",
+   "x": 0,
+   "y": 2640,
+   "w": 1280,
+   "h": 1080,
+   "title": "Activity, desktop",
+   "is_interactive": true
+  },
+  "DesktopActivityDark.dc.html": {
+   "page": "activity",
+   "x": 1400,
+   "y": 2640,
+   "w": 1280,
+   "h": 1080,
+   "title": "Activity, desktop, dark",
+   "is_interactive": true
+  },
+  "DesktopAddExpense.dc.html": {
+   "page": "add",
+   "x": 0,
+   "y": 8200,
+   "w": 1280,
+   "h": 1080,
+   "title": "Add expense, desktop",
+   "is_interactive": true
+  },
+  "DesktopAddExpenseDark.dc.html": {
+   "page": "add",
+   "x": 1400,
+   "y": 8200,
+   "w": 1280,
+   "h": 1080,
+   "title": "Add expense, desktop, dark",
+   "is_interactive": true
+  },
+  "DesktopSettleUp.dc.html": {
+   "page": "settle",
+   "x": 0,
+   "y": 2640,
+   "w": 1280,
+   "h": 1080,
+   "title": "Settle up, desktop",
+   "is_interactive": true
+  },
+  "DesktopSettleUpDark.dc.html": {
+   "page": "settle",
+   "x": 1400,
+   "y": 2640,
+   "w": 1280,
+   "h": 1080,
+   "title": "Settle up, desktop, dark",
+   "is_interactive": true
+  },
+  "CategoriesNew.dc.html": {
+   "h": 900,
+   "page": "categories",
+   "title": "Categories, new category",
+   "w": 390,
+   "x": 0,
+   "y": 1200
+  },
+  "CategoriesNewDark.dc.html": {
+   "h": 900,
+   "page": "categories",
+   "title": "Categories, new category, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1200
+  },
+  "SearchB.dc.html": {
+   "page": "expenses",
+   "x": 0,
+   "y": 5420,
+   "w": 390,
+   "h": 900,
+   "title": "suggestion",
+   "is_interactive": true
+  },
+  "SearchBApplied.dc.html": {
+   "page": "expenses",
+   "x": 470,
+   "y": 5420,
+   "w": 390,
+   "h": 900,
+   "title": "suggestion used",
+   "is_interactive": true
+  },
+  "SearchBOver.dc.html": {
+   "page": "expenses",
+   "x": 940,
+   "y": 5420,
+   "w": 390,
+   "h": 900,
+   "title": "amount suggestion",
+   "is_interactive": true
+  },
+  "SearchBDark.dc.html": {
+   "page": "expenses",
+   "x": 0,
+   "y": 6520,
+   "w": 390,
+   "h": 900,
+   "title": "suggestion, dark",
+   "is_interactive": true
+  },
+  "SearchBAppliedDark.dc.html": {
+   "page": "expenses",
+   "x": 470,
+   "y": 6520,
+   "w": 390,
+   "h": 900,
+   "title": "suggestion used, dark",
+   "is_interactive": true
+  },
+  "SearchBOverDark.dc.html": {
+   "page": "expenses",
+   "x": 940,
+   "y": 6520,
+   "w": 390,
+   "h": 900,
+   "title": "amount suggestion, dark",
+   "is_interactive": true
+  },
+  "ExpensesDatePicker.dc.html": {
+   "page": "expenses",
+   "x": 0,
+   "y": 7820,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, date picker",
+   "is_interactive": true
+  },
+  "ExpensesDatePickerDark.dc.html": {
+   "page": "expenses",
+   "x": 470,
+   "y": 7820,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, date picker, dark",
+   "is_interactive": true
+  },
+  "JoinAddMe.dc.html": {
+   "page": "join",
+   "x": 0,
+   "y": 1300,
+   "w": 390,
+   "h": 900,
+   "title": "Who are you, adding yourself",
+   "is_interactive": true
+  },
+  "JoinAddMeDark.dc.html": {
+   "page": "join",
+   "x": 470,
+   "y": 1300,
+   "w": 390,
+   "h": 900,
+   "title": "Who are you, adding yourself, dark",
+   "is_interactive": true
+  },
+  "JoinAddMeError.dc.html": {
+   "page": "join",
+   "x": 0,
+   "y": 2600,
+   "w": 390,
+   "h": 900,
+   "title": "Who are you, name taken",
+   "is_interactive": true
+  },
+  "JoinAddMeErrorDark.dc.html": {
+   "page": "join",
+   "x": 470,
+   "y": 2600,
+   "w": 390,
+   "h": 900,
+   "title": "Who are you, name taken, dark",
+   "is_interactive": true
+  },
+  "JoinNoMatch.dc.html": {
+   "page": "join",
+   "x": 0,
+   "y": 3900,
+   "w": 390,
+   "h": 900,
+   "title": "Who are you, no match",
+   "is_interactive": true
+  },
+  "JoinNoMatchDark.dc.html": {
+   "page": "join",
+   "x": 470,
+   "y": 3900,
+   "w": 390,
+   "h": 900,
+   "title": "Who are you, no match, dark",
+   "is_interactive": true
+  },
+  "JoinFromSettings.dc.html": {
+   "page": "join",
+   "x": 0,
+   "y": 5200,
+   "w": 390,
+   "h": 900,
+   "title": "Who are you, from Settings",
+   "is_interactive": true
+  },
+  "JoinFromSettingsDark.dc.html": {
+   "page": "join",
+   "x": 470,
+   "y": 5200,
+   "w": 390,
+   "h": 900,
+   "title": "Who are you, from Settings, dark",
+   "is_interactive": true
+  },
+  "ExpensesSearchScrolled.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, more filters than fit",
+   "w": 390,
+   "x": 2350,
+   "y": 0
+  },
+  "ExpensesSearchAdding.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, adding a filter",
+   "w": 390,
+   "x": 2820,
+   "y": 0
+  },
+  "LandingClosed.dc.html": {
+   "page": "landing",
+   "x": 0,
+   "y": 3000,
+   "w": 390,
+   "h": 900,
+   "title": "Landing, closed server",
+   "is_interactive": true
+  },
+  "LandingClosedDark.dc.html": {
+   "page": "landing",
+   "x": 470,
+   "y": 3000,
+   "w": 390,
+   "h": 900,
+   "title": "Landing, closed server, dark",
+   "is_interactive": true
+  },
+  "LandingReturningClosed.dc.html": {
+   "page": "landing",
+   "x": 0,
+   "y": 4300,
+   "w": 390,
+   "h": 900,
+   "title": "Landing, returning, closed server",
+   "is_interactive": true
+  },
+  "LandingReturningClosedDark.dc.html": {
+   "page": "landing",
+   "x": 470,
+   "y": 4300,
+   "w": 390,
+   "h": 900,
+   "title": "Landing, returning, closed server, dark",
+   "is_interactive": true
+  },
+  "LandingReturningNoName.dc.html": {
+   "page": "landing",
+   "x": 0,
+   "y": 5600,
+   "w": 390,
+   "h": 900,
+   "title": "Landing, returning, name not picked",
+   "is_interactive": true
+  },
+  "LandingReturningNoNameDark.dc.html": {
+   "page": "landing",
+   "x": 470,
+   "y": 5600,
+   "w": 390,
+   "h": 900,
+   "title": "Landing, returning, name not picked, dark",
+   "is_interactive": true
+  },
+  "CategoryIcons.dc.html": {
+   "page": "components",
+   "x": 470,
+   "y": 4400,
+   "w": 1280,
+   "h": 1800,
+   "title": "Category icons and tones"
+  },
+  "CategoryIconsDark.dc.html": {
+   "page": "components",
+   "x": 1850,
+   "y": 4400,
+   "w": 1280,
+   "h": 1800,
+   "title": "Category icons and tones, dark"
+  },
+  "MoreAvatarsPlusN.dc.html": {
+   "page": "more",
+   "x": 0,
+   "y": 1300,
+   "w": 390,
+   "h": 900,
+   "title": "More, 7 members, 5+ members",
+   "is_interactive": true
+  },
+  "MoreAvatarsPlusNDark.dc.html": {
+   "page": "more",
+   "x": 470,
+   "y": 1300,
+   "w": 390,
+   "h": 900,
+   "title": "More, 7 members, 5+ members, dark",
+   "is_interactive": true
+  },
+  "ExpensesFilterCategory.dc.html": {
+   "page": "expenses",
+   "x": 0,
+   "y": 9020,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, Category filter",
+   "is_interactive": true
+  },
+  "ExpensesFilterCategoryDark.dc.html": {
+   "page": "expenses",
+   "x": 470,
+   "y": 9020,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, Category filter, dark",
+   "is_interactive": true
+  },
+  "ExpensesFilterPaidBy.dc.html": {
+   "page": "expenses",
+   "x": 940,
+   "y": 9020,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, Paid by filter",
+   "is_interactive": true
+  },
+  "ExpensesFilterPaidByDark.dc.html": {
+   "page": "expenses",
+   "x": 1410,
+   "y": 9020,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, Paid by filter, dark",
+   "is_interactive": true
+  },
+  "ExpensesSearchMistakes.dc.html": {
+   "page": "expenses",
+   "x": 0,
+   "y": 10220,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, search mistakes",
+   "is_interactive": true
+  },
+  "ExpensesSearchMistakesDark.dc.html": {
+   "page": "expenses",
+   "x": 470,
+   "y": 10220,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, search mistakes, dark",
+   "is_interactive": true
+  },
+  "ExpensesRowStates.dc.html": {
+   "page": "expenses",
+   "x": 0,
+   "y": 11420,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, row states"
+  },
+  "ExpensesRowStatesDark.dc.html": {
+   "page": "expenses",
+   "x": 470,
+   "y": 11420,
+   "w": 390,
+   "h": 900,
+   "title": "Expenses, row states, dark"
+  },
+  "PersonPaysYou.dc.html": {
+   "page": "person",
+   "x": 0,
+   "y": 2640,
+   "w": 390,
+   "h": 900,
+   "title": "Person: they pay you"
+  },
+  "PersonPaysYouDark.dc.html": {
+   "page": "person",
+   "x": 470,
+   "y": 2640,
+   "w": 390,
+   "h": 900,
+   "title": "Person: they pay you, dark"
+  },
+  "ActivityStates.dc.html": {
+   "page": "activity",
+   "x": 0,
+   "y": 4020,
+   "w": 390,
+   "h": 900,
+   "title": "Activity, other states"
+  },
+  "ActivityStatesDark.dc.html": {
+   "page": "activity",
+   "x": 470,
+   "y": 4020,
+   "w": 390,
+   "h": 900,
+   "title": "Activity, other states, dark"
+  },
+  "ActivityStatesMore.dc.html": {
+   "page": "activity",
+   "x": 940,
+   "y": 4020,
+   "w": 390,
+   "h": 900,
+   "title": "Activity, other states, end of list"
+  },
+  "ActivityStatesMoreDark.dc.html": {
+   "page": "activity",
+   "x": 1410,
+   "y": 4020,
+   "w": 390,
+   "h": 900,
+   "title": "Activity, other states, end of list, dark"
+  },
+  "SummaryBudgets.dc.html": {
+   "page": "summary",
+   "x": 0,
+   "y": 5220,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, budgets and sub-categories"
+  },
+  "SummaryBudgetsDark.dc.html": {
+   "page": "summary",
+   "x": 470,
+   "y": 5220,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, budgets and sub-categories, dark"
+  },
+  "SummaryMonthOpened.dc.html": {
+   "page": "summary",
+   "x": 940,
+   "y": 5220,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, a month opened from the year"
+  },
+  "SummaryMonthOpenedDark.dc.html": {
+   "page": "summary",
+   "x": 1410,
+   "y": 5220,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, a month opened from the year, dark"
+  },
+  "CategoriesGroupBudget.dc.html": {
+   "page": "categories",
+   "x": 0,
+   "y": 2400,
+   "w": 390,
+   "h": 900,
+   "title": "Categories, group budget"
+  },
+  "CategoriesGroupBudgetDark.dc.html": {
+   "page": "categories",
+   "x": 470,
+   "y": 2400,
+   "w": 390,
+   "h": 900,
+   "title": "Categories, group budget, dark"
+  },
+  "SummaryYearCompact.dc.html": {
+   "page": "summary",
+   "x": 1400,
+   "y": 1440,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, this year, last 6 months"
+  },
+  "SummaryYearCompactDark.dc.html": {
+   "page": "summary",
+   "x": 1870,
+   "y": 1440,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, this year, last 6 months, dark"
+  },
+  "SummaryYearExpanded.dc.html": {
+   "page": "summary",
+   "x": 2340,
+   "y": 1440,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, this year, all months"
+  },
+  "SummaryYearExpandedDark.dc.html": {
+   "page": "summary",
+   "x": 2810,
+   "y": 1440,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, this year, all months, dark"
+  },
+  "SummaryCustom.dc.html": {
+   "page": "summary",
+   "x": 0,
+   "y": 6420,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, custom period"
+  },
+  "SummaryCustomDark.dc.html": {
+   "page": "summary",
+   "x": 470,
+   "y": 6420,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, custom period, dark"
+  },
+  "SummaryWeekOpened.dc.html": {
+   "page": "summary",
+   "x": 940,
+   "y": 6420,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, a week opened"
+  },
+  "SummaryWeekOpenedDark.dc.html": {
+   "page": "summary",
+   "x": 1410,
+   "y": 6420,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, a week opened, dark"
+  },
+  "SummaryDayOpened.dc.html": {
+   "page": "summary",
+   "x": 1880,
+   "y": 6420,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, a day opened"
+  },
+  "SummaryDayOpenedDark.dc.html": {
+   "page": "summary",
+   "x": 2350,
+   "y": 6420,
+   "w": 390,
+   "h": 900,
+   "title": "Summary, a day opened, dark"
+  },
+  "CategoryDetail.dc.html": {
+   "page": "categories",
+   "x": 0,
+   "y": 3600,
+   "w": 390,
+   "h": 900,
+   "title": "Category, built in"
+  },
+  "CategoryDetailDark.dc.html": {
+   "page": "categories",
+   "x": 470,
+   "y": 3600,
+   "w": 390,
+   "h": 900,
+   "title": "Category, built in, dark"
+  },
+  "CategoryEdit.dc.html": {
+   "page": "categories",
+   "x": 0,
+   "y": 4800,
+   "w": 390,
+   "h": 900,
+   "title": "Category, yours (edit)"
+  },
+  "CategoryEditDark.dc.html": {
+   "page": "categories",
+   "x": 470,
+   "y": 4800,
+   "w": 390,
+   "h": 900,
+   "title": "Category, yours (edit), dark"
+  },
+  "CategoryBudget.dc.html": {
+   "page": "categories",
+   "x": 0,
+   "y": 6000,
+   "w": 390,
+   "h": 900,
+   "title": "Category budget"
+  },
+  "CategoryBudgetDark.dc.html": {
+   "page": "categories",
+   "x": 470,
+   "y": 6000,
+   "w": 390,
+   "h": 900,
+   "title": "Category budget, dark"
+  },
+  "CategoryNew.dc.html": {
+   "page": "categories",
+   "x": 0,
+   "y": 7200,
+   "w": 390,
+   "h": 900,
+   "title": "New category"
+  },
+  "CategoryNewDark.dc.html": {
+   "page": "categories",
+   "x": 470,
+   "y": 7200,
+   "w": 390,
+   "h": 900,
+   "title": "New category, dark"
+  },
+  "CategoryDetailYours.dc.html": {
+   "page": "categories",
+   "x": 0,
+   "y": 8400,
+   "w": 390,
+   "h": 900,
+   "title": "Category, yours with sub-categories"
+  },
+  "CategoryDetailYoursDark.dc.html": {
+   "page": "categories",
+   "x": 470,
+   "y": 8400,
+   "w": 390,
+   "h": 900,
+   "title": "Category, yours with sub-categories, dark"
+  },
+  "CategoriesDeleted.dc.html": {
+   "page": "categories",
+   "x": 0,
+   "y": 9600,
+   "w": 390,
+   "h": 900,
+   "title": "Categories, deleted"
+  },
+  "CategoriesDeletedDark.dc.html": {
+   "page": "categories",
+   "x": 470,
+   "y": 9600,
+   "w": 390,
+   "h": 900,
+   "title": "Categories, deleted, dark"
+  },
+  "CategoriesLimit.dc.html": {
+   "page": "categories",
+   "x": 0,
+   "y": 10800,
+   "w": 390,
+   "h": 900,
+   "title": "Categories, 50 limit"
+  },
+  "CategoriesLimitDark.dc.html": {
+   "page": "categories",
+   "x": 470,
+   "y": 10800,
+   "w": 390,
+   "h": 900,
+   "title": "Categories, 50 limit, dark"
+  },
+  "AddExpenseAddPerson.dc.html": {
+   "page": "add",
+   "x": 0,
+   "y": 9480,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, add a member (gap 108)"
+  },
+  "AddExpenseNoAmount.dc.html": {
+   "page": "add",
+   "x": 470,
+   "y": 9480,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, no amount yet (gaps 113-114)"
+  },
+  "EditExpenseItems.dc.html": {
+   "page": "add",
+   "x": 940,
+   "y": 9480,
+   "w": 390,
+   "h": 900,
+   "title": "Edit expense, item split (gap 110)"
+  },
+  "AddExpenseAddMany.dc.html": {
+   "page": "add",
+   "x": 1410,
+   "y": 9480,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, add a member, big group (109)"
+  },
+  "AddExpenseMembers.dc.html": {
+   "page": "add",
+   "x": 1880,
+   "y": 9480,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, all members sheet (109)"
+  },
+  "AddExpenseItemsNew.dc.html": {
+   "page": "add",
+   "x": 2350,
+   "y": 9480,
+   "w": 390,
+   "h": 900,
+   "title": "New expense, Items tab without scan (110)"
+  },
+  "SettleUpPartial.dc.html": {
+   "page": "settle",
+   "x": 0,
+   "y": 3970,
+   "w": 390,
+   "h": 900,
+   "title": "Settle up, part payment"
+  },
+  "AddExpensePayers.dc.html": {
+   "page": "add",
+   "x": 2820,
+   "y": 9480,
+   "w": 390,
+   "h": 900,
+   "title": "New expense, several payers (gap 122)"
+  },
+  "EditExpenseDelete.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Edit expense, delete confirm (gap 123)",
+   "w": 390,
+   "x": 1400,
+   "y": 7000
+  },
+  "EditExpenseDeleteDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Edit expense, delete confirm, dark (gap 123)",
+   "w": 390,
+   "x": 1870,
+   "y": 7000
+  },
+  "SettleUpSettled.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B1 · Settle up, everyone settled",
+   "w": 390,
+   "x": 0,
+   "y": 5270
+  },
+  "SettleUpSettledDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B1 · Settle up, everyone settled, dark",
+   "w": 390,
+   "x": 470,
+   "y": 5270
+  },
+  "SettleUpOver.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B2 · Settle up, more than owed",
+   "w": 390,
+   "x": 940,
+   "y": 5270
+  },
+  "SettleUpOverDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B2 · Settle up, more than owed, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 5270
+  },
+  "SettleUpOverConfirm.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B3 · Settle up, confirm paying more",
+   "w": 390,
+   "x": 1880,
+   "y": 5270
+  },
+  "SettleUpOverConfirmDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B3 · Settle up, confirm paying more, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 5270
+  },
+  "SettleUpCurrency.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B4 · Settle up, paid in another currency",
+   "w": 390,
+   "x": 2820,
+   "y": 5270
+  },
+  "SettleUpCurrencyDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B4 · Settle up, paid in another currency, dark",
+   "w": 390,
+   "x": 3290,
+   "y": 5270
+  },
+  "SettleUpPhoto.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B5 · Settle up, with a photo",
+   "w": 390,
+   "x": 3760,
+   "y": 5270
+  },
+  "SettleUpPhotoDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B5 · Settle up, with a photo, dark",
+   "w": 390,
+   "x": 4230,
+   "y": 5270
+  },
+  "SettleUpFailed.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B6 · Settle up, not saved",
+   "w": 390,
+   "x": 4700,
+   "y": 5270
+  },
+  "SettleUpFailedDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B6 · Settle up, not saved, dark",
+   "w": 390,
+   "x": 5170,
+   "y": 5270
+  },
+  "SettleUpNoAmount.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B7 · Settle up, no amount",
+   "w": 390,
+   "x": 5640,
+   "y": 5270
+  },
+  "SettleUpNoAmountDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settle",
+   "title": "B7 · Settle up, no amount, dark",
+   "w": 390,
+   "x": 6110,
+   "y": 5270
+  },
+  "EditExpenseRefunded.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B8 · Edit expense, partly refunded",
+   "w": 390,
+   "x": 0,
+   "y": 10780
+  },
+  "EditExpenseRefundedDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B8 · Edit expense, partly refunded, dark",
+   "w": 390,
+   "x": 470,
+   "y": 10780
+  },
+  "EditExpenseFixErrors.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B9 · Edit expense, fix the marked fields",
+   "w": 390,
+   "x": 940,
+   "y": 10780
+  },
+  "EditExpenseFixErrorsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B9 · Edit expense, fix the marked fields, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 10780
+  },
+  "EditExpenseFailed.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B10 · Edit expense, not saved",
+   "w": 390,
+   "x": 1880,
+   "y": 10780
+  },
+  "EditExpenseFailedDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B10 · Edit expense, not saved, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 10780
+  },
+  "AddExpenseRate.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B11 · New expense, another currency",
+   "w": 390,
+   "x": 2820,
+   "y": 10780
+  },
+  "AddExpenseRateDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B11 · New expense, another currency, dark",
+   "w": 390,
+   "x": 3290,
+   "y": 10780
+  },
+  "AddExpenseRateOwn.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B12 · New expense, own rate",
+   "w": 390,
+   "x": 3760,
+   "y": 10780
+  },
+  "AddExpenseRateOwnDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B12 · New expense, own rate, dark",
+   "w": 390,
+   "x": 4230,
+   "y": 10780
+  },
+  "AddExpenseRateProvisional.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B13 · New expense, provisional rate",
+   "w": 390,
+   "x": 4700,
+   "y": 10780
+  },
+  "AddExpenseRateProvisionalDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B13 · New expense, provisional rate, dark",
+   "w": 390,
+   "x": 5170,
+   "y": 10780
+  },
+  "AddExpenseDate.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B14 · New expense, date",
+   "w": 390,
+   "x": 5640,
+   "y": 10780
+  },
+  "AddExpenseDateDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "B14 · New expense, date, dark",
+   "w": 390,
+   "x": 6110,
+   "y": 10780
+  },
+  "ExpenseDetailConflict.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "B15 · Expense, changed on two devices",
+   "w": 390,
+   "x": 0,
+   "y": 1300
+  },
+  "ExpenseDetailConflictDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "B15 · Expense, changed on two devices, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1300
+  },
+  "ExpenseDetailConflictBoth.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "B16 · Expense, both versions",
+   "w": 390,
+   "x": 940,
+   "y": 1300
+  },
+  "ExpenseDetailConflictBothDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "B16 · Expense, both versions, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 1300
+  },
+  "ExpensesDatePickerDay.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B17 · Expenses, date picker, one day",
+   "w": 390,
+   "x": 0,
+   "y": 12720
+  },
+  "ExpensesDatePickerDayDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B17 · Expenses, date picker, one day, dark",
+   "w": 390,
+   "x": 470,
+   "y": 12720
+  },
+  "ExpensesDatePickerAfter.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B18 · Expenses, date picker, after a day",
+   "w": 390,
+   "x": 940,
+   "y": 12720
+  },
+  "ExpensesDatePickerAfterDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B18 · Expenses, date picker, after a day, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 12720
+  },
+  "ExpensesDatePickerHalf.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B19 · Expenses, date picker, range half picked",
+   "w": 390,
+   "x": 1880,
+   "y": 12720
+  },
+  "ExpensesDatePickerHalfDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B19 · Expenses, date picker, range half picked, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 12720
+  },
+  "ExpensesDatePickerMonths.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B20 · Expenses, date picker, range over two months",
+   "w": 390,
+   "x": 2820,
+   "y": 12720
+  },
+  "ExpensesDatePickerMonthsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B20 · Expenses, date picker, range over two months, dark",
+   "w": 390,
+   "x": 3290,
+   "y": 12720
+  },
+  "ExpensesDatePickerNone.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B21 · Expenses, date picker, no expenses",
+   "w": 390,
+   "x": 3760,
+   "y": 12720
+  },
+  "ExpensesDatePickerNoneDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "B21 · Expenses, date picker, no expenses, dark",
+   "w": 390,
+   "x": 4230,
+   "y": 12720
+  },
+  "ExpenseDetailDelete.dc.html": {
+   "page": "expensedetail",
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Expense, delete confirm (10, built from G123)",
+   "is_interactive": true
+  },
+  "ExpenseDetailDeleteDark.dc.html": {
+   "page": "expensedetail",
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Expense, delete confirm, dark (10)",
+   "is_interactive": true
+  },
+  "EditExpensePayerLeft.dc.html": {
+   "page": "add",
+   "x": 0,
+   "y": 12300,
+   "w": 390,
+   "h": 900,
+   "title": "Edit expense, payer has left (9)",
+   "is_interactive": true
+  },
+  "EditExpensePayerLeftDark.dc.html": {
+   "page": "add",
+   "x": 470,
+   "y": 12300,
+   "w": 390,
+   "h": 900,
+   "title": "Edit expense, payer has left, dark (9)",
+   "is_interactive": true
+  },
+  "AddExpensePayerInvalid.dc.html": {
+   "page": "add",
+   "x": 940,
+   "y": 12300,
+   "w": 390,
+   "h": 900,
+   "title": "Several payers, amount not valid (11)",
+   "is_interactive": true
+  },
+  "AddExpensePayerInvalidDark.dc.html": {
+   "page": "add",
+   "x": 1410,
+   "y": 12300,
+   "w": 390,
+   "h": 900,
+   "title": "Several payers, amount not valid, dark (11)",
+   "is_interactive": true
+  },
+  "EditExpensePayersMany.dc.html": {
+   "page": "add",
+   "x": 1880,
+   "y": 12300,
+   "w": 390,
+   "h": 900,
+   "title": "Paid by, big group (13)",
+   "is_interactive": true
+  },
+  "EditExpensePayersManyDark.dc.html": {
+   "page": "add",
+   "x": 2350,
+   "y": 12300,
+   "w": 390,
+   "h": 900,
+   "title": "Paid by, big group, dark (13)",
+   "is_interactive": true
+  },
+  "EditExpensePayersSheet.dc.html": {
+   "page": "add",
+   "x": 2820,
+   "y": 12300,
+   "w": 390,
+   "h": 900,
+   "title": "Add a payer sheet, big group (13)",
+   "is_interactive": true
+  },
+  "EditExpensePayersSheetDark.dc.html": {
+   "page": "add",
+   "x": 3290,
+   "y": 12300,
+   "w": 390,
+   "h": 900,
+   "title": "Add a payer sheet, big group, dark (13)",
+   "is_interactive": true
+  },
+  "ScanItemsList.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Scanned receipt",
+   "page": "scanitems"
+  },
+  "ScanItemsListDark.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Scanned receipt, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsSheet.dc.html": {
+   "x": 1040,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Item sheet: Croissant ×3",
+   "page": "scanitems"
+  },
+  "ScanItemsSheetDark.dc.html": {
+   "x": 1510,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Item sheet: Croissant ×3, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsCombine.dc.html": {
+   "x": 0,
+   "y": 1140,
+   "w": 390,
+   "h": 900,
+   "title": "Item sheet: Combine with…",
+   "page": "scanitems"
+  },
+  "ScanItemsCombineDark.dc.html": {
+   "x": 470,
+   "y": 1140,
+   "w": 390,
+   "h": 900,
+   "title": "Item sheet: Combine with…, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsForm.dc.html": {
+   "x": 1040,
+   "y": 1140,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense after a scan",
+   "page": "scanitems"
+  },
+  "ScanItemsFormDark.dc.html": {
+   "x": 1510,
+   "y": 1140,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense after a scan, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsAssign.dc.html": {
+   "x": 0,
+   "y": 2280,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items",
+   "page": "scanitems"
+  },
+  "ScanItemsAssignDark.dc.html": {
+   "x": 470,
+   "y": 2280,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsWho.dc.html": {
+   "x": 1040,
+   "y": 2280,
+   "w": 390,
+   "h": 900,
+   "title": "Who had it: counts",
+   "page": "scanitems"
+  },
+  "ScanItemsWhoDark.dc.html": {
+   "x": 1510,
+   "y": 2280,
+   "w": 390,
+   "h": 900,
+   "title": "Who had it: counts, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsWhoAdd.dc.html": {
+   "x": 0,
+   "y": 3420,
+   "w": 390,
+   "h": 900,
+   "title": "Who had it: Add a person",
+   "page": "scanitems"
+  },
+  "ScanItemsWhoAddDark.dc.html": {
+   "x": 470,
+   "y": 3420,
+   "w": 390,
+   "h": 900,
+   "title": "Who had it: Add a person, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsBigAdd.dc.html": {
+   "x": 1040,
+   "y": 3420,
+   "w": 390,
+   "h": 900,
+   "title": "Big group: Add a person",
+   "page": "scanitems"
+  },
+  "ScanItemsBigAddDark.dc.html": {
+   "x": 1510,
+   "y": 3420,
+   "w": 390,
+   "h": 900,
+   "title": "Big group: Add a person, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsBigSheet.dc.html": {
+   "x": 0,
+   "y": 4560,
+   "w": 390,
+   "h": 900,
+   "title": "Big group: who had it sheet",
+   "page": "scanitems"
+  },
+  "ScanItemsBigSheetDark.dc.html": {
+   "x": 470,
+   "y": 4560,
+   "w": 390,
+   "h": 900,
+   "title": "Big group: who had it sheet, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsDesk.dc.html": {
+   "x": 0,
+   "y": 6000,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: list + whole receipt",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskDark.dc.html": {
+   "x": 1360,
+   "y": 6000,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: list + whole receipt, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskItem.dc.html": {
+   "x": 0,
+   "y": 7140,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: item open, place 2 of 3",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskItemDark.dc.html": {
+   "x": 1360,
+   "y": 7140,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: item open, place 2 of 3, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskAssign.dc.html": {
+   "x": 0,
+   "y": 8280,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: Assign items",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskAssignDark.dc.html": {
+   "x": 1360,
+   "y": 8280,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: Assign items, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsFlags.dc.html": {
+   "x": 0,
+   "y": 9700,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsFlagsDark.dc.html": {
+   "x": 470,
+   "y": 9700,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsReads.dc.html": {
+   "x": 1040,
+   "y": 9700,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsReadsDark.dc.html": {
+   "x": 1510,
+   "y": 9700,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsChargeTax.dc.html": {
+   "x": 0,
+   "y": 11100,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsChargeTaxDark.dc.html": {
+   "x": 470,
+   "y": 11100,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsChargeSome.dc.html": {
+   "x": 1040,
+   "y": 11100,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsChargeSomeDark.dc.html": {
+   "x": 1510,
+   "y": 11100,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsChargeFee.dc.html": {
+   "x": 0,
+   "y": 12500,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsChargeFeeDark.dc.html": {
+   "x": 470,
+   "y": 12500,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsPhotos.dc.html": {
+   "x": 1040,
+   "y": 12500,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsPhotosDark.dc.html": {
+   "x": 1510,
+   "y": 12500,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsClear.dc.html": {
+   "x": 0,
+   "y": 13900,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsClearDark.dc.html": {
+   "x": 470,
+   "y": 13900,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsKept.dc.html": {
+   "x": 1040,
+   "y": 13900,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsKeptDark.dc.html": {
+   "x": 1510,
+   "y": 13900,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsPreset.dc.html": {
+   "x": 0,
+   "y": 15300,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "ScanItemsPresetDark.dc.html": {
+   "x": 470,
+   "y": 15300,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems"
+  },
+  "SettingsPin.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: Group PIN sheet",
+   "w": 390,
+   "x": 0,
+   "y": 1100
+  },
+  "SettingsPinDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: Group PIN sheet, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1100
+  },
+  "SettingsLink.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: new link sheet",
+   "w": 390,
+   "x": 940,
+   "y": 1100
+  },
+  "SettingsLinkDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: new link sheet, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 1100
+  },
+  "SettingsLeave.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: leave sheet",
+   "w": 390,
+   "x": 1880,
+   "y": 1100
+  },
+  "SettingsLeaveDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: leave sheet, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 1100
+  },
+  "SettingsDelete.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: delete group sheet",
+   "w": 390,
+   "x": 2820,
+   "y": 1100
+  },
+  "SettingsDeleteDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: delete group sheet, dark",
+   "w": 390,
+   "x": 3290,
+   "y": 1100
+  },
+  "ImportMembers.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import step 2: match the members",
+   "w": 390,
+   "x": 940,
+   "y": 0
+  },
+  "ImportMembersDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import step 2: match the members, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 0
+  },
+  "ImportRates.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import step 3: rates",
+   "w": 390,
+   "x": 1880,
+   "y": 0
+  },
+  "ImportRatesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import step 3: rates, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 0
+  },
+  "ImportCheck.dc.html": {
+   "h": 1933,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import step 4: check",
+   "w": 390,
+   "x": 2820,
+   "y": 0
+  },
+  "ImportCheckDark.dc.html": {
+   "h": 1933,
+   "is_interactive": true,
+   "page": "importother",
+   "title": "Import step 4: check, dark",
+   "w": 390,
+   "x": 3290,
+   "y": 0
+  },
+  "MemberDetail.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "members",
+   "title": "Member detail (sheet 11)",
+   "w": 390,
+   "x": 0,
+   "y": 2400
+  },
+  "MemberDetailDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "members",
+   "title": "Member detail (sheet 11), dark",
+   "w": 390,
+   "x": 470,
+   "y": 2400
+  },
+  "RestorePreview.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore: what the file holds",
+   "w": 390,
+   "x": 0,
+   "y": 1100
+  },
+  "RestorePreviewDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "restore",
+   "title": "Restore: what the file holds, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1100
+  },
+  "AddExpenseAddPersonDark.dc.html": {
+   "page": "add",
+   "x": 0,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, add a member (gap 108), dark"
+  },
+  "AddExpenseItemsNewDark.dc.html": {
+   "page": "add",
+   "x": 470,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "New expense, Items tab without scan (110), dark"
+  },
+  "AddExpensePayersDark.dc.html": {
+   "page": "add",
+   "x": 940,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "New expense, several payers (gap 122), dark"
+  },
+  "ExpensesSearchFilteredDark.dc.html": {
+   "h": 900,
+   "page": "expenses",
+   "title": "Expenses, operators applied, dark",
+   "w": 390,
+   "x": 0,
+   "y": 13820
+  },
+  "ExpensesSearchOpenDark.dc.html": {
+   "h": 900,
+   "page": "expenses",
+   "title": "Expenses, search open, dark",
+   "w": 390,
+   "x": 470,
+   "y": 13820
+  },
+  "SettleUpPartialDark.dc.html": {
+   "page": "settle",
+   "x": 0,
+   "y": 6370,
+   "w": 390,
+   "h": 900,
+   "title": "Settle up, part payment, dark"
+  },
+  "SummaryEmpty.dc.html": {
+   "x": 0,
+   "y": 7520,
+   "w": 390,
+   "h": 900,
+   "page": "summary",
+   "title": "Summary, nothing spent yet",
+   "is_interactive": true
+  },
+  "SummaryEmptyDark.dc.html": {
+   "x": 470,
+   "y": 7520,
+   "w": 390,
+   "h": 900,
+   "page": "summary",
+   "title": "Summary, nothing spent yet, dark",
+   "is_interactive": true
+  },
+  "ActivityEmpty.dc.html": {
+   "x": 0,
+   "y": 5120,
+   "w": 390,
+   "h": 900,
+   "page": "activity",
+   "title": "Activity, nothing for this filter",
+   "is_interactive": true
+  },
+  "ActivityEmptyDark.dc.html": {
+   "x": 470,
+   "y": 5120,
+   "w": 390,
+   "h": 900,
+   "page": "activity",
+   "title": "Activity, nothing for this filter, dark",
+   "is_interactive": true
+  },
+  "MembersAlone.dc.html": {
+   "x": 0,
+   "y": 3500,
+   "w": 390,
+   "h": 900,
+   "page": "members",
+   "title": "Members, only you",
+   "is_interactive": true
+  },
+  "MembersAloneDark.dc.html": {
+   "x": 470,
+   "y": 3500,
+   "w": 390,
+   "h": 900,
+   "page": "members",
+   "title": "Members, only you, dark",
+   "is_interactive": true
+  },
+  "MemberPaymentPick.dc.html": {
+   "x": 940,
+   "y": 2400,
+   "w": 390,
+   "h": 900,
+   "page": "members",
+   "title": "Member, add a payment detail (pick the kind)",
+   "is_interactive": true
+  },
+  "MemberPaymentPickDark.dc.html": {
+   "x": 1410,
+   "y": 2400,
+   "w": 390,
+   "h": 900,
+   "page": "members",
+   "title": "Member, add a payment detail (pick the kind), dark",
+   "is_interactive": true
+  },
+  "MemberPaymentValue.dc.html": {
+   "x": 1880,
+   "y": 2400,
+   "w": 390,
+   "h": 900,
+   "page": "members",
+   "title": "Member, add a payment detail (type it, nickname, Use for)",
+   "is_interactive": true
+  },
+  "MemberPaymentValueDark.dc.html": {
+   "x": 2350,
+   "y": 2400,
+   "w": 390,
+   "h": 900,
+   "page": "members",
+   "title": "Member, add a payment detail (type it, nickname, Use for), dark",
+   "is_interactive": true
+  },
+  "ExpenseDetailPhotos.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with photos: tap one to open the viewer",
+   "w": 390,
+   "x": 0,
+   "y": 2600
+  },
+  "ExpenseDetailPhotosDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with photos (dark)",
+   "w": 390,
+   "x": 470,
+   "y": 2600
+  },
+  "ExpensePhotos.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense photos: same viewer as the scan Photos",
+   "w": 390,
+   "x": 940,
+   "y": 2600
+  },
+  "ExpensePhotosDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense photos viewer (dark)",
+   "w": 390,
+   "x": 1410,
+   "y": 2600
+  },
+  "ExpenseDetailFiles.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with a bill PDF next to the photos",
+   "w": 390,
+   "x": 0,
+   "y": 3900
+  },
+  "ExpenseDetailFilesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with a bill PDF next to the photos (dark)",
+   "w": 390,
+   "x": 470,
+   "y": 3900
+  },
+  "ExpensePhotosPdf.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Photos sheet on a bill PDF: its pages, Download PDF",
+   "w": 390,
+   "x": 940,
+   "y": 3900
+  },
+  "ExpensePhotosPdfDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Photos sheet on a bill PDF (dark)",
+   "w": 390,
+   "x": 1410,
+   "y": 3900
+  },
+  "SettingsPinSet.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: Group PIN sheet when a PIN is set (change)",
+   "w": 390,
+   "x": 0,
+   "y": 2200
+  },
+  "SettingsPinSetDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: Group PIN set, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2200
+  },
+  "SettingsPinRemove.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: Group PIN, remove",
+   "w": 390,
+   "x": 940,
+   "y": 2200
+  },
+  "SettingsPinRemoveDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "Settings: Group PIN remove, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 2200
+  },
+  "ScanItemsChargesTwo.dc.html": {
+   "x": 0,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "Charges: two named fees, each its own row"
+  },
+  "ScanItemsChargesTwoDark.dc.html": {
+   "x": 470,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "Charges: two named fees (dark)"
+  },
+  "ScanItemsChargeMenu.dc.html": {
+   "x": 940,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "Add tax, tip or charge when fees exist: Fee or charge stays open"
+  },
+  "ScanItemsChargeMenuDark.dc.html": {
+   "x": 1410,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "Add menu with fees (dark)"
+  },
+  "ScanItemsChargeNew.dc.html": {
+   "x": 1880,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "New fee or charge: name it, then the amount"
+  },
+  "ScanItemsChargeNewDark.dc.html": {
+   "x": 2350,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "New fee or charge (dark)"
+  },
+  "ScanItemsChargeService.dc.html": {
+   "x": 2820,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "Charge: Service charge 12.5%, one Details card"
+  },
+  "ScanItemsChargeServiceDark.dc.html": {
+   "x": 3290,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "Service charge sheet (dark)"
+  },
+  "ScanItemsChargeTip.dc.html": {
+   "x": 3760,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "Charge: Tip, Details with only Split it"
+  },
+  "ScanItemsChargeTipDark.dc.html": {
+   "x": 4230,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "page": "scanitems",
+   "title": "Tip sheet (dark)"
+  },
+  "PartCard.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 561,
+   "title": "Part: card and section label",
+   "page": "parts"
+  },
+  "PartRows.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 880,
+   "title": "Part: text rows",
+   "page": "parts"
+  },
+  "PartIconRows.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 639,
+   "title": "Part: icon rows",
+   "page": "parts"
+  },
+  "PartTabs.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 404,
+   "title": "Part: tabs and Segments",
+   "page": "parts"
+  },
+  "PartButtons.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 608,
+   "title": "Part: buttons",
+   "page": "parts"
+  },
+  "PartChips.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 382,
+   "title": "Part: chips",
+   "page": "parts"
+  },
+  "PartAvatars.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 339,
+   "title": "Part: member avatars and category tiles",
+   "page": "parts"
+  },
+  "PartFields.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 532,
+   "title": "Part: text field",
+   "page": "parts"
+  },
+  "PartAmounts.dc.html": {
+   "x": 0,
+   "y": 1380,
+   "w": 390,
+   "h": 787,
+   "title": "Part: amount field and amount hero",
+   "page": "parts"
+  },
+  "PartCopyPill.dc.html": {
+   "x": 470,
+   "y": 1380,
+   "w": 390,
+   "h": 256,
+   "title": "Part: copy pill",
+   "page": "parts"
+  },
+  "PartNotices.dc.html": {
+   "x": 940,
+   "y": 1380,
+   "w": 390,
+   "h": 385,
+   "title": "Part: notices and errors",
+   "page": "parts"
+  },
+  "PartEmpty.dc.html": {
+   "x": 1410,
+   "y": 1380,
+   "w": 390,
+   "h": 393,
+   "title": "Part: empty state",
+   "page": "parts"
+  },
+  "PartHeader.dc.html": {
+   "x": 1880,
+   "y": 1380,
+   "w": 390,
+   "h": 161,
+   "title": "Part: screen header",
+   "page": "parts"
+  },
+  "PartDayList.dc.html": {
+   "x": 2350,
+   "y": 1380,
+   "w": 390,
+   "h": 188,
+   "title": "Part: day head and day gap",
+   "page": "parts"
+  },
+  "PartFooter.dc.html": {
+   "x": 2820,
+   "y": 1380,
+   "w": 390,
+   "h": 356,
+   "title": "Part: sticky form footer",
+   "page": "parts"
+  },
+  "PartSheet.dc.html": {
+   "x": 3290,
+   "y": 1380,
+   "w": 390,
+   "h": 437,
+   "title": "Part: bottom sheet",
+   "page": "parts"
+  },
+  "PartCardDark.dc.html": {
+   "x": 0,
+   "y": 2700,
+   "w": 390,
+   "h": 561,
+   "title": "Part: card and section label, dark",
+   "page": "parts"
+  },
+  "PartRowsDark.dc.html": {
+   "x": 470,
+   "y": 2700,
+   "w": 390,
+   "h": 880,
+   "title": "Part: text rows, dark",
+   "page": "parts"
+  },
+  "PartIconRowsDark.dc.html": {
+   "x": 940,
+   "y": 2700,
+   "w": 390,
+   "h": 639,
+   "title": "Part: icon rows, dark",
+   "page": "parts"
+  },
+  "PartTabsDark.dc.html": {
+   "x": 1410,
+   "y": 2700,
+   "w": 390,
+   "h": 404,
+   "title": "Part: tabs and Segments, dark",
+   "page": "parts"
+  },
+  "PartButtonsDark.dc.html": {
+   "x": 1880,
+   "y": 2700,
+   "w": 390,
+   "h": 608,
+   "title": "Part: buttons, dark",
+   "page": "parts"
+  },
+  "PartChipsDark.dc.html": {
+   "x": 2350,
+   "y": 2700,
+   "w": 390,
+   "h": 382,
+   "title": "Part: chips, dark",
+   "page": "parts"
+  },
+  "PartAvatarsDark.dc.html": {
+   "x": 2820,
+   "y": 2700,
+   "w": 390,
+   "h": 339,
+   "title": "Part: member avatars and category tiles, dark",
+   "page": "parts"
+  },
+  "PartFieldsDark.dc.html": {
+   "x": 3290,
+   "y": 2700,
+   "w": 390,
+   "h": 532,
+   "title": "Part: text field, dark",
+   "page": "parts"
+  },
+  "PartAmountsDark.dc.html": {
+   "x": 0,
+   "y": 4080,
+   "w": 390,
+   "h": 787,
+   "title": "Part: amount field and amount hero, dark",
+   "page": "parts"
+  },
+  "PartCopyPillDark.dc.html": {
+   "x": 470,
+   "y": 4080,
+   "w": 390,
+   "h": 256,
+   "title": "Part: copy pill, dark",
+   "page": "parts"
+  },
+  "PartNoticesDark.dc.html": {
+   "x": 940,
+   "y": 4080,
+   "w": 390,
+   "h": 385,
+   "title": "Part: notices and errors, dark",
+   "page": "parts"
+  },
+  "PartEmptyDark.dc.html": {
+   "x": 1410,
+   "y": 4080,
+   "w": 390,
+   "h": 393,
+   "title": "Part: empty state, dark",
+   "page": "parts"
+  },
+  "PartHeaderDark.dc.html": {
+   "x": 1880,
+   "y": 4080,
+   "w": 390,
+   "h": 161,
+   "title": "Part: screen header, dark",
+   "page": "parts"
+  },
+  "PartDayListDark.dc.html": {
+   "x": 2350,
+   "y": 4080,
+   "w": 390,
+   "h": 188,
+   "title": "Part: day head and day gap, dark",
+   "page": "parts"
+  },
+  "PartFooterDark.dc.html": {
+   "x": 2820,
+   "y": 4080,
+   "w": 390,
+   "h": 356,
+   "title": "Part: sticky form footer, dark",
+   "page": "parts"
+  },
+  "PartSheetDark.dc.html": {
+   "x": 3290,
+   "y": 4080,
+   "w": 390,
+   "h": 437,
+   "title": "Part: bottom sheet, dark",
+   "page": "parts"
+  },
+  "ExpensesWaiting.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses offline: 1 not sent",
+   "w": 390,
+   "x": 940,
+   "y": 11420
+  },
+  "ExpensesWaitingDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses offline: 1 not sent, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 11420
+  },
+  "MemberPaymentUkBank.dc.html": {
+   "x": 2820,
+   "y": 2400,
+   "w": 390,
+   "h": 900,
+   "page": "members",
+   "title": "Member, UK bank account (nickname, Use for, paste)",
+   "is_interactive": true
+  },
+  "MemberPaymentUkBankDark.dc.html": {
+   "x": 3290,
+   "y": 2400,
+   "w": 390,
+   "h": 900,
+   "page": "members",
+   "title": "Member, UK bank account (nickname, Use for, paste), dark",
+   "is_interactive": true
+  },
+  "MemberPaymentsMany.dc.html": {
+   "x": 940,
+   "y": 3500,
+   "w": 390,
+   "h": 1184,
+   "page": "members",
+   "title": "Member with many payment details",
+   "is_interactive": true
+  },
+  "MemberPaymentsManyDark.dc.html": {
+   "x": 1410,
+   "y": 3500,
+   "w": 390,
+   "h": 1184,
+   "page": "members",
+   "title": "Member with many payment details, dark",
+   "is_interactive": true
+  },
+  "PayCopySheet.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "page": "pay",
+   "title": "Pay: copy sheet of a UK account (Food)",
+   "is_interactive": true
+  },
+  "PayCopySheetDark.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "page": "pay",
+   "title": "Pay: copy sheet of a UK account (Food), dark",
+   "is_interactive": true
+  },
+  "ScanItemsCheck.dc.html": {
+   "x": 0,
+   "y": 17700,
+   "w": 390,
+   "h": 900,
+   "title": "Total check: a line seen but not read, + on each add",
+   "page": "scanitems"
+  },
+  "ScanItemsCheckDark.dc.html": {
+   "x": 470,
+   "y": 17700,
+   "w": 390,
+   "h": 900,
+   "title": "Total check, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskCheck.dc.html": {
+   "x": 0,
+   "y": 18800,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: total check in the right column",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskCheckDark.dc.html": {
+   "x": 1360,
+   "y": 18800,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: total check in the right column, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskCheckFolded.dc.html": {
+   "x": 0,
+   "y": 19940,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: total check folded while an item is open",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskCheckFoldedDark.dc.html": {
+   "x": 1360,
+   "y": 19940,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: total check folded, dark",
+   "page": "scanitems"
+  },
+  "AddExpenseNoAmountDark.dc.html": {
+   "page": "add",
+   "x": 1410,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, no amount yet (gaps 113-114), dark"
+  },
+  "EditExpenseItemsDark.dc.html": {
+   "page": "add",
+   "x": 1880,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "Edit expense, item split (gap 110), dark"
+  },
+  "AddExpenseAddManyDark.dc.html": {
+   "page": "add",
+   "x": 2350,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, add a member, big group (109), dark"
+  },
+  "AddExpenseItemsTyping.dc.html": {
+   "page": "scanitems",
+   "x": 1980,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, Items tab: item sheet of a typed item, Croissant ×3"
+  },
+  "AddExpenseItemsTypingDark.dc.html": {
+   "page": "scanitems",
+   "x": 2450,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "Add expense, Items tab: item sheet of a typed item, Croissant ×3, dark"
+  },
+  "AddExpenseItemsExtras.dc.html": {
+   "page": "scanitems",
+   "x": 4700,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items: Add to the receipt menu, tip already added"
+  },
+  "AddExpenseItemsExtrasDark.dc.html": {
+   "page": "scanitems",
+   "x": 5170,
+   "y": 16600,
+   "w": 390,
+   "h": 900,
+   "title": "Assign items: Add to the receipt menu, tip already added, dark"
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-12T23:55:00Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "page": "balances",
+  "view": "canvas"
+ },
+ "noteOrder": [
+  "tokens",
+  "diff-Landing",
+  "diff-Main",
+  "diff-AddExpense",
+  "diff-SettleUp",
+  "diff-Summaries",
+  "diff-Expenses",
+  "diff-Activity",
+  "diff-More",
+  "diff-Person",
+  "diff-Join",
+  "howto",
+  "diff-ExpensesSearchOpen",
+  "returning",
+  "page-landing",
+  "page-balances",
+  "page-add",
+  "page-settle",
+  "page-summary",
+  "page-expenses",
+  "page-activity",
+  "page-more",
+  "page-person",
+  "page-join",
+  "page-components",
+  "row-states",
+  "add-categories",
+  "page-creategroup",
+  "diff-CreateGroup",
+  "page-openlink",
+  "diff-OpenLink",
+  "page-unlock",
+  "diff-Unlock",
+  "page-groupdeleted",
+  "diff-GroupDeleted",
+  "page-restore",
+  "diff-Restore",
+  "page-scanreceipt",
+  "diff-ScanReceipt",
+  "page-pay",
+  "diff-Pay",
+  "page-expensedetail",
+  "diff-ExpenseDetail",
+  "page-refund",
+  "diff-Refund",
+  "page-deleteditem",
+  "diff-DeletedItem",
+  "page-members",
+  "diff-Members",
+  "page-presets",
+  "diff-Presets",
+  "page-preseteditor",
+  "diff-PresetEditor",
+  "page-categories",
+  "diff-Categories",
+  "page-recurring",
+  "diff-Recurring",
+  "page-recurringeditor",
+  "diff-RecurringEditor",
+  "page-settings",
+  "diff-Settings",
+  "page-export",
+  "diff-Export",
+  "page-printsummary",
+  "diff-PrintSummary",
+  "page-importother",
+  "diff-ImportOther",
+  "page-notfound",
+  "diff-NotFound",
+  "search-operators",
+  "shares-total",
+  "page-account",
+  "acc-AccountSignedOut",
+  "acc-AccountRecoveryCode",
+  "acc-AccountSignedIn",
+  "acc-AccountDeviceCode",
+  "acc-AccountScan",
+  "acc-AccountShowCode",
+  "acc-AccountApprove",
+  "acc-MemberAccount",
+  "gap-BalancesOwed",
+  "gap-BalancesSquare",
+  "gap-desktop",
+  "gap-PersonSeveral",
+  "gap-AddExpenseMore",
+  "gap-AddExpenseExact",
+  "gap-EditExpense",
+  "gap-SettleUpPick",
+  "gap-ExpensesEmpty",
+  "gap-ExpensesNoResults",
+  "gap-ActivityUndo",
+  "gap-SummaryYear",
+  "gap-HeaderNotices",
+  "page-payments",
+  "gap-BalancesPayments",
+  "gap-BalancesBig",
+  "gap-PaymentsAll",
+  "gap-PaymentDetail",
+  "gap-SummaryScrolled",
+  "gap-DesktopExpenses",
+  "gap-DesktopSummary",
+  "gap-DesktopActivity",
+  "gap-DesktopAddExpense",
+  "gap-DesktopSettleUp",
+  "categories-new",
+  "ab-search",
+  "gap-ExpensesDatePicker",
+  "gap-JoinAddMe",
+  "gap-JoinAddMeError",
+  "gap-JoinNoMatch",
+  "gap-JoinFromSettings",
+  "gap-LandingClosed",
+  "gap-LandingReturningClosed",
+  "gap-LandingReturningNoName",
+  "note-cat-icons",
+  "note-more-avatars",
+  "gap-ExpensesFilters",
+  "gap-ExpensesSearchMistakes",
+  "gap-ExpensesRowStates",
+  "gap-PersonPaysYou",
+  "gap-ActivityOne",
+  "gap-SummaryOne",
+  "gap-ActivityStates",
+  "gap-SummaryBudgets",
+  "gap-CategoriesGroupBudget",
+  "gap-SummaryYearCompact",
+  "gap-SummaryDrill",
+  "gap-CategoryDetail",
+  "gap-CategoryEdit",
+  "gap-CategoryBudget",
+  "gap-CategoryNew",
+  "gap-CategoryDetailYours",
+  "gap-CategoriesDeleted",
+  "gap-CategoriesLimit",
+  "gap-108-114",
+  "settle-partial",
+  "gap-122",
+  "gap-123",
+  "batch-edge-settle",
+  "batch-edge-add",
+  "batch-edge-expensedetail",
+  "batch-edge-expenses",
+  "scanitemsTitle",
+  "scanitemsDeskTitle",
+  "scanitemsNotes",
+  "scanitemsMoreTitle",
+  "canvas-truth-15dec-settings",
+  "canvas-truth-15dec-import",
+  "canvas-truth-15dec-account",
+  "canvas-truth-15dec-members",
+  "canvas-truth-15dec-create",
+  "canvas-truth-15dec-recurring",
+  "canvas-truth-15dec-restore",
+  "spec-PartCard",
+  "spec-PartRows",
+  "spec-PartIconRows",
+  "spec-PartTabs",
+  "spec-PartButtons",
+  "spec-PartChips",
+  "spec-PartAvatars",
+  "spec-PartFields",
+  "spec-PartAmounts",
+  "spec-PartCopyPill",
+  "spec-PartNotices",
+  "spec-PartEmpty",
+  "spec-PartHeader",
+  "spec-PartDayList",
+  "spec-PartFooter",
+  "spec-PartSheet",
+  "page-parts",
+  "parts-intro",
+  "parts-new",
+  "parts-16dec"
+ ],
+ "notes": {
+  "diff-Activity": {
+   "fill": "green",
+   "page": "activity",
+   "text": "Design and app now both have purple day heads and the ··· gap. App adds Undo and an Edits filter; entries sit in a bordered card.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "diff-AddExpense": {
+   "fill": "orange",
+   "page": "add",
+   "text": "Design updated 13 Dec: only people in the split are listed, each with × to remove; 'Add a person' brings others in (Tweaks: split starts with everyone or just me). App today: plain form, split collapsed behind Edit.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "diff-Expenses": {
+   "fill": "orange",
+   "page": "expenses",
+   "text": "Design updated 13 Dec: purple day heads, ··· gap, filters show only once search is open (next to the Join screen). App today: rows wrap the amount onto a 2nd line (a bug); filter chips only over 30 expenses.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "diff-ExpensesSearchOpen": {
+   "fill": "blue",
+   "page": "expenses",
+   "text": "Search focused: tappable operator tokens at the end of the filter chip row. Only operators filter; every other word is text only (no more \"over 50\" / \"since 3 dec\"). @name (involved: paid or in the split; @me = Mine), paid:name (who paid), owes:/owed:name, with:name (in the split), in:category (a parent matches its subs), date:3jun or date:3jun..7jun, after: / before: for open ends, >50 / <20 or amount:10..20, has:receipt, is:refund. Logic: spaces = AND, OR (upper case), -word or NOT, ( ) to group. Full spec: project file balance-design/build/search-syntax.md (13 Dec, awaiting OK).",
+   "w": 390,
+   "x": 940,
+   "y": 940
+  },
+  "diff-Join": {
+   "fill": "green",
+   "page": "join",
+   "text": "Design updated 13 Dec: 'I'm not listed' is a greyed member row with a dashed + avatar. App today: members are cards, no name search. Updated 13 Dec (gap 35, approved): no search with 4 members; the search shows only above 12 (see JoinNoMatch).",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "diff-Landing": {
+   "fill": "orange",
+   "page": "landing",
+   "text": "App today: centred hero, ticks in one line, no theme toggle. Try the demo shows only when the server offers a demo. Your call which look to keep.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "diff-Main": {
+   "fill": "orange",
+   "page": "balances",
+   "text": "Design updated 13 Dec: the card lists every transfer you pay. App today: 'Balances' title + Share link, no greeting, no Settle up button, one card per transfer. The design's hierarchy reads better.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "diff-More": {
+   "fill": "green",
+   "page": "more",
+   "text": "App today: close match. The design adds the group card and sub-lines ('2 active', 'Splitwise or Settle Up CSV'). Updated 13 Dec (gaps 38–40, approved): Settings line reads \"Theme, this device\" (no language until a second one ships); \"Your account\" shows only when the server has accounts on; Recurring line counts active bills (\"2 active · 1 paused\", or \"None yet\").",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "diff-Person": {
+   "fill": "green",
+   "page": "person",
+   "text": "App today: adds a 'Pay Ines' button and chevrons on rows (D46, D47). The app is ahead.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "diff-SettleUp": {
+   "fill": "orange",
+   "page": "settle",
+   "text": "App today: 'after this payment' is plain text lines. The design's table with struck-through old values reads better.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "diff-Summaries": {
+   "fill": "orange",
+   "page": "summary",
+   "text": "App today: 9-colour donut + table under the day grid. The design's ranked bars are easier to scan.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "howto": {
+   "fill": "blue",
+   "page": "balances",
+   "size": 24,
+   "text": "Sticky notes under each screen compare it with the app on main (13 Dec). Orange: the app looks different. Green: a close match, or the app is ahead.",
+   "w": 360,
+   "x": 3660,
+   "y": 0
+  },
+  "tokens": {
+   "kind": "title1",
+   "maxW": 1280,
+   "page": "tokens",
+   "text": "Tokens and states",
+   "w": 240,
+   "x": 470,
+   "y": -260
+  },
+  "returning": {
+   "kind": "title1",
+   "maxW": 2220,
+   "page": "landing",
+   "text": "Returning user (iteration 3, 13 Dec): only their groups, no How it works, no demo. Each row opens the group.",
+   "w": 240,
+   "x": 0,
+   "y": 1440
+  },
+  "page-landing": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "landing",
+   "text": "Landing",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-balances": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "balances",
+   "text": "Balances",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-add": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "add",
+   "text": "Add expense",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-settle": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "settle",
+   "text": "Settle up",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-summary": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "summary",
+   "text": "Summary",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-expenses": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "expenses",
+   "text": "Expenses",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-activity": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "activity",
+   "text": "Activity",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-more": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "more",
+   "text": "More",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-person": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "person",
+   "text": "Person",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-join": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "join",
+   "text": "Who are you? (join)",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "page-components": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "components",
+   "text": "Tab bar",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "row-states": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "balances",
+   "text": "States: new group with no expenses, all square, long names and big amounts",
+   "w": 240,
+   "x": 0,
+   "y": 1440
+  },
+  "add-categories": {
+   "fill": "green",
+   "page": "add",
+   "w": 360,
+   "x": 940,
+   "y": 0,
+   "size": 20,
+   "text": "Approved 14 Dec. Categories: the chip row shows the suggested category first, then recent ones, as \"Parent › Sub\" for a sub-category, each with its icon. \"More…\" opens the picker (second row): search, suggested chips, each parent with its sub-categories under it, custom ones marked, and \"Create …\" from the search text. Tapping a parent picks the parent itself. \"New category\" (third row) sets a name, where it sits, a colour (top level only; subs use the parent's) and an icon from a fixed line-icon set. No icon picked: a sub uses its parent's, a top-level one gets a tag. The Expenses list already shows the same icon tiles. \"Create …\" opens the New category page (Categories page) with the name filled in; the old sheet board was removed."
+  },
+  "page-creategroup": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "creategroup",
+   "text": "Create group",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-CreateGroup": {
+   "fill": "blue",
+   "page": "creategroup",
+   "text": "New 13 Dec: drawn from what the app does today (route /new), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-openlink": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "openlink",
+   "text": "Open a group link",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-OpenLink": {
+   "fill": "blue",
+   "page": "openlink",
+   "text": "New 13 Dec: drawn from what the app does today (route /g), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-unlock": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "unlock",
+   "text": "Group PIN",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Unlock": {
+   "fill": "blue",
+   "page": "unlock",
+   "text": "New 13 Dec: drawn from what the app does today (route /unlock), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-groupdeleted": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "groupdeleted",
+   "text": "Group deleted",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-GroupDeleted": {
+   "fill": "blue",
+   "page": "groupdeleted",
+   "text": "New 13 Dec: drawn from what the app does today (route /deleted), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-restore": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "restore",
+   "text": "Restore from a file",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Restore": {
+   "fill": "blue",
+   "page": "restore",
+   "text": "New 13 Dec: drawn from what the app does today (route /import), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-scanreceipt": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "scanreceipt",
+   "text": "Scan receipt",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-ScanReceipt": {
+   "fill": "blue",
+   "page": "scanreceipt",
+   "text": "New 13 Dec: drawn from what the app does today (route /group/scan), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-pay": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "pay",
+   "text": "Pay",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Pay": {
+   "fill": "blue",
+   "page": "pay",
+   "text": "New 13 Dec: drawn from what the app does today (route /group/pay), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-expensedetail": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "expensedetail",
+   "text": "Expense details",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-ExpenseDetail": {
+   "fill": "blue",
+   "page": "expensedetail",
+   "text": "New 13 Dec: drawn from what the app does today (route /expenses/:expenseId), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-refund": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "refund",
+   "text": "Refund",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Refund": {
+   "fill": "blue",
+   "page": "refund",
+   "text": "New 13 Dec: drawn from what the app does today (route /expenses/:expenseId/refund), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-deleteditem": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "deleteditem",
+   "text": "Deleted item",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-DeletedItem": {
+   "fill": "blue",
+   "page": "deleteditem",
+   "text": "New 13 Dec: drawn from what the app does today (route /activity/deleted/:entityId), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-members": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "members",
+   "text": "Members",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Members": {
+   "fill": "blue",
+   "page": "members",
+   "text": "New 13 Dec: drawn from what the app does today (route /more/members), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-presets": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "presets",
+   "text": "Presets",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Presets": {
+   "fill": "blue",
+   "page": "presets",
+   "text": "New 13 Dec: drawn from what the app does today (route /more/presets), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-preseteditor": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "preseteditor",
+   "text": "Preset editor",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-PresetEditor": {
+   "fill": "blue",
+   "page": "preseteditor",
+   "text": "New 13 Dec: drawn from what the app does today (route /more/presets/:presetId), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-categories": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "categories",
+   "text": "Categories",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Categories": {
+   "fill": "green",
+   "page": "categories",
+   "text": "Approved 13 Dec (build gap 97). Categories page: Group budget row on top, then Your categories and Built in, every row with its colour tile, a chevron and one meta line (budget \"€200 a month · €47.80 used\", sub-category count, or \"yours\"). \"+ New\" opens New category. Built-in rows open the category page below; your own open the editor.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-recurring": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "recurring",
+   "text": "Recurring expenses",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Recurring": {
+   "fill": "blue",
+   "page": "recurring",
+   "text": "New 13 Dec: drawn from what the app does today (route /more/recurring), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-recurringeditor": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "recurringeditor",
+   "text": "Recurring editor",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-RecurringEditor": {
+   "fill": "blue",
+   "page": "recurringeditor",
+   "text": "New 13 Dec: drawn from what the app does today (route /more/recurring/:billId), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-settings": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "settings",
+   "text": "Settings and privacy",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Settings": {
+   "fill": "blue",
+   "page": "settings",
+   "text": "New 13 Dec: drawn from what the app does today (route /more/settings), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-export": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "export",
+   "text": "Export and import",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-Export": {
+   "fill": "blue",
+   "page": "export",
+   "text": "New 13 Dec: drawn from what the app does today (route /more/export), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-printsummary": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "printsummary",
+   "text": "Print summary",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-PrintSummary": {
+   "fill": "blue",
+   "page": "printsummary",
+   "text": "New 13 Dec: drawn from what the app does today (route /more/export/print), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-importother": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "importother",
+   "text": "Import from another app",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-ImportOther": {
+   "fill": "blue",
+   "page": "importother",
+   "text": "New 13 Dec: drawn from what the app does today (route /more/import), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "page-notfound": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "notfound",
+   "text": "Page not found",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "diff-NotFound": {
+   "fill": "blue",
+   "page": "notfound",
+   "text": "New 13 Dec: drawn from what the app does today (route *), in the redesign style. Not reviewed yet.",
+   "w": 390,
+   "x": 0,
+   "y": 940
+  },
+  "search-operators": {
+   "fill": "blue",
+   "page": "expenses",
+   "w": 390,
+   "x": 1410,
+   "y": 940,
+   "size": 20,
+   "text": "Typing \"paid:\" or \"in:\" swaps the tokens for suggestions (members, categories). Each finished operator becomes a chip in place of Mine / Category / Paid by / Date; tapping a chip's × removes it from the query, and picking from those dropdowns writes the operator into the field. One model: chips and operators are the same filter. a OR b on one key is one chip (\"Paid by Ines or Tiago\"). Mistakes show, never guessed: unknown key = text plus a hint, unknown value = red chip (\"No member Bob\") that matches nothing. The list rows below are not filtered in the mockup. Space: search never takes more than the field plus one row. The operator tokens sit at the end of the Mine / Category / Paid by / Date row, which scrolls sideways; applied filters replace that row (also one scrolling line), and suggestions replace it while an operator is half typed. Applied filters stay editable: tap a chip to change it, its × to remove it, or \"+ Filter\" at the end of the row to bring back Mine / Category / Paid by / Date and the operator tokens (a \"‹ 2 filters\" chip returns). Typing in the field always works too. Rows that scroll sideways fade out at the right edge, so a cut-off chip shows there is more (board \"more filters than fit\"). \"Adding a filter\" board: after \"+ Filter\", the pickers and operator tokens are back, led by a \"‹ 2 filters\" chip that returns to the applied ones."
+  },
+  "shares-total": {
+   "fill": "green",
+   "page": "add",
+   "text": "Approved 14 Dec. Shares shows each person’s % and €, a −/+ stepper, and a Total row (\"4 shares · 100%\"). Make the shares add up to 100 to split by percent. Same total on the preset editor.",
+   "w": 390,
+   "x": 940,
+   "y": 3200
+  },
+  "page-account": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "account",
+   "text": "Your account and devices",
+   "w": 480,
+   "x": 0,
+   "y": -260
+  },
+  "acc-AccountSignedOut": {
+   "fill": "blue",
+   "page": "account",
+   "text": "New 13 Dec, not reviewed yet. Signed out: create an account, or sign in four ways: passkey (browser offers a phone QR), scan a code, show a code, or recovery code.",
+   "w": 360,
+   "x": 940,
+   "y": 0
+  },
+  "acc-AccountRecoveryCode": {
+   "fill": "blue",
+   "page": "account",
+   "text": "Right after creating the account. Shown once.",
+   "w": 360,
+   "x": 940,
+   "y": 1200
+  },
+  "acc-AccountSignedIn": {
+   "fill": "blue",
+   "page": "account",
+   "text": "Signed in: passkeys, Add a device (show or scan a code), new recovery code, sign out, delete.",
+   "w": 360,
+   "x": 940,
+   "y": 2400
+  },
+  "acc-AccountDeviceCode": {
+   "fill": "blue",
+   "page": "account",
+   "text": "Add a device, way 1: the signed-in device shows a one-time code (5 min). The new device scans it in Your account, or with its camera, which opens the link.",
+   "w": 360,
+   "x": 940,
+   "y": 3600
+  },
+  "acc-AccountScan": {
+   "fill": "blue",
+   "page": "account",
+   "text": "Scan a code: the same screen on either device. A new device scans way 1; a signed-in device scans way 2. Typing the 4 characters also works.",
+   "w": 360,
+   "x": 940,
+   "y": 4800
+  },
+  "acc-AccountShowCode": {
+   "fill": "blue",
+   "page": "account",
+   "text": "Add a device, way 2: the new device shows the code and waits. Handy when the new device has no camera (a laptop).",
+   "w": 360,
+   "x": 940,
+   "y": 6000
+  },
+  "acc-AccountApprove": {
+   "fill": "blue",
+   "page": "account",
+   "text": "Way 2, on the signed-in device after scanning: check the code matches, then approve. Nothing signs in until this is approved.",
+   "w": 360,
+   "x": 940,
+   "y": 7200
+  },
+  "acc-MemberAccount": {
+   "fill": "blue",
+   "page": "members",
+   "text": "New 13 Dec, not reviewed yet. A member’s page as a group admin sees it: account state, claim link, make admin (PR 30).",
+   "w": 360,
+   "x": 940,
+   "y": 1200
+  },
+  "gap-BalancesOwed": {
+   "fill": "blue",
+   "page": "balances",
+   "text": "New 13 Dec, not reviewed yet. You are owed: hero says \"the group owes you\" in green. The card becomes \"You get\"; the round button marks a payment as received (opens Settle up with you as receiver). Others list one line each, up to 2, then \"and N more\".",
+   "w": 360,
+   "x": 940,
+   "y": 2900
+  },
+  "gap-BalancesSquare": {
+   "fill": "blue",
+   "page": "balances",
+   "text": "New 13 Dec, not reviewed yet. Square but others are not: the card says \"Nothing for you to pay\" and lists Others. Rule for several Others: one line each, up to 2, then \"and N more\" opens Settle up.",
+   "w": 360,
+   "x": 940,
+   "y": 4200
+  },
+  "gap-desktop": {
+   "fill": "blue",
+   "page": "balances",
+   "text": "13 Dec, not reviewed yet: desktop side column now shows the \"You pay\" card, same as the phone board (was \"Fewest transfers · 3\").",
+   "w": 360,
+   "x": 940,
+   "y": -160
+  },
+  "gap-PersonSeveral": {
+   "fill": "green",
+   "page": "person",
+   "text": "Approved 13 Dec. Several transfers for one person: one line each in the card. Yours has the pay button; transfers between others are muted, say \"not yours to pay\", and open Settle up.",
+   "w": 360,
+   "x": 940,
+   "y": 1440
+  },
+  "gap-AddExpenseMore": {
+   "fill": "green",
+   "page": "add",
+   "text": "Approved 14 Dec 03:27. More options, below the split in the scrolling form: another currency shows the rate line under the amount (tap \"change rate\" to type your own); several payers get a \"Paid by\" card like the split; \"Preset ▾\" in the split header opens presets and \"Save this split…\"; Photos come last.",
+   "w": 360,
+   "x": 940,
+   "y": 4400
+  },
+  "gap-AddExpenseExact": {
+   "fill": "green",
+   "page": "add",
+   "text": "Approved 14 Dec. Exact mode: each person gets an amount; a total line says \"€3.00 left\" or \"€1.20 over\" in red and Save waits until it is €0.00. A member who left before the date gets a red line under the name and a notice. Split still starts with everyone (Tweak default); I recommend keeping that.",
+   "w": 360,
+   "x": 940,
+   "y": 5700
+  },
+  "gap-EditExpense": {
+   "fill": "green",
+   "page": "add",
+   "text": "Approved 14 Dec 03:27. Edit mode: title \"Edit expense\", delete in the header (asks to confirm, can be undone in Activity), \"Record a refund\" link, and who added or edited it.",
+   "w": 360,
+   "x": 940,
+   "y": 7000
+  },
+  "gap-SettleUpPick": {
+   "fill": "green",
+   "page": "settle",
+   "text": "Approved 14 Dec 03:27. Picking a payment: the \"1 of 3\" in the Settle up header becomes a button that opens this. Suggested transfers are radios; \"Or record another payment\" has From and To pickers. Photo and another currency sit under the amount, as on Add expense.",
+   "w": 360,
+   "x": 940,
+   "y": 1440
+  },
+  "gap-ExpensesEmpty": {
+   "fill": "blue",
+   "page": "expenses",
+   "text": "New 13 Dec, not reviewed yet. Empty group: no search field (nothing to search), one message and the two ways to add.",
+   "w": 360,
+   "x": 940,
+   "y": 1440
+  },
+  "gap-ExpensesNoResults": {
+   "fill": "blue",
+   "page": "expenses",
+   "text": "Updated 13 Dec, not reviewed yet. Search with no results, using operators: in:groceries OR in:transport >200 shows two chips (one chip for the OR on one key) and \"Nothing matches\" with a line that reads the filters back. The sliders icon shows or hides the filter row; it starts shown when search opens.",
+   "w": 360,
+   "x": 940,
+   "y": 2740
+  },
+  "gap-ActivityUndo": {
+   "fill": "green",
+   "page": "activity",
+   "text": "Approved 13 Dec. Undo stays in Activity: tap an entry to open what changed, with \"Undo this change\". Deletes show Undo right on the row. Filters: All, Expenses, Payments, Edits, Mine. \"Mine\" = changes I made (my recommendation; changes that touch me is what Person shows).",
+   "w": 360,
+   "x": 940,
+   "y": 1440
+  },
+  "gap-SummaryYear": {
+   "fill": "green",
+   "page": "summary",
+   "text": "Approved 13 Dec. Period control under the header: This month, This year, All, Custom (user, 13 Dec: Last month goes; you drill down instead). A month shows the day grid; a year or All shows bars by month (tap one to see its days). By category comes next, with budgets inside it, then By member.",
+   "w": 360,
+   "x": 940,
+   "y": 1440
+  },
+  "gap-HeaderNotices": {
+   "fill": "blue",
+   "page": "components",
+   "text": "New 13 Dec, not reviewed yet. Sync pill sits in the header, left of the share button (group header) or right of the title (screen headers); hidden when synced (D49). Every notice is a dismissable card under the header, at most two shown, newest first. Desktop rule: other screens use the phone layout in a 640px column under the desktop top bar; only Landing and Balances get their own desktop layout.",
+   "w": 360,
+   "x": 940,
+   "y": 3200
+  },
+  "page-payments": {
+   "kind": "title1",
+   "maxW": 2400,
+   "page": "payments",
+   "text": "Payments",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  },
+  "gap-BalancesPayments": {
+   "fill": "blue",
+   "page": "balances",
+   "text": "New 13 Dec, not reviewed yet. Scrolled down. Under the hero: \"Latest: …\" line (last expense, who paid, when). Above Balances: open receipts notice, opens the receipt. Under your transfers: Payments, the latest three; \"All payments ›\" opens the full list; a row opens the payment.",
+   "w": 360,
+   "x": 940,
+   "y": 5400
+  },
+  "gap-BalancesBig": {
+   "fill": "blue",
+   "page": "balances",
+   "text": "New 13 Dec, not reviewed yet. More than 6 members: your transfers move above the balances, the list shows 5 rows and \"Show all 23\". Very large groups use the quick method; a grey line under the card says so. The share button result shows as a toast above the tab bar (\"Group link copied\", or \"Could not share\" in red).",
+   "w": 360,
+   "x": 940,
+   "y": 6600
+  },
+  "gap-PaymentsAll": {
+   "fill": "blue",
+   "page": "payments",
+   "text": "New 13 Dec, not reviewed yet. All payments: grouped by day with the purple day heads, like Expenses. A payment in another currency shows its euro value.",
+   "w": 360,
+   "x": 940,
+   "y": 0
+  },
+  "gap-PaymentDetail": {
+   "fill": "blue",
+   "page": "payments",
+   "text": "New 13 Dec, not reviewed yet. Payment detail: who, amount, date, who recorded it, photo; edit in the header, delete at the bottom.",
+   "w": 360,
+   "x": 940,
+   "y": 1200
+  },
+  "gap-SummaryScrolled": {
+   "fill": "blue",
+   "page": "summary",
+   "text": "Updated 13 Dec (approved): period control under the header. No separate Budget card: a category with a budget shows \"€279.20 of €300\" with its bar measured against the budget (amber near the limit, red over) and a line \"Budget €300 · €20.80 left this month\". By member follows (what each paid against their share). A trip in one month shows the day grid; This year or All shows bars by month (SummaryYear).",
+   "w": 360,
+   "x": 940,
+   "y": 2640
+  },
+  "gap-DesktopExpenses": {
+   "fill": "blue",
+   "page": "expenses",
+   "text": "New 13 Dec, not reviewed yet. Desktop Expenses: list on the left (search, hint line, day heads with totals, ··· gaps); clicking an expense shows it in a side panel on the right with Edit, Refund and Delete. Narrow windows open it full page, as on the phone.",
+   "w": 360,
+   "x": 2780,
+   "y": 3940
+  },
+  "gap-DesktopSummary": {
+   "fill": "blue",
+   "page": "summary",
+   "text": "New 13 Dec, not reviewed yet. Desktop Summary: total and period control on top; By day and By category side by side (budget inside the Eating out row, no separate Budget card); By member across the full width.",
+   "w": 360,
+   "x": 2780,
+   "y": 3840
+  },
+  "gap-DesktopActivity": {
+   "fill": "blue",
+   "page": "activity",
+   "text": "New 13 Dec, not reviewed yet. Desktop Activity: feed with filters on the left; the entry you click shows what changed on the right, with \"Undo this change\"; clicking the expense name opens it.",
+   "w": 360,
+   "x": 2780,
+   "y": 2640
+  },
+  "gap-DesktopAddExpense": {
+   "fill": "blue",
+   "page": "add",
+   "text": "New 13 Dec, not reviewed yet. On desktop, Add expense opens as a panel on the right over Balances (backdrop dimmed), same fields as the phone. Esc or × closes it.",
+   "w": 360,
+   "x": 2780,
+   "y": 8200
+  },
+  "gap-DesktopSettleUp": {
+   "fill": "blue",
+   "page": "settle",
+   "text": "New 13 Dec, not reviewed yet. On desktop, Settle up opens as a panel on the right over Balances, same steps as the phone, \"Mark as paid\" at the bottom.",
+   "w": 360,
+   "x": 2780,
+   "y": 2640
+  },
+  "categories-new": {
+   "fill": "blue",
+   "page": "categories",
+   "w": 360,
+   "x": 940,
+   "y": 1200,
+   "size": 20,
+   "text": "\"New\" opens the same New category sheet as \"New category\" in the Add expense picker: name, where it sits (top level or inside a built-in or custom parent), a colour for top-level ones (subs take the parent's), an icon, and an optional monthly budget. Interactive: change the parent and the preview tile follows."
+  },
+  "ab-search": {
+   "fill": "blue",
+   "page": "expenses",
+   "x": 1410,
+   "y": 5420,
+   "w": 360,
+   "text": "Chosen 13 Dec (option B): operators filter; natural phrases search as text and show a suggestion card \"Filter instead? Date since 1 Jan 1999\" with the operator it would write. Use rewrites the query (2nd board). Nothing filters until you tap Use. 3rd: \"dinner over 30\" finds nothing as text and offers >30. Spec: project file balance-design/build/search-syntax.md."
+  },
+  "gap-ExpensesDatePicker": {
+   "fill": "green",
+   "page": "expenses",
+   "x": 940,
+   "y": 7820,
+   "w": 360,
+   "text": "Approved 14 Dec 03:27. Date picker: opens from the Date chip, or from tapping the after: / before: tokens. Mode: Range / Day / After / Before. Presets: Today, This week, This month, Last month, This year. Dots mark days that have expenses. Tap a start then an end day; the card reads the range back with the operator it writes (date:3jun..7jun) and the count. Show N expenses writes it into the query as a chip; Clear removes it. Editing a date chip reopens the picker."
+  },
+  "gap-JoinAddMe": {
+   "fill": "blue",
+   "page": "join",
+   "x": 940,
+   "y": 1300,
+   "w": 360,
+   "text": "Gap 34, new 13 Dec, not reviewed yet. Tapping \"I'm not listed\" opens the add-me card in place: name field (focused), a live initial avatar, Cancel and Add me. Add me joins the group as that member and opens Balances."
+  },
+  "gap-JoinAddMeError": {
+   "fill": "blue",
+   "page": "join",
+   "x": 940,
+   "y": 2600,
+   "w": 360,
+   "text": "Gap 34, not reviewed yet. A name that matches a member (case and accents ignored) shows a red field and the hint to tap that person or add a surname; Add me is disabled until it differs. An empty name keeps Add me disabled, no error."
+  },
+  "gap-JoinNoMatch": {
+   "fill": "blue",
+   "page": "join",
+   "x": 940,
+   "y": 3900,
+   "w": 360,
+   "text": "Gap 35, not reviewed yet. The search shows only above 12 members (FILTER_FROM in the app; the 4-member Join board drops it). With no match: \"No one called “rui”\" and the not-listed row becomes \"Add “Rui” to the group\", which opens the add-me card with the name filled in."
+  },
+  "gap-JoinFromSettings": {
+   "fill": "blue",
+   "page": "join",
+   "x": 940,
+   "y": 5200,
+   "w": 360,
+   "text": "Gap 36, not reviewed yet. Same screen reached from Settings, \"Change who you are\": back to Settings in the header, your current name marked \"This device\", the lead says who you are now. Picking a name returns to Settings."
+  },
+  "gap-LandingClosed": {
+   "fill": "blue",
+   "page": "landing",
+   "x": 940,
+   "y": 3000,
+   "w": 360,
+   "text": "Gap 41, approved 13 Dec; updated (47): Create group and Restore are replaced by one notice, \"Groups are made by invite here\". Try the demo stays under it, as D36 opens the demo on closed servers too. The group-link footer stays."
+  },
+  "gap-LandingReturningClosed": {
+   "fill": "blue",
+   "page": "landing",
+   "x": 940,
+   "y": 4300,
+   "w": 360,
+   "text": "Gap 41, not reviewed yet. Returning user on a closed server: the list drops its \"+ Create group\" row and Restore is hidden."
+  },
+  "gap-LandingReturningNoName": {
+   "fill": "blue",
+   "page": "landing",
+   "x": 940,
+   "y": 5600,
+   "w": 360,
+   "text": "Gap 42, not reviewed yet. A group where this device hasn't picked a name has no balance to show: the row says \"Who are you?\" in accent instead of an amount, and opens Who are you."
+  },
+  "note-cat-icons": {
+   "fill": "green",
+   "page": "components",
+   "x": 0,
+   "y": 4400,
+   "w": 390,
+   "text": "Approved 13 Dec (build 53): one category icon set. Lucide line icons on a round tile, tone from the category's chart colour. Sub-categories: own icon, parent's tone. Custom: tone from the category id; line art only (user, 13 Dec): an old emoji isn't shown, the tile uses the parent's icon or a tag until someone picks a line icon. New category offers line icons only. Lists use option A (colour tiles); B is not used. This board is the reference for every category tile."
+  },
+  "note-more-avatars": {
+   "fill": "green",
+   "page": "more",
+   "x": 1880,
+   "y": 1300,
+   "w": 390,
+   "text": "Approved 13 Dec (build 52): with 5+ members the group card shows the first four avatars in join order plus a \"+N\" circle. The sideways-scroll option was dropped."
+  },
+  "gap-ExpensesFilters": {
+   "fill": "green",
+   "page": "expenses",
+   "x": 1880,
+   "y": 9020,
+   "w": 390,
+   "text": "Approved 13 Dec (build gaps 54, 60). Category and Paid by open a sheet like the date picker: tick one or more, see the operator it writes and a count, then Show N expenses. Several ticks write OR (in:eating-out OR in:transport). Ticking a category includes its sub-categories; find a sub-category with the search field. Tapping one of these chips reopens its sheet with the ticks set. Tapping a text or OR-group chip selects that text in the field."
+  },
+  "gap-ExpensesSearchMistakes": {
+   "fill": "green",
+   "page": "expenses",
+   "x": 940,
+   "y": 10220,
+   "w": 390,
+   "text": "Approved 13 Dec (build gaps 55 to 57). Hint line sits under the field, 12px grey with an info icon, operator in mono purple. Red chip: #fbf1ee fill, #f1d9d2 border, #b3402c text (dark #2a1c19 / #4a2c25 / #f08a73). The empty state names the query only when every chip is a plain filter (\"No groceries or transport over €200\"); otherwise it says what is wrong, or \"Nothing matches your search.\""
+  },
+  "gap-ExpensesRowStates": {
+   "fill": "green",
+   "page": "expenses",
+   "x": 940,
+   "y": 11420,
+   "w": 390,
+   "text": "Approved 13 Dec (build gaps 61 to 66). No month heads; a day head adds the year when it is not this year. Foreign currency: the amount as entered, with the group amount under it (≈ while the rate is provisional). Recurring and waiting-to-send are small grey icons after the title. Open receipt: \"N items to assign\" in purple. Shared item lines count as yours. Several payers: \"Marta +1 paid\". Refund: \"Refund: <name>\", amount −€18.00, \"To Ines · your share −€4.50\". A refunded original shows \"refunded\" or \"part refunded\" under its amount. Days that are not next to each other get the ··· gap line between them, as on Activity (user, 13 Dec)."
+  },
+  "gap-PersonPaysYou": {
+   "fill": "green",
+   "page": "person",
+   "x": 940,
+   "y": 2640,
+   "w": 390,
+   "text": "Approved 13 Dec (build 70). Someone who owes you: amount in red, \"owes overall\". The card reads \"Jonas pays you €40.00\" with a white chevron, and opens Settle up to record it once it arrives. When you are the payer (board Person), the card opens Pay if the payee saved payment details, and Settle up if not. No separate Pay button."
+  },
+  "gap-ActivityOne": {
+   "fill": "green",
+   "page": "activity",
+   "x": 940,
+   "y": 200,
+   "w": 390,
+   "text": "Approved 13 Dec (build 68). One Activity look: the flat list from this board (dark \"All\" pill, purple day heads, ··· gap), plus the undo behaviour from below: an Edits pill (the pills scroll sideways), an undo icon button (round, no word) on a deleted row (user, 13 Dec), and tapping an entry opens what changed with \"Undo this change\". No \"Open expense\" button: tap the expense name to open it (user, 13 Dec). ActivityUndo is redrawn in this style."
+  },
+  "gap-SummaryOne": {
+   "fill": "green",
+   "page": "summary",
+   "x": 940,
+   "y": 200,
+   "w": 390,
+   "text": "Approved 13 Dec (build 69). One Summary look for every period: period control, total, then white cards for By day (a month) or By month (a year or All), By category, and By member. By category rows use the category tile and its colour for the bar (amber near a budget, red over), with amount and %. It shows the top 5, then an \"All N categories ›\" button across the card (user, 13 Dec: a button, not a small link). The header shows the period (\"Jun 2026\", \"2026\")."
+  },
+  "gap-ActivityStates": {
+   "fill": "green",
+   "page": "activity",
+   "x": 1880,
+   "y": 4020,
+   "w": 390,
+   "text": "Approved 13 Dec (build 71 to 76). Meta line: payments \"€X to <payee>\", adding \"from <payer>\" when someone else recorded it; new expense \"€X\", plus \"split N ways\" only when not everyone is in it; edit \"old → new\" of the first change, with every change in the panel; anything else shows the time. Not synced: purple \"not synced\" after the time. Balance's own entries (recurring bills) use a grey circle with a repeat icon. A conflict shows an amber line under the meta, and \"Show both versions\" in the panel. When later edits exist, the link reads \"Restore the version before\". An undone delete shows grey \"Already undone\". An import has \"Undo import\". \"Load more\" is a white button under the list. Rows with nothing to open (joined) are not tappable. Undo and Restore ask to confirm first, as today."
+  },
+  "gap-SummaryBudgets": {
+   "fill": "green",
+   "page": "summary",
+   "x": 1880,
+   "y": 5220,
+   "w": 390,
+   "text": "Approved 13 Dec (build 81 to 88). A group budget shows as a \"Whole group\" row at the top of By category. A budget bar turns amber from 90% and red over 100%, with \"€x over\". Budget rows drop the %. A row with sub-categories has a chevron; open, it lists them indented with thin bars in the parent's colour. Tapping a month in the year view opens that month with no segment selected and \"‹ Back to 2026\". Header: \"Jun 2026\" for a month, \"2026\" for a year, \"All time\" for All. Bars use the category's chart colour (CATEGORY_PALETTE) in both themes."
+  },
+  "gap-CategoriesGroupBudget": {
+   "fill": "green",
+   "page": "categories",
+   "x": 940,
+   "y": 2400,
+   "w": 390,
+   "text": "Approved 13 Dec (build 83). Budgets are set where categories live. Each category's budget is in its editor (the \"Monthly budget\" field on New category). The whole-group budget is a \"Group budget\" row at the top of Categories, which opens this sheet: amount with \"a month\", Remove, Save. Monthly only (user, 13 Dec): no Each year toggle; the year view uses 12 × the monthly amount."
+  },
+  "gap-SummaryYearCompact": {
+   "fill": "green",
+   "page": "summary",
+   "x": 3280,
+   "y": 1440,
+   "w": 390,
+   "text": "Approved 13 Dec (build gap 94). Year view, By month: months with nothing are hidden (here Sep, and future months). Compact by default: the 6 months up to the current one (Jul to Dec), then a \"Show Jan – Jun ›\" button. Tapped, all months with spending show and the button reads \"Show less ‹\". If the year has 6 or fewer months with spending, no button. SummaryYear (June) now ends at Jun: the empty Jul row is gone."
+  },
+  "gap-SummaryDrill": {
+   "fill": "green",
+   "page": "summary",
+   "x": 2820,
+   "y": 6420,
+   "w": 390,
+   "text": "Approved 13 Dec (build gap 95). Periods are This month, This year, All, Custom; Last month goes. You drill down instead: This year → tap a month; in a month, each row of the day grid ends with that week's total (\"€443 ›\", user picked option B on 13 Dec): tap it for that week, tap a day square for that day. Week: header \"1 – 7 Jun 2026\", no segment selected, By day as 7 bars (tap a day), By category without budgets (budgets are per month/year), By member. Day: header \"Mon 8 Jun 2026\", total and count, that day's expenses as rows (tap opens the expense), \"See in Expenses ›\", By member. Custom: From / To fields under the control (tap opens the date picker), header shows the range; up to 2 months shows the day grid, longer shows By month bars. Back control (user picked C2, 14 Dec): on an opened month, week or day the period control is replaced by a breadcrumb that starts with × (closes the drill-down and brings the periods back), then the path, e.g. 2026 › Jun › 8 – 14 Jun › Mon 8; each step is tappable, the current one is dark."
+  },
+  "gap-CategoryDetail": {
+   "fill": "green",
+   "page": "categories",
+   "x": 940,
+   "y": 3600,
+   "w": 390,
+   "text": "Approved 13 Dec (build gap 97). A built-in category opens this page: big tile with \"built in\" and this month's total; Budget card (\"Monthly budget\", \"Not set\" or \"€12 · €15.60 used, €3.60 over\"), opens the budget sheet; Sub-categories card: built-in subs (no chevron, can't change), your own subs (chevron, open the editor), \"+ Add a sub-category\" (opens New category with this parent picked). Built-ins can't be renamed or deleted."
+  },
+  "gap-CategoryEdit": {
+   "fill": "green",
+   "page": "categories",
+   "x": 940,
+   "y": 4800,
+   "w": 390,
+   "text": "Approved 13 Dec (build gap 97). One of your categories opens this editor: preview tile, Name, Inside (Top level or a parent), Icon (line icons only), Budget row (opens the budget sheet), Delete and Save. Same fields as New category. Updated 14 Dec (gaps 100, 101, approved): Icon shows all 32 picker icons in a grid of 8 (waves replaces scissors). Inside shows Top level, the current parent, then the parents you use most; \"More…\" opens the category picker with parents only."
+  },
+  "gap-CategoryBudget": {
+   "fill": "green",
+   "page": "categories",
+   "x": 940,
+   "y": 6000,
+   "w": 390,
+   "text": "Approved 13 Dec (build gap 97). Category budget sheet, same look as Group budget: \"<Name> budget\", amount with \"a month\", where it shows on Summary, Remove and Save budget. Monthly only (user, 13 Dec); the year view uses 12 × the monthly amount."
+  },
+  "gap-CategoryNew": {
+   "fill": "green",
+   "page": "categories",
+   "x": 940,
+   "y": 7200,
+   "w": 390,
+   "text": "Approved 14 Dec (build gap 99. \"+ New\" on Categories opens this page: the editor with an empty name, Top level picked, no Delete, \"Create category\". The Add expense flow keeps its New category sheet with the same fields. With a parent picked, the head line reads \"in Transport · Transport's colour\" and the tile takes the parent's tone and, until one is picked, its icon (build 106)."
+  },
+  "gap-CategoryDetailYours": {
+   "fill": "green",
+   "page": "categories",
+   "x": 940,
+   "y": 8400,
+   "w": 390,
+   "text": "Approved 14 Dec (build gap 102. Every top-level category opens the category page. Yours add \"Edit\" in the header (opens the editor); built-ins have none. Your sub-categories open the editor directly."
+  },
+  "gap-CategoriesDeleted": {
+   "fill": "green",
+   "page": "categories",
+   "x": 940,
+   "y": 9600,
+   "w": 390,
+   "text": "Approved 14 Dec (build gap 103. A \"Deleted · N\" section at the bottom of Categories, faded rows with Restore. The button stays \"Delete\"; its confirm says past expenses keep the category and it can be restored here. Subs of a deleted parent are hidden with it. Meta: [parent ·] deleted D [· on N expenses when N > 0] (build 107)."
+  },
+  "gap-CategoriesLimit": {
+   "fill": "green",
+   "page": "categories",
+   "x": 940,
+   "y": 10800,
+   "w": 390,
+   "text": "Approved 14 Dec (build gap 104. At 50 of your own categories: \"Your categories · 50 of 50\", \"+ New\" greyed, and an amber note under the list: \"You've reached 50 categories. Delete one you don't use to add another.\" \"+ 47 more\" is a board shortcut only: the app shows the full list (build 105)."
+  },
+  "gap-108-114": {
+   "fill": "green",
+   "page": "add",
+   "x": 0,
+   "y": 10410,
+   "w": 2270,
+   "text": "Approved 14 Dec 03:14 (build gaps 108-114). 108 (redrawn after user comment): \"+ Add a member\" shows the members not in the split as chips; a tap adds them. There is no \"New member\": new people join the group from Members only. 109: when more than 3 members are out of the split, it shows 3 chips (most often split with you) and then \"All N members…\", which opens a sheet with search, \"Everyone not in the split\", ticks and \"Add N people\". Rows in the split are never folded. 110 (redrawn after user comment): Items is a 4th tab on every expense. On a new expense it says \"No items yet\", with \"Add item\" (opens Assign items to type the items in) and \"Or scan the receipt\". An expense from a receipt opens on Items, with read-only amounts and an \"Open items\" row that opens Assign items. 111: until the Preset menu is approved, keep today's Preset row, plus a small \"Save as preset\" link under the Shares rows. 112: × is hidden on the last person left; the Shares − stops at 1 (use × to remove), and typing allows halves. 113: with no amount the footer says \"Split N ways · enter the amount\", the rows show –, and Save is greyed; a refund uses the same wording, with positive amounts. 114: a member who left before the date gets the red line and the red notice on every tab. Every Add expense board now shows four tabs: Equal, Shares, Exact, Items (user, 14 Dec 03:07). \"Add a person\" is renamed \"Add a member\". 14 Dec 03:15 (user: \"no presets here?\"): every Add expense split card has \"Preset ▾\" in its header, and the four tabs moved to their own full-width row. 111 changes: Preset ▾ opens the menu from AddExpenseMore (pick one, or \"Save this split…\")."
+  },
+  "settle-partial": {
+   "fill": "green",
+   "page": "settle",
+   "x": 0,
+   "y": 4900,
+   "w": 390,
+   "text": "Approved 14 Dec 03:27 (user: \"consider partial payment\"). Typing less than the suggested amount: the line reads \"Part payment of €188.01 · pay it all\"; After this payment shows what is still owed, and the rest of this transfer leads \"transfers left\" in purple. Choose a payment: the amount is set on Settle up, so another payment can be partial too."
+  },
+  "gap-122": {
+   "fill": "green",
+   "page": "add",
+   "x": 940,
+   "y": -260,
+   "w": 360,
+   "text": "Gap 122, approved 14 Dec 05:16: with one payer, Date has its own row and Paid by is the same card as several payers (\"Paid by · 1 person\", row \"Marta €38.00 ▾\", \"Add a payer:\" chips inside). Applied to every one-payer Add/Edit expense board."
+  },
+  "gap-123": {
+   "fill": "green",
+   "page": "add",
+   "x": 2340,
+   "y": 7000,
+   "w": 360,
+   "text": "Gap 123, approved 14 Dec 05:17. Trash in the Edit expense header opens this sheet over the dimmed form: × closes, the expense is shown as a card, body says whose balances change, refunds that go too, and that Activity can undo it. One red \"Yes, delete it\"; after it you land on Expenses."
+  },
+  "batch-edge-settle": {
+   "fill": "green",
+   "page": "settle",
+   "x": 0,
+   "y": 5010,
+   "w": 560,
+   "text": "Edge-case batch (14 Dec), approved 14 Dec 05:54: B1 Settle up, everyone settled, B2 Settle up, more than owed, B3 Settle up, confirm paying more, B4 Settle up, paid in another currency, B5 Settle up, with a photo, B6 Settle up, not saved, B7 Settle up, no amount. Reviewed as one sheet."
+  },
+  "batch-edge-add": {
+   "fill": "green",
+   "page": "add",
+   "x": 0,
+   "y": 10520,
+   "w": 560,
+   "text": "Edge-case batch (14 Dec), approved 14 Dec 05:54: B8 Edit expense, partly refunded, B9 Edit expense, fix the marked fields, B10 Edit expense, not saved, B11 New expense, another currency, B12 New expense, own rate, B13 New expense, provisional rate, B14 New expense, date. Reviewed as one sheet."
+  },
+  "batch-edge-expensedetail": {
+   "fill": "green",
+   "page": "expensedetail",
+   "x": 0,
+   "y": 1040,
+   "w": 560,
+   "text": "Edge-case batch (14 Dec), approved 14 Dec 05:54: B15 Expense, changed on two devices, B16 Expense, both versions. Reviewed as one sheet."
+  },
+  "batch-edge-expenses": {
+   "fill": "green",
+   "page": "expenses",
+   "x": 0,
+   "y": 12460,
+   "w": 560,
+   "text": "Edge-case batch (14 Dec), approved 14 Dec 05:54: B17 Expenses, date picker, one day, B18 Expenses, date picker, after a day, B19 Expenses, date picker, range half picked, B20 Expenses, date picker, range over two months, B21 Expenses, date picker, no expenses. Reviewed as one sheet."
+  },
+  "built-after-14dec-add": {
+   "page": "add",
+   "x": 0,
+   "y": 13260,
+   "w": 760,
+   "fill": "green",
+   "text": "Built 14 Dec from approved patterns, drawn after (user rule 14 Dec 05:42): 9 a payer who left gets the red \"Left 5 Jun\" line, as in the split. 11 an invalid payer amount gets red text under the row. 13 more than 3 people to add: \"All N members…\" chip opens the \"Add a payer\" sheet (no \"Everyone\" row)."
+  },
+  "built-after-14dec-detail": {
+   "page": "expensedetail",
+   "x": 940,
+   "y": 940,
+   "w": 760,
+   "fill": "green",
+   "text": "Built 14 Dec, drawn after: Delete on the expense page opens the same \"Delete this expense?\" sheet as Edit (G123). The page also shows PHOTOS under SHARES, as the app does. Rates read group currency first with ⇆ to flip (user, 14 Dec)."
+  },
+  "scanitemsTitle": {
+   "x": 0,
+   "y": -300,
+   "text": "Scan into items (approved 14 Dec)",
+   "kind": "title1",
+   "maxW": 2000,
+   "page": "scanitems"
+  },
+  "scanitemsDeskTitle": {
+   "x": 0,
+   "y": 5740,
+   "text": "Desktop: receipt beside the list",
+   "kind": "title1",
+   "maxW": 2600,
+   "page": "scanitems"
+  },
+  "scanitemsNotes": {
+   "x": 2120,
+   "y": 0,
+   "w": 420,
+   "fill": "green",
+   "page": "scanitems",
+   "text": "Approved 14 Dec. Replaces the old Check the receipt / scan review flow.\n\n• Scan opens Scanned receipt (only what was found), Use these items goes to Add expense.\n• Lines with the same name and price combine (Croissant ×3); Not a X / Split all under the strip, Combine with… in Details.\n• Item sheet: cut-out (wide gaps cut with //), big name and price, Details: Quantity, Each, Total, Discount, Tax, Combine with…\n• Who had it lists only people who had it: − n + when quantity > 1, × when 1; Add a person opens chips, All N members… sheet.\n• Add rows are list rows with a round + tile.\n• Desktop: whole receipt on the right; item opens in the middle; picked place filled purple, other places dashed grey-purple.\n• Flags on scanned lines are pills under the name, a colour per reason: red = may be why the total is off (with a guess), amber = hard to read, blue = read twice, orange = OCR and LLM differ, purple / teal = only the LLM / only OCR found it (shown dashed with Add). Tap shows what each reader found, with Use.\n• Lines that don't add up: red card above Use these items with Add an adjustment line / Use the sum of the lines.\n• Charges open a sheet like the item sheet: rate, already in the prices, some items, By item value / Equally / One person.\n• Photos row opens one photo per page: Retake, Remove, Add a photo. OCR re-reads each retake; the LLM reads once after leaving, with a cooldown.\n• Clear all asks first; Back keeps the unsaved draft.\n• Who had it has the Preset menu; − n + on any item with 2+ people.\n• Phone sheets have no ×: drag down, tap outside or Esc (hidden Done for screen readers). Desktop keeps ×.\n• Replaces the old Assign items page."
+  },
+  "scanitemsMoreTitle": {
+   "x": 0,
+   "y": 9440,
+   "text": "Flags, charges, photos, Clear all, presets (14 Dec, late)",
+   "kind": "title1",
+   "maxW": 2000,
+   "page": "scanitems"
+  },
+  "canvas-truth-15dec-settings": {
+   "page": "settings",
+   "x": 0,
+   "y": 2080,
+   "w": 760,
+   "fill": "green",
+   "text": "15 Dec: card-reuse sheet 02 (approved 14 Dec 23:25). Settings as More-style rows in cards with names above: This device, Group, Data, Leave or delete. Values on the right (Change, GBP, None). Currency shown only, no ›. Leave and Delete are red rows. Group PIN, Group link, Leave and Delete open the sheets below (today's PIN form, new link confirm, leave confirm, delete confirm with the group name typed)."
+  },
+  "canvas-truth-15dec-import": {
+   "page": "importother",
+   "x": 0,
+   "y": 2060,
+   "w": 760,
+   "fill": "green",
+   "text": "15 Dec: import steps 1-4 as card rows (sheet 15 v2, approved). Card names are labels above cards. One line on top: \"Step N of 4 · Splitwise file\". Members: Name · Match ▾ rows. Rates: one RATES TO GBP card. Check: WHAT WILL BE ADDED card, members card, one card per currency with ✓ per row, IN GBP AFTER IMPORT."
+  },
+  "canvas-truth-15dec-account": {
+   "page": "account",
+   "x": 0,
+   "y": 8400,
+   "w": 760,
+   "fill": "green",
+   "text": "15 Dec: account boards from sheets 12, 21a, 21b, with card names above the cards. Lock your member form kept as it was (person liked it). Signing in another device uses an 8-character code (4F7K-9TQ2) instead of a link: \"Copy code\" replaces \"Copy link\", Scan a code has \"Or type it\" with an 8-character Code row, and hints say \"scan this or type the code\"."
+  },
+  "canvas-truth-15dec-members": {
+   "page": "members",
+   "x": 0,
+   "y": 3400,
+   "w": 760,
+   "fill": "green",
+   "text": "15 Dec: MemberDetail = sheet 11 (Details card: Name, Status, Active periods, Last day; Payment details card with an Add a payment detail row; red Archive row). MemberAccount = sheet 21b Account card. Card names above cards."
+  },
+  "canvas-truth-15dec-create": {
+   "page": "creategroup",
+   "x": 0,
+   "y": 1100,
+   "w": 760,
+   "fill": "green",
+   "text": "15 Dec: sheet 13. Details card (Group name, Currency, Time zone, Your name) and a Members card with an Add a member row, card names above."
+  },
+  "canvas-truth-15dec-recurring": {
+   "page": "recurringeditor",
+   "x": 0,
+   "y": 1700,
+   "w": 760,
+   "fill": "green",
+   "text": "15 Dec: sheet 01 (Add expense form + Repeats every card with Week/Month/Year tabs), card names above cards, one-size hero."
+  },
+  "canvas-truth-15dec-restore": {
+   "page": "restore",
+   "x": 0,
+   "y": 2100,
+   "w": 760,
+   "fill": "green",
+   "text": "15 Dec: Restore on the import step 1 pattern (follows an approved pattern, shown after): THE FILE card with File · Choose a JSON ›, intro as hint, photos note. Preview: IN THE FILE counts card and BALANCES AFTER THE RESTORE card, hint, Make a new group / Choose another file. Same counts and notes as the app."
+  },
+  "spec-PartCard": {
+   "x": 0,
+   "y": 601,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nCard: padding 8px 16px · radius 20px · border 1px\nLabel: font-size 12px · tracking 0.96px · margin-bottom 0px\nEmpty line: font-size 14px · padding 12px 0px\nComponent: Card, SectionLabel, RowGroup\n7 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartRows": {
+   "x": 470,
+   "y": 920,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nRow: min-height 46px · padding 0px · gap 12px\nRow label: font-size 15px · line-height 22.5px\nSecond line: font-size 12px · color rgb(102, 100, 110)\nAddRow: min-height 0px · gap 12px · padding 0px\nAddRow tile: width 28px · height 28px · radius 50%\nComponent: Rows, Row, OpenRow, LinkRow, SelectRow, FileRow, SwitchRow, AddRow\n2 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartIconRows": {
+   "x": 940,
+   "y": 679,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nIcon row: min-height 54px · padding 0px 8px · gap 12px\nIcon: width 19px · height 19px · color rgb(107, 90, 158)\nComponent: NavRow, ActionRow, InfoRow, PickRow"
+  },
+  "spec-PartTabs": {
+   "x": 1410,
+   "y": 444,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nTrack: padding 4px · radius 999px · background-color rgb(245, 244, 241)\nOption: min-height auto · font-size 12px · radius 16px\nComponent: Tabs, Segments, PeriodControl\n2 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartButtons": {
+   "x": 1880,
+   "y": 648,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nButton: min-height 52px · padding 8px 22px · radius 999px · font-size 15px\nIcon button: width 44px · height 44px\nFocus ring: outline-width 3px · outline-offset 0px · outline-color rgb(255, 255, 255)\nComponent: none yet (classes by hand)\n6 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartChips": {
+   "x": 2350,
+   "y": 422,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nChip: min-height auto · padding 0px 16px 0px 12px · font-size 13px\nMember chip: min-height 44px · padding 0px 16px 0px 7px · font-size 14px\nSearch chip: min-height auto · padding 0px 4px 0px 0px · font-size 13px\nComponent: none yet (classes by hand)\n3 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartAvatars": {
+   "x": 2820,
+   "y": 379,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nAvatar: width 40px · height 40px · font-size 15px\nCategory tile (row): width 36px · height 36px\nComponent: MemberAvatar, CategoryTile\n8 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartFields": {
+   "x": 3290,
+   "y": 549,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nRow: min-height 46px · padding 0px\nProblems line: font-size 12px · color rgb(179, 64, 44)\nComponent: FieldRow, FieldProblems, Field\n2 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartAmounts": {
+   "x": 0,
+   "y": 2168,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nHero amount: font-size 40px · line-height 48px\nComponent: MoneyField, AmountHero, Money, FieldRow\n2 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartCopyPill": {
+   "x": 470,
+   "y": 1676,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nPill: min-height 48px · padding 5px 5px 5px 16px · radius 24px\nComponent: LinkPill"
+  },
+  "spec-PartNotices": {
+   "x": 940,
+   "y": 1805,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nNotice: padding 16px · radius 20px · font-size 15px\nComponent: Notice, FieldError\n4 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartEmpty": {
+   "x": 1410,
+   "y": 1813,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nTile: width 64px · height 64px · radius 20px\nComponent: EmptyState\n1 screen still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartHeader": {
+   "x": 1880,
+   "y": 1581,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nBar: min-height 0px · gap 12px · padding 0px\nComponent: PageHeader, ScreenBar, SyncPill\n1 screen still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartDayList": {
+   "x": 2350,
+   "y": 1608,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nDay head: font-size 12px · tracking 0.24px · color rgb(107, 90, 158)\nComponent: DayGap\n1 screen still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartFooter": {
+   "x": 2820,
+   "y": 1776,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nFooter: padding 8px 24px · gap normal\nSummary: font-size 12px · color rgb(102, 100, 110)\nComponent: none yet (classes by hand)\n3 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "spec-PartSheet": {
+   "x": 3290,
+   "y": 1857,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nSheet: padding 10px 20px 24px · border-top-left-radius 28px\nTitle: font-size 18px\nComponent: BottomSheet, ConfirmSheet\n4 screens still copy or restyle it (docs/design/components.md)."
+  },
+  "page-parts": {
+   "kind": "title1",
+   "maxW": 3700,
+   "page": "parts",
+   "text": "Shared parts",
+   "x": 0,
+   "y": -260
+  },
+  "parts-intro": {
+   "x": 3760,
+   "y": 0,
+   "w": 380,
+   "fill": "gray",
+   "page": "parts",
+   "text": "Shared parts\n\nEvery screen is built from these parts. Each board is drawn from the app's own components and CSS (gallery apps/web/parts.html), one part per board with its states labelled.\n\nThis page is the reference. Change a part here first, then in the app. docs/design/components.md in the repo has each part's component, props, where screens use it, its spacing, and the screens that still copy it.\n\nThe header, sync pill and notice cards are on board HeaderNotices; category icons on CategoryIcons (page Tab bar and tokens)."
+  },
+  "parts-new": {
+   "x": 3760,
+   "y": 620,
+   "w": 380,
+   "fill": "green",
+   "page": "parts",
+   "text": "Approved 16 Dec. Dark boards are the two rows below (y 2700 and 4080), same order as the light rows."
+  },
+  "parts-16dec": {
+   "x": 3760,
+   "y": 860,
+   "w": 380,
+   "fill": "green",
+   "page": "parts",
+   "text": "Changed 16 Dec from the person's comments:\n• Text and amount fields are rows of a card; on error only the input turns red, never the label (empty: the ask in red as the value; typed: the value red, and what is wrong in one red centred line under the card, FieldProblems). The footer says \"Fix the fields marked in red.\"\n• Form footer: a problem is the summary line in red, centred, no red box.\n• Member chip: 28px avatar, even inset all round.\n• Notice info is tinted like warning and error.\n• Rows that are links get the rounded focus ring."
+  }
+ },
+ "order": [
+  "LandingDark.dc.html",
+  "BalancesDark.dc.html",
+  "AddExpenseDark.dc.html",
+  "AddExpenseShares.dc.html",
+  "AddExpenseSharesDark.dc.html",
+  "SettleUpDark.dc.html",
+  "SummariesDark.dc.html",
+  "LandingDesktop.dc.html",
+  "Desktop.dc.html",
+  "LandingDesktopDark.dc.html",
+  "DesktopDark.dc.html",
+  "Settled.dc.html",
+  "SettledDark.dc.html",
+  "NewGroup.dc.html",
+  "NewGroupDark.dc.html",
+  "Stress.dc.html",
+  "StressDark.dc.html",
+  "Tokens.dc.html",
+  "ExpensesDark.dc.html",
+  "ActivityDark.dc.html",
+  "MoreDark.dc.html",
+  "PersonDark.dc.html",
+  "JoinDark.dc.html",
+  "Landing.dc.html",
+  "Main.dc.html",
+  "AddExpense.dc.html",
+  "SettleUp.dc.html",
+  "Summaries.dc.html",
+  "TabBar.dc.html",
+  "Expenses.dc.html",
+  "Activity.dc.html",
+  "More.dc.html",
+  "Person.dc.html",
+  "Join.dc.html",
+  "ExpensesSearchOpen.dc.html",
+  "ExpensesSearchOpenDark.dc.html",
+  "LandingReturning.dc.html",
+  "LandingReturningDark.dc.html",
+  "LandingDesktopReturning.dc.html",
+  "LandingDesktopReturningDark.dc.html",
+  "CategoryPicker.dc.html",
+  "CategoryPickerDark.dc.html",
+  "CreateGroup.dc.html",
+  "CreateGroupDark.dc.html",
+  "OpenLink.dc.html",
+  "OpenLinkDark.dc.html",
+  "Unlock.dc.html",
+  "UnlockDark.dc.html",
+  "GroupDeleted.dc.html",
+  "GroupDeletedDark.dc.html",
+  "Restore.dc.html",
+  "RestoreDark.dc.html",
+  "ScanReceipt.dc.html",
+  "ScanReceiptDark.dc.html",
+  "Pay.dc.html",
+  "PayDark.dc.html",
+  "ExpenseDetail.dc.html",
+  "ExpenseDetailDark.dc.html",
+  "Refund.dc.html",
+  "RefundDark.dc.html",
+  "DeletedItem.dc.html",
+  "DeletedItemDark.dc.html",
+  "Members.dc.html",
+  "MembersDark.dc.html",
+  "Presets.dc.html",
+  "PresetsDark.dc.html",
+  "PresetEditor.dc.html",
+  "PresetEditorDark.dc.html",
+  "Categories.dc.html",
+  "CategoriesDark.dc.html",
+  "Recurring.dc.html",
+  "RecurringDark.dc.html",
+  "RecurringEditor.dc.html",
+  "RecurringEditorDark.dc.html",
+  "Settings.dc.html",
+  "SettingsDark.dc.html",
+  "Export.dc.html",
+  "ExportDark.dc.html",
+  "PrintSummary.dc.html",
+  "PrintSummaryDark.dc.html",
+  "ImportOther.dc.html",
+  "ImportOtherDark.dc.html",
+  "NotFound.dc.html",
+  "NotFoundDark.dc.html",
+  "ExpensesSearchTyping.dc.html",
+  "ExpensesSearchFiltered.dc.html",
+  "ExpensesSearchFilteredDark.dc.html",
+  "ExpensesSearchScrolled.dc.html",
+  "ExpensesSearchAdding.dc.html",
+  "AccountSignedOut.dc.html",
+  "AccountSignedOutDark.dc.html",
+  "AccountRecoveryCode.dc.html",
+  "AccountRecoveryCodeDark.dc.html",
+  "AccountSignedIn.dc.html",
+  "AccountSignedInDark.dc.html",
+  "AccountDeviceCode.dc.html",
+  "AccountDeviceCodeDark.dc.html",
+  "AccountScan.dc.html",
+  "AccountScanDark.dc.html",
+  "AccountShowCode.dc.html",
+  "AccountShowCodeDark.dc.html",
+  "AccountApprove.dc.html",
+  "AccountApproveDark.dc.html",
+  "MemberAccount.dc.html",
+  "MemberAccountDark.dc.html",
+  "BalancesOwed.dc.html",
+  "BalancesOwedDark.dc.html",
+  "BalancesSquare.dc.html",
+  "BalancesSquareDark.dc.html",
+  "PersonSeveral.dc.html",
+  "PersonSeveralDark.dc.html",
+  "AddExpenseMore.dc.html",
+  "AddExpenseMoreDark.dc.html",
+  "AddExpenseExact.dc.html",
+  "AddExpenseExactDark.dc.html",
+  "EditExpense.dc.html",
+  "EditExpenseDark.dc.html",
+  "SettleUpPick.dc.html",
+  "SettleUpPickDark.dc.html",
+  "ExpensesEmpty.dc.html",
+  "ExpensesEmptyDark.dc.html",
+  "ExpensesNoResults.dc.html",
+  "ExpensesNoResultsDark.dc.html",
+  "ActivityUndo.dc.html",
+  "ActivityUndoDark.dc.html",
+  "SummaryYear.dc.html",
+  "SummaryYearDark.dc.html",
+  "HeaderNotices.dc.html",
+  "HeaderNoticesDark.dc.html",
+  "BalancesPayments.dc.html",
+  "BalancesPaymentsDark.dc.html",
+  "BalancesBig.dc.html",
+  "BalancesBigDark.dc.html",
+  "PaymentsAll.dc.html",
+  "PaymentsAllDark.dc.html",
+  "PaymentDetail.dc.html",
+  "PaymentDetailDark.dc.html",
+  "SummaryScrolled.dc.html",
+  "SummaryScrolledDark.dc.html",
+  "DesktopExpenses.dc.html",
+  "DesktopExpensesDark.dc.html",
+  "DesktopSummary.dc.html",
+  "DesktopSummaryDark.dc.html",
+  "DesktopActivity.dc.html",
+  "DesktopActivityDark.dc.html",
+  "DesktopAddExpense.dc.html",
+  "DesktopAddExpenseDark.dc.html",
+  "DesktopSettleUp.dc.html",
+  "DesktopSettleUpDark.dc.html",
+  "CategoriesNew.dc.html",
+  "CategoriesNewDark.dc.html",
+  "SearchB.dc.html",
+  "SearchBApplied.dc.html",
+  "SearchBOver.dc.html",
+  "SearchBDark.dc.html",
+  "SearchBAppliedDark.dc.html",
+  "SearchBOverDark.dc.html",
+  "ExpensesDatePicker.dc.html",
+  "ExpensesDatePickerDark.dc.html",
+  "JoinAddMe.dc.html",
+  "JoinAddMeDark.dc.html",
+  "JoinAddMeError.dc.html",
+  "JoinAddMeErrorDark.dc.html",
+  "JoinNoMatch.dc.html",
+  "JoinNoMatchDark.dc.html",
+  "JoinFromSettings.dc.html",
+  "JoinFromSettingsDark.dc.html",
+  "LandingClosed.dc.html",
+  "LandingClosedDark.dc.html",
+  "LandingReturningClosed.dc.html",
+  "LandingReturningClosedDark.dc.html",
+  "LandingReturningNoName.dc.html",
+  "LandingReturningNoNameDark.dc.html",
+  "CategoryIcons.dc.html",
+  "CategoryIconsDark.dc.html",
+  "MoreAvatarsPlusN.dc.html",
+  "MoreAvatarsPlusNDark.dc.html",
+  "ExpensesFilterCategory.dc.html",
+  "ExpensesFilterCategoryDark.dc.html",
+  "ExpensesFilterPaidBy.dc.html",
+  "ExpensesFilterPaidByDark.dc.html",
+  "ExpensesSearchMistakes.dc.html",
+  "ExpensesSearchMistakesDark.dc.html",
+  "ExpensesRowStates.dc.html",
+  "ExpensesRowStatesDark.dc.html",
+  "PersonPaysYou.dc.html",
+  "PersonPaysYouDark.dc.html",
+  "ActivityStates.dc.html",
+  "ActivityStatesDark.dc.html",
+  "ActivityStatesMore.dc.html",
+  "ActivityStatesMoreDark.dc.html",
+  "SummaryBudgets.dc.html",
+  "SummaryBudgetsDark.dc.html",
+  "SummaryMonthOpened.dc.html",
+  "SummaryMonthOpenedDark.dc.html",
+  "CategoriesGroupBudget.dc.html",
+  "CategoriesGroupBudgetDark.dc.html",
+  "SummaryYearCompact.dc.html",
+  "SummaryYearCompactDark.dc.html",
+  "SummaryYearExpanded.dc.html",
+  "SummaryYearExpandedDark.dc.html",
+  "SummaryCustom.dc.html",
+  "SummaryCustomDark.dc.html",
+  "SummaryWeekOpened.dc.html",
+  "SummaryWeekOpenedDark.dc.html",
+  "SummaryDayOpened.dc.html",
+  "SummaryDayOpenedDark.dc.html",
+  "CategoryDetail.dc.html",
+  "CategoryDetailDark.dc.html",
+  "CategoryEdit.dc.html",
+  "CategoryEditDark.dc.html",
+  "CategoryBudget.dc.html",
+  "CategoryBudgetDark.dc.html",
+  "CategoryNew.dc.html",
+  "CategoryNewDark.dc.html",
+  "CategoryDetailYours.dc.html",
+  "CategoryDetailYoursDark.dc.html",
+  "CategoriesDeleted.dc.html",
+  "CategoriesDeletedDark.dc.html",
+  "CategoriesLimit.dc.html",
+  "CategoriesLimitDark.dc.html",
+  "AddExpenseAddPerson.dc.html",
+  "AddExpenseAddPersonDark.dc.html",
+  "AddExpenseNoAmount.dc.html",
+  "AddExpenseNoAmountDark.dc.html",
+  "EditExpenseItems.dc.html",
+  "EditExpenseItemsDark.dc.html",
+  "AddExpenseAddMany.dc.html",
+  "AddExpenseAddManyDark.dc.html",
+  "AddExpenseMembers.dc.html",
+  "AddExpenseItemsNew.dc.html",
+  "AddExpenseItemsNewDark.dc.html",
+  "SettleUpPartial.dc.html",
+  "SettleUpPartialDark.dc.html",
+  "AddExpensePayers.dc.html",
+  "AddExpensePayersDark.dc.html",
+  "EditExpenseDelete.dc.html",
+  "EditExpenseDeleteDark.dc.html",
+  "SettleUpSettled.dc.html",
+  "SettleUpSettledDark.dc.html",
+  "SettleUpOver.dc.html",
+  "SettleUpOverDark.dc.html",
+  "SettleUpOverConfirm.dc.html",
+  "SettleUpOverConfirmDark.dc.html",
+  "SettleUpCurrency.dc.html",
+  "SettleUpCurrencyDark.dc.html",
+  "SettleUpPhoto.dc.html",
+  "SettleUpPhotoDark.dc.html",
+  "SettleUpFailed.dc.html",
+  "SettleUpFailedDark.dc.html",
+  "SettleUpNoAmount.dc.html",
+  "SettleUpNoAmountDark.dc.html",
+  "EditExpenseRefunded.dc.html",
+  "EditExpenseRefundedDark.dc.html",
+  "EditExpenseFixErrors.dc.html",
+  "EditExpenseFixErrorsDark.dc.html",
+  "EditExpenseFailed.dc.html",
+  "EditExpenseFailedDark.dc.html",
+  "AddExpenseRate.dc.html",
+  "AddExpenseRateDark.dc.html",
+  "AddExpenseRateOwn.dc.html",
+  "AddExpenseRateOwnDark.dc.html",
+  "AddExpenseRateProvisional.dc.html",
+  "AddExpenseRateProvisionalDark.dc.html",
+  "AddExpenseDate.dc.html",
+  "AddExpenseDateDark.dc.html",
+  "ExpenseDetailConflict.dc.html",
+  "ExpenseDetailConflictDark.dc.html",
+  "ExpenseDetailConflictBoth.dc.html",
+  "ExpenseDetailConflictBothDark.dc.html",
+  "ExpensesDatePickerDay.dc.html",
+  "ExpensesDatePickerDayDark.dc.html",
+  "ExpensesDatePickerAfter.dc.html",
+  "ExpensesDatePickerAfterDark.dc.html",
+  "ExpensesDatePickerHalf.dc.html",
+  "ExpensesDatePickerHalfDark.dc.html",
+  "ExpensesDatePickerMonths.dc.html",
+  "ExpensesDatePickerMonthsDark.dc.html",
+  "ExpensesDatePickerNone.dc.html",
+  "ExpensesDatePickerNoneDark.dc.html",
+  "ExpenseDetailDelete.dc.html",
+  "ExpenseDetailDeleteDark.dc.html",
+  "EditExpensePayerLeft.dc.html",
+  "EditExpensePayerLeftDark.dc.html",
+  "AddExpensePayerInvalid.dc.html",
+  "AddExpensePayerInvalidDark.dc.html",
+  "EditExpensePayersMany.dc.html",
+  "EditExpensePayersManyDark.dc.html",
+  "EditExpensePayersSheet.dc.html",
+  "EditExpensePayersSheetDark.dc.html",
+  "ScanItemsList.dc.html",
+  "ScanItemsListDark.dc.html",
+  "ScanItemsSheet.dc.html",
+  "AddExpenseItemsTyping.dc.html",
+  "ScanItemsSheetDark.dc.html",
+  "AddExpenseItemsTypingDark.dc.html",
+  "ScanItemsCombine.dc.html",
+  "ScanItemsCombineDark.dc.html",
+  "ScanItemsForm.dc.html",
+  "ScanItemsFormDark.dc.html",
+  "ScanItemsAssign.dc.html",
+  "ScanItemsAssignDark.dc.html",
+  "ScanItemsWho.dc.html",
+  "ScanItemsWhoDark.dc.html",
+  "ScanItemsWhoAdd.dc.html",
+  "ScanItemsWhoAddDark.dc.html",
+  "ScanItemsBigAdd.dc.html",
+  "ScanItemsBigAddDark.dc.html",
+  "ScanItemsBigSheet.dc.html",
+  "ScanItemsBigSheetDark.dc.html",
+  "ScanItemsDesk.dc.html",
+  "ScanItemsDeskDark.dc.html",
+  "ScanItemsDeskItem.dc.html",
+  "ScanItemsDeskItemDark.dc.html",
+  "ScanItemsDeskAssign.dc.html",
+  "ScanItemsDeskAssignDark.dc.html",
+  "ScanItemsFlags.dc.html",
+  "ScanItemsFlagsDark.dc.html",
+  "ScanItemsReads.dc.html",
+  "ScanItemsReadsDark.dc.html",
+  "ScanItemsChargeTax.dc.html",
+  "ScanItemsChargeTaxDark.dc.html",
+  "ScanItemsChargeSome.dc.html",
+  "ScanItemsChargeSomeDark.dc.html",
+  "ScanItemsChargeFee.dc.html",
+  "ScanItemsChargeFeeDark.dc.html",
+  "ScanItemsPhotos.dc.html",
+  "ScanItemsPhotosDark.dc.html",
+  "ScanItemsClear.dc.html",
+  "ScanItemsClearDark.dc.html",
+  "ScanItemsKept.dc.html",
+  "ScanItemsKeptDark.dc.html",
+  "ScanItemsPreset.dc.html",
+  "ScanItemsPresetDark.dc.html",
+  "SettingsPin.dc.html",
+  "SettingsPinDark.dc.html",
+  "SettingsLink.dc.html",
+  "SettingsLinkDark.dc.html",
+  "SettingsLeave.dc.html",
+  "SettingsLeaveDark.dc.html",
+  "SettingsDelete.dc.html",
+  "SettingsDeleteDark.dc.html",
+  "ImportMembers.dc.html",
+  "ImportMembersDark.dc.html",
+  "ImportRates.dc.html",
+  "ImportRatesDark.dc.html",
+  "ImportCheck.dc.html",
+  "ImportCheckDark.dc.html",
+  "MemberDetail.dc.html",
+  "MemberDetailDark.dc.html",
+  "RestorePreview.dc.html",
+  "RestorePreviewDark.dc.html",
+  "SummaryEmpty.dc.html",
+  "SummaryEmptyDark.dc.html",
+  "ActivityEmpty.dc.html",
+  "ActivityEmptyDark.dc.html",
+  "MembersAlone.dc.html",
+  "MembersAloneDark.dc.html",
+  "MemberPaymentPick.dc.html",
+  "MemberPaymentPickDark.dc.html",
+  "MemberPaymentValue.dc.html",
+  "MemberPaymentValueDark.dc.html",
+  "ExpenseDetailPhotos.dc.html",
+  "ExpenseDetailPhotosDark.dc.html",
+  "ExpensePhotos.dc.html",
+  "ExpensePhotosDark.dc.html",
+  "ExpenseDetailFiles.dc.html",
+  "ExpenseDetailFilesDark.dc.html",
+  "ExpensePhotosPdf.dc.html",
+  "ExpensePhotosPdfDark.dc.html",
+  "SettingsPinSet.dc.html",
+  "SettingsPinSetDark.dc.html",
+  "SettingsPinRemove.dc.html",
+  "SettingsPinRemoveDark.dc.html",
+  "ScanItemsChargesTwo.dc.html",
+  "ScanItemsChargesTwoDark.dc.html",
+  "ScanItemsChargeMenu.dc.html",
+  "AddExpenseItemsExtras.dc.html",
+  "ScanItemsChargeMenuDark.dc.html",
+  "AddExpenseItemsExtrasDark.dc.html",
+  "ScanItemsChargeNew.dc.html",
+  "ScanItemsChargeNewDark.dc.html",
+  "ScanItemsChargeService.dc.html",
+  "ScanItemsChargeServiceDark.dc.html",
+  "ScanItemsChargeTip.dc.html",
+  "ScanItemsChargeTipDark.dc.html",
+  "PartCard.dc.html",
+  "PartRows.dc.html",
+  "PartIconRows.dc.html",
+  "PartTabs.dc.html",
+  "PartButtons.dc.html",
+  "PartChips.dc.html",
+  "PartAvatars.dc.html",
+  "PartFields.dc.html",
+  "PartAmounts.dc.html",
+  "PartCopyPill.dc.html",
+  "PartNotices.dc.html",
+  "PartEmpty.dc.html",
+  "PartHeader.dc.html",
+  "PartDayList.dc.html",
+  "PartFooter.dc.html",
+  "PartSheet.dc.html",
+  "PartCardDark.dc.html",
+  "PartRowsDark.dc.html",
+  "PartIconRowsDark.dc.html",
+  "PartTabsDark.dc.html",
+  "PartButtonsDark.dc.html",
+  "PartChipsDark.dc.html",
+  "PartAvatarsDark.dc.html",
+  "PartFieldsDark.dc.html",
+  "PartAmountsDark.dc.html",
+  "PartCopyPillDark.dc.html",
+  "PartNoticesDark.dc.html",
+  "PartEmptyDark.dc.html",
+  "PartHeaderDark.dc.html",
+  "PartDayListDark.dc.html",
+  "PartFooterDark.dc.html",
+  "PartSheetDark.dc.html",
+  "ExpensesWaiting.dc.html",
+  "ExpensesWaitingDark.dc.html",
+  "PayCopySheet.dc.html",
+  "PayCopySheetDark.dc.html",
+  "MemberPaymentUkBank.dc.html",
+  "MemberPaymentUkBankDark.dc.html",
+  "MemberPaymentsMany.dc.html",
+  "MemberPaymentsManyDark.dc.html",
+  "ScanItemsCheck.dc.html",
+  "ScanItemsCheckDark.dc.html",
+  "ScanItemsDeskCheck.dc.html",
+  "ScanItemsDeskCheckDark.dc.html",
+  "ScanItemsDeskCheckFolded.dc.html",
+  "ScanItemsDeskCheckFoldedDark.dc.html"
+ ],
+ "pages": [
+  {
+   "id": "landing",
+   "name": "Landing"
+  },
+  {
+   "id": "creategroup",
+   "name": "Create group"
+  },
+  {
+   "id": "openlink",
+   "name": "Open a group link"
+  },
+  {
+   "id": "unlock",
+   "name": "Group PIN"
+  },
+  {
+   "id": "join",
+   "name": "Who are you? (join)"
+  },
+  {
+   "id": "balances",
+   "name": "Balances"
+  },
+  {
+   "id": "add",
+   "name": "Add expense"
+  },
+  {
+   "id": "scanreceipt",
+   "name": "Scan receipt"
+  },
+  {
+   "id": "scanitems",
+   "name": "Scan into items (14 Dec)"
+  },
+  {
+   "id": "expensedetail",
+   "name": "Expense details"
+  },
+  {
+   "id": "refund",
+   "name": "Refund"
+  },
+  {
+   "id": "settle",
+   "name": "Settle up"
+  },
+  {
+   "id": "payments",
+   "name": "Payments"
+  },
+  {
+   "id": "pay",
+   "name": "Pay"
+  },
+  {
+   "id": "person",
+   "name": "Person"
+  },
+  {
+   "id": "expenses",
+   "name": "Expenses"
+  },
+  {
+   "id": "activity",
+   "name": "Activity"
+  },
+  {
+   "id": "deleteditem",
+   "name": "Deleted item"
+  },
+  {
+   "id": "summary",
+   "name": "Summary"
+  },
+  {
+   "id": "more",
+   "name": "More"
+  },
+  {
+   "id": "account",
+   "name": "Your account and devices"
+  },
+  {
+   "id": "members",
+   "name": "Members"
+  },
+  {
+   "id": "categories",
+   "name": "Categories"
+  },
+  {
+   "id": "presets",
+   "name": "Presets"
+  },
+  {
+   "id": "preseteditor",
+   "name": "Preset editor"
+  },
+  {
+   "id": "recurring",
+   "name": "Recurring bills"
+  },
+  {
+   "id": "recurringeditor",
+   "name": "Recurring editor"
+  },
+  {
+   "id": "settings",
+   "name": "Settings and privacy"
+  },
+  {
+   "id": "export",
+   "name": "Export and import"
+  },
+  {
+   "id": "printsummary",
+   "name": "Print summary"
+  },
+  {
+   "id": "importother",
+   "name": "Import from another app"
+  },
+  {
+   "id": "restore",
+   "name": "Restore from a file"
+  },
+  {
+   "id": "groupdeleted",
+   "name": "Group deleted"
+  },
+  {
+   "id": "notfound",
+   "name": "Page not found"
+  },
+  {
+   "id": "components",
+   "name": "Tab bar and tokens"
+  },
+  {
+   "id": "parts",
+   "name": "Shared parts"
+  }
+ ],
+ "title": "Balance redesign mockup"
+}

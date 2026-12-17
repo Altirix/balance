@@ -39,7 +39,6 @@ export const recurring = {
     titleEdit: 'Edit recurring bill',
     notFound: 'This recurring bill does not exist or was deleted.',
     descriptionHint: 'For example: Rent',
-    amountHint: 'The amount of each run.',
     foreignHint: 'Each run uses the rate of its run date and is added when that rate is ready.',
     repeats: 'Repeats every',
     frequencies: { weekly: 'Week', monthly: 'Month', yearly: 'Year' },

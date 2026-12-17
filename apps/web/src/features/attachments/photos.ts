@@ -1,6 +1,6 @@
 import {
   ClientEvent,
-  MAX_ATTACHMENT_BYTES,
+  maxAttachmentBytes,
   newId,
   type AttachmentAddedPayload,
 } from '@balance/schema';
@@ -187,6 +187,53 @@ export async function addPhoto(
   return row;
 }
 
+/** A photo of a backup zip, with the IDs of the new group (`ImportPlan.photos`). */
+export interface RestoredPhoto {
+  readonly groupId: string;
+  readonly id: string;
+  readonly eventId: string;
+  readonly authorMemberId: string;
+  readonly payload: AttachmentAddedPayload;
+  /** The file, already checked against the size and hash of `payload`. */
+  readonly blob: Blob;
+}
+
+/**
+ * Stores the photos of a restore as `queued`, files and facts in one transaction, so the upload
+ * queue sends each file and then queues its `attachment.added` with the fixed event ID. A photo
+ * that is already stored (a retry of the same restore) stays as it is.
+ */
+export async function queueRestoredPhotos(
+  db: BalanceDb,
+  photos: readonly RestoredPhoto[],
+  now: number = Date.now(),
+): Promise<void> {
+  await db.transaction('rw', ['attachments', 'blobs'], async (tx) => {
+    const known = new Set(
+      (await tx.attachments.bulkGet(photos.map((p) => p.id))).flatMap((r) => (r ? [r.id] : [])),
+    );
+    const fresh = photos.filter((p) => !known.has(p.id));
+    await tx.blobs.bulkPut(
+      fresh.map((p) => ({
+        attachment_id: p.id,
+        group_id: p.groupId,
+        state: 'queued' as const,
+        blob: p.blob,
+      })),
+    );
+    // In log order: the queue sends the oldest `created_at` first.
+    await tx.attachments.bulkPut(
+      fresh.map((p, i): PhotoRow => ({
+        id: p.id,
+        group_id: p.groupId,
+        owner_id: p.payload.owner_id,
+        state: 'queued',
+        data: metaOf(p.payload, p.eventId, p.authorMemberId, now + i),
+      })),
+    );
+  });
+}
+
 /** The drafts of an owner, by ID. */
 function draftsOf(db: BalanceDb, ownerId: string) {
   return db.attachments
@@ -360,7 +407,7 @@ async function fetchAndStore(
   // Never trust the bytes: the type, the size, and the hash must match the event.
   const { mime, bytes, sha256 } = photo.data;
   const typeOk = blob.type === '' || blob.type === mime;
-  if (!typeOk || blob.size < 1 || blob.size > MAX_ATTACHMENT_BYTES || blob.size !== bytes) {
+  if (!typeOk || blob.size < 1 || blob.size > maxAttachmentBytes(mime) || blob.size !== bytes) {
     return 'error';
   }
   if ((await sha256Hex(new Uint8Array(await blob.arrayBuffer()))) !== sha256) return 'error';

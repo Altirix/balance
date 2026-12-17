@@ -98,6 +98,8 @@ By default, everyone who is a member on that date shares the cost equally. To ch
 
 To add a photo of the bill, tap the grey **+** tile under **Photos** (or **"Take photo"** on a phone). Photos upload after you save. To remove one, tap the **x** on its corner and confirm; the activity log can bring it back.
 
+A bill PDF that came in with a backup or an import shows its first page with a **PDF** tag, and the section reads **Photos · Files**. Tap it to read its pages (**"Page 1 of 3"**) and use **"Download PDF"** to open it in another app.
+
 To see an expense, tap it on the **Expenses** tab. Tap **"Edit expense"** to change it. To delete it, tap the trash at the top of Edit expense, or **Delete** on the expense. A sheet shows whose balances change; tap **"Yes, delete it"**. You can undo it from Activity.
 
 To find an expense, type in the search box at the top of the Expenses tab. Every word must match.
@@ -486,8 +488,9 @@ Open **More**, then **"Export and import"**. Every file is made on your phone.
 |---|---|
 | A spreadsheet | **"Download expenses and payments"**, **"Download balances"**, or **"Download budgets"** (CSV) |
 | A printable summary | **"Open the summary"**, then **"Print or save as PDF"** |
-| A full copy | **"Download full copy"** (JSON). It has the whole history, but no photos and no group link. |
-| To restore a full copy | **"Restore a group"**. It makes a new group with a new link. Photos are not restored. |
+| A full copy with photos | **"Download with photos"** (ZIP). It has the whole history and every photo, but no group link. |
+| A full copy without photos | **"Download without photos"** (JSON). It has the whole history, but only the details of the photos. |
+| To restore a full copy | **"Restore a group"**. It makes a new group with a new link. A ZIP brings the photos back. A JSON file does not. |
 
 Restore makes a new group. On a server where only its operator creates groups, ask that person first.
 
