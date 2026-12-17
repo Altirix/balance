@@ -77,6 +77,8 @@ export interface GroupRoutesOptions {
   demo?: DemoSwitch & { resetHours: number };
   /** True when passkey accounts are on (D52, `PASSKEY_ORIGIN`). Left out: off. */
   accounts?: boolean;
+  /** SSO sign-in (D53): the button name and whether it is the only way in. Left out: off. */
+  sso?: { name: string; only: boolean };
 }
 
 /** Fixed text of the 403 of a closed create. */
@@ -105,6 +107,7 @@ export function groupRoutes(
       group_creation: options.groupCreation ?? 'open',
       demo: options.demo?.enabled() ?? false,
       accounts: options.accounts ?? false,
+      ...(options.sso === undefined ? {} : { sso: options.sso }),
     } satisfies InstanceResponse);
   });
 

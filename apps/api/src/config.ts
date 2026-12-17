@@ -42,6 +42,7 @@ import {
   type Env,
   type Get,
 } from './env';
+import { parseSsoConfig, type SsoConfig } from './accounts/sso/config';
 import { parseScanConfig } from './scan/config';
 import type { ScanConfig } from './scan/provider';
 import { parseObjectStorageConfig, type ObjectStorageConfig } from './storage/config';
@@ -105,6 +106,11 @@ export interface ApiConfig {
    * answer 404 and `GET /v1/instance` says `accounts: false`.
    */
   passkey: PasskeyConfig | null;
+  /**
+   * SSO sign-in to accounts (D53), from `config/sso.env`. Null when `SSO_ISSUER` is not set. Holds
+   * the client secret: never log it.
+   */
+  sso: SsoConfig | null;
 }
 
 /** Where passkeys belong (D52). A passkey only works on the site it was made for. */
@@ -270,6 +276,10 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
   const scan = parseScanConfig(get, issues);
   const passkey = parsePasskeyConfig(get, issues);
+  const sso = parseSsoConfig(get, issues, {
+    development: appEnv === 'development',
+    accountsOn: passkey !== null,
+  });
   const timeouts = readTimeouts(get, issues);
 
   if (
@@ -301,6 +311,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     headersTimeoutMs: timeouts.headers * 1000,
     scan,
     passkey,
+    sso,
   };
 }
 

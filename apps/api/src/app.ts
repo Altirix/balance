@@ -7,6 +7,7 @@ import type { Database } from './db/client';
 import { isInputDataError } from './db/storable';
 import { errorBody } from './http/errors';
 import { attachmentRoutes, ATTACHMENT_PATH } from './routes/attachments';
+import type { SsoSetup } from './accounts/sso/setup';
 import { accountRoutes } from './routes/accounts';
 import { eventRoutes } from './routes/events';
 import { memberLinkRoutes } from './routes/member-links';
@@ -71,6 +72,11 @@ export interface AppDeps {
    */
   passkey?: PasskeyConfig | null;
   /**
+   * SSO sign-in (D53), from `config/sso.env`. Left out: off. Needs `passkey`: SSO signs in to
+   * accounts. `GET /v1/instance` then names the provider.
+   */
+  sso?: SsoSetup | null;
+  /**
    * The public demo group (D36). Left out or off: no demo route, no start page entry. `main.ts`
    * sets it from `DEMO_GROUP`. The refusals of a demo group follow the group row, not this switch.
    */
@@ -93,13 +99,24 @@ function accountAndLinkRoutes(
   db: Database,
   loader: GroupStateLoader,
   rate: RateLimits,
-  passkey: PasskeyConfig | null | undefined,
+  accounts: Pick<AppDeps, 'passkey' | 'sso'>,
   now: (() => Date) | undefined,
 ): Hono {
   const routes = new Hono();
-  if (passkey != null) routes.route('/', accountRoutes(db, rate, { passkey, now }));
+  const { passkey, sso } = accounts;
+  if (passkey != null) routes.route('/', accountRoutes(db, rate, { passkey, sso, now }));
   routes.route('/', memberLinkRoutes(db, loader, rate, { now }));
   return routes;
+}
+
+/** The account parts of `GET /v1/instance`: accounts (D52), and SSO (D53) only with accounts. */
+function instanceAccounts(deps: Pick<AppDeps, 'passkey' | 'sso'>) {
+  const accounts = deps.passkey != null;
+  const sso = accounts ? (deps.sso ?? null) : null;
+  return {
+    accounts,
+    ...(sso === null ? {} : { sso: { name: sso.config.name, only: sso.config.only } }),
+  };
 }
 
 /** Builds the Hono app with security headers, body limit, routes, and JSON errors. */
@@ -159,7 +176,7 @@ export function createApp(deps: AppDeps): Hono {
       instance,
       retention: limits.retention,
       groupCreation: config.groupCreation ?? 'open',
-      accounts: deps.passkey != null,
+      ...instanceAccounts(deps),
       ...(deps.demo === undefined
         ? {}
         : { demo: { ...deps.demo, resetHours: limits.demo.resetHours } }),
@@ -188,7 +205,7 @@ export function createApp(deps: AppDeps): Hono {
       now: deps.now,
     }),
   );
-  v1.route('/', accountAndLinkRoutes(db, loader, rate, deps.passkey, nowDate));
+  v1.route('/', accountAndLinkRoutes(db, loader, rate, deps, nowDate));
   // Group PIN (D03) and link rotation (D26).
   v1.route('/', groupSecurityRoutes(db, limits.quota, rate, { scan: deps.scan }));
   // Group delete (D27) and "Keep group" of the inactive group rule (O3).
