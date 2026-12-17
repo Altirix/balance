@@ -10,7 +10,7 @@ import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { amountToInputText, formatWithBase } from '../../features/currency/format';
 import { saveSettlement } from '../../features/settlements/actions';
 import { readAmount, type PaymentItem } from '../../features/settlements/model';
-import { formatShortDate } from '../../group/format';
+import { formatShortDate, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { ALL_PAYMENTS, AmountField, amountError, type GroupView } from './shared';
@@ -29,10 +29,10 @@ function lineOf(p: PaymentItem, baseCurrency: string): string {
   );
 }
 
-function dateOf(p: PaymentItem, today: string) {
+function dateOf(p: PaymentItem, day: (isoDate: string) => string) {
   return (
     <>
-      {formatShortDate(p.record.data.settled_date, today)}
+      {day(p.record.data.settled_date)}
       {p.provisional ? <ProvisionalMark /> : null}
     </>
   );
@@ -40,6 +40,11 @@ function dateOf(p: PaymentItem, today: string) {
 
 /** Compact rows with the payer's avatar that open the payment. */
 function PaymentRows({ g, payments }: { g: GroupView; payments: PaymentItem[] }) {
+  // The rows' dates show the year on all or none of them.
+  const day = shortDatesFor(
+    payments.map((p) => p.record.data.settled_date),
+    g.today,
+  );
   const tones = memberTones(g.state);
   return (
     <ul className="payment-list">
@@ -59,7 +64,7 @@ function PaymentRows({ g, payments }: { g: GroupView; payments: PaymentItem[] })
                 className="payment-row__avatar"
               />
               <span className="payment-row__line">{line}</span>
-              <span className="payment-row__date">{dateOf(p, g.today)}</span>
+              <span className="payment-row__date">{dateOf(p, day)}</span>
               <ChevronRightIcon className="payment-row__chevron" />
             </Link>
           </li>
@@ -137,7 +142,7 @@ function PaymentBody({ g, payment }: { g: GroupView; payment: PaymentItem }) {
     <div className="stack">
       <div className="card payment-detail__summary">
         <p className="payment-detail__line">{line}</p>
-        <p className="payment-row__date">{dateOf(payment, g.today)}</p>
+        <p className="payment-row__date">{dateOf(payment, (d) => formatShortDate(d, g.today))}</p>
       </div>
       <PhotoSection
         groupId={g.who.groupId}

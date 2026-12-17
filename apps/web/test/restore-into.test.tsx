@@ -8,7 +8,7 @@ import { getDb } from '../src/db/schema';
 import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
 import { LogMaker, richLog, seedLog } from './export-support';
-import { expectHeading, resetAll, TOKEN } from './helpers';
+import { expectHeading, resetAll, TOKEN, chooseOption } from './helpers';
 import { FakeServer } from './sync/fake-server';
 
 const s = en.exportData.into;
@@ -93,8 +93,8 @@ describe('restore a backup into this group', () => {
     await userEvent.click(await screen.findByRole('button', { name: s.next }));
 
     expect(screen.getByText(s.step(2))).toBeVisible();
-    expect(screen.getByRole('combobox', { name: s.choiceLabel('Ana') })).toHaveDisplayValue('Ana');
-    expect(screen.getByRole('combobox', { name: s.choiceLabel('Chloe') })).toHaveDisplayValue(
+    expect(screen.getByRole('combobox', { name: s.choiceLabel('Ana') })).toHaveTextContent(/^Ana$/);
+    expect(screen.getByRole('combobox', { name: s.choiceLabel('Chloe') })).toHaveTextContent(
       s.optionNew('Chloe'),
     );
     expect(liveTitles(server)).toEqual(['Old shop']);
@@ -120,9 +120,8 @@ describe('restore a backup into this group', () => {
     );
     await userEvent.click(await screen.findByRole('button', { name: s.next }));
     const ben = screen.getByRole('combobox', { name: s.choiceLabel('Ben') });
-    const anaHere = within(ben).getByRole('option', { name: /^Ana/ });
 
-    await userEvent.selectOptions(ben, anaHere);
+    await chooseOption(ben, /^Ana/);
 
     expect(screen.getByText(s.twice)).toBeVisible();
     expect(screen.getByRole('button', { name: s.replace('Flat 12') })).toBeDisabled();

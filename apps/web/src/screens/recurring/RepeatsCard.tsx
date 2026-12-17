@@ -2,13 +2,15 @@ import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import type { ProjectionState } from '@balance/core';
 import type { Frequency } from '@balance/schema';
 import { Card, Row, Rows, Tabs } from '../../components/Card';
+import { Dropdown } from '../../components/Dropdown';
 import type { RecurringDraft } from '../../features/recurring';
 import { t } from '../../i18n';
 import { DateRow } from '../expenses/DetailsCard';
 import { SwitchRow } from '../expenses/fields';
 
 const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
-const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1));
+/** The anchor's own day (''), then 1 to 31. */
+const DAY_OPTIONS = ['', ...Array.from({ length: 31 }, (_, i) => String(i + 1))];
 
 export const REPEATS_IDS = {
   anchor: 'recurring-anchor',
@@ -73,20 +75,16 @@ export function RepeatsCard({
               <Row
                 label={<label htmlFor={REPEATS_IDS.day}>{f.dayOfMonth}</label>}
                 sub={f.dayOfMonthHint}
+                className="pick-row"
               >
-                <select
+                <Dropdown
                   id={REPEATS_IDS.day}
                   className="details-card__select"
                   value={draft.dayOfMonth}
-                  onChange={(e) => onChange({ dayOfMonth: e.target.value })}
-                >
-                  <option value="">{f.sameDay}</option>
-                  {DAYS.map((day) => (
-                    <option key={day} value={day}>
-                      {day}
-                    </option>
-                  ))}
-                </select>
+                  options={DAY_OPTIONS}
+                  name={(day) => (day === '' ? f.sameDay : day)}
+                  onChange={(dayOfMonth) => onChange({ dayOfMonth })}
+                />
                 <span className="details-card__caret" aria-hidden="true">
                   ▾
                 </span>

@@ -16,6 +16,7 @@ import {
   shownLink,
   startFlat,
   syncByReload,
+  chooseOption,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
@@ -94,7 +95,7 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
     buffer: await readFile(SPLITWISE),
   });
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
-  await a.page.getByLabel('Match for Cleo').selectOption({ label: 'Chloe' });
+  await chooseOption(a.page.getByLabel('Match for Cleo'), 'Chloe');
   await a.page.getByRole('button', { name: 'Next' }).click();
   // The repeat bills step: nothing in this file comes back each month.
   await expect(a.page.getByRole('heading', { name: 'Repeat bills' })).toBeVisible();

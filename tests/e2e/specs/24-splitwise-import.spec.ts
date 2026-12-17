@@ -9,6 +9,7 @@ import {
   serverLog,
   startFlat,
   syncByReload,
+  chooseOption,
 } from '../support/app.ts';
 
 const FIXTURE = resolve(import.meta.dirname, '../../fixtures/splitwise/payments.csv');
@@ -36,8 +37,8 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
 
   // Step 2: Ana and Ben match by name. Cleo is mapped to the existing member Chloe.
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
-  await expect(a.page.getByLabel('Match for Ana')).toHaveValue(/^member:/);
-  await a.page.getByLabel('Match for Cleo').selectOption({ label: 'Chloe' });
+  await expect(a.page.getByLabel('Match for Ana')).toHaveText('Ana');
+  await chooseOption(a.page.getByLabel('Match for Cleo'), 'Chloe');
   await a.page.getByRole('button', { name: 'Next' }).click();
   // The repeat bills step: nothing in this file comes back each month.
   await expect(a.page.getByRole('heading', { name: 'Repeat bills' })).toBeVisible();

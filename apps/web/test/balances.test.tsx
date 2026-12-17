@@ -11,7 +11,7 @@ import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
-import { resetAll, expectHeading } from './helpers';
+import { resetAll, expectHeading, chooseOption } from './helpers';
 
 const s = en.balances;
 const g = en.balances.settle;
@@ -338,8 +338,8 @@ describe('settle up', () => {
     await screen.findByLabelText(g.amountLabel);
     // Choose a payment (board SettleUpPick): another pair than the suggested ones.
     await user.click(screen.getByRole('button', { name: /^Choose a payment/ }));
-    await user.selectOptions(screen.getByLabelText(en.common.from), 'Chloe');
-    await user.selectOptions(screen.getByLabelText(en.common.to), 'Ben');
+    await chooseOption(screen.getByLabelText(en.common.from), 'Chloe', user);
+    await chooseOption(screen.getByLabelText(en.common.to), 'Ben', user);
     expect(screen.getByRole('radio', { name: /^Chloe → Ana/ })).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: g.usePayment }));
     expect(screen.getByRole('heading', { name: s.transferText('Chloe', 'Ben') })).toBeVisible();

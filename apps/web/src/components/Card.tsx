@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Link } from '../app/router';
 import { ChildLink } from './ChildLink';
+import { Dropdown } from './Dropdown';
 import { ChevronRightIcon, PlusIcon } from './icons';
 import '../styles/split-card.css';
 
@@ -397,40 +398,31 @@ interface SelectRowProps<T extends string> {
   onChange: (option: T) => void;
 }
 
-/** The chosen option's words with a ▾, and a native select over the whole row that picks. */
+/** The chosen option's words with a ▾, and a clear button over the whole row that opens the list. */
 function Choice<T extends string>(props: SelectRowProps<T> & { valueClass: string }) {
-  const option = (o: T) => (
-    <option key={o} value={o} disabled={props.optionDisabled?.(o)}>
-      {props.name(o)}
-    </option>
-  );
   return (
     <>
       <span className={props.valueClass} aria-hidden="true">
         {props.name(props.value)} ▾
       </span>
-      <select
+      <Dropdown
         id={props.id}
         className="pick-row__input"
-        aria-label={props.selectLabel}
-        aria-invalid={props.invalid === true ? true : undefined}
         value={props.value}
+        options={props.options}
+        groups={props.groups}
+        name={props.name}
+        optionDisabled={props.optionDisabled}
+        label={props.selectLabel}
+        invalid={props.invalid}
         disabled={props.disabled}
-        onChange={(e) => props.onChange(e.target.value as T)}
-      >
-        {props.groups === undefined
-          ? props.options.map(option)
-          : props.groups.map((g) => (
-              <optgroup key={g.label} label={g.label}>
-                {g.options.map(option)}
-              </optgroup>
-            ))}
-      </select>
+        onChange={props.onChange}
+      />
     </>
   );
 }
 
-/** A card row whose value is a choice: "Period · All ▾". A native select over the row picks. */
+/** A card row whose value is a choice: "Period · All ▾". The row opens the app's dropdown. */
 export function SelectRow<T extends string>(props: SelectRowProps<T>) {
   return (
     <Row

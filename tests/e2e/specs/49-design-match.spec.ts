@@ -39,6 +39,7 @@ import {
   categorySheetOpener,
   pickInSheet,
   syncByReload,
+  chooseOption,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
@@ -1104,7 +1105,7 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Amount', { exact: true }).fill('20.00');
     await page.getByLabel('Description').fill('Taxi');
     await pickFormDate(page, daysAgo(5));
-    await page.getByLabel('Paid by', { exact: true }).selectOption({ label: 'Dan' });
+    await chooseOption(page.getByLabel('Paid by', { exact: true }), 'Dan');
     await page.getByRole('button', { name: 'Save expense' }).click();
     await expenseRow(page, 'Taxi').waitFor();
     await tab(page, 'More');
@@ -1278,6 +1279,8 @@ async function addBill(page: Page, bill: DesignBill): Promise<void> {
   await page.getByRole('button', { name: 'Save recurring bill' }).waitFor();
   await page.getByLabel('Amount', { exact: true }).fill(bill.amount);
   await page.getByLabel('Description').fill(bill.title);
+  // A new bill splits among nobody until people are added.
+  await page.getByRole('button', { name: 'Add everyone to the split' }).click();
   await pickFormDate(page, bill.first, 'First date');
   if (bill.steps !== undefined) {
     await page.getByRole('tab', { name: 'Steps' }).click();

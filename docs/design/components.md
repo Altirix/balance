@@ -28,6 +28,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Day head and day gap](#part-day-list) · 1 follow-up
 - [Sticky form footer](#part-footer) · 3 follow-ups
 - [Bottom sheet](#part-sheet) · 4 follow-ups
+- [Dropdown](#part-dropdown)
 
 ## Card and section label
 
@@ -901,3 +902,59 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 - [ ] `styles/item-sheet.css` `.sheet`: Item sheet restyles the sheet head and ×.
 - [ ] `styles/photos-sheet.css` `.sheet`: Photos sheet restyles the sheet head.
 - [ ] `styles/versions-sheet.css` `.sheet`: Versions sheet restyles the sheet head.
+
+## Dropdown
+
+<a id="part-dropdown"></a>
+
+The app's own list for a choice (Paid by, Period, Day of month, From / To, currency): a raised card under the row with a tick on the chosen option, instead of the browser's select. Preset ▾ uses the same panel.
+
+Canvas board: **PartDropdown** (page "Shared parts"). Classes: `.dropdown`, `.dropdown-field`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/dropdown.light.webp" width="300" alt="Dropdown, light"></td><td><img src="parts/dropdown.dark.webp" width="300" alt="Dropdown, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Panel | padding 4px 0px · border-radius 12px |
+| Option | padding 8px 16px · font-size 14px |
+
+### `Dropdown`
+
+[components/Dropdown.tsx](../../apps/web/src/components/Dropdown.tsx). 5 files: components, screens/balances, screens/expenses (2), screens/recurring.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `value` | `T` |  |
+| `options` | `readonly T[]` |  |
+| `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
+| `name` | `(option: T) => string` | The words of each option. |
+| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `label?` | `string` | The trigger's name when no `<label htmlFor>` names it. |
+| `labelledBy?` | `string` |  |
+| `describedBy?` | `string` |  |
+| `invalid?` | `boolean` |  |
+| `disabled?` | `boolean` |  |
+| `className` | `string` | The trigger: a row-wide clear button (`pick-row__input`) or a visible value. |
+| `children?` | `ReactNode` | What the trigger shows; the chosen option's words by default. |
+| `onChange` | `(option: T) => void` |  |
+
+### `SelectRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 6 files: screens/create-group, screens/expenses, screens/export, screens/import (3).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `value` | `T` |  |
+| `options` | `readonly T[]` |  |
+| `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
+| `name` | `(option: T) => string` | The words of each option; the chosen one shows on the right with a ▾. |
+| `selectLabel?` | `string` | The select's own name when the visible label is not enough ("Match for Ana"). |
+| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `invalid?` | `boolean` |  |
+| `disabled?` | `boolean` |  |
+| `onChange` | `(option: T) => void` |  |
