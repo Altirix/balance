@@ -278,10 +278,14 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # One job: the scan specs run one at a time on one worker while the rest share the other, so a
-  # second runner saved little time and made each run wait for one more free runner.
+  # Two halves on two runners. Spec 49 is one long test (about 3 minutes), so one runner takes
+  # over 6 minutes and becomes the longest job of a pull request.
   e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -295,8 +299,8 @@ jobs:
       - name: Build web app
         run: pnpm --filter @balance/web build
 
-      - name: End-to-end tests
-        run: pnpm --filter @balance/e2e exec playwright test --trace off
+      - name: End-to-end tests, half ${{ matrix.shard }} of 2
+        run: pnpm --filter @balance/e2e exec playwright test --trace off --shard=${{ matrix.shard }}/2
         env:
           CI: 'true'
           E2E_SKIP_BUILD: '1'
@@ -319,7 +323,7 @@ jobs:
         if: ${{ github.event_name == 'pull_request' && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: design-compare
+          name: design-compare-${{ matrix.shard }}
           path: test-results/design-compare
           retention-days: 14
           if-no-files-found: ignore
@@ -333,6 +337,19 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: tests/e2e/playwright-report
           retention-days: 7
+
+  # Joins the pictures of both e2e halves into the one `design-compare` artifact of the pull request.
+  design-compare:
+    needs: e2e
+    if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: design-compare
+          pattern: design-compare-*
+          retention-days: 14
+          delete-merged: true

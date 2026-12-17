@@ -298,7 +298,7 @@ A pull request runs only the checks that are fast or that its changes can break,
 | Board pictures match their sources (`pnpm design:boards --check`) | When it changes `docs/design` or `tools/ci/src/design-review` | Always |
 | Audits, dependency review and docs lint (`audit` job) | Always | Always |
 | Unit tests in two halves, then coverage | Always | Always |
-| End-to-end tests, one job | Always. Spec 49 scores the light theme only. | Always. Spec 49 scores light and dark. |
+| End-to-end tests in two halves | Always. Spec 49 scores the light theme only. | Always. Spec 49 scores light and dark. |
 | Postgres 17 and 19 and the major upgrade (Database workflow) | When it changes the schema, migrations, `apps/api/src/db`, `deploy` or the lockfile (`paths` in `.github/workflows/database.yml`) | Always |
 | Mutation testing of changed lines (section 10.4) | When it changes `packages/core` | Release: every shard in full |
 | CodeQL (section 10.6) | Always | Always |
