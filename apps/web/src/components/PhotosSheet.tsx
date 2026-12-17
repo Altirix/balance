@@ -19,6 +19,8 @@ interface Edit {
   onDownload?: (() => void) | undefined;
   onRemove: () => void;
   onAdd: (files: File[]) => void;
+  /** File types the add picker offers; photos only when left out. */
+  accept?: string;
 }
 
 interface PhotosSheetProps {
@@ -132,7 +134,7 @@ function takeFiles(event: ChangeEvent<HTMLInputElement>): File[] {
 
 /** Retake photo N and Remove side by side, then Add a photo across, with their file inputs. */
 function EditButtons(props: Edit & { n: number }) {
-  const { n, busy, full, onRetake, onDownload, onRemove, onAdd } = props;
+  const { n, busy, full, onRetake, onDownload, onRemove, onAdd, accept } = props;
   const retake = useRef<HTMLInputElement>(null);
   const add = useRef<HTMLInputElement>(null);
   return (
@@ -184,7 +186,7 @@ function EditButtons(props: Edit & { n: number }) {
       <input
         ref={add}
         type="file"
-        accept="image/*"
+        accept={accept ?? 'image/*'}
         multiple
         hidden
         data-testid="photo-sheet-add-input"
