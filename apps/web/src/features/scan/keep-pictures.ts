@@ -15,8 +15,11 @@ import {
   RECEIPT_BOX_SCALE,
   type ReceiptLinePosition,
 } from '@balance/schema';
-import { MAX_ATTACHMENTS_PER_OWNER } from '@balance/schema';
-import { MAX_IMAGE_SIDE } from '../attachments/image';
+import {
+  MAX_ATTACHMENTS_PER_OWNER,
+  MAX_ATTACHMENT_LONG_SIDE,
+  MAX_ATTACHMENT_PIXELS,
+} from '@balance/schema';
 
 /*
  * Which parts of the processed receipt strips a saved expense keeps, and the positions of its
@@ -26,15 +29,20 @@ import { MAX_IMAGE_SIDE } from '../attachments/image';
  * kept, so the payment slip under the totals (card digits, merchant and membership numbers) and
  * the shop header are left out. "Keep the whole receipt" keeps every strip whole.
  *
- * The strips are joined into as few pictures as stay readable, in their places of the joined
- * view: one picture for most receipts. A joined picture must stay readable once the
- * attachment pipeline has scaled it to `MAX_IMAGE_SIDE`: it must keep `KEEP_MIN_WIDTH_PX` of width
- * (or the width its strips have, when they are narrower). What still does not fit is left out, the
- * plan says how much, and the lines on it get no position.
+ * The strips are joined into one picture, in their places of the joined view. The picture must
+ * stay readable once it is scaled into the stored picture limits (`fitPicture`): it must keep
+ * `KEEP_MIN_WIDTH_PX` of width (or the width its strips have, when they are narrower), which
+ * allows a receipt about 20 widths long. Only a longer one is split into more pictures. What still
+ * does not fit is left out, the plan says how much, and the lines on it get no position.
  */
 
-/** Narrowest width, in pixels, that a joined picture may have after the 1600 pixel rule. */
+/** Narrowest width, in pixels, that a joined picture may have once fitted to the limits. */
 const KEEP_MIN_WIDTH_PX = 600;
+
+/** Tallest picture, in widths, that keeps `width` pixels of width inside the stored limits. */
+function tallestAt(width: number): number {
+  return Math.min(MAX_ATTACHMENT_LONG_SIDE / width, MAX_ATTACHMENT_PIXELS / (width * width));
+}
 
 /** What the plan needs about the strips of the device reading. */
 interface KeepInput {
@@ -117,9 +125,9 @@ function joinSpans(
     const next = [...run, span];
     const top = Math.min(...next.map((s) => s.top));
     const bottom = Math.max(...next.map((s) => s.bottom));
-    // A joined picture must stay readable once the pipeline scales it to `MAX_IMAGE_SIDE`.
+    // A joined picture must stay readable once it is fitted to the stored picture limits.
     const minWidth = Math.max(1, Math.min(KEEP_MIN_WIDTH_PX, ...next.map(width)));
-    if (run.length > 0 && bottom - top > MAX_IMAGE_SIDE / minWidth) {
+    if (run.length > 0 && bottom - top > tallestAt(minWidth)) {
       runs.push(run);
       run = [span];
     } else run = next;

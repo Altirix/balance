@@ -216,7 +216,7 @@ async function preparedStrips(
               })),
               picture.aspect,
             );
-      out.push(await (deps.prepare ?? ((f) => prepareImage(f)))(made));
+      out.push(await (deps.prepare ?? ((f) => prepareImage(f, { picture: true })))(made));
     }
   } catch {
     return null;

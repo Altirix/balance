@@ -211,14 +211,14 @@ describe('the kept part of the receipt', () => {
     const plan = planKeptPictures({
       placements: [
         { page: 0, top: 0 },
-        { page: 1, top: 4 },
-        { page: 2, top: 8 },
+        { page: 1, top: 25 },
+        { page: 2, top: 50 },
       ],
-      // Tall photos: their parts together would be too tall to stay readable as one picture.
+      // Very tall photos: their parts together would be too tall to stay readable as one picture.
       aspects: new Map([
-        [0, 4],
-        [1, 4],
-        [2, 4],
+        [0, 25],
+        [1, 25],
+        [2, 25],
       ]),
       // Photo 0 is the shop header only: the first item is on photo 1.
       positions: [
@@ -238,11 +238,11 @@ describe('the kept part of the receipt', () => {
   });
 
   it('never plans more pictures than an expense can name, and says how much is left out', () => {
-    // Seven tall strips, end to end: two together would be too tall to stay readable.
+    // Seven very tall strips, end to end: two together would be too tall to stay readable.
     const pages = Array.from({ length: MAX_RECEIPT_PICTURES + 2 }, (_, page) => page);
     const plan = planKeptPictures({
-      placements: pages.map((page) => ({ page, top: page * 2 })),
-      aspects: new Map(pages.map((page) => [page, 2])),
+      placements: pages.map((page) => ({ page, top: page * 15 })),
+      aspects: new Map(pages.map((page) => [page, 15])),
       positions: [],
       totalsEnd: null,
       whole: true,
@@ -258,9 +258,9 @@ describe('the kept part of the receipt', () => {
     expect(storedPosition({ ...last, page: 0 }, plan)?.picture).toBe(0);
   });
 
-  it('joins neighbouring short strips in their places when a receipt has more than fit', () => {
-    // Eight strips one width tall, each 0.8 under the one before (a fifth overlaps).
-    const pages = Array.from({ length: 8 }, (_, page) => page);
+  it('joins neighbouring strips in their places, and splits only a receipt too long for one', () => {
+    // Thirty strips one width tall, each 0.8 under the one before (a fifth overlaps).
+    const pages = Array.from({ length: 30 }, (_, page) => page);
     const input = {
       placements: pages.map((page) => ({ page, top: page * 0.8 })),
       aspects: new Map(pages.map((page) => [page, 1])),
@@ -269,26 +269,23 @@ describe('the kept part of the receipt', () => {
       whole: true,
     };
     const plan = planKeptPictures(input);
-    // Three strips make a picture 2.6 widths tall: 600 px wide at 1600 px tall, still readable.
+    // 24 strips make a picture 19.4 widths tall: 600 px wide at 11,640 px tall, still readable.
     expect(plan.pictures.map((p) => p.parts.map((c) => c.page))).toEqual([
-      [0, 1, 2],
-      [3, 4, 5],
-      [6, 7],
+      pages.slice(0, 24),
+      pages.slice(24),
     ]);
-    expect(plan.pictures.map((p) => p.aspect)).toEqual(
-      [2.6, 2.6, 1.8].map((a) => expect.closeTo(a, 9)),
-    );
-    expect(plan).toMatchObject({ strips: 8, needed: 3 });
-    expect(plan.cuts).toHaveLength(8);
-    expect(plan.tops).toEqual([0, 24_000, 48_000]);
-    // A line keeps its place: on photo 4, halfway down, it is halfway down picture 1.
-    const pos = storedPosition({ page: 4, box: { x0: 0.1, y0: 0.5, x1: 0.9, y1: 0.55 } }, plan);
+    expect(plan.pictures.map((p) => p.aspect)).toEqual([19.4, 5].map((a) => expect.closeTo(a, 9)));
+    expect(plan).toMatchObject({ strips: 30, needed: 2 });
+    expect(plan.cuts).toHaveLength(30);
+    expect(plan.tops).toEqual([0, 192_000]);
+    // A line keeps its place: on photo 25, halfway down, it is 1.3 widths down picture 1.
+    const pos = storedPosition({ page: 25, box: { x0: 0.1, y0: 0.5, x1: 0.9, y1: 0.55 } }, plan);
     expect(pos?.picture).toBe(1);
-    expect(pos?.box.y0).toBe(Math.round(((0.8 + 0.5) / 2.6) * 10_000));
+    expect(pos?.box.y0).toBe(Math.round(((0.8 + 0.5) / 5) * 10_000));
     expect(pos?.box.x0).toBe(1_000);
-    // Narrow strips lose no width by joining up to their own size: four of 400 px fit 3.4 widths.
+    // Narrow strips lose no width by joining up to their own size: 400 px strips fit 30 widths.
     const narrow = planKeptPictures({ ...input, widths: new Map(pages.map((p) => [p, 400])) });
-    expect(narrow.pictures.map((p) => p.parts.length)).toEqual([4, 4]);
+    expect(narrow.pictures.map((p) => p.parts.length)).toEqual([30]);
   });
 
   it('joins the strips of a short receipt into one picture', () => {
@@ -391,14 +388,14 @@ describe('saving a receipt with its pictures', () => {
     totalsEnd: null,
   });
 
-  it('joins short strips of a long receipt so all of it is kept, each line in its place', async () => {
+  it('joins the strips of a very long receipt so all of it is kept, each line in its place', async () => {
     const state = { ...placedReview(), keepWhole: true };
-    const many = manyStrips(8, 1, 0.8);
+    const many = manyStrips(30, 1, 0.8);
     expect(keepSummary(state, many, 0)).toMatchObject({
-      strips: 3,
-      needed: 3,
-      allStrips: 8,
-      keptStrips: 8,
+      strips: 2,
+      needed: 2,
+      allStrips: 30,
+      keptStrips: 30,
     });
     const join = vi.fn<NonNullable<SavePictureDeps['join']>>(() =>
       Promise.resolve(new Blob(['joined'])),
@@ -418,17 +415,17 @@ describe('saving a receipt with its pictures', () => {
       { cut, join, prepare: () => fakePrepared('x') },
     );
     expect(cut).not.toHaveBeenCalled();
-    expect(join.mock.calls.map(([parts]) => parts.length)).toEqual([3, 3, 2]);
+    expect(join.mock.calls.map(([parts]) => parts.length)).toEqual([24, 6]);
     expect(join.mock.calls[0]?.[0][1]).toMatchObject({ image: many.strips[1]?.image, offset: 0.8 });
     const p = await payload();
     if (p.split.method !== 'item') throw new Error('not a receipt');
-    expect(p.split.inputs.receipt_pictures?.map((r) => r.top)).toEqual([0, 24_000, 48_000]);
-    // Tea is 0.3 down photo 0, the top of the first picture of 2.6 widths.
+    expect(p.split.inputs.receipt_pictures?.map((r) => r.top)).toEqual([0, 192_000]);
+    // Tea is 0.3 down photo 0, the top of the first picture of 19.4 widths.
     expect(p.split.inputs.items[0]?.position).toMatchObject({
       picture: 0,
-      box: { y0: Math.round((0.3 / 2.6) * 10_000) },
+      box: { y0: Math.round((0.3 / 19.4) * 10_000) },
     });
-    expect(await getDb().attachments.count()).toBe(3);
+    expect(await getDb().attachments.count()).toBe(2);
   });
 
   it('keeps the first pictures of a receipt too long to fit, and no position past them', async () => {
@@ -443,7 +440,7 @@ describe('saving a receipt with its pictures', () => {
         return seen === 2 ? { ...l, position: { page: 6, box: CAKE.box } } : l;
       }),
     };
-    const many = manyStrips(7, 2, 2);
+    const many = manyStrips(7, 15, 15);
     expect(keepSummary(state, many, 0)).toMatchObject({
       strips: MAX_RECEIPT_PICTURES,
       needed: 7,
