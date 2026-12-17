@@ -480,7 +480,7 @@ At release, Trivy scans the three images and fails on a high or critical vulnera
 
 ## 11. Making a release
 
-A release is a version tag. Write the notes in `docs/releases/<version>.md` first, for example `docs/releases/0.2.md` for the tag `v0.2`, and merge them. Then tag the commit on `main` and push the tag:
+A release is a version tag. Write the notes in `docs/releases/<version>.md` first, for example `docs/releases/0.2.md` for the tag `v0.2`, and merge them. Start from a copy of `docs/releases/TEMPLATE.md`, which sets the sections and how to write them. Then tag the commit on `main` and push the tag:
 
 ```bash
 git switch main && git pull
