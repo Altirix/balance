@@ -1230,6 +1230,24 @@
    "title": "Expenses, desktop, dark",
    "is_interactive": true
   },
+  "DesktopPayment.dc.html": {
+   "page": "expenses",
+   "x": 2800,
+   "y": 3940,
+   "w": 1280,
+   "h": 1080,
+   "title": "Payment, desktop",
+   "is_interactive": true
+  },
+  "DesktopPaymentDark.dc.html": {
+   "page": "expenses",
+   "x": 4200,
+   "y": 3940,
+   "w": 1280,
+   "h": 1080,
+   "title": "Payment, desktop, dark",
+   "is_interactive": true
+  },
   "DesktopSummary.dc.html": {
    "page": "summary",
    "x": 0,
@@ -5730,6 +5748,8 @@
   "SummaryScrolledDark.dc.html",
   "DesktopExpenses.dc.html",
   "DesktopExpensesDark.dc.html",
+  "DesktopPayment.dc.html",
+  "DesktopPaymentDark.dc.html",
   "DesktopSummary.dc.html",
   "DesktopSummaryDark.dc.html",
   "DesktopActivity.dc.html",

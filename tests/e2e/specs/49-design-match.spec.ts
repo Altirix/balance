@@ -1382,6 +1382,16 @@ const BALANCES: Record<string, Reach> = {
     }
     await expect(pill(page)).toHaveText('Synced');
   },
+  'payment-desktop': async (page) => {
+    // A payment in the Expenses list opens beside it on a wide window.
+    await page.setViewportSize(DESKTOP);
+    await tab(page, 'Expenses');
+    await page.getByRole('link', { name: /^Dan paid Chloe / }).click();
+    await page.getByRole('link', { name: 'Close' }).waitFor();
+    return async () => {
+      await page.setViewportSize(PHONE);
+    };
+  },
 };
 
 /** The fixture's `stressGroup`: long names, large amounts, and expenses the server refuses. */
