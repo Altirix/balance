@@ -1,10 +1,11 @@
 // eslint-disable-next-line no-restricted-imports -- the drop listeners sit on the window, outside React
 import { useEffect } from 'react';
-import { UploadIcon } from '../../components/icons';
+import { matchPath, useLocation } from '../../app/router';
+import { ReceiptIcon, UploadIcon } from '../../components/icons';
 import { useGroupSession } from '../../group/session';
 import { createStore } from '../../state/create-store';
 import { t } from '../../i18n';
-import { useOpenDataFile } from './open';
+import { isReceiptFile, useOpenDataFile, useOpenReceiptFiles } from './open';
 import '../../styles/drop-files.css';
 
 /** True when a drag carries files (not text or a link dragged inside the page). */
@@ -19,19 +20,32 @@ const overStore = createStore(false);
 /** dragenter and dragleave fire for every element crossed: they are counted to know when it left. */
 let depth = 0;
 
+/** What a drop does on a screen: restore or import on More's pages, scan on Expenses and Balances. */
+type DropKind = 'data' | 'receipt';
+
+/** The person's pick: data files only on More's pages; receipts on the Balances and Expenses tabs. */
+function dropKindOf(pathname: string): DropKind | null {
+  if (matchPath('/more/*', pathname) !== null || pathname === '/more') return 'data';
+  if (pathname === '/group' || pathname === '/expenses') return 'receipt';
+  return null;
+}
+
 /**
- * A file dropped anywhere on a group's screens opens the restore (a Balance backup) or the import
- * (a CSV of Splitwise or Settle Up), the same as the rows of Your data. While a file is dragged
- * over the window a veil says so.
+ * A file dropped on More's pages opens the restore (a Balance backup) or the import (a CSV of
+ * Splitwise or Settle Up), the same as the rows of Your data. Photos or PDFs dropped on Balances
+ * or Expenses open the receipt scan with them. While files are dragged over such a screen a veil
+ * says what the drop does. Other screens take no drops.
  */
 export function DropFiles({ enabled }: { enabled: boolean }) {
   const session = useGroupSession();
-  const on = enabled && session.status === 'ready';
-  return on ? <DropListener /> : null;
+  const kind = dropKindOf(useLocation().pathname);
+  // Other group screens still listen, so a stray drop does not open the file in place of the app.
+  return enabled && session.status === 'ready' ? <DropListener kind={kind} /> : null;
 }
 
-function DropListener() {
+function DropListener({ kind }: { kind: DropKind | null }) {
   const openFile = useOpenDataFile();
+  const openReceipts = useOpenReceiptFiles();
   const over = overStore.use();
 
   useEffect(() => {
@@ -49,14 +63,22 @@ function DropListener() {
       if (!carriesFiles(event) || onFileInput(event)) return;
       // Without this the browser opens the file in place of the app.
       event.preventDefault();
-      if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'copy';
+      if (event.dataTransfer !== null)
+        event.dataTransfer.dropEffect = kind === null ? 'none' : 'copy';
     };
     const drop = (event: DragEvent) => {
       depth = 0;
       overStore.set(false);
       if (!carriesFiles(event) || onFileInput(event)) return;
       event.preventDefault();
-      const file = event.dataTransfer?.files[0];
+      const files = [...(event.dataTransfer?.files ?? [])];
+      if (kind === null) return;
+      if (kind === 'receipt') {
+        const receipts = files.filter(isReceiptFile);
+        if (receipts.length > 0) openReceipts(receipts);
+        return;
+      }
+      const [file] = files;
       if (file !== undefined) openFile(file);
     };
     window.addEventListener('dragenter', enter);
@@ -69,14 +91,18 @@ function DropListener() {
       window.removeEventListener('dragover', overWindow);
       window.removeEventListener('drop', drop);
     };
-  }, [openFile]);
+  }, [kind, openFile, openReceipts]);
 
-  if (!over) return null;
+  if (!over || kind === null) return null;
   return (
     <div className="drop-files" role="status">
       <div className="drop-files__card">
-        <UploadIcon className="icon drop-files__icon" />
-        <p>{t.app.dropFile}</p>
+        {kind === 'receipt' ? (
+          <ReceiptIcon className="icon drop-files__icon" />
+        ) : (
+          <UploadIcon className="icon drop-files__icon" />
+        )}
+        <p>{kind === 'receipt' ? t.app.dropReceipt : t.app.dropFile}</p>
       </div>
     </div>
   );

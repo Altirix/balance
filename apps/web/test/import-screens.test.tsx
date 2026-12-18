@@ -69,15 +69,41 @@ describe('entry points', () => {
     expect(screen.queryByLabelText(s.file.label)).toBeNull();
   });
 
-  it('opens the import for a CSV dropped anywhere on the group', async () => {
+  it('opens the import for a CSV dropped on a More page', async () => {
     await seedWorld();
-    renderAt('/expenses');
+    renderAt('/more');
     await screen.findByRole('heading', { level: 1 });
 
     dropOnWindow(fixtureFile('payments'));
 
     expect(await screen.findByRole('heading', { name: s.members.title })).toBeVisible();
     await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
+  });
+
+  it('opens the receipt scan for a photo dropped on Expenses, and ignores a CSV there', async () => {
+    await seedWorld();
+    const router = renderAt('/expenses');
+    await screen.findByRole('heading', { level: 1 });
+
+    dropOnWindow(fixtureFile('payments'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(router.state.location.pathname).toBe('/expenses');
+
+    dropOnWindow(
+      new File([new Uint8Array([0xff, 0xd8, 0xff])], 'receipt.jpg', { type: 'image/jpeg' }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/group/scan'));
+  });
+
+  it('opens nothing for a file dropped on Activity', async () => {
+    await seedWorld();
+    const router = renderAt('/activity');
+    await screen.findByRole('heading', { level: 1 });
+
+    dropOnWindow(fixtureFile('payments'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(router.state.location.pathname).toBe('/activity');
   });
 
   it('shows the file step with the app choice when the CSV cannot be told apart', async () => {
