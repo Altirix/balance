@@ -1,6 +1,8 @@
 import { activityEntry, addExpense, createGroup, openTab } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
+type Box = { x: number; y: number; width: number; height: number };
+
 test('a new group on a wide window keeps its side cards inside the side column', async ({
   newDevice,
   watch,
@@ -385,12 +387,22 @@ test('on a wide window Back leads the header in one slot, and the group name sta
   const back = header.getByRole('link', { name: 'Back to your data' });
   // The group name that leads the header (the print summary's title is the group's name too).
   const group = header.locator('.app-brand__name').filter({ visible: true });
-  // The print summary loads on first use: measure once its bar is drawn.
+  // The print summary loads on first use, and the screen move can swap the header after Back
+  // first shows (the 0.5.0 release run measured no box): measure once both boxes are drawn.
   await expect(back).toBeVisible();
-  const backBox = await back.boundingBox();
-  const groupBox = await group.boundingBox();
-  expect(backBox, 'Back in the header').not.toBeNull();
-  expect(groupBox, 'group name in the header').not.toBeNull();
+  const drawn: { back: Box | null; group: Box | null } = { back: null, group: null };
+  await expect
+    .poll(
+      async () => {
+        drawn.back = await back.boundingBox();
+        drawn.group = await group.boundingBox();
+        return drawn.back !== null && drawn.group !== null;
+      },
+      { message: 'Back and the group name drawn in the header' },
+    )
+    .toBe(true);
+  const backBox = drawn.back;
+  const groupBox = drawn.group;
   expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(groupBox!.x);
 
   await page.goto('/group');
