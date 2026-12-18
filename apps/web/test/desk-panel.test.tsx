@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
@@ -173,6 +173,30 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
     expect(
       await screen.findByRole('dialog', { name: en.activity.undo.remove.title.expense }),
     ).toBeInTheDocument();
+  });
+
+  it('shows a deleted expense in the card itself, read-only, with its shares and Restore', async () => {
+    renderAt('/activity');
+    const first = await screen.findByRole('region', { name: /^What changed · / });
+    await userEvent.click(within(first).getByRole('button', { name: /^Undo this change/ }));
+    const dialog = await screen.findByRole('dialog', {
+      name: en.activity.undo.remove.title.expense,
+    });
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: en.activity.undo.remove.confirm }),
+    );
+
+    // The newest entry is now the delete: its card is the deleted expense, not a link to it.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const card = await screen.findByRole('region', { name: /^What changed · / });
+    await within(card).findByText(en.activity.deleted.readOnly);
+    expect(within(card).getByText(/^Deleted by You, /)).toBeInTheDocument();
+    expect(within(card).getByRole('heading', { name: 'Taxi' })).toBeInTheDocument();
+    expect(within(card).getByRole('heading', { name: en.common.shares })).toBeInTheDocument();
+    expect(
+      within(card).getByRole('button', { name: en.activity.deleted.restoreExpense }),
+    ).toBeInTheDocument();
+    expect(within(card).queryByRole('link', { name: /deleted/i })).toBeNull();
   });
 
   it('puts By category and By member of Summary in the side column', async () => {

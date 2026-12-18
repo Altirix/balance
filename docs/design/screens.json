@@ -2578,6 +2578,26 @@
       ]
     },
     {
+      "id": "activity-desktop-deleted",
+      "route": "/activity",
+      "state": "a desktop window: a deleted expense shown read-only in the change card",
+      "wide": true,
+      "boards": {
+        "light": "DesktopActivityDeleted",
+        "dark": "DesktopActivityDeletedDark"
+      },
+      "mask": [".activity-row__meta", ".activity-day__head", ".deleted-item__by"],
+      "elements": [
+        {
+          "text": "Deleted, read only."
+        },
+        {
+          "role": "button",
+          "name": "/Restore/"
+        }
+      ]
+    },
+    {
       "id": "members",
       "route": "/more/members",
       "boards": {

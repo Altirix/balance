@@ -757,6 +757,13 @@ const REACH: Record<string, Reach> = {
       .click();
     await page.getByRole('heading', { level: 1 }).waitFor();
   },
+  'activity-desktop-deleted': async (page) => {
+    await tab(page, 'Activity');
+    await page
+      .getByRole('region', { name: /^What changed · / })
+      .getByText('Deleted, read only.')
+      .waitFor();
+  },
   'landing-returning-closed': async (page) => {
     const undo = await serverSays(page, { group_creation: 'operator' });
     await page.goto('/');
@@ -1180,6 +1187,8 @@ const LATE = [
   'categories-limit',
   // Deletes the fixture's expense: last of all.
   'deleted-item',
+  // The same delete as the newest change of a wide window's Activity.
+  'activity-desktop-deleted',
 ];
 
 /**

@@ -473,6 +473,7 @@ function entryOf(items: readonly Item[], author: string, meId: string | undefine
     lines: [],
     what: '',
     rows: [],
+    factRows: false,
     conflict: null,
     filters: [...new Set(items.flatMap((i) => filtersOf(i.event, meId)))],
     target: null,
@@ -524,6 +525,7 @@ function single(item: Item, feed: Feed): ActivityEntry {
     tile: tileOf(type, after, ctx),
     lines: lines.map(lineText),
     what: actionOf(e.type),
+    factRows: kind.lines === 'created' || kind.lines === 'removed',
     rows:
       kind.lines === 'created' && type !== null && after !== undefined
         ? createdRows(type, after, ctx)

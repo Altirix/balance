@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 import '../styles/money-hero.css';
 
 /*
@@ -6,6 +6,12 @@ import '../styles/money-hero.css';
  * size, then an optional muted line. Balances, Member, Summary and Expense detail use it; the typed
  * amounts of Add expense, Refund and Settle up share its sizes through money-hero.css.
  */
+
+/**
+ * Level of a title hero's heading: 1 when it names the screen, 2 when the hero sits inside
+ * another screen (a deleted expense in the Activity change card).
+ */
+export const TitleLevel = createContext<1 | 2>(1);
 
 /** "−£ 16.00" as the sign and symbol, then the digits, so the hero can colour them apart. */
 export function Money({ text }: { text: string }) {
@@ -35,10 +41,11 @@ interface AmountHeroProps {
 }
 
 export function AmountHero({ label, labelKind = 'caps', tone, sub, children }: AmountHeroProps) {
+  const Title = use(TitleLevel) === 2 ? 'h2' : 'h1';
   return (
     <div className="amount-hero-text" data-tone={tone}>
       {typeof labelKind === 'object' ? (
-        <h1
+        <Title
           id={labelKind.title}
           className={
             labelKind.big === true
@@ -47,7 +54,7 @@ export function AmountHero({ label, labelKind = 'caps', tone, sub, children }: A
           }
         >
           {label}
-        </h1>
+        </Title>
       ) : (
         <p className={labelKind === 'caps' ? 'amount-hero__label' : 'amount-hero__line'}>{label}</p>
       )}
