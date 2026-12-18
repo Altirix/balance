@@ -33,6 +33,7 @@ import {
 } from '../../features/expenses/query';
 import { SearchPanel } from './SearchPanel';
 import { ExpenseListRow, PaymentListRow } from './ExpenseListRow';
+import { bringIntoView, openRowId, reachOpenRow } from './found-row';
 
 /** Rows drawn first, and added each time the list's end nears the screen (or "Show more"). */
 export const PAGE_SIZE = 50;
@@ -95,6 +96,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   );
   const rowsFor = useRowsFor(ctx.state, rows, payments, queryCtx);
   const filtered = useMemo(() => rowsFor(query), [rowsFor, query]);
+  reachOpenRow(openRowId(location.pathname), filtered, { limit, setLimit, step: PAGE_SIZE });
   const days = useMemo(() => groupDays(filtered.slice(0, limit), filtered), [filtered, limit]);
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
@@ -115,22 +117,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     setLimit(PAGE_SIZE);
   }
 
-  if (rows.length === 0 && payments.length === 0) {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={t.common.expenses} groupsBack />
-        <EmptyState
-          icon={<ReceiptIcon className="icon" />}
-          title={s.empty}
-          action={
-            <ChildLink className="button button--secondary" to="/group/add">
-              {s.emptyAction}
-            </ChildLink>
-          }
-        />
-      </section>
-    );
-  }
+  if (rows.length === 0 && payments.length === 0) return <NoExpenses />;
   return (
     // Busy while the list still shows the search before the last key press.
     <section aria-labelledby="screen-title" aria-busy={typed !== query}>
@@ -194,6 +181,25 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
           ) : null}
         </>
       )}
+    </section>
+  );
+}
+
+/** The list of a group with no expenses or payments yet. */
+function NoExpenses() {
+  const s = t.expenses.list;
+  return (
+    <section aria-labelledby="screen-title">
+      <PageHeader title={t.common.expenses} groupsBack />
+      <EmptyState
+        icon={<ReceiptIcon className="icon" />}
+        title={s.empty}
+        action={
+          <ChildLink className="button button--secondary" to="/group/add">
+            {s.emptyAction}
+          </ChildLink>
+        }
+      />
     </section>
   );
 }
@@ -345,6 +351,7 @@ function DayBlock({
   today: string;
   gap: boolean;
 }) {
+  const openId = openRowId(useLocation().pathname);
   const id = `expense-day-${day.date}`;
   return (
     <div className="expense-day">
@@ -357,11 +364,11 @@ function DayBlock({
       </h2>
       <ul className="expense-list" aria-labelledby={id}>
         {day.rows.map((row) => (
-          <li key={row.id}>
+          <li key={row.id} ref={row.id === openId ? bringIntoView : undefined}>
             {isPayment(row) ? (
-              <PaymentListRow row={row} today={today} />
+              <PaymentListRow row={row} today={today} open={row.id === openId} />
             ) : (
-              <ExpenseListRow row={row} today={today} />
+              <ExpenseListRow row={row} today={today} open={row.id === openId} />
             )}
           </li>
         ))}
