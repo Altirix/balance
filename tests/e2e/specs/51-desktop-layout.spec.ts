@@ -268,3 +268,42 @@ test('a form footer ends at the bottom edge, with no space under it, on a short 
     expect(gap, `space under the footer at ${size.width}px`).toBeLessThanOrEqual(24);
   }
 });
+
+test('on a wide window Back leads the header, and the group name stays put with or without it', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/more/members');
+  const header = page.getByRole('banner');
+  const back = header.getByRole('link', { name: 'Back' });
+  const group = header.getByText('Flat 12', { exact: true }).filter({ visible: true });
+  const backBox = await back.boundingBox();
+  const groupBox = await group.boundingBox();
+  expect(backBox, 'Back in the header').not.toBeNull();
+  expect(groupBox, 'group name in the header').not.toBeNull();
+  expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(groupBox!.x);
+
+  await page.goto('/group');
+  await expect(header.getByRole('link', { name: 'Back' })).toHaveCount(0);
+  const topLevel = await group.boundingBox();
+  // Where the title's text starts (its "/ " is drawn before it), not where its box starts.
+  const title = header.locator('.page-header__title').filter({ visible: true });
+  const textX = () =>
+    title.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().x;
+    });
+  const titleX = await textX();
+  await page.goto('/expenses');
+  await expect(title).toHaveText(/expenses/i);
+  expect(await textX(), 'title right after the name on every screen').toBeCloseTo(titleX, 0);
+  expect(topLevel!.x, 'group name in the same place as on a screen with Back').toBeCloseTo(
+    groupBox!.x,
+    0,
+  );
+});
