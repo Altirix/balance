@@ -67,7 +67,7 @@ describe('restore a backup into this group', () => {
     expect(screen.getByText(s.intro)).toBeVisible();
   });
 
-  it('shows what the file holds and what it replaces here, and sends nothing yet', async () => {
+  it('asks for the members first, matched by name, and sends nothing yet', async () => {
     await flat12();
     renderAt('/more/restore');
     await userEvent.upload(
@@ -76,15 +76,16 @@ describe('restore a backup into this group', () => {
     );
 
     expect(await screen.findByText(s.step(1))).toBeVisible();
-    const replaced = screen.getByRole('region', { name: s.replacedTitle('Flat 12') });
-    expect(within(replaced).getByText(en.common.expenses).closest('li')).toHaveTextContent('1');
-    expect(within(replaced).getByText(en.common.payments).closest('li')).toHaveTextContent('1');
-    expect(screen.getByRole('region', { name: en.exportData.import.previewTitle })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: s.choiceLabel('Ana') })).toHaveTextContent(/^Ana$/);
+    expect(screen.getByRole('combobox', { name: s.choiceLabel('Chloe') })).toHaveTextContent(
+      s.optionNew('Chloe'),
+    );
+    expect(screen.queryByRole('region', { name: s.replacedTitle('Flat 12') })).toBeNull();
     expect(await getDb().outbox.count()).toBe(0);
   });
 
-  it('matches members by name, confirms, and replaces the data for everyone', async () => {
-    const { server } = await flat12();
+  it('then shows what the file holds and what it replaces here', async () => {
+    await flat12();
     renderAt('/more/restore');
     await userEvent.upload(
       await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
@@ -93,10 +94,39 @@ describe('restore a backup into this group', () => {
     await userEvent.click(await screen.findByRole('button', { name: s.next }));
 
     expect(screen.getByText(s.step(2))).toBeVisible();
-    expect(screen.getByRole('combobox', { name: s.choiceLabel('Ana') })).toHaveTextContent(/^Ana$/);
-    expect(screen.getByRole('combobox', { name: s.choiceLabel('Chloe') })).toHaveTextContent(
-      s.optionNew('Chloe'),
+    const replaced = screen.getByRole('region', { name: s.replacedTitle('Flat 12') });
+    expect(within(replaced).getByText(en.common.expenses).closest('li')).toHaveTextContent('1');
+    expect(within(replaced).getByText(en.common.payments).closest('li')).toHaveTextContent('1');
+    expect(screen.getByRole('region', { name: en.exportData.import.previewTitle })).toBeVisible();
+    expect(await getDb().outbox.count()).toBe(0);
+  });
+
+  it('shows the balances after under the members picked in step 1', async () => {
+    await flat12();
+    renderAt('/more/restore');
+    await userEvent.upload(
+      await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
+      backupFile(),
     );
+    await chooseOption(await screen.findByRole('combobox', { name: s.choiceLabel('Ana') }), /^New/);
+    await userEvent.click(screen.getByRole('button', { name: s.next }));
+
+    const balances = screen.getByRole('list', { name: en.exportData.import.previewBalances });
+    const names = within(balances)
+      .getAllByRole('listitem')
+      .map((row) => row.firstChild?.textContent);
+    expect(names).toContain('Ana');
+    expect(names.filter((name) => name === 'Ana')).toHaveLength(2);
+  });
+
+  it('confirms, and replaces the data for everyone', async () => {
+    const { server } = await flat12();
+    renderAt('/more/restore');
+    await userEvent.upload(
+      await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
+      backupFile(),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: s.next }));
     expect(liveTitles(server)).toEqual(['Old shop']);
 
     await userEvent.click(screen.getByRole('button', { name: s.replace('Flat 12') }));
@@ -118,13 +148,12 @@ describe('restore a backup into this group', () => {
       await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
       backupFile(),
     );
-    await userEvent.click(await screen.findByRole('button', { name: s.next }));
-    const ben = screen.getByRole('combobox', { name: s.choiceLabel('Ben') });
+    const ben = await screen.findByRole('combobox', { name: s.choiceLabel('Ben') });
 
     await chooseOption(ben, /^Ana/);
 
     expect(screen.getByText(s.twice)).toBeVisible();
-    expect(screen.getByRole('button', { name: s.replace('Flat 12') })).toBeDisabled();
+    expect(screen.getByRole('button', { name: s.next })).toBeDisabled();
   });
 
   it('refuses a backup in another currency before anything is sent', async () => {
