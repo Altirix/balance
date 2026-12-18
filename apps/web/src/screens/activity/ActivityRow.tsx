@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Side } from '../../components/HeaderSlot';
 import { t } from '../../i18n';
 import { clockOf, type ActivityEntry } from '../../features/activity';
@@ -24,9 +24,10 @@ interface Props {
   onUndo?: OnUndo;
   /**
    * A wide window (board DesktopActivity): one entry at a time is picked, and its changes show in
-   * the side column instead of under the row.
+   * the side column instead of under the row: `on` when this entry is the picked one, and `set`
+   * picks an entry by its key.
    */
-  pick?: { on: boolean; set: () => void };
+  pick?: { on: boolean; set: (key: string) => void };
 }
 
 /** A piece of an Activity sentence; `strong` pieces are the names the row sets in bold. */
@@ -96,7 +97,18 @@ function undoOf(entry: ActivityEntry, onUndo: OnUndo) {
  * change panel with every change and the undo; the bold name opens the expense (gap 89). A delete
  * shows a round undo button on the row.
  */
-export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick }: Props) {
+/**
+ * Memoized: the feed passes the same entry, avatar and callbacks while they stay the same, so a
+ * page more, an unfolded row or an open dialog does not draw every row again.
+ */
+export const ActivityRow = memo(function ActivityRow({
+  entry,
+  avatar,
+  timeZone,
+  ownDeviceId,
+  onUndo,
+  pick,
+}: Props) {
   const a = t.activity;
   const [unfolded, setOpen] = useState(false);
   const open = pick?.on ?? unfolded;
@@ -125,7 +137,7 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick
           aria-label={entry.sentence}
           aria-expanded={open}
           aria-controls={pick === undefined ? panelId : 'activity-changed'}
-          onClick={pick?.set ?? (() => setOpen(!open))}
+          onClick={pick === undefined ? () => setOpen(!open) : () => pick.set(entry.key)}
         />
       ) : null}
       <Lead entry={entry} avatar={avatar} />
@@ -169,7 +181,7 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick
       />
     </li>
   );
-}
+});
 
 /**
  * The changes of a row (a plain function, not a component: it only picks the place). A wide window shows the picked one as the change card in the side column,

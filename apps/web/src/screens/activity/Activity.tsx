@@ -93,19 +93,26 @@ export function Activity() {
     () => (model === undefined ? [] : entriesIn(model, filter)),
     [model, filter],
   );
-  const shown = filtered.slice(0, limit);
+  const shown = useMemo(() => filtered.slice(0, limit), [filtered, limit]);
   const pickOf = usePick(shown);
-  const days = model === undefined ? [] : groupByDay(shown, model.timeZone);
+  const days = useMemo(
+    () => (model === undefined ? [] : groupByDay(shown, model.timeZone)),
+    [model, shown],
+  );
 
-  function startUndo(entry: ActivityEntry) {
-    if (model === undefined) return;
-    const next = planUndo(model, entry);
-    setUnavailable(next === null);
-    setDialog(next);
-  }
+  // What the rows get from the model: the same objects until it changes, so the memoized rows
+  // are not drawn again for an open dialog or a page more.
+  const rowsOf = useMemo(() => {
+    if (model === undefined) return null;
+    const startUndo = (entry: ActivityEntry) => {
+      const next = planUndo(model, entry);
+      setUnavailable(next === null);
+      setDialog(next);
+    };
+    return { avatarOf: avatarFor(model.state), startUndo };
+  }, [model]);
 
   const close = () => setDialog(null);
-  const avatarOf = model === undefined ? null : avatarFor(model.state);
 
   return (
     <section aria-labelledby="screen-title" className="activity">
@@ -126,7 +133,7 @@ export function Activity() {
         </p>
       ) : null}
 
-      {model === undefined || avatarOf === null ? null : filtered.length === 0 ? (
+      {model === undefined || rowsOf === null ? null : filtered.length === 0 ? (
         <EmptyState
           icon={<ActivityIcon className="icon" />}
           title={filter === 'all' ? a.empty : a.emptyFiltered}
@@ -145,10 +152,10 @@ export function Activity() {
                   <ActivityRow
                     key={entry.key}
                     entry={entry}
-                    avatar={avatarOf(entry)}
+                    avatar={rowsOf.avatarOf(entry)}
                     timeZone={model.timeZone}
                     ownDeviceId={ownDeviceId}
-                    onUndo={who === null ? undefined : startUndo}
+                    onUndo={who === null ? undefined : rowsOf.startUndo}
                     pick={pickOf(entry.key)}
                   />
                 ))}
@@ -199,15 +206,24 @@ function OpenDialog({ dialog, who, close }: { dialog: Dialog; who: Who; close: (
   );
 }
 
-/** The avatar of each entry's author: their initial in their tone, or the app's own mark. */
+/**
+ * The avatar of each entry's author: their initial in their tone, or the app's own mark. The same
+ * author gets the same object each time, so the memoized rows see no change.
+ */
 function avatarFor(state: ActivityModel['state']): (entry: ActivityEntry) => RowAvatar {
   const tones = memberTones(state);
+  const system: RowAvatar = { kind: 'system' };
+  const members = new Map<string, RowAvatar>();
   return (entry) => {
-    if (entry.authorId === null)
-      return entry.author === t.common.balance ? { kind: 'system' } : null;
+    if (entry.authorId === null) return entry.author === t.common.balance ? system : null;
     const member = state.members[entry.authorId];
     if (member === undefined) return null;
-    return { kind: 'member', name: member.data.name, tone: tones.get(entry.authorId) ?? 0 };
+    let avatar = members.get(entry.authorId);
+    if (avatar === undefined) {
+      avatar = { kind: 'member', name: member.data.name, tone: tones.get(entry.authorId) ?? 0 };
+      members.set(entry.authorId, avatar);
+    }
+    return avatar;
   };
 }
 
@@ -224,7 +240,7 @@ interface BatchProps {
  * edited since, and the balances after. Confirm queues one `batch.rolled_back`, and for a backup
  * restore the rollbacks that bring the group's own data back.
  */
-export function BatchRollbackDialog({ prepared, who, ...rest }: BatchProps) {
+function BatchRollbackDialog({ prepared, who, ...rest }: BatchProps) {
   const u = t.splitwise.undo;
   const editedId = useId();
   const restore = prepared.restore;
@@ -278,8 +294,15 @@ function usePick(shown: readonly { key: string }[]) {
   const wide = useWide();
   const [picked, setPicked] = useState<string | null>(null);
   const current = shown.some((e) => e.key === picked) ? picked : (shown[0]?.key ?? null);
-  return (key: string) =>
-    wide ? { on: key === current, set: () => swapSide(() => setPicked(key)) } : undefined;
+  // Two shared objects, not one per row, so only the rows whose pick changed are drawn again.
+  const [on, off] = useMemo(() => {
+    const set = (key: string) => swapSide(() => setPicked(key));
+    return [
+      { on: true, set },
+      { on: false, set },
+    ];
+  }, []);
+  return (key: string) => (wide ? (key === current ? on : off) : undefined);
 }
 
 /** The filter pills above the log; a pick fades the list over to the new one. */
