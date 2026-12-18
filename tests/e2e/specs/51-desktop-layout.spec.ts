@@ -105,6 +105,22 @@ test('a long expense title beside the list wraps clear of the edit and close but
   expect(titleBox.height).toBeGreaterThan(30);
 });
 
+test('an expense open beside the list never scrolls sideways', async ({ newDevice, watch }) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  await addExpense(page, { title: 'Rent', amount: '1395.00' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/expenses');
+  await page.getByRole('link', { name: /^Rent\b/ }).click();
+  await expect(page.getByRole('button', { name: 'Delete' })).toBeVisible();
+
+  const panel = page.locator('.desk-panel');
+  const width = await panel.evaluate((p) => ({ scroll: p.scrollWidth, client: p.clientWidth }));
+  expect(width.scroll).toBeLessThanOrEqual(width.client);
+});
+
 test('a payment in the Expenses list opens beside it on a wide window, and × closes it', async ({
   newDevice,
   watch,

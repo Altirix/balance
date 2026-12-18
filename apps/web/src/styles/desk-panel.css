@@ -100,6 +100,13 @@
   display: none;
 }
 
+/* The side panel has no side padding for the footer to bleed over: it keeps to the panel's width,
+   so the panel never scrolls sideways (Expense detail's Refund and Delete). */
+.desk-panel--side .form-actions {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
 /* A long heading (Expense detail's title) wraps before the round buttons, not under them. */
 .desk-panel--side .amount-hero__title {
   padding-inline-end: var(--desk-panel-bar-room);
