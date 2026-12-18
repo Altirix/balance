@@ -25,7 +25,12 @@ import {
   type SavePictureDeps,
   type SavePictures,
 } from '../src/features/scan/save';
-import { boxInCrop, PLACES_CONTEXT, peekRect, peekSide } from '../src/features/receipt-pictures/peek';
+import {
+  boxInCrop,
+  PLACES_CONTEXT,
+  peekRect,
+  peekSide,
+} from '../src/features/receipt-pictures/peek';
 import {
   clampView,
   fitView,
