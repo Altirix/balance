@@ -17,7 +17,6 @@ import {
   readEvents,
   toStoredEventJson,
 } from '../db/event-store';
-import {} from '../db/group-security';
 import { DEMO_REFUSED_REASON, demoRefusesEvent } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import { parseJsonBody, toIssues } from '../http/request';

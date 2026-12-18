@@ -42,6 +42,15 @@ export function readBearerToken(header: string | undefined): string | null {
   return isGroupTokenFormat(token) ? token : null;
 }
 
+/**
+ * SHA-256 of a secret header that holds a 128-bit value in group token format (`X-Pin-Grant`,
+ * `X-Account-Session`), or null when the header is missing or malformed. Never throws.
+ */
+export function hashHeaderSecret(header: string | undefined): Uint8Array | null {
+  const value = header?.trim();
+  return value !== undefined && isGroupTokenFormat(value) ? hashGroupToken(value) : null;
+}
+
 /** Compares two token hashes in constant time. False when the lengths differ. */
 export function tokenHashesEqual(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && timingSafeEqual(a, b);

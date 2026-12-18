@@ -24,8 +24,8 @@ import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
  * client and the scan runtime are fakes that always fail.
  */
 
-export const IP = '198.51.100.20';
-export const ORIGIN = 'https://balance.example.org';
+const IP = '198.51.100.20';
+const ORIGIN = 'https://balance.example.org';
 const RP_ID = 'balance.example.org';
 export const PIN = '482916';
 export const DEVICE = 'device-a-0001';
@@ -75,7 +75,7 @@ export function fullApp(t: TestDb, extra: Partial<AppDeps> = {}, ssoOnly = false
 }
 
 /** Sends one request from the fixture IP. A body is sent as JSON. */
-export function send(
+export async function send(
   app: Hono,
   method: string,
   path: string,
@@ -87,7 +87,7 @@ export function send(
     init.body = JSON.stringify(body);
     (init.headers as Record<string, string>)['content-type'] = 'application/json';
   }
-  return app.request(path, init, socket(IP));
+  return await app.request(path, init, socket(IP));
 }
 
 export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });

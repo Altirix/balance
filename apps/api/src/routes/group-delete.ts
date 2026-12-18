@@ -12,7 +12,6 @@ import {
   deleteGroupByMember,
   finishGroupPurge,
 } from '../db/group-delete';
-import {} from '../db/group-security';
 import { keepGroup, type RetentionSettings } from '../db/retention';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';

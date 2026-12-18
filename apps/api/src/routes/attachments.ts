@@ -39,7 +39,6 @@ import {
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
 import { GroupNotFoundError } from '../db/event-store';
-import {} from '../db/group-security';
 import { announcedLength, readCapped } from '../http/capped-body';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';

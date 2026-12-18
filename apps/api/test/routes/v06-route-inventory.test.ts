@@ -247,7 +247,11 @@ describe('group routes', () => {
   it('need the PIN grant when the group has a PIN, except the unlock route', async () => {
     await setFirstPin(full.app, g);
     for (const key of GRANT_ROUTES) {
-      for (const headers of [{}, { 'x-pin-grant': newGroupToken() }, { 'x-pin-grant': 'x' }]) {
+      for (const headers of [
+        {},
+        { 'x-pin-grant': newGroupToken() },
+        { 'x-pin-grant': 'x' },
+      ] as Record<string, string>[]) {
         const res = await hit(full, key, g.id, { ...bearer(g.token), ...headers });
         expect({ key, status: res.status }).toEqual({ key, status: 403 });
       }
@@ -293,7 +297,8 @@ describe('group routes', () => {
   it('member actions need a signed-in account', async () => {
     for (const key of routesOf('group-grant-session')) {
       for (const session of [undefined, newGroupToken(), 'x']) {
-        const headers = session === undefined ? {} : { 'x-account-session': session };
+        const headers: Record<string, string> =
+          session === undefined ? {} : { 'x-account-session': session };
         const res = await hit(full, key, g.id, { ...bearer(g.token), ...headers });
         await expectError(res, 401, 'session_invalid');
       }
@@ -307,7 +312,8 @@ describe('account routes', () => {
   it('refuse a missing, unknown, or malformed session', async () => {
     for (const key of ACCOUNT_ROUTES) {
       for (const session of [undefined, newGroupToken(), 'x', '']) {
-        const headers = session === undefined ? {} : { 'x-account-session': session };
+        const headers: Record<string, string> =
+          session === undefined ? {} : { 'x-account-session': session };
         await expectError(await hit(full, key, '', headers), 401, 'session_invalid');
       }
     }
@@ -381,6 +387,6 @@ describe('member links', () => {
     const group = GroupResponse.parse(
       await (await send(full.app, 'GET', `/v1/groups/${g.id}`, bearer(g.token))).json(),
     );
-    expect(group.member_links.map((l) => l.member_id)).toEqual([CREATOR]);
+    expect(group.member_links?.map((l) => l.member_id)).toEqual([CREATOR]);
   });
 });
