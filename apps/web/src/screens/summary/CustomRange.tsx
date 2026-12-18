@@ -55,14 +55,24 @@ function DateBox({
       <span className="summary-custom__value" aria-hidden="true">
         {formatDayShort(value)}
       </span>
-      {/* The native picker sits over the box, unseen: a tap anywhere opens it. */}
+      {/* The native input sits over the box, unseen. Desktop browsers only focus it on a click,
+          so the click asks for the picker; one without showPicker keeps its own behaviour. */}
       <input
         id={id}
         className="summary-custom__input"
         type="date"
         value={value}
+        onClick={(e) => openPicker(e.currentTarget)}
         onChange={(e) => onPick(e.target.value)}
       />
     </div>
   );
+}
+
+function openPicker(input: HTMLInputElement) {
+  try {
+    input.showPicker?.();
+  } catch {
+    // Refused here (such as in a cross-origin frame): the input still takes typing.
+  }
 }

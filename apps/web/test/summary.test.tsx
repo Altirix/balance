@@ -253,6 +253,28 @@ describe('summary screen', () => {
     expect(await findHeroAmount('£ 170.00')).toBeInTheDocument();
   });
 
+  it('opens the date picker when the From or To box is clicked', async () => {
+    const opened: HTMLInputElement[] = [];
+    const proto = HTMLInputElement.prototype as { showPicker?: () => void };
+    const before = proto.showPicker;
+    proto.showPicker = function (this: HTMLInputElement) {
+      opened.push(this);
+    };
+    try {
+      await seedBalancesGroup(GROUP);
+      renderSummary();
+      await findHeroAmount('£ 120.00');
+      await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
+      const from = screen.getByLabelText(en.common.from);
+      const to = screen.getByLabelText(en.common.to);
+      await userEvent.click(from);
+      await userEvent.click(to);
+      expect(opened).toEqual([from, to]);
+    } finally {
+      proto.showPicker = before;
+    }
+  });
+
   it('offers four periods, with the period in the header pill (gap 82)', async () => {
     await seedBalancesGroup(GROUP);
     renderSummary();
