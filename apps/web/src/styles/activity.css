@@ -23,6 +23,16 @@
   font: inherit;
   font-size: var(--text-label);
   cursor: pointer;
+  /* Press and pick, as the shared parts do (styles/motion.css). */
+  transition:
+    transform var(--motion-press) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+.activity-pill:active {
+  transform: scale(var(--press-scale));
 }
 
 .activity-pill:hover {

@@ -874,7 +874,14 @@ button.more__row:hover {
   margin-top: var(--space-3);
 }
 
-/* The banners of the column. Empty (no banner) it takes no room. */
+/* The banners of the column: clear of the header pill above, with the same gap between
+   stacked banners as the board (HeaderNotices). Empty (no banner) it takes no room. */
+.app-notices {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+}
+
 .app-notices:empty {
   display: none;
 }

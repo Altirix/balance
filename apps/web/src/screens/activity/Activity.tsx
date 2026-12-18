@@ -30,6 +30,7 @@ import { ListSection, RollbackDialog, UndoShell } from './UndoDialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ActivityIcon } from '../../components/icons';
 import { useWide } from '../../features/layout/wide';
+import { swapContent } from '../../app/screen-move';
 
 /** Entries that the feed renders first, and how many more load as its end nears the screen. */
 const PAGE_SIZE = 50;
@@ -99,22 +100,15 @@ export function Activity() {
   return (
     <section aria-labelledby="screen-title" className="activity">
       <PageHeader title={t.common.activity} groupsBack />
-      <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
-        {FILTER_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            className="activity-pill"
-            aria-pressed={filter === key}
-            onClick={() => {
-              setFilter(key);
-              setLimit(PAGE_SIZE);
-            }}
-          >
-            {a.filters[key]}
-          </button>
-        ))}
-      </div>
+      <FilterPills
+        filter={filter}
+        onPick={(key) =>
+          swapContent(() => {
+            setFilter(key);
+            setLimit(PAGE_SIZE);
+          })
+        }
+      />
 
       {unavailable ? (
         <p className="activity-notice" role="alert">
@@ -262,4 +256,24 @@ function usePick(shown: readonly { key: string }[]) {
   const [picked, setPicked] = useState<string | null>(null);
   const current = shown.some((e) => e.key === picked) ? picked : (shown[0]?.key ?? null);
   return (key: string) => (wide ? { on: key === current, set: () => setPicked(key) } : undefined);
+}
+
+/** The filter pills above the log; a pick fades the list over to the new one. */
+function FilterPills({ filter, onPick }: { filter: FilterKey; onPick: (key: FilterKey) => void }) {
+  const a = t.activity;
+  return (
+    <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
+      {FILTER_KEYS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          className="activity-pill"
+          aria-pressed={filter === key}
+          onClick={() => onPick(key)}
+        >
+          {a.filters[key]}
+        </button>
+      ))}
+    </div>
+  );
 }
