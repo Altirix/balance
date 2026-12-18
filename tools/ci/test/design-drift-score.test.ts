@@ -8,10 +8,13 @@ const cells = { cell: 10, threshold: 16, shift: 1 };
 let browser: Browser;
 let page: Page;
 
+// A browser start can take over ten seconds on a busy CI runner.
+const LAUNCH_TIMEOUT_MS = 60_000;
+
 beforeAll(async () => {
   browser = await chromium.launch(chromiumLaunchOptions());
   page = await browser.newPage();
-});
+}, LAUNCH_TIMEOUT_MS);
 afterAll(async () => {
   await browser.close();
 });
