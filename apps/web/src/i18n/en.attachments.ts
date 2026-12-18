@@ -90,6 +90,8 @@ export const attachments = {
     loadFailed: 'We could not load this photo. Check your connection and try again.',
     retryLoad: 'Try loading again',
     alt: 'Photo of the receipt or expense',
+    /** The button over the page that opens it full screen to zoom. */
+    enlarge: 'Enlarge',
   },
   thumb: {
     unavailable: 'Not available',

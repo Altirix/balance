@@ -21,6 +21,7 @@
   font-family: var(--font-sans);
   font-size: var(--text-lg);
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 /* Member: "Member since 15 Dec · is owed overall". */

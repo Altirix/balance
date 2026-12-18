@@ -10,6 +10,7 @@ import {
   loadDriftCells,
   loadDriftList,
 } from '@balance/tools-ci/design-drift';
+import { fallbackText } from './painted-fonts.ts';
 
 /**
  * Pictures of each design screen, for spec 49.
@@ -200,6 +201,10 @@ export async function captureDesign(
     if (COMPARE_DIR !== '') await compare(browser, shot, screen, theme);
   }
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
+  // Every word on the screen was drawn by the app's own fonts, never a system fallback.
+  expect
+    .soft(await fallbackText(page), `text of ${screen.id} in a font the app does not ship`)
+    .toEqual([]);
   const now = page.viewportSize();
   if (viewport !== null && (now?.width !== viewport.width || now.height !== viewport.height))
     await page.setViewportSize(viewport);

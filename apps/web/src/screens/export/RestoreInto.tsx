@@ -40,8 +40,8 @@ interface Checked {
 type Phase =
   | { name: 'pick' }
   | { name: 'checking' }
-  | { name: 'check' }
   | { name: 'members' }
+  | { name: 'check' }
   | { name: 'running'; sent: number; total: number; photos: boolean }
   | { name: 'incomplete'; refused: number; stalled: boolean; code: string | null }
   | { name: 'done'; photoNote: string | null };
@@ -80,8 +80,8 @@ function confirmWords(plan: ReplacePlan) {
 
 /**
  * Restore a backup into the group that is open (the person's pick "Replace, can be undone").
- * Step 1 checks the file and shows what it holds, what it replaces here and the balances after.
- * Step 2 matches its members to this group's. The red sheet confirms, then the deletes, the
+ * Step 1 matches the backup's members to this group's. Step 2 shows what the file holds, what it
+ * replaces here and the balances after, with the names picked in step 1. The red sheet confirms, then the deletes, the
  * batch and the archives go out through the outbox, and the photos of a ZIP after them. Activity
  * shows the restore as one entry whose undo brings this group's data back.
  */
@@ -151,7 +151,7 @@ function useRestore(ctx: ExpenseScreenContext) {
       sent.current = null;
       setChoices(suggestBackupChoices(backupMembers(result), ctx.state));
       setFile({ prepared: result, photos, sha256, deviceId });
-      setPhase({ name: 'check' });
+      setPhase({ name: 'members' });
     } catch {
       setError(refusalText({ ok: false, code: 'invalid' }));
       setPhase({ name: 'pick' });
@@ -230,36 +230,35 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
   }
 
   const twice = duplicateChoices(r.choices);
-  const firstStep = phase.name === 'check';
+  const firstStep = phase.name === 'members';
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
       {header}
       <p className="import__progress-text">{s.step(firstStep ? 1 : 2)}</p>
       {firstStep ? (
-        <CheckStep prepared={file.prepared} plan={plan} groupName={groupName} />
-      ) : (
         <MembersStep
           prepared={file.prepared}
           ctx={ctx}
           choices={r.choices}
           twice={twice}
-          disabled={phase.name === 'running' || phase.name === 'incomplete'}
           onChange={(id, choice) => r.setChoices(new Map(r.choices).set(id, choice))}
         />
+      ) : (
+        <CheckStep prepared={file.prepared} plan={plan} groupName={groupName} />
       )}
       {planned.ok || planned.code === 'members' ? null : (
         <p role="alert" className="field__error">
           {replaceRefusalText(planned.code, file.prepared, ctx.currency)}
         </p>
       )}
-      {firstStep || phase.name === 'members' ? (
+      {firstStep || phase.name === 'check' ? (
         <div className="button-row">
           <button
             ref={firstStep ? undefined : buttonRef}
             type="button"
             className="button"
-            disabled={!planned.ok || (!firstStep && twice.size > 0)}
-            onClick={() => (firstStep ? r.setPhase({ name: 'members' }) : setConfirming(true))}
+            disabled={!planned.ok || twice.size > 0}
+            onClick={() => (firstStep ? r.setPhase({ name: 'check' }) : setConfirming(true))}
           >
             {firstStep ? s.next : s.replace(groupName)}
           </button>
@@ -371,7 +370,7 @@ interface CheckStepProps {
   groupName: string;
 }
 
-/** Step 1: what the file holds, what it replaces here, and the balances after. */
+/** Step 2: what the file holds, what it replaces here, and the balances after. */
 function CheckStep({ prepared, plan, groupName }: CheckStepProps) {
   const p = prepared.preview;
   const i = t.exportData.import;
@@ -427,12 +426,11 @@ interface MembersStepProps {
   ctx: ExpenseScreenContext;
   choices: ReadonlyMap<string, BackupMemberChoice>;
   twice: ReadonlySet<string>;
-  disabled: boolean;
   onChange: (backupId: string, choice: BackupMemberChoice) => void;
 }
 
-/** Step 2: each member of the backup becomes a member of this group, or a new one. */
-function MembersStep({ prepared, ctx, choices, twice, disabled, onChange }: MembersStepProps) {
+/** Step 1: each member of the backup becomes a member of this group, or a new one. */
+function MembersStep({ prepared, ctx, choices, twice, onChange }: MembersStepProps) {
   const members = backupMembers(prepared);
   const here = Object.values(ctx.state.members);
   const options = [NEW, ...here.map((m) => `${MEMBER_PREFIX}${m.id}`)];
@@ -459,7 +457,6 @@ function MembersStep({ prepared, ctx, choices, twice, disabled, onChange }: Memb
                   return takenElsewhere(option) ? s.optionTaken(name) : name;
                 }}
                 invalid={twice.has(member.id)}
-                disabled={disabled}
                 onChange={(option) =>
                   onChange(
                     member.id,

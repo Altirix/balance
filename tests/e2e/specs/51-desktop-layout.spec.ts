@@ -68,6 +68,59 @@ test('opening expenses beside the list on a wide window keeps the list where it 
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
 });
 
+test('a long expense title beside the list wraps clear of the edit and close buttons', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  const title = 'Energy · 26th Oct. 2026 - 25th Nov. 2026 electricity and gas';
+  await addExpense(page, { title, amount: '354.88' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/expenses');
+  await page.getByRole('link', { name: /^Energy\b/ }).click();
+  const heading = page.getByRole('heading', { level: 1, name: title });
+  await expect(heading).toBeVisible();
+
+  const titleBox = await heading.boundingBox();
+  const editBox = await page.getByRole('link', { name: 'Edit expense' }).boundingBox();
+  const closeBox = await page.getByRole('link', { name: 'Close' }).boundingBox();
+  if (titleBox === null || editBox === null || closeBox === null) throw new Error('not drawn');
+  // The title wraps (it is taller than one line) and every line ends before the buttons.
+  const lines = await heading.evaluate((h) => {
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    return [...range.getClientRects()].map((r) => ({
+      right: r.right,
+      top: r.top,
+      bottom: r.bottom,
+    }));
+  });
+  for (const button of [editBox, closeBox]) {
+    const beside = lines.filter((l) => l.bottom > button.y && l.top < button.y + button.height);
+    for (const line of beside) expect(line.right).toBeLessThanOrEqual(button.x);
+  }
+  expect(titleBox.height).toBeGreaterThan(30);
+});
+
+test('an expense open beside the list never scrolls sideways', async ({ newDevice, watch }) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  await addExpense(page, { title: 'Rent', amount: '1395.00' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/expenses');
+  await page.getByRole('link', { name: /^Rent\b/ }).click();
+  await expect(page.getByRole('button', { name: 'Delete' })).toBeVisible();
+
+  const panel = page.locator('.desk-panel');
+  const width = await panel.evaluate((p) => ({ scroll: p.scrollWidth, client: p.clientWidth }));
+  expect(width.scroll).toBeLessThanOrEqual(width.client);
+});
+
 test('a payment in the Expenses list opens beside it on a wide window, and × closes it', async ({
   newDevice,
   watch,
@@ -214,4 +267,73 @@ test('a form footer ends at the bottom edge, with no space under it, on a short 
     expect(gap, `space under the footer at ${size.width}px`).toBeGreaterThanOrEqual(0);
     expect(gap, `space under the footer at ${size.width}px`).toBeLessThanOrEqual(24);
   }
+});
+
+test('on a wide window Back leads the header, and the group name stays put with or without it', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/more/members');
+  const header = page.getByRole('banner');
+  const back = header.getByRole('link', { name: 'Back' });
+  const group = header.getByText('Flat 12', { exact: true }).filter({ visible: true });
+  const backBox = await back.boundingBox();
+  const groupBox = await group.boundingBox();
+  expect(backBox, 'Back in the header').not.toBeNull();
+  expect(groupBox, 'group name in the header').not.toBeNull();
+  expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(groupBox!.x);
+
+  await page.goto('/group');
+  await expect(header.getByRole('link', { name: 'Back' })).toHaveCount(0);
+  const topLevel = await group.boundingBox();
+  // Where the title's text starts (its "/ " is drawn before it), not where its box starts.
+  const title = header.locator('.page-header__title').filter({ visible: true });
+  const textX = () =>
+    title.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().x;
+    });
+  const titleX = await textX();
+  await page.goto('/expenses');
+  await expect(title).toHaveText(/expenses/i);
+  expect(await textX(), 'title right after the name on every screen').toBeCloseTo(titleX, 0);
+  expect(topLevel!.x, 'group name in the same place as on a screen with Back').toBeCloseTo(
+    groupBox!.x,
+    0,
+  );
+});
+
+test('Edit expense opens beside a narrower list on a wide window, with Save in view', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  for (let i = 1; i <= 8; i += 1) await addExpense(page, { title: `Shop ${i}`, amount: `${i}.00` });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/expenses');
+  const list = page.locator('.app-desk__main');
+  await page.getByRole('link', { name: /^Shop 3\b/ }).click();
+  const listBeside = (await list.boundingBox())?.width ?? 0;
+
+  await page.getByRole('link', { name: 'Edit expense' }).click();
+  const form = page.locator('.desk-panel');
+  await expect(form.getByRole('button', { name: 'Save changes' })).toBeInViewport();
+  // The list stays beside the form, narrower than beside an open expense, and in reach.
+  const listBox = await list.boundingBox();
+  const formBox = await form.boundingBox();
+  expect(listBox && formBox && listBox.x + listBox.width <= formBox.x).toBe(true);
+  expect(listBox?.width ?? 0).toBeLessThan(listBeside);
+  await expect(page.locator('.desk-panel__scrim')).toHaveCount(0);
+
+  // Opening another expense from the list leaves the untouched form.
+  await page.getByRole('link', { name: /^Shop 5\b/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shop 5' })).toBeVisible();
 });

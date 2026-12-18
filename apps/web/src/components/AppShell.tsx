@@ -61,7 +61,7 @@ export function AppShell({ withNav }: AppShellProps) {
   const first = useRef(true);
   const session = useGroupSession();
   const wideWindow = useWide();
-  // On a wide window some sheets open as a panel over the screen they belong to.
+  // On a wide window some sheets open as a panel beside the screen they belong to.
   const panel = wideWindow && withNav ? panelOf(pathname) : null;
   const sheet = withNav && isSheetPath(pathname) && panel === null;
   // The history trail that Back uses to tell "pop" from "replace" (features/navigation/up.ts).
@@ -129,7 +129,7 @@ export function AppShell({ withNav }: AppShellProps) {
               <Outlet />
             ) : panel !== null ? (
               <Suspense fallback={null}>
-                <DeskPanel panel={panel} side={side} />
+                <DeskPanel panel={panel} />
               </Suspense>
             ) : (
               <div className="app-desk">

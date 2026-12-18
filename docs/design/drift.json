@@ -164,14 +164,6 @@
       "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "add-expense-desktop.dark": {
-      "max": 5,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "add-expense-desktop.light": {
-      "max": 5,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "add-expense-items-charges.dark": {
       "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
@@ -905,8 +897,8 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "restore-into-confirm.light": {
-      "max": 7,
-      "why": "Board drawn from the app on 17 Dec (PR 222) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
+      "max": 9,
+      "why": "Board redrawn from the app on 18 Dec (PR 233, sheet over step 2) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text."
     },
     "restore-into-done.dark": {
       "max": 5,

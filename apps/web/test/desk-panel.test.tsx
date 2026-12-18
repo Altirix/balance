@@ -45,17 +45,19 @@ afterEach(async () => {
 });
 
 describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopExpenses)', () => {
-  it('opens Add expense over Balances, and Escape closes it like Back', async () => {
+  it('opens Add expense beside Balances, which stays in reach, and Escape closes it like Back', async () => {
     const router = renderAt('/group');
     await userEvent.click(await screen.findByRole('link', { name: en.common.addExpense }));
-    const panel = await screen.findByRole('dialog', { name: en.expenses.form.titleAdd });
-    expect(within(panel).getByRole('link', { name: en.common.close })).toBeInTheDocument();
-    // Balances stays behind the panel, out of reach while it is open.
-    expect(document.querySelector('.app-desk')).toHaveAttribute('inert');
-    expect(screen.getByRole('link', { name: en.common.addExpense, hidden: true })).toBeTruthy();
+    const title = await screen.findByRole('heading', { level: 1, name: en.expenses.form.titleAdd });
+    const panel = title.closest<HTMLElement>('.desk-panel');
+    expect(panel).not.toBeNull();
+    expect(within(panel!).getByRole('link', { name: en.common.close })).toBeInTheDocument();
+    // Balances stays beside the form, not dimmed or out of reach.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('link', { name: en.common.addExpense })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/group'));
-    expect(screen.queryByRole('dialog', { name: en.expenses.form.titleAdd })).toBeNull();
+    expect(screen.queryByRole('heading', { name: en.expenses.form.titleAdd })).toBeNull();
   });
 
   it('shows an expense beside the Expenses list, with no dimmed page', async () => {

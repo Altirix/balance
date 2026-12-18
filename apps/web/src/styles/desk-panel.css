@@ -1,37 +1,16 @@
 /*
  * A screen opened as a panel on a wide window (components/DeskPanel.tsx).
- * Modal (boards DesktopAddExpense, DesktopSettleUp): 460px on the right, 12px from the window
- * edges, over the page dimmed by a scrim; its own bar on top, the footer at its bottom edge.
  * Side (board DesktopExpenses): the right column beside the page, with its own bar.
+ * Form (boards DesktopAddExpense, DesktopSettleUp, DesktopEditExpense): a frame with its own bar
+ * on top and the footer at its bottom edge, beside the page: the page 40%, the form 60%, with no
+ * scrim, so the page stays in view and in reach while the form is filled in.
  */
-.desk-panel__scrim {
-  position: fixed;
-  z-index: 20;
-  inset: 0;
-  background: var(--color-sheet-scrim);
-}
-
 .desk-panel {
   --size-nav-space: 0px;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-}
-
-.desk-panel--modal {
-  position: fixed;
-  z-index: 21;
-  /* Its right edge lines up with the header pill's (desktop.css --size-content-max), so it opens
-     over the page it came from, not at the far edge of a wide window. */
-  inset: var(--space-3) max(var(--space-6), calc((100vw - var(--size-content-max)) / 2))
-    var(--space-3) auto;
-  width: min(560px, calc(100vw - 2 * var(--space-3)));
-  overflow-y: auto;
-  padding: var(--space-3) var(--space-6) 0;
-  border-radius: var(--radius-card);
-  background: var(--color-bg);
-  box-shadow: var(--shadow-sheet);
 }
 
 /* The panel's bar: the header pill's look, kept on top while the panel scrolls. */
@@ -45,13 +24,35 @@
   color: var(--color-on-header);
 }
 
-.desk-panel--modal > .desk-panel__bar {
+.app-desk--form {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+/* Level with the top of the page beside it, where it stays while the page scrolls; it fills the
+   window down to 12px from the bottom edge and scrolls itself, so its footer stays at
+   the bottom. */
+.desk-panel--form {
+  --desk-form-top: calc(var(--size-header-space) + var(--space-6) + env(safe-area-inset-top));
+  position: sticky;
+  top: var(--desk-form-top);
+  height: calc(100dvh - var(--desk-form-top) - var(--space-3));
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-6) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+}
+
+.desk-panel--form > .desk-panel__bar {
   position: sticky;
   z-index: 6;
   top: 0;
+  /* The panel's colour around the bar's top half and the gap above it, so what scrolls under the
+     bar does not show above it or past its round ends. */
+  box-shadow: 0 calc(var(--space-3) * -1) 0 var(--space-3) var(--color-bg);
 }
 
-.desk-panel--modal .form-actions {
+.desk-panel--form .form-actions {
   bottom: 0;
   margin-top: auto;
   padding-bottom: var(--space-3);
@@ -70,7 +71,16 @@
   padding-top: var(--space-6);
 }
 
-/* The screen's action, then × (Back closes the panel) as the last round button. */
+/* The screen's action, then × (Back closes the panel) as the last round button. The room they
+   take on the heading's line: one 44px button and its gap each, two with an action. */
+.desk-panel--side {
+  --desk-panel-bar-room: calc(var(--size-touch) + var(--space-2));
+}
+
+.desk-panel--side:has(> .desk-panel__bar .page-header__action) {
+  --desk-panel-bar-room: calc(2 * (var(--size-touch) + var(--space-2)));
+}
+
 .desk-panel--side > .desk-panel__bar {
   position: absolute;
   top: var(--space-4);
@@ -89,4 +99,16 @@
 
 .desk-panel--side .desk-panel__bar .page-header__title {
   display: none;
+}
+
+/* The side panel has no side padding for the footer to bleed over: it keeps to the panel's width,
+   so the panel never scrolls sideways (Expense detail's Refund and Delete). */
+.desk-panel--side .form-actions {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+/* A long heading (Expense detail's title) wraps before the round buttons, not under them. */
+.desk-panel--side .amount-hero__title {
+  padding-inline-end: var(--desk-panel-bar-room);
 }
