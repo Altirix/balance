@@ -339,9 +339,10 @@ async function sendableRows(
  * run retries the same event IDs (D06). `beforeRequest` renews the sync lock.
  *
  * Each round reads one window of rows after `done`: the local order up to which every row is
- * confirmed, rejected, or was not waiting. New rows only ever come after it, and a row that goes
- * back to `pending` keeps `done` where it was, so a long outbox (an import of 10,000 events) is
- * read and checked once, not once for each batch.
+ * confirmed, rejected, or was not waiting. A row that goes back to `pending` keeps `done` where
+ * it was, so a long outbox (an import of 10,000 events) is read and checked once, not once for
+ * each batch. New rows come after `done` while the group has any outbox row; one added after the
+ * outbox emptied goes in the next run, which the engine starts when it sees the row.
  */
 export async function pushOutbox(
   db: BalanceDb,
