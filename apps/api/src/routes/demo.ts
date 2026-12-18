@@ -1,10 +1,10 @@
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { DemoInfo, DemoResponse } from '@balance/schema';
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
 import { readCurrentDemo, resetDemoGroup, type CurrentDemo } from '../demo/reset';
-import { errorBody } from '../http/errors';
+import { routeNotFound } from '../http/errors';
 import type { RateLimits } from '../security/rate-limit';
 import type { GroupStateLoader } from '../sync/state-loader';
 
@@ -20,8 +20,6 @@ export interface DemoSwitch {
 export function demoInfo(demo: CurrentDemo, resetHours: number): DemoInfo {
   return { resets_at: demo.nextResetAt.toISOString(), reset_hours: resetHours };
 }
-
-const notFound = (c: Context): Response => c.json(errorBody('not_found', 'Route not found.'), 404);
 
 /**
  * `GET /demo` (D36): the link of the current demo group, for the "Try the demo" entry of the start
@@ -39,7 +37,7 @@ export function demoRoutes(
 ): Hono {
   const routes = new Hono();
   const guard = createMiddleware(async (c, next) => {
-    if (!demo.enabled()) return notFound(c);
+    if (!demo.enabled()) return routeNotFound(c);
     await next();
   });
   routes.get(DEMO_PATH, guard, rate.rates, async (c) => {

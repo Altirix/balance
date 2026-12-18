@@ -5,7 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import { DEFAULT_LIMITS, type ApiConfig, type LimitsConfig, type PasskeyConfig } from './config';
 import type { Database } from './db/client';
 import { isInputDataError } from './db/storable';
-import { errorBody } from './http/errors';
+import { errorBody, routeNotFound } from './http/errors';
 import { attachmentRoutes, ATTACHMENT_PATH } from './routes/attachments';
 import type { SsoSetup } from './accounts/sso/setup';
 import { accountRoutes } from './routes/accounts';
@@ -243,7 +243,7 @@ export function createApp(deps: AppDeps): Hono {
   }
   app.route(API_PREFIX, v1);
 
-  app.notFound((c) => c.json(errorBody('not_found', 'Route not found.'), 404));
+  app.notFound(routeNotFound);
 
   app.onError((err, c) => {
     const refused = refusalResponse(c, err);

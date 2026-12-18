@@ -15,24 +15,31 @@ export function toIssues(error: z.core.$ZodError): ErrorIssue[] {
 
 /**
  * Reads the JSON body and parses it with `schema`. Returns a 400 `invalid_json` or
- * `invalid_request` response on failure.
+ * `invalid_request` response on failure. With `secret` (bodies that hold a PIN, a token, a grant,
+ * or a code) every failure is the same 400 `invalid_request` with no issue list, so nothing of the
+ * body comes back.
  */
 export async function parseJsonBody<S extends z.ZodMiniType>(
   c: Context,
   schema: S,
+  options: { secret?: boolean } = {},
 ): Promise<ParsedBody<z.infer<S>>> {
+  const secret = options.secret === true;
   let raw: unknown;
   try {
     raw = await c.req.json();
   } catch {
-    return {
-      ok: false,
-      response: c.json(errorBody('invalid_json', 'Request body is not valid JSON.'), 400),
-    };
+    if (!secret) {
+      return {
+        ok: false,
+        response: c.json(errorBody('invalid_json', 'Request body is not valid JSON.'), 400),
+      };
+    }
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
-    const body = errorBody('invalid_request', 'Request body is invalid.', toIssues(parsed.error));
+    const issues = secret ? undefined : toIssues(parsed.error);
+    const body = errorBody('invalid_request', 'Request body is invalid.', issues);
     return { ok: false, response: c.json(body, 400) };
   }
   return { ok: true, data: parsed.data };

@@ -25,7 +25,7 @@ import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
 import { announcedLength, readCapped } from '../http/capped-body';
 import { refuseInDemo } from '../demo/refuse';
-import { errorBody } from '../http/errors';
+import { errorBody, routeNotFound } from '../http/errors';
 import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
 import { scanIpKey } from '../scan/ip-key';
 import type { ScanImage } from '../scan/provider';
@@ -51,8 +51,6 @@ export interface ScanRoutesOptions {
   maxTrackedKeys: number;
   now?: () => number;
 }
-
-const notFound = (c: Context): Response => c.json(errorBody('not_found', 'Route not found.'), 404);
 
 /** Safe wire shape of a job view. Holds the job ID, the status, and the draft or reason. */
 function wire(jobId: string, view: ScanJobView): Record<string, unknown> {
@@ -296,7 +294,7 @@ export function scanRoutes(
 
   // Scan off: a plain 404 before any auth, so the route does not exist for a stranger.
   const guard = createMiddleware(async (c, next) => {
-    if (!scan.enabled()) return notFound(c);
+    if (!scan.enabled()) return routeNotFound(c);
     if (c.req.method === 'POST') marks.set(c.req.raw, scan.dropMark());
     await next();
   });
@@ -416,9 +414,9 @@ export function scanRoutes(
   routes.get(SCAN_JOB_PATH, rate.pull, (c) => {
     const group = c.get('group');
     const jobId = c.req.param('jobId');
-    if (jobId.length !== SCAN_JOB_ID_LENGTH) return notFound(c);
+    if (jobId.length !== SCAN_JOB_ID_LENGTH) return routeNotFound(c);
     const view = scan.read(group.id, jobId);
-    if (view === null) return notFound(c);
+    if (view === null) return routeNotFound(c);
     return c.json(wire(jobId, view));
   });
 
