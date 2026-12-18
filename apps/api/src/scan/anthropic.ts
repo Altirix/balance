@@ -5,8 +5,16 @@ import {
   type ScanOcrLines,
 } from '@balance/schema';
 import type { LimitsConfig } from '../config';
-import { isPlainUrl, parseInteger, readInt, type Get } from '../env';
-import { checkApiKey, checkModel, postWithRetry, stripSchema, type ScanHttpOptions } from './http';
+import { readInt, type Get } from '../env';
+import {
+  checkApiKey,
+  checkModel,
+  jsonPostRuntime,
+  readBaseUrl,
+  readRequestSeconds,
+  stripSchema,
+  type ScanHttpOptions,
+} from './http';
 import { SCAN_SYSTEM_PROMPT } from './prompt';
 import {
   readerFromAnswers,
@@ -147,14 +155,8 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRu
     });
   }
 
-  /** The answer text of a 200 body. */
-  function answerOf(text: string): string {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      throw new ScanRuntimeError('bad_output', 'empty');
-    }
+  /** The answer text of a parsed 2xx body. */
+  function answerOf(parsed: unknown): string {
     const answer = readAnswer(parsed);
     if (answer === null) throw new ScanRuntimeError('bad_output', 'empty');
     if (answer.stopReason === 'refusal') throw new ScanRuntimeError('bad_output', 'refusal');
@@ -168,29 +170,20 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRu
     return answer.text;
   }
 
-  return {
-    maxPhotos: SCAN_MAX_PHOTOS,
-    async infer(images, signal, ocr = null) {
-      if (images.length < 1 || images.length > SCAN_MAX_PHOTOS) {
-        throw new ScanRuntimeError('internal', 'photo_count');
-      }
-      const text = await postWithRetry(
-        {
-          url,
-          headers: {
-            'content-type': 'application/json',
-            'x-api-key': key,
-            'anthropic-version': ANTHROPIC_API_VERSION,
-          },
-          body: body(images, ocr),
-          requestTimeoutMs: config.requestTimeoutMs,
-        },
-        signal,
-        options,
-      );
-      return answerOf(text);
+  return jsonPostRuntime(
+    {
+      url,
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': ANTHROPIC_API_VERSION,
+      },
+      requestTimeoutMs: config.requestTimeoutMs,
     },
-  };
+    body,
+    answerOf,
+    options,
+  );
 }
 
 /**
@@ -231,28 +224,17 @@ function configure(
       issues.push('SCAN_ANTHROPIC_BASE_URL is for tests only and needs API_ENV=development');
       baseUrl = null;
     } else {
-      baseUrl = isPlainUrl(override, true) ? override.replace(/\/+$/, '') : null;
-      if (baseUrl === null) {
-        issues.push(
-          'SCAN_ANTHROPIC_BASE_URL must be an http or https URL with no user, password, query, ' +
-            'or fragment',
-        );
-      }
+      baseUrl = readBaseUrl('SCAN_ANTHROPIC_BASE_URL', override, issues);
     }
   }
 
-  const jobSeconds = shared.timeoutMs / 1000;
-  const requestSeconds = parseInteger(
-    get('SCAN_ANTHROPIC_TIMEOUT_SECONDS') ??
-      String(Math.min(DEFAULT_SCAN_ANTHROPIC_TIMEOUT_SECONDS, jobSeconds)),
-    1,
-    jobSeconds,
+  const requestSeconds = readRequestSeconds(
+    get,
+    'SCAN_ANTHROPIC_TIMEOUT_SECONDS',
+    DEFAULT_SCAN_ANTHROPIC_TIMEOUT_SECONDS,
+    shared.timeoutMs,
+    issues,
   );
-  if (requestSeconds === undefined) {
-    issues.push(
-      `SCAN_ANTHROPIC_TIMEOUT_SECONDS must be an integer from 1 to SCAN_TIMEOUT_SECONDS (${jobSeconds})`,
-    );
-  }
 
   if (
     apiKey === undefined ||

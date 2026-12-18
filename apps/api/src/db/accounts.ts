@@ -108,7 +108,12 @@ export interface SessionTerms {
   linkOnly?: boolean;
 }
 
-/** Stores the session of a device. At the cap the oldest sessions of the account go. */
+/**
+ * Stores the session of a device. At the cap the oldest sessions of the account go. A session hash
+ * that another account holds is refused (`in_use`), so the caller's transaction rolls back and no
+ * one-use code is spent: the device would else think it signed in to this account while its
+ * session still opens the other one. The same hash on the same account is kept (a retried call).
+ */
 export async function putSession(
   tx: Transaction,
   accountId: string,
@@ -116,6 +121,14 @@ export async function putSession(
   date: string,
   terms: SessionTerms = {},
 ) {
+  const [holder] = await tx
+    .select({ accountId: accountSessions.accountId })
+    .from(accountSessions)
+    .where(eq(accountSessions.sessionHash, sessionHash));
+  if (holder !== undefined) {
+    if (holder.accountId !== accountId) throw new AccountRefusal('in_use');
+    return;
+  }
   const ofAccount = eq(accountSessions.accountId, accountId);
   const [held] = await tx.select({ n: count() }).from(accountSessions).where(ofAccount);
   const over = (held?.n ?? 0) - MAX_SESSIONS_PER_ACCOUNT + 1;
@@ -128,16 +141,16 @@ export async function putSession(
       .limit(over);
     await tx.delete(accountSessions).where(inArray(accountSessions.id, oldest));
   }
-  await tx
-    .insert(accountSessions)
-    .values({
+  // A hash stored by another transaction meanwhile is a unique violation: `in_use`.
+  await unique(() =>
+    tx.insert(accountSessions).values({
       sessionHash,
       accountId,
       createdOn: date,
       expiresOn: terms.expiresOn ?? null,
       linkOnly: terms.linkOnly ?? false,
-    })
-    .onConflictDoNothing();
+    }),
+  );
 }
 
 /** Creates an account with its first passkey and the session of the device. */

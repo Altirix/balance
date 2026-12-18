@@ -3,7 +3,7 @@ import type { AttachmentMime } from '@balance/schema';
 import type { Database } from '../db/client';
 import { GroupNotFoundError } from '../db/event-store';
 import { assertCredentials, type RequestCredentials } from '../db/group-security';
-import { attachmentObjects, events, groups } from '../db/schema/index';
+import { attachmentObjects, events } from '../db/schema/index';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import { checkAttachmentQuota, type GroupQuota } from '../security/quota';
@@ -23,6 +23,21 @@ import { lockGroupRow } from '../db/group-security';
  * primary key lets one win), and so that the object store is never called under the row lock: a
  * slow store must not stop the sync of the group.
  */
+
+/** The ledger row of one file. */
+const fileRow = (groupId: string, attachmentId: string) =>
+  and(eq(attachmentObjects.groupId, groupId), eq(attachmentObjects.attachmentId, attachmentId));
+
+/** Events that name a file: its group and attachment ID, as values or as columns of a query. */
+const namesFile = (file: {
+  groupId: string | typeof attachmentObjects.groupId;
+  attachmentId: string | typeof attachmentObjects.attachmentId;
+}) =>
+  and(
+    eq(events.groupId, file.groupId),
+    eq(events.entityType, 'attachment'),
+    eq(events.entityId, file.attachmentId),
+  );
 
 /** The attachment ID holds a file with another hash. IDs are never reused. */
 export class AttachmentConflictError extends Error {
@@ -115,11 +130,7 @@ export async function releaseAttachment(
   groupId: string,
   attachmentId: string,
 ): Promise<void> {
-  await db
-    .delete(attachmentObjects)
-    .where(
-      and(eq(attachmentObjects.groupId, groupId), eq(attachmentObjects.attachmentId, attachmentId)),
-    );
+  await db.delete(attachmentObjects).where(fileRow(groupId, attachmentId));
 }
 
 /** True when the ledger still holds the row (the group or the file was not deleted meanwhile). */
@@ -131,9 +142,7 @@ export async function attachmentRowExists(
   const rows = await db
     .select({ n: sql<number>`1` })
     .from(attachmentObjects)
-    .where(
-      and(eq(attachmentObjects.groupId, groupId), eq(attachmentObjects.attachmentId, attachmentId)),
-    )
+    .where(fileRow(groupId, attachmentId))
     .limit(1);
   return rows.length > 0;
 }
@@ -153,9 +162,7 @@ export async function findAttachment(
   const [row] = await db
     .select({ bytes: attachmentObjects.bytes, mime: attachmentObjects.mime })
     .from(attachmentObjects)
-    .where(
-      and(eq(attachmentObjects.groupId, groupId), eq(attachmentObjects.attachmentId, attachmentId)),
-    );
+    .where(fileRow(groupId, attachmentId));
   return row ?? null;
 }
 
@@ -195,29 +202,20 @@ export async function collectOrphanAttachments(
   options: CollectOptions,
 ): Promise<CollectResult> {
   const cutoff = new Date((options.now ?? new Date()).getTime() - options.graceSeconds * 1000);
-  const named = (
-    groupId: typeof attachmentObjects.groupId,
-    id: typeof attachmentObjects.attachmentId,
-  ) =>
-    exists(
-      db
-        .select({ one: sql`1` })
-        .from(events)
-        .where(
-          and(
-            eq(events.groupId, groupId),
-            eq(events.entityType, 'attachment'),
-            eq(events.entityId, id),
-          ),
-        ),
-    );
   const candidates = await db
     .select({ groupId: attachmentObjects.groupId, attachmentId: attachmentObjects.attachmentId })
     .from(attachmentObjects)
     .where(
       and(
         lt(attachmentObjects.createdAt, cutoff),
-        not(named(attachmentObjects.groupId, attachmentObjects.attachmentId)),
+        not(
+          exists(
+            db
+              .select({ one: sql`1` })
+              .from(events)
+              .where(namesFile(attachmentObjects)),
+          ),
+        ),
       ),
     )
     .orderBy(attachmentObjects.createdAt)
@@ -226,28 +224,16 @@ export async function collectOrphanAttachments(
   const result: CollectResult = { checked: candidates.length, deleted: 0, failed: 0 };
   for (const { groupId, attachmentId } of candidates) {
     const removed = await db.transaction(async (tx) => {
-      await tx.select({ id: groups.id }).from(groups).where(eq(groups.id, groupId)).for('update');
+      await lockGroupRow(tx, groupId);
       const [still] = await tx
         .select({ one: sql<number>`1` })
         .from(events)
-        .where(
-          and(
-            eq(events.groupId, groupId),
-            eq(events.entityType, 'attachment'),
-            eq(events.entityId, attachmentId),
-          ),
-        )
+        .where(namesFile({ groupId, attachmentId }))
         .limit(1);
       if (still !== undefined) return false;
       const gone = await tx
         .delete(attachmentObjects)
-        .where(
-          and(
-            eq(attachmentObjects.groupId, groupId),
-            eq(attachmentObjects.attachmentId, attachmentId),
-            lt(attachmentObjects.createdAt, cutoff),
-          ),
-        )
+        .where(and(fileRow(groupId, attachmentId), lt(attachmentObjects.createdAt, cutoff)))
         .returning({ id: attachmentObjects.attachmentId });
       return gone.length > 0;
     });

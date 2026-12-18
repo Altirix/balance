@@ -1,3 +1,4 @@
+import { isPlainUrl } from '../env';
 import { createFilesystemStorage } from './filesystem';
 import { createMemoryStorage } from './memory';
 import { createS3Storage, type S3Storage } from './s3';
@@ -26,14 +27,6 @@ export type ObjectStorageConfig =
   | { driver: 'memory' };
 
 type Get = (key: string) => string | undefined;
-
-function validUrl(raw: string): boolean {
-  try {
-    return ['http:', 'https:'].includes(new URL(raw).protocol);
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Reads the object storage settings. Pushes a problem into `issues` for each bad setting; the
@@ -67,8 +60,12 @@ export function parseObjectStorageConfig(
   }
   const endpoint = get('OBJECT_STORAGE_ENDPOINT');
   if (endpoint === undefined) issues.push('OBJECT_STORAGE_ENDPOINT is required');
-  else if (!validUrl(endpoint)) {
-    issues.push('OBJECT_STORAGE_ENDPOINT must be an http:// or https:// URL');
+  else if (!isPlainUrl(endpoint, true)) {
+    // A user and password in the address would sit in every request URL, and a query or a
+    // fragment would swallow the bucket and key that the adapter appends.
+    issues.push(
+      'OBJECT_STORAGE_ENDPOINT must be an http:// or https:// URL with no user, password, query, or fragment',
+    );
   }
   const accessKey = get('OBJECT_STORAGE_ACCESS_KEY');
   if (accessKey === undefined) issues.push('OBJECT_STORAGE_ACCESS_KEY is required');
