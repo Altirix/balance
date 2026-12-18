@@ -341,3 +341,19 @@ test('Edit expense opens beside a narrower list on a wide window, with Save in v
   await page.getByRole('link', { name: /^Shop 5\b/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shop 5' })).toBeVisible();
 });
+
+test('the split card stays in place when the Items tab hides the Preset pill', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await page.goto('/group/add');
+  await expect(page.getByRole('button', { name: /^Preset/ })).toBeVisible();
+  const top = async () => (await page.getByRole('tab', { name: 'Equal' }).boundingBox())?.y;
+  const withPill = await top();
+  await page.getByRole('tab', { name: 'Items' }).click();
+  await expect(page.getByRole('button', { name: /^Preset/ })).toHaveCount(0);
+  expect(await top()).toBe(withPill);
+});
