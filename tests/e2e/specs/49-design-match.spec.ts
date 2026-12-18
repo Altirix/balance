@@ -874,6 +874,12 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Add expense' }).click();
     await page.getByRole('heading', { level: 1, name: 'New expense' }).waitFor();
   },
+  'scan-panel-desktop': async (page) => {
+    await REACH['add-expense-desktop']!(page);
+    // The scan starts in the same panel, in place of New expense.
+    await page.locator('.desk-panel').getByRole('link', { name: /^Scan/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Read a receipt' }).waitFor();
+  },
   'settle-up-desktop': async (page) => {
     await REACH['balances-desktop']!(page);
     await page.getByRole('link', { name: 'Settle up' }).click();
