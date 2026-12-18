@@ -1,5 +1,6 @@
 import { useContext, type ReactNode, type Ref } from 'react';
 import { Link, useLocation, useNavigate } from '../app/router';
+import { panelOf } from '../features/layout/panels';
 import { upTarget } from '../features/navigation/up';
 import { t } from '../i18n';
 import { ChevronLeftIcon, CloseIcon } from './icons';
@@ -21,6 +22,11 @@ interface PageHeaderProps {
   backState?: unknown;
   /** For a view that is not a route: a back button that calls this instead of a link. */
   onBack?: () => void;
+  /**
+   * `onBack` goes to another step of this screen, not away from it: in a desktop panel it keeps
+   * the back arrow, as the panel stays open.
+   */
+  backWithin?: boolean;
   /** A top-level group tab: Back goes up to the group list (`GroupsBack`). */
   groupsBack?: boolean;
   /** Accessible name of the back button. Default "Back". */
@@ -48,16 +54,20 @@ export function PageHeader({
   backLabel = t.common.back,
   backState,
   onBack,
+  backWithin = false,
   groupsBack = false,
   action,
   titleFocusable = false,
   titleRef,
   plainTitle = false,
 }: PageHeaderProps) {
-  // In a desktop panel Back closes it: × and "Close" (components/DeskPanel.tsx).
+  // In a desktop panel Back closes it: × and "Close" (components/DeskPanel.tsx). Back to a page
+  // that opens in the panel too (More's Categories from a category) stays an arrow.
   const inPanel = useContext(InPanel);
-  const label = inPanel ? t.common.close : backLabel;
-  const icon = inPanel ? <CloseIcon /> : <ChevronLeftIcon />;
+  const closes =
+    inPanel && (backTo !== undefined ? panelOf(backTo.split('?')[0] ?? '') === null : !backWithin);
+  const label = closes ? t.common.close : backLabel;
+  const icon = closes ? <CloseIcon /> : <ChevronLeftIcon />;
   return (
     <ScreenBar>
       {backTo !== undefined ? (

@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Link, useLocation } from '../app/router';
+import { panelOf } from '../features/layout/panels';
 import { originState } from '../features/navigation/up';
+import { InPanel } from './HeaderSlot';
 
 interface ChildLinkProps {
   to: string;
@@ -9,6 +11,8 @@ interface ChildLinkProps {
   direction?: string;
   /** Accessible name, for a link that shows only an icon. */
   'aria-label'?: string;
+  /** The screen it opens is open beside this one (a desktop panel): `aria-current="page"`. */
+  current?: boolean;
   children: ReactNode;
 }
 
@@ -23,14 +27,20 @@ export function ChildLink({
   direction,
   children,
   'aria-label': label,
+  current = false,
 }: ChildLinkProps) {
   const location = useLocation();
+  // A link on the page behind an open panel (the More list beside Members): that page is the
+  // origin, not the panel it replaces, so × on the new panel closes it.
+  const behind = useContext(InPanel) ? undefined : panelOf(location.pathname)?.behind;
+  const origin = behind === undefined ? location : { pathname: behind, search: '', state: null };
   return (
     <Link
       to={to}
       className={className}
       aria-label={label}
-      state={originState(location)}
+      aria-current={current ? 'page' : undefined}
+      state={originState(origin)}
       {...(direction === undefined ? {} : { 'data-direction': direction })}
     >
       {children}

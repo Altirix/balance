@@ -1,6 +1,9 @@
-import type { ReactNode, Ref } from 'react';
+import { useContext, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from './icons';
+import { ScreenBar } from './HeaderSlot';
+import { t } from '../i18n';
+import { SheetAsPage } from './SheetAsPage';
 import type { ModalFocus } from './useModal';
 import '../styles/sheet.css';
 
@@ -42,11 +45,42 @@ const LOOKS = {
   },
 };
 
-/** A modal bottom sheet: the backdrop, the handle, the title and ×, then the content. */
+/**
+ * A modal bottom sheet: the backdrop, the handle, the title and ×, then the content. Where it is
+ * drawn as a page (`SheetAsPage`), the title goes to the screen's bar and Back closes it.
+ */
 export function BottomSheet(props: BottomSheetProps) {
+  const asPage = useContext(SheetAsPage);
   const look = props.look ?? 'filter';
   const c = LOOKS[look];
   const busy = props.busy === true;
+  // Drawn as a page: × and the title in the screen's bar, as PageHeader draws them in a panel.
+  if (asPage)
+    return (
+      <section
+        aria-labelledby={props.titleId}
+        aria-describedby={props.describedBy}
+        className={
+          props.className === undefined ? 'sheet-page stack' : `sheet-page stack ${props.className}`
+        }
+      >
+        <ScreenBar>
+          <button
+            type="button"
+            className="icon-button icon-button--framed screen-bar__back"
+            aria-label={t.common.close}
+            disabled={busy}
+            onClick={props.onClose}
+          >
+            <CloseIcon />
+          </button>
+          <h1 id={props.titleId} className="page-header__title">
+            {props.title}
+          </h1>
+        </ScreenBar>
+        {props.children}
+      </section>
+    );
   const sheet = (
     <div
       className={c.backdrop}

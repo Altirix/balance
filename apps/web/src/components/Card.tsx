@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { Link } from '../app/router';
+import { Link, useLocation } from '../app/router';
 import { ChildLink } from './ChildLink';
 import { Dropdown } from './Dropdown';
 import { ChevronRightIcon, PlusIcon } from './icons';
@@ -203,6 +203,8 @@ interface NavRowProps extends RowTextProps {
   to: string;
   /** Shown muted and not a link, such as Open the summary while the period runs backwards. */
   disabled?: boolean;
+  /** Red: opens a step that removes something, such as Delete group. */
+  danger?: boolean;
 }
 
 /** The icon, label, second line and value of a More-style row. */
@@ -251,7 +253,10 @@ export function InfoRow(text: RowTextProps) {
 }
 
 /** A row that opens another screen (board More): icon, label, second line, ›. */
-export function NavRow({ to, disabled, ...text }: NavRowProps) {
+export function NavRow({ to, disabled, danger, ...text }: NavRowProps) {
+  // On a wide window the page opens in a panel beside this list: its row stays marked.
+  const { pathname } = useLocation();
+  const current = pathname === to || pathname.startsWith(`${to}/`);
   if (disabled === true) {
     return (
       <span className="more__row more__row--disabled" aria-disabled="true">
@@ -262,7 +267,11 @@ export function NavRow({ to, disabled, ...text }: NavRowProps) {
   }
   return (
     // Back on the opened screen returns here, also where its fixed parent is another screen.
-    <ChildLink to={to} className="more__row">
+    <ChildLink
+      to={to}
+      className={danger === true ? 'more__row more__row--danger' : 'more__row'}
+      current={current}
+    >
       <RowText {...text} />
       <ChevronRightIcon className="icon more__row-chevron" />
     </ChildLink>

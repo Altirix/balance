@@ -94,6 +94,9 @@ const SettleUp = lazyScreen(() =>
 const SplitwiseImport = lazyScreen(() =>
   import('../screens/import').then((m) => ({ default: m.SplitwiseImport })),
 );
+const SheetPage = lazyScreen(() =>
+  import('../screens/settings/SheetPage').then((m) => ({ default: m.SheetPage })),
+);
 const WhoAreYou = lazyScreen(() =>
   import('../screens/who-are-you').then((m) => ({ default: m.WhoAreYou })),
 );
@@ -163,6 +166,14 @@ export const routes: RouteObject[] = [
           { path: '/more/export/print', element: <PrintView /> },
           { path: '/more/restore', element: <RestoreInto /> },
           { path: '/more/import', element: <SplitwiseImport /> },
+          // Your account from More: the same page as /account, opened beside the More list.
+          { path: '/more/account', element: <Account /> },
+          // More's sheets as pages, beside the More list on a wide window.
+          { path: '/more/who', element: <WhoAreYou /> },
+          { path: '/more/pin', element: <SheetPage /> },
+          { path: '/more/link', element: <SheetPage /> },
+          { path: '/more/leave', element: <SheetPage /> },
+          { path: '/more/delete', element: <SheetPage /> },
         ],
       },
     ],

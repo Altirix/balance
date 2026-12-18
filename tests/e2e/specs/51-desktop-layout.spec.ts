@@ -346,10 +346,13 @@ test('on a wide window Back leads the header in one slot, and the group name sta
   await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
   const page = a.page;
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/more/members');
+  // A page of its own with Back: the print summary (More's pages and the details open in a panel
+  // beside their list instead).
+  await page.goto('/more/export/print');
   const header = page.getByRole('banner');
-  const back = header.getByRole('link', { name: 'Back', exact: true });
-  const group = header.getByText('Flat 12', { exact: true }).filter({ visible: true });
+  const back = header.getByRole('link', { name: 'Back to your data' });
+  // The group name that leads the header (the print summary's title is the group's name too).
+  const group = header.locator('.app-brand__name').filter({ visible: true });
   const backBox = await back.boundingBox();
   const groupBox = await group.boundingBox();
   expect(backBox, 'Back in the header').not.toBeNull();
@@ -430,4 +433,80 @@ test('the split card stays in place when the Items tab hides the Preset pill', a
   await page.getByRole('tab', { name: 'Items' }).click();
   await expect(page.getByRole('button', { name: /^Preset/ })).toHaveCount(0);
   expect(await top()).toBe(withPill);
+});
+
+test("More's pages open beside the More list on a wide window, and × closes them", async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/more');
+  const list = page.locator('.app-desk__main');
+  const panel = page.locator('.desk-panel');
+
+  await list.getByRole('link', { name: 'Categories' }).click();
+  await expect(panel.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
+  // The More list stays beside the page, with the open page's row marked.
+  await expect(list.getByRole('link', { name: 'Categories' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(list.getByRole('link', { name: 'Members' })).not.toHaveAttribute('aria-current');
+  const listBox = await list.boundingBox();
+  const panelBox = await panel.boundingBox();
+  expect(listBox && panelBox && listBox.x + listBox.width <= panelBox.x).toBe(true);
+
+  // A page of a page stays in the panel, and Back goes to its list, not out of the panel.
+  await panel.getByRole('link', { name: 'New category' }).first().click();
+  await expect(panel.getByRole('heading', { level: 1, name: 'New category' })).toBeVisible();
+  await panel.getByRole('link', { name: 'Back' }).click();
+  await expect(panel.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
+
+  // Another row swaps the page in the panel; × closes it and leaves the More list.
+  await list.getByRole('link', { name: /^Your data/ }).click();
+  await expect(panel.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
+  await panel.getByRole('link', { name: 'Close' }).click();
+  await expect(page).toHaveURL(/\/more$/);
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'More' })).toBeVisible();
+});
+
+test('a deleted expense opens beside Activity, and a member beside Balances, on a wide window', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  await addExpense(page, { title: 'Water bill', amount: '34.60' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/expenses');
+  await page.getByRole('link', { name: /^Water bill\b/ }).click();
+  await page.getByRole('button', { name: 'Delete expense' }).click();
+  await page.getByRole('button', { name: 'Yes, delete it' }).click();
+  await expect(page.getByRole('button', { name: 'Delete expense' })).toHaveCount(0);
+
+  await page.goto('/activity');
+  await page.getByRole('link', { name: 'View deleted Water bill' }).first().click();
+  const panel = page.locator('.desk-panel');
+  // Activity stays beside the deleted expense, which reads like an expense beside its list.
+  await expect(panel.getByText('Deleted, read only.')).toBeVisible();
+  await expect(
+    page.locator('.app-desk__main').getByRole('link', { name: 'View deleted Water bill' }).first(),
+  ).toBeVisible();
+  await panel.getByRole('link', { name: 'Close' }).click();
+  await expect(page).toHaveURL(/\/activity$/);
+  await expect(panel).toHaveCount(0);
+
+  await page.goto('/group');
+  await page
+    .getByRole('region', { name: 'Balances', exact: true })
+    .getByRole('link', { name: /\bBen\b/ })
+    .click();
+  await expect(panel.getByRole('heading', { level: 1, name: 'Ben' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 });

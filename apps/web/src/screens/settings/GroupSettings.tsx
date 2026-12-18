@@ -12,20 +12,18 @@ import {
 import { useIsDemoGroup } from '../../features/demo';
 import type { ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
-import { GroupLinkSheet, GroupPinSheet, LeaveGroupSheet, usePinSet } from '../security';
+import { useWide } from '../../features/layout/wide';
+import { usePinSet } from '../security';
 import type { WhoAreYouState } from '../who-are-you';
-import { DeleteGroupSheet } from './DeleteGroup';
+import { MORE_SHEETS, type MoreSheet } from './more-sheets';
 
 const CHANGE_STATE: WhoAreYouState = { change: true };
 
-type Sheet = 'pin' | 'link' | 'leave' | 'delete';
+/** "You are X · Change" beside the More list on a wide window (app/routes.tsx). */
+const WHO_PAGE = '/more/who';
 
-const SHEETS = {
-  pin: GroupPinSheet,
-  link: GroupLinkSheet,
-  leave: LeaveGroupSheet,
-  delete: DeleteGroupSheet,
-} satisfies Record<Sheet, unknown>;
+/** What a row of a step shows: the same on a phone (a button) and a wide window (a link). */
+type StepRow = Omit<Parameters<typeof ActionRow>[0], 'onClick'> & { danger?: boolean };
 
 interface GroupSettingsProps {
   groupId: string;
@@ -38,66 +36,73 @@ interface GroupSettingsProps {
 /**
  * The group's settings on the More tab (card-reuse sheet 02): Access (who this device is, PIN,
  * link, account) and Leave or delete. PIN and link open their sheets; Leave and Delete are red
- * rows that open their confirm sheets. The public demo group (D36) has no PIN, link or delete:
+ * rows that open their confirm sheets. On a wide window each opens as a page beside the More
+ * list instead, like More's other rows (screens/settings/SheetPage.tsx). The public demo group (D36) has no PIN, link or delete:
  * those rows say why instead, and open nothing.
  */
 export function GroupSettings({ groupId, memberId, state, accounts }: GroupSettingsProps) {
   const navigate = useNavigate();
   const pinSet = usePinSet(groupId);
   const demo = useIsDemoGroup();
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const wide = useWide();
+  const [sheet, setSheet] = useState<MoreSheet | null>(null);
   const opener = useRef<HTMLElement | null>(null);
 
   const s = t.screens.settings;
   const refused = t.demo.refused;
   const me = state.members[memberId]?.data.name;
-  const open = (next: Sheet) => () => {
+  const open = (next: MoreSheet) => () => {
     opener.current = document.activeElement as HTMLElement | null;
     setSheet(next);
   };
+  /** A row that opens a sheet on a phone, and its page beside the list on a wide window. */
+  const step = (next: MoreSheet, row: StepRow) =>
+    wide ? (
+      <NavRow to={MORE_SHEETS[next].path} {...row} />
+    ) : (
+      <ActionRow {...row} onClick={open(next)} />
+    );
   const pinValue = pinSet === undefined ? undefined : pinSet ? s.pinOn : s.pinOff;
-  const Open = sheet === null ? null : SHEETS[sheet];
+  const Open = sheet === null ? null : MORE_SHEETS[sheet].Sheet;
+  const who: StepRow = {
+    label: me === undefined ? s.unknownMember : s.youAre(me),
+    sub: s.deviceSub,
+    value: t.common.change,
+    Icon: PhoneIcon,
+  };
   return (
     <>
       <RowGroup id="more-access" heading={t.screens.more.accessHeading}>
         <li>
-          <ActionRow
-            label={me === undefined ? s.unknownMember : s.youAre(me)}
-            sub={s.deviceSub}
-            value={t.common.change}
-            Icon={PhoneIcon}
-            onClick={() => void navigate('/who', { state: CHANGE_STATE })}
-          />
+          {wide ? (
+            <NavRow to={WHO_PAGE} {...who} />
+          ) : (
+            <ActionRow {...who} onClick={() => void navigate('/who', { state: CHANGE_STATE })} />
+          )}
         </li>
         <li>
           {demo ? (
             <InfoRow label={t.common.groupPin} sub={refused.security} Icon={LockIcon} />
           ) : (
-            <ActionRow
-              label={t.common.groupPin}
-              sub={s.pinSub}
-              value={pinValue}
-              Icon={LockIcon}
-              onClick={open('pin')}
-            />
+            step('pin', {
+              label: t.common.groupPin,
+              sub: s.pinSub,
+              value: pinValue,
+              Icon: LockIcon,
+            })
           )}
         </li>
         <li>
           {demo ? (
             <InfoRow label={t.common.groupLink} sub={refused.security} Icon={LinkIcon} />
           ) : (
-            <ActionRow
-              label={t.common.groupLink}
-              sub={s.linkSub}
-              Icon={LinkIcon}
-              onClick={open('link')}
-            />
+            step('link', { label: t.common.groupLink, sub: s.linkSub, Icon: LinkIcon })
           )}
         </li>
         {accounts ? (
           <li>
             <NavRow
-              to="/account"
+              to="/more/account"
               label={t.common.yourAccount}
               sub={t.account.moreSub}
               Icon={KeyIcon}
@@ -107,25 +112,23 @@ export function GroupSettings({ groupId, memberId, state, accounts }: GroupSetti
       </RowGroup>
       <RowGroup id="more-leave" heading={s.leaveHeading}>
         <li>
-          <ActionRow
-            label={t.security.leave.title}
-            sub={s.leaveSub}
-            Icon={SignOutIcon}
-            danger
-            onClick={open('leave')}
-          />
+          {step('leave', {
+            label: t.security.leave.title,
+            sub: s.leaveSub,
+            Icon: SignOutIcon,
+            danger: true,
+          })}
         </li>
         <li>
           {demo ? (
             <InfoRow label={t.common.deleteGroup} sub={refused.delete} Icon={TrashIcon} />
           ) : (
-            <ActionRow
-              label={t.common.deleteGroup}
-              sub={s.deleteSub}
-              Icon={TrashIcon}
-              danger
-              onClick={open('delete')}
-            />
+            step('delete', {
+              label: t.common.deleteGroup,
+              sub: s.deleteSub,
+              Icon: TrashIcon,
+              danger: true,
+            })
           )}
         </li>
       </RowGroup>

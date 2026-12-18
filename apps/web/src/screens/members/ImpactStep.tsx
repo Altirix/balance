@@ -71,7 +71,7 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
   if (impact instanceof Error) {
     return (
       <section aria-labelledby="screen-title" className="stack members">
-        <PageHeader title={i.title} titleRef={headingRef} onBack={onBack} />
+        <PageHeader title={i.title} titleRef={headingRef} onBack={onBack} backWithin />
         <p role="alert" className="notice notice--error">
           {rosterMessage(impact)}
         </p>
@@ -105,7 +105,7 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      <PageHeader title={i.title} titleRef={headingRef} onBack={onBack} />
+      <PageHeader title={i.title} titleRef={headingRef} onBack={onBack} backWithin />
       <p>{summary}</p>
 
       {impact.leavesWithBalance ? (

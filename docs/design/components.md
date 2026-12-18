@@ -255,6 +255,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `lead?` | `ReactNode` | A mark of its own in place of the icon, such as a member's avatar (board Members). |
 | `to` | `string` |  |
 | `disabled?` | `boolean` | Shown muted and not a link, such as Open the summary while the period runs backwards. |
+| `danger?` | `boolean` | Red: opens a step that removes something, such as Delete group. |
 
 ### `ActionRow`
 
@@ -757,7 +758,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 44 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (4), screens/import, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security.
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 45 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (4), screens/import, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -766,6 +767,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 | `backTo?` | `string` | The fixed parent of this screen. Omit it on a top-level screen: no back button. Back is "up" (features/navigation/up.ts): to the origin a link passed, else to this parent; it pops the history when the parent is the entry below, and replaces this entry otherwise. |
 | `backState?` | `unknown` | Router state given to the parent when Back has to open it again (not a pop). |
 | `onBack?` | `() => void` | For a view that is not a route: a back button that calls this instead of a link. |
+| `backWithin?` | `boolean` | `onBack` goes to another step of this screen, not away from it: in a desktop panel it keeps the back arrow, as the panel stays open. |
 | `groupsBack?` | `boolean` | A top-level group tab: Back goes up to the group list (`GroupsBack`). |
 | `backLabel?` | `string` | Accessible name of the back button. Default "Back". |
 | `action?` | `ReactNode` | Optional trailing control (a button or link). Wraps under the title at large text sizes. |
@@ -779,7 +781,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `ScreenBar`
 
-[components/HeaderSlot.tsx](../../apps/web/src/components/HeaderSlot.tsx). 5 files: components, screens/balances, screens/landing, screens/summary, screens/who-are-you.
+[components/HeaderSlot.tsx](../../apps/web/src/components/HeaderSlot.tsx). 6 files: components (2), screens/balances, screens/landing, screens/summary, screens/who-are-you.
 
 ### `SyncPill`
 

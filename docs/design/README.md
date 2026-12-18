@@ -56,6 +56,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Settle](#settle) (9)
 - [Expenses](#expenses) (19)
 - [Edit](#edit) (7)
+- [More](#more) (8)
 - [Activity](#activity) (4)
 - [Summary](#summary) (7)
 - [Payment](#payment) (3)
@@ -63,7 +64,6 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Member](#member) (7)
 - [Assign](#assign) (2)
 - [Summaries](#summaries) (1)
-- [More](#more) (1)
 - [Who](#who) (5)
 - [Create](#create) (1)
 - [Open](#open) (1)
@@ -891,6 +891,88 @@ Route `/expenses/:expenseId/edit` · the trash in the header: the delete sheet o
 <tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpenseDeleteDark.png" width="320" alt="Board EditExpenseDeleteDark"></td><td><img src="app/dark/mobile/edit-expense-delete.webp" width="320" alt="App, edit-expense-delete, dark"></td><td>1.6%</td></tr>
 </table>
 
+## More
+
+### more-members-desktop
+
+Route `/more/members` · a desktop window: the More list 40%, Members 60%
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreMembers.png" width="320" alt="Board DesktopMoreMembers"></td><td><img src="app/light/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreMembersDark.png" width="320" alt="Board DesktopMoreMembersDark"></td><td><img src="app/dark/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, dark"></td><td>0.1%</td></tr>
+</table>
+
+### more-account-desktop
+
+Route `/more/account` · a desktop window: the More list 40%, Your account 60%
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreAccount.png" width="320" alt="Board DesktopMoreAccount"></td><td><img src="app/light/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreAccountDark.png" width="320" alt="Board DesktopMoreAccountDark"></td><td><img src="app/dark/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, dark"></td><td>0.1%</td></tr>
+</table>
+
+### more-who-desktop
+
+Route `/more/who` · a desktop window: the More list 40%, You are X: who are you 60%
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreWho.png" width="320" alt="Board DesktopMoreWho"></td><td><img src="app/light/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreWhoDark.png" width="320" alt="Board DesktopMoreWhoDark"></td><td><img src="app/dark/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, dark"></td><td>0.1%</td></tr>
+</table>
+
+### more-pin-desktop
+
+Route `/more/pin` · a desktop window: the More list 40%, Group PIN 60%
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMorePin.png" width="320" alt="Board DesktopMorePin"></td><td><img src="app/light/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMorePinDark.png" width="320" alt="Board DesktopMorePinDark"></td><td><img src="app/dark/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, dark"></td><td>0.2%</td></tr>
+</table>
+
+### more-link-desktop
+
+Route `/more/link` · a desktop window: the More list 40%, Group link 60%
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLink.png" width="320" alt="Board DesktopMoreLink"></td><td><img src="app/light/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLinkDark.png" width="320" alt="Board DesktopMoreLinkDark"></td><td><img src="app/dark/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, dark"></td><td>0.1%</td></tr>
+</table>
+
+### more-leave-desktop
+
+Route `/more/leave` · a desktop window: the More list 40%, Leave group 60%
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLeave.png" width="320" alt="Board DesktopMoreLeave"></td><td><img src="app/light/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLeaveDark.png" width="320" alt="Board DesktopMoreLeaveDark"></td><td><img src="app/dark/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, dark"></td><td>0.1%</td></tr>
+</table>
+
+### more-delete-desktop
+
+Route `/more/delete` · a desktop window: the More list 40%, Delete group 60%
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreDelete.png" width="320" alt="Board DesktopMoreDelete"></td><td><img src="app/light/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreDeleteDark.png" width="320" alt="Board DesktopMoreDeleteDark"></td><td><img src="app/dark/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, dark"></td><td>0.2%</td></tr>
+</table>
+
+### more
+
+Route `/more`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/More.png" width="320" alt="Board More"></td><td><img src="app/light/mobile/more.webp" width="320" alt="App, more, light"></td><td>2.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MoreDark.png" width="320" alt="Board MoreDark"></td><td><img src="app/dark/mobile/more.webp" width="320" alt="App, more, dark"></td><td>2.4%</td></tr>
+</table>
+
 ## Activity
 
 ### activity-desktop
@@ -1233,18 +1315,6 @@ Route `/summaries`
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/Summaries.png" width="320" alt="Board Summaries"></td><td><img src="app/light/mobile/summaries.webp" width="320" alt="App, summaries, light"></td><td>4.9%<br>accepted 4%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/SummariesDark.png" width="320" alt="Board SummariesDark"></td><td><img src="app/dark/mobile/summaries.webp" width="320" alt="App, summaries, dark"></td><td>5%<br>accepted 4%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-</table>
-
-## More
-
-### more
-
-Route `/more`
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/More.png" width="320" alt="Board More"></td><td><img src="app/light/mobile/more.webp" width="320" alt="App, more, light"></td><td>2.4%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MoreDark.png" width="320" alt="Board MoreDark"></td><td><img src="app/dark/mobile/more.webp" width="320" alt="App, more, dark"></td><td>2.4%</td></tr>
 </table>
 
 ## Who

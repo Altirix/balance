@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from '../../app/router';
 import { useLiveQuery } from '../../db/live';
 import { MAX_MEMBER_NAME_LENGTH, stripForbiddenChars } from '@balance/schema';
@@ -11,7 +11,8 @@ import { nameKey, nameProblem } from '../../group/name-check';
 import { useGroupSession } from '../../group/session';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { ScreenBar } from '../../components/HeaderSlot';
+import { InPanel, ScreenBar } from '../../components/HeaderSlot';
+import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { filterByName, FILTER_FROM } from '../../features/roster';
 import { lockedForMe, useMemberLinks } from '../../features/account/links';
@@ -32,6 +33,8 @@ interface MemberList {
 
 const s = t.screens.whoAreYou;
 const MORE_PATH = '/more';
+/** The screen as a page of More, beside the More list on a wide window (app/routes.tsx). */
+const MORE_WHO_PATH = '/more/who';
 
 async function readMembers(groupId: string): Promise<MemberList> {
   const state = await loadState(groupId);
@@ -57,8 +60,12 @@ function withArticle(name: string): string {
  */
 export function WhoAreYou() {
   const session = useGroupSession();
-  const { state } = useLocation() as { state: WhoAreYouState | null };
-  const changing = state?.change === true;
+  const { state, pathname } = useLocation() as {
+    state: WhoAreYouState | null;
+    pathname: string;
+  };
+  // More opens it to switch: with `change`, or as its own page beside the More list (wide window).
+  const changing = state?.change === true || pathname === MORE_WHO_PATH;
 
   if (session.status === 'loading') return null;
   if (session.status === 'none') return <Navigate to="/" replace />;
@@ -200,9 +207,13 @@ function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
   ]
     .filter((part) => part !== null)
     .join(' ');
+  // Beside the More list (wide window): the panel's bar says what this is, and × closes it.
+  const inPanel = useContext(InPanel);
   return (
     <>
-      {changing ? (
+      {inPanel ? (
+        <PageHeader title={s.changeEyebrow} plainTitle backTo={MORE_PATH} />
+      ) : changing ? (
         <ScreenBar>
           <Link className="screen-bar__text-back" to={MORE_PATH} replace>
             <ChevronLeftIcon className="screen-bar__text-back-icon" />
@@ -211,7 +222,9 @@ function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
         </ScreenBar>
       ) : null}
       <div className="who__head">
-        <p className="who__eyebrow">{changing ? s.changeEyebrow : s.opened(groupName)}</p>
+        {inPanel ? null : (
+          <p className="who__eyebrow">{changing ? s.changeEyebrow : s.opened(groupName)}</p>
+        )}
         <h1 id="screen-title" className="who__title">
           {s.titleStart}
           <em>{t.common.you}</em>
