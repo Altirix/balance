@@ -512,11 +512,6 @@
           "why": "The desktop top bar: wider, with the header tabs."
         },
         {
-          "file": "src/styles/landing.css",
-          "class": "app-header",
-          "why": "Landing on a wide screen: the header spans the hero."
-        },
-        {
           "file": "src/styles/balances.css",
           "class": "home-hero",
           "why": "The group title block of Balances, not an amount."

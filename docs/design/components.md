@@ -790,7 +790,6 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 **Variants** (part of the design):
 
 - `styles/desktop.css` `.app-header`: The desktop top bar: wider, with the header tabs.
-- `styles/landing.css` `.app-header`: Landing on a wide screen: the header spans the hero.
 - `styles/balances.css` `.home-hero`: The group title block of Balances, not an amount.
 - `styles/scan-desk.css` `.app-header`: Desktop scan: the header pill narrows to the scan's centre column.
 
