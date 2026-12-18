@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useWide } from '../../features/layout/wide';
 import '../../styles/scan-desk.css';
 
@@ -13,9 +14,11 @@ type PaneProps = ComponentProps<typeof ReceiptPane>;
  * the photo pane shows. On a phone (or with `on` false) `desk` and `places` are undefined and
  * nothing changes.
  */
-export function useDesk(openId: string | null, on = true) {
+export function useDesk(openId: string | null, on = true, slot?: HTMLElement | null) {
   const wide = useWide() && on;
-  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  const [own, setPanel] = useState<HTMLElement | null>(null);
+  // A scan's form gives its own column for the open item (FormDesk).
+  const panel = slot === undefined ? own : slot;
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [place, setPlace] = useState({ id: openId, at: 0 });
   // Another item opens on its first place.
@@ -39,7 +42,7 @@ export function useDesk(openId: string | null, on = true) {
 export function DeskFrame(props: {
   desk: ReturnType<typeof useDesk>;
   openId: string | null;
-  pane: Pick<PaneProps, 'photos' | 'placements' | 'lines' | 'onLine' | 'onOpen'> | null;
+  pane: PaneOf | null;
   head?: ReactNode;
   /** What needs a look beside the list (the scan's total check), over the open item. */
   side?: ReactNode;
@@ -62,17 +65,41 @@ export function DeskFrame(props: {
         {props.side}
         <div className="scan-desk__item" ref={desk.setPanel} hidden={openId === null} />
       </div>
-      {pane === null ? null : (
-        <Suspense fallback={null}>
-          <ReceiptPane
-            {...pane}
-            openId={openId}
-            placeAt={desk.placeAt}
-            hoverId={desk.hoverId}
-            onHover={desk.setHoverId}
-          />
-        </Suspense>
-      )}
+      <DeskPane desk={desk} openId={openId} pane={pane} />
     </div>
   );
+}
+
+type PaneOf = Pick<PaneProps, 'photos' | 'placements' | 'lines' | 'onLine' | 'onOpen'>;
+
+/** The whole receipt on the left, with the open item's place lit and the line under the pointer. */
+function DeskPane(props: {
+  desk: ReturnType<typeof useDesk>;
+  openId: string | null;
+  pane: PaneOf | null;
+}) {
+  const { desk, pane } = props;
+  if (pane === null) return null;
+  return (
+    <Suspense fallback={null}>
+      <ReceiptPane
+        {...pane}
+        openId={props.openId}
+        placeAt={desk.placeAt}
+        hoverId={desk.hoverId}
+        onHover={desk.setHoverId}
+      />
+    </Suspense>
+  );
+}
+
+/** The receipt of a scan's form, drawn into the FormDesk's left column. */
+export function SlotPane(props: {
+  slot: HTMLElement | null;
+  desk: ReturnType<typeof useDesk>;
+  openId: string | null;
+  pane: PaneOf | null;
+}) {
+  if (props.slot === null) return null;
+  return createPortal(<DeskPane {...props} />, props.slot);
 }
