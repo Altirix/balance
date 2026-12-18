@@ -158,7 +158,7 @@ function PaymentBody({ g, payment }: { g: GroupView; payment: PaymentItem }) {
     <div className="stack">
       <div className="card payment-detail__summary">
         <p className="payment-detail__line">{line}</p>
-        <p className="payment-row__date">{dateOf(payment, (d) => formatShortDate(d, g.today))}</p>
+        <p className="payment-detail__date">{dateOf(payment, (d) => formatShortDate(d, g.today))}</p>
       </div>
       <PhotoSection
         groupId={g.who.groupId}
