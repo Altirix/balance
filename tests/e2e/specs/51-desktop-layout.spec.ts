@@ -237,6 +237,18 @@ test('on a wide window Back leads the header, and the group name stays put with 
   await page.goto('/group');
   await expect(header.getByRole('link', { name: 'Back' })).toHaveCount(0);
   const topLevel = await group.boundingBox();
+  // Where the title's text starts (its "/ " is drawn before it), not where its box starts.
+  const title = header.locator('.page-header__title').filter({ visible: true });
+  const textX = () =>
+    title.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().x;
+    });
+  const titleX = await textX();
+  await page.goto('/expenses');
+  await expect(title).toHaveText(/expenses/i);
+  expect(await textX(), 'title right after the name on every screen').toBeCloseTo(titleX, 0);
   expect(topLevel!.x, 'group name in the same place as on a screen with Back').toBeCloseTo(
     groupBox!.x,
     0,
