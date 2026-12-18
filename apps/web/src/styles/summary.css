@@ -461,6 +461,10 @@
   font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  /* A double tap opens the day and a long press too: no zoom, no text callout. */
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 /* The chosen day: a ring in the text colour, with a gap in the card colour. */

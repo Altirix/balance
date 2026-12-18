@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { LONG_PRESS_MS } from '../src/components/useLongPress';
 import { HEAT_MAX_WEEKS, formatDayLong, heatModel } from '../src/features/summary';
 import { en } from '../src/i18n/en';
 import { DayHeat } from '../src/screens/summary/DayHeat';
@@ -99,5 +100,74 @@ describe('day heat grid', () => {
     await userEvent.keyboard('{Home}');
     expect(screen.getByRole('button', { name: /^Mon 1 June/ })).toHaveFocus();
     expect(screen.getByText('Mon 1 Jun · nothing spent')).toBeInTheDocument();
+  });
+
+  describe('opening a day', () => {
+    it('says what was spent on a tapped day without leaving the grid', async () => {
+      const onOpenDay = vi.fn();
+      render(<DayHeat byDay={TRIP} range={JUNE} currency="EUR" onOpenDay={onOpenDay} />);
+
+      await userEvent.click(screen.getByRole('button', { name: /^Tue 2 June/ }));
+
+      expect(screen.getByText('Tue 2 Jun · € 72.40 · 3 expenses')).toBeInTheDocument();
+      expect(onOpenDay).not.toHaveBeenCalled();
+    });
+
+    it('opens a day with spending on a double tap', async () => {
+      const onOpenDay = vi.fn();
+      render(<DayHeat byDay={TRIP} range={JUNE} currency="EUR" onOpenDay={onOpenDay} />);
+
+      await userEvent.dblClick(screen.getByRole('button', { name: /^Wed 3 June/ }));
+
+      expect(onOpenDay).toHaveBeenCalledExactlyOnceWith('2026-06-03');
+    });
+
+    it('opens a day with spending on a long press', () => {
+      vi.useFakeTimers();
+      try {
+        const onOpenDay = vi.fn();
+        render(<DayHeat byDay={TRIP} range={JUNE} currency="EUR" onOpenDay={onOpenDay} />);
+        const day = screen.getByRole('button', { name: /^Tue 2 June/ });
+
+        fireEvent.pointerDown(day);
+        act(() => vi.advanceTimersByTime(LONG_PRESS_MS + 50));
+        fireEvent.pointerUp(day);
+        fireEvent.click(day);
+
+        expect(onOpenDay).toHaveBeenCalledExactlyOnceWith('2026-06-02');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('opens the focused day with Enter', async () => {
+      const onOpenDay = vi.fn();
+      render(<DayHeat byDay={TRIP} range={JUNE} currency="EUR" onOpenDay={onOpenDay} />);
+
+      screen.getByRole('button', { name: /^Thu 4 June/ }).focus();
+      await userEvent.keyboard('{Enter}');
+
+      expect(onOpenDay).toHaveBeenCalledExactlyOnceWith('2026-06-04');
+    });
+
+    it('stays on the grid when a day with nothing spent is double tapped', async () => {
+      const onOpenDay = vi.fn();
+      render(<DayHeat byDay={TRIP} range={JUNE} currency="EUR" onOpenDay={onOpenDay} />);
+
+      await userEvent.dblClick(screen.getByRole('button', { name: /^Fri 5 June/ }));
+
+      expect(onOpenDay).not.toHaveBeenCalled();
+      expect(screen.getByText('Fri 5 Jun · nothing spent')).toBeInTheDocument();
+    });
+
+    it('does not open on two single taps on different days', async () => {
+      const onOpenDay = vi.fn();
+      render(<DayHeat byDay={TRIP} range={JUNE} currency="EUR" onOpenDay={onOpenDay} />);
+
+      await userEvent.click(screen.getByRole('button', { name: /^Tue 2 June/ }));
+      await userEvent.click(screen.getByRole('button', { name: /^Wed 3 June/ }));
+
+      expect(onOpenDay).not.toHaveBeenCalled();
+    });
   });
 });

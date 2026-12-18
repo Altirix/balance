@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { DaySpend, SummaryRange } from '@balance/core';
 import { formatAmount } from '../../features/currency/format';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../../features/summary';
 import { t } from '../../i18n';
 import { ChevronRightIcon } from '../../components/icons';
+import { DOUBLE_TAP_MS, useLongPress } from '../../components/useLongPress';
 
 interface DayHeatProps {
   byDay: readonly DaySpend[];
@@ -20,7 +21,10 @@ interface DayHeatProps {
   currency: string;
   /** Today, `YYYY-MM-DD`: picked first when the grid shows it (gap 81). */
   today?: string;
-  /** Opens a day with spending (gap 95). Without it a tap only picks the day. */
+  /**
+   * Opens a day with spending (gap 95) on a double tap, a long press or Enter. A single tap only
+   * picks the day, so the line under the grid says what was spent on it.
+   */
   onOpenDay?: (date: string) => void;
   /** Opens a week from its total at the end of the row (gap 95, option B). */
   onOpenWeek?: (from: string, to: string) => void;
@@ -31,20 +35,39 @@ const MOVES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -
 
 /**
  * Spending by day as a calendar heat grid (D45). Each day is a button whose name says the date,
- * the amount and the count. The chosen day shows in a line under the grid. One day is in the tab
- * order at a time; the arrow keys move between days.
+ * the amount and the count. A tap picks a day and the line under the grid says what was spent on
+ * it; a double tap, a long press or Enter opens it. One day is in the tab order at a time; the
+ * arrow keys move between days.
  */
 export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }: DayHeatProps) {
   const s = t.summary;
   const model = useMemo(() => heatModel(byDay, range, today), [byDay, range, today]);
   const [picked, setPicked] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const lastTap = useRef<{ date: string; at: number } | null>(null);
+  const openDay = (day: HeatDay) => {
+    setPicked(day.date);
+    if (day.count > 0) onOpenDay?.(day.date);
+  };
+  const press = useLongPress<HeatDay>(openDay);
   if (model === null) return null;
 
   const days = model.weeks.flat().filter((d): d is HeatDay => d !== null);
   const chosen =
     days.find((d) => d.date === picked) ?? days.find((d) => d.date === today) ?? model.peak;
   const amountOf = (d: HeatDay) => (d.count === 0 ? null : formatAmount(d.total, currency));
+
+  /** A tap picks the day; a second tap on it soon after, or Enter (no pointer), opens it. */
+  function tap(e: MouseEvent<HTMLButtonElement>, day: HeatDay) {
+    if (press.fired()) return;
+    const last = lastTap.current;
+    const again =
+      e.detail === 0 ||
+      (last !== null && last.date === day.date && e.timeStamp - last.at < DOUBLE_TAP_MS);
+    lastTap.current = again ? null : { date: day.date, at: e.timeStamp };
+    if (again) openDay(day);
+    else setPicked(day.date);
+  }
 
   function move(e: KeyboardEvent<HTMLButtonElement>, from: HeatDay) {
     const index = days.indexOf(from);
@@ -99,10 +122,8 @@ export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }
                 )}
                 aria-pressed={day.date === chosen.date}
                 tabIndex={day.date === chosen.date ? 0 : -1}
-                onClick={() => {
-                  setPicked(day.date);
-                  if (day.count > 0) onOpenDay?.(day.date);
-                }}
+                {...press.bind(day)}
+                onClick={(e) => tap(e, day)}
                 onKeyDown={(e) => move(e, day)}
               >
                 {dayOfMonth(day.date)}
