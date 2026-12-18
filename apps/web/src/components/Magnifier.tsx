@@ -100,13 +100,8 @@ export function Magnifier(props: MagnifierProps) {
     if (event.pointerType !== 'mouse') return;
     // A drag with a button down pans the viewer: no lens over it.
     if (event.buttons !== 0) return setLens(null);
-    const box = event.currentTarget.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) return;
-    const at = {
-      x: view.x + ((event.clientX - box.left) / box.width) * view.w,
-      y: view.y + ((event.clientY - box.top) / box.height) * view.h,
-    };
-    setLens(lensOf(at, props.lines ?? [], view, view.w / box.width));
+    const point = pointerAt(event, view);
+    if (point !== null) setLens(lensOf(point.at, props.lines ?? [], point.room, point.perPx));
   };
   return (
     <svg
@@ -133,6 +128,41 @@ export function Magnifier(props: MagnifierProps) {
       )}
     </svg>
   );
+}
+
+/**
+ * The pointer in picture units, picture units per CSS pixel, and the room the lens may use (the
+ * SVG's whole box in picture units). Through the SVG's screen matrix,
+ * so a picture letterboxed in a fixed box (`preserveAspectRatio` meet, as in the full-screen
+ * view) maps right; from the bounding box where there is no matrix (test DOM).
+ */
+function pointerAt(
+  event: PointerEvent<SVGSVGElement>,
+  view: MagnifierBox,
+): { at: { x: number; y: number }; perPx: number; room: MagnifierBox } | null {
+  const svg = event.currentTarget;
+  const box = svg.getBoundingClientRect();
+  if (box.width === 0 || box.height === 0) return null;
+  const matrix = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
+  if (matrix !== null && matrix.a !== 0) {
+    const back = matrix.inverse();
+    const map = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(back);
+    const at = map(event.clientX, event.clientY);
+    // The whole SVG box in picture units: with letterboxing it is wider (or taller) than the
+    // view, and a whole line may use that room.
+    const from = map(box.left, box.top);
+    const to = map(box.right, box.bottom);
+    const room = { x: from.x, y: from.y, w: to.x - from.x, h: to.y - from.y };
+    return { at: { x: at.x, y: at.y }, perPx: 1 / matrix.a, room };
+  }
+  return {
+    room: view,
+    at: {
+      x: view.x + ((event.clientX - box.left) / box.width) * view.w,
+      y: view.y + ((event.clientY - box.top) / box.height) * view.h,
+    },
+    perPx: view.w / box.width,
+  };
 }
 
 function rectOf({ box, radius }: Lens) {

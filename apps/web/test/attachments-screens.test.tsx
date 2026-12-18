@@ -236,14 +236,14 @@ describe('photos on the expense detail', () => {
     await userEvent.click(thumb);
     const dialog = await screen.findByRole('dialog', { name: a.section.title });
     // The sheet reads the stored photo itself, so the picture comes a moment after the dialog.
-    const picture = await within(dialog).findByRole('img');
-    expect(picture.getAttribute('src')).toMatch(/^blob:/);
+    const picture = await within(dialog).findByRole('group', { name: a.viewer.alt });
+    expect(picture.querySelector('image')?.getAttribute('href')).toMatch(/^blob:/);
     // The × is for screen readers only (the sheet closes by its backdrop or a swipe).
     expect(within(dialog).getByRole('button', { name: en.common.done })).toHaveFocus();
     // A tap on the photo opens it full screen over the sheet; Escape goes back to the sheet.
     await userEvent.click(picture);
     const zoom = await screen.findByRole('dialog', { name: a.viewer.title });
-    expect(await within(zoom).findByRole('img', { name: a.viewer.alt })).toBeVisible();
+    expect(await within(zoom).findByRole('group', { name: a.viewer.alt })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(zoom).not.toBeInTheDocument());
     expect(within(dialog).getByRole('button', { name: a.viewer.enlarge })).toHaveFocus();
@@ -278,12 +278,12 @@ describe('photos on the expense detail', () => {
 
     await userEvent.click(tile);
     const sheet = await screen.findByRole('dialog', { name: a.section.title });
-    expect(await within(sheet).findByRole('img', { name: a.pdf.alt(1, 3) })).toBeVisible();
+    expect(await within(sheet).findByRole('group', { name: a.pdf.alt(1, 3) })).toBeVisible();
     // The pager learns the page count one render after the page shows: wait for it.
     expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
     // The pager turns the pages of the PDF, and stops at its last page when nothing follows.
     await userEvent.keyboard('{ArrowRight}');
-    expect(await within(sheet).findByRole('img', { name: a.pdf.alt(2, 3) })).toBeVisible();
+    expect(await within(sheet).findByRole('group', { name: a.pdf.alt(2, 3) })).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: en.common.next }));
     expect(await within(sheet).findByText(a.pdf.page(3, 3))).toBeVisible();
     expect(within(sheet).getByRole('button', { name: en.common.next })).toBeDisabled();
@@ -326,14 +326,14 @@ describe('photos on the expense detail', () => {
 
     await userEvent.click(within(sheet).getByRole('button', { name: a.viewer.enlarge }));
     const zoom = await screen.findByRole('dialog', { name: a.pdf.kind });
-    const page = await within(zoom).findByRole('img', { name: a.pdf.alt(2, 3) });
+    const page = await within(zoom).findByRole('group', { name: a.pdf.alt(2, 3) });
     expect(within(zoom).getByText(a.pdf.page(2, 3))).toBeVisible();
     const fitted = page.getAttribute('viewBox');
     await userEvent.click(within(zoom).getByRole('button', { name: en.pictures.viewer.zoomIn }));
     expect(page.getAttribute('viewBox')).not.toBe(fitted);
 
     await userEvent.click(within(zoom).getByRole('button', { name: en.common.next }));
-    expect(await within(zoom).findByRole('img', { name: a.pdf.alt(3, 3) })).toBeVisible();
+    expect(await within(zoom).findByRole('group', { name: a.pdf.alt(3, 3) })).toBeVisible();
     expect(within(zoom).getByRole('button', { name: en.common.next })).toBeDisabled();
 
     await userEvent.click(within(zoom).getByRole('button', { name: en.common.close }));
