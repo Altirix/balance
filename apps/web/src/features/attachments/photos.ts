@@ -153,7 +153,7 @@ export interface PhotoOwner {
 export type PreparedFile = PreparedImage | PreparedPdf;
 
 /** A PDF (a bill) is checked and kept as it came; anything else is prepared as a photo. */
-export async function prepareFile(file: Blob): Promise<PreparedFile> {
+async function prepareFile(file: Blob): Promise<PreparedFile> {
   return (await looksLikePdf(file)) ? preparePdf(file) : prepareImage(file);
 }
 

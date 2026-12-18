@@ -31,7 +31,7 @@ export interface Location {
   key: string;
 }
 
-export type NavigationType = 'POP' | 'PUSH' | 'REPLACE';
+type NavigationType = 'POP' | 'PUSH' | 'REPLACE';
 
 export interface RouteObject {
   path?: string;
@@ -77,7 +77,7 @@ function parseTo(to: To, state: unknown = null): Location {
   return { pathname: pathname || '/', search, hash, state, key: newKey() };
 }
 
-export const pathOf = (l: Pick<Location, 'pathname' | 'search' | 'hash'>) =>
+const pathOf = (l: Pick<Location, 'pathname' | 'search' | 'hash'>) =>
   l.pathname + l.search + l.hash;
 
 function browserEntries(): Entries {
