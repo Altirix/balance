@@ -663,7 +663,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 34 files: components, screens/account (5), screens/attachments, screens/categories (3), screens/create-group, screens/expenses (5), screens/members (4), screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (9).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 36 files: components, screens/account (5), screens/attachments, screens/categories (3), screens/create-group (2), screens/expenses (5), screens/export, screens/members (4), screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (9).
 
 | Prop | Type | |
 | --- | --- | --- |

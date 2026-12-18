@@ -400,13 +400,13 @@ describe('photos on the expense detail', () => {
   it('shows a failed upload with its reason and lets the member try again', async () => {
     const expenseId = await pendingExpense(g);
     prepare.mockResolvedValueOnce(await fakePrepared('big'));
-    fileServer.refusesNextUpload(new ApiError('http', 413, 'quota_exceeded'));
+    fileServer.refusesNextUpload(new ApiError('http', 422, 'attachment_invalid'));
     // The expense is only in the outbox; the detail screen reads it from the projection.
     renderAt(`/expenses/${expenseId}`);
     fireEvent.change(await screen.findByTestId('photo-file-input'), {
       target: { files: [new File(['raw'], 'a.jpg', { type: 'image/jpeg' })] },
     });
-    expect(await screen.findByText(a.failure.quota)).toBeInTheDocument();
+    expect(await screen.findByText(a.failure.invalid)).toBeInTheDocument();
     expect(screen.getByText(a.states.failed)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
@@ -414,6 +414,19 @@ describe('photos on the expense detail', () => {
     // Sent: the dot goes, as for a photo from another device.
     await waitFor(() => expect(screen.queryByText(a.states.failed)).toBeNull());
     expect(screen.queryByText(a.states.uploaded)).toBeNull();
+  });
+
+  it('keeps a photo the full group refused waiting, says the host can make room, and offers no Try again', async () => {
+    const expenseId = await pendingExpense(g);
+    prepare.mockResolvedValueOnce(await fakePrepared('big'));
+    fileServer.refusesNextUpload(new ApiError('http', 413, 'quota_exceeded'));
+    renderAt(`/expenses/${expenseId}`);
+    fireEvent.change(await screen.findByTestId('photo-file-input'), {
+      target: { files: [new File(['raw'], 'a.jpg', { type: 'image/jpeg' })] },
+    });
+    expect(await screen.findByText(a.notice.groupFull)).toBeInTheDocument();
+    expect(screen.getByText(a.states.queued)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: en.common.tryAgain })).toBeNull();
   });
 
   it('shows a photo that a reload left uploading as waiting, offline, and tries no upload', async () => {

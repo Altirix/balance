@@ -20,6 +20,7 @@ import {
   purgeOldDrafts,
   updatePhoto,
   type PhotoFailure,
+  type PhotoNotice,
   type PhotoRow,
 } from './photos';
 
@@ -31,6 +32,13 @@ import {
 
 /** Wait before the next try when the instance storage is full, in milliseconds. */
 export const INSTANCE_FULL_RETRY_MS = 10 * 60 * 1000;
+
+/**
+ * Wait before the next try when the group has no room for more files (413 `quota_exceeded`), in
+ * milliseconds. Removing a photo never frees room (the file stays for undo), so only the host can
+ * make room by raising the group limit: a slow retry then sends the photos on its own.
+ */
+export const GROUP_FULL_RETRY_MS = 30 * 60 * 1000;
 
 /** Longest wait for a `Retry-After` hint that the app accepts, in milliseconds. */
 const RETRY_AFTER_MAX_MS = 10 * 60 * 1000;
@@ -48,7 +56,7 @@ export interface QueueDeps {
   isOnline?: () => boolean;
 }
 
-type Stop = 'network' | 'server' | 'rate' | 'access' | 'full';
+type Stop = 'network' | 'server' | 'rate' | 'access' | 'full' | 'group_full';
 
 /** What one run did, for tests and the screen. */
 export interface QueueResult {
@@ -58,7 +66,10 @@ export interface QueueResult {
   failed: number;
   /** Photos that still wait for a later run. */
   waiting: number;
-  /** The run stopped early: no connection, a server error, a rate limit, no access, or full. */
+  /**
+   * The run stopped early: no connection, a server error, a rate limit, no access, a full server,
+   * or a group with no room for more files.
+   */
   stopped: Stop | null;
 }
 
@@ -74,9 +85,15 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const FAILURES: Record<number, PhotoFailure | Record<string, PhotoFailure>> = {
   400: 'rejected',
   409: 'conflict',
-  413: { [QUOTA_EXCEEDED_CODE]: 'quota', [ATTACHMENT_TOO_LARGE_CODE]: 'too_large' },
+  413: { [ATTACHMENT_TOO_LARGE_CODE]: 'too_large' },
   415: 'unsupported',
   422: 'invalid',
+};
+
+/** What a waiting photo shows for a stop that only the host can end. */
+const NOTICES: Partial<Record<Stop, PhotoNotice>> = {
+  full: 'instance_full',
+  group_full: 'group_full',
 };
 
 /** After a failed upload: try again later and stop the run (with a delay, or none), or fail. */
@@ -94,6 +111,9 @@ function retryOf(error: ApiError, attempts: number, random: () => number): Retry
   }
   if (status === 413 && code === INSTANCE_FULL_CODE) {
     return { stop: 'full', delay: INSTANCE_FULL_RETRY_MS };
+  }
+  if (status === 413 && code === QUOTA_EXCEEDED_CODE) {
+    return { stop: 'group_full', delay: GROUP_FULL_RETRY_MS };
   }
   const known = FAILURES[status];
   const failure = typeof known === 'object' ? known[code ?? ''] : known;
@@ -254,7 +274,7 @@ async function send(run: Run, row: PhotoRow): Promise<'next' | 'stop'> {
     const waits = {
       attempts,
       retry_at: retry.delay === null ? null : run.now() + retry.delay,
-      notice: retry.stop === 'full' ? ('instance_full' as const) : null,
+      notice: NOTICES[retry.stop] ?? null,
     };
     await updatePhoto(db, row.id, () => ({ state: 'queued', data: waits }), 'uploading');
     result.stopped = retry.stop;
@@ -273,9 +293,14 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
 
   await purgeOldDrafts(db, groupId, now());
   await requeueMissingFiles(db, groupId);
-  // Nothing else holds the lock now, so a photo in `uploading` is a leftover of a closed tab.
+  // Nothing else holds the lock now, so a photo in `uploading` is a leftover of a closed tab. A
+  // photo that an older app version failed for a full group waits again, like a new refusal.
   const rows = (await db.attachments.where('group_id').equals(groupId).toArray()).flatMap((r) => {
     const row = asPhotoRow(r);
+    if (row?.state === 'failed' && row.data.failure === 'quota') {
+      const data = { ...row.data, failure: null, notice: 'group_full' as const };
+      return [{ ...row, state: 'queued' as const, data }];
+    }
     const waits = row?.state === 'uploading' || row?.state === 'queued';
     return waits ? [{ ...row, state: 'queued' as const }] : [];
   });
@@ -309,8 +334,8 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
 
 /**
  * Runs the upload queue of one group once. Network errors, 5xx and 429 keep a photo queued with
- * a backoff; 413, 415, 422, 409 and 400 fail it for good; a full instance keeps it queued with a
- * notice; 401 and 403 leave it queued. With no connection it only tidies up (old drafts, refused
+ * a backoff; 413, 415, 422, 409 and 400 fail it for good; a full instance or a full group keeps it
+ * queued with a notice; 401 and 403 leave it queued. With no connection it only tidies up (old drafts, refused
  * events, a photo left `uploading` by a closed tab). Safe to run twice at once and after a crash:
  * the server treats the same ID and hash as a no-op, and the event ID is fixed. Asked again while
  * it runs, it runs once more when the current run ends.

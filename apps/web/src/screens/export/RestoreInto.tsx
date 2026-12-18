@@ -4,7 +4,7 @@ import { Card, Row, Rows, SelectRow } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { RestoreIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
-import { FieldError } from '../../components/Notice';
+import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { getDeviceId } from '../../db/identity';
 import { formatSigned } from '../../features/currency/format';
@@ -340,7 +340,9 @@ function DoneStep({ header, groupName, photoNote }: DoneProps) {
       {header}
       <h2 className="import__step-title">{s.doneTitle}</h2>
       <p role="status">{s.doneBody(groupName)}</p>
-      {photoNote === null ? null : <p className="notice notice--info">{photoNote}</p>}
+      <Notice tone="warning" role="status">
+        {photoNote}
+      </Notice>
       <div className="button-row">
         <Link to="/activity" className="button">
           {s.openActivity}

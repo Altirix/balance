@@ -169,6 +169,10 @@ export const exportData = {
       n === 1
         ? '1 photo has not reached the server yet. The app sends it when you open the group.'
         : `${n} photos have not reached the server yet. The app sends them when you open the group.`,
+    photosNoRoom: (n: number) =>
+      n === 1
+        ? 'The group has no room on the server for 1 more photo. It waits on this device and goes out once the host raises the group limit.'
+        : `The group has no room on the server for ${n} more photos. They wait on this device and go out once the host raises the group limit.`,
     photosRefused: (n: number) =>
       n === 1 ? 'The server refused 1 photo.' : `The server refused ${n} photos.`,
     creating: 'Making the new group.',

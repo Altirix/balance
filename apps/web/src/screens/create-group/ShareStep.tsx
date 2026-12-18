@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { t } from '../../i18n';
 import { LinkPill } from '../../components/LinkPill';
+import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 
 interface ShareStepProps {
@@ -42,11 +43,10 @@ export function ShareStep({ groupName, link, onContinue, notice = null }: ShareS
         />
         <p>{t.screens.createGroup.shareIntro}</p>
       </div>
-      {notice === null ? null : (
-        <p role="status" className="notice notice--info">
-          {notice}
-        </p>
-      )}
+      {/* Only the photos of a restored backup that did not all go out. */}
+      <Notice tone="warning" role="status">
+        {notice}
+      </Notice>
       <LinkPill
         link={link}
         label={t.common.groupLink}

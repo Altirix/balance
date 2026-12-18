@@ -219,6 +219,11 @@ export interface PhotoRestoreTally {
   readonly restored: number;
   /** Photos that the server refused for good. */
   readonly refused: number;
+  /**
+   * Photos that wait because the group has no room on the server for more files. They go out on
+   * their own once the host raises the group limit.
+   */
+  readonly noRoom: number;
   /** Photos that still wait. They go out in the background, like any photo picked offline. */
   readonly waiting: number;
 }
@@ -267,7 +272,7 @@ export async function restorePhotos(
     return blob === undefined ? [] : [{ ...p, groupId: plan.groupId, blob }];
   });
   const total = photos.length;
-  if (total === 0) return { restored: 0, refused: 0, waiting: 0 };
+  if (total === 0) return { restored: 0, refused: 0, noRoom: 0, waiting: 0 };
   await queueRestoredPhotos(db, photos);
   const ids = new Set(photos.map((p) => p.id));
   const rows = async () => (await db.attachments.bulkGet([...ids])).map((row) => asPhotoRow(row));
@@ -276,6 +281,7 @@ export async function restorePhotos(
   const queue = { db, now, ...(deps.upload ? { upload: deps.upload } : {}) };
   let done = -1;
   let progressAt = now();
+  let stopped: string | null = null;
   for (;;) {
     const current = await states();
     const finished = current.filter((s) => s === 'uploaded' || s === 'failed').length;
@@ -283,6 +289,7 @@ export async function restorePhotos(
     if (finished > done) [done, progressAt] = [finished, now()];
     if (finished === total || now() - progressAt > PHOTO_STALL_MS) break;
     const result = await runUploadQueue(plan.groupId, queue);
+    stopped = result.stopped;
     // Offline, a full server or no access: the rest waits for the background queue.
     if (!WAIT_OUT.has(result.stopped)) break;
     if (result.uploaded + result.failed === 0 || result.stopped !== null) {
@@ -292,8 +299,14 @@ export async function restorePhotos(
   const added = (row: OutboxRow) =>
     row.event.type === 'attachment.added' && ids.has(row.event.entity_id);
   const events = await syncOutbox(plan.groupId, { total, onProgress: () => {} }, send, added);
-  const end = await states();
-  const refused = end.filter((s) => s === 'failed').length + events.refused;
-  const restored = end.filter((s) => s === 'uploaded').length - events.refused - events.waiting;
-  return { restored, refused, waiting: total - restored - refused };
+  const end = await rows();
+  const count = (keep: (row: (typeof end)[number]) => boolean) => end.filter(keep).length;
+  const refused = count((row) => (row?.state ?? 'failed') === 'failed') + events.refused;
+  const restored = count((row) => row?.state === 'uploaded') - events.refused - events.waiting;
+  // The queue stops at the first photo the full group refuses: the rest wait for the same room.
+  const groupFull = stopped === 'group_full';
+  const noRoom = count(
+    (row) => row?.state === 'queued' && (groupFull || row.data.notice === 'group_full'),
+  );
+  return { restored, refused, noRoom, waiting: total - restored - refused - noRoom };
 }

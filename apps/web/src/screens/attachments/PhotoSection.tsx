@@ -233,7 +233,14 @@ export function PhotoSection(props: Props) {
         </p>
       ) : null}
       {items.some((i) => i.notice === 'instance_full') ? (
-        <Notice role="status">{a.notice.instanceFull}</Notice>
+        <Notice tone="warning" role="status">
+          {a.notice.instanceFull}
+        </Notice>
+      ) : null}
+      {items.some((i) => i.notice === 'group_full') ? (
+        <Notice tone="warning" role="status">
+          {a.notice.groupFull}
+        </Notice>
       ) : null}
       {problemNotice}
 
@@ -420,9 +427,9 @@ function Problems(props: { items: Item[]; readOnly: boolean; onRetry: (id: strin
     <ul className="photos__problems">
       {failed.map(({ photo, failure }) => (
         <li key={photo.id} className="photos__problem">
-          <p className="field__error photos__error">
+          <Notice tone="warning" role="status" className="photos__error">
             {failure === null ? null : a.failure[failure]}
-          </p>
+          </Notice>
           {props.readOnly || failure === 'missing_file' ? null : (
             <button
               type="button"

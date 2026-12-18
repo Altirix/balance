@@ -38,6 +38,7 @@ export async function sendPhotos(
   const s = t.exportData.import;
   const parts = [
     tally.waiting > 0 ? s.photosWaiting(tally.waiting) : null,
+    tally.noRoom > 0 ? s.photosNoRoom(tally.noRoom) : null,
     tally.refused > 0 ? s.photosRefused(tally.refused) : null,
   ].filter((part) => part !== null);
   return parts.length === 0 ? null : parts.join(' ');

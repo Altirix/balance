@@ -300,7 +300,7 @@ describe('restore from a backup zip', () => {
       (done, total) => progress.push(`${done}/${total}`),
       { upload },
     );
-    expect(tally).toEqual({ restored: 3, refused: 0, waiting: 0 });
+    expect(tally).toEqual({ restored: 3, refused: 0, noRoom: 0, waiting: 0 });
     expect(progress.at(-1)).toBe('3/3');
 
     // Each file went up under the new group and a new ID, with the hash of the old event.
@@ -333,7 +333,7 @@ describe('restore from a backup zip', () => {
 
     // A retry with the same plan stores and sends nothing twice.
     const again = await restorePhotos(plan, blobs, () => {}, { upload });
-    expect(again).toEqual({ restored: 3, refused: 0, waiting: 0 });
+    expect(again).toEqual({ restored: 3, refused: 0, noRoom: 0, waiting: 0 });
     expect(upload).toHaveBeenCalledTimes(3);
     expect(remote.log.filter((e) => e.type === 'attachment.added')).toHaveLength(3);
   });
@@ -368,7 +368,7 @@ describe('restore from a backup zip', () => {
       wait,
       now: () => clock,
     });
-    expect(tally).toEqual({ restored: 3, refused: 0, waiting: 0 });
+    expect(tally).toEqual({ restored: 3, refused: 0, noRoom: 0, waiting: 0 });
     const added = server.groups.get(plan.groupId)!.log.filter((e) => e.type === 'attachment.added');
     expect(added).toHaveLength(3);
   });
@@ -392,8 +392,31 @@ describe('restore from a backup zip', () => {
       throw new ApiError('network', 0, 'network');
     });
     const tally = await restorePhotos(plan, blobs, () => {}, { upload });
-    expect(tally).toEqual({ restored: 1, refused: 1, waiting: 1 });
+    expect(tally).toEqual({ restored: 1, refused: 1, noRoom: 0, waiting: 1 });
     const rows = await getDb().attachments.bulkGet(plan.photos.map((photo) => photo.id));
     expect(rows.map((row) => asPhotoRow(row)?.state)).toEqual(['uploaded', 'failed', 'queued']);
+  });
+
+  it('counts photos that wait for room in the group apart from refused ones', async () => {
+    const { log, kept } = await flatWithPhotos();
+    const backup = await backupOf(log, kept);
+    await resetAll();
+    const read = await readBackupZip(backup.bytes);
+    if (!read.ok) throw new Error(read.code);
+    const p = prepared(read.jsonText, read.jsonBytes);
+    const { blobs } = await matchBackupPhotos(p.photos, read.files);
+    const plan = planImport(p, newId());
+    vi.stubGlobal('fetch', new ImportServer().fetch);
+    await runImport(plan, newGroupToken());
+
+    // The group fills up after the first file.
+    const [first] = plan.photos;
+    const upload = vi.fn(async (input: UploadInput) => {
+      if (input.attachmentId === first?.id) return;
+      throw new ApiError('http', 413, 'quota_exceeded');
+    });
+    const tally = await restorePhotos(plan, blobs, () => {}, { upload });
+
+    expect(tally).toEqual({ restored: 1, refused: 0, noRoom: 2, waiting: 0 });
   });
 });

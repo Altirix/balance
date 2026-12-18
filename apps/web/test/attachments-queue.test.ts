@@ -11,6 +11,7 @@ import {
   retryPhoto,
 } from '../src/features/attachments/photos';
 import {
+  GROUP_FULL_RETRY_MS,
   INSTANCE_FULL_RETRY_MS,
   cancelUploadRetry,
   runUploadQueue,
@@ -253,7 +254,6 @@ describe('upload queue', () => {
   });
 
   it.each([
-    ['quota_exceeded', 413, 'quota'],
     ['attachment_too_large', 413, 'too_large'],
     ['unsupported_media_type', 415, 'unsupported'],
     ['attachment_invalid', 422, 'invalid'],
@@ -299,6 +299,49 @@ describe('upload queue', () => {
     expect(row?.state).toBe('queued');
     expect(row?.data.notice).toBe('instance_full');
     expect(retries).toEqual([INSTANCE_FULL_RETRY_MS]);
+  });
+
+  it('keeps photos waiting when the group is full, and sends them once the host makes room', async () => {
+    const expenseId = await pendingExpense(g);
+    const photo = await photoFor(expenseId);
+    const second = await photoFor(expenseId, { label: 'second' });
+    const full = vi.fn(failWith(413, 'quota_exceeded'));
+    const result = await runUploadQueue(g.groupId, { upload: full, scheduleRetry });
+
+    // The same refusal would hit the next photo too, so the run stops at the first.
+    expect(full).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ stopped: 'group_full', failed: 0, waiting: 2 });
+    expect((await stateOf(photo.id))?.data.notice).toBe('group_full');
+    expect((await stateOf(second.id))?.state).toBe('queued');
+    expect(retries).toEqual([GROUP_FULL_RETRY_MS]);
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + GROUP_FULL_RETRY_MS);
+      await runUploadQueue(g.groupId, { upload: ok, scheduleRetry });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await stateOf(photo.id))?.state).toBe('uploaded');
+    expect((await stateOf(second.id))?.state).toBe('uploaded');
+    expect(await outboxTypes()).toEqual([
+      'expense.created',
+      'attachment.added',
+      'attachment.added',
+    ]);
+  });
+
+  it('sends a photo that an older version failed for a full group, without a Try again', async () => {
+    const expenseId = await pendingExpense(g);
+    const photo = await photoFor(expenseId);
+    await getDb().attachments.update(photo.id, {
+      state: 'failed',
+      data: { ...(await stateOf(photo.id))!.data, failure: 'quota' },
+    });
+    await runUploadQueue(g.groupId, { upload: ok, scheduleRetry });
+    const row = await stateOf(photo.id);
+    expect(row?.state).toBe('uploaded');
+    expect(row?.data.failure).toBeNull();
   });
 
   it('honours Retry-After on 429 and backs off on 5xx', async () => {
