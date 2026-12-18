@@ -16,6 +16,7 @@ import {
   EventsRejectedError,
   InstanceFullError,
   lastPostedDate,
+  lockGroupRow,
   OCCURRENCE_EXISTS_REASON,
   QuotaExceededError,
   recurringBills,
@@ -39,7 +40,6 @@ import {
 } from './constants';
 import { occurrenceEvent } from './occurrence';
 import { lockRunRate, readRateTable, type RateWaitCode } from './rates/table';
-import { lockGroupRow } from '@balance/api/store';
 
 /** Why a bill posted nothing (or less than was due) in a tick. Codes only, no data. */
 type BillFailureCode =
