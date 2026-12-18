@@ -8,7 +8,7 @@ import { makeLog } from './log';
 import { logMigrationReport, migrationErrorLabel, runMigrations } from './db/migrate';
 import { scanLimitIssues, scanProviderOf } from './scan/config';
 import { createScanService } from './scan/service';
-import { safeErrorLabel } from './security/safe-error';
+import { logUnhandledError } from './security/safe-error';
 import { createPgHeadListener } from './sync/head-listener';
 import { createStreamHub, streamSettings } from './sync/stream-hub';
 import { createObjectStorage } from './storage/config';
@@ -101,7 +101,7 @@ async function main(): Promise<void> {
     // makes the group; the worker resets it.
     ...(config.demoGroup ? { demo: { enabled: () => true } } : {}),
     // Log the error name and SQLSTATE only: messages of database errors can hold query parameters.
-    onUnhandledError: (err) => log('error', `unhandled error: ${safeErrorLabel(err)}`),
+    onUnhandledError: logUnhandledError(log),
   });
   const server = serve(
     {
