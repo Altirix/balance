@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { StripPlacement } from '@balance/receipt-reader';
 import {
   JOINED_WIDTH,
@@ -25,15 +25,36 @@ interface ReceiptPaneProps {
   onHover: (id: string | null) => void;
 }
 
+/** How much the receipt is magnified under the mouse. */
+const HOVER_ZOOM = 2.5;
+
+/** A point on the receipt, in the units of the joined view. */
+interface ZoomAt {
+  x: number;
+  y: number;
+}
+
+/**
+ * The view box that magnifies the receipt `HOVER_ZOOM` times around a point, keeping that point
+ * under the pointer: the picture keeps its size on screen and the area around the point fills it.
+ */
+export function zoomedViewBox(at: ZoomAt | null, width: number, height: number): string {
+  if (at === null) return `0 0 ${width} ${height}`;
+  const keep = 1 - 1 / HOVER_ZOOM;
+  return `${at.x * keep} ${at.y * keep} ${width / HOVER_ZOOM} ${height / HOVER_ZOOM}`;
+}
+
 /**
  * The whole receipt beside the list on a wide window (boards ScanItemsDesk, DeskItem): the strips
  * joined in receipt order, each read line outlined. The open item's place shown is filled, its
  * other places dashed; the item under the pointer is outlined in the list and here, and the pane
- * scrolls to it. A tap on a line opens its item.
+ * scrolls to it. A tap on a line opens its item. With a mouse, the receipt is magnified around
+ * the pointer while it is over it (touch keeps the plain view: it scrolls).
  */
 export default function ReceiptPane(props: ReceiptPaneProps) {
   const { photos, lines, openId, hoverId } = props;
   const paneRef = useRef<HTMLDivElement>(null);
+  const [zoomAt, setZoomAt] = useState<ZoomAt | null>(null);
   const processedOf = useMadePictures(photos, photos[0]?.key);
   const strips = useMemo(
     () =>
@@ -59,11 +80,22 @@ export default function ReceiptPane(props: ReceiptPaneProps) {
 
   if (joined.height === 0) return null;
   const placeOf = new Map<string, number>();
+  const zoomTo = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.pointerType !== 'mouse') return;
+    const box = event.currentTarget.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    setZoomAt({
+      x: ((event.clientX - box.left) / box.width) * JOINED_WIDTH,
+      y: ((event.clientY - box.top) / box.height) * joined.height,
+    });
+  };
   return (
     <div className="receipt-pane" ref={paneRef}>
       <svg
-        className="receipt-pane__svg"
-        viewBox={`0 0 ${JOINED_WIDTH} ${joined.height}`}
+        className={`receipt-pane__svg${zoomAt === null ? '' : ' receipt-pane__svg--zoomed'}`}
+        viewBox={zoomedViewBox(zoomAt, JOINED_WIDTH, joined.height)}
+        onPointerMove={zoomTo}
+        onPointerLeave={() => setZoomAt(null)}
         role="group"
         aria-label={t.pictures.viewer.joinedAlt}
       >

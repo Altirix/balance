@@ -357,6 +357,45 @@ test('on a wide window the charge menu of a scanned PDF opens and adds a tip', a
   await expect(scannedFooter(a.page)).toContainText('£\u202f9.20');
 });
 
+test('on a wide window the mouse magnifies the scanned receipt where it points', async ({
+  newDevice,
+  watch,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { a } = await startFlat(newDevice, watch);
+  await openScan(a.page);
+  await a.page.setViewportSize({ width: 1440, height: 900 });
+  const pdf = await htmlPdf(browser, tillHtml(TILL), {
+    width: '302px',
+    height: `${TILL_HEIGHT}px`,
+  });
+  await pick(a.page, [pdfPart('grocer.pdf', pdf)]);
+  await reviewOpen(a.page);
+  const receipt = a.page.getByRole('group', {
+    name: 'All processed pictures joined in receipt order',
+  });
+  const line = receipt.getByRole('button').first();
+  const plain = await line.boundingBox();
+  const pane = await receipt.boundingBox();
+  if (plain === null || pane === null) throw new Error('no receipt');
+  // Over a line: it grows around the pointer and stays under it.
+  const at = { x: plain.x + plain.width / 2, y: plain.y + plain.height / 2 };
+  await a.page.mouse.move(at.x, at.y);
+  const zoomed = await line.boundingBox();
+  const grown = (zoomed?.height ?? 0) / plain.height;
+  expect(grown).toBeGreaterThan(2.4);
+  expect(grown).toBeLessThan(2.6);
+  expect(zoomed!.x).toBeLessThan(at.x);
+  expect(zoomed!.x + zoomed!.width).toBeGreaterThan(at.x);
+  expect(zoomed!.y).toBeLessThan(at.y);
+  expect(zoomed!.y + zoomed!.height).toBeGreaterThan(at.y);
+  // The pane keeps its size, and leaving it shows the whole receipt again.
+  expect(Math.abs(((await receipt.boundingBox())?.height ?? 0) - pane.height)).toBeLessThan(1);
+  await a.page.mouse.move(pane.x + pane.width + 200, at.y);
+  expect(Math.abs(((await line.boundingBox())?.height ?? 0) - plain.height)).toBeLessThan(1);
+});
+
 test('a mouse drag on the cut-out of an item read in several places shows the next place', async ({
   newDevice,
   watch,
