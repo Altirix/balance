@@ -215,3 +215,22 @@ test('a form footer ends at the bottom edge, with no space under it, on a short 
     expect(gap, `space under the footer at ${size.width}px`).toBeLessThanOrEqual(24);
   }
 });
+
+test('on a wide window Back leads the header, before the group name', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/more/members');
+  const header = page.getByRole('banner');
+  const back = header.getByRole('link', { name: 'Back' });
+  const group = header.getByText('Flat 12', { exact: true });
+  const backBox = await back.boundingBox();
+  const groupBox = await group.boundingBox();
+  expect(backBox, 'Back in the header').not.toBeNull();
+  expect(groupBox, 'group name in the header').not.toBeNull();
+  expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(groupBox!.x);
+});

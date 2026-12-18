@@ -55,8 +55,14 @@
   padding-inline-end: calc(var(--space-1) + var(--size-touch) + var(--space-3));
 }
 
+/* Back leads the pill, before the group name, where it sits on a phone and where people look for
+   it; the end slot is only for the screen's action. */
+.app-shell--wide .app-header .screen-bar > .screen-bar__back {
+  order: -1;
+}
+
 .app-shell--wide .app-header .screen-bar > .page-header__action,
-.app-shell--wide .app-header .screen-bar > .icon-button {
+.app-shell--wide .app-header .screen-bar > .icon-button:not(.screen-bar__back) {
   position: absolute;
   inset-inline-end: var(--space-1);
   top: 50%;
