@@ -219,8 +219,8 @@ Route `/group/add` · a desktop window: Balances 40%, the form 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopAddExpense.png" width="320" alt="Board DesktopAddExpense"></td><td><img src="app/light/desktop/add-expense-desktop.webp" width="320" alt="App, add-expense-desktop, light"></td><td>0.3%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopAddExpenseDark.png" width="320" alt="Board DesktopAddExpenseDark"></td><td><img src="app/dark/desktop/add-expense-desktop.webp" width="320" alt="App, add-expense-desktop, dark"></td><td>0.3%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopAddExpense.png" width="320" alt="Board DesktopAddExpense"></td><td><img src="app/light/desktop/add-expense-desktop.webp" width="320" alt="App, add-expense-desktop, light"></td><td>0.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopAddExpenseDark.png" width="320" alt="Board DesktopAddExpenseDark"></td><td><img src="app/dark/desktop/add-expense-desktop.webp" width="320" alt="App, add-expense-desktop, dark"></td><td>0.3%</td></tr>
 </table>
 
 ### add-expense
