@@ -62,7 +62,8 @@
 .payer-one__caret {
   margin-left: -4px;
   color: var(--color-text-muted);
-  font-size: var(--text-2xs);
+  /* The size of the other ▾ carets of a details row (.details-card__caret). */
+  font-size: var(--text-sm);
 }
 
 .payer-one__select {

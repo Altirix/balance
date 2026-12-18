@@ -1759,7 +1759,7 @@
           "name": "Custom"
         },
         {
-          "role": "textbox",
+          "role": "button",
           "name": "From"
         },
         {
@@ -1995,16 +1995,38 @@
       ]
     },
     {
+      "id": "restore-into-members",
+      "route": "/more/restore",
+      "state": "step 1: match the members",
+      "boards": {
+        "light": "RestoreIntoMembers",
+        "dark": "RestoreIntoMembersDark"
+      },
+      "elements": [
+        {
+          "text": "Step 1 of 2 · Balance backup"
+        },
+        {
+          "role": "heading",
+          "name": "Match the members"
+        },
+        {
+          "role": "button",
+          "name": "Next"
+        }
+      ]
+    },
+    {
       "id": "restore-into-check",
       "route": "/more/restore",
-      "state": "step 1: what the file holds and what it replaces here",
+      "state": "step 2: what the file holds, what it replaces here and the balances after",
       "boards": {
         "light": "RestoreIntoCheck",
         "dark": "RestoreIntoCheckDark"
       },
       "elements": [
         {
-          "text": "Step 1 of 2 · Balance backup"
+          "text": "Step 2 of 2 · Balance backup"
         },
         {
           "role": "heading",
@@ -2017,28 +2039,6 @@
         {
           "role": "heading",
           "name": "Balances after the restore"
-        },
-        {
-          "role": "button",
-          "name": "Next"
-        }
-      ]
-    },
-    {
-      "id": "restore-into-members",
-      "route": "/more/restore",
-      "state": "step 2: match the members",
-      "boards": {
-        "light": "RestoreIntoMembers",
-        "dark": "RestoreIntoMembersDark"
-      },
-      "elements": [
-        {
-          "text": "Step 2 of 2 · Balance backup"
-        },
-        {
-          "role": "heading",
-          "name": "Match the members"
         },
         {
           "role": "button",

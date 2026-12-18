@@ -1789,17 +1789,18 @@ const RESTORE_INTO: Record<string, Reach> = {
     await page.getByRole('link', { name: /^Restore a backup/ }).click();
     await page.getByRole('heading', { level: 1, name: 'Restore a backup' }).waitFor();
   },
-  'restore-into-check': async (page) => {
+  'restore-into-members': async (page) => {
     await page.getByLabel('File', { exact: true }).setInputFiles({
       name: fullCopy.name,
       mimeType: 'application/json',
       buffer: Buffer.from(fullCopy.text, 'utf8'),
     });
     await page.getByText('Step 1 of 2 · Balance backup').waitFor();
-  },
-  'restore-into-members': async (page) => {
-    await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('heading', { name: 'Match the members' }).waitFor();
+  },
+  'restore-into-check': async (page) => {
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByText('Step 2 of 2 · Balance backup').waitFor();
   },
   'restore-into-confirm': async (page) => {
     await page.getByRole('button', { name: /^Replace .+’s data$/ }).click();
@@ -2264,6 +2265,8 @@ for (let part = 1; part <= PARTS; part++)
     });
     // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
     watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
+    // The offline states (offline()) last long enough for the live stream to try again and fail.
+    watch.allowConsole.push(/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/);
     // The long-names phone's server refuses its pushes (board Stress: changes wait unsent).
     watch.allowConsole.push(
       /^\[L\] Failed to load resource: the server responded with a status of 503/,

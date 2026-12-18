@@ -63,7 +63,10 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const s = t.expenses.list;
   const location = useLocation();
   const asked = location.state as { restoreList?: boolean; query?: unknown } | null;
-  const comingBack = useNavigationType() === 'POP' || asked?.restoreList === true;
+  // Beside or under a panel (an expense or payment opened from this list on a wide window) the
+  // list is drawn again: it is the same list, so it keeps its search.
+  const behindPanel = location.pathname !== '/expenses';
+  const comingBack = useNavigationType() === 'POP' || asked?.restoreList === true || behindPanel;
   // Read once: Back returns to the same place; Summary's "See in Expenses" asks for a query.
   const [start] = useState(() => (comingBack && memory?.groupId === ctx.groupId ? memory : null));
   const [query, setQuery] = useState(
@@ -93,7 +96,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   // More rows load while scrolling, before the button comes into view.
   const more = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
 
-  useKeptPlace(ctx.groupId, start, limit, typed, rows.length > 0);
+  useKeptPlace(ctx.groupId, start, limit, typed, rows.length > 0 && !behindPanel);
   // The search runs a moment after the last key press.
   useEffect(() => {
     if (typed === query) return;
@@ -209,13 +212,14 @@ function useKeptPlace(
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-  // Keep what Back needs when the list is left.
-  useEffect(
-    () => () => {
+  // Keep what Back needs. Kept as it changes, not only when the list is left: opening a panel
+  // draws the list again before this one is gone, and the new one reads it straight away.
+  useEffect(() => {
+    memory = { groupId, y: scrollY.current, limit, query: typed };
+    return () => {
       memory = { groupId, y: scrollY.current, limit, query: typed };
-    },
-    [groupId, limit, typed],
-  );
+    };
+  }, [groupId, limit, typed]);
   useLayoutEffect(() => {
     if (restored.current || !shown) return;
     restored.current = true;

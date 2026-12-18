@@ -101,8 +101,13 @@ export function Summary() {
           keys={SUMMARY_KEYS}
         />
       )}
-      {base.kind === 'custom' && !opened ? (
-        <CustomRange view={base} onChange={(next) => setTrail([next])} />
+      {base.kind === 'custom' && !opened && state ? (
+        <CustomRange
+          view={base}
+          today={today}
+          state={state}
+          onChange={(next) => setTrail([next])}
+        />
       ) : null}
 
       {!state ? (

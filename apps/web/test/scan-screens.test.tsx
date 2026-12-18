@@ -548,6 +548,26 @@ describe('the Scanned receipt screen', () => {
     expect(totalCheckSentence()).toBeNull();
   });
 
+  it('opens the next item after a delete on a wide window', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    await openReview();
+    const user = userEvent.setup();
+    // Beside the list the item is a column, not a modal.
+    const column = () => within(screen.getByRole('region', { name: en.sheets.item.title }));
+    await user.click(within(itemsCard()).getByRole('button', { name: /^Tea/ }));
+    await user.click(column().getByRole('button', { name: en.sheets.item.delete }));
+    expect(itemRowNames()).toEqual(['Cake 2.00']);
+    expect(column().getByRole('textbox', { name: en.sheets.item.name })).toHaveValue('Cake');
+  });
+
   it('drops a new item closed with nothing typed', async () => {
     await openReview();
     const user = userEvent.setup();
