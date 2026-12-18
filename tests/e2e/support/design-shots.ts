@@ -210,7 +210,8 @@ export async function captureDesign(
     for (const dir of OUT_DIRS) saveScores(dir, driftScores);
     if (COMPARE_DIR !== '') await compare(browser, shot, screen, theme);
   }
-  await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
+  // Back to the light theme, and to reduced motion as every test device starts (support/fixtures.ts).
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   // Every word on the screen was drawn by the app's own fonts, never a system fallback.
   expect
     .soft(await fallbackText(page), `text of ${screen.id} in a font the app does not ship`)

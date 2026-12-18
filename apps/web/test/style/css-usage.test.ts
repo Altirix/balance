@@ -199,3 +199,24 @@ describe('class names', () => {
     expect(stale, 'now styled or gone: remove from unstyledClasses.known').toEqual([]);
   });
 });
+
+describe('motion times', () => {
+  const allowed = new Map(entries(config.rawTimes));
+  const timed = /^(transition|animation)(-duration|-delay)?$/;
+  const literal = /(?<![\w-])\d*\.?\d+m?s\b/;
+  const raw = model.decls.filter(
+    (d) => timed.test(d.prop) && literal.test(d.value) && d.file !== config.tokensFile,
+  );
+
+  it('come from the --motion-* tokens, so one change retimes the whole app', () => {
+    const wrong = raw
+      .filter((d) => !allowed.has(d.file))
+      .map((d) => `${d.file}:${d.line} ${d.selector} { ${d.prop}: ${d.value} }`);
+    expect(wrong, 'use var(--motion-…), or add a token').toEqual([]);
+  });
+
+  it('lists no stale rawTimes entry', () => {
+    const stale = [...allowed.keys()].filter((file) => !raw.some((d) => d.file === file));
+    expect(stale, 'remove these from rawTimes').toEqual([]);
+  });
+});

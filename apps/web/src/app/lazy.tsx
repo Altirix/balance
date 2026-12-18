@@ -1,7 +1,8 @@
 import {
   Component,
   Suspense,
-  lazy,
+  isValidElement,
+  use,
   useEffect,
   useState,
   type ComponentType,
@@ -88,6 +89,9 @@ type Loader = () => Promise<{ default: Screen }>;
 
 const loaders: (() => Promise<unknown>)[] = [];
 
+/** Each lazy screen component to the load of its chunk, for `screensReady`. */
+const screenLoads = new WeakMap<object, () => Promise<unknown>>();
+
 /**
  * A lazy part of a screen (a sheet) that must also open offline, such as Delete: it is fetched
  * with the screens after the first load. Returns `load` for `React.lazy`.
@@ -104,31 +108,88 @@ export function preloaded<T>(load: () => Promise<T>): () => Promise<T> {
 export function lazyScreen(loadScreen: Loader): ComponentType {
   // The copy of the screens that load on first use (i18n/en.lazy.ts) comes first: some of their
   // modules read it as they load.
-  const load = () => loadLazyCopy().then(loadScreen);
-  loaders.push(load);
-  const make = () =>
-    lazy(() =>
-      load().catch((cause: unknown) => {
+  let loaded: { default: Screen } | null = null;
+  let pending: Promise<{ default: Screen }> | null = null;
+  const load = () => {
+    pending ??= loadLazyCopy()
+      .then(loadScreen)
+      .then((module) => (loaded = module))
+      .catch((cause: unknown) => {
         throw new ChunkLoadError('Screen chunk failed to load', { cause });
-      }),
-    );
-  // React caches a rejected lazy forever, so a retry makes a new one.
-  let Screen = make();
-  return function LazyScreen() {
+      });
+    return pending;
+  };
+  // A failed preload is forgotten, so the screen tries again when it is opened.
+  loaders.push(() =>
+    load().catch((cause: unknown) => {
+      pending = null;
+      throw cause;
+    }),
+  );
+  /** Once the chunk has loaded (preloaded, or seen before) the screen draws at once, no suspend. */
+  function Loaded() {
+    const { default: Screen } = loaded ?? use(load());
+    return <Screen />;
+  }
+  function LazyScreen() {
     return (
       <LazyBoundary
         onRetry={() => {
-          Screen = make();
+          // A failed load is kept until the person asks again; then it is fetched again.
+          pending = null;
         }}
       >
         {() => (
           <Suspense fallback={<LoadingFallback />}>
-            <Screen />
+            <Loaded />
           </Suspense>
         )}
       </LazyBoundary>
     );
+  }
+  screenLoads.set(LazyScreen, load);
+  return LazyScreen;
+}
+
+/**
+ * A part of the page fetched on first use, like React.lazy, except that once its chunk has loaded
+ * it draws at once instead of waiting one frame with nothing on screen. A screen move takes that
+ * frame as its new picture, so with React.lazy a panel would slide in blank. `preload` fetches it.
+ */
+export function partOnUse<P extends object>(
+  load: () => Promise<{ default: ComponentType<P> }>,
+): ComponentType<P> & { preload: () => Promise<unknown> } {
+  let loaded: ComponentType<P> | null = null;
+  let pending: Promise<{ default: ComponentType<P> }> | null = null;
+  const preload = () => {
+    pending ??= load().then((module) => {
+      loaded = module.default;
+      return module;
+    });
+    return pending;
   };
+  function Part(props: P) {
+    const Shown = loaded ?? use(preload()).default;
+    return <Shown {...props} />;
+  }
+  return Object.assign(Part, { preload });
+}
+
+/**
+ * Resolves once every lazy screen among `elements` has its chunk (at once for any other element).
+ * The router waits for it before a screen slides in, so the slide shows the screen, not a blank.
+ * A failed load resolves too: the screen shows its own retry.
+ */
+export function screensReady(elements: readonly ReactNode[]): Promise<void> {
+  const loads = elements.map((element) =>
+    isValidElement(element) && typeof element.type !== 'string'
+      ? (screenLoads.get(element.type)?.() ?? Promise.resolve())
+      : Promise.resolve(),
+  );
+  return Promise.all(loads).then(
+    () => undefined,
+    () => undefined,
+  );
 }
 
 /** Name of the performance mark set when every lazy chunk has been tried. The e2e tests wait for it. */

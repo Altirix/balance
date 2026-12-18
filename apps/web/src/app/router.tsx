@@ -12,6 +12,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 
 /*
  * The app's router: a route table matched against the address, links, and the History API. It
@@ -61,8 +62,10 @@ interface Entries {
   push(location: Location): void;
   replace(location: Location): void;
   go(delta: number): void;
-  /** Calls back after a move that `go` or the browser made. */
-  listen(onPop: () => void): () => void;
+  /** Puts the window at the top, for a new screen. */
+  toTop(): void;
+  /** Calls back after a move that `go` or the browser made; `animated` when the browser drew one. */
+  listen(onPop: (animated: boolean) => void): () => void;
 }
 
 const newKey = () => Math.random().toString(36).slice(2, 10);
@@ -89,9 +92,12 @@ function browserEntries(): Entries {
     push: (l) => window.history.pushState(write(l), '', pathOf(l)),
     replace: (l) => window.history.replaceState(write(l), '', pathOf(l)),
     go: (delta) => window.history.go(delta),
+    toTop: () => window.scrollTo(0, 0),
     listen: (onPop) => {
-      window.addEventListener('popstate', onPop);
-      return () => window.removeEventListener('popstate', onPop);
+      // A swipe back on a phone already slides the page: do not slide it a second time.
+      const pop = (event: PopStateEvent) => onPop(event.hasUAVisualTransition);
+      window.addEventListener('popstate', pop);
+      return () => window.removeEventListener('popstate', pop);
     },
   };
 }
@@ -103,7 +109,7 @@ function memoryEntries(initial: (string | Partial<Location>)[]): Entries {
       : { ...parseTo(e.pathname ?? '/', e.state ?? null), key: 'default' },
   );
   let index = list.length - 1;
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(animated: boolean) => void>();
   return {
     current: () => list[index] as Location,
     push: (l) => {
@@ -113,11 +119,12 @@ function memoryEntries(initial: (string | Partial<Location>)[]): Entries {
     replace: (l) => {
       list[index] = l;
     },
+    toTop: () => undefined,
     go: (delta) => {
       const next = Math.min(Math.max(index + delta, 0), list.length - 1);
       if (next === index) return;
       index = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) listener(false);
     },
     listen: (onPop) => {
       listeners.add(onPop);
@@ -128,7 +135,15 @@ function memoryEntries(initial: (string | Partial<Location>)[]): Entries {
 
 export type Router = ReturnType<typeof createRouter>;
 
-function createRouter(routes: RouteObject[], entries: Entries) {
+export interface RouterOptions {
+  /**
+   * Resolves when the elements of the route being opened can draw (app/lazy.tsx screensReady).
+   * The move between screens waits for it, at most `SCREEN_WAIT_MS`.
+   */
+  ready?: (elements: readonly ReactNode[]) => Promise<void>;
+}
+
+function createRouter(routes: RouteObject[], entries: Entries, options: RouterOptions = {}) {
   const listeners = new Set<() => void>();
   let stop: (() => void) | null = null;
   const router = {
@@ -137,7 +152,9 @@ function createRouter(routes: RouteObject[], entries: Entries) {
     /** Listens to Back and Forward while anything subscribes. */
     subscribe: (listener: () => void) => {
       listeners.add(listener);
-      stop ??= entries.listen(() => set({ location: entries.current(), historyAction: 'POP' }));
+      stop ??= entries.listen((animated) =>
+        set({ location: entries.current(), historyAction: 'POP' }, animated),
+      );
       return () => {
         listeners.delete(listener);
         if (listeners.size === 0) router.dispose();
@@ -161,20 +178,92 @@ function createRouter(routes: RouteObject[], entries: Entries) {
       stop = null;
     },
   };
-  const set = (state: RouterState) => {
-    router.state = state;
-    for (const listener of listeners) listener();
+  let moves = 0;
+  const set = (state: RouterState, animated = false) => {
+    const move = ++moves;
+    const apply = () => {
+      // A new screen opens at its top. Just before it draws, so a screen that keeps its own place
+      // (the Expenses list, the page under a desktop panel) puts it back. Back keeps the browser's.
+      const moved = state.location.pathname !== router.state.location.pathname;
+      if (moved && state.historyAction !== 'POP') entries.toTop();
+      router.state = state;
+      for (const listener of listeners) listener();
+    };
+    const go = () => {
+      // A later move replaced this one while its screen loaded.
+      if (move !== moves) return;
+      if (animated) apply();
+      else if (!screensMove()) apply();
+      else moveScreens(apply, directionOf(router.state.location.pathname, state.location.pathname));
+    };
+    if (options.ready === undefined || !screensMove()) {
+      go();
+      return;
+    }
+    // The old screen stays, and answers taps, until the new one's code is in: then it moves to a
+    // whole screen, never to a loading block. A slow chunk (a bad connection) waits no longer
+    // than SCREEN_WAIT_MS, then the screen shows its own loading state.
+    const elements = matchRoutes(routes, state.location.pathname)?.branch.map((r) => r.element);
+    const ready = options.ready(elements ?? []);
+    Promise.race([ready, delay(SCREEN_WAIT_MS)]).then(go, go);
   };
   return router;
 }
 
-export const createBrowserRouter = (routes: RouteObject[]) =>
-  createRouter(routes, browserEntries());
+/** A move deeper (a list to one of its rows), back up, or across (one tab to another). */
+type Direction = 'forward' | 'back' | 'across';
+
+function directionOf(from: string, to: string): Direction {
+  const depth = (path: string) => path.split('/').filter(Boolean).length;
+  const [a, b] = [depth(from), depth(to)];
+  return b > a ? 'forward' : b < a ? 'back' : 'across';
+}
+
+/** The longest the old screen stays while the new one loads its code. */
+const SCREEN_WAIT_MS = 1000;
+
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Draws the move between two screens as a view transition (styles/motion.css), marked with its
+ * direction on <html>. Browsers without view transitions, and reduced motion, just change the screen.
+ */
+/**
+ * Whether a move between screens is drawn: not in a browser without view transitions (nor in
+ * tests), and not under reduced motion. Then the screen changes at once, as it always did, and a
+ * screen opened for the first time shows its own loading state while its code comes.
+ */
+function screensMove(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    document.startViewTransition !== undefined &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function moveScreens(apply: () => void, direction: Direction) {
+  const root = document.documentElement;
+  root.dataset['nav'] = direction;
+  const move = document.startViewTransition(() => flushSync(apply));
+  const clear = () => {
+    if (root.dataset['nav'] === direction) delete root.dataset['nav'];
+  };
+  move.finished.then(clear, clear);
+  // A move that starts before the last one ends skips the last one's animation, and its `ready`
+  // rejects ("Transition was skipped"). The screen still changed: nothing is wrong.
+  move.ready.then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+export const createBrowserRouter = (routes: RouteObject[], options?: RouterOptions) =>
+  createRouter(routes, browserEntries(), options);
 
 export const createMemoryRouter = (
   routes: RouteObject[],
-  options: { initialEntries?: (string | Partial<Location>)[] } = {},
-) => createRouter(routes, memoryEntries(options.initialEntries ?? ['/']));
+  options: RouterOptions & { initialEntries?: (string | Partial<Location>)[] } = {},
+) => createRouter(routes, memoryEntries(options.initialEntries ?? ['/']), options);
 
 /** The params of `pattern` in `pathname`, or null when it does not match. */
 export function matchPath(

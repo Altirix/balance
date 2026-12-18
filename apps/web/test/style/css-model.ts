@@ -27,6 +27,8 @@ export interface StyleConfig {
   /** "<file> <selector>" to why its text may read below `textContrast`. */
   contrastExceptions: Record<string, string>;
   unstyledClasses: { known: string[] };
+  /** Stylesheet to why it writes a time in a transition or animation instead of a --motion-* token. */
+  rawTimes: Record<string, string>;
 }
 
 /** The entries of a config map, without its "$comment". */

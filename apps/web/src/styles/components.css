@@ -217,9 +217,9 @@ a.app-brand:hover {
   text-decoration: none;
   cursor: pointer;
   transition:
-    background-color 0.12s,
-    border-color 0.12s,
-    transform 0.12s;
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    transform var(--motion-press) var(--ease-out);
 }
 
 /* A line icon before the words, such as the pencil of Enter the items by hand (board ScanReceipt). */
@@ -614,7 +614,7 @@ button.more__row:hover {
   height: 1.25rem;
   border-radius: var(--radius-sm);
   background: var(--color-skeleton);
-  animation: skeleton-pulse 1.4s ease-in-out infinite;
+  animation: skeleton-pulse var(--motion-pulse) ease-in-out infinite;
 }
 
 .skeleton__row--title {
@@ -712,7 +712,7 @@ button.more__row:hover {
 }
 
 .sync-pill--syncing .sync-pill__dot {
-  animation: sync-pulse 1s ease-in-out infinite;
+  animation: sync-pulse var(--motion-blink) ease-in-out infinite;
 }
 
 .sync-pill--pending .sync-pill__dot {
@@ -833,7 +833,7 @@ button.more__row:hover {
 .toast {
   box-shadow: var(--shadow-menu);
   pointer-events: auto;
-  animation: toast-in 160ms ease-out;
+  animation: toast-in var(--motion-quick) var(--ease-out);
 }
 
 @keyframes toast-in {

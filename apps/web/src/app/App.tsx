@@ -4,11 +4,12 @@ import { watchLinkToken } from './link-token';
 import { watchOnline } from '../state/sync-status';
 import { ErrorBoundary } from './ErrorBoundary';
 import { routes } from './routes';
+import { screensReady } from './lazy';
 
 /** Root component. Pass a router in tests (memory router); the browser router is the default. */
 export function App({ router }: { router?: Router }) {
   const [browserRouter] = useState<Router | undefined>(() =>
-    router ? undefined : createBrowserRouter(routes),
+    router ? undefined : createBrowserRouter(routes, { ready: screensReady }),
   );
 
   useEffect(() => watchOnline(), []);

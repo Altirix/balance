@@ -62,7 +62,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .line-peek__pop {
-    animation: line-peek-in 120ms ease-out;
+    animation: line-peek-in var(--motion-quick) var(--ease-out);
   }
 }
 

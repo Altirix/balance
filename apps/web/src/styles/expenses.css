@@ -844,11 +844,9 @@ a.expense-row:hover {
   margin-top: 0;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .chip,
-  .switch__track {
-    transition: background-color 0.1s;
-  }
+/* Chips take their press and colour change from styles/motion.css. */
+.switch__track {
+  transition: background-color var(--motion-quick) var(--ease-out);
 }
 
 /* "Paid by": one member dropdown per payer, then an empty greyed dropdown that adds a payer. */
