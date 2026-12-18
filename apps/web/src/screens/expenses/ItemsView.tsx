@@ -5,7 +5,7 @@ import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { MemberChip } from '../../components/MemberChip';
 import { PageHeader } from '../../components/PageHeader';
-import { CheckIcon } from '../../components/icons';
+import { CheckIcon, PencilIcon } from '../../components/icons';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
   addFee,
@@ -537,31 +537,31 @@ function ItemLine(props: {
         <span className="items-view__check" aria-hidden="true">
           {props.on ? <CheckIcon className="icon" /> : null}
         </span>
-        <button
-          type="button"
-          className="items-view__name"
-          aria-label={c.editName(line.name)}
-          onClick={props.onEdit}
-        >
+        <span className="items-view__name" aria-hidden="true">
           {line.name}
           {(line.quantity ?? 1) > 1 ? (
             <span className="items-view__qty"> ×{line.quantity}</span>
           ) : null}
-        </button>
+        </span>
         <span className="items-view__avatars" aria-hidden="true">
           {line.assignees.map((id) => (
             <MemberAvatar key={id} name={props.nameOf(id)} index={props.tones.get(id) ?? 0} />
           ))}
         </span>
-        <button
-          type="button"
-          className="items-view__price"
-          aria-label={c.editPrice(line.name)}
-          onClick={props.onEdit}
-        >
+        <span className="items-view__price" aria-hidden="true">
           {props.price === null
             ? line.price
             : `${props.price < 0 ? '−' : ''}${amountToInputText(props.price, props.currency)}`}
+        </span>
+        {/* The row ticks the item for the chosen person; only Edit opens it. */}
+        <button
+          type="button"
+          className="chip items-view__edit"
+          aria-label={c.editName(line.name)}
+          onClick={props.onEdit}
+        >
+          <PencilIcon className="icon" />
+          {t.common.edit}
         </button>
       </div>
       {error === null ? null : (
