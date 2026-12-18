@@ -3,11 +3,39 @@
  * the method switch, one row per person, the total line, and "Add a person".
  */
 .split-card {
+  --card-pad-x: var(--space-4);
+  --card-pad-y: var(--space-2);
+  --card-corner: calc(var(--radius-card) - 1px);
   position: relative;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--card-pad-y) var(--card-pad-x);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
+}
+
+/*
+ * Where a row meets the card's edge, for a tint drawn out to it (below): a row is at the
+ * top when it and every box round it inside the card come first, and at the bottom when they all
+ * come last. It then reaches over the card's padding there and takes the card's corner.
+ */
+.split-card :not(:first-child) {
+  --row-top: 0px;
+  --row-top-corner: 0px;
+}
+
+.split-card :not(:last-child) {
+  --row-bottom: 0px;
+  --row-bottom-corner: 0px;
+}
+
+.split-card > :first-child {
+  --row-top: var(--card-pad-y);
+  --row-top-corner: var(--card-corner);
+}
+
+.split-card > :last-child {
+  --row-bottom: var(--card-pad-y);
+  --row-bottom-corner: var(--card-corner);
 }
 
 /* A card and its name above it (sweep sheet 01b). */
@@ -55,6 +83,72 @@
 .split-card__rows:first-child > li:first-child > .split-line,
 .split-card > :is(.split-line, .split-card__adding, .add-row):first-child {
   border-top: 0;
+}
+
+/*
+ * In a card the tint reaches the card's edges, and takes the card's corners where the row meets
+ * them (the edge values above), so it never shows as a box inside the card. It is drawn behind the row,
+ * over the card's padding; a row that already sticks out past the text (--row-reach) reaches
+ * that much less.
+ */
+.split-card
+  :where(
+    .link-row,
+    .expense-row,
+    .balance-row,
+    .payment-row,
+    .shared-row,
+    .add-row,
+    .month-bars__row--button,
+    .items-view__item
+  ) {
+  position: relative;
+  isolation: isolate;
+}
+
+.split-card
+  :where(
+    .link-row,
+    .expense-row,
+    .balance-row,
+    .payment-row,
+    .shared-row,
+    .add-row,
+    .month-bars__row--button,
+    .items-view__item
+  )::before {
+  --row-reach-x: calc(var(--card-pad-x) - var(--row-reach, 0px));
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--row-top, 0px)) calc(-1 * var(--row-reach-x))
+    calc(-1 * var(--row-bottom, 0px));
+  z-index: -1;
+  border-radius: var(--row-top-corner, 0px) var(--row-top-corner, 0px) var(--row-bottom-corner, 0px)
+    var(--row-bottom-corner, 0px);
+  background: var(--color-accent-tint);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.split-card
+  :where(
+    .link-row,
+    .expense-row,
+    .balance-row,
+    .payment-row,
+    .shared-row,
+    .add-row,
+    .month-bars__row--button
+  ):active::before {
+  opacity: 1;
+  transition: none;
+}
+
+@media (hover: hover) {
+  .split-card :where(a.expense-row, .balance-row, .payment-row, a.shared-row):hover::before {
+    opacity: 1;
+  }
 }
 
 /* "Preset ▾" on the label line (board AddExpenseMore). */

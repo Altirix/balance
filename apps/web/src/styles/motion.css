@@ -15,6 +15,7 @@
   .bottom-nav__link,
   .header-tabs__link,
   .split-card__methods > button,
+  .heat__week,
   [role='tab'],
   .member-chip
 ) {
@@ -35,6 +36,8 @@
     .bottom-nav__link,
     .header-tabs__link,
     .split-card__methods > button,
+    .heat__day,
+    .heat__week,
     [role='tab'],
     .member-chip
   ):active:not(:disabled, [aria-disabled='true']) {
@@ -50,6 +53,7 @@
   .add-row,
   .activity-row,
   .landing-group,
+  .month-bars__row--button,
   .split-line
 ) {
   -webkit-tap-highlight-color: transparent;
@@ -63,11 +67,25 @@
   .payment-row,
   .add-row,
   .activity-row,
-  .landing-group
+  .landing-group,
+  .month-bars__row--button
 ):active {
   background-color: var(--color-accent-tint);
   /* The tint shows at once on press, and fades out on release. */
   transition: none;
+}
+
+/* A picked day's line in the Summary calendar rises in as it changes. */
+.heat__readout-day {
+  display: inline-block;
+  animation: motion-rise-in var(--motion-screen) var(--ease-out);
+}
+
+/* The ring round the picked day moves with it. */
+.heat__day {
+  transition:
+    transform var(--motion-press) var(--ease-out),
+    box-shadow var(--motion-quick) var(--ease-out);
 }
 
 /* Sheets rise from the bottom over a fading scrim. */
@@ -77,6 +95,28 @@
 
 .sheet {
   animation: motion-rise var(--motion-slow) var(--ease-out);
+}
+
+/* A closing sheet (components/sheet-leave.ts) sinks back as the scrim fades; taps go through. */
+.sheet-backdrop--leaving {
+  pointer-events: none;
+  animation: motion-fade-away var(--motion-screen) var(--ease-in) forwards;
+}
+
+.sheet-backdrop--leaving > .sheet {
+  animation: motion-sink var(--motion-screen) var(--ease-in) forwards;
+}
+
+@keyframes motion-fade-away {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-sink {
+  to {
+    transform: translateY(40%);
+  }
 }
 
 @keyframes motion-fade {
@@ -111,12 +151,34 @@
   animation-timing-function: var(--ease-out);
 }
 
-::view-transition-old(screen) {
-  animation: motion-fade-out var(--motion-screen) var(--ease-in) both;
+/*
+ * The page does not stretch between its old and new height: each picture keeps its size, pinned
+ * to the top, and the frame takes the new size at once.
+ */
+::view-transition-group(screen),
+::view-transition-group(desk-page) {
+  animation: none;
 }
 
-::view-transition-new(screen) {
-  animation: motion-fade-in var(--motion-screen) var(--ease-out) both;
+::view-transition-old(screen),
+::view-transition-new(screen),
+::view-transition-old(desk-page),
+::view-transition-new(desk-page) {
+  height: auto;
+  object-fit: none;
+  object-position: top;
+}
+
+/* Across (one tab to another) and a swap in place (a filter, a period): the old content goes
+   quickly and the new rises a little into place, so the two never blur into each other. */
+::view-transition-old(screen),
+:root:is([data-nav='across'], [data-nav='swap'])::view-transition-old(desk-page) {
+  animation: motion-fade-out var(--motion-quick) var(--ease-in) both;
+}
+
+::view-transition-new(screen),
+:root:is([data-nav='across'], [data-nav='swap'])::view-transition-new(desk-page) {
+  animation: motion-rise-in var(--motion-screen) var(--ease-out) both;
 }
 
 /* Deeper (a list to a detail): the new screen comes in from the right. */
@@ -139,7 +201,8 @@
 
 /*
  * Wide window: a panel (features/layout/panels.ts) slides in beside the page it opened from, and
- * the page under it stays still. Moving between two panels cross-fades.
+ * the page under it stays still (the same picture on both sides). Moving between two panels
+ * cross-fades.
  */
 :root[data-nav] .app-desk__main {
   view-transition-name: desk-page;
@@ -157,9 +220,10 @@
   animation: motion-out-to-right var(--motion-screen) var(--ease-in) both;
 }
 
-@keyframes motion-fade-in {
+@keyframes motion-rise-in {
   from {
     opacity: 0;
+    transform: translateY(var(--rise-shift));
   }
 }
 
@@ -195,6 +259,19 @@
     opacity: 0;
     transform: translateX(calc(var(--screen-shift) * 0.5));
   }
+}
+
+/* A theme switch fades the whole page, every named part with it, and moves nothing. */
+:root[data-nav='theme']::view-transition-group(*) {
+  animation-duration: var(--motion-slow);
+}
+
+:root[data-nav='theme']::view-transition-old(*) {
+  animation: motion-fade-away var(--motion-slow) var(--ease-out) both;
+}
+
+:root[data-nav='theme']::view-transition-new(*) {
+  animation: motion-fade var(--motion-slow) var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

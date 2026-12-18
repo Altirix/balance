@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { moveScreens, screensMove } from '../../app/screen-move';
 
 /**
  * Light or dark. The device follows the system until the member picks one with the theme
@@ -50,7 +51,9 @@ export function toggleTheme(): void {
   } catch {
     // Not kept, but still applied for this visit.
   }
-  apply(next);
+  // The page fades from one theme to the other (styles/motion.css), or changes at once.
+  if (screensMove()) moveScreens(() => apply(next), 'theme');
+  else apply(next);
 }
 
 function subscribe(listener: () => void): () => void {

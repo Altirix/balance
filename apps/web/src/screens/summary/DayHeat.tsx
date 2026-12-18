@@ -136,7 +136,14 @@ export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }
         ])}
       </div>
       <p className="heat__readout" aria-live="polite">
-        {s.dayReadout(formatDayShort(chosen.date), amountOf(chosen), s.expenseCount(chosen.count))}
+        {/* Keyed by the day, so each pick draws it anew and it rises in (styles/motion.css). */}
+        <span key={chosen.date} className="heat__readout-day">
+          {s.dayReadout(
+            formatDayShort(chosen.date),
+            amountOf(chosen),
+            s.expenseCount(chosen.count),
+          )}
+        </span>
       </p>
       <div className="heat__legend">
         <span aria-hidden="true">{s.heatLess}</span>
