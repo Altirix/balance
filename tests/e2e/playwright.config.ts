@@ -18,12 +18,28 @@ const SCAN_SPECS = /\/(27|28|29|32|33|34|35|36|37|38)-[^/]+\.spec\.ts$/;
 /** Spec 49, the app against the design boards: its parts run in a CI job of their own. */
 const DESIGN_SPEC = /\/49-design-match\.spec\.ts$/;
 
+/**
+ * Text at fractional widths, as the design boards are drawn (pnpm design:boards): with font
+ * hinting each glyph rounds to whole pixels and the app's text runs wider than its board's.
+ */
+const TEXT_ARGS = ['--font-render-hinting=none'];
+
 export default defineConfig<object, HarnessOptions>({
   testDir: 'specs',
   testMatch: '*.spec.ts',
   projects: [
     { name: 'main', testIgnore: [SCAN_SPECS, DESIGN_SPEC] },
-    { name: 'design', testMatch: DESIGN_SPEC },
+    {
+      name: 'design',
+      testMatch: DESIGN_SPEC,
+      // Grey text edges, as the boards are drawn (rgba none in tools/ci/board-fonts/fonts.conf).
+      // The GitHub runner's font settings draw coloured (subpixel) edges, which put every score
+      // several points above a local run's (mean 7.0% against 1.5%). Spec 49 only: the receipt
+      // reader specs read text off the screen, and their expected lines follow the runner.
+      use: {
+        launchOptions: { ...chromiumLaunchOptions(), args: [...TEXT_ARGS, '--disable-lcd-text'] },
+      },
+    },
     { name: 'scan', testMatch: SCAN_SPECS, use: { ownHarness: true } },
   ],
   globalSetup: './harness/global-setup.ts',
@@ -38,8 +54,6 @@ export default defineConfig<object, HarnessOptions>({
   outputDir: 'test-results',
   use: {
     trace: 'off',
-    // Text at fractional widths, as the design boards are drawn (pnpm design:boards): with font
-    // hinting each glyph rounds to whole pixels and the app's text runs wider than its board's.
-    launchOptions: { ...chromiumLaunchOptions(), args: ['--font-render-hinting=none'] },
+    launchOptions: { ...chromiumLaunchOptions(), args: TEXT_ARGS },
   },
 });
