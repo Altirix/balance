@@ -115,6 +115,7 @@ export function PaymentDetail({
   const s = t.balances;
   const fromElsewhere = readOrigin(useLocation().state) !== null;
   const payment = g.view.payments.find((p) => p.record.id === id);
+  const line = payment === undefined ? '' : lineOf(payment, g.view.currency);
   const header = (action?: ReactNode) => (
     <PageHeader
       title={t.common.payment}
@@ -137,31 +138,24 @@ export function PaymentDetail({
           <p className="notice">{s.paymentMissing}</p>
         </>
       ) : (
-        <PaymentBody g={g} payment={payment} header={header} />
+        <>
+          {header(<DeletePayment g={g} payment={payment} line={line} />)}
+          <PaymentBody g={g} payment={payment} line={line} />
+        </>
       )}
     </section>
   );
 }
 
-function PaymentBody({
-  g,
-  payment,
-  header,
-}: {
-  g: GroupView;
-  payment: PaymentItem;
-  header: (action: ReactNode) => ReactNode;
-}) {
+function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem; line: string }) {
   const c = t.common;
   const goUp = useGoUp('/group');
   const { record } = payment;
   const { data } = record;
-  const line = lineOf(payment, g.view.currency);
   const [text, setText] = useState(() => amountToInputText(data.amount, data.currency));
   const [date, setDate] = useState(data.settled_date);
   const [attempted, setAttempted] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
   const amount = readAmount(text, data.currency);
 
   async function save(e: FormEvent) {
@@ -172,20 +166,17 @@ function PaymentBody({
       return;
     }
     if (amount.minor === data.amount && date === data.settled_date) return goUp();
-    setBusy(true);
-    setFailed(false);
+    setStatus('saving');
     try {
       await saveSettlement(g.who, { kind: 'updated', record, amount: amount.minor, date });
       goUp();
     } catch {
-      setFailed(true);
-      setBusy(false);
+      setStatus('failed');
     }
   }
 
   return (
     <>
-      {header(<DeletePayment g={g} payment={payment} line={line} />)}
       <form className="stack" noValidate onSubmit={(e) => void save(e)}>
         <div className="amount-hero">
           <MoneyField
@@ -200,7 +191,22 @@ function PaymentBody({
             error={attempted ? amountError(amount.problem, data.currency) : null}
           />
         </div>
-        <PaymentDetailsCard g={g} payment={payment} date={date} onDate={setDate} />
+        <PaymentDetailsCard
+          payment={payment}
+          currency={g.view.currency}
+          today={g.today}
+          tones={memberTones(g.state)}
+        >
+          <DateRow
+            id="payment-date"
+            label={c.date}
+            date={date}
+            error={null}
+            today={g.today}
+            state={g.state}
+            onDate={setDate}
+          />
+        </PaymentDetailsCard>
         <PhotoSection
           groupId={g.who.groupId}
           memberId={g.who.memberId}
@@ -209,7 +215,7 @@ function PaymentBody({
           ownerId={record.id}
         />
         <div className="form-actions">
-          {failed ? (
+          {status === 'failed' ? (
             <p id="save-summary" role="alert" className="form-actions__problem">
               {c.changeNotSaved}
             </p>
@@ -221,10 +227,14 @@ function PaymentBody({
           <button
             type="submit"
             className="button button--block"
-            disabled={busy}
+            disabled={status === 'saving'}
             aria-describedby="save-summary"
           >
-            {busy ? c.saving : failed ? c.tryAgain : t.expenses.form.saveChanges}
+            {status === 'saving'
+              ? c.saving
+              : status === 'failed'
+                ? c.tryAgain
+                : t.expenses.form.saveChanges}
           </button>
         </div>
       </form>
@@ -236,17 +246,19 @@ const AMOUNT_ID = 'payment-amount';
 
 /** From and To with their avatars, and the Date (board PaymentDetail). */
 function PaymentDetailsCard(props: {
-  g: GroupView;
   payment: PaymentItem;
-  date: string;
-  onDate: (date: string) => void;
+  /** The group currency and today, for the fixed date of a payment in another currency. */
+  currency: string;
+  today: string;
+  tones: ReadonlyMap<string, number>;
+  children: ReactNode;
 }) {
-  const { g, payment } = props;
+  const { payment, tones } = props;
   const { data } = payment.record;
   const c = t.common;
-  const tones = memberTones(g.state);
-  // The rate of a payment in another currency is the one of its day, so its day stays.
-  const dateFixed = data.currency !== g.view.currency;
+  // The rate of a payment in another currency is the one of its day, so its day stays; the
+  // children are the Date row of a payment in the group currency.
+  const dateFixed = data.currency !== props.currency;
   return (
     <Card id="payment-details-title" title={t.expenses.form.details}>
       <Rows>
@@ -259,19 +271,11 @@ function PaymentDetailsCard(props: {
         {dateFixed ? (
           <Row label={c.date}>
             <span className="details-card__value">
-              {dateOf(payment, (d) => formatShortDate(d, g.today))}
+              {dateOf(payment, (d) => formatShortDate(d, props.today))}
             </span>
           </Row>
         ) : (
-          <DateRow
-            id="payment-date"
-            label={c.date}
-            date={props.date}
-            error={null}
-            today={g.today}
-            state={g.state}
-            onDate={props.onDate}
-          />
+          props.children
         )}
       </Rows>
     </Card>
