@@ -12,6 +12,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 
 /*
  * The app's router: a route table matched against the address, links, and the History API. It
@@ -61,8 +62,8 @@ interface Entries {
   push(location: Location): void;
   replace(location: Location): void;
   go(delta: number): void;
-  /** Calls back after a move that `go` or the browser made. */
-  listen(onPop: () => void): () => void;
+  /** Calls back after a move that `go` or the browser made; `animated` when the browser drew one. */
+  listen(onPop: (animated: boolean) => void): () => void;
 }
 
 const newKey = () => Math.random().toString(36).slice(2, 10);
@@ -90,8 +91,10 @@ function browserEntries(): Entries {
     replace: (l) => window.history.replaceState(write(l), '', pathOf(l)),
     go: (delta) => window.history.go(delta),
     listen: (onPop) => {
-      window.addEventListener('popstate', onPop);
-      return () => window.removeEventListener('popstate', onPop);
+      // A swipe back on a phone already slides the page: do not slide it a second time.
+      const pop = (event: PopStateEvent) => onPop(event.hasUAVisualTransition);
+      window.addEventListener('popstate', pop);
+      return () => window.removeEventListener('popstate', pop);
     },
   };
 }
@@ -103,7 +106,7 @@ function memoryEntries(initial: (string | Partial<Location>)[]): Entries {
       : { ...parseTo(e.pathname ?? '/', e.state ?? null), key: 'default' },
   );
   let index = list.length - 1;
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(animated: boolean) => void>();
   return {
     current: () => list[index] as Location,
     push: (l) => {
@@ -117,7 +120,7 @@ function memoryEntries(initial: (string | Partial<Location>)[]): Entries {
       const next = Math.min(Math.max(index + delta, 0), list.length - 1);
       if (next === index) return;
       index = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) listener(false);
     },
     listen: (onPop) => {
       listeners.add(onPop);
@@ -137,7 +140,9 @@ function createRouter(routes: RouteObject[], entries: Entries) {
     /** Listens to Back and Forward while anything subscribes. */
     subscribe: (listener: () => void) => {
       listeners.add(listener);
-      stop ??= entries.listen(() => set({ location: entries.current(), historyAction: 'POP' }));
+      stop ??= entries.listen((animated) =>
+        set({ location: entries.current(), historyAction: 'POP' }, animated),
+      );
       return () => {
         listeners.delete(listener);
         if (listeners.size === 0) router.dispose();
@@ -161,11 +166,42 @@ function createRouter(routes: RouteObject[], entries: Entries) {
       stop = null;
     },
   };
-  const set = (state: RouterState) => {
-    router.state = state;
-    for (const listener of listeners) listener();
+  const set = (state: RouterState, animated = false) => {
+    const from = router.state.location.pathname;
+    const apply = () => {
+      router.state = state;
+      for (const listener of listeners) listener();
+    };
+    if (animated) apply();
+    else moveScreens(apply, directionOf(from, state.location.pathname));
   };
   return router;
+}
+
+/** A move deeper (a list to one of its rows), back up, or across (one tab to another). */
+type Direction = 'forward' | 'back' | 'across';
+
+function directionOf(from: string, to: string): Direction {
+  const depth = (path: string) => path.split('/').filter(Boolean).length;
+  const [a, b] = [depth(from), depth(to)];
+  return b > a ? 'forward' : b < a ? 'back' : 'across';
+}
+
+/**
+ * Draws the move between two screens as a view transition (styles/motion.css), marked with its
+ * direction on <html>. Browsers without view transitions, and tests, just change the screen.
+ */
+function moveScreens(apply: () => void, direction: Direction) {
+  if (typeof document === 'undefined' || document.startViewTransition === undefined) {
+    apply();
+    return;
+  }
+  const root = document.documentElement;
+  root.dataset['nav'] = direction;
+  const move = document.startViewTransition(() => flushSync(apply));
+  void move.finished.finally(() => {
+    if (root.dataset['nav'] === direction) delete root.dataset['nav'];
+  });
 }
 
 export const createBrowserRouter = (routes: RouteObject[]) =>
