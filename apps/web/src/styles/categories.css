@@ -238,10 +238,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.cat-editor__head {
-  padding: var(--space-4) var(--space-4);
-}
-
 .cat-editor__label {
   margin: 16px var(--space-2) 6px;
   font-size: var(--text-sm);

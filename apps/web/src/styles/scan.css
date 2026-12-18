@@ -4,10 +4,6 @@
   gap: var(--space-4);
 }
 
-.scan__alt {
-  margin-top: var(--space-2);
-}
-
 /* The start of a scan (board ScanReceipt): its own title under the header pill, the ways to scan
    in one card, and Enter the items by hand at the foot of the screen. */
 .scan--start {

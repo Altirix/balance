@@ -1,7 +1,7 @@
 import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 
 /** How far below the screen an element counts as near, in pixels: about a phone screen's worth. */
-export const NEAR_VIEW_MARGIN_PX = 800;
+const NEAR_VIEW_MARGIN_PX = 800;
 
 /**
  * A ref for an element that calls `onNear` once when the element comes within
@@ -12,7 +12,7 @@ export const NEAR_VIEW_MARGIN_PX = 800;
  * `round` changes each time the list grows: the ref then watches again, so a list that is still
  * too short to reach past the screen keeps loading. Within one round `onNear` runs at most once.
  */
-export function useNearView<T extends Element>(onNear: () => void, round: unknown) {
+function useNearView<T extends Element>(onNear: () => void, round: unknown) {
   const observer = useRef<IntersectionObserver | null>(null);
   return useCallback(
     (el: T | null) => {

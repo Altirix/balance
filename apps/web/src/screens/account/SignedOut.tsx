@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { MAX_PASSKEY_LABEL_LENGTH } from '@balance/schema';
 import { ActionRow, Card, Row, RowGroup, Rows } from '../../components/Card';
-import { KeyIcon, UndoIcon } from '../../components/icons';
-import { CameraIcon, QrCodeIcon } from './icons';
+import { CameraIcon, KeyIcon, UndoIcon } from '../../components/icons';
+import { QrCodeIcon } from './icons';
 import { claimPair, createAccount, recover, signIn } from '../../features/account/account';
 import { clearPair, pendingPair } from '../../features/account/pending';
 import { t } from '../../i18n';

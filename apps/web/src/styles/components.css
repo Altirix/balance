@@ -419,13 +419,6 @@ a.app-brand:hover {
   gap: var(--space-2);
 }
 
-/* A compact button in the header row (Scan receipt). */
-.page-header__button {
-  min-height: var(--size-touch);
-  padding: var(--space-1) var(--space-4);
-  font-size: var(--text-sm);
-}
-
 /* More screen (board More): the group card, then eyebrow sections of rows. */
 .more-group {
   display: flex;
