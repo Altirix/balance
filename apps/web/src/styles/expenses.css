@@ -137,6 +137,45 @@ select.input {
   color: var(--color-pill-dark-text);
 }
 
+/* A member as a pill (components/MemberChip): avatar, then the name, cut short when long. */
+.member-chip {
+  flex: none;
+  max-width: 10rem;
+}
+
+.member-chip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "All N members…": opens the sheet of everyone who can be added. */
+.chip--more {
+  border-color: var(--color-accent-soft-border);
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-accent-text);
+}
+
+/* "Everyone": the avatars of who can be added, overlapping, then the word. */
+.member-chip__stack {
+  display: inline-flex;
+  flex: none;
+}
+
+.chip:has(> .member-chip__stack:first-child) {
+  padding-inline-start: calc((var(--size-touch) - 24px) / 2 - 1px);
+}
+
+.member-chip__stack > .member-avatar + .member-avatar {
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+
+.member-chip__stack > .member-avatar {
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
 /* Cards */
 .card {
   margin: 0;

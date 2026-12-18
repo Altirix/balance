@@ -410,9 +410,9 @@ No component yet: screens write the classes above by hand.
 
 <a id="part-chips"></a>
 
-Small pills that add or pick one thing. Today there are three looks with no shared component: the cat-chip (add a member, a category, a day), the member chip of Assign items, and the search filter chip.
+Small pills that add or pick one thing. The member chip (MemberChip: avatar, then the name) is the one look for a person: choosing who in Assign items, and adding people to a split, the payers or an item, with Everyone (their avatars overlapping) and the dashed All N members. The cat-chip picks a category or a day; the search filter chip is its own.
 
-Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-chips`, `.split-chip`, `.chip`, `.assign-chip`, `.search-chip`, `.search-add`.
+Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-chips`, `.chip`, `.member-chip`, `.search-chip`, `.search-add`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/chips.light.webp" width="300" alt="Chips, light"></td><td><img src="parts/chips.dark.webp" width="300" alt="Chips, dark"></td></tr></table>
@@ -423,11 +423,15 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 | Member chip | min-height 44px · padding 0px 16px 0px 5px · font-size 14px |
 | Search chip | min-height auto · padding 0px 4px 0px 0px · font-size 13px |
 
-No component yet: screens write the classes above by hand.
+### `MemberChip`
 
-**Variants** (part of the design):
+[components/MemberChip.tsx](../../apps/web/src/components/MemberChip.tsx). 2 files: screens/expenses, screens/receipt-assign.
 
-- `styles/split-card.css` `.cat-chip`: Chips in the add-people row of a split card wrap tighter.
+| Prop | Type | |
+| --- | --- | --- |
+| `name` | `string` |  |
+| `tone` | `number` | Position of the member in join order: picks the avatar tone. |
+| `text?` | `string` | The words on the chip; the member's name when left out (for example "You"). |
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
@@ -454,7 +458,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 19 files: screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (6), screens/members, screens/receipt-assign (4), screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 20 files: components, screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (7), screens/members, screens/receipt-assign (3), screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |

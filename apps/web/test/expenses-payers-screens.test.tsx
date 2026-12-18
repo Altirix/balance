@@ -62,13 +62,18 @@ async function addPayer(name: string) {
   await userEvent.click(await screen.findByRole('button', { name: p.addAsPayer(name) }));
 }
 
+/** The words a chip shows, without its decorative avatar. */
+function chipWords(chip: HTMLElement): string {
+  const copy = chip.cloneNode(true) as HTMLElement;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return copy.textContent ?? '';
+}
+
 /** The members the card's "Add a payer:" chips offer. */
 function offeredChips(): string[] {
   const group = screen.queryByRole('group', { name: en.common.addAPayer });
   if (group === null) return [];
-  return within(group)
-    .getAllByRole('button')
-    .map((b) => (b.textContent ?? '').replace(/^\+ /, ''));
+  return within(group).getAllByRole('button').map(chipWords);
 }
 
 /** The names a payer dropdown offers: opens it, reads them, and closes it again. */

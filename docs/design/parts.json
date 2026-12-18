@@ -247,14 +247,18 @@
       "id": "chips",
       "name": "Chips",
       "board": "PartChips",
-      "what": "Small pills that add or pick one thing. Today there are three looks with no shared component: the cat-chip (add a member, a category, a day), the member chip of Assign items, and the search filter chip.",
-      "components": [],
+      "what": "Small pills that add or pick one thing. The member chip (MemberChip: avatar, then the name) is the one look for a person: choosing who in Assign items, and adding people to a split, the payers or an item, with Everyone (their avatars overlapping) and the dashed All N members. The cat-chip picks a category or a day; the search filter chip is its own.",
+      "components": [
+        {
+          "name": "MemberChip",
+          "file": "apps/web/src/components/MemberChip.tsx"
+        }
+      ],
       "css": [
         "cat-chip",
         "cat-chips",
-        "split-chip",
         "chip",
-        "assign-chip",
+        "member-chip",
         "search-chip",
         "search-add"
       ],
@@ -266,7 +270,7 @@
         },
         {
           "label": "Member chip",
-          "selector": "#part-chips .assign-chip",
+          "selector": "#part-chips .member-chip",
           "props": ["min-height", "padding", "font-size"]
         },
         {
@@ -275,13 +279,7 @@
           "props": ["min-height", "padding", "font-size"]
         }
       ],
-      "variants": [
-        {
-          "file": "src/styles/split-card.css",
-          "class": "cat-chip",
-          "why": "Chips in the add-people row of a split card wrap tighter."
-        }
-      ]
+      "variants": []
     },
     {
       "id": "avatars",
