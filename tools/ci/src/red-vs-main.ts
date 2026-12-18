@@ -286,7 +286,18 @@ export function reportMarkdown(
 // --- GitHub ---------------------------------------------------------------------------------
 
 function ghText(path: string): string {
-  return execFileSync('gh', ['api', path], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const run = (flags: string[]) =>
+    execFileSync('gh', ['api', ...flags, path], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  try {
+    return run([]);
+  } catch (error) {
+    // Job logs hold colour codes: newer gh refuses to print them unless told it may (older gh
+    // has no such flag, so it is only passed on that refusal).
+    const stderr =
+      typeof error === 'object' && error !== null && 'stderr' in error ? String(error.stderr) : '';
+    if (!stderr.includes('--allow-escape-sequences')) throw error;
+    return run(['--allow-escape-sequences']);
+  }
 }
 
 const gh = (path: string): unknown => JSON.parse(ghText(path));
