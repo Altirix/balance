@@ -467,3 +467,8 @@
   max-height: calc(100dvh - var(--activity-side-top) - var(--space-8));
   overflow-y: auto;
 }
+
+/* The filters stay where they are while the list under them changes (motion.css). */
+:root[data-nav='swap'] .activity-pills {
+  view-transition-name: swap-controls;
+}

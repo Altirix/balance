@@ -193,8 +193,11 @@ function createRouter(routes: RouteObject[], entries: Entries, options: RouterOp
       // A later move replaced this one while its screen loaded.
       if (move !== moves) return;
       if (animated) apply();
-      else if (!screensMove()) apply();
-      else moveScreens(apply, directionOf(router.state.location.pathname, state.location.pathname));
+      // The same screen again (a search or a state change on it) has nothing to move.
+      else if (!screensMove() || state.location.pathname === router.state.location.pathname)
+        apply();
+      else
+        moveScreens(apply, moveOf(routes, router.state.location.pathname, state.location.pathname));
     };
     if (options.ready === undefined || !screensMove()) {
       go();
@@ -208,6 +211,15 @@ function createRouter(routes: RouteObject[], entries: Entries, options: RouterOp
     Promise.race([ready, delay(SCREEN_WAIT_MS)]).then(go, go);
   };
   return router;
+}
+
+/**
+ * How a move is drawn: between two frames (the start page and a group's tabs share no parts) the
+ * whole page fades, else by how deep each path is.
+ */
+function moveOf(routes: RouteObject[], from: string, to: string): MoveKind {
+  const frameOf = (path: string) => matchRoutes(routes, path)?.branch[0];
+  return frameOf(from) === frameOf(to) ? directionOf(from, to) : 'page';
 }
 
 function directionOf(from: string, to: string): MoveKind {
