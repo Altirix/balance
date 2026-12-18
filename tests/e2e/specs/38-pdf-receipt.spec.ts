@@ -357,7 +357,7 @@ test('on a wide window the charge menu of a scanned PDF opens and adds a tip', a
   await expect(scannedFooter(a.page)).toContainText('£\u202f9.20');
 });
 
-test('on a wide window the mouse magnifies the scanned receipt where it points', async ({
+test('on a wide window a magnifying glass follows the mouse and shows a whole read line', async ({
   newDevice,
   watch,
   browser,
@@ -375,25 +375,25 @@ test('on a wide window the mouse magnifies the scanned receipt where it points',
   const receipt = a.page.getByRole('group', {
     name: 'All processed pictures joined in receipt order',
   });
-  const line = receipt.getByRole('button').first();
-  const plain = await line.boundingBox();
+  const lens = receipt.getByTestId('magnifier-lens');
+  const line = await receipt.getByRole('button').first().boundingBox();
   const pane = await receipt.boundingBox();
-  if (plain === null || pane === null) throw new Error('no receipt');
-  // Over a line: it grows around the pointer and stays under it.
-  const at = { x: plain.x + plain.width / 2, y: plain.y + plain.height / 2 };
-  await a.page.mouse.move(at.x, at.y);
-  const zoomed = await line.boundingBox();
-  const grown = (zoomed?.height ?? 0) / plain.height;
-  expect(grown).toBeGreaterThan(2.4);
-  expect(grown).toBeLessThan(2.6);
-  expect(zoomed!.x).toBeLessThan(at.x);
-  expect(zoomed!.x + zoomed!.width).toBeGreaterThan(at.x);
-  expect(zoomed!.y).toBeLessThan(at.y);
-  expect(zoomed!.y + zoomed!.height).toBeGreaterThan(at.y);
-  // The pane keeps its size, and leaving it shows the whole receipt again.
-  expect(Math.abs(((await receipt.boundingBox())?.height ?? 0) - pane.height)).toBeLessThan(1);
-  await a.page.mouse.move(pane.x + pane.width + 200, at.y);
-  expect(Math.abs(((await line.boundingBox())?.height ?? 0) - plain.height)).toBeLessThan(1);
+  if (line === null || pane === null) throw new Error('no receipt');
+  await expect(lens).toBeHidden();
+  // Over a read line: the lens holds the whole line, larger than it is, inside the receipt.
+  await a.page.mouse.move(line.x + 4, line.y + line.height / 2);
+  await expect(lens).toBeVisible();
+  const onLine = await lens.locator('.magnifier__rim').boundingBox();
+  expect(onLine!.width).toBeGreaterThan(line.width);
+  expect(onLine!.width).toBeLessThanOrEqual(pane.width + 2);
+  expect(onLine!.y).toBeLessThan(line.y + line.height / 2);
+  expect(onLine!.y + onLine!.height).toBeGreaterThan(line.y + line.height / 2);
+  // The line under it can still be clicked through the lens.
+  await a.page.mouse.click(line.x + 4, line.y + line.height / 2);
+  await expect(a.page.getByLabel('Item name')).toBeVisible();
+  // Leaving the receipt puts the lens away.
+  await a.page.mouse.move(pane.x + pane.width + 300, pane.y);
+  await expect(lens).toBeHidden();
 });
 
 test('a mouse drag on the cut-out of an item read in several places shows the next place', async ({

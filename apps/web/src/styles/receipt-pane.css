@@ -10,17 +10,6 @@
   background: var(--color-surface);
 }
 
-.receipt-pane__svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/* Magnified around the mouse: the view box shows the area under the pointer. */
-.receipt-pane__svg--zoomed {
-  cursor: zoom-in;
-}
-
 /* Each read line: a thin outline, a tap opens its item. */
 .receipt-pane__line {
   fill: transparent;
