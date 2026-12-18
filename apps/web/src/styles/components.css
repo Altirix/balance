@@ -537,10 +537,17 @@ button.more__row--danger:hover {
 }
 
 a.more__row:hover,
+a.more__row[aria-current='true'],
 button.more__row:hover,
 .more__row--file:hover {
   background: var(--color-accent-tint);
   color: var(--color-text);
+}
+
+/* Leave and Delete as links beside a panel (wide window): red when marked or hovered too. */
+a.more__row--danger:hover,
+a.more__row--danger[aria-current='true'] {
+  color: var(--color-error);
 }
 
 .more__row-text {

@@ -71,7 +71,8 @@ html:has(.app-shell--sheet .form-actions) {
 .app-main:has(
   > * > .form-actions:last-child,
   > * > form:last-child > .form-actions:last-child,
-  > .app-desk > .app-desk__main > * > .form-actions:last-child
+  > .app-desk > .app-desk__main > * > .form-actions:last-child,
+  > .app-desk > .desk-panel--form > * > .form-actions:last-child
 ) {
   padding-bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
 }
@@ -84,7 +85,7 @@ html:has(.app-shell--sheet .form-actions) {
   );
 }
 
-.desk-panel--form > :has(> form > .form-actions) {
+.desk-panel--form > :has(> form > .form-actions, > .form-actions:last-child) {
   flex: 1;
 }
 

@@ -4316,6 +4316,132 @@
    "x": 1400,
    "y": 6100
   },
+  "DesktopMoreMembers.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Members, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 2400
+  },
+  "DesktopMoreMembersDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Members, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 2400
+  },
+  "DesktopMoreAccount.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Your account, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 3600
+  },
+  "DesktopMoreAccountDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Your account, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 3600
+  },
+  "DesktopMoreWho.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Who are you, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 4800
+  },
+  "DesktopMoreWhoDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Who are you, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 4800
+  },
+  "DesktopMorePin.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Group PIN, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 6000
+  },
+  "DesktopMorePinDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Group PIN, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 6000
+  },
+  "DesktopMoreLink.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Group link, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 7200
+  },
+  "DesktopMoreLinkDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Group link, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 7200
+  },
+  "DesktopMoreLeave.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Leave group, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 8400
+  },
+  "DesktopMoreLeaveDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Leave group, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 8400
+  },
+  "DesktopMoreDelete.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Delete group, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 9600
+  },
+  "DesktopMoreDeleteDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Delete group, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 9600
+  },
   "PartProgress.dc.html": {
    "x": 4230,
    "y": 1380,
@@ -6477,7 +6603,21 @@
   "AccountSsoOnlySignedIn.dc.html",
   "AccountSsoOnlySignedInDark.dc.html",
   "AccountSsoLinkOnly.dc.html",
-  "AccountSsoLinkOnlyDark.dc.html"
+  "AccountSsoLinkOnlyDark.dc.html",
+  "DesktopMoreMembers.dc.html",
+  "DesktopMoreMembersDark.dc.html",
+  "DesktopMoreAccount.dc.html",
+  "DesktopMoreAccountDark.dc.html",
+  "DesktopMoreWho.dc.html",
+  "DesktopMoreWhoDark.dc.html",
+  "DesktopMorePin.dc.html",
+  "DesktopMorePinDark.dc.html",
+  "DesktopMoreLink.dc.html",
+  "DesktopMoreLinkDark.dc.html",
+  "DesktopMoreLeave.dc.html",
+  "DesktopMoreLeaveDark.dc.html",
+  "DesktopMoreDelete.dc.html",
+  "DesktopMoreDeleteDark.dc.html"
  ],
  "pages": [
   {

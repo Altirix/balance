@@ -274,6 +274,133 @@
       ]
     },
     {
+      "id": "more-members-desktop",
+      "route": "/more/members",
+      "state": "a desktop window: the More list 40%, Members 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMoreMembers",
+        "dark": "DesktopMoreMembersDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Members",
+          "level": 1
+        },
+        {
+          "role": "link",
+          "name": "Close"
+        }
+      ]
+    },
+    {
+      "id": "more-account-desktop",
+      "route": "/more/account",
+      "state": "a desktop window: the More list 40%, Your account 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMoreAccount",
+        "dark": "DesktopMoreAccountDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Your account",
+          "level": 1
+        },
+        {
+          "role": "button",
+          "name": "Close"
+        }
+      ]
+    },
+    {
+      "id": "more-who-desktop",
+      "route": "/more/who",
+      "state": "a desktop window: the More list 40%, You are X: who are you 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMoreWho",
+        "dark": "DesktopMoreWhoDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Who are you?",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "id": "more-pin-desktop",
+      "route": "/more/pin",
+      "state": "a desktop window: the More list 40%, Group PIN 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMorePin",
+        "dark": "DesktopMorePinDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Group PIN",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "id": "more-link-desktop",
+      "route": "/more/link",
+      "state": "a desktop window: the More list 40%, Group link 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMoreLink",
+        "dark": "DesktopMoreLinkDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Get a new link?",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "id": "more-leave-desktop",
+      "route": "/more/leave",
+      "state": "a desktop window: the More list 40%, Leave group 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMoreLeave",
+        "dark": "DesktopMoreLeaveDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Leave the group on this device?",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "id": "more-delete-desktop",
+      "route": "/more/delete",
+      "state": "a desktop window: the More list 40%, Delete group 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMoreDelete",
+        "dark": "DesktopMoreDeleteDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Delete this group for everyone?",
+          "level": 1
+        }
+      ]
+    },
+    {
       "id": "activity-desktop",
       "route": "/activity",
       "state": "a desktop window: the newest change in the side column",

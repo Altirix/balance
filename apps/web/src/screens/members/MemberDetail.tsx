@@ -68,6 +68,7 @@ export function MemberDetail(props: MemberDetailProps) {
       <PageHeader
         title={member.data.name}
         onBack={props.onBack}
+        backWithin
         backLabel={t.members.detail.back}
       />
       <DetailsCard {...props} locked={locked} named={named} picked={change} onPick={setChange} />

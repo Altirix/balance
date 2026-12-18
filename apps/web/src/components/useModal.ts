@@ -1,4 +1,5 @@
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useContext, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { SheetAsPage } from './SheetAsPage';
 import { leaveSheet } from './sheet-leave';
 
 const FOCUSABLE =
@@ -32,8 +33,11 @@ export function useModal<T extends HTMLElement = HTMLButtonElement>(
 ): ModalFocus<T> {
   const rootRef = useRef<HTMLDivElement>(null);
   const keepRef = useRef<T>(null);
+  // A sheet drawn as a page (SheetAsPage) is part of the page: no focus rules.
+  const asPage = useContext(SheetAsPage);
 
   useEffect(() => {
+    if (asPage) return;
     const opener = document.activeElement as HTMLElement | null;
     const back = returnRef?.current ?? opener;
     const root = document.documentElement;
@@ -52,6 +56,7 @@ export function useModal<T extends HTMLElement = HTMLButtonElement>(
   }, []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (asPage) return;
     if (event.key === 'Escape' && !busy) {
       event.stopPropagation();
       onCancel();

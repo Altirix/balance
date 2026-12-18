@@ -137,6 +137,7 @@ export function Account() {
       <PageHeader
         title={titleOf(shown, isSignedIn)}
         onBack={() => (back ? void navigate(-1) : go(HOME))}
+        backWithin={!back}
         backLabel={t.common.back}
       />
       {alert}

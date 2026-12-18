@@ -924,6 +924,52 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Edit expense' }).click();
     await page.getByRole('button', { name: 'Save changes' }).waitFor();
   },
+  'more-members-desktop': async (page) => {
+    // Board DesktopMoreMembers: More's pages open beside the More list. Accounts on, as on board
+    // More, so the list ends with Your account.
+    const undo = await serverSays(page, { accounts: true });
+    await page.goto('/more');
+    await page.getByRole('link', { name: 'Members' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Members' }).waitFor();
+    return undo;
+  },
+  'more-account-desktop': async (page) => {
+    const undo = await serverSays(page, { accounts: true });
+    await page.goto('/more');
+    await page.getByRole('link', { name: /^Your account/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Your account' }).waitFor();
+    return undo;
+  },
+  // More's sheets open as pages beside the More list on a wide window (boards DesktopMore*).
+  'more-who-desktop': async (page) => {
+    await page.goto('/more');
+    await page.getByRole('link', { name: /^You are / }).click();
+    await page.getByRole('heading', { level: 1, name: 'Who are you?' }).waitFor();
+  },
+  'more-pin-desktop': async (page) => {
+    await page.goto('/more');
+    await page.getByRole('link', { name: 'Group PIN' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Group PIN' }).waitFor();
+  },
+  'more-link-desktop': async (page) => {
+    await page.goto('/more');
+    await page.getByRole('link', { name: 'Group link' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Get a new link?' }).waitFor();
+  },
+  'more-leave-desktop': async (page) => {
+    await page.goto('/more');
+    await page.getByRole('link', { name: /^Leave group on this device/ }).click();
+    await page
+      .getByRole('heading', { level: 1, name: 'Leave the group on this device?' })
+      .waitFor();
+  },
+  'more-delete-desktop': async (page) => {
+    await page.goto('/more');
+    await page.getByRole('link', { name: /^Delete group/ }).click();
+    await page
+      .getByRole('heading', { level: 1, name: 'Delete this group for everyone?' })
+      .waitFor();
+  },
   more: async (page) => {
     // Board More is drawn for a server with accounts on (D52); the screens after it are not.
     const undo = await serverSays(page, { accounts: true });
