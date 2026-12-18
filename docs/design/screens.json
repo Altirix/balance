@@ -1782,7 +1782,7 @@
           "name": "Custom"
         },
         {
-          "role": "textbox",
+          "role": "button",
           "name": "From"
         },
         {

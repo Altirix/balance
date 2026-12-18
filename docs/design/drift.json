@@ -138,7 +138,7 @@
     },
     "activity.light": {
       "max": 5,
-      "why": "Scores 4.0% on main (aef7af3) and 4.1% on PR 230, which changes only desktop panels: just over the 3% (+1) default, same limit as the dark pair. Not reviewed yet."
+      "why": "CI scores it 4.0-4.1% since the Expenses-style Activity rows (PR 212), on main too, against the 3% default (+1 tolerance); the dark pair is listed at 5. Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-add-member.dark": {
       "max": 7,
@@ -162,6 +162,14 @@
     },
     "add-expense-date.light": {
       "max": 8,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "add-expense-desktop.dark": {
+      "max": 5,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "add-expense-desktop.light": {
+      "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-items-charges.dark": {

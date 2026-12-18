@@ -68,6 +68,20 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('keeps the search on the list beside an expense opened from it, and after closing it', async () => {
+    const router = renderAt('/expenses');
+    const box = await screen.findByRole('searchbox', { name: en.expenses.list.search });
+    await userEvent.type(box, 'taxi');
+    await vi.waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
+    await userEvent.click(screen.getByRole('link', { name: /^Taxi/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
+    // The list beside the expense is the one that was searched.
+    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue('taxi');
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
+    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue('taxi');
+  });
+
   it('shows the changes of the newest Activity entry in the side column, then of the picked one', async () => {
     renderAt('/activity');
     const changed = await screen.findByRole('region', { name: /^What changed · / });

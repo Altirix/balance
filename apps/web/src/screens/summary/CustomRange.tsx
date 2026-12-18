@@ -1,21 +1,32 @@
+import { lazy, Suspense, useId, useState } from 'react';
+import type { ProjectionState } from '@balance/core';
 import { formatDayShort, type SummaryView } from '../../features/summary';
 import { t } from '../../i18n';
 
+const FormDateSheet = lazy(() => import('../expenses/FormDateSheet'));
+
 type Custom = Extract<SummaryView, { kind: 'custom' }>;
+type End = 'from' | 'to';
 
 /**
  * From and To under the period control (board SummaryCustom). Each box shows its day and opens
- * the device's date picker. The range stays in order: a From after To moves To, and back.
+ * the app's date sheet (board AddExpenseDate) titled like the box. The range stays in order: a
+ * From after To moves To, and back.
  */
 export function CustomRange({
   view,
+  today,
+  state,
   onChange,
 }: {
   view: Custom;
+  today: string;
+  state: ProjectionState;
   onChange: (next: Custom) => void;
 }) {
-  const set = (end: 'from' | 'to', value: string) => {
-    if (value === '') return;
+  const uid = useId();
+  const [open, setOpen] = useState<End | null>(null);
+  const set = (end: End, value: string) => {
     const next = { ...view, [end]: value };
     if (next.from > next.to) {
       if (end === 'from') next.to = value;
@@ -25,44 +36,37 @@ export function CustomRange({
   };
   return (
     <div className="summary-custom">
-      <DateBox
-        id="summary-from"
-        label={t.common.from}
-        value={view.from}
-        onPick={(v) => set('from', v)}
-      />
-      <DateBox id="summary-to" label={t.common.to} value={view.to} onPick={(v) => set('to', v)} />
-    </div>
-  );
-}
-
-function DateBox({
-  id,
-  label,
-  value,
-  onPick,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onPick: (value: string) => void;
-}) {
-  return (
-    <div className="summary-custom__box">
-      <label className="summary-custom__label" htmlFor={id}>
-        {label}
-      </label>
-      <span className="summary-custom__value" aria-hidden="true">
-        {formatDayShort(value)}
-      </span>
-      {/* The native picker sits over the box, unseen: a tap anywhere opens it. */}
-      <input
-        id={id}
-        className="summary-custom__input"
-        type="date"
-        value={value}
-        onChange={(e) => onPick(e.target.value)}
-      />
+      {(['from', 'to'] as const).map((end) => (
+        // Named "From" or "To", like the form's date rows; the day is read as its description.
+        <button
+          key={end}
+          type="button"
+          className="summary-custom__box"
+          aria-haspopup="dialog"
+          aria-labelledby={`${uid}-${end}`}
+          aria-describedby={`${uid}-${end}-day`}
+          onClick={() => setOpen(end)}
+        >
+          <span id={`${uid}-${end}`} className="summary-custom__label">
+            {t.common[end]}
+          </span>
+          <span id={`${uid}-${end}-day`} className="summary-custom__value">
+            {formatDayShort(view[end])}
+          </span>
+        </button>
+      ))}
+      {open === null ? null : (
+        <Suspense fallback={null}>
+          <FormDateSheet
+            value={view[open]}
+            today={today}
+            state={state}
+            title={t.common[open]}
+            onUse={(day) => set(open, day)}
+            onClose={() => setOpen(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
