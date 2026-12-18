@@ -5,11 +5,14 @@ import { errorBody, type ErrorIssue } from './errors';
 /** Result of `parseJsonBody`: the parsed value, or the 400 response to return. */
 export type ParsedBody<T> = { ok: true; data: T } | { ok: false; response: Response };
 
+/** Fixed text of an unknown key. Zod's own text quotes the key names that the request sent. */
+const UNKNOWN_KEY_MESSAGE = 'Unrecognized key';
+
 /** Maps Zod issues to error issues. Messages come from the schema, never from request data. */
 export function toIssues(error: z.core.$ZodError): ErrorIssue[] {
   return error.issues.map((i) => ({
     path: i.path.map((p) => (typeof p === 'symbol' ? String(p) : p)),
-    message: i.message,
+    message: i.code === 'unrecognized_keys' ? UNKNOWN_KEY_MESSAGE : i.message,
   }));
 }
 
