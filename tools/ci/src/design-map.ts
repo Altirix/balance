@@ -37,8 +37,9 @@ export interface DesignScreen {
   /** Why spec 49 does not take this screen yet. Every other screen must be reached. */
   uncaptured?: string;
   /**
-   * CSS selectors of parts that change on every run (a one-time code, its QR picture). Spec 49
-   * paints them over in its picture, so the drift score stays the same from run to run.
+   * Playwright selectors of parts that change on every run (a time the server stamps, a one-time
+   * code). Spec 49 paints their boxes the same grey in the app picture and the board before it
+   * scores them, so the drift score stays the same from run to run and from day to day.
    */
   mask?: string[];
   elements?: DesignElement[];

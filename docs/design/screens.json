@@ -267,6 +267,10 @@
         "light": "DesktopActivity",
         "dark": "DesktopActivityDark"
       },
+      "mask": [
+        ".activity-day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".activity-row:has-text(\"created the group\") .activity-row__meta"
+      ],
       "elements": [
         {
           "role": "button",
@@ -1554,6 +1558,10 @@
         "light": "Activity",
         "dark": "ActivityDark"
       },
+      "mask": [
+        ".activity-day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".activity-row:has-text(\"created the group\") .activity-row__meta"
+      ],
       "elements": [
         {
           "role": "heading",
@@ -1599,6 +1607,10 @@
         "light": "ActivityUndo",
         "dark": "ActivityUndoDark"
       },
+      "mask": [
+        ".activity-day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".activity-row:has-text(\"created the group\") .activity-row__meta"
+      ],
       "elements": [
         {
           "role": "button",
