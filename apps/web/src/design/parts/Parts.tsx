@@ -36,6 +36,7 @@ import {
 } from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { ProgressBar } from '../../components/ProgressBar';
 import { MemberChip } from '../../components/MemberChip';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
@@ -51,6 +52,7 @@ import '../../styles/form-actions.css';
 import '../../styles/balances.css';
 import '../../styles/money-hero.css';
 import '../../styles/receipt.css';
+import '../../styles/scan.css';
 import '../../styles/export.css';
 import '../../styles/summary.css';
 
@@ -788,7 +790,37 @@ const PARTS: Record<string, () => ReactNode> = {
   footer: FooterPart,
   sheet: SheetPart,
   dropdown: DropdownPart,
+  progress: ProgressPart,
 };
+
+function ProgressPart() {
+  return (
+    <Part id="progress" title="Progress bar: ProgressBar">
+      <State name="Sending, with the count under it (restore, import)">
+        <ProgressBar
+          label="Restore progress"
+          max={131}
+          value={121}
+          status="Sending the photos: 121 of 131."
+        />
+      </State>
+      <State name="Length not known yet (making the group, reading a receipt)">
+        <ProgressBar label="Making the new group" status="Making the new group." />
+      </State>
+      <State name="Thin, beside text (the reader download)">
+        <div className="scan__reader">
+          <ProgressBar
+            label="Reader 13 of 21 MB"
+            value={62}
+            size="thin"
+            className="scan__reader-bar"
+          />
+          <span>Reader 13 of 21 MB</span>
+        </div>
+      </State>
+    </Part>
+  );
+}
 
 /** The gallery: every part, or only `only` (`?part=<id>`, for one canvas board at a time). */
 export function Parts({ only, asset = false }: { only?: string | null; asset?: boolean }) {

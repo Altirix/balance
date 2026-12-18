@@ -81,6 +81,8 @@ export function Rows({ label, children }: { label?: string; children: ReactNode 
 interface RowProps {
   /** A mark before the label, as on More rows (a passkey's device). */
   Icon?: ComponentType<{ className?: string }>;
+  /** A mark of its own in place of the icon, such as a member's avatar. */
+  lead?: ReactNode;
   label: ReactNode;
   /** A short muted line under the label. */
   sub?: ReactNode;
@@ -90,10 +92,10 @@ interface RowProps {
 }
 
 /** One row: the label (and its second line) on the left, the value on the right. */
-export function Row({ Icon, label, sub, className, children }: RowProps) {
+export function Row({ Icon, lead, label, sub, className, children }: RowProps) {
   return (
     <li className={className === undefined ? 'split-line' : `split-line ${className}`}>
-      {Icon === undefined ? null : <Icon className="icon more__row-icon" />}
+      {lead ?? (Icon === undefined ? null : <Icon className="icon more__row-icon" />)}
       <span className="split-line__who">
         <span className="split-line__name">{label}</span>
         {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}

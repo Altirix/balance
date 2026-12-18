@@ -3,6 +3,7 @@ import { OPEN_LIMIT_CODE, type ImportCapacity, type RunOutcome } from '../../fea
 import { EXPORT_PATH } from '../../features/export/constants';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
+import { ProgressBar } from '../../components/ProgressBar';
 
 /** Push reason code when a batch has more events than `MAX_IMPORT_BATCH_EVENTS`. */
 const BATCH_SIZE_CODE = 'BATCH_SIZE_LIMIT';
@@ -52,13 +53,12 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
         <>
           {view.resumed ? <p className="field__hint">{s.resuming}</p> : null}
           <p className="notice notice--info">{s.keepOpen}</p>
-          <progress
-            className="import__progress"
-            aria-label={s.progressLabel}
-            max={Math.max(view.total, 1)}
-            value={Math.min(view.sent, view.total)}
+          <ProgressBar
+            label={s.progressLabel}
+            max={view.total}
+            value={view.sent}
+            status={s.sending(view.sent, view.total)}
           />
-          <p role="status">{s.sending(view.sent, view.total)}</p>
         </>
       ) : (
         <>

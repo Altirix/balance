@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { Card, Row, Rows } from '../../components/Card';
 import { useNavigate } from '../../app/router';
 import { GROUP_CREATION_CLOSED_CODE, newId } from '@balance/schema';
 import { markGroupCreationClosed, useKnownGroupCreationClosed } from '../../features/instance';
@@ -12,8 +11,16 @@ import {
   type PreparedImport,
 } from '../../features/export';
 import { check, refusalText, sendPhotos, type BackupPhotos } from './backup-file';
-import { PickStep } from './BackupParts';
-import { formatSigned } from '../../features/currency/format';
+import { BalancesAfterCard, FactsCard, PickStep, type Fact } from './BackupParts';
+import {
+  ActivityIcon,
+  BanknoteIcon,
+  CalendarIcon,
+  ReceiptIcon,
+  SwapIcon,
+  UsersIcon,
+} from '../../components/icons';
+import { ProgressBar } from '../../components/ProgressBar';
 import { buildGroupLink } from '../../group/link';
 import { newGroupToken } from '../../group/token';
 import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
@@ -200,14 +207,15 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
         </div>
       );
     case 'running':
-      return (
-        <p role="status" className="field__hint">
-          {phase.creating
-            ? s.creating
-            : phase.photos
-              ? s.workingPhotos(phase.sent, phase.total)
-              : s.working(phase.sent, phase.total)}
-        </p>
+      return phase.creating ? (
+        <ProgressBar label={s.progressLabel} status={s.creating} />
+      ) : (
+        <ProgressBar
+          label={s.progressLabel}
+          max={phase.total}
+          value={phase.sent}
+          status={(phase.photos ? s.workingPhotos : s.working)(phase.sent, phase.total)}
+        />
       );
     case 'create-failed':
       return (
@@ -264,37 +272,21 @@ function photoNotes(count: number, photos: BackupPhotos): string[] {
 function Preview({ prepared, photos }: { prepared: PreparedImport; photos: BackupPhotos }) {
   const s = t.exportData.import;
   const p = prepared.preview;
-  const facts: [string, string | number][] = [
-    [t.common.groupName, p.groupName],
-    [t.common.groupCurrency, p.currency],
-    [t.common.members, p.memberCount],
-    [t.common.expenses, p.expenseCount],
-    [t.common.payments, p.paymentCount],
-    [s.previewChanges, p.eventCount],
+  const facts: Fact[] = [
+    [null, t.common.groupName, p.groupName],
+    [BanknoteIcon, t.common.groupCurrency, p.currency],
+    [UsersIcon, t.common.members, p.memberCount],
+    [ReceiptIcon, t.common.expenses, p.expenseCount],
+    [SwapIcon, t.common.payments, p.paymentCount],
+    [ActivityIcon, s.previewChanges, p.eventCount],
   ];
   if (p.firstDate !== null && p.lastDate !== null) {
-    facts.push([t.common.period, s.previewPeriod(p.firstDate, p.lastDate)]);
+    facts.push([CalendarIcon, t.common.period, s.previewPeriod(p.firstDate, p.lastDate)]);
   }
   return (
     <>
-      <Card id="import-preview-title" title={s.previewTitle}>
-        <Rows>
-          {facts.map(([label, value]) => (
-            <Row key={label} label={label}>
-              {value}
-            </Row>
-          ))}
-        </Rows>
-      </Card>
-      <Card id="restore-balances" title={s.previewBalances}>
-        <Rows label={s.previewBalances}>
-          {p.balances.map((row) => (
-            <Row key={row.memberId} label={row.name}>
-              <span className="split-line__amount">{formatSigned(row.amount, p.currency)}</span>
-            </Row>
-          ))}
-        </Rows>
-      </Card>
+      <FactsCard id="import-preview-title" title={s.previewTitle} facts={facts} />
+      <BalancesAfterCard title={s.previewBalances} currency={p.currency} rows={p.balances} />
       {photoNotes(p.photoCount, photos).map((note) => (
         <p key={note} className="notice notice--info">
           {note}

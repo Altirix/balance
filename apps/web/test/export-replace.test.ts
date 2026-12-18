@@ -11,6 +11,7 @@ import {
 } from '../src/features/export';
 import { batchRollbackEvents, prepareBatchRollback } from '../src/features/activity/rollback';
 import { buildActivity, type LooseEvent } from '../src/features/activity/build';
+import { memberTones } from '../src/group/local';
 import { FakeServer } from './sync/fake-server';
 import { LogMaker, richLog } from './export-support';
 
@@ -69,6 +70,27 @@ const byName = (state: FakeServer['state']) =>
   );
 
 describe('restore a backup into this group', () => {
+  it('shows each balance after with the avatar tone the member keeps in this group', () => {
+    // Arrange: Ana and Ben are here already; Chloe comes in new from the backup.
+    const backup = backupOf(richLog().log);
+    const { log, ana } = targetGroup();
+    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
+
+    // Act
+    const result = planReplace(backup, log.state, choices, who, SHA);
+    if (!result.ok) throw new Error(`${result.code} ${result.detail ?? ''}`);
+    const server = send(log, [...result.plan.before, ...result.plan.batch, ...result.plan.after]);
+
+    // Assert
+    const tones = memberTones(server.state);
+    for (const row of result.plan.balances) {
+      expect(row.tone, row.name).toBe(tones.get(row.memberId));
+    }
+    const tone = (name: string) => result.plan.balances.find((row) => row.name === name)?.tone;
+    expect([tone('Ana'), tone('Ben'), tone('Chloe')]).toEqual([0, 1, 2]);
+  });
+
   it('replaces the group data with the backup, and the server takes every event', () => {
     // Arrange
     const backup = backupOf(richLog().log);

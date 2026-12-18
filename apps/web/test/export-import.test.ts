@@ -12,6 +12,7 @@ import {
 } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/schema';
+import { memberTones } from '../src/group/local';
 import {
   ImportError,
   buildExportFile,
@@ -60,6 +61,18 @@ describe('prepareImport', () => {
     const balances = computeBalances(log.state);
     for (const row of p.balances) expect(balances.get(row.memberId)).toBe(row.amount);
     expect(p.firstDate).toBe('2026-01-01');
+  });
+
+  it('gives each balance the avatar tone its member has on every other screen', () => {
+    // Arrange
+    const { log } = richLog();
+
+    // Act
+    const rows = prepared(log).preview.balances;
+
+    // Assert
+    const tones = memberTones(log.state);
+    for (const row of rows) expect(row.tone, row.name).toBe(tones.get(row.memberId));
   });
 
   it('moves the creator member to the create request and drops photo events', () => {
