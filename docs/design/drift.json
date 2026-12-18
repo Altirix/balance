@@ -138,7 +138,7 @@
     },
     "activity.light": {
       "max": 5,
-      "why": "Scores 4.0% on main and 4.1% on PR 233 in CI, just past the 3% default plus its 1 point of tolerance. Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "why": "CI scores it 4.0-4.1% since the Expenses-style Activity rows (PR 212), on main too, against the 3% default (+1 tolerance); the dark pair is listed at 5. Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "add-expense-add-member.dark": {
       "max": 7,
