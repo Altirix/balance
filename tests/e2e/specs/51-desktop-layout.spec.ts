@@ -506,34 +506,12 @@ test("More's pages open beside the More list on a wide window, and × closes the
   await expect(page.getByRole('heading', { level: 1, name: 'More' })).toBeVisible();
 });
 
-test('a deleted expense opens beside Activity, and a member beside Balances, on a wide window', async ({
-  newDevice,
-  watch,
-}) => {
+test('a member opens beside Balances on a wide window', async ({ newDevice, watch }) => {
   const a = await newDevice('A');
   await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
   const page = a.page;
-  await openTab(page, 'Expenses');
-  await addExpense(page, { title: 'Water bill', amount: '34.60' });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/expenses');
-  await page.getByRole('link', { name: /^Water bill\b/ }).click();
-  await page.getByRole('button', { name: 'Delete expense' }).click();
-  await page.getByRole('button', { name: 'Yes, delete it' }).click();
-  await expect(page.getByRole('button', { name: 'Delete expense' })).toHaveCount(0);
-
-  await page.goto('/activity');
-  await page.getByRole('link', { name: 'View deleted Water bill' }).first().click();
   const panel = page.locator('.desk-panel');
-  // Activity stays beside the deleted expense, which reads like an expense beside its list.
-  await expect(panel.getByText('Deleted, read only.')).toBeVisible();
-  await expect(
-    page.locator('.app-desk__main').getByRole('link', { name: 'View deleted Water bill' }).first(),
-  ).toBeVisible();
-  await panel.getByRole('link', { name: 'Close' }).click();
-  await expect(page).toHaveURL(/\/activity$/);
-  await expect(panel).toHaveCount(0);
-
   await page.goto('/group');
   await page
     .getByRole('region', { name: 'Balances', exact: true })

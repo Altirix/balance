@@ -48,8 +48,6 @@ const PANELS: readonly { path: string; behind: string; look: PanelLook }[] = [
   { path: '/expenses/:expenseId/edit', behind: '/expenses', look: 'form' },
   { path: '/expenses/:expenseId/refund', behind: '/expenses', look: 'form' },
   { path: '/expenses/:expenseId/bill', behind: '/expenses', look: 'form' },
-  // A deleted expense or payment, read only, beside Activity like an expense beside its list.
-  { path: '/activity/deleted/:entityId', behind: '/activity', look: 'side' },
   // A member's balance and Pay, beside Balances.
   { path: '/group/member/:memberId', behind: '/group', look: 'form' },
   { path: '/group/pay', behind: '/group', look: 'form' },

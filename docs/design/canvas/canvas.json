@@ -1284,6 +1284,24 @@
    "title": "Activity, desktop, dark",
    "is_interactive": true
   },
+  "DesktopActivityDeleted.dc.html": {
+   "page": "activity",
+   "x": 0,
+   "y": 6220,
+   "w": 1280,
+   "h": 1080,
+   "title": "Activity, desktop, deleted expense",
+   "is_interactive": true
+  },
+  "DesktopActivityDeletedDark.dc.html": {
+   "page": "activity",
+   "x": 1400,
+   "y": 6220,
+   "w": 1280,
+   "h": 1080,
+   "title": "Activity, desktop, deleted expense, dark",
+   "is_interactive": true
+  },
   "DesktopScanPanel.dc.html": {
    "page": "add",
    "x": 0,
@@ -6243,6 +6261,8 @@
   "DesktopSummaryDark.dc.html",
   "DesktopActivity.dc.html",
   "DesktopActivityDark.dc.html",
+  "DesktopActivityDeleted.dc.html",
+  "DesktopActivityDeletedDark.dc.html",
   "DesktopAddExpense.dc.html",
   "DesktopScanPanel.dc.html",
   "DesktopScanPanelDark.dc.html",

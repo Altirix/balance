@@ -40,12 +40,12 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 | [settings-pin](#settings-pin) | dark | 19% |
 | [scan-scanned-clear](#scan-scanned-clear) | light | 17.5% |
 | [settings-pin-set](#settings-pin-set) | dark | 17.5% |
-| [deleted-item](#deleted-item) | dark | 17.1% |
 | [scan-scanned-clear](#scan-scanned-clear) | dark | 16.6% |
 | [account-device-code](#account-device-code) | dark | 16.5% |
 | [account-device-code](#account-device-code) | light | 16.4% |
-| [deleted-item](#deleted-item) | light | 16.4% |
 | [account-show-code](#account-show-code) | dark | 16.1% |
+| [account-show-code](#account-show-code) | light | 16% |
+| [add-expense-add-member](#add-expense-add-member) | light | 16% |
 
 ## Screens
 
@@ -57,7 +57,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Expenses](#expenses) (19)
 - [Edit](#edit) (7)
 - [More](#more) (8)
-- [Activity](#activity) (4)
+- [Activity](#activity) (5)
 - [Summary](#summary) (7)
 - [Payment](#payment) (3)
 - [Expense](#expense) (9)
@@ -1015,6 +1015,16 @@ Route `/activity` · a filter with no entries (Payments)
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ActivityEmptyDark.png" width="320" alt="Board ActivityEmptyDark"></td><td><img src="app/dark/mobile/activity-empty.webp" width="320" alt="App, activity-empty, dark"></td><td>4.8%</td></tr>
 </table>
 
+### activity-desktop-deleted
+
+Route `/activity` · a desktop window: a deleted expense shown read-only in the change card
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>0.1%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>0.1%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
+</table>
+
 ## Summary
 
 ### summary-desktop
@@ -1563,8 +1573,8 @@ Route `/activity/deleted/:entityId`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/DeletedItem.png" width="320" alt="Board DeletedItem"></td><td><img src="app/light/mobile/deleted-item.webp" width="320" alt="App, deleted-item, light"></td><td>16.4%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/DeletedItemDark.png" width="320" alt="Board DeletedItemDark"></td><td><img src="app/dark/mobile/deleted-item.webp" width="320" alt="App, deleted-item, dark"></td><td>17.1%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/DeletedItem.png" width="320" alt="Board DeletedItem"></td><td><img src="app/light/mobile/deleted-item.webp" width="320" alt="App, deleted-item, light"></td><td>7.9%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/DeletedItemDark.png" width="320" alt="Board DeletedItemDark"></td><td><img src="app/dark/mobile/deleted-item.webp" width="320" alt="App, deleted-item, dark"></td><td>7.8%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Members
