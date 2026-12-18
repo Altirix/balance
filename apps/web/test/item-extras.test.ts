@@ -48,7 +48,11 @@ describe('tax lines of Assign items', () => {
   it('works out the amount of a rate on the ticked items', () => {
     const some = toSomeItems(receipt('2.60'), EUR);
     expect(some.code).toBe('T1');
-    const ticked = tickItem(some.items, some.code, 'b', true);
+    // It starts on every item, never on none; untick all but b.
+    expect(taxBase(some.items, null, EUR)).toBe(0);
+    const ticked = some.items.lines
+      .filter((l) => l.id !== 'b')
+      .reduce((items, l) => tickItem(items, some.code, l.id, false), some.items);
     expect(taxBase(ticked, 'T1', EUR)).toBe(690);
     expect(taxBase(ticked, null, EUR)).toBe(3090);
     expect(amountAtRate(690, '23')).toBe(159);

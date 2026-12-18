@@ -10,12 +10,6 @@
   background: var(--color-surface);
 }
 
-.receipt-pane__svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 /* Each read line: a thin outline, a tap opens its item. */
 .receipt-pane__line {
   fill: transparent;

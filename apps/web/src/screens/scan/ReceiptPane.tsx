@@ -6,6 +6,7 @@ import {
   type ViewerLine,
   type ViewerPhoto,
 } from '../../features/receipt-pictures/viewer';
+import { Magnifier } from '../../components/Magnifier';
 import { t } from '../../i18n';
 import { useMadePictures } from '../receipt-pictures/useViewer';
 import { JoinedStrip, lineRectsOf } from '../receipt-pictures/ViewerParts';
@@ -29,7 +30,8 @@ interface ReceiptPaneProps {
  * The whole receipt beside the list on a wide window (boards ScanItemsDesk, DeskItem): the strips
  * joined in receipt order, each read line outlined. The open item's place shown is filled, its
  * other places dashed; the item under the pointer is outlined in the list and here, and the pane
- * scrolls to it. A tap on a line opens its item.
+ * scrolls to it. A tap on a line opens its item. With a mouse, a magnifying glass follows the
+ * pointer, and shows a whole line when it is over one (`Magnifier`).
  */
 export default function ReceiptPane(props: ReceiptPaneProps) {
   const { photos, lines, openId, hoverId } = props;
@@ -61,16 +63,12 @@ export default function ReceiptPane(props: ReceiptPaneProps) {
   const placeOf = new Map<string, number>();
   return (
     <div className="receipt-pane" ref={paneRef}>
-      <svg
-        className="receipt-pane__svg"
-        viewBox={`0 0 ${JOINED_WIDTH} ${joined.height}`}
-        role="group"
-        aria-label={t.pictures.viewer.joinedAlt}
-      >
-        {joined.strips.map((s) => (
-          <JoinedStrip key={s.page} picture={s.picture} y={s.y} height={s.height} />
-        ))}
-        {rects.map(({ line, boxes }) => {
+      <Magnifier
+        width={JOINED_WIDTH}
+        height={joined.height}
+        label={t.pictures.viewer.joinedAlt}
+        lines={rects.flatMap(({ boxes }) => boxes.slice(0, 1))}
+        overlay={rects.map(({ line, boxes }) => {
           const place = placeOf.get(line.key) ?? 0;
           placeOf.set(line.key, place + 1);
           const box = boxes[0];
@@ -106,7 +104,11 @@ export default function ReceiptPane(props: ReceiptPaneProps) {
             />
           );
         })}
-      </svg>
+      >
+        {joined.strips.map((s) => (
+          <JoinedStrip key={s.page} picture={s.picture} y={s.y} height={s.height} />
+        ))}
+      </Magnifier>
     </div>
   );
 }

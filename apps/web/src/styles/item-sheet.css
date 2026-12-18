@@ -198,6 +198,13 @@
   font-size: var(--text-lg);
 }
 
+/* How a charge with no choice of split is shared: plain text under its amount, not a row. */
+.charge-sheet__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
 /* A fee's name sits as tight over its amount as a fixed charge's name (board ScanItemsChargeService). */
 .charge-sheet .item-sheet__name {
   padding: 0;
@@ -224,10 +231,6 @@
 .charge-sheet__amount input:focus-visible {
   border-bottom-color: var(--color-primary);
   outline: none;
-}
-
-.charge-sheet__value {
-  color: var(--color-text-muted);
 }
 
 .charge-sheet__check {

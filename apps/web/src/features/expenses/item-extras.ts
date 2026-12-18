@@ -64,11 +64,15 @@ export function taxBase(items: ItemsDraft, code: string | null, currency: string
     .reduce((sum, l) => sum + Math.max(0, minorOf(l.price, currency)), 0);
 }
 
-/** The amount of a rate on a base: "23" on 690 gives 159. Null when the rate is not valid. */
-export function amountAtRate(base: number, rate: string): number | null {
+/**
+ * The amount of a rate on a base: "23" on 690 gives 159. With `included`, the base already holds
+ * the tax: "20" on 1200 gives 200. Null when the rate is not valid.
+ */
+export function amountAtRate(base: number, rate: string, included = false): number | null {
   const scaled = parseScaled(rate, RATE_DECIMALS, RATE_MAX);
   if (scaled === null) return null;
-  return Math.round((base * scaled) / (100 * 10 ** RATE_DECIMALS));
+  const whole = 100 * 10 ** RATE_DECIMALS;
+  return Math.round((base * scaled) / (included ? whole + scaled : whole));
 }
 
 /** Writes the tax lines back: the groups, and `tax` as the sum of every line. */
@@ -120,7 +124,9 @@ export function toSomeItems(
   const code = freeCode(items);
   const amount = untypedTax(items, currency);
   const groups = [...groupsOf(items), { code, amount }];
-  return { items: withTax(items, groups, 0, currency), code };
+  // It starts on every item the other lines leave free: never on no item at all.
+  const lines = items.lines.map((l) => (l.taxCode === undefined ? { ...l, taxCode: code } : l));
+  return { items: withTax({ ...items, lines }, groups, 0, currency), code };
 }
 
 /** "All items" on a tax line: its group goes, its items lose the code, its tax applies to all. */
@@ -174,16 +180,22 @@ export function cleanRate(text: string): string | null {
   return scaled === null ? null : (scaled / 10 ** RATE_DECIMALS).toString();
 }
 
-/** Add a tax line for some items, with no tax and no item ticked yet. Returns the new code. */
+/**
+ * Add a tax line for some items, with no tax yet, on every item no other line holds, so it is
+ * never on no item. Returns the new code.
+ */
 export function addTaxGroup(items: ItemsDraft): { items: ItemsDraft; code: string } {
   const code = freeCode(items);
-  return { items: { ...items, taxGroups: [...groupsOf(items), { code, amount: 0 }] }, code };
+  const lines = items.lines.map((l) => (l.taxCode === undefined ? { ...l, taxCode: code } : l));
+  return { items: { ...items, lines, taxGroups: [...groupsOf(items), { code, amount: 0 }] }, code };
 }
 
 /** The rate an amount is of a base, to at most 2 decimals ("23", "5.5"); null on no base. */
-export function rateOf(base: number, amount: number): string | null {
-  if (base <= 0 || amount < 0) return null;
-  const hundredths = Math.round((amount * 10000) / base);
+export function rateOf(base: number, amount: number, included = false): string | null {
+  // With the tax in the prices, the rate is on the part without it: 200 in 1200 is 20%.
+  const net = included ? base - amount : base;
+  if (net <= 0 || amount < 0) return null;
+  const hundredths = Math.round((amount * 10000) / net);
   if (hundredths > 10000) return null;
   return (hundredths / 100).toString();
 }
