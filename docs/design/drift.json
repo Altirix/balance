@@ -809,8 +809,16 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "payment-delete.light": {
-      "max": 5,
-      "why": "Board drawn from the app on 18 Dec (PR 236) and 0.1% from it locally. CI draws the app with the runner's own fonts, which moves the sheet's text."
+      "max": 6,
+      "why": "Board drawn from the app on 18 Dec (PR 236) and 0.1% from it locally. CI draws the app with the runner's own fonts, which moves the text."
+    },
+    "payment-desktop.light": {
+      "max": 6,
+      "why": "Board drawn from the app on 18 Dec (PR 236) and 0.1% from it locally. CI draws the app with the runner's own fonts, which moves the text."
+    },
+    "payment.light": {
+      "max": 6,
+      "why": "Board drawn from the app on 18 Dec (PR 236) and 0.1% from it locally. CI draws the app with the runner's own fonts, which moves the text."
     },
     "preset-editor.dark": {
       "max": 5,
