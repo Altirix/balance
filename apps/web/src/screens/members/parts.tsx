@@ -1,4 +1,5 @@
 import { RosterError } from '@balance/core';
+import { Notice } from '../../components/Notice';
 import {
   MAX_MEMBER_NAME_LENGTH,
   MAX_MEMBER_PERIODS,
@@ -97,9 +98,9 @@ export function NameField(props: NameFieldProps) {
         )}
       </Field>
       {lookAlike === null ? null : (
-        <p id={warning} role="status" className="notice notice--warning">
+        <Notice tone="warning" id={warning} role="status">
           {t.members.add.lookAlike(lookAlike)}
-        </p>
+        </Notice>
       )}
     </>
   );

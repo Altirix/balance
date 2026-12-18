@@ -12,7 +12,7 @@ import { Card, Row, Rows } from '../../components/Card';
 import { StepTitle } from './StepHeading';
 import { usePlan } from './usePlan';
 import { t } from '../../i18n';
-import { FieldError } from '../../components/Notice';
+import { FieldError, Notice } from '../../components/Notice';
 
 /** Most warnings, blockers, and left out rows that the preview lists. The rest is counted. */
 const PREVIEW_LIST_LIMIT = 100;
@@ -154,7 +154,7 @@ function CurrencyCard(props: { check: CurrencyCheck; baseCurrency: string; fromR
           })}
         </Rows>
       </Card>
-      {check.matches ? null : <p className="notice notice--warning">{s.currencyBad}</p>}
+      {check.matches ? null : <Notice tone="warning">{s.currencyBad}</Notice>}
     </>
   );
 }

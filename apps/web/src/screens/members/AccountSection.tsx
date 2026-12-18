@@ -1,4 +1,5 @@
 import { useState, type ComponentType } from 'react';
+import { Notice } from '../../components/Notice';
 import type { MemberRecord } from '@balance/core';
 import type { MemberLinksResponse, MemberResetInfo } from '@balance/schema';
 import { ApiError } from '../../api/client';
@@ -155,9 +156,9 @@ export function AccountSection({ group, member, links, self }: AccountSectionPro
           {rows(view.actions.filter((x) => !RESET_ACTIONS.includes(x)))}
         </Rows>
         {error === null ? null : (
-          <p role="alert" className="notice notice--error">
+          <Notice tone="error" role="alert">
             {error}
-          </p>
+          </Notice>
         )}
         {claimLink === null ? null : (
           <LinkPill
@@ -173,9 +174,7 @@ export function AccountSection({ group, member, links, self }: AccountSectionPro
           <div className="stack" role={view.mine && reset !== null ? 'alert' : undefined}>
             <h3>{r.heading}</h3>
             {reset === null ? <p className="field__hint">{r.intro}</p> : null}
-            {view.mine && reset !== null ? (
-              <p className="notice notice--warning">{r.mineWarning}</p>
-            ) : null}
+            {view.mine && reset !== null ? <Notice tone="warning">{r.mineWarning}</Notice> : null}
             {reset === null
               ? null
               : resetLines(reset, links.acting_member_id).map((line) => <p key={line}>{line}</p>)}

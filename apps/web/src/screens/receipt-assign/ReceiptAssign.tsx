@@ -126,9 +126,9 @@ function AssignNotices({ status, edited, onEditedOk, failed, tooLarge }: AssignN
   return (
     <>
       {text === null ? null : (
-        <p role="status" className="notice notice--warning assign-status">
+        <Notice tone="warning" role="status" className="assign-status">
           {text}
-        </p>
+        </Notice>
       )}
       {edited ? (
         <div className="notice notice--info assign-edited" role="status">
@@ -219,9 +219,9 @@ function AssignScreen(props: {
     return (
       <section aria-labelledby="screen-title">
         <PageHeader title={s.title} backTo={`/expenses/${expenseId}`} backLabel={s.back} />
-        <p role="alert" className="notice notice--error">
+        <Notice tone="error" role="alert">
           {s.openProblem}
-        </p>
+        </Notice>
       </section>
     );
   }

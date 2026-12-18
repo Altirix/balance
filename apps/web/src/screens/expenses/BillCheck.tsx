@@ -266,9 +266,9 @@ function CheckNotice(props: {
     );
   }
   return (
-    <p role="status" className="notice notice--success">
+    <Notice tone="success" role="status">
       <span aria-hidden="true">✓</span> {s.addsUp(props.money(props.total))}
-    </p>
+    </Notice>
   );
 }
 
