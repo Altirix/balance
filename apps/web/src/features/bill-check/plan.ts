@@ -21,7 +21,7 @@ export interface CheckLine extends BillLine {
   readonly label: string;
 }
 
-export type RunProblem = 'item_split' | 'other_currency' | 'invalid';
+type RunProblem = 'item_split' | 'other_currency' | 'invalid';
 
 export interface RunPlan {
   readonly run: BillCheckRun;
@@ -44,7 +44,7 @@ export interface CheckPlan {
 }
 
 /** Charges less credits, and the charges alone. */
-export function lineSums(lines: readonly BillLine[]): { net: number; charges: number } {
+function lineSums(lines: readonly BillLine[]): { net: number; charges: number } {
   let net = 0;
   let charges = 0;
   for (const line of lines) {
@@ -62,7 +62,7 @@ export function addsUp(lines: readonly BillLine[], total: number | null): boolea
 }
 
 /** The last day the bill covers: the end of its period, else of its latest line. */
-export function billEnd(period: { to: string } | null, lines: readonly BillLine[]): string | null {
+function billEnd(period: { to: string } | null, lines: readonly BillLine[]): string | null {
   if (period !== null) return period.to;
   return lines.reduce<string | null>((end, l) => (end === null || l.to > end ? l.to : end), null);
 }

@@ -44,6 +44,9 @@ export function invertedRateText(text: string): string | null {
   }
 }
 
+const RATE = new Intl.NumberFormat('en', { maximumFractionDigits: 4, useGrouping: false });
+const TINY_RATE = new Intl.NumberFormat('en', { maximumSignificantDigits: 4, useGrouping: false });
+
 /**
  * A rate as people read it: at most 4 decimals, or 4 significant digits below 0.01, so a
  * 10-digit stored or inverted rate stays short ("1.08495172" reads "1.085").
@@ -51,9 +54,7 @@ export function invertedRateText(text: string): string | null {
 export function shortRate(text: string): string {
   const value = Number(text);
   if (!Number.isFinite(value)) return text;
-  const options: Intl.NumberFormatOptions =
-    value < 0.01 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 4 };
-  return new Intl.NumberFormat('en', { ...options, useGrouping: false }).format(value);
+  return (value < 0.01 ? TINY_RATE : RATE).format(value);
 }
 
 /**

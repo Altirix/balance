@@ -1,51 +1,14 @@
-import { ReceiptError, buildReceiptExpense, type ReceiptScanInput } from '@balance/core';
 import { type PagePoint, type ItemPosition, type StripPlacement } from '@balance/receipt-reader';
-import { CategoryId, ExpenseCreatedPayload, MemberId, newId } from '@balance/schema';
+import { ExpenseCreatedPayload, newId } from '@balance/schema';
 import { getDb, type BalanceDb } from '../../db/schema';
-import { t } from '../../i18n';
 import { prepareImage, type PreparedImage } from '../attachments/image';
 import { addPhoto } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';
-import { saveLastCurrency } from '../currency/last';
-import { addExpense } from '../expenses/actions';
-import type { ReadyRate } from '../expenses/rate-draft';
 import { partsOf } from './combine';
-import { clearReviewDraft } from './draft-slot';
 import type { KeepChoices, ScanHandOff } from './hand-off';
 import { cutStrip, joinStrips } from './keep-pictures-canvas';
 import { keptCount, planKeptPictures, storedPosition, type KeepPlan } from './keep-pictures';
-import { evaluateReview, reviewDraft, type ReviewEvaluation, type ReviewState } from './review';
-
-/** Why a receipt was not saved. `invalid`: the review is not ready. `receipt`: core refused it. */
-export class ScanSaveError extends Error {
-  readonly reason: 'invalid' | 'rate' | 'receipt' | 'queue';
-
-  constructor(reason: ScanSaveError['reason'], message: string) {
-    super(message);
-    this.name = 'ScanSaveError';
-    this.reason = reason;
-  }
-}
-
-/** What a save needs from the screen. */
-export interface SaveReceiptInput {
-  state: ReviewState;
-  groupId: string;
-  memberId: string;
-  baseCurrency: string;
-  groupMemberIds: readonly string[];
-  /** The rate of a foreign receipt. Null for the group currency, or while no rate is ready. */
-  rate: ReadyRate | null;
-  /**
-   * The picked photo, when there is one. Kept (uploaded through the queue) only when "Keep the
-   * original photos" is on. `originals` takes its place when given.
-   */
-  photo: Blob | null;
-  /** The original photos in memory, in list order. Kept only when "Keep the original photos" is on. */
-  originals?: readonly Blob[];
-  /** The processed strips of a device reading of these photos, for "Keep the scanned lines". */
-  pictures?: SavePictures | null;
-}
+import type { ReviewState } from './review';
 
 /** One processed strip: the picture the reader read (in memory only). */
 interface SaveStrip {
@@ -96,10 +59,6 @@ export interface SavePictureDeps {
 /** Where each item line of a save was read, by its ID and index: one entry per place. */
 type PlacesOf = (itemId: string, index: number) => readonly (ItemPosition | null)[];
 
-/** Where the review read each of its item lines, in order. */
-const reviewPositions = (state: ReviewState) =>
-  state.lines.filter((l) => l.kind === 'item').map((l) => l.position ?? null);
-
 /** The plan of the kept processed pictures, or null when none is kept. */
 function keepPlanOf(
   choices: KeepChoices,
@@ -124,15 +83,6 @@ function keepPlanOf(
     totalsEnd: pictures.totalsEnd,
     whole: choices.keepWhole,
   });
-}
-
-/** What the save keeps with these choices. */
-export function keepSummary(
-  state: ReviewState,
-  pictures: SavePictures | null,
-  originals: number,
-): KeepSummary {
-  return summaryOf(keepPlanOf(state, reviewPositions(state), pictures), state, originals);
 }
 
 function summaryOf(plan: KeepPlan | null, choices: KeepChoices, originals: number): KeepSummary {
@@ -224,45 +174,6 @@ async function preparedStrips(
   return out;
 }
 
-/** Core's `expense.created` payload of the receipt. Throws `ScanSaveError` on a receipt error. */
-function expensePayloadOf(
-  input: SaveReceiptInput,
-  scan: ReceiptScanInput,
-  payers: ReviewEvaluation['payers'],
-  rate: ReadyRate | null,
-): ExpenseCreatedPayload {
-  const { state } = input;
-  try {
-    return buildReceiptExpense(reviewDraft(scan, state), {
-      title: state.title.trim(),
-      expenseDate: state.date,
-      categoryId: CategoryId.parse(state.categoryId),
-      payers:
-        payers === null
-          ? MemberId.parse(state.payerId)
-          : (payers.lines ?? []).map((p) => ({
-              member_id: MemberId.parse(p.member_id),
-              amount: p.amount,
-            })),
-      baseCurrency: input.baseCurrency,
-      ...(rate === null
-        ? {}
-        : { rate: { rate: rate.rate, source: rate.source, rateDate: rate.rateDate } }),
-      labels: {
-        unnamedItem: t.scan.rowLabels.unnamedItem,
-        discount: t.common.discount,
-        tax: t.common.tax,
-        service: t.common.serviceCharge,
-        tip: t.common.tip,
-      },
-      newItemId: newId,
-    });
-  } catch (error) {
-    if (error instanceof ReceiptError) throw new ScanSaveError('receipt', error.code);
-    throw error;
-  }
-}
-
 /**
  * Stores the kept photos on the saved expense: the processed pictures first, with the IDs the
  * expense names, in receipt order, then the originals. The expense is saved already, so a photo
@@ -295,62 +206,6 @@ async function addKeptPhotos(
     });
   }
   return added;
-}
-
-/**
- * Saves the reviewed receipt. Core builds the draft (`receiptDraftFromScan`)
- * and the `expense.created` payload (`buildReceiptExpense`). The event goes to the outbox through
- * the same path as the expense form (`addExpense`). A line with no member gives an open receipt
- * (I21), so the expense is stored and the members tap their items on the assign screen.
- *
- * Pictures: with "Keep the scanned lines" on, the processed strips of the
- * device reading are cut to the items and totals (unless the member keeps the whole receipt),
- * prepared by the attachment pipeline, named on the expense with each line's position, and queued
- * after the expense. With "Keep the original photos" on, the originals join them. When the photos
- * would pass the limit of one expense, none is kept and the expense is saved alone. Returns the ID
- * of the new expense.
- */
-export async function saveReceipt(
-  input: SaveReceiptInput,
-  db: BalanceDb = getDb(),
-  deps: SavePictureDeps = {},
-): Promise<string> {
-  const { state } = input;
-  const evaluation = evaluateReview(state, { groupMemberIds: input.groupMemberIds });
-  if (!evaluation.ready || evaluation.input === null) {
-    throw new ScanSaveError('invalid', 'The receipt is not ready to save');
-  }
-  const foreign = state.currency !== input.baseCurrency;
-  if (foreign && input.rate === null) throw new ScanSaveError('rate', 'No rate for this receipt');
-
-  const expenseId = newId();
-  const payload = expensePayloadOf(
-    input,
-    evaluation.input,
-    evaluation.payers,
-    foreign ? input.rate : null,
-  );
-
-  const positions = reviewPositions(state);
-  const kept = await keepPictures(payload, {
-    choices: state,
-    positions,
-    placesOf: (_id, i) => [positions[i] ?? null],
-    pictures: input.pictures ?? null,
-    originals: input.originals ?? (input.photo === null ? [] : [input.photo]),
-    deps,
-  });
-
-  const who = { groupId: input.groupId, memberId: input.memberId };
-  try {
-    await addExpense(who, kept.payload, db, expenseId);
-  } catch {
-    throw new ScanSaveError('queue', 'The expense could not be queued');
-  }
-  saveLastCurrency(input.groupId, state.currency);
-  clearReviewDraft(input.groupId);
-  await kept.store({ ...who, expenseId }, db);
-  return expenseId;
 }
 
 /** The photos of a scan in memory, for the save to keep. */

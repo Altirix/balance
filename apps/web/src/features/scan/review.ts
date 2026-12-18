@@ -4,17 +4,13 @@ import {
   normalizeTaxCode,
   normalizeTaxRate,
   receiptDraftFromScan,
-  resolveReceiptTotal,
   scanTaxWarnings,
   type ReceiptDraft,
-  type ReceiptMismatchResolution,
   type ReceiptScanInput,
 } from '@balance/core';
 import { type ItemPosition } from '@balance/receipt-reader';
 import {
   MAX_ITEM_LABEL_LENGTH,
-  MAX_RECEIPT_ITEMS,
-  MAX_RECEIPT_TAX_GROUPS,
   categoryById,
   IsoDate,
   newId,
@@ -330,118 +326,6 @@ export function reviewFromScan(
   };
 }
 
-/** Change one line. A warning of an edited field goes away. */
-export function editLine(
-  state: ReviewState,
-  key: string,
-  change: Partial<LineFields>,
-): ReviewState {
-  const edited = (Object.keys(change) as (keyof LineFields)[]).filter(
-    (field) => change[field] !== undefined,
-  );
-  const cleared = new Set(
-    LINE_WARNINGS.filter((code) =>
-      LINE_WARNING_FIELDS[code].some((field: keyof LineFields) => edited.includes(field)),
-    ),
-  );
-  return {
-    ...state,
-    lines: state.lines.map((l) =>
-      l.key === key ? { ...l, ...change, warnings: l.warnings.filter((w) => !cleared.has(w)) } : l,
-    ),
-  };
-}
-
-export function deleteLine(state: ReviewState, key: string): ReviewState {
-  return { ...state, lines: state.lines.filter((l) => l.key !== key) };
-}
-
-/** The codes of the tax table, in table order, without blanks and copies. */
-export function taxCodesOf(state: ReviewState): string[] {
-  return [...new Set(state.taxGroups.map((g) => g.code).filter((code) => code !== ''))];
-}
-
-/**
- * The next code when a person taps the chip of a line: none, then each code of the table, then
- * none again. A line with a code that the table lacks goes to the first code.
- */
-export function nextTaxCode(state: ReviewState, current: string): string {
-  const codes = taxCodesOf(state);
-  const at = codes.indexOf(current);
-  return (at < 0 ? codes[0] : codes[at + 1]) ?? '';
-}
-
-function canAddTaxGroup(state: ReviewState): boolean {
-  return state.taxGroups.length < MAX_RECEIPT_TAX_GROUPS;
-}
-
-/** Adds an empty tax row. Its code is the first of A, B, C, and so on that is free. */
-export function addTaxGroup(state: ReviewState): ReviewState {
-  if (!canAddTaxGroup(state)) return state;
-  const used = new Set(state.taxGroups.map((g) => g.code));
-  const code = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find((c) => !used.has(c)) ?? '';
-  const group: ReviewTaxGroup = {
-    key: `g${state.nextGroupKey}`,
-    code,
-    rate: '',
-    tax: '',
-    printedNet: null,
-  };
-  return { ...state, taxGroups: [...state.taxGroups, group], nextGroupKey: state.nextGroupKey + 1 };
-}
-
-/** The state with a new tax table, and the lines that had code `from` moved to code `to`. */
-function withTaxGroups(
-  state: ReviewState,
-  taxGroups: ReviewTaxGroup[],
-  from: string,
-  to: string,
-): ReviewState {
-  const recode = from !== '' && from !== to;
-  return {
-    ...state,
-    taxGroups,
-    lines: recode
-      ? state.lines.map((l) => (l.taxCode === from ? { ...l, taxCode: to } : l))
-      : state.lines,
-  };
-}
-
-/**
- * Edits one tax row. A new code renames the code on the lines that had the old one, so the
- * lines stay in their group. Typed code text is cleaned: upper-case letters and digits, at most 4.
- */
-export function editTaxGroup(
-  state: ReviewState,
-  key: string,
-  change: Partial<Pick<ReviewTaxGroup, 'code' | 'rate' | 'tax'>>,
-): ReviewState {
-  const old = state.taxGroups.find((g) => g.key === key);
-  if (old === undefined) return state;
-  const code =
-    change.code === undefined
-      ? old.code
-      : change.code
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, '')
-          .slice(0, 4);
-  const taxGroups = state.taxGroups.map((g) => (g.key === key ? { ...g, ...change, code } : g));
-  return withTaxGroups(state, taxGroups, old.code, code);
-}
-
-/** Removes a tax row. Lines with its code lose the code, unless another row has it. */
-export function deleteTaxGroup(state: ReviewState, key: string): ReviewState {
-  const old = state.taxGroups.find((g) => g.key === key);
-  if (old === undefined) return state;
-  const taxGroups = state.taxGroups.filter((g) => g.key !== key);
-  const stays = taxGroups.some((g) => g.code === old.code);
-  return withTaxGroups(state, taxGroups, old.code, stays ? old.code : '');
-}
-
-export function canAddLine(state: ReviewState): boolean {
-  return state.lines.length < MAX_RECEIPT_ITEMS;
-}
-
 /** A parsed amount field problem. */
 interface FieldIssue {
   error: AmountError;
@@ -452,9 +336,6 @@ interface FieldIssue {
 export interface ReviewContext {
   groupMemberIds: readonly string[];
 }
-
-/** What the review says about itself now. Every value is derived, never stored. */
-export type ReviewEvaluation = ReturnType<typeof evaluateReview>;
 
 /** Problems of a line, by field. A coupon of more than its price is `true`. */
 interface LineIssue {
@@ -706,7 +587,11 @@ function scanInputOf(
 function coreDraftOf(input: ReceiptScanInput | null, state: ReviewState) {
   if (input === null) return { draft: null, check: null, structure: null };
   try {
-    const draft = reviewDraft(input, state);
+    // The member's choice for the service charge goes with core's draft. Every item gets a new ID.
+    const draft: ReceiptDraft = {
+      ...receiptDraftFromScan(input, { newItemId: newId }),
+      service_split: state.serviceSplit,
+    };
     return { draft, check: checkReceiptTotal(draft), structure: null };
   } catch (error) {
     if (!(error instanceof ReceiptError)) throw error;
@@ -746,7 +631,7 @@ function expenseChecks(
  * - `ready`: the receipt can be saved (a rate for a foreign currency is checked by the screen).
  */
 export function evaluateReview(state: ReviewState, ctx: ReviewContext) {
-  const codes = new Set(taxCodesOf(state));
+  const codes = new Set(state.taxGroups.map((g) => g.code).filter((code) => code !== ''));
   const lines = checkRows(state.lines, (line) => checkLine(line, codes, state.currency));
   const seen = new Set<string>();
   const groups = checkRows(state.taxGroups, (g) => checkGroup(g, seen, state.currency));
@@ -784,57 +669,12 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext) {
   };
 }
 
-/**
- * The receipt draft of a review: core reads the lines and totals (`receiptDraftFromScan`), and the
- * member's choice for the service charge goes with it. Every item gets a new ID. Throws ReceiptError.
- */
-export function reviewDraft(
-  input: ReceiptScanInput,
-  state: Pick<ReviewState, 'serviceSplit'>,
-): ReceiptDraft {
-  return {
-    ...receiptDraftFromScan(input, { newItemId: newId }),
-    service_split: state.serviceSplit,
-  };
-}
-
-/**
- * Applies one of the two fixes of core `resolveReceiptTotal` to the review.
- * - `adjustment_line`: adds the line core makes. A line below 0 is a discount line.
- * - `use_computed_total`: the printed total becomes the sum of the lines.
- * Returns the state unchanged when there is no mismatch.
- */
-export function applyTotalFix(
-  state: ReviewState,
-  evaluation: ReviewEvaluation,
-  fix: ReceiptMismatchResolution,
-): ReviewState {
-  const { draft, check } = evaluation;
-  if (draft === null || check === null || check.kind !== 'mismatch') return state;
-  const resolved = resolveReceiptTotal(draft, fix, {
-    newItemId: newId,
-    name: t.scan.review.adjustmentName,
-  });
-  if (fix === 'use_computed_total') {
-    return {
-      ...state,
-      total: amountToInputText(resolved.statedTotal ?? check.computed, state.currency),
-    };
-  }
-  const added = resolved.lines[resolved.lines.length - 1];
-  if (added === undefined || resolved.lines.length === draft.lines.length) return state;
-  return newLine(state, added.price < 0 ? 'discount' : 'item', {
-    name: added.name,
-    price: amountToInputText(Math.abs(added.price), state.currency),
-  });
-}
-
 /** Warnings of the scan for one place on the screen, in a fixed text each. */
 export type WarningPlace =
   'general' | 'currency' | 'tax' | 'service' | 'tip' | 'discount' | 'total';
 
 /**
- * Codes of the tax checks that the review runs again on every edit (`ReviewEvaluation.taxWarnings`).
+ * Codes of the tax checks that the review runs again on every edit (`evaluateReview(...).taxWarnings`).
  * The copy that came with the scan is out of date after an edit, so it is not shown.
  */
 export const LIVE_TAX_WARNINGS: readonly ScanWarning['code'][] = [
