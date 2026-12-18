@@ -675,7 +675,7 @@ Route `/activity`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Activity.png" width="320" alt="Board Activity"></td><td><img src="app/light/mobile/activity.webp" width="320" alt="App, activity, light"></td><td>2.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Activity.png" width="320" alt="Board Activity"></td><td><img src="app/light/mobile/activity.webp" width="320" alt="App, activity, light"></td><td>2.1%<br>accepted 5%:<br><em>CI scores it 4.0-4.1% since the Expenses-style Activity rows (PR 212), on main too, against the 3% default (+1 tolerance); the dark pair is listed at 5. Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ActivityDark.png" width="320" alt="Board ActivityDark"></td><td><img src="app/dark/mobile/activity.webp" width="320" alt="App, activity, dark"></td><td>2.4%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
@@ -1163,28 +1163,28 @@ Route `/more/restore` · Your data › Restore a backup: pick a file
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RestoreInto.png" width="320" alt="Board RestoreInto"></td><td><img src="app/light/mobile/restore-into.webp" width="320" alt="App, restore-into, light"></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoDark.png" width="320" alt="Board RestoreIntoDark"></td><td><img src="app/dark/mobile/restore-into.webp" width="320" alt="App, restore-into, dark"></td><td></td></tr>
-</table>
-
-### restore-into-check
-
-Route `/more/restore` · step 1: what the file holds and what it replaces here
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoCheck.png" width="320" alt="Board RestoreIntoCheck"></td><td><img src="app/light/mobile/restore-into-check.webp" width="320" alt="App, restore-into-check, light"></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoCheckDark.png" width="320" alt="Board RestoreIntoCheckDark"></td><td><img src="app/dark/mobile/restore-into-check.webp" width="320" alt="App, restore-into-check, dark"></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreInto.png" width="320" alt="Board RestoreInto"></td><td><img src="app/light/mobile/restore-into.webp" width="320" alt="App, restore-into, light"></td><td>0.1%<br>accepted 10%:<br><em>Board drawn from the app on 17 Dec (PR 222) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoDark.png" width="320" alt="Board RestoreIntoDark"></td><td><img src="app/dark/mobile/restore-into.webp" width="320" alt="App, restore-into, dark"></td><td>0%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### restore-into-members
 
-Route `/more/restore` · step 2: match the members
+Route `/more/restore` · step 1: match the members
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoMembers.png" width="320" alt="Board RestoreIntoMembers"></td><td><img src="app/light/mobile/restore-into-members.webp" width="320" alt="App, restore-into-members, light"></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoMembersDark.png" width="320" alt="Board RestoreIntoMembersDark"></td><td><img src="app/dark/mobile/restore-into-members.webp" width="320" alt="App, restore-into-members, dark"></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoMembers.png" width="320" alt="Board RestoreIntoMembers"></td><td><img src="app/light/mobile/restore-into-members.webp" width="320" alt="App, restore-into-members, light"></td><td>0.1%<br>accepted 6%:<br><em>Board drawn from the app on 17 Dec (PR 222) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoMembersDark.png" width="320" alt="Board RestoreIntoMembersDark"></td><td><img src="app/dark/mobile/restore-into-members.webp" width="320" alt="App, restore-into-members, dark"></td><td>0.1%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+### restore-into-check
+
+Route `/more/restore` · step 2: what the file holds, what it replaces here and the balances after
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoCheck.png" width="320" alt="Board RestoreIntoCheck"></td><td><img src="app/light/mobile/restore-into-check.webp" width="320" alt="App, restore-into-check, light"></td><td>0.1%<br>accepted 8%:<br><em>Board drawn from the app on 17 Dec (PR 222) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoCheckDark.png" width="320" alt="Board RestoreIntoCheckDark"></td><td><img src="app/dark/mobile/restore-into-check.webp" width="320" alt="App, restore-into-check, dark"></td><td>0%<br>accepted 8%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### restore-into-confirm
@@ -1193,8 +1193,8 @@ Route `/more/restore` · the red confirm sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoConfirm.png" width="320" alt="Board RestoreIntoConfirm"></td><td><img src="app/light/mobile/restore-into-confirm.webp" width="320" alt="App, restore-into-confirm, light"></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoConfirmDark.png" width="320" alt="Board RestoreIntoConfirmDark"></td><td><img src="app/dark/mobile/restore-into-confirm.webp" width="320" alt="App, restore-into-confirm, dark"></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoConfirm.png" width="320" alt="Board RestoreIntoConfirm"></td><td><img src="app/light/mobile/restore-into-confirm.webp" width="320" alt="App, restore-into-confirm, light"></td><td>0.1%<br>accepted 9%:<br><em>Board redrawn from the app on 18 Dec (PR 233, sheet over step 2) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoConfirmDark.png" width="320" alt="Board RestoreIntoConfirmDark"></td><td><img src="app/dark/mobile/restore-into-confirm.webp" width="320" alt="App, restore-into-confirm, dark"></td><td>0.2%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### restore-into-done
@@ -1203,8 +1203,8 @@ Route `/more/restore` · the restore went out
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoDone.png" width="320" alt="Board RestoreIntoDone"></td><td><img src="app/light/mobile/restore-into-done.webp" width="320" alt="App, restore-into-done, light"></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoDoneDark.png" width="320" alt="Board RestoreIntoDoneDark"></td><td><img src="app/dark/mobile/restore-into-done.webp" width="320" alt="App, restore-into-done, dark"></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoDone.png" width="320" alt="Board RestoreIntoDone"></td><td><img src="app/light/mobile/restore-into-done.webp" width="320" alt="App, restore-into-done, light"></td><td>0.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoDoneDark.png" width="320" alt="Board RestoreIntoDoneDark"></td><td><img src="app/dark/mobile/restore-into-done.webp" width="320" alt="App, restore-into-done, dark"></td><td>0.3%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ## Scan
