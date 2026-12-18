@@ -109,7 +109,7 @@ export function Activity() {
 
   return (
     <section aria-labelledby="screen-title" className="activity">
-      <PageHeader title={t.common.activity} groupsBack />
+      <PageHeader title={t.common.activity} tabBack />
       <FilterPills
         filter={filter}
         onPick={(key) =>

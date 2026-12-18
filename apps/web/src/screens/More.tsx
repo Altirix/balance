@@ -75,7 +75,7 @@ export function More() {
 
   return (
     <section aria-labelledby="screen-title" className="more">
-      <PageHeader title={t.common.moreText} groupsBack />
+      <PageHeader title={t.common.moreText} tabBack />
       {ctx && today ? <GroupCard state={ctx.state} memberId={ctx.memberId} today={today} /> : null}
       <RowGroup id="more-group" heading={t.common.group}>
         {groupRows(recurring).map((row) => (

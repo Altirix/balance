@@ -2,7 +2,7 @@ import { Suspense, useState, type ReactNode } from 'react';
 import { partOnUse } from '../../app/lazy';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
-import { GroupsBack } from '../../components/GroupsBack';
+import { TabBack } from '../../components/TabBack';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { Link, useSearchParams } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
@@ -75,7 +75,7 @@ function HomeBody({ g }: { g: GroupView }) {
   return (
     <section aria-labelledby="screen-title" className="balances">
       <ScreenBar>
-        <GroupsBack />
+        <TabBack />
         <p className="app-brand">
           <span className="app-brand__name">{group.name}</span>
         </p>
