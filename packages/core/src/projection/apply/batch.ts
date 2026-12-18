@@ -1,7 +1,7 @@
 import { MAX_IMPORT_BATCH_EVENTS, type EntityType, type EventType } from '@balance/schema';
 import { IMPORT_ROLLBACK_REASON } from '../constants';
 import { ProjectionError } from '../errors';
-import { createdMeta, getRecord, touchedMeta } from '../records';
+import { createdMeta, getRecord, isPrototypeKey, ownEntry, touchedMeta } from '../records';
 import type { Draft } from '../draft';
 import type {
   AppliedEvent,
@@ -71,14 +71,14 @@ function sameSender(a: Sender, b: Sender): boolean {
 export function stageBatchEvent(state: Draft, event: AppliedEvent): void {
   const batchId = event.batch_id;
   if (batchId === null) return;
-  if (state.batches[batchId] !== undefined) {
+  if (isPrototypeKey(batchId) || ownEntry(state.batches, batchId) !== undefined) {
     throw new ProjectionError('BATCH_INVALID', `batch ${batchId} is closed`, event.id);
   }
   if (!BATCH_EVENT_TYPES.has(event.type)) {
     // A batch only creates entities (D30). A rollback stands alone, so it can be undone alone.
     throw new ProjectionError('BATCH_INVALID', `a batch cannot hold ${event.type}`, event.id);
   }
-  const staged = state.stagedBatches[batchId];
+  const staged = ownEntry(state.stagedBatches, batchId);
   const first = staged?.[0];
   if (first !== undefined && !sameSender(first, event)) {
     throw new ProjectionError(
@@ -113,7 +113,7 @@ export function checkBatchCommit(
   if (event.batch_id !== null && event.batch_id !== batchId) {
     throw new ProjectionError('BATCH_INVALID', 'batch_id differs from the batch entity', event.id);
   }
-  const staged = state.stagedBatches[batchId] ?? [];
+  const staged = ownEntry(state.stagedBatches, batchId) ?? [];
   if (staged.length !== event.payload.event_count) {
     throw new ProjectionError(
       'BATCH_INVALID',
@@ -143,7 +143,7 @@ export function commitBatch(
 ): void {
   checkBatchCommit(state, event);
   const batchId = event.entity_id;
-  const staged = state.stagedBatches[batchId] ?? [];
+  const staged = ownEntry(state.stagedBatches, batchId) ?? [];
   state.unstage(batchId);
   const entities: EntityRef[] = [];
   for (const e of staged) {
@@ -171,8 +171,8 @@ export function closesOpenBatch(
 ): boolean {
   return (
     event.type === 'batch.rolled_back' &&
-    state.batches[event.entity_id] === undefined &&
-    state.stagedBatches[event.entity_id] !== undefined
+    ownEntry(state.batches, event.entity_id) === undefined &&
+    ownEntry(state.stagedBatches, event.entity_id) !== undefined
   );
 }
 

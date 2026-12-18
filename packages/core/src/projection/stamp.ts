@@ -1,6 +1,6 @@
 import type { ClientEvent, StoredEvent } from '@balance/schema';
 import { isBatchMemberEvent } from './apply/batch';
-import { getRecord } from './records';
+import { getRecord, ownEntry } from './records';
 import type { AppliedEvent, ProjectionState } from './state';
 
 /** Server fields that the server adds at append. */
@@ -51,7 +51,7 @@ function stagedCount(staged: readonly AppliedEvent[], entityId: string): number 
 export function currentEntityVersion(state: ProjectionState, event: VersionKey): number {
   const version = getRecord(state, event.entity_type, event.entity_id)?.version ?? 0;
   if (!isBatchMemberEvent(event)) return version;
-  const staged = state.stagedBatches[event.batch_id];
+  const staged = ownEntry(state.stagedBatches, event.batch_id);
   return staged === undefined ? version : version + stagedCount(staged, event.entity_id);
 }
 

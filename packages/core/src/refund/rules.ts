@@ -1,5 +1,6 @@
 import type { InvariantViolation } from '../projection/errors';
 import type { ExpenseRecord, ProjectionState } from '../projection/state';
+import { ownEntry } from '../projection/records';
 
 /**
  * Refunds that give money back for `originalId` and are not deleted, in log order. `next` stands
@@ -11,9 +12,9 @@ export function liveRefunds(
   originalId: string,
   next?: ExpenseRecord,
 ): ExpenseRecord[] {
-  const ids = state.refunds[originalId] ?? [];
+  const ids = ownEntry(state.refunds, originalId) ?? [];
   const records = ids.map((id) =>
-    next !== undefined && id === next.id ? next : state.expenses[id],
+    next !== undefined && id === next.id ? next : ownEntry(state.expenses, id),
   );
   if (next !== undefined && !ids.includes(next.id)) records.push(next);
   return records.filter((r): r is ExpenseRecord => r !== undefined && !r.deleted);
@@ -88,7 +89,7 @@ export function refundLinkViolations(
   }
   if (link !== undefined) {
     if (next.deleted) return [];
-    const original = link === next.id ? undefined : state.expenses[link];
+    const original = link === next.id ? undefined : ownEntry(state.expenses, link);
     if (original === undefined) {
       return [{ invariant: 'I29', message: `refund ${next.id} names no expense ${link}` }];
     }
@@ -119,13 +120,13 @@ export function refundLinkViolations(
 export function stateRefundViolations(state: ProjectionState): InvariantViolation[] {
   const out: InvariantViolation[] = [];
   for (const [originalId, ids] of Object.entries(state.refunds)) {
-    if (ids.some((id) => state.expenses[id]?.data.refund_of !== originalId)) {
+    if (ids.some((id) => ownEntry(state.expenses, id)?.data.refund_of !== originalId)) {
       out.push({ invariant: 'I29', message: `the refund index of ${originalId} is wrong` });
       continue;
     }
     const refunds = liveRefunds(state, originalId);
     if (refunds.length === 0) continue;
-    const original = state.expenses[originalId];
+    const original = ownEntry(state.expenses, originalId);
     if (
       original === undefined ||
       original.data.refund_of !== undefined ||

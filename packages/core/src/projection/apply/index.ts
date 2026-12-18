@@ -1,6 +1,6 @@
 import { VERSION_BEFORE_CREATE } from '../constants';
 import { ProjectionError } from '../errors';
-import { findEntityType, getRecord } from '../records';
+import { findEntityType, getRecord, isPrototypeKey, ownEntry } from '../records';
 import type { Draft } from '../draft';
 import type { AppliedEvent, ProjectionState } from '../state';
 import {
@@ -30,7 +30,7 @@ function checkGroup(state: ProjectionState, event: AppliedEvent): void {
  * first one; the later one then applies as an update (D07).
  */
 function createsWithoutCreateType(state: ProjectionState, event: AppliedEvent): boolean {
-  return event.type === 'budget.set' && state.budgets[event.entity_id] === undefined;
+  return event.type === 'budget.set' && ownEntry(state.budgets, event.entity_id) === undefined;
 }
 
 function checkEntity(state: ProjectionState, event: AppliedEvent): void {
@@ -40,6 +40,9 @@ function checkEntity(state: ProjectionState, event: AppliedEvent): void {
     closesOpenBatch(state, event) ||
     createsWithoutCreateType(state, event)
   ) {
+    if (isPrototypeKey(event.entity_id)) {
+      throw new ProjectionError('ENTITY_EXISTS', `${event.entity_id} is not a free ID`, event.id);
+    }
     const existing = findEntityType(state, event.entity_id);
     if (existing !== undefined) {
       throw new ProjectionError('ENTITY_EXISTS', `${existing} ${event.entity_id} exists`, event.id);

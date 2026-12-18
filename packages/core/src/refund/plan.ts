@@ -5,6 +5,7 @@ import { CodedError } from '../money/errors';
 import type { ProjectionState } from '../projection/state';
 import { liveRefunds, refundedByMember } from './rules';
 import { refundStatus } from './status';
+import { ownEntry } from '../projection/records';
 
 /** Why a refund cannot be planned. */
 export type RefundPlanErrorCode =
@@ -71,7 +72,7 @@ export function planRefund(
   request: RefundRequest,
 ): ExpenseCreatedPayload {
   const status = refundStatus(state, originalId);
-  const original = state.expenses[originalId];
+  const original = ownEntry(state.expenses, originalId);
   if (status === null || original === undefined || status.remaining === 0) {
     throw new RefundPlanError('NOT_REFUNDABLE', `expense ${originalId} cannot be refunded`);
   }

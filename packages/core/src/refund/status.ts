@@ -1,5 +1,6 @@
 import type { ExpenseRecord, ProjectionState } from '../projection/state';
 import { liveRefunds } from './rules';
+import { ownEntry } from '../projection/records';
 
 /** Refund state of an expense that can have linked refunds (I29, D39). */
 export interface RefundStatus {
@@ -20,7 +21,7 @@ export interface RefundStatus {
  * a refund (linked or entered on its own as a negative amount), or deleted.
  */
 export function refundStatus(state: ProjectionState, expenseId: string): RefundStatus | null {
-  const record = state.expenses[expenseId];
+  const record = ownEntry(state.expenses, expenseId);
   if (record === undefined || record.deleted) return null;
   if (record.data.refund_of !== undefined || record.data.amount <= 0) return null;
   const refunds = liveRefunds(state, expenseId)
@@ -39,5 +40,5 @@ export function refundOriginal(
   record: ExpenseRecord,
 ): ExpenseRecord | undefined {
   const link = record.data.refund_of;
-  return link === undefined ? undefined : state.expenses[link];
+  return link === undefined ? undefined : ownEntry(state.expenses, link);
 }
