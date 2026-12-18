@@ -7,6 +7,7 @@ import {
   itemSplitPreview,
   money,
   negate,
+  chargeSplitInput,
   receiptFees,
   sum,
   type ItemSplitPreview,
@@ -84,6 +85,10 @@ export interface ItemsDraft {
   tax: string;
   taxIncluded: boolean;
   tip: string;
+  /** How the tip is split (04 Algorithms 3.16). Absent: by item value. */
+  tipSplit?: ServiceSplit;
+  /** How the receipt discount is split. Absent: by item value. */
+  discountSplit?: ServiceSplit;
   /** The fees of the receipt (delivery, service charge), in order. Absent: none. */
   fees?: FeeDraft[];
   /** Tax groups of a saved receipt. The form has no field for them and keeps them as saved. */
@@ -471,6 +476,8 @@ function itemInputsOf(draft: SplitDraft, prices: Record<string, number>, amounts
       : { tax_groups: items.taxGroups }),
     ...(fees.length === 0 ? {} : { fees }),
     tip: amounts.tip ?? 0,
+    ...chargeSplitInput('tip', amounts.tip ?? 0, items.tipSplit),
+    ...chargeSplitInput('discount', amounts.discount ?? 0, items.discountSplit),
     ...(items.receiptPictures === undefined || items.receiptPictures.length === 0
       ? {}
       : { receipt_pictures: items.receiptPictures }),
@@ -707,6 +714,12 @@ export function draftFromSplit(
           tax: optional(tax),
           taxIncluded,
           tip: optional(tip),
+          ...(split.inputs.tip_split === undefined
+            ? {}
+            : { tipSplit: { ...split.inputs.tip_split } }),
+          ...(split.inputs.discount_split === undefined
+            ? {}
+            : { discountSplit: { ...split.inputs.discount_split } }),
           fees: receiptFees(split.inputs).map((fee) => feeDraft(fee, currency)),
           ...(taxGroups === undefined || taxGroups.length === 0
             ? {}
