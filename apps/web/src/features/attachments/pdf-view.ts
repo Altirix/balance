@@ -1,4 +1,5 @@
 import type { PdfDocument } from '../scan/pdf/read';
+import type { PageLine } from './pdf-lines';
 
 /*
  * The pages of a PDF attachment (a bill) as pictures, for its tile and the Photos sheet. The
@@ -7,18 +8,40 @@ import type { PdfDocument } from '../scan/pdf/read';
  * Drawn pages are kept for a while, so the tile and the sheet share one drawing.
  */
 
+/** How large a page is drawn: its width in pixels, and its most pixels for a very tall page. */
+export interface PdfDrawSize {
+  readonly width: number;
+  readonly maxPixels: number;
+}
+
 /** Width a PDF page is drawn at, in pixels: sharp in the sheet, scaled down in the tile. */
 export const PDF_VIEW_WIDTH = 900;
 
 /** Most pixels of one drawn page, so a very tall page keeps the canvas memory small. */
 export const PDF_VIEW_MAX_PIXELS = 2_400_000;
 
+/** The tile and the Photos sheet. */
+export const PDF_SHEET_SIZE: PdfDrawSize = {
+  width: PDF_VIEW_WIDTH,
+  maxPixels: PDF_VIEW_MAX_PIXELS,
+};
+
+/**
+ * The full-screen view, where a bill is zoomed to read its small print: twice the sheet's width,
+ * kept under the canvas limit of phone browsers (about 16.7 million pixels on iOS).
+ */
+export const PDF_ZOOM_SIZE: PdfDrawSize = { width: 1800, maxPixels: 6_000_000 };
+
 /** Drawn pages kept in memory, the oldest let go first. */
 export const PDF_VIEW_KEPT_PAGES = 24;
 
-/** One drawn page of a PDF and the page count of the file. */
+/** One drawn page of a PDF, its size in pixels, its printed lines and the page count of the file. */
 export interface PdfPagePicture {
   readonly picture: Blob;
+  readonly width: number;
+  readonly height: number;
+  /** Whole printed lines from the text layer, as shares of the page; none on a scanned page. */
+  readonly lines: readonly PageLine[];
   readonly pages: number;
 }
 
@@ -35,15 +58,20 @@ export function forgetPdfPages(): void {
   kept.clear();
 }
 
-async function draw(file: Blob, index: number, open: OpenPdf): Promise<PdfPagePicture> {
+async function draw(
+  file: Blob,
+  index: number,
+  open: OpenPdf,
+  size: PdfDrawSize,
+): Promise<PdfPagePicture> {
   const doc = await open(new Uint8Array(await file.arrayBuffer()));
   try {
     const at = Math.min(Math.max(0, index), doc.pageCount - 1);
     const page = await doc.page(at);
     const base = page.viewport(1, page.rotate);
     const scale = Math.min(
-      PDF_VIEW_WIDTH / base.width,
-      Math.sqrt(PDF_VIEW_MAX_PIXELS / (base.width * base.height)),
+      size.width / base.width,
+      Math.sqrt(size.maxPixels / (base.width * base.height)),
     );
     const view = page.viewport(scale, page.rotate);
     const picture = await doc.render(at, {
@@ -52,23 +80,28 @@ async function draw(file: Blob, index: number, open: OpenPdf): Promise<PdfPagePi
       top: 0,
       height: view.height,
     });
-    return { picture, pages: doc.pageCount };
+    const width = Math.max(1, Math.round(view.width));
+    const height = Math.max(1, Math.round(view.height));
+    const { pageLines } = await import('./pdf-lines');
+    const lines = pageLines(page.items, view.transform, width, height);
+    return { picture, width, height, lines, pages: doc.pageCount };
   } finally {
     await doc.close();
   }
 }
 
 /**
- * Page `index` (from 0) of the PDF attachment `id` as a PNG, with the page count. A page past
- * the end gives the last one. Throws `PdfReadError` for a locked or damaged file.
+ * Page `index` (from 0) of the PDF attachment `id` as a PNG drawn at `size`, with the page count.
+ * A page past the end gives the last one. Throws `PdfReadError` for a locked or damaged file.
  */
 export function pdfPagePicture(
   id: string,
   file: Blob,
   index: number,
   open: OpenPdf = openInApp,
+  size: PdfDrawSize = PDF_SHEET_SIZE,
 ): Promise<PdfPagePicture> {
-  const key = `${id}:${index}`;
+  const key = `${id}:${index}:${size.width}`;
   const known = kept.get(key);
   if (known !== undefined) {
     // Most recently used last.
@@ -76,7 +109,7 @@ export function pdfPagePicture(
     kept.set(key, known);
     return known;
   }
-  const drawing = draw(file, index, open);
+  const drawing = draw(file, index, open, size);
   kept.set(key, drawing);
   drawing.catch(() => kept.delete(key));
   while (kept.size > PDF_VIEW_KEPT_PAGES) kept.delete(kept.keys().next().value as string);
