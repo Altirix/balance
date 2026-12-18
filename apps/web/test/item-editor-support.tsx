@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { App } from '../src/app/App';
@@ -16,7 +16,10 @@ const items = en.sheets.items;
 export async function openEmptyItemEditor(user = userEvent.setup()) {
   const g = await seedWithDan();
   const router = createMemoryRouter(routes, { initialEntries: ['/group/add'] });
-  render(<App router={router} />);
+  // Awaited: on a wide window the panel's code loads first, and React retries only in an awaited act.
+  await act(async () => {
+    render(<App router={router} />);
+  });
   await user.type(await screen.findByLabelText(en.common.description), 'Pizza night');
   await user.click(screen.getByRole('tab', { name: items.tab }));
   await user.click(await screen.findByRole('button', { name: items.add }));

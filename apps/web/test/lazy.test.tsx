@@ -20,6 +20,13 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+/** Renders a screen that may wait for its chunk: React retries a waiting screen only in an awaited act. */
+async function show(element: ReactNode) {
+  await act(async () => {
+    render(element);
+  });
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -28,7 +35,7 @@ afterEach(() => {
 describe('lazyScreen', () => {
   it('shows the screen once the chunk loads', async () => {
     const Screen = lazyScreen(() => Promise.resolve({ default: Hello }));
-    render(<Screen />);
+    await show(<Screen />);
     await expectHeading({ name: 'Loaded screen' });
   });
 
@@ -38,7 +45,7 @@ describe('lazyScreen', () => {
     it('has a status region that stays empty for a fast load', async () => {
       const gate = deferred<{ default: typeof Hello }>();
       const Screen = lazyScreen(() => gate.promise);
-      render(<Screen />);
+      await show(<Screen />);
       expect(screen.getByRole('status')).toBeEmptyDOMElement();
       await act(async () => {
         vi.advanceTimersByTime(LOADING_DELAY_MS - 1);
@@ -55,7 +62,7 @@ describe('lazyScreen', () => {
     it('shows the loading text after the delay', async () => {
       const gate = deferred<{ default: typeof Hello }>();
       const Screen = lazyScreen(() => gate.promise);
-      render(<Screen />);
+      await show(<Screen />);
       await act(async () => {
         vi.advanceTimersByTime(LOADING_DELAY_MS);
       });
@@ -72,11 +79,12 @@ describe('lazyScreen', () => {
         ? Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
         : Promise.resolve({ default: Hello });
     });
-    render(<Screen />);
+    await show(<Screen />);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(en.lazy.failed);
     expect(en.lazy.failed).not.toContain('—');
-    await userEvent.click(screen.getByRole('button', { name: en.common.tryAgain }));
+    const retry = screen.getByRole('button', { name: en.common.tryAgain });
+    await act(() => userEvent.click(retry));
     await expectHeading({ name: 'Loaded screen' });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(calls).toBe(2);
@@ -85,7 +93,7 @@ describe('lazyScreen', () => {
   it('keeps failing visibly when the retry fails too', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const Screen = lazyScreen(() => Promise.reject(new Error('offline')));
-    render(<Screen />);
+    await show(<Screen />);
     await userEvent.click(await screen.findByRole('button', { name: en.common.tryAgain }));
     expect(await screen.findByRole('alert')).toHaveTextContent(en.lazy.failed);
   });
@@ -97,7 +105,7 @@ describe('lazyScreen', () => {
     }
     const Screen = lazyScreen(() => Promise.resolve({ default: Broken }));
     const Outer = lazyScreen(() => Promise.resolve({ default: Hello }));
-    render(
+    await show(
       <ErrorCatcher>
         <Screen />
         <Outer />

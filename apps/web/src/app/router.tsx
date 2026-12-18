@@ -131,7 +131,15 @@ function memoryEntries(initial: (string | Partial<Location>)[]): Entries {
 
 export type Router = ReturnType<typeof createRouter>;
 
-function createRouter(routes: RouteObject[], entries: Entries) {
+export interface RouterOptions {
+  /**
+   * Resolves when the elements of the route being opened can draw (app/lazy.tsx screensReady).
+   * The move between screens waits for it, at most `SCREEN_WAIT_MS`.
+   */
+  ready?: (elements: readonly ReactNode[]) => Promise<void>;
+}
+
+function createRouter(routes: RouteObject[], entries: Entries, options: RouterOptions = {}) {
   const listeners = new Set<() => void>();
   let stop: (() => void) | null = null;
   const router = {
@@ -172,8 +180,14 @@ function createRouter(routes: RouteObject[], entries: Entries) {
       router.state = state;
       for (const listener of listeners) listener();
     };
-    if (animated) apply();
-    else moveScreens(apply, directionOf(from, state.location.pathname));
+    if (animated) {
+      apply();
+      return;
+    }
+    const to = state.location.pathname;
+    const elements = matchRoutes(routes, to)?.branch.map((r) => r.element) ?? [];
+    const ready = options.ready?.(elements) ?? Promise.resolve();
+    moveScreens(apply, directionOf(from, to), ready);
   };
   return router;
 }
@@ -187,30 +201,43 @@ function directionOf(from: string, to: string): Direction {
   return b > a ? 'forward' : b < a ? 'back' : 'across';
 }
 
+/** The longest the old screen stays frozen while the new one loads its code. */
+const SCREEN_WAIT_MS = 300;
+
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /**
  * Draws the move between two screens as a view transition (styles/motion.css), marked with its
  * direction on <html>. Browsers without view transitions, and tests, just change the screen.
  */
-function moveScreens(apply: () => void, direction: Direction) {
+function moveScreens(apply: () => void, direction: Direction, ready: Promise<void>) {
   if (typeof document === 'undefined' || document.startViewTransition === undefined) {
     apply();
     return;
   }
   const root = document.documentElement;
   root.dataset['nav'] = direction;
-  const move = document.startViewTransition(() => flushSync(apply));
-  void move.finished.finally(() => {
-    if (root.dataset['nav'] === direction) delete root.dataset['nav'];
+  const move = document.startViewTransition(async () => {
+    flushSync(apply);
+    // A screen opened for the first time draws a moment after its chunk: wait for both, so the
+    // new picture is the screen and not a blank. A slow chunk does not hold the old picture long.
+    await Promise.race([ready, delay(SCREEN_WAIT_MS)]);
+    await delay(0);
   });
+  const clear = () => {
+    if (root.dataset['nav'] === direction) delete root.dataset['nav'];
+  };
+  // A skipped move (a second tap mid-move) rejects `finished`: the mark goes either way.
+  move.finished.then(clear, clear);
 }
 
-export const createBrowserRouter = (routes: RouteObject[]) =>
-  createRouter(routes, browserEntries());
+export const createBrowserRouter = (routes: RouteObject[], options?: RouterOptions) =>
+  createRouter(routes, browserEntries(), options);
 
 export const createMemoryRouter = (
   routes: RouteObject[],
-  options: { initialEntries?: (string | Partial<Location>)[] } = {},
-) => createRouter(routes, memoryEntries(options.initialEntries ?? ['/']));
+  options: RouterOptions & { initialEntries?: (string | Partial<Location>)[] } = {},
+) => createRouter(routes, memoryEntries(options.initialEntries ?? ['/']), options);
 
 /** The params of `pattern` in `pathname`, or null when it does not match. */
 export function matchPath(

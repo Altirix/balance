@@ -1,0 +1,117 @@
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  createMemoryRouter,
+  Outlet,
+  RouterProvider,
+  type RouteObject,
+  type RouterOptions,
+} from '../src/app/router';
+
+/*
+ * Moving between screens (app/router.tsx, styles/motion.css): each move is a view transition marked
+ * on <html> with its direction, so the stylesheet can slide deeper screens in and fade tabs. jsdom
+ * has no view transitions, so a fake records what each move would draw.
+ */
+
+interface Move {
+  /** The direction marked on <html> when the move started. */
+  direction: string | undefined;
+  /** The text on screen when the browser would take the new picture. */
+  drawn: string;
+}
+
+function fakeViewTransitions(): Move[] {
+  const moves: Move[] = [];
+  document.startViewTransition = (update) => {
+    const direction = document.documentElement.dataset['nav'];
+    const run = typeof update === 'function' ? update : update?.update;
+    const done = Promise.resolve(run?.()).then(() => {
+      moves.push({ direction, drawn: document.body.textContent });
+    });
+    return {
+      finished: done,
+      ready: done,
+      updateCallbackDone: done,
+      skipTransition: () => undefined,
+      types: new Set<string>(),
+    };
+  };
+  return moves;
+}
+
+const routes: RouteObject[] = [
+  {
+    element: <Outlet />,
+    children: [
+      { path: '/expenses', element: <p>Expenses list</p> },
+      { path: '/expenses/:id', element: <p>One expense</p> },
+      { path: '/balances', element: <p>Balances</p> },
+    ],
+  },
+];
+
+function open(path: string, options: RouterOptions = {}) {
+  const router = createMemoryRouter(routes, { ...options, initialEntries: [path] });
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(document, 'startViewTransition');
+  delete document.documentElement.dataset['nav'];
+});
+
+describe('moving between screens', () => {
+  it('slides forward into a detail, back out of it, and across between tabs', async () => {
+    const moves = fakeViewTransitions();
+    const router = open('/expenses');
+
+    await act(() => router.navigate('/expenses/e1'));
+    await act(() => router.navigate(-1));
+    await act(() => router.navigate('/balances'));
+
+    await expect.poll(() => moves.length).toBe(3);
+    expect(moves.map((m) => m.direction)).toEqual(['forward', 'back', 'across']);
+    expect(screen.getByText('Balances')).toBeInTheDocument();
+  });
+
+  it('takes the new picture only once the opened screen is ready to draw', async () => {
+    const moves = fakeViewTransitions();
+    let ready = false;
+    const router = open('/expenses', {
+      ready: () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            ready = true;
+            resolve();
+          }, 20);
+        }),
+    });
+
+    await act(() => router.navigate('/expenses/e1'));
+
+    await expect.poll(() => moves.length).toBe(1);
+    expect(ready).toBe(true);
+    expect(moves[0]?.drawn).toContain('One expense');
+  });
+
+  it('clears the direction once the move has finished', async () => {
+    const moves = fakeViewTransitions();
+    const router = open('/expenses');
+
+    await act(() => router.navigate('/expenses/e1'));
+
+    await expect.poll(() => moves.length).toBe(1);
+    await expect.poll(() => document.documentElement.dataset['nav']).toBeUndefined();
+  });
+
+  it('changes the screen at once in a browser without view transitions', async () => {
+    const router = open('/expenses');
+
+    await act(() => router.navigate('/balances'));
+
+    expect(screen.getByText('Balances')).toBeInTheDocument();
+    expect(document.documentElement.dataset['nav']).toBeUndefined();
+  });
+});

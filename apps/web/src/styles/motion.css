@@ -4,19 +4,20 @@
  * (base.css for elements, the end of this file for screen moves).
  */
 
-/* Press: compact controls sink a little while held. */
+/* Press: compact controls sink a little while held. The two lists follow the shared parts
+   (design/parts.json): a new tappable part joins one of them. */
 :where(
-    .button,
-    .icon-button,
-    .chip,
-    .link-pill,
-    .card-button,
-    .bottom-nav__link,
-    .header-tabs__link,
-    .split-card__methods > button,
-    [role='tab'],
-    .member-chip
-  ) {
+  .button,
+  .icon-button,
+  .chip,
+  .link-pill,
+  .card-button,
+  .bottom-nav__link,
+  .header-tabs__link,
+  .split-card__methods > button,
+  [role='tab'],
+  .member-chip
+) {
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--motion-press) var(--ease-out),
@@ -42,39 +43,40 @@
 
 /* Press: full-width rows do not sink (the whole card would wobble); they take the hover tint. */
 :where(
-    .link-row,
-    .expense-row,
-    .balance-row,
-    .payment-row,
-    .add-row,
-    .activity-row,
-    .landing-group,
-    .split-line
-  ) {
+  .link-row,
+  .expense-row,
+  .balance-row,
+  .payment-row,
+  .add-row,
+  .activity-row,
+  .landing-group,
+  .split-line
+) {
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--motion-quick) var(--ease-out);
 }
 
 :where(
-    .link-row,
-    .expense-row,
-    .balance-row,
-    .payment-row,
-    .add-row,
-    .activity-row,
-    .landing-group
-  ):active {
+  .link-row,
+  .expense-row,
+  .balance-row,
+  .payment-row,
+  .add-row,
+  .activity-row,
+  .landing-group
+):active {
   background-color: var(--color-accent-tint);
-  transition-duration: 0s;
+  /* The tint shows at once on press, and fades out on release. */
+  transition: none;
 }
 
 /* Sheets rise from the bottom over a fading scrim. */
 .sheet-backdrop {
-  animation: motion-fade var(--motion-sheet) var(--ease-out);
+  animation: motion-fade var(--motion-slow) var(--ease-out);
 }
 
 .sheet {
-  animation: motion-rise var(--motion-sheet) var(--ease-out);
+  animation: motion-rise var(--motion-slow) var(--ease-out);
 }
 
 @keyframes motion-fade {
@@ -131,6 +133,26 @@
 
 :root[data-nav='back']::view-transition-old(screen) {
   animation-name: motion-out-to-right;
+}
+
+/*
+ * Wide window: a panel (features/layout/panels.ts) slides in beside the page it opened from, and
+ * the page under it stays still. Moving between two panels cross-fades.
+ */
+.app-desk__main {
+  view-transition-name: desk-page;
+}
+
+.desk-panel {
+  view-transition-name: desk-panel;
+}
+
+::view-transition-new(desk-panel):only-child {
+  animation: motion-in-from-right var(--motion-screen) var(--ease-out) both;
+}
+
+::view-transition-old(desk-panel):only-child {
+  animation: motion-out-to-right var(--motion-screen) var(--ease-in) both;
 }
 
 @keyframes motion-fade-in {

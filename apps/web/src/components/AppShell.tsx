@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { partOnUse } from '../app/lazy';
 import { matchPath, NavLink, Outlet, useLocation } from '../app/router';
 import { useGroupSession } from '../group/session';
 import { useRecordTrail } from '../features/navigation/up';
@@ -21,8 +22,7 @@ import { panelOf } from '../features/layout/panels';
 import '../styles/desktop.css';
 
 // A screen opened as a panel on a wide window, with the screen it belongs to; loads only there.
-const loadDeskPanel = () => import('./DeskPanel');
-const DeskPanel = lazy(loadDeskPanel);
+const DeskPanel = partOnUse(() => import('./DeskPanel'));
 
 /** Path of "Who are you", the one entry screen that belongs to a group. */
 const WHO_PATH = '/who';
@@ -68,7 +68,7 @@ export function AppShell({ withNav }: AppShellProps) {
   useRecordTrail();
   // Fetch the panel code once the window is wide, so a panel opens without a blank frame.
   useEffect(() => {
-    if (wideWindow) void loadDeskPanel();
+    if (wideWindow) void DeskPanel.preload();
   }, [wideWindow]);
   const header = useHeaderSlotState();
   const side = useSideSlotState();

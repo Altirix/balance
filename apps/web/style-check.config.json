@@ -78,5 +78,10 @@
       "split-line__money--read",
       "theme-toggle"
     ]
+  },
+  "rawTimes": {
+    "$comment": "Stylesheets that write a time in a transition or animation instead of a --motion-* token, and why.",
+    "src/styles/base.css": "Reduced motion: squashes every transition and animation to almost nothing, whatever its token.",
+    "src/styles/boot.css": "Loaded by index.html before the app's stylesheets, so the tokens are not there yet."
   }
 }

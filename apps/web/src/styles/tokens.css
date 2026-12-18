@@ -289,7 +289,10 @@
   --motion-press: 90ms;
   --motion-quick: 150ms;
   --motion-screen: 220ms;
-  --motion-sheet: 260ms;
+  --motion-slow: 280ms;
+  /* Loops: a loading block breathes, the sync dot blinks while a save is out. */
+  --motion-pulse: 1.4s;
+  --motion-blink: 1s;
   /* Out: starts fast, lands soft (things arriving). In: starts soft (things leaving). */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);

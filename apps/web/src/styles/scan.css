@@ -200,7 +200,7 @@
   stroke: var(--color-warning);
   stroke-width: 3;
   vector-effect: non-scaling-stroke;
-  transition: stroke 150ms ease;
+  transition: stroke var(--motion-quick) ease;
 }
 
 .scan-camera__paper[data-state='good'] {
@@ -216,7 +216,7 @@
   background: #fff;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 300ms ease-out;
+  transition: opacity var(--motion-slow) var(--ease-out);
 }
 
 .scan-camera__stage[data-flash='on']::after {
@@ -363,7 +363,7 @@
 .scan-camera__ring-fill {
   stroke: var(--color-success);
   stroke-linecap: round;
-  transition: stroke-dasharray 120ms linear;
+  transition: stroke-dasharray var(--motion-quick) linear;
 }
 
 /* A photo the camera did not place: the reader places it by its lines. */
