@@ -29,6 +29,8 @@
   "account-sso-signed-out.light": 0.2,
   "account-sso-unlinked.dark": 0,
   "account-sso-unlinked.light": 0,
+  "activity-desktop-deleted.dark": 0.1,
+  "activity-desktop-deleted.light": 0.1,
   "activity-desktop.dark": 2.2,
   "activity-desktop.light": 2.1,
   "activity-empty.dark": 4.8,
