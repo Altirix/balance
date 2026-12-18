@@ -17,6 +17,7 @@ import {
   type ExpenseRecord,
   type ProjectionState,
 } from '../state';
+import { ownEntry } from '../records';
 import { baseCurrency, requireMembers } from './common';
 import { checkConfirmationRateDate, confirmationApplies, withRateDate } from './rate';
 
@@ -52,7 +53,7 @@ export function checkOccurrenceFree(
   const { recurring_bill_id: billId, occurrence_date: date } = event.payload;
   if (billId === null || date === null) return;
   const key = occurrenceKey(billId, date);
-  const holder = Object.hasOwn(state.occurrences, key) ? state.occurrences[key] : undefined;
+  const holder = ownEntry(state.occurrences, key);
   if (holder !== undefined) {
     throwIfViolations(
       [

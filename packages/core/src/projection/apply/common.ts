@@ -1,6 +1,6 @@
 import type { EntityType } from '@balance/schema';
 import { ProjectionError } from '../errors';
-import { getRecord } from '../records';
+import { getRecord, ownEntry } from '../records';
 import type { AppliedEvent, ProjectionState, RecordByType } from '../state';
 
 /** Returns the existing record of the event's entity. The dispatcher has checked that it exists. */
@@ -22,7 +22,7 @@ export function requireMembers(
   ids: readonly string[],
   event: AppliedEvent,
 ): void {
-  const missing = [...new Set(ids)].filter((id) => state.members[id] === undefined);
+  const missing = [...new Set(ids)].filter((id) => ownEntry(state.members, id) === undefined);
   if (missing.length > 0) {
     throw new ProjectionError(
       'UNKNOWN_REFERENCE',

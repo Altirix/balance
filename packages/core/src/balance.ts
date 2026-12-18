@@ -76,21 +76,53 @@ function add(totals: Map<string, bigint>, id: string, delta: number): void {
 }
 
 /**
+ * Calls `visit` with each change to a balance: payers up and shares down of non-deleted
+ * expenses, `from` up and `to` down of non-deleted settlements. Stops when `visit` says false.
+ */
+function eachChange(state: BalanceSource, visit: (id: string, delta: number) => boolean): boolean {
+  for (const { deleted, data } of Object.values(state.expenses)) {
+    if (deleted) continue;
+    for (const payer of data.payers) if (!visit(payer.member_id, payer.base_amount)) return false;
+    for (const share of data.shares) if (!visit(share.member_id, -share.base_amount)) return false;
+  }
+  for (const { deleted, data } of Object.values(state.settlements)) {
+    if (deleted) continue;
+    if (!visit(data.from_member_id, data.base_amount)) return false;
+    if (!visit(data.to_member_id, -data.base_amount)) return false;
+  }
+  return true;
+}
+
+/**
+ * The totals in plain numbers, or null as soon as an amount or a running total is not a safe
+ * integer (then the exact path decides). Sums of safe integers that stay safe are exact, so
+ * this gives the same totals as BigInt, without a BigInt for every share.
+ */
+function numberTotals(state: BalanceSource): Map<string, bigint> | null {
+  const totals = new Map<string, number>(Object.keys(state.members).map((id) => [id, 0]));
+  const safe = eachChange(state, (id, delta) => {
+    const next = (totals.get(id) ?? 0) + delta;
+    totals.set(id, next);
+    return Number.isSafeInteger(delta) && Number.isSafeInteger(next);
+  });
+  if (!safe) return null;
+  return new Map([...totals].map(([id, value]) => [id, BigInt(value)]));
+}
+
+/**
  * Balance of every member, archived ones too (section 5.1): payers minus shares of non-deleted
  * expenses, and non-deleted settlements (`from` up, `to` down). Throws `BALANCE_INVARIANT` when
  * the total is not exactly 0.
  */
 export function computeBalances(state: BalanceSource): Balances {
-  const totals = new Map<string, bigint>(Object.keys(state.members).map((id) => [id, 0n]));
-  for (const { deleted, data } of Object.values(state.expenses)) {
-    if (deleted) continue;
-    for (const payer of data.payers) add(totals, payer.member_id, payer.base_amount);
-    for (const share of data.shares) add(totals, share.member_id, -share.base_amount);
-  }
-  for (const { deleted, data } of Object.values(state.settlements)) {
-    if (deleted) continue;
-    add(totals, data.from_member_id, data.base_amount);
-    add(totals, data.to_member_id, -data.base_amount);
+  let totals = numberTotals(state);
+  if (totals === null) {
+    const exact = new Map<string, bigint>(Object.keys(state.members).map((id) => [id, 0n]));
+    eachChange(state, (id, delta) => {
+      add(exact, id, delta);
+      return true;
+    });
+    totals = exact;
   }
   let sum = 0n;
   for (const value of totals.values()) sum += value;

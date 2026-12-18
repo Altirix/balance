@@ -1,7 +1,7 @@
 import type { Draft } from '../draft';
 import type { EntityType } from '@balance/schema';
 import { ProjectionError } from '../errors';
-import { touchedMeta } from '../records';
+import { ownEntry, touchedMeta } from '../records';
 import type {
   AppliedEventOf,
   CategoryRecord,
@@ -67,7 +67,7 @@ export function findRollbackTarget(
 export function applyEntityRollback(state: Draft, event: EntityRollbackEvent): void {
   current(state, event.entity_type, event);
   const target = findRollbackTarget(
-    state.history[event.entity_id] ?? [],
+    ownEntry(state.history, event.entity_id) ?? [],
     event.payload.target_event_id,
   );
   if (target === undefined) {
