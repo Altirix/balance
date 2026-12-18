@@ -284,6 +284,8 @@
   "scan-form-kept.light": 2.3,
   "scan-form.dark": 2.4,
   "scan-form.light": 2.3,
+  "scan-panel-desktop.dark": 0.1,
+  "scan-panel-desktop.light": 0.5,
   "scan-receipt.dark": 14.1,
   "scan-receipt.light": 14,
   "scan-scanned-clear.dark": 16.6,

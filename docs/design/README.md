@@ -52,6 +52,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Landing](#landing) (5)
 - [Balances](#balances) (7)
 - [Add](#add) (16)
+- [Scan](#scan) (16)
 - [Settle](#settle) (9)
 - [Expenses](#expenses) (19)
 - [Edit](#edit) (7)
@@ -69,7 +70,6 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Unlock](#unlock) (1)
 - [Group](#group) (1)
 - [Restore](#restore) (7)
-- [Scan](#scan) (15)
 - [Pay](#pay) (2)
 - [Refund](#refund) (1)
 - [Bill](#bill) (3)
@@ -371,6 +371,168 @@ Route `/group/add` · two payers, one amount that is not a number
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/AddExpensePayerInvalid.png" width="320" alt="Board AddExpensePayerInvalid"></td><td><img src="app/light/mobile/add-expense-payer-invalid.webp" width="320" alt="App, add-expense-payer-invalid, light"></td><td>3%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpensePayerInvalidDark.png" width="320" alt="Board AddExpensePayerInvalidDark"></td><td><img src="app/dark/mobile/add-expense-payer-invalid.webp" width="320" alt="App, add-expense-payer-invalid, dark"></td><td>3.2%</td></tr>
+</table>
+
+## Scan
+
+### scan-panel-desktop
+
+Route `/group/scan` · Scan from the desktop New expense panel: Read a receipt in the panel, Balances beside it
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopScanPanel.png" width="320" alt="Board DesktopScanPanel"></td><td><img src="app/light/desktop/scan-panel-desktop.webp" width="320" alt="App, scan-panel-desktop, light"></td><td>0.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopScanPanelDark.png" width="320" alt="Board DesktopScanPanelDark"></td><td><img src="app/dark/desktop/scan-panel-desktop.webp" width="320" alt="App, scan-panel-desktop, dark"></td><td>0.1%</td></tr>
+</table>
+
+### scan-receipt
+
+Route `/group/scan`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>14%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>14.1%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
+</table>
+
+### scan-scanned
+
+Route `/group/scan` · Scanned receipt read from two drawn photos: Latte, Croissant ×3, Club Sandwich, a delivery fee and a tax of 2.07
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="320" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, light"></td><td>3.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="320" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, dark"></td><td>3.8%</td></tr>
+</table>
+
+### scan-scanned-clear
+
+Route `/group/scan` · Clear all asks first
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsClear.png" width="320" alt="Board ScanItemsClear"></td><td><img src="app/light/mobile/scan-scanned-clear.webp" width="320" alt="App, scan-scanned-clear, light"></td><td>17.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsClearDark.png" width="320" alt="Board ScanItemsClearDark"></td><td><img src="app/dark/mobile/scan-scanned-clear.webp" width="320" alt="App, scan-scanned-clear, dark"></td><td>16.6%</td></tr>
+</table>
+
+### scan-desk
+
+Route `/group/scan` · Scanned receipt on a desktop window: the list in a wider page
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDesk.png" width="320" alt="Board ScanItemsDesk"></td><td><img src="app/light/desktop/scan-desk.webp" width="320" alt="App, scan-desk, light"></td><td>7.2%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskDark.png" width="320" alt="Board ScanItemsDeskDark"></td><td><img src="app/dark/desktop/scan-desk.webp" width="320" alt="App, scan-desk, dark"></td><td>8.3%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+</table>
+
+### scan-desk-item
+
+Route `/group/scan` · An item open on a desktop window: a column beside the list, not a sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskItem.png" width="320" alt="Board ScanItemsDeskItem"></td><td><img src="app/light/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, light"></td><td>7.2%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskItemDark.png" width="320" alt="Board ScanItemsDeskItemDark"></td><td><img src="app/dark/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, dark"></td><td>8.3%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+</table>
+
+### scan-form
+
+Route `/group/scan` · Use these items: Add expense on Items, as the last step of the scan
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsForm.png" width="320" alt="Board ScanItemsForm"></td><td><img src="app/light/mobile/scan-form.webp" width="320" alt="App, scan-form, light"></td><td>2.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsFormDark.png" width="320" alt="Board ScanItemsFormDark"></td><td><img src="app/dark/mobile/scan-form.webp" width="320" alt="App, scan-form, dark"></td><td>2.4%</td></tr>
+</table>
+
+### scan-form-kept
+
+Route `/group/scan` · The form step after a reload: its edits are kept
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsKept.png" width="320" alt="Board ScanItemsKept"></td><td><img src="app/light/mobile/scan-form-kept.webp" width="320" alt="App, scan-form-kept, light"></td><td>2.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsKeptDark.png" width="320" alt="Board ScanItemsKeptDark"></td><td><img src="app/dark/mobile/scan-form-kept.webp" width="320" alt="App, scan-form-kept, dark"></td><td>2.4%</td></tr>
+</table>
+
+### scan-assign
+
+Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant ×3 to you and Ben
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsAssign.png" width="320" alt="Board ScanItemsAssign"></td><td><img src="app/light/mobile/scan-assign.webp" width="320" alt="App, scan-assign, light"></td><td>2.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsAssignDark.png" width="320" alt="Board ScanItemsAssignDark"></td><td><img src="app/dark/mobile/scan-assign.webp" width="320" alt="App, scan-assign, dark"></td><td>2.2%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+</table>
+
+### scan-desk-form
+
+Route `/group/scan` · Use these items on a desktop window: New expense in the list's column with the items given out in its Items tab, the receipt on the left, the kept picture first under Photos
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskForm.png" width="320" alt="Board ScanItemsDeskForm"></td><td><img src="app/light/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, light"></td><td>7.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskFormDark.png" width="320" alt="Board ScanItemsDeskFormDark"></td><td><img src="app/dark/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, dark"></td><td>8.7%</td></tr>
+</table>
+
+### scan-desk-assign
+
+Route `/group/scan` · New expense of a scan on a desktop window: the items given out in its Items tab, the receipt on the left, the open item on the right
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="320" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, light"></td><td>8.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="320" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, dark"></td><td>9.8%</td></tr>
+</table>
+
+### scan-who
+
+Route `/group/scan` · Croissant's item sheet scrolled to Who had it: Ana and Ben, − n + each
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsWho.png" width="320" alt="Board ScanItemsWho"></td><td><img src="app/light/mobile/scan-who.webp" width="320" alt="App, scan-who, light"></td><td>12.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsWhoDark.png" width="320" alt="Board ScanItemsWhoDark"></td><td><img src="app/dark/mobile/scan-who.webp" width="320" alt="App, scan-who, dark"></td><td>29.3%</td></tr>
+</table>
+
+### scan-who-add
+
+Route `/group/scan` · Club Sandwich, nobody yet: Add a person tapped, a chip per person
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsWhoAdd.png" width="320" alt="Board ScanItemsWhoAdd"></td><td><img src="app/light/mobile/scan-who-add.webp" width="320" alt="App, scan-who-add, light"></td><td>11.8%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsWhoAddDark.png" width="320" alt="Board ScanItemsWhoAddDark"></td><td><img src="app/dark/mobile/scan-who-add.webp" width="320" alt="App, scan-who-add, dark"></td><td>28.7%</td></tr>
+</table>
+
+### scan-who-preset
+
+Route `/group/scan` · Club Sandwich shared by a preset: everyone has − n +, the preset named on the label
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsPreset.png" width="320" alt="Board ScanItemsPreset"></td><td><img src="app/light/mobile/scan-who-preset.webp" width="320" alt="App, scan-who-preset, light"></td><td>2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsPresetDark.png" width="320" alt="Board ScanItemsPresetDark"></td><td><img src="app/dark/mobile/scan-who-preset.webp" width="320" alt="App, scan-who-preset, dark"></td><td>2.3%</td></tr>
+</table>
+
+### scan-who-big
+
+Route `/group/scan` · A bigger group: Add a person shows three chips and All N members…
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigAdd.png" width="320" alt="Board ScanItemsBigAdd"></td><td><img src="app/light/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, light"></td><td>1.9%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigAddDark.png" width="320" alt="Board ScanItemsBigAddDark"></td><td><img src="app/dark/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, dark"></td><td>2.2%</td></tr>
+</table>
+
+### scan-who-big-sheet
+
+Route `/group/scan` · All N members… opened: everyone who did not have the item, worded for the item
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigSheet.png" width="320" alt="Board ScanItemsBigSheet"></td><td><img src="app/light/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, light"></td><td>4.3%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigSheetDark.png" width="320" alt="Board ScanItemsBigSheetDark"></td><td><img src="app/dark/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, dark"></td><td>4.5%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
 </table>
 
 ## Settle
@@ -1255,158 +1417,6 @@ Route `/more/restore` · the restore went out
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoDone.png" width="320" alt="Board RestoreIntoDone"></td><td><img src="app/light/mobile/restore-into-done.webp" width="320" alt="App, restore-into-done, light"></td><td>0.3%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoDoneDark.png" width="320" alt="Board RestoreIntoDoneDark"></td><td><img src="app/dark/mobile/restore-into-done.webp" width="320" alt="App, restore-into-done, dark"></td><td>0.3%</td></tr>
-</table>
-
-## Scan
-
-### scan-receipt
-
-Route `/group/scan`
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>14%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>14.1%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
-</table>
-
-### scan-scanned
-
-Route `/group/scan` · Scanned receipt read from two drawn photos: Latte, Croissant ×3, Club Sandwich, a delivery fee and a tax of 2.07
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="320" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, light"></td><td>3.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="320" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, dark"></td><td>3.8%</td></tr>
-</table>
-
-### scan-scanned-clear
-
-Route `/group/scan` · Clear all asks first
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsClear.png" width="320" alt="Board ScanItemsClear"></td><td><img src="app/light/mobile/scan-scanned-clear.webp" width="320" alt="App, scan-scanned-clear, light"></td><td>17.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsClearDark.png" width="320" alt="Board ScanItemsClearDark"></td><td><img src="app/dark/mobile/scan-scanned-clear.webp" width="320" alt="App, scan-scanned-clear, dark"></td><td>16.6%</td></tr>
-</table>
-
-### scan-desk
-
-Route `/group/scan` · Scanned receipt on a desktop window: the list in a wider page
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDesk.png" width="320" alt="Board ScanItemsDesk"></td><td><img src="app/light/desktop/scan-desk.webp" width="320" alt="App, scan-desk, light"></td><td>7.2%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskDark.png" width="320" alt="Board ScanItemsDeskDark"></td><td><img src="app/dark/desktop/scan-desk.webp" width="320" alt="App, scan-desk, dark"></td><td>8.3%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
-</table>
-
-### scan-desk-item
-
-Route `/group/scan` · An item open on a desktop window: a column beside the list, not a sheet
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskItem.png" width="320" alt="Board ScanItemsDeskItem"></td><td><img src="app/light/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, light"></td><td>7.2%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskItemDark.png" width="320" alt="Board ScanItemsDeskItemDark"></td><td><img src="app/dark/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, dark"></td><td>8.3%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
-</table>
-
-### scan-form
-
-Route `/group/scan` · Use these items: Add expense on Items, as the last step of the scan
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsForm.png" width="320" alt="Board ScanItemsForm"></td><td><img src="app/light/mobile/scan-form.webp" width="320" alt="App, scan-form, light"></td><td>2.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsFormDark.png" width="320" alt="Board ScanItemsFormDark"></td><td><img src="app/dark/mobile/scan-form.webp" width="320" alt="App, scan-form, dark"></td><td>2.4%</td></tr>
-</table>
-
-### scan-form-kept
-
-Route `/group/scan` · The form step after a reload: its edits are kept
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsKept.png" width="320" alt="Board ScanItemsKept"></td><td><img src="app/light/mobile/scan-form-kept.webp" width="320" alt="App, scan-form-kept, light"></td><td>2.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsKeptDark.png" width="320" alt="Board ScanItemsKeptDark"></td><td><img src="app/dark/mobile/scan-form-kept.webp" width="320" alt="App, scan-form-kept, dark"></td><td>2.4%</td></tr>
-</table>
-
-### scan-assign
-
-Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant ×3 to you and Ben
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsAssign.png" width="320" alt="Board ScanItemsAssign"></td><td><img src="app/light/mobile/scan-assign.webp" width="320" alt="App, scan-assign, light"></td><td>2.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsAssignDark.png" width="320" alt="Board ScanItemsAssignDark"></td><td><img src="app/dark/mobile/scan-assign.webp" width="320" alt="App, scan-assign, dark"></td><td>2.2%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-</table>
-
-### scan-desk-form
-
-Route `/group/scan` · Use these items on a desktop window: New expense in the list's column with the items given out in its Items tab, the receipt on the left, the kept picture first under Photos
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskForm.png" width="320" alt="Board ScanItemsDeskForm"></td><td><img src="app/light/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, light"></td><td>7.4%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskFormDark.png" width="320" alt="Board ScanItemsDeskFormDark"></td><td><img src="app/dark/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, dark"></td><td>8.7%</td></tr>
-</table>
-
-### scan-desk-assign
-
-Route `/group/scan` · New expense of a scan on a desktop window: the items given out in its Items tab, the receipt on the left, the open item on the right
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="320" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, light"></td><td>8.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="320" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, dark"></td><td>9.8%</td></tr>
-</table>
-
-### scan-who
-
-Route `/group/scan` · Croissant's item sheet scrolled to Who had it: Ana and Ben, − n + each
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsWho.png" width="320" alt="Board ScanItemsWho"></td><td><img src="app/light/mobile/scan-who.webp" width="320" alt="App, scan-who, light"></td><td>12.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsWhoDark.png" width="320" alt="Board ScanItemsWhoDark"></td><td><img src="app/dark/mobile/scan-who.webp" width="320" alt="App, scan-who, dark"></td><td>29.3%</td></tr>
-</table>
-
-### scan-who-add
-
-Route `/group/scan` · Club Sandwich, nobody yet: Add a person tapped, a chip per person
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsWhoAdd.png" width="320" alt="Board ScanItemsWhoAdd"></td><td><img src="app/light/mobile/scan-who-add.webp" width="320" alt="App, scan-who-add, light"></td><td>11.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsWhoAddDark.png" width="320" alt="Board ScanItemsWhoAddDark"></td><td><img src="app/dark/mobile/scan-who-add.webp" width="320" alt="App, scan-who-add, dark"></td><td>28.7%</td></tr>
-</table>
-
-### scan-who-preset
-
-Route `/group/scan` · Club Sandwich shared by a preset: everyone has − n +, the preset named on the label
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsPreset.png" width="320" alt="Board ScanItemsPreset"></td><td><img src="app/light/mobile/scan-who-preset.webp" width="320" alt="App, scan-who-preset, light"></td><td>2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsPresetDark.png" width="320" alt="Board ScanItemsPresetDark"></td><td><img src="app/dark/mobile/scan-who-preset.webp" width="320" alt="App, scan-who-preset, dark"></td><td>2.3%</td></tr>
-</table>
-
-### scan-who-big
-
-Route `/group/scan` · A bigger group: Add a person shows three chips and All N members…
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigAdd.png" width="320" alt="Board ScanItemsBigAdd"></td><td><img src="app/light/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, light"></td><td>1.9%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigAddDark.png" width="320" alt="Board ScanItemsBigAddDark"></td><td><img src="app/dark/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, dark"></td><td>2.2%</td></tr>
-</table>
-
-### scan-who-big-sheet
-
-Route `/group/scan` · All N members… opened: everyone who did not have the item, worded for the item
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigSheet.png" width="320" alt="Board ScanItemsBigSheet"></td><td><img src="app/light/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, light"></td><td>4.3%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigSheetDark.png" width="320" alt="Board ScanItemsBigSheetDark"></td><td><img src="app/dark/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, dark"></td><td>4.5%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
 </table>
 
 ## Pay
