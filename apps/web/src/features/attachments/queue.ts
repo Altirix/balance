@@ -5,7 +5,7 @@ import {
   QUOTA_EXCEEDED_CODE,
 } from '@balance/schema';
 import { uploadAttachment, type UploadFn } from '../../api/attachments';
-import { ApiError, type GroupAuth } from '../../api/client';
+import { ApiError, groupAuth, type GroupAuth } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { groupRange, loadState } from '../../group/local';
@@ -313,7 +313,7 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
 
   const run: Run = {
     db,
-    auth: { token: group.token, grant: group.grant ?? null },
+    auth: groupAuth(group),
     upload: deps.upload ?? uploadAttachment,
     now,
     random: deps.random ?? Math.random,

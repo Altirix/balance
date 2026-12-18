@@ -1,5 +1,12 @@
 import { liveQuery, type Subscription } from '../db/live';
-import { ApiError, classifyError, type ErrorTable, pullEvents, pushEvents } from '../api/client';
+import {
+  ApiError,
+  classifyError,
+  groupAuth,
+  type ErrorTable,
+  pullEvents,
+  pushEvents,
+} from '../api/client';
 import { openGroupStream, type StreamMessage } from '../api/stream';
 import { getDb, type BalanceDb } from '../db/schema';
 import { forgetDeletedGroup } from '../group/deleted';
@@ -531,9 +538,10 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     };
     try {
       const group = await db.groups.get(groupId);
-      const auth = { token: group?.token ?? '', grant: group?.grant ?? null };
       const messages =
-        group === undefined || me.closed ? [] : await open(groupId, auth, me.abort.signal);
+        group === undefined || me.closed
+          ? []
+          : await open(groupId, groupAuth(group), me.abort.signal);
       for await (const m of messages) {
         if (me.closed) break;
         onMessage(m);

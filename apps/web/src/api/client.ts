@@ -102,6 +102,14 @@ export function invalidResponse(status: number): never {
  */
 export type GroupAuth = string | { token: string; grant?: string | null };
 
+/** The credentials of a stored group (a `groups` row): its token, with its PIN grant if any. */
+export function groupAuth(group: { token: string; grant?: string | null }): {
+  token: string;
+  grant: string | null;
+} {
+  return { token: group.token, grant: group.grant ?? null };
+}
+
 /** Account session of this device (D52), sent on every call while it is set. Secret. */
 let accountSession: string | null = null;
 

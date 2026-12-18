@@ -11,6 +11,7 @@ import {
   type AttachmentAddedPayload,
 } from '@balance/schema';
 import { downloadAttachment, type DownloadFn } from '../../api/attachments';
+import { groupAuth } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { sha256Hex } from '../attachments/image';
 import { buildExportResult, loadExportInput } from './json';
@@ -95,8 +96,7 @@ async function photoBytes(
   if (blob === null) {
     const group = await deps.db.groups.get(groupId);
     if (group === undefined) return null;
-    const auth = { token: group.token, grant: group.grant ?? null };
-    blob = await deps.download(groupId, id, auth).catch(() => null);
+    blob = await deps.download(groupId, id, groupAuth(group)).catch(() => null);
   }
   if (blob === null || blob.size !== payload.bytes) return null;
   const bytes = new Uint8Array(await blob.arrayBuffer());

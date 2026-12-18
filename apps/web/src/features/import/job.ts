@@ -6,7 +6,7 @@ import {
   MAX_EXPORT_EVENTS,
   PAYLOAD_STORAGE_RATIO,
 } from '@balance/schema';
-import { getGroup } from '../../api/client';
+import { getGroup, groupAuth } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { countWaiting } from '../../group/local';
 import { IMPORT_JOB_KEY_PREFIX } from './constants';
@@ -94,7 +94,7 @@ async function serverHead(db: BalanceDb, groupId: string): Promise<number | null
   const group = await db.groups.get(groupId);
   if (group === undefined) return null;
   try {
-    return (await getGroup(groupId, { token: group.token, grant: group.grant ?? null })).head_seq;
+    return (await getGroup(groupId, groupAuth(group))).head_seq;
   } catch {
     return null;
   }
