@@ -20,6 +20,14 @@
       "max": 15,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "activity-desktop-deleted.dark": {
+      "max": 6,
+      "why": "Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches."
+    },
+    "activity-desktop-deleted.light": {
+      "max": 6,
+      "why": "Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches."
+    },
     "add-expense-date.dark": {
       "max": 5,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
