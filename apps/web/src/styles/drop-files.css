@@ -10,7 +10,7 @@
   background: var(--color-sheet-scrim);
   /* The drop lands on the window, never on the veil. */
   pointer-events: none;
-  animation: motion-fade var(--motion-fast) var(--ease-out);
+  animation: motion-fade var(--motion-quick) var(--ease-out);
 }
 
 .drop-files__card {
