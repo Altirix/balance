@@ -903,7 +903,7 @@ Route `/expenses/:expenseId` · the Photos sheet on a bill PDF: Page 1 of 3, Dow
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosPdf.png" width="320" alt="Board ExpensePhotosPdf"></td><td><img src="app/light/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, light"></td><td>1.9%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosPdf.png" width="320" alt="Board ExpensePhotosPdf"></td><td><img src="app/light/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, light"></td><td>1.9%<br>accepted 6%:<br><em>The Enlarge button (top right of the page) and the page drawn in the magnifier's SVG are not on the board yet: the board is redrawn once the look is agreed.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosPdfDark.png" width="320" alt="Board ExpensePhotosPdfDark"></td><td><img src="app/dark/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, dark"></td><td>7.1%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 

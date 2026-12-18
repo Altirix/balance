@@ -496,6 +496,10 @@
       "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "expense-photos-pdf.light": {
+      "max": 6,
+      "why": "The Enlarge button (top right of the page) and the page drawn in the magnifier's SVG are not on the board yet: the board is redrawn once the look is agreed."
+    },
     "expense-photos.dark": {
       "max": 26,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
