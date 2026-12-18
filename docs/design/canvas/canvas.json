@@ -1176,6 +1176,24 @@
    "x": 470,
    "y": 1200
   },
+  "PaymentDelete.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "payments",
+   "title": "Payment: delete sheet",
+   "w": 390,
+   "x": 0,
+   "y": 2400
+  },
+  "PaymentDeleteDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "payments",
+   "title": "Payment: delete sheet, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2400
+  },
   "SummaryScrolled.dc.html": {
    "h": 900,
    "is_interactive": true,
@@ -5261,7 +5279,7 @@
   "gap-PaymentDetail": {
    "fill": "blue",
    "page": "payments",
-   "text": "New 13 Dec, not reviewed yet. Payment detail: who, amount, date, who recorded it, photo; edit in the header, delete at the bottom.",
+   "text": "18 Dec: payment laid out like Edit expense (person picked \"Yes, as mocked\"): trash in the header, amount big and centred, Details card (From, To, Date), photos, Save changes in the footer. The trash opens the delete sheet. A payment in another currency keeps its day (no date button).",
    "w": 360,
    "x": 940,
    "y": 1200
@@ -6045,6 +6063,8 @@
   "ExpensesPaymentsDark.dc.html",
   "PaymentDetail.dc.html",
   "PaymentDetailDark.dc.html",
+  "PaymentDelete.dc.html",
+  "PaymentDeleteDark.dc.html",
   "SummaryScrolled.dc.html",
   "SummaryScrolledDark.dc.html",
   "DesktopExpenses.dc.html",

@@ -343,6 +343,48 @@
       }
     },
     {
+      "id": "payment",
+      "route": "/group",
+      "state": "one payment, laid out like Edit expense: amount, From, To, Date, photos, Save changes",
+      "boards": {
+        "light": "PaymentDetail",
+        "dark": "PaymentDetailDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Payment"
+        },
+        {
+          "role": "button",
+          "name": "Delete payment"
+        },
+        {
+          "role": "button",
+          "name": "Save changes"
+        }
+      ]
+    },
+    {
+      "id": "payment-delete",
+      "route": "/group",
+      "state": "the trash in the header: the delete sheet over the payment",
+      "boards": {
+        "light": "PaymentDelete",
+        "dark": "PaymentDeleteDark"
+      },
+      "elements": [
+        {
+          "role": "alertdialog",
+          "name": "Delete this payment?"
+        },
+        {
+          "role": "button",
+          "name": "Yes, delete"
+        }
+      ]
+    },
+    {
       "id": "payment-desktop",
       "route": "/expenses/payments/:paymentId",
       "state": "a desktop window: the Expenses list, a payment open on the right",
@@ -358,7 +400,7 @@
         },
         {
           "role": "button",
-          "name": "/^Delete Dan paid Chloe /"
+          "name": "Delete payment"
         }
       ]
     },

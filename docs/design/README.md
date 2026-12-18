@@ -57,7 +57,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Edit](#edit) (7)
 - [Activity](#activity) (4)
 - [Summary](#summary) (7)
-- [Payment](#payment) (1)
+- [Payment](#payment) (3)
 - [Expense](#expense) (9)
 - [Member](#member) (7)
 - [Assign](#assign) (2)
@@ -844,6 +844,26 @@ Route `/summaries` · no expenses in the period
 </table>
 
 ## Payment
+
+### payment
+
+Route `/group` · one payment, laid out like Edit expense: amount, From, To, Date, photos, Save changes
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PaymentDetail.png" width="320" alt="Board PaymentDetail"></td><td><img src="app/light/mobile/payment.webp" width="320" alt="App, payment, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PaymentDetailDark.png" width="320" alt="Board PaymentDetailDark"></td><td><img src="app/dark/mobile/payment.webp" width="320" alt="App, payment, dark"></td><td></td></tr>
+</table>
+
+### payment-delete
+
+Route `/group` · the trash in the header: the delete sheet over the payment
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PaymentDelete.png" width="320" alt="Board PaymentDelete"></td><td><img src="app/light/mobile/payment-delete.webp" width="320" alt="App, payment-delete, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PaymentDeleteDark.png" width="320" alt="Board PaymentDeleteDark"></td><td><img src="app/dark/mobile/payment-delete.webp" width="320" alt="App, payment-delete, dark"></td><td></td></tr>
+</table>
 
 ### payment-desktop
 

@@ -11,6 +11,7 @@ import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
+import { pickFormDate } from './date-sheet-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
 
 const s = en.balances;
@@ -405,11 +406,8 @@ describe('payments', () => {
     // The count adds the payment; the total counts the expenses only.
     expect(screen.getByText(/ · 1 payment$/)).toBeVisible();
     await user.click(link);
-    expect(
-      await screen.findByRole('button', {
-        name: s.editLabel(s.paymentLine('Ben', 'Ana', '£\u202f25.00')),
-      }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: en.common.payment })).toBeVisible();
+    expect(screen.getByLabelText(en.common.amount)).toHaveValue('25.00');
   });
 
   it('edits the amount with the right base version', async () => {
@@ -418,12 +416,11 @@ describe('payments', () => {
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
     await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
-    await user.click(await screen.findByRole('button', { name: s.editLabel(line) }));
-    const field = screen.getByLabelText(en.common.amount);
+    const field = await screen.findByLabelText(en.common.amount);
     expect(field).toHaveValue('25.00');
     await user.clear(field);
     await user.type(field, '30.00');
-    await user.click(screen.getByRole('button', { name: en.common.save }));
+    await user.click(screen.getByRole('button', { name: en.expenses.form.saveChanges }));
 
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();
@@ -442,13 +439,15 @@ describe('payments', () => {
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
     await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
-    await user.click(await screen.findByRole('button', { name: s.deleteLabel(line) }));
+    await user.click(await screen.findByRole('button', { name: s.deletePayment }));
+    const sheet = await screen.findByRole('alertdialog', { name: s.deleteTitle });
+    expect(within(sheet).getByText(line.replace('\u202f', ' '))).toBeInTheDocument();
     expect(await outboxEvents()).toHaveLength(0);
-    await user.click(screen.getByRole('button', { name: en.common.keepIt }));
+    await user.click(within(sheet).getByRole('button', { name: en.common.keepIt }));
     expect(await outboxEvents()).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: s.deleteLabel(line) }));
-    await user.click(screen.getByRole('button', { name: s.deleteConfirm }));
+    await user.click(screen.getByRole('button', { name: s.deletePayment }));
+    await user.click(await screen.findByRole('button', { name: s.deleteConfirm }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     expect((await outboxEvents())[0]).toMatchObject({
       type: 'settlement.deleted',
@@ -464,6 +463,73 @@ describe('payments', () => {
     expect(
       await screen.findByRole('link', { name: s.payLabel('Ana', '£\u202f40.00') }),
     ).toBeInTheDocument();
+  });
+
+  it('moves a payment to another day, keeping its amount', async () => {
+    const seeded = await seedBalancesGroup(withPayment);
+    const user = userEvent.setup();
+    renderAt('/group');
+    const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
+    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
+    await screen.findByLabelText(en.common.amount);
+    await pickFormDate('2025-09-01');
+    await user.click(screen.getByRole('button', { name: en.expenses.form.saveChanges }));
+
+    await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
+    expect((await outboxEvents())[0]).toMatchObject({
+      type: 'settlement.updated',
+      entity_id: seeded.settlementIds[0],
+      payload: { amount: 2500, settled_date: '2025-09-01' },
+    });
+  });
+
+  it('saves nothing when nothing changed', async () => {
+    await seedBalancesGroup(withPayment);
+    const user = userEvent.setup();
+    renderAt('/group');
+    const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
+    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
+    await user.click(await screen.findByRole('button', { name: en.expenses.form.saveChanges }));
+    await screen.findByRole('heading', { name: en.common.payments });
+    expect(await outboxEvents()).toHaveLength(0);
+  });
+
+  it('keeps an empty amount from saving and says why', async () => {
+    await seedBalancesGroup(withPayment);
+    const user = userEvent.setup();
+    renderAt('/group');
+    const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
+    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
+    const field = await screen.findByLabelText(en.common.amount);
+    await user.clear(field);
+    await user.click(screen.getByRole('button', { name: en.expenses.form.saveChanges }));
+    expect(field).toHaveAccessibleDescription(en.common.amountErrorEmpty);
+    expect(field).toHaveFocus();
+    expect(await outboxEvents()).toHaveLength(0);
+  });
+
+  it('shows the day of a payment in another currency without a way to move it', async () => {
+    await seedBalancesGroup({
+      ...FLAT,
+      settlements: [
+        {
+          from: 'Ben',
+          to: 'Ana',
+          amount: 3000,
+          date: '2025-09-03',
+          foreign: { currency: 'EUR', rate: '0.85', baseAmount: 2550 },
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt('/group');
+    await user.click(await screen.findByRole('link', { name: /^Open Ben paid Ana / }));
+    await screen.findByLabelText(en.common.amount);
+    // Its rate is the one of its day, so the day is shown, not a button.
+    expect(screen.queryByRole('button', { name: en.common.date })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(formatShortDate('2025-09-03', dateInZone('Europe/London'))),
+    ).toBeVisible();
   });
 });
 
@@ -573,9 +639,8 @@ describe('payments list', () => {
     const user = userEvent.setup();
     renderAt('/expenses');
     await user.click(await screen.findByRole('link', { name: /^Ben paid Ana £\u202f1.00, / }));
-    const line = s.paymentLine('Ben', 'Ana', '£\u202f1.00');
-    await user.click(await screen.findByRole('button', { name: s.deleteLabel(line) }));
-    await user.click(screen.getByRole('button', { name: s.deleteConfirm }));
+    await user.click(await screen.findByRole('button', { name: s.deletePayment }));
+    await user.click(await screen.findByRole('button', { name: s.deleteConfirm }));
     await screen.findByRole('heading', { name: en.common.expenses, level: 1 });
     await waitFor(() => expect(paymentRows()).toHaveLength(4));
   });

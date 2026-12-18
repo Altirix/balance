@@ -1413,6 +1413,18 @@ const BALANCES: Record<string, Reach> = {
     // Every payment, as Balances "All payments" and Settle up "View payments" open it.
     await search(page, 'is:payment');
   },
+  payment: async (page) => {
+    // The Payments card on Balances opens the payment.
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: /^Open Dan paid Chloe / }).click();
+    await page.getByRole('heading', { level: 1, name: 'Payment' }).waitFor();
+  },
+  'payment-delete': async (page) => {
+    await tab(page, 'Balances');
+    await page.getByRole('link', { name: /^Open Dan paid Chloe / }).click();
+    await page.getByRole('button', { name: 'Delete payment' }).click();
+    await page.getByRole('alertdialog', { name: 'Delete this payment?' }).waitFor();
+  },
   'payment-desktop': async (page) => {
     // A payment in the Expenses list opens beside it on a wide window.
     await page.setViewportSize(DESKTOP);

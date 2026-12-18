@@ -1112,15 +1112,12 @@
   },
   "apps/web/src/screens/balances/Payments.tsx": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "no-restricted-imports": {
       "count": 1
     },
     "no-restricted-syntax": {
-      "count": 1
-    },
-    "react-risk/no-boolean-state-flags": {
       "count": 1
     }
   },
