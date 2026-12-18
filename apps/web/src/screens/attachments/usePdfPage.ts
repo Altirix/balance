@@ -10,7 +10,14 @@ import {
 /** A drawn page of a PDF attachment, or why it does not show yet. */
 export type PdfPage =
   | { status: 'loading' }
-  | { status: 'ready'; url: string; width: number; height: number; pages: number }
+  | {
+      status: 'ready';
+      url: string;
+      width: number;
+      height: number;
+      lines: PdfPagePicture['lines'];
+      pages: number;
+    }
   | { status: 'error' };
 
 /**
@@ -40,6 +47,6 @@ export function usePdfPage(
   const url = useObjectUrl(drawn === null || drawn === 'error' ? null : drawn.picture);
   if (drawn === 'error') return { status: 'error' };
   if (drawn === null || url === null) return { status: 'loading' };
-  const { width, height, pages } = drawn;
-  return { status: 'ready', url, width, height, pages };
+  const { width, height, lines, pages } = drawn;
+  return { status: 'ready', url, width, height, lines, pages };
 }

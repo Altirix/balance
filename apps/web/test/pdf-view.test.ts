@@ -22,6 +22,7 @@ function fakePdf(sizes: readonly { width: number; height: number }[]) {
       const size = sizes[index]!;
       return {
         rotate: 0,
+        items: [],
         viewport: (scale: number) => ({
           transform: [scale, 0, 0, scale, 0, 0],
           width: size.width * scale,

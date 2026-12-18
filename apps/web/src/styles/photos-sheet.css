@@ -81,3 +81,40 @@
 .photos-sheet__add {
   grid-column: 1 / -1;
 }
+
+/*
+ * Wide windows (desktop): the sheet is a large panel so a bill can be read in place. The page
+ * takes all the height the buttons leave, up to 72rem wide.
+ */
+@media (min-width: 960px) {
+  .sheet--tall.photos-sheet {
+    display: flex;
+    flex-direction: column;
+    width: min(92vw, 72rem);
+    max-width: none;
+    height: 92vh;
+    height: 92dvh;
+    overflow: hidden;
+  }
+
+  .photos-sheet__page {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+
+  .photos-sheet__pager,
+  .photos-sheet__actions {
+    flex: none;
+    margin-top: var(--space-4);
+  }
+
+  .photos-sheet__actions {
+    grid-template-columns: repeat(3, minmax(0, 16rem));
+    justify-content: center;
+  }
+
+  .photos-sheet__add {
+    grid-column: auto;
+  }
+}

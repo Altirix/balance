@@ -3,9 +3,8 @@ import { createPortal } from 'react-dom';
 import { useModal } from '../../components/useModal';
 import { WHEEL_ZOOM_STEP, ZOOM_STEP, clampView } from '../../features/receipt-pictures/viewer';
 import { t } from '../../i18n';
-import { ZoomButtons } from '../receipt-pictures/ViewerParts';
 import { usePanZoom } from '../receipt-pictures/useViewer';
-import '../../styles/receipt-pictures.css';
+import '../../styles/zoom-view.css';
 
 /** Width of the view in its own units, whatever size the picture was drawn at. */
 const VIEW_UNITS = 1000;
@@ -34,7 +33,8 @@ interface Props {
 /**
  * A photo or a page of a PDF attachment over the whole screen, to read its small print without
  * downloading it. Pinch, the wheel, a double tap, the buttons or + and - zoom; a drag or the
- * arrow keys pan. Uses the pan and zoom of the receipt viewer and its look (dark, full screen).
+ * arrow keys pan. Uses the pan and zoom of the receipt viewer; a rounded panel over a dimmed
+ * page, in the theme's colours, with the controls centred under the picture.
  */
 export function ZoomView(props: Props) {
   const { picture, onTurn } = props;
@@ -79,22 +79,22 @@ export function ZoomView(props: Props) {
   const vb = view === null || content === null ? null : clampView(view, content);
   // On the body, over the Photos sheet (also on the body) that opened it.
   return createPortal(
-    <div className="receipt-viewer" role="presentation" onKeyDown={onKeyDown}>
+    <div className="zoom-view" role="presentation" onKeyDown={onKeyDown}>
       <div
-        className="receipt-viewer__panel"
+        className="zoom-view__panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         ref={modal.rootRef}
         data-testid="zoom-view"
       >
-        <div className="receipt-viewer__bar">
-          <h2 id={titleId} className="receipt-viewer__title">
+        <div className="zoom-view__bar">
+          <h2 id={titleId} className="zoom-view__title">
             {props.title}
           </h2>
           <button
             type="button"
-            className="receipt-viewer__button"
+            className="card-button zoom-view__button"
             ref={modal.keepRef}
             onClick={props.onClose}
           >
@@ -102,7 +102,7 @@ export function ZoomView(props: Props) {
           </button>
         </div>
         <div
-          className="receipt-viewer__body"
+          className="zoom-view__body"
           ref={bodyRef}
           tabIndex={0}
           aria-label={picture?.alt ?? props.status}
@@ -112,12 +112,12 @@ export function ZoomView(props: Props) {
           onDoubleClick={() => (fitted ? zoom(ZOOM_STEP * ZOOM_STEP) : fit())}
         >
           {picture === null || vb === null || content === null ? (
-            <p className="receipt-viewer__status" role="status">
+            <p className="zoom-view__status" role="status">
               {props.status}
             </p>
           ) : (
             <svg
-              className="receipt-viewer__svg"
+              className="zoom-view__svg"
               viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
               preserveAspectRatio="xMidYMid meet"
               role="img"
@@ -135,44 +135,56 @@ export function ZoomView(props: Props) {
             </svg>
           )}
         </div>
-        <ZoomButtons zoom={zoom} fit={fit} />
-        {props.counter === null ? null : (
-          <ZoomNav counter={props.counter} back={props.back} forward={props.forward} turn={turn} />
-        )}
+        <ZoomControls
+          zoom={zoom}
+          fit={fit}
+          counter={props.counter}
+          back={props.back}
+          forward={props.forward}
+          turn={turn}
+        />
       </div>
     </div>,
     document.body,
   );
 }
 
-/** Previous, "Page 2 of 34", and Next. */
-function ZoomNav(props: {
-  counter: string;
+/** Zoom out, Fit and Zoom in, then Previous, "Page 2 of 34" and Next, centred. */
+function ZoomControls(props: {
+  zoom: (factor: number) => void;
+  fit: () => void;
+  counter: string | null;
   back: boolean;
   forward: boolean;
   turn: (step: -1 | 1) => void;
 }) {
+  const v = t.pictures.viewer;
+  const button = (label: string, onClick: () => void, disabled = false) => (
+    <button
+      type="button"
+      className="card-button zoom-view__button"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  );
   return (
-    <div className="receipt-viewer__nav">
-      <button
-        type="button"
-        className="receipt-viewer__button"
-        disabled={!props.back}
-        onClick={() => props.turn(-1)}
-      >
-        {t.attachments.viewer.previous}
-      </button>
-      <p className="receipt-viewer__counter" aria-live="polite">
-        {props.counter}
-      </p>
-      <button
-        type="button"
-        className="receipt-viewer__button"
-        disabled={!props.forward}
-        onClick={() => props.turn(1)}
-      >
-        {t.common.next}
-      </button>
+    <div className="zoom-view__controls">
+      <div className="zoom-view__row">
+        {button(v.zoomOut, () => props.zoom(1 / ZOOM_STEP))}
+        {button(v.zoomReset, props.fit)}
+        {button(v.zoomIn, () => props.zoom(ZOOM_STEP))}
+      </div>
+      {props.counter === null ? null : (
+        <div className="zoom-view__row">
+          {button(t.attachments.viewer.previous, () => props.turn(-1), !props.back)}
+          <p className="zoom-view__counter" aria-live="polite">
+            {props.counter}
+          </p>
+          {button(t.common.next, () => props.turn(1), !props.forward)}
+        </div>
+      )}
     </div>
   );
 }

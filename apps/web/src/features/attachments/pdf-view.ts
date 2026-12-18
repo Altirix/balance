@@ -1,4 +1,5 @@
 import type { PdfDocument } from '../scan/pdf/read';
+import type { PageLine } from './pdf-lines';
 
 /*
  * The pages of a PDF attachment (a bill) as pictures, for its tile and the Photos sheet. The
@@ -34,11 +35,13 @@ export const PDF_ZOOM_SIZE: PdfDrawSize = { width: 1800, maxPixels: 6_000_000 };
 /** Drawn pages kept in memory, the oldest let go first. */
 export const PDF_VIEW_KEPT_PAGES = 24;
 
-/** One drawn page of a PDF, its size in pixels, and the page count of the file. */
+/** One drawn page of a PDF, its size in pixels, its printed lines and the page count of the file. */
 export interface PdfPagePicture {
   readonly picture: Blob;
   readonly width: number;
   readonly height: number;
+  /** Whole printed lines from the text layer, as shares of the page; none on a scanned page. */
+  readonly lines: readonly PageLine[];
   readonly pages: number;
 }
 
@@ -77,12 +80,11 @@ async function draw(
       top: 0,
       height: view.height,
     });
-    return {
-      picture,
-      width: Math.max(1, Math.round(view.width)),
-      height: Math.max(1, Math.round(view.height)),
-      pages: doc.pageCount,
-    };
+    const width = Math.max(1, Math.round(view.width));
+    const height = Math.max(1, Math.round(view.height));
+    const { pageLines } = await import('./pdf-lines');
+    const lines = pageLines(page.items, view.transform, width, height);
+    return { picture, width, height, lines, pages: doc.pageCount };
   } finally {
     await doc.close();
   }

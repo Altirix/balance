@@ -33,6 +33,7 @@ vi.mock('../src/features/attachments/pdf-view', async (importOriginal) => ({
     picture: new Blob([`page ${index + 1}`], { type: 'image/png' }),
     width: 900,
     height: 1273,
+    lines: [],
     pages: 3,
   })),
 }));
