@@ -21,6 +21,17 @@ body {
   font-synthesis: none;
 }
 
+/* Controls take the text's font family: without this, the browser draws buttons, fields and the
+   file picker's button in its own system font (Arial on most systems). Only the family: sizes and
+   line heights stay as each control's own styles set them. */
+button,
+input,
+select,
+textarea,
+::file-selector-button {
+  font-family: inherit;
+}
+
 /* Emphasis is the accent word in the accent colour, italic in Maple Mono text (D48). Inter has no
    italic face, so with font-synthesis off its emphasis stays upright. */
 em,

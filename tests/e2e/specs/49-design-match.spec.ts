@@ -2265,6 +2265,8 @@ for (let part = 1; part <= PARTS; part++)
     });
     // While the settings-pin states have a PIN set, the other device's sync gets 403 answers.
     watch.allowConsole.push(/Failed to load resource: the server responded with a status of 403/);
+    // The offline states (offline()) last long enough for the live stream to try again and fail.
+    watch.allowConsole.push(/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/);
     // The long-names phone's server refuses its pushes (board Stress: changes wait unsent).
     watch.allowConsole.push(
       /^\[L\] Failed to load resource: the server responded with a status of 503/,
