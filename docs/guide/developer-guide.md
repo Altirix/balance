@@ -298,7 +298,7 @@ A pull request runs only the checks that are fast or that its changes can break.
 | Board pictures match their sources (`boards` job, `pnpm design:boards --check`) | When it changes `docs/design` or `tools/ci/src/design-review` | Always |
 | Audits, dependency review and docs lint (`audit` job) | Always | Always |
 | Unit tests in five parts, then coverage | Always | Always |
-| End-to-end tests in six jobs (spec 49, the scan specs and the rest, two each) | Always. Spec 49 scores the light theme only. | Always. Spec 49 scores light and dark. |
+| End-to-end tests in six jobs (spec 49, the scan specs and the rest, two each) | Always. Spec 49 scores the light theme, and dark only for the boards the pull request changes. | Always. Spec 49 scores light and dark. |
 | Postgres 17 and 19 and the major upgrade (Database workflow) | When it changes the schema, migrations, `apps/api/src/db`, `deploy` or the lockfile (`paths` in `.github/workflows/database.yml`) | Always |
 | Mutation testing of changed lines (section 10.4) | When it changes `packages/core` | Release: every shard in full |
 | CodeQL (section 10.6) | Always | Always |
@@ -513,6 +513,29 @@ Actions in the workflows are pinned by commit SHA, with the version in a comment
 pnpm does not install a version published less than a day ago (`minimumReleaseAge`). It also refuses a version published with less trust than an earlier one (`trustPolicy: no-downgrade`). Both are set in `pnpm-workspace.yaml`. When a dependency update fails with `ERR_PNPM_TRUST_DOWNGRADE`, check the package's recent releases before you add it to `trustPolicyExclude`.
 
 At release, Trivy scans the three images and fails on a high or critical vulnerability that has a fix. It also writes an SBOM of each image. gitleaks reads every commit, and lychee checks the links of the docs (a warning only, in the job summary).
+
+### 10.9 Merging past red checks
+
+A pull request merges when its checks are green. It may merge past a red check only when both of these hold:
+
+1. Every failing check also fails on `main`, for the same screens (or the same tests).
+2. The pull request touches none of those screens.
+
+Do not judge this by eye. When CI is red on a pull request, the `red-vs-main` job compares its failing checks with the latest finished CI run on `main`. It writes the verdict in the run summary: "Unrelated, safe to merge", or a table of the checks that are the pull request's own. Run the same comparison locally. It reads GitHub with `gh api`:
+
+```bash
+pnpm ci:red-vs-main --pr <number>
+```
+
+It exits 0 when every red check is unrelated and 1 when one is not. While the run is still going it exits 2. A check counts as unrelated only when:
+
+| Check | Unrelated when |
+|---|---|
+| e2e jobs | Each failed test fails on `main` too, at the same steps (for spec 49, the same screens), with the same errors outside a step. The pull request does not change the screen's boards, or name the screen in `screens.json`, `drift.json` or the spec. Its light drift score is within `tolerance` of `drift.json` from `main`'s, so the pull request does not change how the screen looks. |
+| Unit tests | Each failed test (from the `coverage` job's log) fails on `main` too, and the pull request does not change its test file. A coverage floor failure is never unrelated. |
+| Any other job | Never: `check`, `boards` and `audit` have no screens to compare. Fix them. |
+
+The e2e jobs print their failed tests and steps as one line of JSON, `E2E_FAILURES [...]` (`tests/e2e/support/failure-reporter.ts`, CI only). A run from before that line existed cannot be compared, so the verdict is "not safe".
 
 ## 11. Making a release
 
