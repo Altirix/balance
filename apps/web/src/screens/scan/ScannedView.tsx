@@ -606,12 +606,12 @@ function lineHolding(items: ItemsDraft, placeId: string): string | null {
 
 /** The cut-out of the receipt where a line was read, for its item sheet; null when unknown. */
 export function linePeek(form: ScanHandOff, review: ReviewState, pictures: ReviewPictures | null) {
-  return (line: ItemLineDraft): ReactNode => {
+  return (line: ItemLineDraft, context?: number): ReactNode => {
     const key = partsOf(line)
       .map((p) => form.lineKeys[p.id])
       .find((k) => k !== undefined);
     const read = key === undefined ? undefined : review.lines.find((l) => l.key === key);
     const target = peekOf(pictures?.strips, read?.position);
-    return target === null ? null : <PeekCanvas target={target} />;
+    return target === null ? null : <PeekCanvas target={{ ...target, context }} />;
   };
 }
