@@ -72,6 +72,7 @@ FROM ${NODE_IMAGE} AS api
 ENV NODE_ENV=production
 # Patched Alpine packages, and no package managers at run time: the npm, corepack and yarn of
 # the Node image bring their own dependencies, which the image scan reports.
+ARG PACKAGES_FRESH
 RUN apk upgrade --no-cache \
  && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
     /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
@@ -91,6 +92,7 @@ FROM ${NODE_IMAGE} AS worker
 ENV NODE_ENV=production
 # Patched Alpine packages, and no package managers at run time: the npm, corepack and yarn of
 # the Node image bring their own dependencies, which the image scan reports.
+ARG PACKAGES_FRESH
 RUN apk upgrade --no-cache \
  && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
     /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
@@ -121,6 +123,7 @@ RUN go mod init balance/caddy \
 # ---- web: Caddy with the built app, config/Caddyfile and the security headers ----
 FROM ${CADDY_IMAGE} AS web
 COPY --from=caddy /go/bin/caddy /usr/bin/caddy
+ARG PACKAGES_FRESH
 RUN apk upgrade --no-cache \
  && addgroup -S -g 10001 balance \
  && adduser -S -u 10001 -G balance -H -s /sbin/nologin balance \
