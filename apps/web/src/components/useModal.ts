@@ -6,6 +6,9 @@ const FOCUSABLE =
 /** Class on the root element while a modal is open: the page behind it does not scroll. */
 const OPEN_CLASS = 'modal-open';
 
+/** Modals open now: one can open over another (a picture full screen over its sheet). */
+let openModals = 0;
+
 /** What a modal dialog needs to hand to its elements. */
 export interface ModalFocus<T extends HTMLElement> {
   /** Put on the dialog element. */
@@ -33,10 +36,12 @@ export function useModal<T extends HTMLElement = HTMLButtonElement>(
     const opener = document.activeElement as HTMLElement | null;
     const back = returnRef?.current ?? opener;
     const root = document.documentElement;
+    openModals += 1;
     root.classList.add(OPEN_CLASS);
     keepRef.current?.focus({ preventScroll: true });
     return () => {
-      root.classList.remove(OPEN_CLASS);
+      openModals -= 1;
+      if (openModals === 0) root.classList.remove(OPEN_CLASS);
       if (back !== null && back.isConnected) back.focus();
     };
     // Runs once per open: the opener is the element focused at that moment.

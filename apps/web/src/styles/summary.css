@@ -461,6 +461,10 @@
   font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  /* A double tap opens the day and a long press too: no zoom, no text callout. */
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 /* The chosen day: a ring in the text colour, with a gap in the card colour. */
@@ -538,16 +542,19 @@
 }
 
 .summary-custom__box {
-  position: relative;
   display: grid;
   gap: 1px;
   padding: 6px var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.summary-custom__box:focus-within {
+.summary-custom__box:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
@@ -560,15 +567,6 @@
 .summary-custom__value {
   font-size: var(--text-sm);
   font-weight: 600;
-}
-
-.summary-custom__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
 }
 
 /* An opened day's expenses (board SummaryDayOpened). */
