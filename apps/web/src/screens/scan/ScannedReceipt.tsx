@@ -8,6 +8,7 @@ import { amountToInputText, formatAmount } from '../../features/expenses/format'
 import { addFee } from '../../features/expenses/item-extras';
 import { parseAmountText } from '../../features/expenses/money-input';
 import {
+  lineAfterDelete,
   newItemLine,
   type ItemLineDraft,
   type ItemsDraft,
@@ -207,7 +208,8 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
             setLines(items.lines.map((l) => (l.id === open.id ? { ...l, ...patch } : l)))
           }
           onDelete={() => {
-            setOpenId(null);
+            // Beside the list the next item opens, so deleting a run needs no trip back to it.
+            setOpenId(props.desk === undefined ? null : lineAfterDelete(items.lines, open.id));
             setLines(items.lines.filter((l) => l.id !== open.id));
           }}
           onClose={() => {

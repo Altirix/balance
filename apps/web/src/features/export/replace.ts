@@ -5,6 +5,7 @@ import {
   computeShares,
   convertExpenseLines,
   itemShareOutcome,
+  joinDateFixes,
   splitMemberIds,
   suggestMemberMapping,
   validateExpenseInvariants,
@@ -17,6 +18,7 @@ import {
   newId,
   type EntityType,
   type ExpenseCreatedPayload,
+  type MemberPeriod,
 } from '@balance/schema';
 import { buildEnvelope } from '../../group/envelope';
 import { buildIdMap, idsOf, mapIds } from './plan';
@@ -192,6 +194,12 @@ interface Planning {
   readonly map: <T>(value: T) => T;
   /** Log position of each backup entity's first event, so parents come before children. */
   readonly order: ReadonlyMap<string, number>;
+  /**
+   * Periods of a backup member as this group gets them: the first join date moves back to the
+   * member's first expense or payment in the backup, so restored history never shows them as
+   * not active (a backup can come from an import that joined everyone on the import day).
+   */
+  readonly periodsOf: (backupId: string) => readonly MemberPeriod[];
   readonly event: MakeEvent;
 }
 
@@ -236,8 +244,9 @@ function matchMembers(p: Planning): ClientEvent[] {
     if (mine === undefined || theirs === undefined) continue;
     const restore = mine.archived && !theirs.archived;
     if (restore) events.push(p.event('member', memberId, 'member.restored', {}, mine.version));
-    if (!samePeriods(mine.data.periods, theirs.data.periods)) {
-      const periods = { periods: theirs.data.periods };
+    const theirPeriods = p.periodsOf(backupId);
+    if (!samePeriods(mine.data.periods, theirPeriods)) {
+      const periods = { periods: theirPeriods };
       const version = mine.version + (restore ? 1 : 0);
       events.push(p.event('member', memberId, 'member.period_changed', periods, version));
     }
@@ -271,7 +280,14 @@ function backupBatch(p: Planning): ClientEvent[] {
   ];
   return [
     ...inLogOrder(newMembers, p.order).map((m) =>
-      event('member', toHere(m.id), 'member.added', map(m.data), 0, true),
+      event(
+        'member',
+        toHere(m.id),
+        'member.added',
+        map({ ...m.data, periods: p.periodsOf(m.id) }),
+        0,
+        true,
+      ),
     ),
     ...creates(
       p,
@@ -374,9 +390,11 @@ function startPlanning(
     authorMemberId: who.memberId,
     now: who.now,
   };
+  const fixed = new Map(joinDateFixes(prepared.state).map((f) => [f.memberId, f.periods]));
   return {
     current,
     backup: prepared.state,
+    periodsOf: (id) => fixed.get(id) ?? prepared.state.members[id]?.data.periods ?? [],
     matched,
     toHere,
     map: <T>(value: T): T => mapIds(value, toHere) as T,

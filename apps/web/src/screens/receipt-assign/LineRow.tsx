@@ -1,10 +1,10 @@
-import { useRef } from 'react';
 import { ScalesIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { isolateRtl } from '../../i18n/rtl';
 import { formatAmount } from '../../features/expenses/format';
 
-import { LONG_PRESS_MS, WEIGHT_UI_MAX } from '../../features/receipt-assign/constants';
+import { WEIGHT_UI_MAX } from '../../features/receipt-assign/constants';
+import { useLongPress } from '../../components/useLongPress';
 import {
   whoText,
   type AssignMember,
@@ -39,8 +39,7 @@ interface LineRowProps {
 export function LineRow(props: LineRowProps) {
   const { line, currency, chosen, members, open, disabled } = props;
   const s = t.receipt.assign;
-  const timer = useRef<number | null>(null);
-  const longPressed = useRef(false);
+  const press = useLongPress(() => props.onOpenChange(true));
   // The name is typed text: isolate it so right to left letters cannot reorder the sentence.
   const item = isolateRtl(line.label);
   // What the taker pays: with tax on top and a tax code this includes the tax of the line.
@@ -52,11 +51,6 @@ export function LineRow(props: LineRowProps) {
   const assigned = line.assignees.length > 0;
   const panelId = `assign-shares-${line.id}`;
   const hintId = `assign-hint-${line.id}`;
-
-  const stop = () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = null;
-  };
 
   return (
     <li
@@ -72,26 +66,9 @@ export function LineRow(props: LineRowProps) {
           aria-label={`${s.lineLabel(item, price, whoText(line))}${extra === '' ? '' : `, ${extra}`}`}
           aria-describedby={hintId}
           disabled={disabled}
-          onPointerDown={() => {
-            longPressed.current = false;
-            stop();
-            timer.current = window.setTimeout(() => {
-              longPressed.current = true;
-              timer.current = null;
-              props.onOpenChange(true);
-            }, LONG_PRESS_MS);
-          }}
-          onPointerUp={stop}
-          onPointerCancel={stop}
-          onPointerLeave={stop}
-          onContextMenu={(e) => {
-            if (longPressed.current) e.preventDefault();
-          }}
+          {...press.bind()}
           onClick={() => {
-            if (longPressed.current) {
-              longPressed.current = false;
-              return;
-            }
+            if (press.fired()) return;
             props.onToggle();
           }}
         >
