@@ -39,7 +39,7 @@ import '../../styles/zoom-view.css';
  * attributes only, so the strict style policy holds.
  */
 
-export type { ViewerLine, ViewerMode, ViewerPhoto };
+export type { ViewerLine };
 
 interface Props {
   photos: readonly ViewerPhoto[];
