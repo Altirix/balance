@@ -216,7 +216,7 @@ test('a form footer ends at the bottom edge, with no space under it, on a short 
   }
 });
 
-test('on a wide window Back leads the header, before the group name', async ({
+test('on a wide window Back leads the header, and the group name stays put with or without it', async ({
   newDevice,
   watch,
 }) => {
@@ -227,10 +227,18 @@ test('on a wide window Back leads the header, before the group name', async ({
   await page.goto('/more/members');
   const header = page.getByRole('banner');
   const back = header.getByRole('link', { name: 'Back' });
-  const group = header.getByText('Flat 12', { exact: true });
+  const group = header.getByText('Flat 12', { exact: true }).filter({ visible: true });
   const backBox = await back.boundingBox();
   const groupBox = await group.boundingBox();
   expect(backBox, 'Back in the header').not.toBeNull();
   expect(groupBox, 'group name in the header').not.toBeNull();
   expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(groupBox!.x);
+
+  await page.goto('/group');
+  await expect(header.getByRole('link', { name: 'Back' })).toHaveCount(0);
+  const topLevel = await group.boundingBox();
+  expect(topLevel!.x, 'group name in the same place as on a screen with Back').toBeCloseTo(
+    groupBox!.x,
+    0,
+  );
 });
