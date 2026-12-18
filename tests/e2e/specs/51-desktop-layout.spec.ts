@@ -48,7 +48,7 @@ test('opening expenses beside the list on a wide window keeps the list where it 
 
   await oldest.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shop 1' })).toBeVisible();
-  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
   // The panel floats in the window beside the scrolled list, right under the header, even at the
   // end of the list.
   const gap = await page.evaluate(() => {
@@ -59,13 +59,13 @@ test('opening expenses beside the list on a wide window keeps the list where it 
 
   await page.getByRole('link', { name: /^Shop 2\b/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shop 2' })).toBeVisible();
-  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
 
   // Escape closes the panel and leaves the list where it was.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { level: 1, name: 'Shop 2' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/expenses$/);
-  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
 });
 
 test('a long expense title beside the list wraps clear of the edit and close buttons', async ({
@@ -359,6 +359,8 @@ test('Edit expense opens beside a narrower list on a wide window, with Save in v
   await page.goto('/expenses');
   const list = page.locator('.app-desk__main');
   await page.getByRole('link', { name: /^Shop 3\b/ }).click();
+  // Measured once the expense is open: the screen changes a frame after the tap (a screen move).
+  await expect(page.getByRole('heading', { level: 1, name: 'Shop 3' })).toBeVisible();
   const listBeside = (await list.boundingBox())?.width ?? 0;
 
   await page.getByRole('link', { name: 'Edit expense' }).click();

@@ -62,6 +62,8 @@ interface Entries {
   push(location: Location): void;
   replace(location: Location): void;
   go(delta: number): void;
+  /** Puts the window at the top, for a new screen. */
+  toTop(): void;
   /** Calls back after a move that `go` or the browser made; `animated` when the browser drew one. */
   listen(onPop: (animated: boolean) => void): () => void;
 }
@@ -90,6 +92,7 @@ function browserEntries(): Entries {
     push: (l) => window.history.pushState(write(l), '', pathOf(l)),
     replace: (l) => window.history.replaceState(write(l), '', pathOf(l)),
     go: (delta) => window.history.go(delta),
+    toTop: () => window.scrollTo(0, 0),
     listen: (onPop) => {
       // A swipe back on a phone already slides the page: do not slide it a second time.
       const pop = (event: PopStateEvent) => onPop(event.hasUAVisualTransition);
@@ -116,6 +119,7 @@ function memoryEntries(initial: (string | Partial<Location>)[]): Entries {
     replace: (l) => {
       list[index] = l;
     },
+    toTop: () => undefined,
     go: (delta) => {
       const next = Math.min(Math.max(index + delta, 0), list.length - 1);
       if (next === index) return;
@@ -166,6 +170,9 @@ function createRouter(routes: RouteObject[], entries: Entries, options: RouterOp
       const replace = options.replace ?? pathOf(location) === pathOf(router.state.location);
       if (replace) entries.replace(location);
       else entries.push(location);
+      // A new screen opens at its top. Before it draws, so a screen that keeps its own place (the
+      // Expenses list, the page under a desktop panel) puts it back after. Back keeps the browser's.
+      if (location.pathname !== router.state.location.pathname) entries.toTop();
       set({ location, historyAction: replace ? 'REPLACE' : 'PUSH' });
       return Promise.resolve();
     }) as NavigateFunction,
@@ -208,10 +215,15 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /**
  * Draws the move between two screens as a view transition (styles/motion.css), marked with its
- * direction on <html>. Browsers without view transitions, and tests, just change the screen.
+ * direction on <html>. Browsers without view transitions, and reduced motion, just change the screen.
  */
 function moveScreens(apply: () => void, direction: Direction, ready: Promise<void>) {
-  if (typeof document === 'undefined' || document.startViewTransition === undefined) {
+  if (
+    typeof document === 'undefined' ||
+    document.startViewTransition === undefined ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    // Reduced motion: the screen changes at once, with no frozen frame while the next one loads.
     apply();
     return;
   }
@@ -227,8 +239,13 @@ function moveScreens(apply: () => void, direction: Direction, ready: Promise<voi
   const clear = () => {
     if (root.dataset['nav'] === direction) delete root.dataset['nav'];
   };
-  // A skipped move (a second tap mid-move) rejects `finished`: the mark goes either way.
   move.finished.then(clear, clear);
+  // A move that starts before the last one ends skips the last one's animation, and its `ready`
+  // rejects ("Transition was skipped"). The screen still changed: nothing is wrong.
+  move.ready.then(
+    () => undefined,
+    () => undefined,
+  );
 }
 
 export const createBrowserRouter = (routes: RouteObject[], options?: RouterOptions) =>

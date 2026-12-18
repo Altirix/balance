@@ -21,7 +21,7 @@ interface Move {
   drawn: string;
 }
 
-function fakeViewTransitions(): Move[] {
+function fakeViewTransitions({ skipped = false } = {}): Move[] {
   const moves: Move[] = [];
   document.startViewTransition = (update) => {
     const direction = document.documentElement.dataset['nav'];
@@ -31,7 +31,8 @@ function fakeViewTransitions(): Move[] {
     });
     return {
       finished: done,
-      ready: done,
+      // A move cut short by the next one: the browser rejects `ready`.
+      ready: skipped ? Promise.reject(new Error('Transition was skipped')) : done,
       updateCallbackDone: done,
       skipTransition: () => undefined,
       types: new Set<string>(),
@@ -96,6 +97,16 @@ describe('moving between screens', () => {
     expect(moves[0]?.drawn).toContain('One expense');
   });
 
+  it('changes the screen without an error when the next move cuts the animation short', async () => {
+    const moves = fakeViewTransitions({ skipped: true });
+    const router = open('/expenses');
+
+    await act(() => router.navigate('/expenses/e1'));
+
+    await expect.poll(() => moves.length).toBe(1);
+    expect(screen.getByText('One expense')).toBeInTheDocument();
+  });
+
   it('clears the direction once the move has finished', async () => {
     const moves = fakeViewTransitions();
     const router = open('/expenses');
@@ -104,6 +115,25 @@ describe('moving between screens', () => {
 
     await expect.poll(() => moves.length).toBe(1);
     await expect.poll(() => document.documentElement.dataset['nav']).toBeUndefined();
+  });
+
+  it('changes the screen at once, with no view transition, under reduced motion', async () => {
+    const moves = fakeViewTransitions();
+    const media = window.matchMedia;
+    window.matchMedia = (query: string) => ({
+      ...media(query),
+      matches: query === '(prefers-reduced-motion: reduce)',
+    });
+    try {
+      const router = open('/expenses');
+
+      await act(() => router.navigate('/expenses/e1'));
+
+      expect(screen.getByText('One expense')).toBeInTheDocument();
+      expect(moves).toEqual([]);
+    } finally {
+      window.matchMedia = media;
+    }
   });
 
   it('changes the screen at once in a browser without view transitions', async () => {

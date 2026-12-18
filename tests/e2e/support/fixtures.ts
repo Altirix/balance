@@ -277,6 +277,10 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         locale: 'en-GB',
         timezoneId: 'Europe/London',
         permissions: ['clipboard-read', 'clipboard-write'],
+        // Taps and screens land at once (styles/motion.css stands still under reduced motion), so
+        // a test that measures or drags right after a tap never catches a sheet mid-rise. The
+        // moves still run through the router's view transitions; test/screen-moves covers them.
+        reducedMotion: 'reduce',
       });
       contexts.push(context);
       if (frozenClock !== undefined) await freezeClock(context, frozenClock);

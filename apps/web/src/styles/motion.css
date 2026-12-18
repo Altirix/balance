@@ -95,12 +95,14 @@
 /*
  * Screens (app/router.tsx starts a view transition on each move and marks its direction on <html>
  * as data-nav). The content moves; the header and tab bar stay put.
+ * Names are set only while a move runs: a named element is its own stacking context, which would
+ * trap a sheet drawn inside the page under the tab bar.
  */
-.app-main {
+:root[data-nav] .app-main {
   view-transition-name: screen;
 }
 
-.bottom-nav {
+:root[data-nav] .bottom-nav {
   view-transition-name: tab-bar;
 }
 
@@ -139,11 +141,11 @@
  * Wide window: a panel (features/layout/panels.ts) slides in beside the page it opened from, and
  * the page under it stays still. Moving between two panels cross-fades.
  */
-.app-desk__main {
+:root[data-nav] .app-desk__main {
   view-transition-name: desk-page;
 }
 
-.desk-panel {
+:root[data-nav] .desk-panel {
   view-transition-name: desk-panel;
 }
 
