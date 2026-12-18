@@ -1020,17 +1020,19 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/activity/DeletedView.tsx": {
+  "apps/web/src/screens/activity/DeletedItem.tsx": {
     "@eslint-react/no-array-index-key": {
       "count": 1
     },
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/activity/DeletedView.tsx": {
+    "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
   },

@@ -92,6 +92,8 @@ export interface ActivityEntry {
   what: string;
   /** The same as label and value rows, for the change card of a wide window. */
   rows: readonly PanelRow[];
+  /** True when the rows are the item's own facts (a new or deleted item), not a field diff. */
+  factRows: boolean;
   /** Present when the server flagged a conflict (D07). */
   conflict: readonly ConflictVersion[] | null;
   filters: readonly FilterKey[];

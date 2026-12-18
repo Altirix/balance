@@ -1,10 +1,11 @@
 import { useId } from 'react';
-import { Money } from '../../components/AmountHero';
+import { Money, TitleLevel } from '../../components/AmountHero';
 import { ChildLink } from '../../components/ChildLink';
 import { UndoIcon } from '../../components/icons';
 import { clockOf, formatWhen, type ActivityEntry } from '../../features/activity';
 import type { PanelRow } from '../../features/activity/lines';
 import { t } from '../../i18n';
+import { DeletedItem } from './DeletedItem';
 import { Versions } from './Versions';
 
 interface Props {
@@ -12,15 +13,16 @@ interface Props {
   timeZone: string;
   ownDevice: boolean;
   undo: { label: string; onUndo: (entry: ActivityEntry) => void } | null;
-  /** Where the item opens: the expense, or the read-only view of a deleted one. */
+  /** Where the item opens. A deleted item shows in the card itself instead. */
   link: (NonNullable<ActivityEntry['target']> & { path: string }) | null;
 }
 
 /**
  * The change card of a wide window (board DesktopActivity), built from the Expense detail parts:
  * the item's name and amount, its fields (or the changed ones, old value struck through), who
- * made the change and when, then Undo change and the item's link side by side. A conflict shows
- * both versions under them.
+ * made the change and when, then Undo change and the item's link side by side. A deleted item
+ * shows in the card as its deleted screen does (struck title, who deleted it, shares, Restore).
+ * A conflict shows both versions under them.
  */
 export function ChangeCard({ entry, timeZone, ownDevice, undo, link }: Props) {
   const c = t.activity.panel.card;
@@ -32,59 +34,81 @@ export function ChangeCard({ entry, timeZone, ownDevice, undo, link }: Props) {
     [c.when, formatWhen(entry.at, timeZone)],
   ];
   if (entry.laterBy !== null) change.push([c.later, c.editedAgain(entry.laterBy)]);
+  const deleted = entry.target?.kind === 'deleted' ? entry.target.entityId : null;
+  const rows =
+    entry.rows.length === 0 || (deleted !== null && entry.factRows) ? null : (
+      <dl className="detail-list">
+        {entry.rows.map((row) => (
+          <Row row={row} key={'text' in row ? row.text : row.label} />
+        ))}
+      </dl>
+    );
+  const changeCard = (
+    <section className="card-section" aria-labelledby={sectionId}>
+      <h3 id={sectionId} className="section-label">
+        {c.section}
+      </h3>
+      <dl className="detail-list">
+        {change.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+  // A deleted item shows here as its deleted screen does; it has no screen of its own to open.
+  const opens = deleted === null ? link : null;
+  const actions =
+    undo === null && opens === null ? null : (
+      <div className="detail-actions__row">
+        {undo === null ? null : (
+          <button
+            type="button"
+            className="button button--secondary"
+            aria-label={undo.label}
+            onClick={() => undo.onUndo(entry)}
+          >
+            <UndoIcon className="icon" />
+            {c.undo}
+          </button>
+        )}
+        {opens === null ? null : (
+          <ChildLink className="button button--secondary" to={opens.path} aria-label={opens.label}>
+            {t.activity.panel.openExpense}
+          </ChildLink>
+        )}
+      </div>
+    );
   return (
     <section
       className="expense-detail activity-card"
       id="activity-changed"
       aria-label={c.label(clockOf(entry.at, timeZone))}
     >
-      <div className="amount-hero-text">
-        <h2 className="amount-hero__title">{entry.subject ?? entry.sentence}</h2>
-        {entry.amount === null ? null : (
-          <p className="amount-hero__amount">
-            <Money text={entry.amount} />
-          </p>
-        )}
-      </div>
-      {entry.rows.length === 0 ? null : (
-        <dl className="detail-list">
-          {entry.rows.map((row) => (
-            <Row row={row} key={'text' in row ? row.text : row.label} />
-          ))}
-        </dl>
-      )}
-      <section className="card-section" aria-labelledby={sectionId}>
-        <h3 id={sectionId} className="section-label">
-          {c.section}
-        </h3>
-        <dl className="detail-list">
-          {change.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      {undo === null && link === null ? null : (
-        <div className="detail-actions__row">
-          {undo === null ? null : (
-            <button
-              type="button"
-              className="button button--secondary"
-              aria-label={undo.label}
-              onClick={() => undo.onUndo(entry)}
-            >
-              <UndoIcon className="icon" />
-              {c.undo}
-            </button>
-          )}
-          {link === null ? null : (
-            <ChildLink className="button button--secondary" to={link.path} aria-label={link.label}>
-              {link.kind === 'open' ? t.activity.panel.openExpense : t.activity.panel.viewDeleted}
-            </ChildLink>
-          )}
-        </div>
+      {deleted === null ? (
+        <>
+          <div className="amount-hero-text">
+            <h2 className="amount-hero__title">{entry.subject ?? entry.sentence}</h2>
+            {entry.amount === null ? null : (
+              <p className="amount-hero__amount">
+                <Money text={entry.amount} />
+              </p>
+            )}
+          </div>
+          {rows}
+          {changeCard}
+          {actions}
+        </>
+      ) : (
+        <TitleLevel value={2}>
+          <DeletedItem entityId={deleted} onRestored={() => undefined}>
+            {rows}
+            {changeCard}
+            {actions}
+          </DeletedItem>
+        </TitleLevel>
       )}
       {conflict.length === 0 ? null : <Versions conflict={conflict} />}
     </section>
