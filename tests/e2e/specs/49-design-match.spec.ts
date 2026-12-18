@@ -1001,7 +1001,10 @@ const REACH: Record<string, Reach> = {
   'expense-photos': async (page) => {
     await expenseWithPhotos(page);
     await page.getByRole('button', { name: 'Open photo 1 of 2' }).click();
-    await page.getByRole('dialog', { name: 'Photos' }).getByRole('img').waitFor();
+    await page
+      .getByRole('dialog', { name: 'Photos' })
+      .getByRole('group', { name: 'Photo of the receipt or expense' })
+      .waitFor();
   },
   'expense-detail': async (page) => {
     await openExpense(page, 'Groceries');

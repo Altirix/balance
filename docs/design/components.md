@@ -343,7 +343,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 ### `Segments`
 
-[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 3 files: components, screens/expenses, screens/scan.
+[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 4 files: components, screens/expenses, screens/receipt-pictures, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |

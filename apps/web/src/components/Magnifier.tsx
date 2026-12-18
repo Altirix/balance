@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-restricted-imports -- the lens is view state of one pointer, kept for no other screen; the effect adds a non-passive touchmove listener (outside React) so a held finger does not scroll the page
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import '../styles/magnifier.css';
 
@@ -109,6 +110,7 @@ interface MagnifierProps {
   view?: MagnifierBox;
   className?: string;
   label: string;
+  testId?: string;
   /** Read lines, in picture units: over one, the lens shows the whole line. */
   lines?: readonly MagnifierBox[];
   /** Drawn over the picture and not magnified, such as clickable line outlines. */
@@ -193,6 +195,7 @@ export function Magnifier(props: MagnifierProps) {
       viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
       role="group"
       aria-label={props.label}
+      data-testid={props.testId}
       ref={svgRef}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
