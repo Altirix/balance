@@ -8,7 +8,7 @@ import {
 } from '@balance/schema';
 import { getGroup, groupAuth } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
-import { countWaiting } from '../../group/local';
+import { countWaiting } from '../../sync/waiting';
 import { IMPORT_JOB_KEY_PREFIX } from './constants';
 
 /**

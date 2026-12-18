@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BalanceDb, DB_VERSION, type OutboxRow } from '../src/db/schema';
-import { countWaiting } from '../src/group/local';
+import { countWaiting } from '../src/sync/waiting';
 
 /*
  * The waiting count of a group comes from the `[group_id+state]` index of version 6 (0.6

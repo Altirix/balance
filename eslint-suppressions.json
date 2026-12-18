@@ -886,11 +886,6 @@
       "count": 1
     }
   },
-  "apps/web/src/group/local.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "apps/web/src/i18n/en.currency.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1

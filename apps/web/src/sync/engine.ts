@@ -10,7 +10,8 @@ import {
 import { openGroupStream, type StreamMessage } from '../api/stream';
 import { getDb, type BalanceDb } from '../db/schema';
 import { forgetDeletedGroup } from '../group/deleted';
-import { countWaiting, groupRange, isWaiting } from '../group/local';
+import { groupRange } from '../group/local';
+import { countWaiting, isWaiting } from './waiting';
 import { recoverCredentials } from '../group/security';
 import { createStore, type Store } from '../state/create-store';
 import { setPendingCount, setSyncError, setSyncing } from '../state/sync-status';

@@ -8,7 +8,7 @@ import { TrashIcon } from '../../components/icons';
 import { useGroupState } from '../../features/expenses/state';
 import { EXPORT_PATH } from '../../features/export/constants';
 import { deleteGroup, type DeleteOutcome } from '../../group/deleted';
-import { countWaiting } from '../../group/local';
+import { countWaiting } from '../../sync/waiting';
 import { t } from '../../i18n';
 
 const s = t.groupDelete;

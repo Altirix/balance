@@ -10,7 +10,8 @@ import {
 import { ApiError, invalidResponse, type PushOutcome } from '../api/client';
 import type { BalanceDb, EventRow, OutboxRow } from '../db/schema';
 import { rateCacheSignature } from '../fx/cache';
-import { groupRange, isWaiting } from '../group/local';
+import { groupRange } from '../group/local';
+import { isWaiting } from './waiting';
 import {
   DATA_REJECTED_REJECT_CODE,
   EVENT_TOO_LARGE_CODE,

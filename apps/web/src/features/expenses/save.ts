@@ -1,7 +1,7 @@
 import { ClientEvent } from '@balance/schema';
 import { groupAuth, pushEvents } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
-import { refreshPendingCount } from '../../group/local';
+import { refreshPendingCount } from '../../sync/waiting';
 import { setStorageFull, syncInputs } from '../../state/sync-status';
 import { isStorageFull, StorageFullError } from '../../sync/storage-full';
 

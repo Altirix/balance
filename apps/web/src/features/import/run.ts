@@ -10,13 +10,8 @@ import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb, type EventRow } from '../../db/schema';
 import { buildEnvelope } from '../../group/envelope';
 import { saveMember } from '../../group/queue';
-import {
-  loadEvents,
-  loadOutbox,
-  loadState,
-  queueOutbox,
-  refreshPendingCount,
-} from '../../group/local';
+import { loadEvents, loadOutbox, loadState, queueOutbox } from '../../group/local';
+import { refreshPendingCount } from '../../sync/waiting';
 import { ImportError, sendDeps, syncOutbox, type ImportDeps } from '../export/run-import';
 import { saveEvent } from '../expenses/save';
 import {
