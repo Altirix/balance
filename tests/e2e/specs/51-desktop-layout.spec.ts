@@ -385,6 +385,8 @@ test('on a wide window Back leads the header in one slot, and the group name sta
   const back = header.getByRole('link', { name: 'Back to your data' });
   // The group name that leads the header (the print summary's title is the group's name too).
   const group = header.locator('.app-brand__name').filter({ visible: true });
+  // The print summary loads on first use: measure once its bar is drawn.
+  await expect(back).toBeVisible();
   const backBox = await back.boundingBox();
   const groupBox = await group.boundingBox();
   expect(backBox, 'Back in the header').not.toBeNull();
