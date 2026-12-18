@@ -82,7 +82,7 @@ export function paddleThreads(isolated: boolean, cores: number | undefined): num
 }
 
 /** Threads for this page. */
-export function pageThreads(): number {
+function pageThreads(): number {
   return paddleThreads(
     typeof crossOriginIsolated === 'boolean' && crossOriginIsolated,
     typeof navigator === 'undefined' ? undefined : navigator.hardwareConcurrency,

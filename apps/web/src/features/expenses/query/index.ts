@@ -9,9 +9,9 @@ export {
   queryMatcher,
 } from './doc';
 export type { QueryContext, QueryDoc } from './keys';
-export { parseSearch, type ParsedQuery, type QueryHint, type QueryNode } from './parse';
+export { parseSearch, type ParsedQuery, type QueryNode } from './parse';
 export * from './sheets';
-export { suggestFilter, type QuerySuggestion } from './suggest';
+export { suggestFilter } from './suggest';
 export {
   filterLabel,
   hintParts,

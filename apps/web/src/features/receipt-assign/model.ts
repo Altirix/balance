@@ -17,6 +17,7 @@ import {
   type Split,
 } from '@balance/schema';
 import { defaultParticipantIds, membersForSplit, memberName } from '../expenses/members';
+import { newestFirst } from '../expenses/view';
 import { joinNames } from '../../group/format';
 import { t } from '../../i18n';
 
@@ -270,14 +271,6 @@ export function safeAssignView(
 export function openReceiptIds(state: ProjectionState): string[] {
   return Object.values(state.expenses)
     .filter((e) => !e.deleted && isOpenReceipt(e.data.split))
-    .sort((a, b) =>
-      a.data.expense_date === b.data.expense_date
-        ? a.id < b.id
-          ? 1
-          : -1
-        : a.data.expense_date < b.data.expense_date
-          ? 1
-          : -1,
-    )
+    .sort(newestFirst)
     .map((e) => e.id);
 }
