@@ -128,10 +128,34 @@ function firstUnpostedRun(record: RecurringRecord, lastPosted: string | null): s
   }
 }
 
+/** Latest run date with a stored expense for each of `billIds` that has posted. */
+async function lastPostedDates(
+  tx: Transaction,
+  groupId: string,
+  billIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (billIds.length === 0) return new Map();
+  const rows = await tx
+    .select({
+      billId: recurringOccurrences.recurringBillId,
+      last: sql<string>`max(${recurringOccurrences.occurrenceDate})::text`,
+    })
+    .from(recurringOccurrences)
+    .where(
+      and(
+        eq(recurringOccurrences.groupId, groupId),
+        inArray(recurringOccurrences.recurringBillId, [...billIds]),
+      ),
+    )
+    .groupBy(recurringOccurrences.recurringBillId);
+  return new Map(rows.map((r) => [r.billId, r.last]));
+}
+
 /**
  * Writes the `recurring_bills` row of every bill whose record differs between `before` and
  * `after` (records are immutable, so a changed record is a new object). Runs inside the append
- * transaction after the events and their claims are stored, so `next_due` sees this push.
+ * transaction after the events and their claims are stored, so `next_due` sees this push. Two
+ * statements whatever the number of bills: an import of many bills holds the group lock briefly.
  */
 export async function syncRecurringBills(
   tx: Transaction,
@@ -139,14 +163,29 @@ export async function syncRecurringBills(
   before: ProjectionState,
   after: ProjectionState,
 ): Promise<void> {
-  for (const [id, record] of Object.entries(after.recurring)) {
-    if (before.recurring[id] === record) continue;
-    const active = !record.deleted && !record.paused;
-    const nextDue = active ? firstUnpostedRun(record, await lastPostedDate(tx, groupId, id)) : null;
-    const row = { nextDue, paused: record.paused, deleted: record.deleted };
-    await tx
-      .insert(recurringBills)
-      .values({ groupId, id, ...row })
-      .onConflictDoUpdate({ target: [recurringBills.groupId, recurringBills.id], set: row });
-  }
+  const changed = Object.entries(after.recurring).filter(([id, r]) => before.recurring[id] !== r);
+  if (changed.length === 0) return;
+  const active = changed.filter(([, r]) => !r.deleted && !r.paused).map(([id]) => id);
+  const lastPosted = await lastPostedDates(tx, groupId, active);
+  const rows = changed.map(([id, record]) => ({
+    groupId,
+    id,
+    nextDue:
+      record.deleted || record.paused
+        ? null
+        : firstUnpostedRun(record, lastPosted.get(id) ?? null),
+    paused: record.paused,
+    deleted: record.deleted,
+  }));
+  await tx
+    .insert(recurringBills)
+    .values(rows)
+    .onConflictDoUpdate({
+      target: [recurringBills.groupId, recurringBills.id],
+      set: {
+        nextDue: sql`excluded.next_due`,
+        paused: sql`excluded.paused`,
+        deleted: sql`excluded.deleted`,
+      },
+    });
 }
