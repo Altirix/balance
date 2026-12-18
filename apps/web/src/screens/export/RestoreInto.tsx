@@ -1,13 +1,22 @@
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate } from '../../app/router';
-import { Card, Row, Rows, SelectRow } from '../../components/Card';
+import { Card, Rows, SelectRow } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
-import { RestoreIcon } from '../../components/icons';
+import {
+  BookmarkIcon,
+  CalendarIcon,
+  ReceiptIcon,
+  RepeatIcon,
+  RestoreIcon,
+  SwapIcon,
+  TagIcon,
+  UsersIcon,
+} from '../../components/icons';
+import { ProgressBar } from '../../components/ProgressBar';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { FieldError } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { getDeviceId } from '../../db/identity';
-import { formatSigned } from '../../features/currency/format';
 import { useIsDemoGroup } from '../../features/demo';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import {
@@ -24,7 +33,7 @@ import {
 import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
 import { t } from '../../i18n';
 import { check, fileSha256, refusalText, sendPhotos, type BackupPhotos } from './backup-file';
-import { PickStep } from './BackupParts';
+import { BalancesAfterCard, FactsCard, PickStep, type Fact } from './BackupParts';
 import '../../styles/export.css';
 
 const s = t.exportData.into;
@@ -291,11 +300,16 @@ function RunStatus({ phase, onRetry }: { phase: Phase; onRetry: () => void }) {
   const navigate = useNavigate();
   if (phase.name === 'running') {
     return (
-      <p role="status" className="field__hint">
-        {phase.photos
-          ? t.exportData.import.workingPhotos(phase.sent, phase.total)
-          : s.working(phase.sent, phase.total)}
-      </p>
+      <ProgressBar
+        label={t.exportData.import.progressLabel}
+        max={phase.total}
+        value={phase.sent}
+        status={
+          phase.photos
+            ? t.exportData.import.workingPhotos(phase.sent, phase.total)
+            : s.working(phase.sent, phase.total)
+        }
+      />
     );
   }
   if (phase.name !== 'incomplete') return null;
@@ -374,48 +388,34 @@ interface CheckStepProps {
 function CheckStep({ prepared, plan, groupName }: CheckStepProps) {
   const p = prepared.preview;
   const i = t.exportData.import;
-  const facts: [string, string | number][] = [
-    [t.common.groupName, p.groupName],
-    [t.common.members, p.memberCount],
-    [t.common.expenses, p.expenseCount],
-    [t.common.payments, p.paymentCount],
+  const facts: Fact[] = [
+    [null, t.common.groupName, p.groupName],
+    [UsersIcon, t.common.members, p.memberCount],
+    [ReceiptIcon, t.common.expenses, p.expenseCount],
+    [SwapIcon, t.common.payments, p.paymentCount],
   ];
   if (p.firstDate !== null && p.lastDate !== null) {
-    facts.push([t.common.period, i.previewPeriod(p.firstDate, p.lastDate)]);
+    facts.push([CalendarIcon, t.common.period, i.previewPeriod(p.firstDate, p.lastDate)]);
   }
   const r = plan?.replaced;
   return (
     <>
-      <Card id="restore-file-facts" title={i.previewTitle}>
-        <Rows>
-          {facts.map(([label, value]) => (
-            <Row key={label} label={label}>
-              {value}
-            </Row>
-          ))}
-        </Rows>
-      </Card>
+      <FactsCard id="restore-file-facts" title={i.previewTitle} facts={facts} />
       {r === undefined ? null : (
-        <Card id="restore-replaced" title={s.replacedTitle(groupName)}>
-          <Rows>
-            <Row label={t.common.expenses}>{r.expenses}</Row>
-            <Row label={t.common.payments}>{r.payments}</Row>
-            <Row label={s.ownCategories}>{r.categories}</Row>
-            <Row label={t.common.presets}>{r.presets}</Row>
-            <Row label={t.recurring.title}>{r.bills}</Row>
-          </Rows>
-        </Card>
+        <FactsCard
+          id="restore-replaced"
+          title={s.replacedTitle(groupName)}
+          facts={[
+            [ReceiptIcon, t.common.expenses, r.expenses],
+            [SwapIcon, t.common.payments, r.payments],
+            [TagIcon, s.ownCategories, r.categories],
+            [BookmarkIcon, t.common.presets, r.presets],
+            [RepeatIcon, t.recurring.title, r.bills],
+          ]}
+        />
       )}
       {plan === null ? null : (
-        <Card id="restore-balances" title={i.previewBalances}>
-          <Rows label={i.previewBalances}>
-            {plan.balances.map((row) => (
-              <Row key={row.memberId} label={row.name}>
-                <span className="split-line__amount">{formatSigned(row.amount, p.currency)}</span>
-              </Row>
-            ))}
-          </Rows>
-        </Card>
+        <BalancesAfterCard title={i.previewBalances} currency={p.currency} rows={plan.balances} />
       )}
     </>
   );

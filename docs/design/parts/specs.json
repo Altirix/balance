@@ -193,5 +193,14 @@
       "padding": "8px 16px",
       "font-size": "14px"
     }
+  },
+  "progress": {
+    "Bar": {
+      "height": "8px",
+      "border-radius": "999px"
+    },
+    "Count": {
+      "font-size": "14px"
+    }
   }
 }

@@ -163,6 +163,7 @@ export const exportData = {
         ? '1 photo is not in the file and will not be restored.'
         : `${n} photos are not in the file and will not be restored.`,
     confirm: 'Make a new group',
+    progressLabel: 'Restore progress',
     working: (done: number, total: number) => `Sending the history: ${done} of ${total}.`,
     workingPhotos: (done: number, total: number) => `Sending the photos: ${done} of ${total}.`,
     photosWaiting: (n: number) =>

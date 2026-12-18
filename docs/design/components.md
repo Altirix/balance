@@ -29,6 +29,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Sticky form footer](#part-footer) · 3 follow-ups
 - [Bottom sheet](#part-sheet) · 4 follow-ups
 - [Dropdown](#part-dropdown)
+- [Progress bar](#part-progress)
 
 ## Card and section label
 
@@ -49,7 +50,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 47 files: screens/account (5), screens/balances (5), screens/categories, screens/create-group, screens/expenses (10), screens/export (3), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 46 files: screens/account (5), screens/balances (5), screens/categories, screens/create-group, screens/expenses (10), screens/export (2), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -117,7 +118,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 41 files: screens/account (5), screens/balances, screens/categories (2), screens/create-group, screens/expenses (7), screens/export (3), screens/import (5), screens/members (5), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 40 files: screens/account (5), screens/balances, screens/categories (2), screens/create-group, screens/expenses (7), screens/export (2), screens/import (5), screens/members (5), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -126,11 +127,12 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Row`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 23 files: screens/account (4), screens/balances, screens/expenses (6), screens/export (2), screens/import (3), screens/members (2), screens/recurring (3), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 22 files: screens/account (4), screens/balances, screens/expenses (6), screens/export, screens/import (3), screens/members (2), screens/recurring (3), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
 | `Icon?` | `ComponentType<{ className?: string }>` | A mark before the label, as on More rows (a passkey's device). |
+| `lead?` | `ReactNode` | A mark of its own in place of the icon, such as a member's avatar. |
 | `label` | `ReactNode` |  |
 | `sub?` | `ReactNode` | A short muted line under the label. |
 | `className?` | `string` |  |
@@ -458,7 +460,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 20 files: components, screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (7), screens/members, screens/receipt-assign (3), screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components, screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (7), screens/export, screens/members, screens/receipt-assign (3), screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -967,3 +969,32 @@ Canvas board: **PartDropdown** (page "Shared parts"). Classes: `.dropdown`, `.dr
 | `invalid?` | `boolean` |  |
 | `disabled?` | `boolean` |  |
 | `onChange` | `(option: T) => void` |  |
+
+## Progress bar
+
+<a id="part-progress"></a>
+
+The one bar for work done in steps: restoring a backup (history, then photos), the Settle Up and Splitwise import, reading a receipt, the camera's way to the next photo and the reader download. A rounded track with the primary fill; the count in words sits under it and is read out as it moves. With no total yet (making the group) a short fill sweeps the track (a still, faded bar under reduced motion).
+
+Canvas board: **PartProgress** (page "Shared parts"). Classes: `.progress-bar`, `.progress`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/progress.light.webp" width="300" alt="Progress bar, light"></td><td><img src="parts/progress.dark.webp" width="300" alt="Progress bar, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Bar | height 8px · border-radius 999px |
+| Count | font-size 14px |
+
+### `ProgressBar`
+
+[components/ProgressBar.tsx](../../apps/web/src/components/ProgressBar.tsx). 6 files: screens/export (2), screens/import, screens/scan (3).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `string` | The bar's accessible name ("Reading the receipt", "Restore progress"). |
+| `value?` | `number` | How far along, out of `max`. Leave out while the length is not known yet: the bar sweeps. |
+| `max?` | `number` |  |
+| `status?` | `string` | The count in words under the bar ("Sending the photos: 121 of 131."), read out as it moves. |
+| `size?` | `'thin'` | `thin`: a slim line beside text (the reader download). |
+| `className?` | `string` |  |
