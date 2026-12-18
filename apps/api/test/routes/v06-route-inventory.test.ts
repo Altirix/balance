@@ -390,3 +390,35 @@ describe('member links', () => {
     expect(group.member_links?.map((l) => l.member_id)).toEqual([CREATOR]);
   });
 });
+
+describe('body caps', () => {
+  /** Routes that read a raw file in chunks under their own cap (attachment upload, scan). */
+  const RAW_BODY = ['PUT /v1/groups/:id/attachments/:attachmentId', 'POST /v1/groups/:id/scan'];
+
+  it('refuse a JSON body over the limit on every other route that takes a body', async () => {
+    const small = fullApp(t, { config: { maxBodyBytes: 1_024, version: 'test' } });
+    try {
+      const g = await createGroup(small.app);
+      const body = JSON.stringify({ pad: 'x'.repeat(2_048) });
+      const withBody = Object.keys(ROUTES).filter(
+        (key) => !key.startsWith('GET ') && !RAW_BODY.includes(key),
+      );
+      expect(withBody.length).toBeGreaterThan(30);
+      for (const key of withBody) {
+        const [method, path] = concrete(key, g.id);
+        const res = await small.app.request(path, {
+          method,
+          body,
+          headers: {
+            ...bearer(g.token),
+            'content-type': 'application/json',
+            'content-length': String(body.length),
+          },
+        });
+        expect({ key, status: res.status }).toEqual({ key, status: 413 });
+      }
+    } finally {
+      small.scan.close();
+    }
+  });
+});
