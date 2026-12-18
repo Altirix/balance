@@ -170,9 +170,6 @@ function createRouter(routes: RouteObject[], entries: Entries, options: RouterOp
       const replace = options.replace ?? pathOf(location) === pathOf(router.state.location);
       if (replace) entries.replace(location);
       else entries.push(location);
-      // A new screen opens at its top. Before it draws, so a screen that keeps its own place (the
-      // Expenses list, the page under a desktop panel) puts it back after. Back keeps the browser's.
-      if (location.pathname !== router.state.location.pathname) entries.toTop();
       set({ location, historyAction: replace ? 'REPLACE' : 'PUSH' });
       return Promise.resolve();
     }) as NavigateFunction,
@@ -181,20 +178,34 @@ function createRouter(routes: RouteObject[], entries: Entries, options: RouterOp
       stop = null;
     },
   };
+  let moves = 0;
   const set = (state: RouterState, animated = false) => {
-    const from = router.state.location.pathname;
+    const move = ++moves;
     const apply = () => {
+      // A new screen opens at its top. Just before it draws, so a screen that keeps its own place
+      // (the Expenses list, the page under a desktop panel) puts it back. Back keeps the browser's.
+      const moved = state.location.pathname !== router.state.location.pathname;
+      if (moved && state.historyAction !== 'POP') entries.toTop();
       router.state = state;
       for (const listener of listeners) listener();
     };
-    if (animated) {
-      apply();
+    const go = () => {
+      // A later move replaced this one while its screen loaded.
+      if (move !== moves) return;
+      if (animated) apply();
+      else if (!screensMove()) apply();
+      else moveScreens(apply, directionOf(router.state.location.pathname, state.location.pathname));
+    };
+    if (options.ready === undefined || !screensMove()) {
+      go();
       return;
     }
-    const to = state.location.pathname;
-    const elements = matchRoutes(routes, to)?.branch.map((r) => r.element) ?? [];
-    const ready = options.ready?.(elements) ?? Promise.resolve();
-    moveScreens(apply, directionOf(from, to), ready);
+    // The old screen stays, and answers taps, until the new one's code is in: then it moves to a
+    // whole screen, never to a loading block. A slow chunk (a bad connection) waits no longer
+    // than SCREEN_WAIT_MS, then the screen shows its own loading state.
+    const elements = matchRoutes(routes, state.location.pathname)?.branch.map((r) => r.element);
+    const ready = options.ready(elements ?? []);
+    Promise.race([ready, delay(SCREEN_WAIT_MS)]).then(go, go);
   };
   return router;
 }
@@ -208,8 +219,8 @@ function directionOf(from: string, to: string): Direction {
   return b > a ? 'forward' : b < a ? 'back' : 'across';
 }
 
-/** The longest the old screen stays frozen while the new one loads its code. */
-const SCREEN_WAIT_MS = 300;
+/** The longest the old screen stays while the new one loads its code. */
+const SCREEN_WAIT_MS = 1000;
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -217,25 +228,23 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * Draws the move between two screens as a view transition (styles/motion.css), marked with its
  * direction on <html>. Browsers without view transitions, and reduced motion, just change the screen.
  */
-function moveScreens(apply: () => void, direction: Direction, ready: Promise<void>) {
-  if (
-    typeof document === 'undefined' ||
-    document.startViewTransition === undefined ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ) {
-    // Reduced motion: the screen changes at once, with no frozen frame while the next one loads.
-    apply();
-    return;
-  }
+/**
+ * Whether a move between screens is drawn: not in a browser without view transitions (nor in
+ * tests), and not under reduced motion. Then the screen changes at once, as it always did, and a
+ * screen opened for the first time shows its own loading state while its code comes.
+ */
+function screensMove(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    document.startViewTransition !== undefined &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function moveScreens(apply: () => void, direction: Direction) {
   const root = document.documentElement;
   root.dataset['nav'] = direction;
-  const move = document.startViewTransition(async () => {
-    flushSync(apply);
-    // A screen opened for the first time draws a moment after its chunk: wait for both, so the
-    // new picture is the screen and not a blank. A slow chunk does not hold the old picture long.
-    await Promise.race([ready, delay(SCREEN_WAIT_MS)]);
-    await delay(0);
-  });
+  const move = document.startViewTransition(() => flushSync(apply));
   const clear = () => {
     if (root.dataset['nav'] === direction) delete root.dataset['nav'];
   };

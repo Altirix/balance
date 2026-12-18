@@ -77,7 +77,7 @@ describe('moving between screens', () => {
     expect(screen.getByText('Balances')).toBeInTheDocument();
   });
 
-  it('takes the new picture only once the opened screen is ready to draw', async () => {
+  it('keeps the old screen until the opened one is ready to draw, then moves to it whole', async () => {
     const moves = fakeViewTransitions();
     let ready = false;
     const router = open('/expenses', {
@@ -91,6 +91,7 @@ describe('moving between screens', () => {
     });
 
     await act(() => router.navigate('/expenses/e1'));
+    expect(screen.getByText('Expenses list')).toBeInTheDocument();
 
     await expect.poll(() => moves.length).toBe(1);
     expect(ready).toBe(true);
