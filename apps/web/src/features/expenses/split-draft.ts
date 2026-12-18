@@ -269,7 +269,8 @@ function moneyBalance(total: number | null, shareSum: number): SplitBalance {
   return { kind: gap > 0 ? 'short' : 'over', unit: 'money', gap: Math.abs(gap) };
 }
 
-function sumMinor(values: readonly number[], currency: string): number | null {
+/** The sum of minor amounts, or null when core refuses one of them. */
+export function sumMinor(values: readonly number[], currency: string): number | null {
   try {
     return sum(
       values.map((v) => money(v, currency)),
@@ -281,7 +282,7 @@ function sumMinor(values: readonly number[], currency: string): number | null {
 }
 
 /** The error code of a thrown value, or rethrow when it is not a split error. */
-function codeOf(error: unknown): SplitErrorCode {
+export function splitErrorCode(error: unknown): SplitErrorCode {
   if (error instanceof SplitError) return error.code;
   throw error;
 }
@@ -387,7 +388,7 @@ function sharesOf(
     if (method !== 'exact') computeShares(PROBE_TOTAL, split, context);
     return { shares: null, error: null };
   } catch (e) {
-    return { shares: null, error: codeOf(e) };
+    return { shares: null, error: splitErrorCode(e) };
   }
 }
 
@@ -534,7 +535,7 @@ function itemShares(
       error: null,
     };
   } catch (e) {
-    return { split, shares: null, error: codeOf(e) };
+    return { split, shares: null, error: splitErrorCode(e) };
   }
 }
 
@@ -575,7 +576,7 @@ function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluatio
   try {
     preview = itemSplitPreview(inputs, { memberIds: ctx.groupMemberIds });
   } catch (e) {
-    return { ...base, error: codeOf(e), valid: false };
+    return { ...base, error: splitErrorCode(e), valid: false };
   }
   const receiptTotal = preview.receipt.total;
   const namesOk = lines.every((l) => itemNameProblem(l.name) === null);

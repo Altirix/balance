@@ -1,9 +1,7 @@
 import {
-  SplitError,
   money,
   negate,
   splitAmongPayers,
-  sum,
   validatePayerLines,
   type PayerLine,
   type SplitErrorCode,
@@ -11,6 +9,7 @@ import {
 import { MemberId } from '@balance/schema';
 import { amountToInputText } from './format';
 import { parseAmountText } from './money-input';
+import { splitErrorCode, sumMinor } from './split-draft';
 
 /**
  * The "Paid by" control. With two or more payers the total is shared equally between them, and a
@@ -63,22 +62,6 @@ const PENDING: PayersBalance = { kind: 'pending', gap: 0 };
 
 function signed(value: number, total: number, currency: string): number {
   return total < 0 && value !== 0 ? negate(money(value, currency)).amount : value;
-}
-
-function sumMinor(values: readonly number[], currency: string): number | null {
-  try {
-    return sum(
-      values.map((v) => money(v, currency)),
-      currency,
-    ).amount;
-  } catch {
-    return null;
-  }
-}
-
-function codeOf(error: unknown): SplitErrorCode {
-  if (error instanceof SplitError) return error.code;
-  throw error;
 }
 
 /** The payers whose amount was typed: their text is not empty. */
@@ -159,10 +142,10 @@ export function evaluatePayers(draft: PayersDraft, ctx: PayersContext): PayersEv
       );
       return { ...base, lines, valid: true };
     } catch (e) {
-      return { ...base, error: codeOf(e), valid: false };
+      return { ...base, error: splitErrorCode(e), valid: false };
     }
   } catch (e) {
-    return { ...none, error: codeOf(e), balance: PENDING, valid: false };
+    return { ...none, error: splitErrorCode(e), balance: PENDING, valid: false };
   }
 }
 
