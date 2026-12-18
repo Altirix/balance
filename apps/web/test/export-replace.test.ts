@@ -1,4 +1,4 @@
-import { computeBalances } from '@balance/core';
+import { computeBalances, inactiveMembersIn } from '@balance/core';
 import { MAX_PUSH_EVENTS, newId, type ClientEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
@@ -153,6 +153,51 @@ describe('restore a backup into this group', () => {
     const payload = commit?.payload as { source: string; replaced?: string[] };
     expect(payload.source).toBe('backup');
     expect(payload.replaced).toEqual(expect.arrayContaining(result.plan.before.map((e) => e.id)));
+  });
+
+  it('joins every restored member by their first expense, so no restored row shows them as not active', () => {
+    // Arrange: a backup made from an import that joined everyone on the import day.
+    const old = new LogMaker();
+    old.group('Old flat');
+    const ana = old.member('Ana', '2026-12-17');
+    const ben = old.member('Ben', '2026-12-17');
+    const cleo = old.member('Cleo', '2026-12-17');
+    old.expense({
+      title: 'Shop',
+      date: '2023-08-14',
+      amount: 2000,
+      payers: { [ana]: 2000 },
+      shares: { [ana]: 1000, [ben]: 1000 },
+    });
+    old.expense({
+      title: 'Takeaway',
+      date: '2026-11-27',
+      amount: 3000,
+      payers: { [cleo]: 3000 },
+      shares: { [ana]: 1000, [ben]: 1000, [cleo]: 1000 },
+    });
+    const backup = backupOf(old);
+    const { log, ana: hereAna } = targetGroup();
+    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const who = { groupId: log.groupId, memberId: hereAna, deviceId: 'device-of-ana', now: NOW };
+
+    // Act
+    const result = planReplace(backup, log.state, choices, who, SHA);
+    if (!result.ok) throw new Error(`${result.code} ${result.detail ?? ''}`);
+    const { plan } = result;
+    const state = send(log, [...plan.before, ...plan.batch, ...plan.after]).state;
+
+    // Assert: Ana and Ben (matched) and Cleo (new) join on their first restored row.
+    const firstJoin = (name: string) =>
+      Object.values(state.members)
+        .find((m) => m.data.name === name)
+        ?.data.periods.map((p) => p.join_date)
+        .sort()[0];
+    expect(firstJoin('Ana')).toBe('2023-08-14');
+    expect(firstJoin('Ben')).toBe('2023-08-14');
+    expect(firstJoin('Cleo')).toBe('2026-11-27');
+    const live = Object.values(state.expenses).filter((e) => !e.deleted);
+    expect(live.flatMap((e) => inactiveMembersIn(state, e.data))).toEqual([]);
   });
 
   it('gives new IDs each time, so the same backup can be restored twice', () => {

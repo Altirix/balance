@@ -34,9 +34,13 @@ vi.mock('../src/features/attachments/pdf-file', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/pdf-file')>()),
   preparePdf: vi.fn(),
 }));
-vi.mock('../src/features/attachments/pdf-view', () => ({
+vi.mock('../src/features/attachments/pdf-view', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/features/attachments/pdf-view')>()),
   pdfPagePicture: vi.fn(async () => ({
     picture: new Blob(['page'], { type: 'image/png' }),
+    width: 900,
+    height: 1273,
+    lines: [],
     pages: 1,
   })),
 }));

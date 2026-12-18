@@ -7,6 +7,7 @@ import { PlusIcon, ReceiptIcon, SearchIcon } from '../../components/icons';
 import { DayGap } from '../../components/DayGap';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
+import { useMoreOnScroll } from '../../components/useNearView';
 import { dateInZone } from '../../group/events';
 import { daysBetween, formatDayHeading } from '../../group/format';
 import { formatAmount } from '../../features/currency/format';
@@ -33,7 +34,7 @@ import {
 import { SearchPanel } from './SearchPanel';
 import { ExpenseListRow, PaymentListRow } from './ExpenseListRow';
 
-/** Rows drawn first, and added by each "Show more". */
+/** Rows drawn first, and added each time the list's end nears the screen (or "Show more"). */
 export const PAGE_SIZE = 50;
 /** Wait after the last key press before the search runs, in milliseconds. */
 const SEARCH_DELAY_MS = 150;
@@ -62,7 +63,10 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const s = t.expenses.list;
   const location = useLocation();
   const asked = location.state as { restoreList?: boolean; query?: unknown } | null;
-  const comingBack = useNavigationType() === 'POP' || asked?.restoreList === true;
+  // Beside or under a panel (an expense or payment opened from this list on a wide window) the
+  // list is drawn again: it is the same list, so it keeps its search.
+  const behindPanel = location.pathname !== '/expenses';
+  const comingBack = useNavigationType() === 'POP' || asked?.restoreList === true || behindPanel;
   // Read once: Back returns to the same place; Summary's "See in Expenses" asks for a query.
   const [start] = useState(() => (comingBack && memory?.groupId === ctx.groupId ? memory : null));
   const [query, setQuery] = useState(
@@ -89,8 +93,10 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const days = useMemo(() => groupDays(filtered.slice(0, limit), filtered), [filtered, limit]);
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
+  // More rows load while scrolling, before the button comes into view.
+  const more = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
 
-  useKeptPlace(ctx.groupId, start, limit, typed, rows.length > 0);
+  useKeptPlace(ctx.groupId, start, limit, typed, rows.length > 0 && !behindPanel);
   // The search runs a moment after the last key press.
   useEffect(() => {
     if (typed === query) return;
@@ -172,9 +178,10 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
           ))}
           {filtered.length > limit ? (
             <button
+              ref={more.ref}
               type="button"
               className="button button--secondary button--block"
-              onClick={() => setLimit((n) => n + PAGE_SIZE)}
+              onClick={more.more}
             >
               {s.showMore(limit, filtered.length)}
             </button>
@@ -205,13 +212,14 @@ function useKeptPlace(
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-  // Keep what Back needs when the list is left.
-  useEffect(
-    () => () => {
+  // Keep what Back needs. Kept as it changes, not only when the list is left: opening a panel
+  // draws the list again before this one is gone, and the new one reads it straight away.
+  useEffect(() => {
+    memory = { groupId, y: scrollY.current, limit, query: typed };
+    return () => {
       memory = { groupId, y: scrollY.current, limit, query: typed };
-    },
-    [groupId, limit, typed],
-  );
+    };
+  }, [groupId, limit, typed]);
   useLayoutEffect(() => {
     if (restored.current || !shown) return;
     restored.current = true;

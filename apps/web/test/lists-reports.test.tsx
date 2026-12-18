@@ -22,6 +22,7 @@ import { formatDayHeading as dayLabel } from '../src/group/format';
 import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';
 import { seedWithDan } from './expenses-support';
+import { fakeScreenWatch } from './near-view-support';
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -222,6 +223,23 @@ describe('expenses list screen', () => {
       within(chips).getByRole('button', { name: en.search.panel.removeFilter('Mine') }),
     );
     expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('');
+  }, 60_000);
+
+  it('loads more expenses while scrolling, before the button is reached', async () => {
+    const watch = fakeScreenWatch();
+    const total = PAGE_SIZE * 2 + 5;
+    await seedMany(total);
+    renderAt('/expenses');
+    await screen.findAllByRole('link', { name: /^Item \d+, £\u202f10.00/ });
+    expect(listRows()).toHaveLength(PAGE_SIZE);
+
+    watch.scrollNear(screen.getByRole('button', { name: l.showMore(PAGE_SIZE, total) }));
+    expect(listRows()).toHaveLength(PAGE_SIZE * 2);
+
+    // The end of the list comes near again: the rest follows and the button goes.
+    watch.scrollNear(screen.getByRole('button', { name: l.showMore(PAGE_SIZE * 2, total) }));
+    expect(listRows()).toHaveLength(total);
+    expect(screen.queryByRole('button', { name: /Show more expenses/ })).toBeNull();
   }, 60_000);
 
   it('shows the filter row only once the search is open', async () => {

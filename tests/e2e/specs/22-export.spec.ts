@@ -62,9 +62,9 @@ test('CSV download, then a JSON copy replaces the group data, and Activity undoe
     buffer: Buffer.from(json.text, 'utf8'),
   });
   await expect(a.page.getByText('Step 1 of 2 · Balance backup')).toBeVisible();
-  await expect(a.page.getByRole('heading', { name: 'Replaced in Flat 12' })).toBeVisible();
-  await a.page.getByRole('button', { name: 'Next' }).click();
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
+  await a.page.getByRole('button', { name: 'Next' }).click();
+  await expect(a.page.getByRole('heading', { name: 'Replaced in Flat 12' })).toBeVisible();
   await a.page.getByRole('button', { name: 'Replace Flat 12’s data' }).click();
   const confirm = a.page.getByRole('alertdialog', { name: 'Replace Flat 12’s data?' });
   await confirm.getByRole('button', { name: 'Replace for everyone' }).click();

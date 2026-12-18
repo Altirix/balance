@@ -129,11 +129,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/receipt-assign/LineRow.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/receipt-assign/ReceiptAssign.tsx": {
     "max-lines-per-function": {
       "count": 1

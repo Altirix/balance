@@ -3,6 +3,7 @@ import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { MemberChip } from '../../components/MemberChip';
 import { PageHeader } from '../../components/PageHeader';
 import { CheckIcon } from '../../components/icons';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
@@ -17,9 +18,11 @@ import {
 import { itemNumbers } from '../../features/expenses/item-numbers';
 import { toggleAssignee } from '../../features/expenses/item-people';
 import { itemsGap, type ItemsGap } from '../../features/expenses/items-card';
+import { useWide } from '../../features/layout/wide';
 import type { MemberOption } from '../../features/expenses/members';
 import { parseAmountText, type AmountError } from '../../features/expenses/money-input';
 import {
+  lineAfterDelete,
   newItemLine,
   type ItemLineDraft,
   type ItemsDraft,
@@ -92,6 +95,7 @@ export default function ItemsView(props: ItemsViewProps) {
     setLines(items.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const openLine = editing === null ? undefined : items.lines.find((l) => l.id === editing.line);
   const desk = useDesk(openLine?.id ?? null, props.desk !== undefined);
+  const wide = useWide();
   const pane = props.desk?.pane(items.lines) ?? null;
   const done = () => {
     setOpen(null);
@@ -181,7 +185,9 @@ export default function ItemsView(props: ItemsViewProps) {
           onOpen={(id, from) => setOpen(id === null ? null : { line: id, isNew: false }, from)}
           onPatch={(patch) => patchLine(openLine.id, patch)}
           onDelete={() => {
-            setOpenState(null);
+            // On a wide window the next item opens, so deleting a run needs no trip back to it.
+            const next = wide ? lineAfterDelete(items.lines, openLine.id) : null;
+            setOpenState(next === null ? null : { line: next, isNew: false });
             setLines(items.lines.filter((l) => l.id !== openLine.id));
           }}
         />
@@ -454,16 +460,14 @@ function People(props: {
       </p>
       <div role="group" aria-labelledby="items-view-choosing" className="items-view__people">
         {props.members.map((m) => (
-          <button
+          <MemberChip
             key={m.id}
-            type="button"
-            className="items-view__person"
+            name={m.name}
+            tone={props.tones.get(m.id) ?? 0}
+            text={m.id === props.meId ? c.you : m.name}
             aria-pressed={m.id === props.chosenId}
             onClick={() => props.onChoose(m.id)}
-          >
-            <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
-            {m.id === props.meId ? c.you : m.name}
-          </button>
+          />
         ))}
       </div>
     </>

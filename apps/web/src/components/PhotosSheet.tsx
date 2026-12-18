@@ -1,7 +1,7 @@
 import { useId, useRef, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { BottomSheet } from './BottomSheet';
-import { PlusIcon, TrashIcon } from './icons';
+import { ExpandIcon, PlusIcon, TrashIcon } from './icons';
 import { useModal } from './useModal';
 import '../styles/photos-sheet.css';
 
@@ -41,12 +41,18 @@ interface PhotosSheetProps {
   notice?: ReactNode;
   /** Leave out to show the photos only (the demo group). */
   edit?: Edit;
+  /**
+   * Opens the page full screen to zoom: a tap on it or the Enlarge button over it. Left out
+   * while there is no picture to enlarge.
+   */
+  onEnlarge?: (() => void) | undefined;
   onClose: () => void;
 }
 
 /**
  * The Photos sheet (boards ExpensePhotos, ScanItemsPhotos): one photo per page, "‹ 1 of 2 ›",
- * a swipe or the arrow keys to turn, then Retake photo N, Remove and Add a photo. On a phone it
+ * a swipe or the arrow keys to turn, a tap or the Enlarge button (top right) to open it full
+ * screen, then Retake photo N, Remove and Add a photo. On a phone it
  * closes with a swipe down or the backdrop, so the × is kept for screen readers only.
  */
 export function PhotosSheet(props: PhotosSheetProps) {
@@ -54,8 +60,11 @@ export function PhotosSheet(props: PhotosSheetProps) {
   const uid = useId();
   const modal = useModal(props.onClose, false);
   const swipeFrom = useRef<number | null>(null);
+  // A swipe that turned the page is not also a tap that enlarges it.
+  const swiped = useRef(false);
+  const enlarge = useRef<HTMLButtonElement>(null);
 
-  const { pager } = props;
+  const { pager, onEnlarge } = props;
   const can = (step: -1 | 1) =>
     pager === undefined
       ? index + step >= 0 && index + step < count
@@ -88,15 +97,34 @@ export function PhotosSheet(props: PhotosSheetProps) {
       onClose={props.onClose}
     >
       <div
-        className="photos-sheet__page"
+        className={`photos-sheet__page${onEnlarge === undefined ? '' : ' photos-sheet__page--zoom'}`}
         onPointerDown={(event) => (swipeFrom.current = event.clientX)}
         onPointerUp={(event) => {
           const moved = event.clientX - (swipeFrom.current ?? event.clientX);
           swipeFrom.current = null;
-          if (Math.abs(moved) >= SWIPE_PX) turn(moved > 0 ? -1 : 1);
+          swiped.current = Math.abs(moved) >= SWIPE_PX;
+          if (swiped.current) turn(moved > 0 ? -1 : 1);
+        }}
+        onClick={(event) => {
+          if (onEnlarge === undefined || swiped.current) return;
+          if ((event.target as Element).closest('button') !== null) return;
+          // Focus comes back to Enlarge when the full-screen view closes, as after its press.
+          enlarge.current?.focus();
+          onEnlarge();
         }}
       >
         {props.children}
+        {onEnlarge === undefined ? null : (
+          <button
+            ref={enlarge}
+            type="button"
+            className="icon-button icon-button--framed photos-sheet__enlarge"
+            aria-label={v.enlarge}
+            onClick={onEnlarge}
+          >
+            <ExpandIcon className="icon" />
+          </button>
+        )}
       </div>
       {can(-1) || can(1) || pager !== undefined ? (
         <div className="photos-sheet__pager">

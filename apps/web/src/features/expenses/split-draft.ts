@@ -169,6 +169,16 @@ export function newItemLine(name = ''): ItemLineDraft {
   return { id: newId(), name, price: '', assignees: [] };
 }
 
+/**
+ * The line to open once `id` is deleted, so a wide window can go on down the list without a trip
+ * back to it: the one after, or the one before when the last goes. Null when none is left.
+ */
+export function lineAfterDelete(lines: readonly ItemLineDraft[], id: string): string | null {
+  const at = lines.findIndex((l) => l.id === id);
+  if (at === -1) return null;
+  return (lines[at + 1] ?? lines[at - 1])?.id ?? null;
+}
+
 /** What the split needs to know about the expense. */
 export interface SplitContext {
   /** Signed expense amount in minor units, or null while the amount is not valid. */

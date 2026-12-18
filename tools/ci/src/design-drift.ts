@@ -109,15 +109,28 @@ interface Evaluates {
   evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
 }
 
-/** The drift score of two PNGs, in percent with one decimal, measured in the page's canvas. */
+/** A box of a picture in pixels, from its top left corner. */
+export interface PictureBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The drift score of two PNGs, in percent with one decimal, measured in the page's canvas.
+ * `hidden`: boxes painted the same grey in both pictures before they are compared, for parts
+ * that differ on every run (a time the server stamps), so they never move the score.
+ */
 export async function driftScore(
   page: Evaluates,
   app: Buffer,
   board: Buffer,
   cells: DriftCells,
+  hidden: readonly PictureBox[] = [],
 ): Promise<number> {
   return page.evaluate(
-    async ({ app, board, cell, threshold, shift }) => {
+    async ({ app, board, cell, threshold, shift, hidden }) => {
       const load = async (b64: string) => {
         const img = new Image();
         img.src = `data:image/png;base64,${b64}`;
@@ -136,6 +149,8 @@ export async function driftScore(
         ctx.fillStyle = '#ff00ff';
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0);
+        ctx.fillStyle = '#808080';
+        for (const box of hidden) ctx.fillRect(box.x, box.y, box.width, box.height);
         return ctx.getImageData(0, 0, width, height).data;
       };
       const p = pixels(a);
@@ -183,6 +198,7 @@ export async function driftScore(
       cell: cells.cell,
       threshold: cells.threshold,
       shift: cells.shift,
+      hidden: [...hidden],
     },
   );
 }

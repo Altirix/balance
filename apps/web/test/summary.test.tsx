@@ -1,11 +1,12 @@
 import { categoryById, newId } from '@balance/schema';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { formatMonth, formatPercent, rangeFor } from '../src/features/summary';
+import { formatDayShort, formatMonth, formatPercent, rangeFor } from '../src/features/summary';
+import { longDay } from '../src/screens/expenses/MonthCalendar';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
@@ -245,12 +246,33 @@ describe('summary screen', () => {
     renderSummary();
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
-    const from = screen.getByLabelText(en.common.from);
-    expect(from).toHaveValue(`${TODAY.slice(0, 7)}-01`);
-    expect(screen.getByLabelText(en.common.to)).toHaveValue(TODAY);
+    const from = screen.getByRole('button', { name: en.common.from });
+    expect(from).toHaveTextContent(formatDayShort(`${TODAY.slice(0, 7)}-01`));
+    expect(screen.getByRole('button', { name: en.common.to })).toHaveTextContent(
+      formatDayShort(TODAY),
+    );
     expect(await findHeroAmount('£ 120.00')).toBeInTheDocument();
-    fireEvent.change(from, { target: { value: lastMonthDate() } });
+  });
+
+  it('picks the From day on the app date sheet, widening the range', async () => {
+    await seedBalancesGroup(GROUP);
+    renderSummary();
+    await findHeroAmount('£ 120.00');
+    await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.from }));
+    const sheet = await screen.findByRole('dialog', { name: en.common.from });
+    await userEvent.click(
+      within(sheet).getByRole('button', { name: en.search.dateSheet.previous }),
+    );
+    const month = within(sheet).getByRole('table');
+    await userEvent.click(within(month).getByRole('button', { name: longDay(lastMonthDate()) }));
+    await userEvent.click(
+      within(sheet).getByRole('button', {
+        name: en.expenses.form.dateSheet.use(longDay(lastMonthDate())),
+      }),
+    );
     expect(await findHeroAmount('£ 170.00')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('offers four periods, with the period in the header pill (gap 82)', async () => {

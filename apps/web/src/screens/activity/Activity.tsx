@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { t } from '../../i18n';
 import { DayGap } from '../../components/DayGap';
 import { PageHeader } from '../../components/PageHeader';
+import { useMoreOnScroll } from '../../components/useNearView';
 import { getDeviceId } from '../../db/identity';
 import { useGroupSession } from '../../group/session';
 import { memberTones } from '../../group/local';
@@ -30,7 +31,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { ActivityIcon } from '../../components/icons';
 import { useWide } from '../../features/layout/wide';
 
-/** Entries that the feed renders first, and how many more each "Load more" adds. */
+/** Entries that the feed renders first, and how many more load as its end nears the screen. */
 const PAGE_SIZE = 50;
 
 /** The confirm step that is open: an undo of one change (of the newest or not), or an import. */
@@ -65,6 +66,7 @@ export function Activity() {
   const [ownDeviceId, setOwnDeviceId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const more = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
 
   useEffect(() => {
     let live = true;
@@ -156,7 +158,8 @@ export function Activity() {
           type="button"
           className="activity-more"
           aria-label={a.loadMoreLabel(shown.length, filtered.length)}
-          onClick={() => setLimit(limit + PAGE_SIZE)}
+          ref={more.ref}
+          onClick={more.more}
         >
           {a.loadMore}
         </button>
