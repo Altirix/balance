@@ -1787,6 +1787,27 @@ const RESTORED: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Open PDF 2 of 2' }).click();
     await page.getByRole('dialog', { name: 'Photos' }).getByText('Page 1 of 3').waitFor();
   },
+  'expense-photos-zoom': async (page) => {
+    await page.getByRole('button', { name: 'Enlarge' }).click();
+    const zoom = page.getByRole('dialog', { name: 'PDF' });
+    await zoom.getByText('Page 1 of 3').waitFor();
+    await zoom.getByRole('group', { name: 'PDF, page 1 of 3' }).waitFor();
+    return async () => {
+      await zoom.getByRole('button', { name: 'Close' }).click();
+      await zoom.waitFor({ state: 'detached' });
+    };
+  },
+  'expense-photos-desktop': async (page) => {
+    // On a wide window the Photos sheet is a large panel; the narrow sheet closes on the resize.
+    await page.setViewportSize(DESKTOP);
+    const sheet = page.getByRole('dialog', { name: 'Photos' });
+    if (!(await sheet.isVisible()))
+      await page.getByRole('button', { name: 'Open PDF 2 of 2' }).click();
+    await sheet.getByText('Page 1 of 3').waitFor();
+    return async () => {
+      await page.setViewportSize(PHONE);
+    };
+  },
 };
 
 /**
