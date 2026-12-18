@@ -248,7 +248,9 @@ export function createApp(deps: AppDeps): Hono {
   app.onError((err, c) => {
     const refused = refusalResponse(c, err);
     if (refused !== null) return refused;
-    if (err instanceof HTTPException) {
+    // A client error of the framework (malformed JSON, a bad path) keeps its fixed library text.
+    // A server error of the framework is an internal error like any other.
+    if (err instanceof HTTPException && err.status < 500) {
       return c.json(errorBody('http_error', err.message || 'Request failed.'), err.status);
     }
     // A database data exception caused by request input is the client's problem, never a 500.
