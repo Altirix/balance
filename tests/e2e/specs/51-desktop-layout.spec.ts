@@ -307,3 +307,33 @@ test('on a wide window Back leads the header, and the group name stays put with 
     0,
   );
 });
+
+test('Edit expense opens beside a narrower list on a wide window, with Save in view', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  for (let i = 1; i <= 8; i += 1) await addExpense(page, { title: `Shop ${i}`, amount: `${i}.00` });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/expenses');
+  const list = page.locator('.app-desk__main');
+  await page.getByRole('link', { name: /^Shop 3\b/ }).click();
+  const listBeside = (await list.boundingBox())?.width ?? 0;
+
+  await page.getByRole('link', { name: 'Edit expense' }).click();
+  const form = page.locator('.desk-panel');
+  await expect(form.getByRole('button', { name: 'Save changes' })).toBeInViewport();
+  // The list stays beside the form, narrower than beside an open expense, and in reach.
+  const listBox = await list.boundingBox();
+  const formBox = await form.boundingBox();
+  expect(listBox && formBox && listBox.x + listBox.width <= formBox.x).toBe(true);
+  expect(listBox?.width ?? 0).toBeLessThan(listBeside);
+  await expect(page.locator('.desk-panel__scrim')).toHaveCount(0);
+
+  // Opening another expense from the list leaves the untouched form.
+  await page.getByRole('link', { name: /^Shop 5\b/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shop 5' })).toBeVisible();
+});

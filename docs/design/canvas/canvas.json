@@ -4193,6 +4193,24 @@
    "w": 390,
    "x": 470,
    "y": 16800
+  },
+  "DesktopEditExpense.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Edit expense, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 14400
+  },
+  "DesktopEditExpenseDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "add",
+   "title": "Edit expense, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 14400
   }
  },
  "createdOnFiles": {
@@ -5231,7 +5249,7 @@
   "gap-DesktopAddExpense": {
    "fill": "blue",
    "page": "add",
-   "text": "New 13 Dec, not reviewed yet. On desktop, Add expense opens as a panel on the right over Balances (backdrop dimmed), same fields as the phone. Esc or × closes it.",
+   "text": "18 Dec (person): on desktop, Add expense opens beside Balances, Balances 40% and the form 60%, no dimmed page. Esc or × closes it. Edit expense and Settle up open the same way.",
    "w": 360,
    "x": 2780,
    "y": 8200
@@ -5239,7 +5257,7 @@
   "gap-DesktopSettleUp": {
    "fill": "blue",
    "page": "settle",
-   "text": "New 13 Dec, not reviewed yet. On desktop, Settle up opens as a panel on the right over Balances, same steps as the phone, \"Mark as paid\" at the bottom.",
+   "text": "18 Dec (person): on desktop, Settle up opens beside Balances, Balances 40% and Settle up 60%, same steps as the phone, \"Mark as paid\" at the bottom.",
    "w": 360,
    "x": 2780,
    "y": 2640
@@ -5987,6 +6005,8 @@
   "DesktopActivityDark.dc.html",
   "DesktopAddExpense.dc.html",
   "DesktopAddExpenseDark.dc.html",
+  "DesktopEditExpense.dc.html",
+  "DesktopEditExpenseDark.dc.html",
   "DesktopSettleUp.dc.html",
   "DesktopSettleUpDark.dc.html",
   "CategoriesNew.dc.html",

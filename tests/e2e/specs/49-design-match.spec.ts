@@ -870,12 +870,12 @@ const REACH: Record<string, Reach> = {
   'add-expense-desktop': async (page) => {
     await REACH['balances-desktop']!(page);
     await page.getByRole('link', { name: 'Add expense' }).click();
-    await page.getByRole('dialog', { name: 'New expense' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'New expense' }).waitFor();
   },
   'settle-up-desktop': async (page) => {
     await REACH['balances-desktop']!(page);
     await page.getByRole('link', { name: 'Settle up' }).click();
-    await page.getByRole('dialog', { name: 'Settle up' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Settle up' }).waitFor();
   },
   'activity-desktop': async (page) => {
     await page.goto('/activity');
@@ -889,6 +889,11 @@ const REACH: Record<string, Reach> = {
     await page.goto('/expenses');
     await page.getByRole('link', { name: /^Groceries/ }).click();
     await page.getByRole('heading', { level: 1, name: 'Groceries' }).waitFor();
+  },
+  'edit-expense-desktop': async (page) => {
+    await REACH['expenses-desktop']!(page);
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).waitFor();
   },
   more: async (page) => {
     // Board More is drawn for a server with accounts on (D52); the screens after it are not.
