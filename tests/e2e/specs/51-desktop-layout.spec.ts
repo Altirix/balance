@@ -301,7 +301,11 @@ test('on a wide window Back leads the header, and the group name stays put with 
   const titleX = await textX();
   await page.goto('/expenses');
   await expect(title).toHaveText(/expenses/i);
-  expect(await textX(), 'title right after the name on every screen').toBeCloseTo(titleX, 0);
+  // Polled: right after the route changes, the title can be measured before it is laid out
+  // (CI once read x 0).
+  await expect
+    .poll(textX, { message: 'title right after the name on every screen' })
+    .toBeCloseTo(titleX, 0);
   expect(topLevel!.x, 'group name in the same place as on a screen with Back').toBeCloseTo(
     groupBox!.x,
     0,
