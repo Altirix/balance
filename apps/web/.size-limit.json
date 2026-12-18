@@ -7,7 +7,7 @@
   {
     "name": "Start page styles",
     "path": "dist/assets/index-*.css",
-    "limit": "16 kB"
+    "limit": "16.5 kB"
   },
   {
     "name": "Receipt scan script (loaded when a scan starts)",

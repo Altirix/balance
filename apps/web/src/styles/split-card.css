@@ -145,12 +145,6 @@
   transition: none;
 }
 
-@media (hover: hover) {
-  .split-card :where(a.expense-row, .balance-row, .payment-row, a.shared-row):hover::before {
-    opacity: 1;
-  }
-}
-
 /* "Preset ▾" on the label line (board AddExpenseMore). */
 .split-card__preset {
   height: 28px;

@@ -100,23 +100,11 @@
 /* A closing sheet (components/sheet-leave.ts) sinks back as the scrim fades; taps go through. */
 .sheet-backdrop--leaving {
   pointer-events: none;
-  animation: motion-fade-away var(--motion-screen) var(--ease-in) forwards;
+  animation: motion-fade-out var(--motion-screen) var(--ease-in) forwards;
 }
 
 .sheet-backdrop--leaving > .sheet {
-  animation: motion-sink var(--motion-screen) var(--ease-in) forwards;
-}
-
-@keyframes motion-fade-away {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes motion-sink {
-  to {
-    transform: translateY(40%);
-  }
+  animation: motion-rise var(--motion-screen) var(--ease-in) reverse forwards;
 }
 
 @keyframes motion-fade {
@@ -262,12 +250,8 @@
 }
 
 /* A theme switch fades the whole page, every named part with it, and moves nothing. */
-:root[data-nav='theme']::view-transition-group(*) {
-  animation-duration: var(--motion-slow);
-}
-
 :root[data-nav='theme']::view-transition-old(*) {
-  animation: motion-fade-away var(--motion-slow) var(--ease-out) both;
+  animation: motion-fade-out var(--motion-slow) var(--ease-out) both;
 }
 
 :root[data-nav='theme']::view-transition-new(*) {
