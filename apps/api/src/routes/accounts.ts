@@ -443,20 +443,19 @@ function signedInRoutes(kit: Kit): void {
     }),
   );
 
-  routes.post('/accounts/me/passkeys/:passkeyId/remove', gates.session, async (c) => {
-    const accountId = c.get('accountId');
-    const id = Number(c.req.param('passkeyId'));
-    try {
+  on(
+    '/accounts/me/passkeys/:passkeyId/remove',
+    'session',
+    z.unknown(),
+    async ({ c, accountId }) => {
+      const id = Number(c.req.param('passkeyId'));
       const removed =
         Number.isSafeInteger(id) &&
         id >= 1 &&
         (await changePasskeys(db, accountId, { remove: id }));
-      return await send(c, removed ? { account: accountId } : { refuse: 'no_passkey' });
-    } catch (err) {
-      if (err instanceof AccountRefusal) return send(c, { refuse: err.reason });
-      throw err;
-    }
-  });
+      return removed ? { account: accountId } : { refuse: 'no_passkey' };
+    },
+  );
 
   on(
     '/accounts/me/recovery',
