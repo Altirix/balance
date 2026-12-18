@@ -203,6 +203,36 @@ test('large amounts stay inside the Summary cards, on one line', async ({ newDev
   expect(await page.evaluate(overflowingCards)).toEqual([]);
 });
 
+test('a large total on the group card keeps clear of the expense count beside it', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  await addExpense(page, { title: 'Deposit', amount: '1234567.89' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/group');
+  const stats = page.getByRole('region', { name: 'The group' }).locator('dd');
+  await expect(stats.first()).toContainText('1,234,567.89');
+
+  // Where each number's text starts and ends (not its column, which the text can spill out of).
+  const spans = await stats.evaluateAll((numbers) =>
+    numbers.map((dd) => {
+      const range = document.createRange();
+      range.selectNodeContents(dd);
+      const box = range.getBoundingClientRect();
+      return { left: box.left, right: box.right };
+    }),
+  );
+  for (let i = 1; i < spans.length; i += 1)
+    expect(
+      spans[i].left - spans[i - 1].right,
+      `space before number ${i + 1}`,
+    ).toBeGreaterThanOrEqual(8);
+});
+
 test("a scan's New expense on a wide window gives out the items in place, with no Assign items screen", async ({
   newDevice,
   watch,
