@@ -1321,7 +1321,7 @@ Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant 
 
 ### scan-desk-assign
 
-Route `/group/scan` · Assign items on a desktop window: the open item beside the list, the receipt on the right
+Route `/group/scan` · New expense of a scan on a desktop window: the items given out in its Items tab, the receipt on the left, the open item on the right
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
