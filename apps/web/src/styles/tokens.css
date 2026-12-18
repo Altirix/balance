@@ -283,6 +283,19 @@
   /* Eyebrows: caps at +0.08em. */
   --tracking-caps: 0.08em;
   --tracking-tight: -0.01em;
+
+  /* Motion (styles/motion.css). Short and quiet: a press answers at once, a screen settles in
+     under a quarter second. Every transition and animation reads these, never a raw time. */
+  --motion-press: 90ms;
+  --motion-quick: 150ms;
+  --motion-screen: 220ms;
+  --motion-sheet: 260ms;
+  /* Out: starts fast, lands soft (things arriving). In: starts soft (things leaving). */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* How far a pressed control sinks, and how far a new screen slides in from. */
+  --press-scale: 0.96;
+  --screen-shift: 24px;
 }
 
 @media (min-width: 48rem) {

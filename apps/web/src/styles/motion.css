@@ -1,0 +1,182 @@
+/*
+ * Motion: press feedback on every shared control and the move between screens. Times and curves
+ * are tokens (styles/tokens.css --motion-*, --ease-*). Reduced motion turns all of it off
+ * (base.css for elements, the end of this file for screen moves).
+ */
+
+/* Press: compact controls sink a little while held. */
+:where(
+    .button,
+    .icon-button,
+    .chip,
+    .link-pill,
+    .card-button,
+    .bottom-nav__link,
+    .header-tabs__link,
+    .split-card__methods > button,
+    [role='tab'],
+    .member-chip
+  ) {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--motion-press) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+:where(
+    .button,
+    .icon-button,
+    .chip,
+    .link-pill,
+    .card-button,
+    .bottom-nav__link,
+    .header-tabs__link,
+    .split-card__methods > button,
+    [role='tab'],
+    .member-chip
+  ):active:not(:disabled, [aria-disabled='true']) {
+  transform: scale(var(--press-scale));
+}
+
+/* Press: full-width rows do not sink (the whole card would wobble); they take the hover tint. */
+:where(
+    .link-row,
+    .expense-row,
+    .balance-row,
+    .payment-row,
+    .add-row,
+    .activity-row,
+    .landing-group,
+    .split-line
+  ) {
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--motion-quick) var(--ease-out);
+}
+
+:where(
+    .link-row,
+    .expense-row,
+    .balance-row,
+    .payment-row,
+    .add-row,
+    .activity-row,
+    .landing-group
+  ):active {
+  background-color: var(--color-accent-tint);
+  transition-duration: 0s;
+}
+
+/* Sheets rise from the bottom over a fading scrim. */
+.sheet-backdrop {
+  animation: motion-fade var(--motion-sheet) var(--ease-out);
+}
+
+.sheet {
+  animation: motion-rise var(--motion-sheet) var(--ease-out);
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-rise {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+/*
+ * Screens (app/router.tsx starts a view transition on each move and marks its direction on <html>
+ * as data-nav). The content moves; the header and tab bar stay put.
+ */
+.app-main {
+  view-transition-name: screen;
+}
+
+.bottom-nav {
+  view-transition-name: tab-bar;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--motion-screen);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(screen) {
+  animation: motion-fade-out var(--motion-screen) var(--ease-in) both;
+}
+
+::view-transition-new(screen) {
+  animation: motion-fade-in var(--motion-screen) var(--ease-out) both;
+}
+
+/* Deeper (a list to a detail): the new screen comes in from the right. */
+:root[data-nav='forward']::view-transition-new(screen) {
+  animation-name: motion-in-from-right;
+}
+
+:root[data-nav='forward']::view-transition-old(screen) {
+  animation-name: motion-out-to-left;
+}
+
+/* Back up: the reverse. */
+:root[data-nav='back']::view-transition-new(screen) {
+  animation-name: motion-in-from-left;
+}
+
+:root[data-nav='back']::view-transition-old(screen) {
+  animation-name: motion-out-to-right;
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-in-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(var(--screen-shift));
+  }
+}
+
+@keyframes motion-out-to-left {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--screen-shift) * -0.5));
+  }
+}
+
+@keyframes motion-in-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--screen-shift) * -1));
+  }
+}
+
+@keyframes motion-out-to-right {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--screen-shift) * 0.5));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
